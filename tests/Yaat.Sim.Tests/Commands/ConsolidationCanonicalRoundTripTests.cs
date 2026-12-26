@@ -7,7 +7,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// The CRC console's <c>C{receiving}{sending}[+]</c> entry is recorded as the typed consolidation verb's canonical
 /// text and re-parsed by the router, so <see cref="CommandDescriber.DescribeCommand"/> followed by
 /// <see cref="CommandParser.Parse"/> must be the identity. The full form used to be written <c>CON … FULL</c>, which
-/// the parser refused — the parser's full form is the <c>CON+</c> verb.
+/// the parser refused — the parser's full form is the <c>CONS+</c> verb.
 /// </summary>
 public class ConsolidationCanonicalRoundTripTests
 {
@@ -27,6 +27,10 @@ public class ConsolidationCanonicalRoundTripTests
     }
 
     [Fact]
-    public void FullConsolidation_IsTheConPlusVerb() =>
-        Assert.Equal("CON+ 1N 1R", CommandDescriber.DescribeCommand(new ConsolidateCommand("1N", "1R", Full: true)));
+    public void FullConsolidation_IsTheConsPlusVerb() =>
+        Assert.Equal("CONS+ 1N 1R", CommandDescriber.DescribeCommand(new ConsolidateCommand("1N", "1R", Full: true)));
+
+    [Fact]
+    public void BasicConsolidation_IsTheConsVerb() =>
+        Assert.Equal("CONS 1N 1R", CommandDescriber.DescribeCommand(new ConsolidateCommand("1N", "1R", Full: false)));
 }

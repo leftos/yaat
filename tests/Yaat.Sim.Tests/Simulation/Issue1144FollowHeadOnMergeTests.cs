@@ -111,8 +111,9 @@ public class Issue1144FollowHeadOnMergeTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"staged trail: {string.Join(" ", swa.Ground.TaxiEdgeTrail.Edges.Select(e => $"{e.NodeA}-{e.NodeB}"))}");
-        IReadOnlyList<DirectionalEdge> path = Assert.IsAssignableFrom<IReadOnlyList<DirectionalEdge>>(
-            FollowRoutePlanner.LeadPathOf(layout, swa, ups)
+        IReadOnlyList<DirectionalEdge> path = Assert.IsType<IReadOnlyList<DirectionalEdge>>(
+            FollowRoutePlanner.LeadPathOf(layout, swa, ups),
+            exactMatch: false
         );
         output.WriteLine(string.Join(" > ", path.Select(e => $"{e.FromNodeId}-{e.ToNodeId}({e.DepartureBearing:F0}/{e.ArrivalBearing:F0})")));
         AssertNeverTurnsPastLimit(path, swa);
@@ -337,7 +338,7 @@ public class Issue1144FollowHeadOnMergeTests(ITestOutputHelper output)
         AircraftState probe = FollowCornerGeometry.Spawn(FollowCornerGeometry.AirportId, "UPS947", "B738", run.Lead.Position, run.Lead.TrueHeading);
         List<DirectionalEdge> path =
         [
-            .. Assert.IsAssignableFrom<IReadOnlyList<DirectionalEdge>>(FollowRoutePlanner.LeadPathOf(layout, run.Lead, probe)),
+            .. Assert.IsType<IReadOnlyList<DirectionalEdge>>(FollowRoutePlanner.LeadPathOf(layout, run.Lead, probe), exactMatch: false),
         ];
         HashSet<(int, int)> pathKeys = [.. path.Select(e => EdgeKey(e.FromNodeId, e.ToNodeId))];
         double limit = CategoryLimits.MaxHeadingChangeDeg(AircraftCategory.Jet);
@@ -670,7 +671,7 @@ public class Issue1144FollowHeadOnMergeTests(ITestOutputHelper output)
         AircraftState probe = FollowCornerGeometry.Spawn(FollowCornerGeometry.AirportId, "UPS947", "B738", run.Lead.Position, run.Lead.TrueHeading);
         List<DirectionalEdge> path =
         [
-            .. Assert.IsAssignableFrom<IReadOnlyList<DirectionalEdge>>(FollowRoutePlanner.LeadPathOf(run.Layout, run.Lead, probe)),
+            .. Assert.IsType<IReadOnlyList<DirectionalEdge>>(FollowRoutePlanner.LeadPathOf(run.Layout, run.Lead, probe), exactMatch: false),
         ];
         PathPosition? located = FollowRoutePlanner.LocateOnPath(run.Layout, path, run.Lead);
         Assert.NotNull(located);

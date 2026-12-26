@@ -405,7 +405,7 @@ public class FollowGroundRunwayOfItsOwnTests(ITestOutputHelper output)
             ground.Layout.Nodes[first.TargetNodeId].RunwayId?.Overlaps(RunwayIdentifier.Parse("1R")) ?? false,
             $"{Follower}'s first crossing ends at #{first.TargetNodeId}, not a 1R bar"
         );
-        return new FollowerPastOneRight(Assert.IsAssignableFrom<Phase>(follower.Phases?.CurrentPhase), centrePastFarBarFt, crossedRunways);
+        return new FollowerPastOneRight(Assert.IsType<Phase>(follower.Phases?.CurrentPhase, exactMatch: false), centrePastFarBarFt, crossedRunways);
     }
 
     /// <summary>How far (ft) the aircraft's centre is past <paramref name="crossing"/>'s far bar, along the way across from its near bar.</summary>

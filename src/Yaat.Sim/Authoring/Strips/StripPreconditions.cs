@@ -138,11 +138,14 @@ public static class StripPreconditions
 
     private static (StripBayConfig? Bay, string? FacilityId, int Rack, int? Index, string? Error) RefuseMove(string error)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("STRIP destination refused: {Error}", error);
-        }
+        Log.STRIPDestinationRefused(error);
 
         return (null, null, 0, null, error);
     }
+}
+
+internal static partial class StripPreconditionsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "STRIP destination refused: {Error}")]
+    internal static partial void STRIPDestinationRefused(this ILogger logger, string error);
 }

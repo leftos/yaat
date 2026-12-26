@@ -87,7 +87,7 @@ public sealed class GpuMemoryProbe : IGpuMemorySampler, IDisposable
         }
 
         _failureLogged = true;
-        Log.LogWarning(ex, "the {Category} counters are unavailable, so GPU memory reads as -1", CategoryName);
+        Log.TheCountersAreUnavailableSoGPU(ex, CategoryName);
     }
 }
 
@@ -166,4 +166,10 @@ public static class GpuUseCheck
         + $"the native library is CPU-only or the provider fell back to the CPU (see {(string.IsNullOrEmpty(logPath) ? "the client log" : logPath)})";
 
     private static string Megabytes(long bytes) => ((double)bytes / 1048576).ToString("0", CultureInfo.InvariantCulture);
+}
+
+internal static partial class GpuMemoryProbeLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "the {Category} counters are unavailable, so GPU memory reads as -1")]
+    internal static partial void TheCountersAreUnavailableSoGPU(this ILogger logger, Exception ex, string category);
 }

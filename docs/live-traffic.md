@@ -197,6 +197,9 @@ Nothing is transmitted at assume. The `CommandResult` message summarises the see
   sweep (`LiveTrafficKinematics.IsPastCoastGrace`, which the on-final advisory shares) so a dead feed target cannot pin traffic (explicitly ended tracks are removed promptly anyway). Runway priority:
   the detector writes the per-tick `[JsonIgnore]` flag `Ground.ExternalOnRunway` from `RunwayOccupancy.ClassifyBest` over
   the layout airport's runways (`RunwayOccupancy.AirportRunways`), and `IsOnRunwayByPhase` reads it for shadows.
+
+  A running push or pull within `PushbackBufferFt` of a moving shadow is judged by swept paths, the shadow's a straight line along its heading: where they share a zone the tow holds short of it and the shadow is never limited.
+  Where the tow is already in that zone the older pushback or crossing rules judge the pair ([conflict-and-visual-detection.md](conflict-and-visual-detection.md), A push against a routed taxier).
 - **Runway advisories** (`RunwaySafetyAdvisor`): a shadow **on the runway surface** (`RunwayOccupancy.Classify` =
   `OnSurface`: lined up, holding, or a landed rollout) makes a landing-family clearance warn "live traffic on runway —
   not clear" (3-10-3.a / 3-10-5.e; `WarnIfLiveTrafficOnRunway`, both overloads); a shadow the observer latched as

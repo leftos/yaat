@@ -69,7 +69,7 @@ public static class ScenarioNullNormalizer
         int count = FixTimeOffsets(scenario) + FixGeneratorNumbers(scenario);
         if ((count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Set or dropped {Count} empty numbers an older YAATEdit file left null", count);
+            Log.SetOrDroppedEmptyNumbersAn(count);
         }
 
         return count;
@@ -168,4 +168,10 @@ public static class ScenarioNullNormalizer
     }
 
     private static IEnumerable<JsonObject> ObjectsIn(JsonArray array) => array.OfType<JsonObject>();
+}
+
+internal static partial class ScenarioNullNormalizerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Set or dropped {Count} empty numbers an older YAATEdit file left null")]
+    internal static partial void SetOrDroppedEmptyNumbersAn(this ILogger logger, int count);
 }

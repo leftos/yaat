@@ -172,7 +172,7 @@ public partial class ActiveRunwaysWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Active runways answer '{Command}' failed", command);
+            Log.ActiveRunwaysAnswerFailed(ex, command);
             return new CommandResultDto(false, ex.Message);
         }
     }
@@ -286,4 +286,10 @@ public partial class ActiveRunwaysWindowViewModel : ObservableObject
 
     private string TextOf(string airport) =>
         _owner is null ? string.Empty : ActiveRunwaysEditor.ToText(_owner.RoomActiveRunways.GetValueOrDefault(airport) ?? []);
+}
+
+internal static partial class ActiveRunwaysWindowViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Active runways answer '{Command}' failed")]
+    internal static partial void ActiveRunwaysAnswerFailed(this ILogger logger, Exception ex, string command);
 }

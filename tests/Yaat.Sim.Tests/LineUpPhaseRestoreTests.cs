@@ -176,7 +176,7 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
     /// </summary>
     private static StateSnapshotDto StripSavedManeuver(StateSnapshotDto snapshot)
     {
-        JsonNode node = Assert.IsAssignableFrom<JsonNode>(JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default));
+        JsonNode node = Assert.IsType<JsonNode>(JsonSerializer.SerializeToNode(snapshot, RecordingJsonOptions.Default), exactMatch: false);
         List<JsonObject> lineUps = [.. LineUpPhaseObjects(node)];
         Assert.NotEmpty(lineUps);
         foreach (JsonObject lineUp in lineUps)

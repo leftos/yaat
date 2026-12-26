@@ -195,7 +195,16 @@ public sealed partial class SimulationEngine
         }
 
         int appended = scenario.ActionLog.Count - count;
-        _logger.LogError("Scripted {Command} appended {Count} record(s) to the action log; dropped so replay applies it once", command, appended);
+        _logger.ScriptedAppendedRecordSToThe(command, appended);
         scenario.ActionLog.RemoveRange(count, appended);
     }
+}
+
+internal static partial class SimulationEngineScriptedArmsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Scripted {Command} appended {Count} record(s) to the action log; dropped so replay applies it once"
+    )]
+    internal static partial void ScriptedAppendedRecordSToThe(this ILogger logger, string command, int count);
 }

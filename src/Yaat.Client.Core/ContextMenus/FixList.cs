@@ -292,6 +292,41 @@ public static class FixList
         return ((fix.Length == 0) || fix.Any(char.IsWhiteSpace) || !IsKnownFix(fix)) ? null : fix;
     }
 
+    /// <summary>
+    /// The one place or place-anchored fix-radial-distance a place box's <paramref name="text"/> names (the Warp flyout's, read as
+    /// the typed WARP reads it), trimmed and upper-cased: what <see cref="TypedFixOrFrd"/> takes, plus a bare airport id
+    /// (<c>PAO</c>) and an FRD anchored on one (<c>PAO090005</c>). Null for a blank box, several words or an unknown place.
+    /// </summary>
+    public static string? TypedPlaceOrFrd(string text)
+    {
+        string place = text.Trim().ToUpperInvariant();
+        return ((place.Length == 0) || place.Any(char.IsWhiteSpace) || !IsKnownPlace(place)) ? null : place;
+    }
+
+    /// <summary>
+    /// Whether the navigation data knows <paramref name="text"/> as a place: a fix or an airport by any of its ids
+    /// (<see cref="NavigationDatabase.GetFixOrAirportPosition"/>), or an FRD on one; true without the navigation data, which cannot tell.
+    /// </summary>
+    private static bool IsKnownPlace(string text)
+    {
+        if (NavigationDatabase.InstanceOrNull is not { } db)
+        {
+            return true;
+        }
+
+        return (db.GetFixOrAirportPosition(text) is not null) || IsTypeablePlaceFrd(text, db);
+    }
+
+    private static bool IsTypeablePlaceFrd(string text, NavigationDatabase db) =>
+        (NavaidCapabilities.FrdRefusal(db, text) is null) && (FrdResolver.ResolveLocation(text, db) is not null);
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is a fix-radial-distance anchored on a place (<see cref="TypedPlaceOrFrd"/>) rather than a
+    /// fix's or an airport's own name; false without the navigation data.
+    /// </summary>
+    public static bool IsPlaceFrd(string text) =>
+        (NavigationDatabase.InstanceOrNull is { } db) && (db.GetFixOrAirportPosition(text) is null) && IsTypeablePlaceFrd(text, db);
+
     /// <summary>The typed <paramref name="prefix"/>'s own list row when it is a fix-radial-distance, upper-cased; none otherwise.</summary>
     public static IReadOnlyList<string> FrdRow(string prefix)
     {

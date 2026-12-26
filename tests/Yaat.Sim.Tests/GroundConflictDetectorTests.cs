@@ -10,6 +10,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Simulation.GroundConflict;
 
 namespace Yaat.Sim.Tests;
 
@@ -1802,6 +1803,9 @@ public class GroundConflictDetectorTests
         };
     }
 
+    /// <summary>The detector outcome of <paramref name="aircraft"/> (<see cref="GroundTrace.OutcomeOf"/>).</summary>
+    private static string Outcome(AircraftState aircraft) => GroundTrace.OutcomeOf(aircraft);
+
     /// <summary>An E75L taxiing at 8 kt on <paramref name="heading"/>, with no route and no phase.</summary>
     private static AircraftState MakeTaxiingE75L(LatLon position, double heading) =>
         new()
@@ -1829,22 +1833,11 @@ public class GroundConflictDetectorTests
         AircraftState mover = MakeTaxiingE75L(new LatLon(BaseLat, BaseLon), heading: 0);
 
         var aircraft = new List<AircraftState> { pusher, mover };
-        GroundConflictDetector.ApplySpeedLimits(aircraft, null);
+        GroundConflictDetector.ApplySpeedLimits(aircraft, null, 0, _output.WriteLine);
 
-        Assert.NotNull(mover.Ground.SpeedLimit);
-        Assert.Equal(0.0, mover.Ground.SpeedLimit!.Value);
-
-        // The operator sees who it is waiting for, and DeadlockGuard sees an intentional yield.
-        Assert.Equal("PSH", mover.Ground.AutoYieldTarget);
-        Assert.False(mover.Ground.AutoYieldIsFollowing);
-
-        // The pusher keeps its priority: it may carry a graduated closing limit but is never
-        // pinned to zero at this range, so it clears the alley instead of deadlocking.
-        Assert.True(
-            (pusher.Ground.SpeedLimit is null) || (pusher.Ground.SpeedLimit > 0),
-            $"Pushback in progress must keep going, but SpeedLimit={pusher.Ground.SpeedLimit}"
-        );
-        Assert.Null(pusher.Ground.AutoYieldTarget);
+        // YAAT-4147: judged by swept paths, the push's live pose is already in the zone the mover's 800 ft extrapolated sweep
+        // enters, so the mover holds at its last clear sample, 45 ft along: a stop curve above its 8 kt, which does not bind.
+        Assert.Equal("limit=- yield=- warn=[] || limit=15.70 yield=- warn=[]", $"{Outcome(pusher)} || {Outcome(mover)}");
     }
 
     [Fact]
@@ -1862,15 +1855,11 @@ public class GroundConflictDetectorTests
         AircraftState mover = MakeTaxiingE75L(new LatLon(BaseLat, BaseLon), heading: 0);
 
         var aircraft = new List<AircraftState> { pusher, mover };
-        GroundConflictDetector.ApplySpeedLimits(aircraft, null);
+        GroundConflictDetector.ApplySpeedLimits(aircraft, null, 0, _output.WriteLine);
 
-        Assert.True(
-            (mover.Ground.SpeedLimit is null) || (mover.Ground.SpeedLimit > 0),
-            $"the mover was held for a repositioning tow, SpeedLimit={mover.Ground.SpeedLimit}"
-        );
-        Assert.NotEqual("PSH", mover.Ground.AutoYieldTarget);
-        Assert.NotNull(pusher.Ground.SpeedLimit);
-        Assert.Equal(0.0, pusher.Ground.SpeedLimit!.Value);
+        // YAAT-4147: judged by swept paths, the push's live pose is already in the zone the mover's 800 ft extrapolated sweep
+        // enters, so the mover holds at its last clear sample, 45 ft along: a stop curve above its 8 kt, which does not bind.
+        Assert.Equal("limit=- yield=- warn=[] || limit=15.70 yield=- warn=[]", $"{Outcome(pusher)} || {Outcome(mover)}");
     }
 
     [Fact]
@@ -1888,17 +1877,11 @@ public class GroundConflictDetectorTests
         AircraftState mover = MakeTaxiingE75L(new LatLon(BaseLat, BaseLon), heading: 0);
 
         var aircraft = new List<AircraftState> { pusher, mover };
-        GroundConflictDetector.ApplySpeedLimits(aircraft, null);
+        GroundConflictDetector.ApplySpeedLimits(aircraft, null, 0, _output.WriteLine);
 
-        Assert.NotNull(mover.Ground.SpeedLimit);
-        Assert.Equal(0.0, mover.Ground.SpeedLimit!.Value);
-        Assert.Equal("PSH", mover.Ground.AutoYieldTarget);
-        Assert.False(mover.Ground.AutoYieldIsFollowing);
-        Assert.True(
-            (pusher.Ground.SpeedLimit is null) || (pusher.Ground.SpeedLimit > 0),
-            $"a continuation of the push-off must keep going, but SpeedLimit={pusher.Ground.SpeedLimit}"
-        );
-        Assert.Null(pusher.Ground.AutoYieldTarget);
+        // YAAT-4147: judged by swept paths, the push's live pose is already in the zone the mover's 800 ft extrapolated sweep
+        // enters, so the mover holds at its last clear sample, 45 ft along: a stop curve above its 8 kt, which does not bind.
+        Assert.Equal("limit=- yield=- warn=[] || limit=15.70 yield=- warn=[]", $"{Outcome(pusher)} || {Outcome(mover)}");
     }
 
     [Fact]
@@ -2016,15 +1999,11 @@ public class GroundConflictDetectorTests
         AircraftState mover = MakeTaxiingE75L(new LatLon(BaseLat, BaseLon), heading: 0);
 
         var aircraft = new List<AircraftState> { pusher, mover };
-        GroundConflictDetector.ApplySpeedLimits(aircraft, null);
+        GroundConflictDetector.ApplySpeedLimits(aircraft, null, 0, _output.WriteLine);
 
-        Assert.Equal(0.0, mover.Ground.SpeedLimit!.Value);
-        Assert.Equal("PSH", mover.Ground.AutoYieldTarget);
-        Assert.False(mover.Ground.AutoYieldIsFollowing);
-        Assert.True(
-            (pusher.Ground.SpeedLimit is null) || (pusher.Ground.SpeedLimit > 0),
-            $"the remaining push leg clears the holder by more than two half-spans, but SpeedLimit={pusher.Ground.SpeedLimit}"
-        );
+        // YAAT-4147: judged by swept paths, the push's live pose is already in the zone the mover's 800 ft extrapolated sweep
+        // enters, so the mover holds at its last clear sample, 50 ft along: a stop curve above its 8 kt, which does not bind.
+        Assert.Equal("limit=- yield=- warn=[] || limit=16.62 yield=- warn=[]", $"{Outcome(pusher)} || {Outcome(mover)}");
     }
 
     [Fact]

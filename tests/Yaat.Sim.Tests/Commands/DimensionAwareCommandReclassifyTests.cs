@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// they preserve unrelated queued instructions (lateral vs vertical vs speed) and only
 /// drop blocks they actually conflict with.
 /// </summary>
-public class DimensionAwareCommandReclassifyTests : IDisposable
+public sealed class DimensionAwareCommandReclassifyTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

@@ -24,18 +24,11 @@ public sealed partial class SimulationEngine
     {
         SimScenarioState scenario = Scenario ?? throw new InvalidOperationException("No scenario loaded.");
         List<AircraftState> aircraft = World.GetSnapshot();
-        // An empty meter writes no field, so a snapshot of a quiet frequency is byte-identical to one written before
-        // the meter was captured, and the server's pinned snapshot-zero hash stays put.
-        List<FrequencyTransmissionDto> frequencyTransmissions =
-        [
-            .. World.ActiveFrequency.ActivityMeter.Transmissions.Select(t => new FrequencyTransmissionDto { Start = t.Start, Duration = t.Duration }),
-        ];
+        // A quiet frequency writes no entry, so a snapshot of quiet frequencies writes no field at all.
+        List<FrequencySnapshotDto> frequencies = CaptureFrequencies();
         if (World.Weather is { WindGrid: not null, WindGridHash: null } unnamedGridWeather)
         {
-            Logger.LogWarning(
-                "Weather '{Name}' flies a GFS wind grid that has no hash; a restore of this snapshot flies the FD wind layers",
-                unnamedGridWeather.Name
-            );
+            Logger.WeatherFliesAGFSWindGrid(unnamedGridWeather.Name);
         }
 
         return new StateSnapshotDto
@@ -43,12 +36,41 @@ public sealed partial class SimulationEngine
             ElapsedSeconds = scenario.ElapsedSeconds,
             Rng = World.Rng.GetState(),
             WeatherJson = World.Weather is not null ? JsonSerializer.Serialize(World.Weather) : null,
-            FrequencyTransmissions = frequencyTransmissions.Count > 0 ? frequencyTransmissions : null,
-            Frequency = World.ActiveFrequency.ToSnapshot(),
+            Frequencies = frequencies.Count > 0 ? frequencies : null,
             Aircraft = [.. aircraft.Select(ac => ac.ToSnapshot())],
             Scenario = scenario.ToSnapshot(),
             Server = CaptureServerSnapshot(aircraft),
         };
+    }
+
+    /// <summary>
+    /// One entry per frequency, in key order, that has meter transmissions or a queue and gates to restore; quiet ones
+    /// are left out.
+    /// </summary>
+    private List<FrequencySnapshotDto> CaptureFrequencies()
+    {
+        List<FrequencySnapshotDto> frequencies = [];
+        foreach ((string key, FrequencyState frequency) in World.Frequencies)
+        {
+            List<FrequencyTransmissionDto> transmissions =
+            [
+                .. frequency.ActivityMeter.Transmissions.Select(t => new FrequencyTransmissionDto { Start = t.Start, Duration = t.Duration }),
+            ];
+            FrequencyStateDto? state = frequency.ToSnapshot();
+            if ((transmissions.Count > 0) || (state is not null))
+            {
+                frequencies.Add(
+                    new FrequencySnapshotDto
+                    {
+                        Key = key,
+                        Transmissions = transmissions.Count > 0 ? transmissions : null,
+                        State = state,
+                    }
+                );
+            }
+        }
+
+        return frequencies;
     }
 
     /// <summary>
@@ -63,7 +85,7 @@ public sealed partial class SimulationEngine
         ActiveRunways runways = ActiveRunwayListParser.FromTokenLists(byAirport, "Snapshot active runways", warnings);
         foreach (string warning in warnings)
         {
-            Logger.LogWarning("{Warning}", warning);
+            Logger.SnapshotRestoreWarning(warning);
         }
 
         return runways;
@@ -88,9 +110,14 @@ public sealed partial class SimulationEngine
         World.Clear();
         // Restoring the meter's transmissions replaces whatever the run carried past the rewind point, so stale airtime
         // from before a rewind never survives; an absent field empties the meter.
-        World.ActiveFrequency.ActivityMeter.Restore([
-            .. (snapshot.FrequencyTransmissions ?? []).Select(t => new FrequencyTransmission(t.Start, t.Duration)),
-        ]);
+        World.ClearFrequencies();
+        foreach (FrequencySnapshotDto frequency in snapshot.Frequencies ?? [])
+        {
+            World
+                .Frequency(frequency.Key)
+                .ActivityMeter.Restore([.. (frequency.Transmissions ?? []).Select(t => new FrequencyTransmission(t.Start, t.Duration))]);
+        }
+
         _loggedExitCapacityRefusals.Clear();
         World.Rng = new SerializableRandom(snapshot.Rng.S0, snapshot.Rng.S1, snapshot.Rng.S2, snapshot.Rng.S3);
         World.Weather = snapshot.WeatherJson is not null ? JsonSerializer.Deserialize<WeatherProfile>(snapshot.WeatherJson) : null;
@@ -128,8 +155,11 @@ public sealed partial class SimulationEngine
         RecountPendingDepartureStripReprints();
 
         // The queue and gates come back after the aircraft: adding an aircraft that replaces an existing callsign calls
-        // ForgetAircraft, which would drop the restored awaited read-backs before they could hold the frequency.
-        World.ActiveFrequency.Restore(snapshot.Frequency);
+        // SimulationWorld's departed-aircraft release, which would drop the restored exchanges before they could hold a frequency.
+        foreach (FrequencySnapshotDto frequency in snapshot.Frequencies ?? [])
+        {
+            World.Frequency(frequency.Key).Restore(frequency.State);
+        }
 
         // Restore scenario state — we need the original scenario JSON from the existing Scenario
         // (it's not in the snapshot DTO since it's immutable). The caller must ensure Scenario
@@ -811,4 +841,16 @@ public sealed partial class SimulationEngine
         );
 
     // --- Scenario loading ---
+}
+
+internal static partial class SimulationEngineSnapshotsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Weather '{Name}' flies a GFS wind grid that has no hash; a restore of this snapshot flies the FD wind layers"
+    )]
+    internal static partial void WeatherFliesAGFSWindGrid(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void SnapshotRestoreWarning(this ILogger logger, string warning);
 }

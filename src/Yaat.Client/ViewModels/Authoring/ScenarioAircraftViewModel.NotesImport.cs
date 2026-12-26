@@ -33,7 +33,7 @@ public sealed partial class ScenarioAircraftViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Import notes could not read {Path}", path);
+            Log.ImportNotesCouldNotRead(ex, path);
             report = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}";
         }
 
@@ -60,4 +60,10 @@ public sealed partial class ScenarioAircraftViewModel
             SetExtension(scenario.Aircraft[edit.AircraftIndex], WorkingCopyExporter.AircraftRpoNoteKey, JsonSerializer.SerializeToElement(edit.Note));
         }
     }
+}
+
+internal static partial class ScenarioAircraftViewModelNotesImportLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Import notes could not read {Path}")]
+    internal static partial void ImportNotesCouldNotRead(this ILogger logger, Exception ex, string path);
 }

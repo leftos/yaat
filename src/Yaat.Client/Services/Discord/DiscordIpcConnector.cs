@@ -53,10 +53,7 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
             if (stream is not null)
             {
                 _absenceLogged = false;
-                if (_log.IsEnabled(LogLevel.Debug))
-                {
-                    _log.LogDebug("Connected to Discord IPC endpoint discord-ipc-{Index}", index);
-                }
+                _log.ConnectedToDiscordIPCEndpointDiscord(index);
                 return stream;
             }
         }
@@ -64,7 +61,7 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
         if (!_absenceLogged)
         {
             _absenceLogged = true;
-            _log.LogDebug("No Discord IPC endpoint answered (discord-ipc-0..9); Discord is not running");
+            _log.NoDiscordIPCEndpointAnsweredDiscord();
         }
 
         return null;
@@ -89,7 +86,7 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
             // and a stack trace for each says nothing the message does not.
             if (_log.IsEnabled(LogLevel.Trace))
             {
-                _log.LogTrace("Discord IPC endpoint {Name} did not accept a connection: {Reason}", name, ex.Message);
+                _log.DiscordIPCEndpointDidNotAccept(name, ex.Message);
             }
             return null;
         }
@@ -143,4 +140,16 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
 
         return "/tmp";
     }
+}
+
+internal static partial class DiscordIpcConnectorLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Connected to Discord IPC endpoint discord-ipc-{Index}")]
+    internal static partial void ConnectedToDiscordIPCEndpointDiscord(this ILogger logger, int index);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No Discord IPC endpoint answered (discord-ipc-0..9); Discord is not running")]
+    internal static partial void NoDiscordIPCEndpointAnsweredDiscord(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Discord IPC endpoint {Name} did not accept a connection: {Reason}")]
+    internal static partial void DiscordIPCEndpointDidNotAccept(this ILogger logger, string name, string reason);
 }

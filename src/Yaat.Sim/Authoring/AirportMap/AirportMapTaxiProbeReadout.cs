@@ -24,10 +24,7 @@ public static class AirportMapTaxiProbeReadout
         ArgumentNullException.ThrowIfNull(layout);
         if (!layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("The editor's map has no node #{NodeId} to label", nodeId);
-            }
+            Log.TheEditorSMapHasNo2(nodeId);
 
             return $"Node {nodeId}";
         }
@@ -134,4 +131,10 @@ public static class AirportMapTaxiProbeReadout
             ?? route.Segments.FirstOrDefault(candidate => candidate.FromNodeId == nodeId);
         return string.IsNullOrWhiteSpace(segment?.TaxiwayName) ? null : segment.TaxiwayName;
     }
+}
+
+internal static partial class AirportMapTaxiProbeReadoutLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The editor's map has no node #{NodeId} to label")]
+    internal static partial void TheEditorSMapHasNo2(this ILogger logger, int nodeId);
 }

@@ -87,8 +87,8 @@ public static class RecordingSchemaUpgrader
     // --- recorded-canonical rewrites: the retired HSE verb becomes HSA's id form, and
     //     strip canonicals predating the required FACILITY/BAY bay token gain it. Both
     //     are idempotent, so no schema gate is needed and re-running is a no-op. The
-    //     pre-runway-grammar CTO/LUAW rewrite is not safe on current text, so it is gated
-    //     on the pre-upgrade schema of the first snapshot. ---
+    //     pre-runway-grammar CTO/LUAW rewrite and the pre-CONS CON/CON+ rewrite are not safe
+    //     on current text, so they are gated on the pre-upgrade schema of the first snapshot. ---
 
     private static IReadOnlyList<AccessibleBay> ResolveBays(string? artccConfigJson, string? positionCallsign, string? scenarioJson)
     {
@@ -144,13 +144,10 @@ public static class RecordingSchemaUpgrader
         return position?.Callsign;
     }
 
-    private static bool RewriteRecordedCanonicals(
-        List<RecordedAction> actions,
-        IReadOnlyList<AccessibleBay> bays,
-        bool actionsPredateCtoRunwayGrammar
-    )
+    private static bool RewriteRecordedCanonicals(List<RecordedAction> actions, IReadOnlyList<AccessibleBay> bays, ActionGates gates)
     {
-        bool changed = actionsPredateCtoRunwayGrammar && DepartureGrammarCanonicalRewriter.RewriteRecordedCommands(actions);
+        bool changed = gates.PredateCtoRunwayGrammar && DepartureGrammarCanonicalRewriter.RewriteRecordedCommands(actions);
+        changed |= gates.PredateConsVerb && ConsolidationVerbCanonicalRewriter.RewriteRecordedCommands(actions);
         for (int i = 0; i < actions.Count; i++)
         {
             if (actions[i] is not RecordedCommand command)
@@ -206,7 +203,7 @@ public static class RecordingSchemaUpgrader
         bool changed = RewriteRecordedHoldEfcs(actions, gates.PredateNullableEfc);
         changed |= gates.PredateFiledCruiseAltitude && FiledAltitudeSpawnStateRewriter.SeedRecordedSpawnStates(actions);
         changed |= gates.PredateClimbViaCap && FiledAltitudeSpawnStateRewriter.SeedRecordedClimbViaCaps(actions);
-        changed |= RewriteRecordedCanonicals(actions, bays, gates.PredateCtoRunwayGrammar);
+        changed |= RewriteRecordedCanonicals(actions, bays, gates);
         return changed;
     }
 
@@ -215,7 +212,8 @@ public static class RecordingSchemaUpgrader
         bool PredateNullableEfc,
         bool PredateCtoRunwayGrammar,
         bool PredateFiledCruiseAltitude,
-        bool PredateClimbViaCap
+        bool PredateClimbViaCap,
+        bool PredateConsVerb
     )
     {
         public static ActionGates For(int? firstSchemaVersion) =>
@@ -225,7 +223,8 @@ public static class RecordingSchemaUpgrader
                     version < NullableEfcSchemaVersion,
                     DepartureGrammarCanonicalRewriter.PredatesRunwayGrammar(version),
                     FiledAltitudeSpawnStateRewriter.PredatesFiledCruiseAltitude(version),
-                    FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(version)
+                    FiledAltitudeSpawnStateRewriter.PredatesClimbViaCap(version),
+                    ConsolidationVerbCanonicalRewriter.PredatesConsVerb(version)
                 );
     }
 

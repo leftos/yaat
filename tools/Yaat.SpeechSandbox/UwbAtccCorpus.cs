@@ -178,12 +178,15 @@ public static class UwbAtccCorpus
             }
             catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Moving {Partial} to {Path} failed on attempt {Attempt}; retrying", partial, path, attempt);
-                }
+                Log.MovingToFailedOnAttemptRetrying(ex, partial, path, attempt);
                 await Task.Delay(RetryStepMs * attempt, ct).ConfigureAwait(false);
             }
         }
     }
+}
+
+internal static partial class UwbAtccCorpusLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Moving {Partial} to {Path} failed on attempt {Attempt}; retrying")]
+    internal static partial void MovingToFailedOnAttemptRetrying(this ILogger logger, Exception ex, string partial, string path, int attempt);
 }

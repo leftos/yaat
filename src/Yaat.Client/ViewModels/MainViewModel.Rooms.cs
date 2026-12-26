@@ -120,7 +120,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Connection failed");
+            _log.ConnectionFailed(ex);
             IsConnecting = false;
             StatusText = $"Error: {ex.Message}";
             IsConnected = false;
@@ -200,7 +200,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to fetch the permitted ARTCCs; assuming the home ARTCC only");
+            _log.FailedToFetchThePermittedARTCCs(ex);
             permitted = string.IsNullOrWhiteSpace(_preferences.ArtccId) ? [] : [_preferences.ArtccId];
         }
 
@@ -248,7 +248,7 @@ public partial class MainViewModel
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "LeaveRoom on disconnect failed");
+                _log.LeaveRoomOnDisconnectFailed(ex);
             }
         }
 
@@ -308,7 +308,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "OpenStripsInBrowser failed for {Url}", url);
+            _log.OpenStripsInBrowserFailedFor(ex, url);
             StatusText = "Failed to open browser";
         }
         return Task.CompletedTask;
@@ -351,7 +351,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "OpenTdlsInBrowser failed for {Url}", url);
+            _log.OpenTdlsInBrowserFailedFor(ex, url);
             StatusText = "Failed to open browser";
         }
         return Task.CompletedTask;
@@ -380,12 +380,7 @@ public partial class MainViewModel
     {
         if ((ActiveRoomId is not { } roomId) || string.IsNullOrEmpty(_connectedServerUrl) || (ClipboardWriter is null))
         {
-            _log.LogWarning(
-                "CopyTrafficFeedUrl skipped: room {RoomId}, server URL set {HasUrl}, clipboard set {HasClipboard}",
-                ActiveRoomId,
-                !string.IsNullOrEmpty(_connectedServerUrl),
-                ClipboardWriter is not null
-            );
+            _log.CopyTrafficFeedUrlSkippedRoomServerURLSet(ActiveRoomId, !string.IsNullOrEmpty(_connectedServerUrl), ClipboardWriter is not null);
             return;
         }
 
@@ -397,7 +392,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "CopyTrafficFeedUrl failed for {Url}", url);
+            _log.CopyTrafficFeedUrlFailedFor(ex, url);
             StatusText = "Failed to copy the traffic feed URL";
         }
     }
@@ -431,7 +426,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "CreateRoom failed");
+            _log.CreateRoomFailed(ex);
             StatusText = $"Create room error: {ex.Message}";
             // A server refusal (e.g. an ARTCC the caller may not work) must not be only gray status-bar text.
             AddWarningEntry($"[WARN] Create room failed: {ex.Message}");
@@ -461,14 +456,11 @@ public partial class MainViewModel
         try
         {
             await _connection.CloseRoomAsync(roomId);
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Closed room {RoomId} after joining it failed", roomId);
-            }
+            _log.ClosedRoomAfterJoiningItFailed(roomId);
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "CloseRoom {RoomId} failed after joining it failed", roomId);
+            _log.CloseRoomFailedAfterJoiningItFailed(ex, roomId);
             AddWarningEntry($"[WARN] Could not close room {roomId} after joining it failed: {ex.Message}");
         }
     }
@@ -495,7 +487,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "JoinRoom failed");
+            _log.JoinRoomFailed(ex);
             StatusText = $"Join room error: {ex.Message}";
         }
     }
@@ -514,7 +506,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "LeaveRoom failed");
+            _log.LeaveRoomFailed(ex);
         }
 
         ClearRoomState();
@@ -537,7 +529,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to refresh room list");
+            _log.FailedToRefreshRoomList(ex);
         }
     }
 
@@ -599,7 +591,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "KickMember failed");
+            _log.KickMemberFailed(ex);
             StatusText = $"Kick error: {ex.Message}";
         }
     }
@@ -614,11 +606,7 @@ public partial class MainViewModel
             List<CrcLobbyClientDto> lobby = await _connection.GetCrcLobbyClientsAsync();
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.LogInformation(
-                    "[CrcLobby] Pull returned: {Count} clients ({Details})",
-                    lobby.Count,
-                    string.Join(", ", lobby.Select(c => $"{c.ClientId}({c.DisplayName ?? "no-name"})"))
-                );
+                _log.CrcLobbyPullReturnedClients(lobby.Count, string.Join(", ", lobby.Select(c => $"{c.ClientId}({c.DisplayName ?? "no-name"})")));
             }
 
             CrcLobbyClients.Clear();
@@ -636,7 +624,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to refresh CRC lists");
+            _log.FailedToRefreshCRCLists(ex);
         }
     }
 
@@ -653,7 +641,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "PullCrcClient failed");
+            _log.PullCrcClientFailed(ex);
             StatusText = $"Pull error: {ex.Message}";
         }
     }
@@ -678,7 +666,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to refresh RPO lobby");
+            _log.FailedToRefreshRPOLobby(ex);
         }
     }
 
@@ -697,7 +685,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "PullRpo failed");
+            _log.PullRpoFailed(ex);
             StatusText = $"Pull error: {ex.Message}";
         }
     }
@@ -727,7 +715,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "KickCrcClient failed");
+            _log.KickCrcClientFailed(ex);
             StatusText = $"Kick error: {ex.Message}";
         }
     }
@@ -766,7 +754,7 @@ public partial class MainViewModel
             }
             catch (Exception ex)
             {
-                _log.LogError(ex, "FindRoomForMyCid after reconnect failed");
+                _log.FindRoomForMyCidAfterReconnectFailed(ex);
             }
         }
 
@@ -813,7 +801,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Rejoin room after reconnect failed");
+            _log.RejoinRoomAfterReconnectFailed(ex);
         }
     }
 
@@ -834,7 +822,7 @@ public partial class MainViewModel
             string reason = error is not null
                 ? $"Connection to {_connectedServerUrl} lost — {error.Message}"
                 : $"Connection to {_connectedServerUrl} closed";
-            _log.LogWarning(error, "Connection closed permanently");
+            _log.ConnectionClosedPermanently(error);
             IsConnected = false;
             StatusText = reason;
             AddSystemEntry(reason);
@@ -913,7 +901,7 @@ public partial class MainViewModel
             }
             catch (Exception ex)
             {
-                _log.LogError(ex, "Auto-join on RoomAvailableForCid failed");
+                _log.AutoJoinOnRoomAvailableForCidFailed(ex);
             }
         });
     }
@@ -1149,8 +1137,7 @@ public partial class MainViewModel
     {
         if (_log.IsEnabled(LogLevel.Information))
         {
-            _log.LogInformation(
-                "[CrcLobby] Push received: {Count} clients ({Details})",
+            _log.CrcLobbyPushReceivedClients(
                 dto.Clients.Count,
                 string.Join(", ", dto.Clients.Select(c => $"{c.ClientId}({c.DisplayName ?? "no-name"})"))
             );
@@ -1262,7 +1249,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "AssignAircraft failed");
+            _log.AssignAircraftFailed(ex);
             sink.ReportError($"Assign error: {ex.Message}");
         }
     }
@@ -1277,7 +1264,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "UnassignAircraft failed");
+            _log.UnassignAircraftFailed(ex);
             sink.ReportError($"Unassign error: {ex.Message}");
         }
     }
@@ -1294,7 +1281,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to fetch assignments");
+            _log.FailedToFetchAssignments(ex);
         }
     }
 
@@ -1320,7 +1307,9 @@ public partial class MainViewModel
 
     private async Task GiveControlAsync(string callsign, string targetInitials, ICommandTextSink sink)
     {
-        AssignableMemberDto? member = AssignableMembers.FirstOrDefault(m => m.Initials == targetInitials.ToUpperInvariant());
+        AssignableMemberDto? member = AssignableMembers.FirstOrDefault(m =>
+            string.Equals(m.Initials, targetInitials, StringComparison.OrdinalIgnoreCase)
+        );
         if (member is null)
         {
             sink.ReportError($"No room member with initials '{targetInitials}'");
@@ -1456,4 +1445,94 @@ public partial class MainViewModel
         remainingSeconds > 0
             ? $"Server going down for planned maintenance in ~{remainingSeconds}s — usually back within {RestartDowntimeEstimate}. Commands disabled."
             : $"Server restarting now — usually back within {RestartDowntimeEstimate}. Commands disabled.";
+}
+
+internal static partial class MainViewModelRoomsLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Connection failed")]
+    internal static partial void ConnectionFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch the permitted ARTCCs; assuming the home ARTCC only")]
+    internal static partial void FailedToFetchThePermittedARTCCs(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LeaveRoom on disconnect failed")]
+    internal static partial void LeaveRoomOnDisconnectFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OpenStripsInBrowser failed for {Url}")]
+    internal static partial void OpenStripsInBrowserFailedFor(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OpenTdlsInBrowser failed for {Url}")]
+    internal static partial void OpenTdlsInBrowserFailedFor(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "CopyTrafficFeedUrl skipped: room {RoomId}, server URL set {HasUrl}, clipboard set {HasClipboard}"
+    )]
+    internal static partial void CopyTrafficFeedUrlSkippedRoomServerURLSet(this ILogger logger, string? roomId, bool hasUrl, bool hasClipboard);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CopyTrafficFeedUrl failed for {Url}")]
+    internal static partial void CopyTrafficFeedUrlFailedFor(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "CreateRoom failed")]
+    internal static partial void CreateRoomFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Closed room {RoomId} after joining it failed")]
+    internal static partial void ClosedRoomAfterJoiningItFailed(this ILogger logger, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CloseRoom {RoomId} failed after joining it failed")]
+    internal static partial void CloseRoomFailedAfterJoiningItFailed(this ILogger logger, Exception ex, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "JoinRoom failed")]
+    internal static partial void JoinRoomFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LeaveRoom failed")]
+    internal static partial void LeaveRoomFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh room list")]
+    internal static partial void FailedToRefreshRoomList(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "KickMember failed")]
+    internal static partial void KickMemberFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[CrcLobby] Pull returned: {Count} clients ({Details})")]
+    internal static partial void CrcLobbyPullReturnedClients(this ILogger logger, int count, string details);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh CRC lists")]
+    internal static partial void FailedToRefreshCRCLists(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "PullCrcClient failed")]
+    internal static partial void PullCrcClientFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to refresh RPO lobby")]
+    internal static partial void FailedToRefreshRPOLobby(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "PullRpo failed")]
+    internal static partial void PullRpoFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "KickCrcClient failed")]
+    internal static partial void KickCrcClientFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "FindRoomForMyCid after reconnect failed")]
+    internal static partial void FindRoomForMyCidAfterReconnectFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rejoin room after reconnect failed")]
+    internal static partial void RejoinRoomAfterReconnectFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection closed permanently")]
+    internal static partial void ConnectionClosedPermanently(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Auto-join on RoomAvailableForCid failed")]
+    internal static partial void AutoJoinOnRoomAvailableForCidFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[CrcLobby] Push received: {Count} clients ({Details})")]
+    internal static partial void CrcLobbyPushReceivedClients(this ILogger logger, int count, string details);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "AssignAircraft failed")]
+    internal static partial void AssignAircraftFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "UnassignAircraft failed")]
+    internal static partial void UnassignAircraftFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch assignments")]
+    internal static partial void FailedToFetchAssignments(this ILogger logger, Exception ex);
 }

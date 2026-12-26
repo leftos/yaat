@@ -274,7 +274,7 @@ public static class GateAreaRules
 
         if ((warnings.Count > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Airport} area {Area}: {Count} overlap warnings", layout.AirportId, area.Area, warnings.Count);
+            Log.AreaOverlapWarnings(layout.AirportId, area.Area, warnings.Count);
         }
 
         return warnings;
@@ -467,4 +467,10 @@ public static class GateAreaRules
         var alias = new ParkingAreaAlias(ParkingAreaState.Compact(area.Name), [pattern.Trim().ToUpperInvariant()], null);
         return ArrivalExitSide.AllAreaStands(layout, [alias])[0].Stands;
     }
+}
+
+internal static partial class GateAreaRulesLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport} area {Area}: {Count} overlap warnings")]
+    internal static partial void AreaOverlapWarnings(this ILogger logger, string airport, string area, int count);
 }

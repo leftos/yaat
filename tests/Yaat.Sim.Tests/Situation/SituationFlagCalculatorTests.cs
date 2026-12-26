@@ -1400,17 +1400,17 @@ public class SituationFlagCalculatorTests
     }
 
     /// <summary>
-    /// KCCR, S19R expected (a VOR final offset from 19R's centerline), on its published course 1 NM outside FAWNE at FAWNE's
-    /// altitude: set, though a centerline wedge for 19R would not hold it.
+    /// KOAK, S10R expected (a VOR final offset from 10R's centerline), on its published course 1 NM outside DATTS at DATTS's
+    /// altitude: set, though a centerline wedge for 10R would not hold it.
     /// </summary>
     [Fact]
     public void EstablishedFinal_OffsetFinalPastTheCenterlineWedge_IsSet()
     {
-        ExpectedFinal final = Final("CCR", "S19R");
-        double outNm = OutNm(final, FixPosition(final, "FAWNE")) + 1.0;
+        ExpectedFinal final = Final("OAK", "S10R");
+        double outNm = OutNm(final, FixPosition(final, "DATTS")) + 1.0;
         Assert.True(outNm < ExpectedFinalGeometry.MaxRangeNm, $"{outNm:F1} NM out");
         AircraftState ac = Place(final, outNm, 0.0);
-        ac.Altitude = FixRestriction(final, "FAWNE").Altitude1Ft;
+        ac.Altitude = FixRestriction(final, "DATTS").Altitude1Ft;
 
         Assert.True(Established(ac));
     }

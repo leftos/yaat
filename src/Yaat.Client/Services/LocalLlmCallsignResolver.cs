@@ -90,14 +90,11 @@ public sealed class LocalLlmCallsignResolver
     {
         if (resolved is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("LLM callsign resolver output did not match any active callsign: {Raw}", raw);
-            }
+            Log.LLMCallsignResolverOutputDidNot(raw);
         }
-        else if (Log.IsEnabled(LogLevel.Information))
+        else
         {
-            Log.LogInformation("LLM callsign resolver mapped transcript to: {Callsign}", resolved);
+            Log.LLMCallsignResolverMappedTranscriptTo(resolved);
         }
     }
 
@@ -148,4 +145,13 @@ public sealed class LocalLlmCallsignResolver
         }
         return null;
     }
+}
+
+internal static partial class LocalLlmCallsignResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "LLM callsign resolver output did not match any active callsign: {Raw}")]
+    internal static partial void LLMCallsignResolverOutputDidNot(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM callsign resolver mapped transcript to: {Callsign}")]
+    internal static partial void LLMCallsignResolverMappedTranscriptTo(this ILogger logger, string callsign);
 }

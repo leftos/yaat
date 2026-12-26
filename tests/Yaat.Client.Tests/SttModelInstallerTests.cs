@@ -425,6 +425,8 @@ public sealed class SttModelInstallerTests : IDisposable
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
             ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public abstract override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default);
     }
 
     /// <summary>A body whose first read signals <paramref name="entered"/> and then waits for its token.</summary>

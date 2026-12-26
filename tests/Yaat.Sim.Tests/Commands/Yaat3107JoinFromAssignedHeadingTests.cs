@@ -194,7 +194,7 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
     }
 
     /// <summary>
-    /// Row 12: the instrument twins judge the intercept from the assigned heading. KCCR S19R publishes a procedure
+    /// Row 12: the instrument twins judge the intercept from the assigned heading. KCCR X19R publishes a procedure
     /// turn, so a straight-in from a heading more than 90 degrees off the course is refused; a standing vector 52 degrees
     /// off the course that meets the final ahead makes the straight-in flyable.
     /// </summary>
@@ -202,7 +202,7 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
     public void Row12_InstrumentStraightIn_JudgedFromTheAssignedHeading()
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        CifpApproachProcedure procedure = navDb.GetApproach("KCCR", "S19R") ?? throw new InvalidOperationException("KCCR S19R missing");
+        CifpApproachProcedure procedure = navDb.GetApproach("KCCR", "X19R") ?? throw new InvalidOperationException("KCCR X19R missing");
         RunwayInfo rwy = navDb.GetRunway("CCR", "19R") ?? throw new InvalidOperationException("KCCR 19R missing");
         FinalApproachCourseResult fac = FinalApproachCourseExtractor.Extract(procedure, rwy, navDb);
         LatLon anchor = fac.AnchorOr(new LatLon(rwy.ThresholdLatitude, rwy.ThresholdLongitude));
@@ -224,7 +224,7 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
         ac.Targets.AssignedMagneticHeading = vector.ToMagnetic(ac.Declination);
         ac.Targets.TargetTrueHeading = vector;
 
-        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("S19R", "KCCR"), ac, 0);
+        CommandResult result = ApproachCommandHandler.TryJoinApproach(new ClearedApproachStraightInCommand("X19R", "KCCR"), ac, 0);
 
         Assert.True(result.Success, result.Message);
     }

@@ -151,10 +151,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
             }
 
             string text = sb.ToString().Trim();
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Whisper transcript: {Text}", text);
-            }
+            Log.WhisperTranscript(text);
 
             if (text.Length == 0 || IsNoiseMarker(text))
             {
@@ -164,7 +161,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("Whisper transcription cancelled");
+            Log.WhisperTranscriptionCancelled();
             throw;
         }
         catch (Exception ex)
@@ -173,7 +170,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
             // mis-interpreted as "empty transcript" — the session never made it into the debug
             // history and the mic status went back to Idle instead of Error. Propagate the
             // exception so the pipeline records the failure visibly.
-            Log.LogError(ex, "Whisper transcription failed");
+            Log.WhisperTranscriptionFailed(ex);
             throw;
         }
         finally
@@ -222,15 +219,15 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
             using var waveFile = new WaveFile(wavStream.ToArray());
             _ = await stt.TranscribeAsync(waveFile, language: "en", ct).ConfigureAwait(false);
 
-            Log.LogInformation("Whisper prewarm complete");
+            Log.WhisperPrewarmComplete();
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("Whisper prewarm cancelled");
+            Log.WhisperPrewarmCancelled();
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Whisper prewarm failed; lazy-load will retry on first PTT");
+            Log.WhisperPrewarmFailedLazyLoadWill(ex);
         }
         finally
         {
@@ -288,7 +285,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
         string source = _config.ModelSource;
         if (string.IsNullOrWhiteSpace(source))
         {
-            Log.LogWarning("Whisper model identifier is empty");
+            Log.WhisperModelIdentifierIsEmpty();
             return null;
         }
 
@@ -301,10 +298,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
 
         try
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Loading LM-Kit Whisper model {Source}", source);
-            }
+            Log.LoadingLMKitWhisperModel(source);
 
             // Source dispatch matches LocalLlmService: rooted file path → file constructor;
             // http/https URI → URI constructor (auto-downloads); bare string → LoadFromModelID
@@ -347,7 +341,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to load LM-Kit Whisper model {Source}", source);
+            Log.FailedToLoadLMKitWhisper(ex, source);
             DisposeHandles();
             return null;
         }
@@ -361,7 +355,7 @@ public sealed class WhisperSttEngine(IWhisperRuntimeConfig config) : IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Error disposing LM-Kit Whisper model");
+            Log.ErrorDisposingLMKitWhisperModel(ex);
         }
 
         _stt = null;
@@ -544,4 +538,37 @@ public static class WavHeader
         }
         return new Pcm16Audio(samples, sampleRate);
     }
+}
+
+internal static partial class WhisperSttEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Whisper transcript: {Text}")]
+    internal static partial void WhisperTranscript(this ILogger logger, string text);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper transcription cancelled")]
+    internal static partial void WhisperTranscriptionCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Whisper transcription failed")]
+    internal static partial void WhisperTranscriptionFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper prewarm complete")]
+    internal static partial void WhisperPrewarmComplete(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper prewarm cancelled")]
+    internal static partial void WhisperPrewarmCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Whisper prewarm failed; lazy-load will retry on first PTT")]
+    internal static partial void WhisperPrewarmFailedLazyLoadWill(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Whisper model identifier is empty")]
+    internal static partial void WhisperModelIdentifierIsEmpty(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading LM-Kit Whisper model {Source}")]
+    internal static partial void LoadingLMKitWhisperModel(this ILogger logger, string source);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load LM-Kit Whisper model {Source}")]
+    internal static partial void FailedToLoadLMKitWhisper(this ILogger logger, Exception ex, string source);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Error disposing LM-Kit Whisper model")]
+    internal static partial void ErrorDisposingLMKitWhisperModel(this ILogger logger, Exception ex);
 }

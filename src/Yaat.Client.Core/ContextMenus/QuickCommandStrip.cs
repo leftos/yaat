@@ -841,10 +841,7 @@ public static class QuickCommandStrip
                 return top.Y;
             }
 
-            Log.LogWarning(
-                "Quick-command strip flyout opened before the menu was laid out: the strip has no place in the menu yet, "
-                    + "so the flyout's top meets the menu's top"
-            );
+            Log.QuickCommandStripFlyoutOpenedBefore();
             return 0;
         }
 
@@ -1244,4 +1241,14 @@ public sealed class QuickCommandLabelLine : MenuItem
             _shift.X = -offset;
         }
     }
+}
+
+internal static partial class QuickCommandStripLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Quick-command strip flyout opened before the menu was laid out: the strip has no place in the menu yet, "
+            + "so the flyout's top meets the menu's top"
+    )]
+    internal static partial void QuickCommandStripFlyoutOpenedBefore(this ILogger logger);
 }

@@ -170,7 +170,10 @@ public class PendingReasonsTests
 
             TextBlock reason = Assert.Single(VisibleTexts(view), t => t.Text == "in 0:42");
             Assert.True(view.TryFindResource("YaatWarningBrush", view.ActualThemeVariant, out object? amber));
-            Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(amber).Color, Assert.IsAssignableFrom<ISolidColorBrush>(reason.Foreground).Color);
+            Assert.Equal(
+                Assert.IsType<ISolidColorBrush>(amber, exactMatch: false).Color,
+                Assert.IsType<ISolidColorBrush>(reason.Foreground, exactMatch: false).Color
+            );
 
             TextBlock active = Assert.Single(VisibleTexts(view), t => t.Text == "active");
             TextBlock command = Assert.Single(VisibleTexts(view), t => t.Text == "Climb and maintain 5,000");

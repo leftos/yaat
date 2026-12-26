@@ -18,8 +18,8 @@ namespace Yaat.Sim.Tests.Simulation;
 /// the 180° in OneEightyTurnDirection would cross to the non-manoeuvring side and roll out diverging from the inbound
 /// course. The cap on the 45° leg and the timer expiry keep their 180° in OneEightyTurnDirection.
 ///
-/// The KCCR S19R turn (inbound 207.6°T, PT heading 072.6°T, left turn back) starts at heading 027.6°T and turns right to
-/// 252.6°T — 225° through the barb side.
+/// The KCCR X19R turn at KTLIN (inbound 198.0°T, PT heading 062.8°T, left turn back) starts at heading 018.0°T and turns
+/// right to 242.8°T, turning right about 225° through the barb side.
 /// </summary>
 public class ProcedureTurnOutboundCapTests
 {
@@ -39,7 +39,7 @@ public class ProcedureTurnOutboundCapTests
     [Fact]
     public void DistanceCapOnOutboundRadial_TurnsTowardTheBarbSide_AndCompletesInbound()
     {
-        ProcedureTurnPhase built = BuildKccrS19RPt();
+        ProcedureTurnPhase built = BuildKccrX19RPt();
         double outboundHeadingDeg = built.InboundCourseDeg + 180.0;
         double rolloutHeadingDeg = built.PtOutboundCourseDeg + 180.0;
         TurnDirection barb = Opposite(built.OneEightyTurnDirection);
@@ -88,7 +88,7 @@ public class ProcedureTurnOutboundCapTests
     [Fact]
     public void DistanceCapOnPtOutboundLeg_KeepsTheOneEightyTurnDirection()
     {
-        ProcedureTurnPhase built = BuildKccrS19RPt();
+        ProcedureTurnPhase built = BuildKccrX19RPt();
         double rolloutHeadingDeg = built.PtOutboundCourseDeg + 180.0;
         double sign = built.OneEightyTurnDirection == TurnDirection.Right ? 1.0 : -1.0;
 
@@ -187,11 +187,11 @@ public class ProcedureTurnOutboundCapTests
         FlightPhysics.Update(aircraft, TickSeconds);
     }
 
-    private static ProcedureTurnPhase BuildKccrS19RPt()
+    private static ProcedureTurnPhase BuildKccrX19RPt()
     {
         NavigationDatabase navDb = Assert.IsType<NavigationDatabase>(TestVnasData.NavigationDb);
         NavigationDatabase.SetInstance(navDb);
-        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KCCR", "S19R"));
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(navDb.GetApproach("KCCR", "X19R"));
         CifpLeg piLeg = Assert.IsType<CifpLeg>(procedure.ProcedureTurnLeg);
         RunwayInfo runway = Assert.IsType<RunwayInfo>(navDb.GetRunway("KCCR", "19R"));
         TrueHeading finalCourse = FinalApproachCourseExtractor.Extract(procedure, runway, navDb).Course;

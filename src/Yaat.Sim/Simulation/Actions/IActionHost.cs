@@ -70,7 +70,7 @@ public interface IActionHost : IStateChangeConsumer
     /// <summary>A <c>TIMER</c> set or cancelled a scenario timer.</summary>
     void OnTimersChanged();
 
-    /// <summary><c>CON</c> / <c>CON+</c> / <c>DECON</c> changed the manual consolidation overrides.</summary>
+    /// <summary><c>CONS</c> / <c>CONS+</c> / <c>DECON</c> changed the manual consolidation overrides.</summary>
     void OnConsolidationChanged();
 
     /// <summary><c>HFR</c> / <c>HFROFF</c> / <c>REL</c> changed the held-departure picture.</summary>

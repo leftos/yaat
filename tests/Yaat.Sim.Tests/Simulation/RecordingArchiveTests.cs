@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
@@ -13,7 +14,7 @@ using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests.Simulation;
 
-public class RecordingArchiveTests : IDisposable
+public sealed class RecordingArchiveTests : IDisposable
 {
     private readonly IDisposable _isolation;
 
@@ -162,6 +163,64 @@ public class RecordingArchiveTests : IDisposable
         baseRecording.WindGridPins?.Dispose();
         Assert.Null(full.ScenarioSidecarJson);
         Assert.Null(baseRecording.ScenarioSidecarJson);
+    }
+
+    /// <summary>
+    /// A controller-AI session's configuration rides snapshot 0 into the archive, and both recording builders read it back as
+    /// <see cref="SessionRecording.InitialControllerAi"/>, the field a replay publishes the AI-staffed positions from.
+    /// </summary>
+    [Fact]
+    public void WriteToBytes_WithAControllerAiScenario_RestoresItsConfigurationAsTheInitialControllerAi()
+    {
+        ControllerAiConfigDto config = new ControllerAiConfig
+        {
+            Seed = 9,
+            EnabledPositionIds = ["pos-ground", "pos-tower"],
+            RoleOverrides = new Dictionary<string, ControlRole>(StringComparer.Ordinal),
+            RunwayInUse = "30",
+            RunwayConfigurations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+        }.ToSnapshot();
+        JsonNode state = JsonNode.Parse(JsonSerializer.Serialize(CreateMinimalSnapshot(0), RecordingJsonOptions.Default))!;
+        state["Scenario"]!["ControllerAi"] = JsonNode.Parse(JsonSerializer.Serialize(config, RecordingJsonOptions.Default));
+        StateSnapshotDto withAi = JsonSerializer.Deserialize<StateSnapshotDto>(state.ToJsonString(), RecordingJsonOptions.Default)!;
+        var recording = new SessionRecording
+        {
+            Version = 2,
+            ScenarioJson = """{"scenarioId":"test-123","name":"Test Scenario"}""",
+            RngSeed = 42,
+            Actions = [new RecordedCommand(0, "AAL100", "H270", "LF", "conn1")],
+            TotalElapsedSeconds = 5,
+            Snapshots =
+            [
+                new TimedSnapshot
+                {
+                    ElapsedSeconds = 0,
+                    ActionIndex = 0,
+                    State = withAi,
+                },
+                new TimedSnapshot
+                {
+                    ElapsedSeconds = 5,
+                    ActionIndex = 0,
+                    State = CreateMinimalSnapshot(5),
+                },
+            ],
+        };
+
+        using var ms = new MemoryStream(RecordingArchiveWriter.WriteToBytes(recording));
+        using var archive = RecordingArchive.Open(ms);
+        SessionRecording baseRecording = archive.ToBaseSessionRecording();
+        var full = archive.ToSessionRecording();
+        baseRecording.WindGridPins?.Dispose();
+        full.WindGridPins?.Dispose();
+
+        foreach (SessionRecording read in new[] { baseRecording, full })
+        {
+            Assert.NotNull(read.InitialControllerAi);
+            Assert.Equal(["pos-ground", "pos-tower"], read.InitialControllerAi.EnabledPositionIds);
+            Assert.Equal(9, read.InitialControllerAi.Seed);
+            Assert.Equal("30", read.InitialControllerAi.RunwayInUse);
+        }
     }
 
     [Fact]
@@ -1445,6 +1504,37 @@ public class RecordingArchiveTests : IDisposable
 
         List<string> commands = [.. archive.ReadActionsForReplay().OfType<RecordedCommand>().Select(c => c.Command)];
         Assert.Equal([expectedHeading, expectedCtoRunway, expectedLuawRunway], commands);
+    }
+
+    /// <summary>
+    /// Snapshot schema 66 moved consolidation from CON / CON+ to CONS / CONS+ and made CON a contact alias. A recording made
+    /// before it replays its CON text, after any AS prefix, as the consolidation it was; from 66 on CON is a contact and stays.
+    /// </summary>
+    [Theory]
+    [InlineData(65, "CONS 1T 1F", "CONS+ 1N 1R", "AS NCT_APP CONS 1T 1F", "CONS OAK_TWR")]
+    [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, "CON 1T 1F", "CON+ 1N 1R", "AS NCT_APP CON 1T 1F", "CON OAK_TWR")]
+    public void ReadActionsForReplay_RewritesConToConsOnlyForAPre66Recording(
+        int firstSnapshotSchema,
+        string expectedBasic,
+        string expectedFull,
+        string expectedPrefixed,
+        string expectedContact
+    )
+    {
+        SessionRecording recording = CreateTestRecording(1, scenarioSidecarJson: null);
+        recording.Actions.Clear();
+        recording.Actions.AddRange([
+            new RecordedCommand(1, "", "CON 1T 1F", "LF", "conn1"),
+            new RecordedCommand(2, "", "CON+ 1N 1R", "LF", "conn1"),
+            new RecordedCommand(3, "", "AS NCT_APP CON 1T 1F", "LF", "conn1"),
+            new RecordedCommand(4, "N4", "CON OAK_TWR", "LF", "conn1"),
+        ]);
+        recording.Snapshots![0].State.SchemaVersion = firstSnapshotSchema;
+
+        using var archive = RecordingArchive.Open(new MemoryStream(RecordingArchiveWriter.WriteToBytes(recording)));
+
+        List<string> commands = [.. archive.ReadActionsForReplay().OfType<RecordedCommand>().Select(c => c.Command)];
+        Assert.Equal([expectedBasic, expectedFull, expectedPrefixed, expectedContact], commands);
     }
 
     /// <summary>

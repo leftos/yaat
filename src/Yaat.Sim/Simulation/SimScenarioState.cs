@@ -156,7 +156,7 @@ public sealed class SimScenarioState
         }
         catch (ArgumentOutOfRangeException ex)
         {
-            Log.LogWarning(ex, "Ignoring the student's lowest worked level {Level}: {Reason}", StudentLowestWorkedLevel, ex.Message);
+            Log.IgnoringTheStudentSLowestWorked(ex, StudentLowestWorkedLevel, ex.Message);
             return null;
         }
     }
@@ -961,4 +961,10 @@ public sealed class SimScenarioState
         ActiveRunways withoutTriggers = ActiveRunwaysWithoutTriggers;
         return withoutTriggers.Equals(ActiveRunways) ? null : ActiveRunwayListParser.ToTokenLists(withoutTriggers);
     }
+}
+
+internal static partial class SimScenarioStateLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignoring the student's lowest worked level {Level}: {Reason}")]
+    internal static partial void IgnoringTheStudentSLowestWorked(this ILogger logger, Exception ex, Pilot.AtcPositionLevel? level, string reason);
 }

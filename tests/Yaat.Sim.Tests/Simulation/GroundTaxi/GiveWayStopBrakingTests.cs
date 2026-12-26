@@ -350,7 +350,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     /// <summary>The H2 scenario with N738SP flying <paramref name="type"/> instead of a C172.</summary>
     private static string WithHeldType(string type)
     {
-        JsonNode scenario = Assert.IsAssignableFrom<JsonNode>(JsonNode.Parse(Scenario));
+        JsonNode scenario = Assert.IsType<JsonNode>(JsonNode.Parse(Scenario), exactMatch: false);
         JsonNode held = Assert.Single(scenario["aircraft"]!.AsArray(), a => (string?)a?["aircraftId"] == KoakFollowClip.Follower)!;
         held["aircraftType"] = type;
         held["flightplan"]!["aircraftType"] = type;
@@ -1039,7 +1039,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     /// </summary>
     private static string WithLeadOnCEastOfJ()
     {
-        JsonNode scenario = Assert.IsAssignableFrom<JsonNode>(JsonNode.Parse(Scenario));
+        JsonNode scenario = Assert.IsType<JsonNode>(JsonNode.Parse(Scenario), exactMatch: false);
         JsonNode lead = Assert.Single(scenario["aircraft"]!.AsArray(), a => (string?)a?["aircraftId"] == KoakFollowClip.Lead)!;
         JsonNode conditions = lead["startingConditions"]!;
         conditions["coordinates"]!["lat"] = 37.729696;
@@ -1160,7 +1160,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     /// <summary>The H2 scenario with N738SP of <paramref name="type"/> and N52417 standing on taxiway J (see <see cref="WithLeadOnJ"/>).</summary>
     private static string WithHeldTypeAndLeadOnJ(string type)
     {
-        JsonNode scenario = Assert.IsAssignableFrom<JsonNode>(JsonNode.Parse(WithLeadOnJ()));
+        JsonNode scenario = Assert.IsType<JsonNode>(JsonNode.Parse(WithLeadOnJ()), exactMatch: false);
         JsonNode held = Assert.Single(scenario["aircraft"]!.AsArray(), a => (string?)a?["aircraftId"] == KoakFollowClip.Follower)!;
         held["aircraftType"] = type;
         held["flightplan"]!["aircraftType"] = type;
@@ -1246,7 +1246,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     /// </summary>
     private static string WithLeadOnJ()
     {
-        JsonNode scenario = Assert.IsAssignableFrom<JsonNode>(JsonNode.Parse(Scenario));
+        JsonNode scenario = Assert.IsType<JsonNode>(JsonNode.Parse(Scenario), exactMatch: false);
         JsonNode lead = Assert.Single(scenario["aircraft"]!.AsArray(), a => (string?)a?["aircraftId"] == KoakFollowClip.Lead)!;
         JsonNode conditions = lead["startingConditions"]!;
         conditions["coordinates"]!["lat"] = 37.730627;

@@ -557,7 +557,7 @@ public class TaxiwayTurnAboutAimTests(ITestOutputHelper output)
                     > GroundNavigator.EntryAlignmentThresholdDeg
                 )
             );
-        JsonNode json = Assert.IsAssignableFrom<JsonNode>(JsonSerializer.SerializeToNode(picked, RecordingJsonOptions.Default));
+        JsonNode json = Assert.IsType<JsonNode>(JsonSerializer.SerializeToNode(picked, RecordingJsonOptions.Default), exactMatch: false);
         JsonObject playback = Assert.Single(
             GroundNavigatorArcRestoreTests.PlaybackObjects(json),
             p => p[nameof(GroundNavigatorPlaybackDto.TurnAboutRollOutOffsetFt)] is not null

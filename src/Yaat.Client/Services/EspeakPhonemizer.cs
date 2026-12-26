@@ -64,7 +64,7 @@ public static class EspeakPhonemizer
             return modelLang;
         }
 
-        Log.LogWarning("TTS model has no language metadata; phonemizing as {Voice}.", DefaultVoice);
+        Log.TTSModelHasNoLanguageMetadata(DefaultVoice);
         return DefaultVoice;
     }
 
@@ -94,10 +94,7 @@ public static class EspeakPhonemizer
             throw new InvalidOperationException($"piper-phonemize failed to initialize from {fullPath}.");
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Initialized piper-phonemize from {EspeakDataDir}; sample rate {SampleRate} Hz.", fullPath, sampleRate);
-        }
+        Log.InitializedPiperPhonemizeFromSampleRate(fullPath, sampleRate);
         return fullPath;
     }
 
@@ -135,4 +132,13 @@ public static class EspeakPhonemizer
 
         return [.. codepoints];
     }
+}
+
+internal static partial class EspeakPhonemizerLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "TTS model has no language metadata; phonemizing as {Voice}.")]
+    internal static partial void TTSModelHasNoLanguageMetadata(this ILogger logger, string voice);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Initialized piper-phonemize from {EspeakDataDir}; sample rate {SampleRate} Hz.")]
+    internal static partial void InitializedPiperPhonemizeFromSampleRate(this ILogger logger, string espeakDataDir, int sampleRate);
 }

@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// phase-clearing vector emits, so the next entry resolves against the new destination — whether the
 /// entry arrives in its own transmission or chained behind the APT with a semicolon.
 /// </summary>
-public class AptCancelsPatternAtOtherAirportTests : IDisposable
+public sealed class AptCancelsPatternAtOtherAirportTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

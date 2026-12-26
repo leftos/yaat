@@ -57,11 +57,11 @@ public class NavdataRoutePairerLimitTests
     [Fact]
     public void TerminalEnd_KeepsTheLegAtFiftyNm()
     {
-        // CCR (Concord) is a terminal-class VOR: 25 NM of service volume at each end (AIM 1-1-8 TBL 1-1-1).
-        Assert.Equal(NavaidServiceVolume.Terminal, Db.GetNavaidServiceVolume("CCR"));
+        // AHC (Amedee) is a terminal-class VOR: 25 NM of service volume at each end (AIM 1-1-8 TBL 1-1-1).
+        Assert.Equal(NavaidServiceVolume.Terminal, Db.GetNavaidServiceVolume("AHC"));
         Assert.Equal(NavaidServiceVolume.High, Db.GetNavaidServiceVolume("LHS"));
 
-        Assert.Equal(NavdataRoutePairer.ShortLegLimitNm, NavdataRoutePairer.LegLimitNm(Db, Leg("CCR", "LHS")));
+        Assert.Equal(NavdataRoutePairer.ShortLegLimitNm, NavdataRoutePairer.LegLimitNm(Db, Leg("AHC", "LHS")));
     }
 
     [Fact]

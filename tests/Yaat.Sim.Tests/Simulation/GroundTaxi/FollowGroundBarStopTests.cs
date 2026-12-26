@@ -923,7 +923,7 @@ public class FollowGroundBarStopTests(ITestOutputHelper output)
     /// <summary><paramref name="scenarioJson"/> with <paramref name="callsign"/> flying <paramref name="type"/>.</summary>
     private static string WithAircraftType(string scenarioJson, string callsign, string type)
     {
-        JsonNode scenario = Assert.IsAssignableFrom<JsonNode>(JsonNode.Parse(scenarioJson));
+        JsonNode scenario = Assert.IsType<JsonNode>(JsonNode.Parse(scenarioJson), exactMatch: false);
         JsonNode aircraft = Assert.Single(scenario["aircraft"]!.AsArray(), a => (string?)a?["aircraftId"] == callsign)!;
         aircraft["aircraftType"] = type;
         aircraft["flightplan"]!["aircraftType"] = type;

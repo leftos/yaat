@@ -25,13 +25,13 @@ namespace Yaat.Sim.Tests.Acceptance;
 [Collection("Acceptance")]
 public class SfoRampOrbitRegressionTests(ITestOutputHelper output)
 {
-    public static IEnumerable<object[]> OrbitPronePairs()
+    public static TheoryData<string, TaxiPair> OrbitPronePairs()
     {
         string[] origins = ["CG3", "CG2", "SIG4", "SIG2"];
+        var rows = new TheoryData<string, TaxiPair>();
         foreach (string origin in origins)
         {
-            yield return new object[]
-            {
+            rows.Add(
                 $"SFO_{origin}-to-10L_jet",
                 new TaxiPair(
                     PairId: $"SFO_{origin}-to-10L_jet",
@@ -43,9 +43,11 @@ public class SfoRampOrbitRegressionTests(ITestOutputHelper output)
                     DestinationRunway: "10L",
                     Category: AircraftCategory.Jet,
                     AircraftType: TaxiCoverageData.DefaultJetType
-                ),
-            };
+                )
+            );
         }
+
+        return rows;
     }
 
     [Theory]

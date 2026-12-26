@@ -11,6 +11,12 @@ namespace Yaat.Client.Tests;
 /// </summary>
 public class TdlsHubJsonContextTests
 {
+    private static readonly JsonSerializerOptions TdlsHubCaseInsensitiveJson = new()
+    {
+        TypeInfoResolver = YaatTdlsHubJsonContext.Default,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private static readonly JsonSerializerOptions ContextOnly = new() { TypeInfoResolver = YaatTdlsHubJsonContext.Default };
 
     /// <summary>The server's ScenarioLoaded and ScenarioUnloaded payloads, whose content the browser ignores.</summary>
@@ -19,7 +25,7 @@ public class TdlsHubJsonContextTests
     [InlineData("{}")]
     public void ScenarioChangedPayload_DeserializesThroughTheTdlsContextAlone(string json)
     {
-        object? payload = JsonSerializer.Deserialize(json, typeof(BrowserTdlsScenarioChangedDto), ContextOnly);
+        object? payload = JsonSerializer.Deserialize<BrowserTdlsScenarioChangedDto>(json, ContextOnly);
 
         Assert.IsType<BrowserTdlsScenarioChangedDto>(payload);
     }
@@ -32,10 +38,9 @@ public class TdlsHubJsonContextTests
     [Fact]
     public void SentClearance_DeserializesTheSidAndTransitionNames()
     {
-        var options = new JsonSerializerOptions { TypeInfoResolver = YaatTdlsHubJsonContext.Default, PropertyNameCaseInsensitive = true };
         const string json = """{"sid":"cfg-west-cndel","transition":"t-sns","sidName":"CNDEL5","transitionName":"SNS"}""";
 
-        var clearance = (ClearanceDto?)JsonSerializer.Deserialize(json, typeof(ClearanceDto), options);
+        ClearanceDto? clearance = JsonSerializer.Deserialize<ClearanceDto>(json, TdlsHubCaseInsensitiveJson);
 
         Assert.NotNull(clearance);
         Assert.Equal("cfg-west-cndel", clearance.Sid);

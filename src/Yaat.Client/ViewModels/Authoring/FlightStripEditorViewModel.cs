@@ -580,10 +580,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         LoadBays(aircraft, assignment);
         LoadChecks(scenario, aircraft);
         _printed = PrintedFields(aircraft, scenario.PrimaryAirportId);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Flight strip editor on {Callsign}: {Owned} owned steps, {Locked} locked", _callsign, owned.Count, external.Count);
-        }
+        Log.FlightStripEditorOnOwnedSteps(_callsign, owned.Count, external.Count);
     }
 
     // The kinds the timeline lists, owned and locked alike: the full-strip and the half-strip steps.
@@ -727,7 +724,7 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
             return FilingSourceText(verb, seconds);
         }
 
-        Log.LogWarning("Flight strip editor on {Callsign}: {Verb} preset {PresetId} has no firing time", _callsign, verb, print.PresetId);
+        Log.FlightStripEditorOnPresetHas(_callsign, verb, print.PresetId);
         return FilingSourceNoTimeText(verb);
     }
 
@@ -801,4 +798,13 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
             Reload();
         }
     }
+}
+
+internal static partial class FlightStripEditorViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Flight strip editor on {Callsign}: {Owned} owned steps, {Locked} locked")]
+    internal static partial void FlightStripEditorOnOwnedSteps(this ILogger logger, string callsign, int owned, int locked);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Flight strip editor on {Callsign}: {Verb} preset {PresetId} has no firing time")]
+    internal static partial void FlightStripEditorOnPresetHas(this ILogger logger, string callsign, string verb, string? presetId);
 }

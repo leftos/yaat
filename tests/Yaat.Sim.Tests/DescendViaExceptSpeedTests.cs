@@ -976,7 +976,7 @@ public class DescendViaExceptSpeedTests
         Assert.Equal("Descend via the OAKES3 arrival, except maintain 250 knots until SULRR", result.Message);
     }
 
-    private static ParsedCommand Parse(string text) => Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse(text).Value);
+    private static ParsedCommand Parse(string text) => Assert.IsType<ParsedCommand>(CommandParser.Parse(text).Value, exactMatch: false);
 
     private static void AssertNothingChanged(AircraftState aircraft, int assignedKts)
     {

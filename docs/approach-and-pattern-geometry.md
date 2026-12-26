@@ -633,7 +633,7 @@ legal 30–45° helicopter cut.
 to **180°**, which makes the bust-through branch unreachable: the aircraft captures the FAC at *any* angle,
 overshoots laterally, and S-turns back under `FinalApproachPhase`. Don't assume the category gate is always active.
 
-**Parallel-offset anchor.** For parallel-offset approaches (e.g. KDCA LDA-X 19, KCCR S19R) the FAC line does not
+**Parallel-offset anchor.** For parallel-offset approaches (e.g. KDCA LDA-X 19, KCCR X19R) the FAC line does not
 pass through the threshold. The phase measures cross-track against `ActiveApproach.FinalApproachAnchorLat/Lon` when
 set, falling back to the threshold otherwise (the `InterceptCoursePhase` anchor fields). `FinalApproachPhase` uses the same
 anchor. Code that hard-codes the threshold breaks offset approaches.
@@ -755,7 +755,7 @@ A hold-in-lieu built by CAPP/JAPP anchors at the IAF the aircraft enters at and 
 
 A CIFP hold leg's (HA/HF/HM) course field is the **inbound** holding course.
 
-The hold-in-lieu (`BuildHoldInLieuPhase`) and the missed-approach hold (`ExtractMissedApproachHold`) convert it to true with the published-course declination above, taking the navaid of the preceding leg that ends at the same fix when the hold leg names none: KCCR S19R's `HM REJOY 223.6` → 240.6°T (CCR E017), KACV R01's `HF SEGVE 012.7` → 030°T (no navaid, KACV E017), KMOD I28R's `HF ZELAT 288.1` → 304°T (IMOD, KMOD E016). `InboundCourse` is an int, rounded.
+The hold-in-lieu (`BuildHoldInLieuPhase`) and the missed-approach hold (`ExtractMissedApproachHold`) convert it to true with the published-course declination above, taking the navaid of the preceding leg that ends at the same fix when the hold leg names none: KCCR X19R's `HM REJOY 195.0` → 212.0°T (SGD E017), KACV R01's `HF SEGVE 012.7` → 030°T (no navaid, KACV E017), KMOD I28R's `HF ZELAT 288.1` → 304°T (IMOD, KMOD E016). `InboundCourse` is an int, rounded.
 
 - **A published hold leg wins; the AIM times fill only a leg nobody gave.** The hold-in-lieu and the missed-approach hold fly the CIFP leg's `LegDistanceNm` as a distance leg. A `HOLDP` leg the controller gave wins over everything; an omitted one takes AIM 5-3-8.j.4.a, 1 minute at or below 14,000 ft and 1.5 minutes above, read at the altitude the hold will be flown at and fixed when the hold is issued (`NavigationCommandHandler.ResolveHoldLeg`, `StandardHoldLegMinutes`).
 - **Leg timing** is minute-based (`IsMinuteBased`, `LegLength × 60 s`) or distance-based
@@ -779,12 +779,12 @@ The hold-in-lieu (`BuildHoldInLieuPhase`) and the missed-approach hold (`Extract
 anchored at a published fix, built from a CIFP PI leg in `ApproachCommandHandler`. **Six-state** machine
 (`PtState`): `NavigateToFix → Outbound → TurnToPtOutbound → PtOutbound → TurnToInbound → InterceptInbound`.
 
-- **Inbound course** (`ApproachCommandHandler.ResolveProcedureTurnInboundCourse`): the course of the leg into the PT fix — first a course leg after the PI leg in its own transition (KACK S24: `CF ACK 239.6`), then the common legs, FAF-role first (KCCR S19R: `CF CCR 190.6`) — never the final approach course. The final course is the fallback only when no such leg carries a course (debug-logged).
+- **Inbound course** (`ApproachCommandHandler.ResolveProcedureTurnInboundCourse`): the course of the leg into the PT fix — first a course leg after the PI leg in its own transition (KACK S24: `CF ACK 239.6`), then the common legs, FAF-role first (KCCR X19R: `CF KTLIN 185.0`) — never the final approach course. The final course is the fallback only when no such leg carries a course (debug-logged).
 - **Magnetic to true**: every published course (PT inbound, the PI leg's PT heading, hold legs, the final approach course in `FinalApproachCourseExtractor`) converts with `NavigationDatabase.GetPublishedCourseDeclination(navaid, navaidRef, airport, fix)`: the recommended navaid's station declination (CIFP navaid records, sections D and PN, cols 75–79; the one of the leg's ICAO region and NDB/VHF kind when navaids share the ident), then the localizer's own declination when the course is referenced to the airport's localizer, then the airport's variation of record, then the modelled declination — never the aircraft's live `Declination` (AIM 1-1-17b.5(j)).
 
   The CR/VR termination radial of a charted SID leg (`DepartureProcedurePhase`) follows the same rule: `ProcedureLegResolver` resolves the navaid's declination once into `ProcedureLeg.RadialDeclinationDeg` (via `RadialConversion.Declination`), and the phase converts with it. A leg restored from a pre-V43 snapshot has none and falls back to the aircraft's live declination (debug-logged). The other departure course legs (CA/VA/VI/CI/CF/VM) still use the live declination (YAAT-1798).
 
-  KCCR S19R via COLLI: CCR E017 → inbound 207.6°T, PT heading 072.6°T, final 188.7°T. A localizer is not in the navaid table, so a localizer-referenced course takes the airport's variation, which matches the localizer record at KMOD and KCCR.
+  KCCR X19R via KTLIN: ICCR localizer E013 → inbound 198.0°T, PT heading 062.8°T, final 198.0°T.
 - **45°-offset leg**: after crossing the fix the aircraft flies the radial outbound (`InboundCourse + 180°`), then
   turns to the published `PtOutboundCourseDeg` (the 45° leg) once established and clear of the fix
   (`MinOutboundSeparationNm = 1.0`). A PI leg with no course falls back to 45° off the outbound course, away from the turn back (warning logged).
@@ -797,9 +797,9 @@ anchored at a published fix, built from a CIFP PI leg in `ApproachCommandHandler
   `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.a.3), except while `SPDN` or `SPEEDF` stands; a plain `SPD` above it is refused "unable, procedure turn" (`FlightCommandHandler.RefuseAboveProcedureTurnCap`).
 - **Inbound intercept** (`TickInterceptInbound`): the aircraft steers onto the inbound course line through the fix with `CourseLineSteering.HeadingToward` (`src/Yaat.Sim/Phases/CourseLineSteering.cs`) — the course corrected 25° per nm of cross-track error, capped at a 45° cut — so it converges on the line from either side instead of homing on the fix.
 - **Established gate** (`TickInterceptInbound`): the phase hands off once the aircraft is heading-aligned *and* either within 5° of the inbound course as seen from the fix (a VOR's half-scale deflection) or within 0.3 nm cross-track of it — the 0.3 nm keeps the gate from shrinking to nothing near the fix.
-- **After the turn** the approach fixes are the procedure's common legs (`BuildApproachFixes`), each with its own restriction and role, not the transition's copy of the anchor: KCCR S19R flies HUKVI (≥1,500) and the FAF CCR (≥1,100) instead of the COLLI transition's CCR at ≥4,000.
+- **After the turn** the approach fixes are the procedure's common legs (`BuildApproachFixes`), each with its own restriction and role, not the transition's copy of the anchor: KCCR X19R flies JOANS (≥2,000), ZUKOP (≥1,500) and the FAF KTLIN (≥1,400) instead of the KTLIN transition's KTLIN at ≥2,800.
 
-  `ApproachNavigationPhase` receives the turn's `InboundJoin` (`PostTurnJoin`, snapshotted) and skips the leading fixes that lie farther before the anchor, along the inbound course, than the aircraft (FAWNE when the turn hands off inside it). When the common legs lack the PT fix (KCHS D21) the anchor is not added back.
+  `ApproachNavigationPhase` receives the turn's `InboundJoin` (`PostTurnJoin`, snapshotted) and skips the leading fixes that lie farther before the anchor, along the inbound course, than the aircraft (JOANS on KCCR X19R when the turn hands off inside it). When the common legs lack the PT fix (KCHS D21) the anchor is not added back.
 - **Altitude**: the turn-fix altitude (`EntryAltitudeFt`: the floor of the flown transition's restriction on the leg into the fix, else the minimum) is the target on `NavigateToFix` only after a published lead leg of that transition. A turn first in its phase list (any JAPP or CAPP, a DCT to the fix, an empty lead) holds an assigned or `CFIX` altitude while it still governs, else the present altitude, to the fix (`ApproachAltitudeHold.HoldAssignedOrPresentAltitude`), and the fix releases it. From outbound until established inbound the target is the turn's minimum (`MinAltitudeFt`, from the PI leg's `AtOrAbove`) in both directions (`ApplyMinimumAltitudeTarget`); a held altitude below it still turns inbound on the timer (`DefaultPtOutboundSeconds = 60`).
 
 ## Glideslope geometry — `GlideSlopeGeometry`
@@ -1520,7 +1520,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   `FinalApproachPhase`. Don't assume the 30° gate is always active.
 - **Parallel-offset approaches don't terminate at the threshold.** `InterceptCoursePhase` and `FinalApproachPhase`
   measure cross-track against `ApproachClearance.FinalApproachAnchorLat/Lon` when set, falling back to the threshold
-  otherwise. Code that hard-codes the threshold breaks offset approaches (KDCA LDA-X 19, KCCR S19R).
+  otherwise. Code that hard-codes the threshold breaks offset approaches (KDCA LDA-X 19, KCCR X19R).
 - **Holding entry sectors are 110°/250°, not 70°.** The `HoldingEntryCalculator` comment says "70-degree sector
   rule," but the code branches on `< 110` and `< 250`. Trust the code.
 - **Holding outbound carries a TRIPLE-drift wind correction** (AIM 5-3-8(j)(8)(c)) and the outbound timer is

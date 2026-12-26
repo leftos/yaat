@@ -131,12 +131,7 @@ public static partial class AutomationGate
             return;
         }
 
-        Log.LogError(
-            "Automation mode: could not cloak {Window} before its first show ({Failure}); "
-                + "ending the client so no uncloaked window reaches the desktop",
-            window.GetType().Name,
-            failure
-        );
+        Log.AutomationModeCouldNotCloakBefore(window.GetType().Name, failure);
         Exit(CloakFailedExitCode);
     }
 
@@ -171,12 +166,7 @@ public static partial class AutomationGate
         string? failure = ApplyCloak(window, cloaked);
         if (failure is not null)
         {
-            Log.LogError(
-                "Automation mode: could not {Action} {Window} when it opened ({Failure}); it keeps its earlier state",
-                cloaked ? "cloak" : "uncloak",
-                window.GetType().Name,
-                failure
-            );
+            Log.AutomationModeCouldNotWhenIt(cloaked ? "cloak" : "uncloak", window.GetType().Name, failure);
         }
     }
 
@@ -190,7 +180,7 @@ public static partial class AutomationGate
         var watchdog = new Thread(() =>
         {
             Thread.Sleep(ExitKillTimeout);
-            Log.LogError("Exit with code {ExitCode} did not finish within {TimeoutSec}s; terminating", exitCode, ExitKillTimeout.TotalSeconds);
+            Log.ExitWithCodeDidNotFinish(exitCode, ExitKillTimeout.TotalSeconds);
             AppLog.Flush();
             using var self = Process.GetCurrentProcess();
             self.Kill();
@@ -265,11 +255,7 @@ public static partial class AutomationGate
             int getWindowError = Marshal.GetLastWin32Error();
             if (getWindowError != 0)
             {
-                Log.LogError(
-                    "Automation mode: could not read the window above {Window}'s owner; it may sit below the owner. Win32 error {Error}",
-                    window.GetType().Name,
-                    getWindowError
-                );
+                Log.AutomationModeCouldNotReadThe(window.GetType().Name, getWindowError);
                 return;
             }
         }
@@ -277,11 +263,7 @@ public static partial class AutomationGate
         if (!SetWindowPos(hwnd, insertAfter, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder))
         {
             int error = Marshal.GetLastWin32Error();
-            Log.LogError(
-                "Automation mode: could not place {Window} above its owner; it may sit below it. Win32 error {Error}",
-                window.GetType().Name,
-                error
-            );
+            Log.AutomationModeCouldNotPlaceAbove(window.GetType().Name, error);
         }
     }
 
@@ -307,11 +289,7 @@ public static partial class AutomationGate
         if (!SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder))
         {
             int error = Marshal.GetLastWin32Error();
-            Log.LogError(
-                "Automation mode: could not move {Window} to the bottom of the Z order; it may open above the user's windows. Win32 error {Error}",
-                window.GetType().Name,
-                error
-            );
+            Log.AutomationModeCouldNotMoveTo(window.GetType().Name, error);
         }
     }
 
@@ -331,12 +309,7 @@ public static partial class AutomationGate
         }
 
         string descriptor = (handle is null) ? "none" : (handle.HandleDescriptor ?? "none");
-        Log.LogWarning(
-            "Automation mode: {Window} has no HWND {Purpose} (platform handle: {Descriptor}); it may sit at the wrong Z position",
-            window.GetType().Name,
-            purpose,
-            descriptor
-        );
+        Log.AutomationModeHasNoHWNDPlatform(window.GetType().Name, purpose, descriptor);
         return false;
     }
 
@@ -349,4 +322,47 @@ public static partial class AutomationGate
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+}
+
+internal static partial class AutomationGateLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation mode: could not cloak {Window} before its first show ({Failure}); "
+            + "ending the client so no uncloaked window reaches the desktop"
+    )]
+    internal static partial void AutomationModeCouldNotCloakBefore(this ILogger logger, string window, string failure);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation mode: could not {Action} {Window} when it opened ({Failure}); it keeps its earlier state"
+    )]
+    internal static partial void AutomationModeCouldNotWhenIt(this ILogger logger, string action, string window, string failure);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Exit with code {ExitCode} did not finish within {TimeoutSec}s; terminating")]
+    internal static partial void ExitWithCodeDidNotFinish(this ILogger logger, int exitCode, double timeoutSec);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation mode: could not read the window above {Window}'s owner; it may sit below the owner. Win32 error {Error}"
+    )]
+    internal static partial void AutomationModeCouldNotReadThe(this ILogger logger, string window, int error);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation mode: could not place {Window} above its owner; it may sit below it. Win32 error {Error}"
+    )]
+    internal static partial void AutomationModeCouldNotPlaceAbove(this ILogger logger, string window, int error);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation mode: could not move {Window} to the bottom of the Z order; it may open above the user's windows. Win32 error {Error}"
+    )]
+    internal static partial void AutomationModeCouldNotMoveTo(this ILogger logger, string window, int error);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Automation mode: {Window} has no HWND {Purpose} (platform handle: {Descriptor}); it may sit at the wrong Z position"
+    )]
+    internal static partial void AutomationModeHasNoHWNDPlatform(this ILogger logger, string window, string purpose, string descriptor);
 }

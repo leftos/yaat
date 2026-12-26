@@ -12,6 +12,11 @@ namespace Yaat.Client.Services;
 /// re-checked (via the disk HEAD/Last-Modified freshness logic) instead of being pinned for the
 /// client process lifetime.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class VideoMapService
 {
     private const string DataApiBase = "https://data-api.vnas.vatsim.net/Files/VideoMaps";
@@ -155,7 +160,7 @@ public sealed class VideoMapService
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to parse video map {Id}", mapId);
+            _log.FailedToParseVideoMap(ex, mapId);
             return null;
         }
     }
@@ -172,4 +177,10 @@ public sealed class VideoMapService
     }
 
     private sealed record CachedVideoMap(VideoMapData Data, DateTime FetchedUtc);
+}
+
+internal static partial class VideoMapServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse video map {Id}")]
+    internal static partial void FailedToParseVideoMap(this ILogger logger, Exception ex, string id);
 }

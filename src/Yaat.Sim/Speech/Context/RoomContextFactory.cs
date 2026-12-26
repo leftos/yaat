@@ -86,10 +86,7 @@ public static class RoomContextFactory
             );
             if (callsign is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Room aircraft {Callsign} left out of the speech context: its airline telephony is unknown", input.Callsign);
-                }
+                Log.RoomAircraftLeftOutOfThe(input.Callsign);
                 continue;
             }
 
@@ -153,15 +150,7 @@ public static class RoomContextFactory
             );
             if (runway is null)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "Room aircraft {Callsign}: assigned runway {Runway} is not a runway of {Airport}",
-                        input.Callsign,
-                        value,
-                        airportIcao
-                    );
-                }
+                Log.RoomAircraftAssignedRunwayIsNot(input.Callsign, value, airportIcao);
             }
             else
             {
@@ -270,4 +259,13 @@ public static class RoomContextFactory
                 .Select(landmark => ContextEntityFactory.Landmark(airportIcao, landmark.Alias, landmark.SpokenPatterns)),
         ];
     }
+}
+
+internal static partial class RoomContextFactoryLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Room aircraft {Callsign} left out of the speech context: its airline telephony is unknown")]
+    internal static partial void RoomAircraftLeftOutOfThe(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Room aircraft {Callsign}: assigned runway {Runway} is not a runway of {Airport}")]
+    internal static partial void RoomAircraftAssignedRunwayIsNot(this ILogger logger, string callsign, string runway, string airport);
 }

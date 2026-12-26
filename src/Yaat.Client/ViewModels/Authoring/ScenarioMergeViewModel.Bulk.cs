@@ -35,11 +35,7 @@ public sealed partial class ScenarioMergeViewModel
             pickers = ScenarioMergePickers.Of(data);
             if ((data.Positions is null) && Log.IsEnabled(LogLevel.Warning))
             {
-                Log.LogWarning(
-                    "Merge window: the ARTCC config of {ArtccId} gave no positions ({Problem}); they are free text",
-                    artccId,
-                    data.Problem
-                );
+                Log.MergeWindowTheARTCCConfigOf(artccId, data.Problem);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -48,10 +44,7 @@ public sealed partial class ScenarioMergeViewModel
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Merge window: loading the ARTCC config of {ArtccId} failed; positions and airports are free text", artccId);
-            }
+            Log.MergeWindowLoadingTheARTCCConfig(ex, artccId);
 
             pickers = ScenarioMergePickers.FreeText;
         }
@@ -267,4 +260,19 @@ public sealed partial class ScenarioMergeViewModel
 
         Refresh();
     }
+}
+
+internal static partial class ScenarioMergeViewModelBulkLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Merge window: the ARTCC config of {ArtccId} gave no positions ({Problem}); they are free text"
+    )]
+    internal static partial void MergeWindowTheARTCCConfigOf(this ILogger logger, string artccId, string? problem);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Merge window: loading the ARTCC config of {ArtccId} failed; positions and airports are free text"
+    )]
+    internal static partial void MergeWindowLoadingTheARTCCConfig(this ILogger logger, Exception ex, string artccId);
 }

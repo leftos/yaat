@@ -140,7 +140,7 @@ internal sealed class FavoritesBundleImport
                 catch (JsonException ex)
                 {
                     // FavoriteExport.ImportFile skips an unreadable entity the same way; the rest of the file still imports.
-                    Log.LogWarning(ex, "Skipping unreadable favorites entry {Entry} in {File}", zipEntry.FullName, entry.FileName);
+                    Log.SkippingUnreadableFavoritesEntryIn(ex, zipEntry.FullName, entry.FileName);
                 }
             }
 
@@ -181,11 +181,7 @@ internal sealed class FavoritesBundleImport
     {
         if (store.FindNamedSet(clash.ExistingName) is not { } existing)
         {
-            Log.LogWarning(
-                "Set '{Existing}' to overwrite with '{Incoming}' no longer exists; the incoming set imports as is",
-                clash.ExistingName,
-                clash.IncomingName
-            );
+            Log.SetToOverwriteWithNoLonger(clash.ExistingName, clash.IncomingName);
             return;
         }
 
@@ -296,10 +292,7 @@ internal sealed class FavoritesBundleImport
             bool orderChanged = RemapIdArray(root, "setOrder", idChanges);
             if (loadedChanged || orderChanged)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Remapped loaded favorite set ids and set order in {Entry}", name);
-                }
+                Log.RemappedLoadedFavoriteSetIdsAnd(name);
             }
         }
     }
@@ -368,7 +361,7 @@ internal sealed class FavoritesBundleImport
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Skipping malformed favorites entity while planning an import");
+            Log.SkippingMalformedFavoritesEntityWhilePlanning(ex);
             return null;
         }
     }
@@ -380,4 +373,22 @@ internal sealed class FavoritesBundleImport
         public int Renamed { get; set; }
         public int Skipped { get; set; }
     }
+}
+
+internal static partial class FavoritesBundleImportLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping unreadable favorites entry {Entry} in {File}")]
+    internal static partial void SkippingUnreadableFavoritesEntryIn(this ILogger logger, Exception ex, string entry, string file);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Set '{Existing}' to overwrite with '{Incoming}' no longer exists; the incoming set imports as is"
+    )]
+    internal static partial void SetToOverwriteWithNoLonger(this ILogger logger, string existing, string incoming);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Remapped loaded favorite set ids and set order in {Entry}")]
+    internal static partial void RemappedLoadedFavoriteSetIdsAnd(this ILogger logger, string entry);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping malformed favorites entity while planning an import")]
+    internal static partial void SkippingMalformedFavoritesEntityWhilePlanning(this ILogger logger, Exception ex);
 }

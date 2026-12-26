@@ -52,7 +52,7 @@ public class CommandSchemeCompletenessTests
 
             foreach (string alias in pattern.Aliases)
             {
-                Assert.True(!string.IsNullOrWhiteSpace(alias), $"Default scheme has empty/whitespace alias for CanonicalCommandType.{type}");
+                Assert.False(string.IsNullOrWhiteSpace(alias), $"Default scheme has empty/whitespace alias for CanonicalCommandType.{type}");
             }
         }
     }

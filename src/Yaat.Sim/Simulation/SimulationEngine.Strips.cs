@@ -103,11 +103,7 @@ public sealed partial class SimulationEngine
             );
             if (record is not null && _logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation(
-                    "Auto-printed approach departure strip for {Callsign} on takeoff roll to bay {Bay}",
-                    ac.Callsign,
-                    bay.Bay.Name
-                );
+                _logger.AutoPrintedApproachDepartureStripFor(ac.Callsign, bay.Bay.Name);
             }
         }
     }
@@ -226,10 +222,7 @@ public sealed partial class SimulationEngine
 
     private void LogSkippedScenarioStripMove(string callsign, ParsedCommand command)
     {
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("Scenario strip moves are off: skipped {Command} for {Callsign}", command, callsign);
-        }
+        _logger.ScenarioStripMovesAreOffSkipped(command, callsign);
 
         EmitTerminal("System", callsign, $"Scenario strip moves are off: skipped {CommandDescriber.DescribeCommand(command)} for {callsign}");
     }
@@ -291,15 +284,7 @@ public sealed partial class SimulationEngine
         }
 
         record ??= StripMutations.RequestDepartureStripForAircraft(Strips, ac, scenario, printTarget);
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Auto-printed departure strip {StripId} for {Callsign} to {Destination}",
-                record.Id,
-                ac.Callsign,
-                destinationLabel
-            );
-        }
+        _logger.AutoPrintedDepartureStripForTo(record.Id, ac.Callsign, destinationLabel);
     }
 
     /// <summary>
@@ -330,10 +315,7 @@ public sealed partial class SimulationEngine
             return false;
         }
 
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Placed departure strip for {Callsign} into scenario-configured bay {Bay}", ac.Callsign, bay.Bay.Name);
-        }
+        _logger.PlacedDepartureStripForIntoScenario(ac.Callsign, bay.Bay.Name);
         return true;
     }
 
@@ -381,4 +363,19 @@ public sealed partial class SimulationEngine
         );
         return printed?.Id;
     }
+}
+
+internal static partial class SimulationEngineStripsLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-printed approach departure strip for {Callsign} on takeoff roll to bay {Bay}")]
+    internal static partial void AutoPrintedApproachDepartureStripFor(this ILogger logger, string callsign, string bay);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario strip moves are off: skipped {Command} for {Callsign}")]
+    internal static partial void ScenarioStripMovesAreOffSkipped(this ILogger logger, ParsedCommand command, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-printed departure strip {StripId} for {Callsign} to {Destination}")]
+    internal static partial void AutoPrintedDepartureStripForTo(this ILogger logger, string stripId, string callsign, string destination);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Placed departure strip for {Callsign} into scenario-configured bay {Bay}")]
+    internal static partial void PlacedDepartureStripForIntoScenario(this ILogger logger, string callsign, string bay);
 }

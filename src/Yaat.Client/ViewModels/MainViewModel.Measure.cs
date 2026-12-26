@@ -240,7 +240,7 @@ public partial class MainViewModel
             return BeaconTrack(token);
         }
 
-        if ((token.Length >= 3) && _commandInput.NavDbReady && (NavigationDatabase.Instance.GetFixPosition(token) is { } fix))
+        if ((token.Length >= 3) && _commandInput.NavDbReady && (NavigationDatabase.Instance.GetFixOrAirportPosition(token) is { } fix))
         {
             return (RblEndpoint.AtPoint(new LatLon(fix.Lat, fix.Lon), token), null);
         }

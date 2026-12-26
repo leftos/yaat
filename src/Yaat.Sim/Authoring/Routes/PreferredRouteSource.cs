@@ -277,10 +277,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
             return table;
         }
 
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Preferred routes file {Path} has no readable row; deleting it", path);
-        }
+        Log.PreferredRoutesFileHasNoReadable(path);
 
         File.Delete(path);
         return null;
@@ -307,13 +304,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
         }
     }
 
-    private static void LogDownloading(string cycleId, string url)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Downloading preferred routes for AIRAC cycle {Cycle} from {Url}", cycleId, url);
-        }
-    }
+    private static void LogDownloading(string cycleId, string url) => Log.DownloadingPreferredRoutesForAIRACCycle(cycleId, url);
 
     /// <summary>Why a reply cannot be used, or null for a success status.</summary>
     private static string? FailureReason(HttpResponseMessage response)
@@ -328,10 +319,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
 
     private static string DescribeFailure(Exception ex, string url)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Downloading preferred routes from {Url} failed", url);
-        }
+        Log.DownloadingPreferredRoutesFromFailed(ex, url);
 
         return (ex is TaskCanceledException) ? "the download timed out" : ex.Message;
     }
@@ -364,10 +352,7 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Saving the preferred routes download to {Path} failed", path);
-            }
+            Log.SavingThePreferredRoutesDownloadTo(ex, path);
 
             return $"couldn't save the download: {ex.Message}";
         }
@@ -396,4 +381,19 @@ public sealed partial class PreferredRouteSource(HttpClient? http, string? cache
     /// <summary>ALT_DESCRIP written as aircraft-class letter groups, each optionally followed by a number: "J30", "JM120PQ100", "PQ".</summary>
     [GeneratedRegex(@"^(?:[JMPQ]+\d+)*[JMPQ]+\d*$")]
     private static partial Regex TecClassCode();
+}
+
+internal static partial class PreferredRouteSourceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preferred routes file {Path} has no readable row; deleting it")]
+    internal static partial void PreferredRoutesFileHasNoReadable(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading preferred routes for AIRAC cycle {Cycle} from {Url}")]
+    internal static partial void DownloadingPreferredRoutesForAIRACCycle(this ILogger logger, string cycle, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Downloading preferred routes from {Url} failed")]
+    internal static partial void DownloadingPreferredRoutesFromFailed(this ILogger logger, Exception ex, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the preferred routes download to {Path} failed")]
+    internal static partial void SavingThePreferredRoutesDownloadTo(this ILogger logger, Exception ex, string path);
 }

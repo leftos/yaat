@@ -24,7 +24,7 @@ namespace Yaat.Sim.Tests;
 /// copying the lead's runway, direction, and altitude.
 /// </summary>
 [Collection("NavDbMutator")]
-public class VfrFollowPhaseTests : IDisposable
+public sealed class VfrFollowPhaseTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

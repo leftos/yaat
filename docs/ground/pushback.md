@@ -678,7 +678,7 @@ This replaces the half-wingspan lateral test for these pairs, which compared the
 
 ## A push against a routed taxier
 
-A running push or pull and a taxiing aircraft on a route are judged by their swept paths: where the two never share a zone neither is held, and where they do, one stops at its last clear point, the tug included (`pushback zone hold`). A pull leg takes this rule only when the taxier has no hold for the tow (A taxier yields to a tow, below). The rule, who goes and what it leaves to the older pushback rules are in [conflict-and-visual-detection.md](../conflict-and-visual-detection.md) (A push against a routed taxier).
+A running push or pull and a taxiing aircraft on a route are judged by their swept paths: where the two never share a zone neither is held, and where they do, one stops at its last clear point, the tug included (`pushback zone hold`). A pull leg takes this rule only when the taxier has no hold for the tow (A taxier yields to a tow, below). A follower, a runway crosser, a routeless mover and a moving live-traffic shadow are judged the same way, each by a swept path of its own; a shadow or crosser is never held for the tow. The rule, who goes and what it leaves to the older pushback rules are in [conflict-and-visual-detection.md](../conflict-and-visual-detection.md) (A push against a routed taxier).
 
 ## A taxier yields to a tow — `GroundConflictDetector.TaxierPastTow.cs`
 

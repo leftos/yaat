@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests;
 /// deterministic across replays (same RNG seed → same outcome).
 /// </summary>
 [Collection("NavDbMutator")]
-public class FinalApproachSoloGoAroundTests : IDisposable
+public sealed class FinalApproachSoloGoAroundTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

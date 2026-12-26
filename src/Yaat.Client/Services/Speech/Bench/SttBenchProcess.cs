@@ -141,7 +141,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The benchmark child could not be killed");
+            Log.TheBenchmarkChildCouldNotBe(ex);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
         }
         catch (OperationCanceledException) when (killWait.IsCancellationRequested)
         {
-            Log.LogError("The benchmark child was still running {KillWait} after it was killed", KillWait);
+            Log.TheBenchmarkChildWasStillRunning(KillWait);
             return false;
         }
     }
@@ -171,7 +171,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            Log.LogError(ex, "The benchmark result {ResultPath} could not be read", resultPath);
+            Log.TheBenchmarkResultCouldNotBe2(ex, resultPath);
             return null;
         }
     }
@@ -185,25 +185,21 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
     }
 
     private static void LogStderr(ISttBenchChildProcess child, string failure) =>
-        Log.LogError(
-            "Benchmark row {Failure}; the child's stderr:{NewLine}{Stderr}",
-            failure,
-            Environment.NewLine,
-            string.Join(Environment.NewLine, child.StderrLines)
-        );
+        Log.BenchmarkRowTheChildSStderr(failure, Environment.NewLine, string.Join(Environment.NewLine, child.StderrLines));
 
     /// <summary>
     /// Kills a row's child once, from whichever cancel fires first, and owns the child and the kill wait. The kill wait
     /// starts before the kill, so a kill that blocks is bounded too. Neither is disposed while a kill runs: when the row
     /// ends first, the kill disposes them as it returns.
     /// </summary>
-    private sealed class RowKiller(ISttBenchChildProcess child, TimeProvider timeProvider)
+    private sealed class RowKiller(ISttBenchChildProcess child, TimeProvider timeProvider) : IDisposable
     {
         private readonly Lock _gate = new();
         private readonly CancellationTokenSource _killWait = new(Timeout.InfiniteTimeSpan, timeProvider);
         private bool _fired;
         private bool _killing;
         private bool _released;
+        private bool _disposed;
 
         public ISttBenchChildProcess Child => child;
 
@@ -230,7 +226,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
             }
             if (dispose)
             {
-                DisposeAll();
+                Dispose();
             }
         }
 
@@ -245,11 +241,17 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
                     return;
                 }
             }
-            DisposeAll();
+            Dispose();
         }
 
-        private void DisposeAll()
+        /// <summary>Disposes the kill wait and the child; called once the row is over and no kill runs.</summary>
+        public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
             _killWait.Dispose();
             child.Dispose();
         }
@@ -263,7 +265,7 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "The benchmark run folder {RunFolder} could not be deleted", runFolder);
+            Log.TheBenchmarkRunFolderCouldNot(ex, runFolder);
         }
     }
 }
@@ -343,14 +345,38 @@ public sealed class SttBenchChildLauncher : ISttBenchLauncher
             }
             catch (InvalidOperationException ex)
             {
-                Log.LogDebug(ex, "The benchmark child had already exited when it was killed");
+                Log.TheBenchmarkChildHadAlreadyExited(ex);
             }
             catch (Exception ex) when (ex is Win32Exception or AggregateException)
             {
-                Log.LogError(ex, "The benchmark child's process tree could not be killed");
+                Log.TheBenchmarkChildSProcessTree(ex);
             }
         }
 
         public void Dispose() => _process.Dispose();
     }
+}
+
+internal static partial class SttBenchProcessLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark child could not be killed")]
+    internal static partial void TheBenchmarkChildCouldNotBe(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark child was still running {KillWait} after it was killed")]
+    internal static partial void TheBenchmarkChildWasStillRunning(this ILogger logger, TimeSpan killWait);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark result {ResultPath} could not be read")]
+    internal static partial void TheBenchmarkResultCouldNotBe2(this ILogger logger, Exception ex, string resultPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Benchmark row {Failure}; the child's stderr:{NewLine}{Stderr}")]
+    internal static partial void BenchmarkRowTheChildSStderr(this ILogger logger, string failure, string newLine, string stderr);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The benchmark run folder {RunFolder} could not be deleted")]
+    internal static partial void TheBenchmarkRunFolderCouldNot(this ILogger logger, Exception ex, string runFolder);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The benchmark child had already exited when it was killed")]
+    internal static partial void TheBenchmarkChildHadAlreadyExited(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The benchmark child's process tree could not be killed")]
+    internal static partial void TheBenchmarkChildSProcessTree(this ILogger logger, Exception ex);
 }

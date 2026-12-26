@@ -680,7 +680,7 @@ public class ExitFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(TopLevel.GetTopLevel(flyout.Popup.Child)?.FocusManager?.GetFocusedElement());
+        Control focused = Assert.IsType<Control>(TopLevel.GetTopLevel(flyout.Popup.Child)?.FocusManager?.GetFocusedElement(), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Layout(flyout);
     }

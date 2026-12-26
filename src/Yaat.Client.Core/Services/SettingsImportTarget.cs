@@ -68,17 +68,17 @@ public interface ISettingsImportTarget
 }
 
 /// <summary>An import target that writes straight to the user's preferences, favorites store and Scope files.</summary>
-/// <param name="preferences">The preferences an import changes; each write saves the file.</param>
+/// <param name="userPreferences">The preferences an import changes; each write saves the file.</param>
 /// <param name="favorites">The favorites store an import changes.</param>
 /// <param name="scopeFiles">The Scope's files a Scope import writes; null leaves the Scope out.</param>
-public sealed class UserPreferencesImportTarget(UserPreferences preferences, FavoriteStore favorites, IScopeSettingsFiles? scopeFiles)
+public sealed class UserPreferencesImportTarget(UserPreferences userPreferences, FavoriteStore favorites, IScopeSettingsFiles? scopeFiles)
     : ISettingsImportTarget
 {
     public IScopeSettingsFiles? ScopeFiles => scopeFiles;
 
-    public IReadOnlyList<SavedMacro> Macros => [.. preferences.Macros.Select(m => new SavedMacro { Name = m.Name, Expansion = m.Expansion })];
+    public IReadOnlyList<SavedMacro> Macros => [.. userPreferences.Macros.Select(m => new SavedMacro { Name = m.Name, Expansion = m.Expansion })];
 
-    public IReadOnlyList<SavedLayout> Layouts => preferences.Layouts;
+    public IReadOnlyList<SavedLayout> Layouts => userPreferences.Layouts;
 
     public FavoriteStore Favorites => favorites;
 
@@ -89,13 +89,13 @@ public sealed class UserPreferencesImportTarget(UserPreferences preferences, Fav
     }
 
     public void ReplaceMacros(IReadOnlyList<SavedMacro> macros) =>
-        preferences.SetMacros([.. macros.Select(m => new MacroDefinition { Name = m.Name, Expansion = m.Expansion })]);
+        userPreferences.SetMacros([.. macros.Select(m => new MacroDefinition { Name = m.Name, Expansion = m.Expansion })]);
 
-    public void ReplaceLayouts(IReadOnlyList<SavedLayout> layouts) => preferences.ReplaceLayouts(layouts);
+    public void ReplaceLayouts(IReadOnlyList<SavedLayout> layouts) => userPreferences.ReplaceLayouts(layouts);
 
     public int ApplyVerbs(CommandSchemeImport verbs)
     {
-        var patterns = preferences.CommandScheme.Patterns.ToDictionary(p => p.Key, p => new CommandPattern { Aliases = [.. p.Value.Aliases] });
+        var patterns = userPreferences.CommandScheme.Patterns.ToDictionary(p => p.Key, p => new CommandPattern { Aliases = [.. p.Value.Aliases] });
         int applied = 0;
         foreach ((CanonicalCommandType type, List<string> aliases) in verbs.Verbs)
         {
@@ -106,28 +106,28 @@ public sealed class UserPreferencesImportTarget(UserPreferences preferences, Fav
             }
         }
 
-        preferences.SetCommandScheme(new CommandScheme { Patterns = patterns });
+        userPreferences.SetCommandScheme(new CommandScheme { Patterns = patterns });
         return applied;
     }
 
-    public void ReplaceGridLayout(SavedGridLayout layout) => preferences.SetGridLayout(layout);
+    public void ReplaceGridLayout(SavedGridLayout layout) => userPreferences.SetGridLayout(layout);
 
-    public PreferencesImportResult ReplacePreferences(JsonObject preferencesJson) => preferences.ImportBundlePreferences(preferencesJson);
+    public PreferencesImportResult ReplacePreferences(JsonObject preferences) => userPreferences.ImportBundlePreferences(preferences);
 
     public void LoadImportedFavoriteSets(IReadOnlyList<string> setIds, IReadOnlyList<string> setOrder, bool replace)
     {
         if (replace)
         {
-            preferences.SetLoadedFavoriteSets([.. setIds]);
-            preferences.SetFavoriteSetOrder([.. setOrder]);
+            userPreferences.SetLoadedFavoriteSets([.. setIds]);
+            userPreferences.SetFavoriteSetOrder([.. setOrder]);
             return;
         }
 
         foreach (string setId in setIds)
         {
-            preferences.SetFavoriteSetLoaded(setId, true);
+            userPreferences.SetFavoriteSetLoaded(setId, true);
         }
     }
 
-    public void ShowImportedGlobalFavoriteSet(bool shown) => preferences.SetShowGlobalFavoriteSet(shown);
+    public void ShowImportedGlobalFavoriteSet(bool shown) => userPreferences.SetShowGlobalFavoriteSet(shown);
 }

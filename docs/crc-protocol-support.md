@@ -320,4 +320,4 @@ Authoritative interface definitions: `..\_ext\vatsim-vnas\messaging\` (sibling r
 
 **Server→Client broadcasts remaining:** ERAM CRR groups Receive/Delete (2), ERAM target history UDP Delete (1). ASDE-X Safety Logic alerts (`ReceiveAsdexAlerts`/`DeleteAsdexAlerts`) and hold bars (`ReceiveAsdexHoldBars`) ship; the remaining items are upstream-blocked.
 
-**ProcessStarsCommand detail:** IC, TC, Handoff, Implied (9 sub-ops), MultiFunc (CON/DECON), Coordination (stub)
+**ProcessStarsCommand detail:** IC, TC, Handoff, Implied (9 sub-ops), MultiFunc (CONS/DECON), Coordination (stub)

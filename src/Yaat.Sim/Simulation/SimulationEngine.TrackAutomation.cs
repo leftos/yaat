@@ -44,7 +44,7 @@ public sealed partial class SimulationEngine
         uint code = BeaconCodePool.AssignNextCode(true);
         if (code == 0)
         {
-            _logger.LogWarning("Beacon code pool exhausted; filing {Callsign} on 1200 without a discrete code", state.Callsign);
+            _logger.BeaconCodePoolExhaustedFilingOn(state.Callsign);
             return;
         }
 
@@ -126,13 +126,7 @@ public sealed partial class SimulationEngine
         }
         else
         {
-            _logger.LogWarning(
-                "[AutoTrack] {Callsign}: could not resolve autoTrackConditions position {PositionId} "
-                    + "(not in the scenario ATC roster or {ArtccId}); aircraft spawns untracked",
-                loaded.State.Callsign,
-                autoTrack.PositionId,
-                scenario.ArtccId ?? ""
-            );
+            _logger.AutoTrackCouldNotResolveAutoTrackConditionsPosition(loaded.State.Callsign, autoTrack.PositionId, scenario.ArtccId ?? "");
         }
 
         if (autoTrack.HandoffDelay is not null && scenario.StudentPosition is not null)
@@ -293,21 +287,11 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        _logger.LogInformation(
-            "Auto-track airports for {PositionId} ({Owner}): [{Airports}]",
-            positionId,
-            TrackEngine.FormatOwner(atcPos.Owner),
-            string.Join(", ", airports)
-        );
+        _logger.AutoTrackAirportsFor(positionId, TrackEngine.FormatOwner(atcPos.Owner), string.Join(", ", airports));
 
         foreach ((string? airportId, TrackOwner? formerOwner) in stolen)
         {
-            _logger.LogInformation(
-                "[AutoTrack] {Owner} took {Airport} from {FormerOwner}",
-                TrackEngine.FormatOwner(atcPos.Owner),
-                airportId,
-                TrackEngine.FormatOwner(formerOwner)
-            );
+            _logger.AutoTrackTookFrom(TrackEngine.FormatOwner(atcPos.Owner), airportId, TrackEngine.FormatOwner(formerOwner));
         }
     }
 
@@ -326,7 +310,7 @@ public sealed partial class SimulationEngine
         TrackOwner? owner = scenario.ArtccConfig?.ResolvePosition(positionId);
         if (owner is null)
         {
-            _logger.LogWarning("[AutoTrack] could not resolve position {PositionId} in {ArtccId}", positionId, scenario.ArtccId ?? "");
+            _logger.AutoTrackCouldNotResolvePositionIn(positionId, scenario.ArtccId ?? "");
             return null;
         }
 
@@ -376,12 +360,7 @@ public sealed partial class SimulationEngine
             RemoveOrDeferCoordination(ac);
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation(
-                    "[AutoTrack] {Callsign} auto-owned by {Owner} (departure {Dep})",
-                    ac.Callsign,
-                    TrackEngine.FormatOwner(atcPos.Owner),
-                    dep
-                );
+                _logger.AutoTrackAutoOwnedByDeparture(ac.Callsign, TrackEngine.FormatOwner(atcPos.Owner), dep);
             }
             return;
         }
@@ -553,8 +532,7 @@ public sealed partial class SimulationEngine
         ScratchpadRuleEngine.Apply(ac, scenario.ArtccConfig?.GetStarsConfigForFacility(scenario.StudentPosition?.FacilityId ?? ""));
         if (_logger.IsEnabled(LogLevel.Information))
         {
-            _logger.LogInformation(
-                "[DeferredAutoTrack] {Callsign} appeared on STARS — owned by {Owner} (departure {Dep}, matched {Airport})",
+            _logger.DeferredAutoTrackAppearedOnSTARSOwnedBy(
                 ac.Callsign,
                 TrackEngine.FormatOwner(atcPos.Owner),
                 ac.FlightPlan.Departure,
@@ -617,12 +595,7 @@ public sealed partial class SimulationEngine
 
         if (_logger.IsEnabled(LogLevel.Information))
         {
-            _logger.LogInformation(
-                "[FlightPlanCreatorAutoTrack] {Callsign} squawking assigned code {Code:D4} — owned by {Owner} (FP creator)",
-                ac.Callsign,
-                ac.Transponder.Code,
-                TrackEngine.FormatOwner(creator)
-            );
+            _logger.FlightPlanCreatorAutoTrackSquawkingAssignedCodeOwnedBy(ac.Callsign, ac.Transponder.Code, TrackEngine.FormatOwner(creator));
         }
         EmitTerminal("System", ac.Callsign, $"[AutoTrack] Squawking assigned code — owned by {TrackEngine.FormatOwner(creator)} (FP creator)");
         RemoveOrDeferCoordination(ac);
@@ -680,8 +653,7 @@ public sealed partial class SimulationEngine
 
             if (aircraft?.Track.Owner is not { } owner)
             {
-                _logger.LogWarning(
-                    "[AutoTrack] Delayed handoff for {Callsign} to {Target} dropped at t={T}s: {Reason}",
+                _logger.AutoTrackDelayedHandoffForToDropped(
                     entry.Callsign,
                     TrackEngine.FormatOwner(entry.Target),
                     scenario.ElapsedSeconds,
@@ -692,12 +664,7 @@ public sealed partial class SimulationEngine
             {
                 if (_logger.IsEnabled(LogLevel.Information))
                 {
-                    _logger.LogInformation(
-                        "[AutoTrack] Delayed handoff for {Callsign} to {Target} dropped at t={T}s: already owned by the target",
-                        entry.Callsign,
-                        TrackEngine.FormatOwner(entry.Target),
-                        scenario.ElapsedSeconds
-                    );
+                    _logger.AutoTrackDelayedHandoffForToDropped2(entry.Callsign, TrackEngine.FormatOwner(entry.Target), scenario.ElapsedSeconds);
                 }
             }
             else
@@ -743,15 +710,7 @@ public sealed partial class SimulationEngine
             if (result.Success)
             {
                 EmitTerminal("System", aircraft.Callsign, $"[AutoAck] Pointout approved by {pointout.Recipient}");
-                if (_logger.IsEnabled(LogLevel.Information))
-                {
-                    _logger.LogInformation(
-                        "Auto-approved pointout: {Callsign} to {Recipient} at t={T}s",
-                        aircraft.Callsign,
-                        pointout.Recipient,
-                        scenario.ElapsedSeconds
-                    );
-                }
+                _logger.AutoApprovedPointoutToAtT(aircraft.Callsign, pointout.Recipient, scenario.ElapsedSeconds);
             }
         }
     }
@@ -837,7 +796,7 @@ public sealed partial class SimulationEngine
         var pendingHandoffs = snapshot.Where(a => a.Track.HandoffPeer is not null && a.Track.HandoffInitiatedAt is not null).ToList();
         if (pendingHandoffs.Count > 0 && _logger.IsEnabled(LogLevel.Trace))
         {
-            _logger.LogTrace("TickAutoAccept: {Count} pending handoffs at t={T}s", pendingHandoffs.Count, scenario.ElapsedSeconds);
+            _logger.TickAutoAcceptPendingHandoffsAtTS(pendingHandoffs.Count, scenario.ElapsedSeconds);
         }
 
         foreach (AircraftState aircraft in snapshot)
@@ -947,54 +906,101 @@ public sealed partial class SimulationEngine
     /// Logs at Trace that <paramref name="callsign"/>'s handoff stays pending because the operator turned auto-accept
     /// off with a non-positive <paramref name="delay"/>.
     /// </summary>
-    private void LogAutoAcceptDisabled(string callsign, TimeSpan delay)
-    {
-        if (_logger.IsEnabled(LogLevel.Trace))
-        {
-            _logger.LogTrace("TickAutoAccept: {Callsign} handoff pending, auto-accept disabled (delay={Delay})", callsign, delay);
-        }
-    }
+    private void LogAutoAcceptDisabled(string callsign, TimeSpan delay) => _logger.TickAutoAcceptHandoffPendingAutoAcceptDisabled(callsign, delay);
 
     /// <summary>Logs at Trace that <paramref name="callsign"/>'s handoff is skipped because its peer is CRC-controlled.</summary>
-    private void LogAutoAcceptSkippedCrcPeer(string callsign)
-    {
-        if (_logger.IsEnabled(LogLevel.Trace))
-        {
-            _logger.LogTrace("TickAutoAccept: {Callsign} handoff pending to CRC-controlled position, skipping", callsign);
-        }
-    }
+    private void LogAutoAcceptSkippedCrcPeer(string callsign) => _logger.TickAutoAcceptHandoffPendingToCRCControlled(callsign);
 
     /// <summary>Logs at Trace that <paramref name="callsign"/>'s handoff is withheld below ERAM coverage or on a QT coast.</summary>
-    private void LogAutoAcceptWithheld(string callsign)
-    {
-        if (_logger.IsEnabled(LogLevel.Trace))
-        {
-            _logger.LogTrace("TickAutoAccept: {Callsign} handoff withheld below ERAM coverage or on a QT coast, skipping", callsign);
-        }
-    }
+    private void LogAutoAcceptWithheld(string callsign) => _logger.TickAutoAcceptHandoffWithheldBelowERAMCoverage(callsign);
 
     /// <summary>Logs at Trace that <paramref name="callsign"/>'s handoff to the student position is left for a manual accept.</summary>
-    private void LogAutoAcceptLeftForStudent(string callsign)
-    {
-        if (_logger.IsEnabled(LogLevel.Trace))
-        {
-            _logger.LogTrace("TickAutoAccept: {Callsign} handoff pending to student position, leaving for manual accept", callsign);
-        }
-    }
+    private void LogAutoAcceptLeftForStudent(string callsign) => _logger.TickAutoAcceptHandoffPendingToStudentPosition(callsign);
 
     /// <summary>Logs at Information that <paramref name="callsign"/>'s handoff was auto-accepted after <paramref name="elapsed"/> seconds.</summary>
-    private void LogHandoffAutoAccepted(string callsign, string fromLabel, string toLabel, double elapsed, double scenarioSeconds)
-    {
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Auto-accepted handoff: {Callsign} ({From} -> {To}) after {Elapsed}s at t={T}s",
-                callsign,
-                fromLabel,
-                toLabel,
-                elapsed,
-                scenarioSeconds
-            );
-        }
-    }
+    private void LogHandoffAutoAccepted(string callsign, string fromLabel, string toLabel, double elapsed, double scenarioSeconds) =>
+        _logger.AutoAcceptedHandoffAfterSAt(callsign, fromLabel, toLabel, elapsed, scenarioSeconds);
+}
+
+internal static partial class SimulationEngineTrackAutomationLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Beacon code pool exhausted; filing {Callsign} on 1200 without a discrete code")]
+    internal static partial void BeaconCodePoolExhaustedFilingOn(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[AutoTrack] {Callsign}: could not resolve autoTrackConditions position {PositionId} "
+            + "(not in the scenario ATC roster or {ArtccId}); aircraft spawns untracked"
+    )]
+    internal static partial void AutoTrackCouldNotResolveAutoTrackConditionsPosition(
+        this ILogger logger,
+        string callsign,
+        string positionId,
+        string artccId
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-track airports for {PositionId} ({Owner}): [{Airports}]")]
+    internal static partial void AutoTrackAirportsFor(this ILogger logger, string positionId, string owner, string airports);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[AutoTrack] {Owner} took {Airport} from {FormerOwner}")]
+    internal static partial void AutoTrackTookFrom(this ILogger logger, string owner, string airport, string formerOwner);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[AutoTrack] could not resolve position {PositionId} in {ArtccId}")]
+    internal static partial void AutoTrackCouldNotResolvePositionIn(this ILogger logger, string positionId, string artccId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[AutoTrack] {Callsign} auto-owned by {Owner} (departure {Dep})")]
+    internal static partial void AutoTrackAutoOwnedByDeparture(this ILogger logger, string callsign, string owner, string dep);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[DeferredAutoTrack] {Callsign} appeared on STARS — owned by {Owner} (departure {Dep}, matched {Airport})"
+    )]
+    internal static partial void DeferredAutoTrackAppearedOnSTARSOwnedBy(
+        this ILogger logger,
+        string callsign,
+        string owner,
+        string dep,
+        string airport
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[FlightPlanCreatorAutoTrack] {Callsign} squawking assigned code {Code:D4} — owned by {Owner} (FP creator)"
+    )]
+    internal static partial void FlightPlanCreatorAutoTrackSquawkingAssignedCodeOwnedBy(
+        this ILogger logger,
+        string callsign,
+        uint code,
+        string owner
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[AutoTrack] Delayed handoff for {Callsign} to {Target} dropped at t={T}s: {Reason}")]
+    internal static partial void AutoTrackDelayedHandoffForToDropped(this ILogger logger, string callsign, string target, double t, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[AutoTrack] Delayed handoff for {Callsign} to {Target} dropped at t={T}s: already owned by the target"
+    )]
+    internal static partial void AutoTrackDelayedHandoffForToDropped2(this ILogger logger, string callsign, string target, double t);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-approved pointout: {Callsign} to {Recipient} at t={T}s")]
+    internal static partial void AutoApprovedPointoutToAtT(this ILogger logger, string callsign, Tcp recipient, double t);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "TickAutoAccept: {Count} pending handoffs at t={T}s")]
+    internal static partial void TickAutoAcceptPendingHandoffsAtTS(this ILogger logger, int count, double t);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "TickAutoAccept: {Callsign} handoff pending, auto-accept disabled (delay={Delay})")]
+    internal static partial void TickAutoAcceptHandoffPendingAutoAcceptDisabled(this ILogger logger, string callsign, TimeSpan delay);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "TickAutoAccept: {Callsign} handoff pending to CRC-controlled position, skipping")]
+    internal static partial void TickAutoAcceptHandoffPendingToCRCControlled(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "TickAutoAccept: {Callsign} handoff withheld below ERAM coverage or on a QT coast, skipping")]
+    internal static partial void TickAutoAcceptHandoffWithheldBelowERAMCoverage(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Trace, Message = "TickAutoAccept: {Callsign} handoff pending to student position, leaving for manual accept")]
+    internal static partial void TickAutoAcceptHandoffPendingToStudentPosition(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-accepted handoff: {Callsign} ({From} -> {To}) after {Elapsed}s at t={T}s")]
+    internal static partial void AutoAcceptedHandoffAfterSAt(this ILogger logger, string callsign, string from, string to, double elapsed, double t);
 }

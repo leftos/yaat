@@ -310,7 +310,7 @@ public sealed partial class ScopeViewModel
     {
         if (Array.IndexOf(RangeRingSizeGrid, sizeNm) < 0)
         {
-            Log.LogWarning("A pref set names range ring size {SizeNm}; keeping {Current}", sizeNm, RangeRingSizeNm);
+            Log.APrefSetNamesRangeRing(sizeNm, RangeRingSizeNm);
             return;
         }
 
@@ -326,4 +326,10 @@ public sealed partial class ScopeViewModel
         RangeRingCenter = (tools.RangeRing is { CenterLat: { } lat, CenterLon: { } lon }) ? new LatLon(lat, lon) : null;
         ShowMvaHints = tools.Mva;
     }
+}
+
+internal static partial class ScopeViewModelMapToolsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set names range ring size {SizeNm}; keeping {Current}")]
+    internal static partial void APrefSetNamesRangeRing(this ILogger logger, int sizeNm, int current);
 }

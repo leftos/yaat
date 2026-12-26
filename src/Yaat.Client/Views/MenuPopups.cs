@@ -128,7 +128,7 @@ internal static class MenuPopups
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The {Popup} popup's submit failed", popupName);
+            Log.ThePopupSSubmitFailed(ex, popupName);
         }
     }
 
@@ -146,7 +146,7 @@ internal static class MenuPopups
         var overlay = OverlayLayer.GetOverlayLayer(anchor);
         if (overlay is null)
         {
-            Log.LogWarning("MenuPopups: no overlay layer for anchor {Anchor}; {Kind} popup not shown", anchor.GetType().Name, kind);
+            Log.MenuPopupsNoOverlayLayerForAnchor(anchor.GetType().Name, kind);
             return;
         }
 
@@ -160,4 +160,13 @@ internal static class MenuPopups
         };
         Dispatcher.UIThread.Post(() => popup.IsOpen = true);
     }
+}
+
+internal static partial class MenuPopupsLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The {Popup} popup's submit failed")]
+    internal static partial void ThePopupSSubmitFailed(this ILogger logger, Exception ex, string popup);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "MenuPopups: no overlay layer for anchor {Anchor}; {Kind} popup not shown")]
+    internal static partial void MenuPopupsNoOverlayLayerForAnchor(this ILogger logger, string anchor, string kind);
 }

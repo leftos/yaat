@@ -436,14 +436,14 @@ public class CtoVcoaTests
     }
 
     [Fact]
-    public void Concord1L_OnCourseInTheClimbHold_EndsTheOdp_AndTurnsOnCourseNow()
+    public void CrescentCity12_OnCourseInTheClimbHold_EndsTheOdp_AndTurnsOnCourseNow()
     {
-        AircraftState ac = Spawn("KCCR", "I S P 1L CCR.ALTAM");
-        Assert.True(Cto(ac, "CTO ODP1L", null).Success);
+        AircraftState ac = Spawn("KCEC", "I S P 12 CEC.ELENN");
+        Assert.True(Cto(ac, "CTO ODP12", null).Success);
 
         FlyUntil(ac, a => a.Phases!.CurrentPhase is DepartureProcedurePhase { InClimbHold: true }, 3_600, "in the climb hold");
 
-        AssertOnCourseEndsTheProcedure(ac, "ALTAM");
+        AssertOnCourseEndsTheProcedure(ac, "ELENN");
     }
 
     [Fact]

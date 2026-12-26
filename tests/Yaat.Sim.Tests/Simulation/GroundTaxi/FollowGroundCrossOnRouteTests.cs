@@ -489,7 +489,10 @@ public class FollowGroundCrossOnRouteTests(ITestOutputHelper output) : FollowGro
         AircraftState restoredLeader = Assert.IsType<AircraftState>(restoredGround.Engine.FindAircraft(Leader));
         CommandBlock armed = Assert.Single(restored.Queue.Blocks, b => b.Trigger is { Type: BlockTriggerType.AfterRunwayCrossing });
         Assert.False(armed.IsApplied, "the HOLD applied before the snapshot, between 1L and 1R");
-        IReadOnlyList<RunwayIdentifier> waitsOn = Assert.IsAssignableFrom<IReadOnlyList<RunwayIdentifier>>(armed.Trigger!.FollowCrossingRunways);
+        IReadOnlyList<RunwayIdentifier> waitsOn = Assert.IsType<IReadOnlyList<RunwayIdentifier>>(
+            armed.Trigger!.FollowCrossingRunways,
+            exactMatch: false
+        );
         Assert.Collection(
             waitsOn,
             r => Assert.True(r.Overlaps(RunwayIdentifier.Parse("1L"))),

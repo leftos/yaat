@@ -265,13 +265,13 @@ public sealed partial class SimulationEngine
             (Scenario is not { SoloTrainingMode: true } scenario)
             || !entry.Kind.StartsWith("Say", StringComparison.Ordinal)
             || string.IsNullOrWhiteSpace(entry.Callsign)
-            || (World.FindAircraft(entry.Callsign) is null)
+            || (World.FindAircraft(entry.Callsign) is not { } aircraft)
         )
         {
             return;
         }
 
-        World.ActiveFrequency.ActivityMeter.Record(scenario.ElapsedSeconds, FrequencyState.EstimateAirtimeSeconds(entry.Message));
+        World.FrequencyFor(aircraft).ActivityMeter.Record(scenario.ElapsedSeconds, FrequencyState.EstimateAirtimeSeconds(entry.Message));
     }
 
     // --- Snapshots ---
@@ -324,12 +324,14 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Takes an aircraft out of the world together with the ERAM conflict alerts that involve it
-    /// (<see cref="EramConflictState.RemoveInvolving"/>), so an alert never outlives either of its aircraft on any run
-    /// kind. Every engine path that removes an aircraft funnels here.
+    /// (<see cref="EramConflictState.RemoveInvolving"/>) and its vTDLS items (<see cref="RemoveTdlsItemsOf"/>), so
+    /// neither an alert nor a PDC outlives its aircraft on any run kind. Every engine path that removes an aircraft
+    /// funnels here.
     /// </summary>
     public void RemoveFromWorld(string callsign)
     {
         World.RemoveAircraft(callsign);
         EramConflicts.RemoveInvolving(callsign);
+        RemoveTdlsItemsOf(callsign);
     }
 }

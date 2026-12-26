@@ -729,7 +729,7 @@ public partial class AutomationModeSourceTests
     private static string CodeOf(string line)
     {
         string trimmed = line.TrimStart();
-        return trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("*", StringComparison.Ordinal) ? string.Empty : line;
+        return trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith('*') ? string.Empty : line;
     }
 
     private static string FindRepoRoot()

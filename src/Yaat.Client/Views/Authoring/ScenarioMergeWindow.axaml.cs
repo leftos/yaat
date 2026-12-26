@@ -141,12 +141,12 @@ public partial class ScenarioMergeWindow : Window
             ScenarioMergeResult? result = await ViewModel.ApplyAsync(_checks).ConfigureAwait(true);
             if ((result is not null) && _closedUnfinished)
             {
-                Log.LogWarning("Merge window: the merge was written after the window closed");
+                Log.MergeWindowTheMergeWasWritten();
             }
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Merge window: Apply failed");
+            Log.MergeWindowApplyFailed(ex);
             ApplyFailureText.Text = "Couldn't apply: " + ex.Message;
             ApplyFailureText.IsVisible = true;
         }
@@ -176,7 +176,7 @@ public partial class ScenarioMergeWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Merge window: making a fresh copy beside the working copy failed");
+            Log.MergeWindowMakingAFreshCopy(ex);
             FreshCopyErrorText.Text = "Couldn't make a fresh copy: " + ex.Message;
             FreshCopyErrorText.IsVisible = true;
             return;
@@ -311,4 +311,16 @@ public partial class ScenarioMergeWindow : Window
             command.Execute(null);
         }
     }
+}
+
+internal static partial class ScenarioMergeWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: the merge was written after the window closed")]
+    internal static partial void MergeWindowTheMergeWasWritten(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Merge window: Apply failed")]
+    internal static partial void MergeWindowApplyFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: making a fresh copy beside the working copy failed")]
+    internal static partial void MergeWindowMakingAFreshCopy(this ILogger logger, Exception ex);
 }

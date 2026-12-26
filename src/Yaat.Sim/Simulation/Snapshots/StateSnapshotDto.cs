@@ -21,25 +21,35 @@ public sealed class StateSnapshotDto
     public string? WeatherJson { get; init; }
 
     /// <summary>
-    /// The active frequency's recorded transmissions, in the order the meter recorded them, so a rewind or restore
-    /// resumes in the load band the run was in. Written only when the meter holds one: an empty meter is left out of the
-    /// JSON, exactly as a snapshot written before the meter was captured, and either restores an empty meter. Settable for
-    /// <see cref="SnapshotSchemaMigrator"/>, which fills it from a pre-V39 <see cref="LegacyFrequencyTransmissionTimes"/>.
+    /// One entry per frequency key that has anything to restore (<see cref="SimulationWorld.Frequencies"/>), in key
+    /// order: its meter's transmissions and its queue and gates. Written only when some frequency has either, so a quiet
+    /// run is left out of the JSON and restores every frequency empty. Settable for <see cref="SnapshotSchemaMigrator"/>,
+    /// which moves a pre-V65 <see cref="LegacyFrequency"/> and <see cref="LegacyFrequencyTransmissions"/> under
+    /// <see cref="SimulationWorld.DefaultFrequencyKey"/>.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<FrequencyTransmissionDto>? FrequencyTransmissions { get; set; }
+    public List<FrequencySnapshotDto>? Frequencies { get; set; }
 
     /// <summary>
-    /// The active frequency's pending queue and gates. Written only when the frequency is not quiet: an empty frequency
-    /// is left out of the JSON, exactly as a snapshot written before they were captured, and either restores an empty
-    /// one. An absent property therefore needs no schema bump.
+    /// The pre-V65 single frequency's meter transmissions. Read only so <see cref="SnapshotSchemaMigrator"/> can move them
+    /// into <see cref="Frequencies"/> (filled first from a pre-V39 <see cref="LegacyFrequencyTransmissionTimes"/>); nulled
+    /// there, so a rewritten snapshot drops it.
     /// </summary>
+    [JsonPropertyName("FrequencyTransmissions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public FrequencyStateDto? Frequency { get; init; }
+    public List<FrequencyTransmissionDto>? LegacyFrequencyTransmissions { get; set; }
+
+    /// <summary>
+    /// The pre-V65 single frequency's queue and gates. Read only so <see cref="SnapshotSchemaMigrator"/> can move them into
+    /// <see cref="Frequencies"/>; nulled there, so a rewritten snapshot drops it.
+    /// </summary>
+    [JsonPropertyName("Frequency")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FrequencyStateDto? LegacyFrequency { get; set; }
 
     /// <summary>
     /// The pre-V39 meter: the second each transmission started, with no duration. Read only so
-    /// <see cref="SnapshotSchemaMigrator"/> can turn it into <see cref="FrequencyTransmissions"/>; nulled there, so a
+    /// <see cref="SnapshotSchemaMigrator"/> can turn it into <see cref="LegacyFrequencyTransmissions"/>; nulled there, so a
     /// rewritten snapshot drops it.
     /// </summary>
     [JsonPropertyName("FrequencyTransmissionTimes")]
@@ -52,7 +62,22 @@ public sealed class StateSnapshotDto
 }
 
 /// <summary>
-/// One transmission on the active frequency's meter: keyed at <see cref="Start"/> (sim seconds) for
+/// One frequency of the snapshot: its key (<see cref="SimulationWorld.FrequencyKeyFor"/>), the transmissions its meter
+/// recorded in recording order, and its queue and gates; each part is left out when empty.
+/// </summary>
+public sealed class FrequencySnapshotDto
+{
+    public required string Key { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<FrequencyTransmissionDto>? Transmissions { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FrequencyStateDto? State { get; init; }
+}
+
+/// <summary>
+/// One transmission on a frequency's meter: keyed at <see cref="Start"/> (sim seconds) for
 /// <see cref="Duration"/> seconds.
 /// </summary>
 public sealed record FrequencyTransmissionDto
@@ -62,7 +87,7 @@ public sealed record FrequencyTransmissionDto
 }
 
 /// <summary>
-/// The active frequency's queue and gates: the lines waiting to speak in queue order, the read-backs it is holding for,
+/// A frequency's queue and gates: the lines waiting to speak in queue order, the read-backs it is holding for,
 /// the second it is next free, and the controller-response gate.
 /// </summary>
 public sealed class FrequencyStateDto

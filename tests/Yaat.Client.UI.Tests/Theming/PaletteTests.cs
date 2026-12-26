@@ -21,7 +21,7 @@ public class PaletteTests
     private static Color Brush(string key, ThemeVariant variant)
     {
         Assert.True(Application.Current!.TryGetResource(key, variant, out object? v), $"{key} missing in {variant}");
-        return Assert.IsAssignableFrom<ISolidColorBrush>(v).Color;
+        return Assert.IsType<ISolidColorBrush>(v, exactMatch: false).Color;
     }
 
     private static double Luminance(Color c)
@@ -51,7 +51,7 @@ public class PaletteTests
             foreach (ThemeVariant variant in Variants)
             {
                 Assert.True(Application.Current!.TryGetResource(key, variant, out object? v), $"{key} missing in {variant}");
-                Assert.IsAssignableFrom<ISolidColorBrush>(v);
+                Assert.IsType<ISolidColorBrush>(v, exactMatch: false);
             }
         }
     }

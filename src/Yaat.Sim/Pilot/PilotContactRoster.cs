@@ -30,10 +30,17 @@ public sealed record PilotAnsweringPosition(
     public bool IsTowerCab => PositionType is "GND" or "TWR";
 
     /// <summary>
+    /// An AI entry whose callsign is the student's position (kept outside solo training): a call to it puts the pilot on the
+    /// student's side (<see cref="AircraftState.TunedPosition"/> null), as a <c>CT</c> naming the student's position does.
+    /// </summary>
+    public bool SharesTheStudentsCallsign { get; init; }
+
+    /// <summary>
     /// Latches the aircraft's initial-contact one-shot for this addressee. Contact with the human student sets
     /// <see cref="AircraftState.HasMadeInitialContact"/> and puts the pilot on the student's frequency
     /// (<see cref="AircraftState.TunedPosition"/> null): the transfer of communications, not the accept, moves the pilot
-    /// (7110.65 2-1-17.a, 5-4-5.i). Contact with an AI position adds only its position id to
+    /// (7110.65 2-1-17.a, 5-4-5.i). Contact with an AI position tunes the pilot to it (to the student's side, null, when the entry
+    /// is the student's callsign, <see cref="SharesTheStudentsCallsign"/>) and adds its position id to
     /// <see cref="AircraftState.AiInitialContactPositionIds"/>, so a departure handled by AI Ground and AI Local still
     /// checks in with a student radar position later (the same rule scripted clearances follow), and a fresh AI
     /// facility still gets its own call (AIM 4-2-3.a.1.1).
@@ -44,8 +51,11 @@ public sealed record PilotAnsweringPosition(
         {
             aircraft.HasMadeInitialContact = true;
             aircraft.TunedPosition = null;
+            return;
         }
-        else if (PositionId is { Length: > 0 } positionId)
+
+        aircraft.TunedPosition = SharesTheStudentsCallsign ? null : Owner;
+        if (PositionId is { Length: > 0 } positionId)
         {
             aircraft.AiInitialContactPositionIds.Add(positionId);
         }
@@ -141,13 +151,17 @@ public sealed class PilotContactRoster
         {
             // Compare by callsign, not TrackOwner.MatchesPosition: tower-cab positions at one airport often share a
             // TCP (OAK_GND / OAK_TWR / OAK_DEL are all 3O), and the AI ground must keep answering next to a tower student.
-            if (soloTrainingMode && string.Equals(ai.Callsign, studentPosition?.Callsign, StringComparison.OrdinalIgnoreCase))
+            bool studentsCallsign = string.Equals(ai.Callsign, studentPosition?.Callsign, StringComparison.OrdinalIgnoreCase);
+            if (soloTrainingMode && studentsCallsign)
             {
                 continue;
             }
 
             positions.Add(
                 new PilotAnsweringPosition(ai.Identity, ai.PositionType, ai.RadioName, ai.PositionId, ai.AirportIds, PilotAnsweringAgent.ControllerAi)
+                {
+                    SharesTheStudentsCallsign = studentsCallsign,
+                }
             );
         }
 

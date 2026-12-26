@@ -15,7 +15,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// names. A column layout imported there is staged in the chooser's rows: Cancel leaves the preferences and the live grid
 /// as they were, and OK applies it to both.
 /// </summary>
-public class ColumnChooserWindowTests : IDisposable
+public sealed class ColumnChooserWindowTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-column-chooser-tests", Guid.NewGuid().ToString("N"));
 

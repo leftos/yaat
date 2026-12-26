@@ -319,7 +319,7 @@ public partial class ScopeFieldMenuTests
     private static Color Resolved(Control from, string key)
     {
         Assert.True(from.TryFindResource(key, from.ActualThemeVariant, out object? value), key + " does not resolve");
-        return Assert.IsAssignableFrom<ISolidColorBrush>(value).Color;
+        return Assert.IsType<ISolidColorBrush>(value, exactMatch: false).Color;
     }
 
     // The ERAM altitude popup: SCOPE DATA rows run their entry, or with Shift stage it; PILOT rows send, or with Shift stage.
@@ -332,7 +332,7 @@ public partial class ScopeFieldMenuTests
     }
 
     private static List<string> PopupTexts(ScopeDataAltitudePopup popup) =>
-        [.. Assert.IsAssignableFrom<Control>(popup.Popup.Child).GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
+        [.. Assert.IsType<Control>(popup.Popup.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
 
     private static List<ScopeEramEntryDto> CaptureEram(ScopeViewModel scope)
     {
@@ -581,7 +581,7 @@ public partial class ScopeFieldMenuTests
         {
             ScopeDataAltitudePopup popup = OpenPopup(view);
             Assert.True(popup.AltitudeBox.Focus());
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(popup.AltitudeBox));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(popup.AltitudeBox), exactMatch: false);
 
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
@@ -623,7 +623,7 @@ public partial class ScopeFieldMenuTests
         {
             ScopeDataAltitudePopup popup = OpenPopup(view);
             Assert.True(popup.AltitudeBox.Focus());
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(popup.AltitudeBox));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(popup.AltitudeBox), exactMatch: false);
 
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
@@ -1028,7 +1028,7 @@ public partial class ScopeFieldMenuTests
     }
 
     private static List<string> HsfTexts(ScopeDataHsfPopup popup) =>
-        [.. Assert.IsAssignableFrom<Control>(popup.Popup.Child).GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
+        [.. Assert.IsType<Control>(popup.Popup.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "")];
 
     private static ScopeDataHsfPopup NewHsf(HsfPopupKind kind, Action<AircraftModel> setUp)
     {
@@ -1044,11 +1044,11 @@ public partial class ScopeFieldMenuTests
 
     private static readonly Color Faded = Color.Parse("#5D636B");
 
-    private static Color ColorOf(TextBlock text) => Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color;
+    private static Color ColorOf(TextBlock text) => Assert.IsType<ISolidColorBrush>(text.Foreground, exactMatch: false).Color;
 
     private static void AssertRowsHintBeside(TextBox? box)
     {
-        Panel row = Assert.IsAssignableFrom<Panel>(Assert.IsType<TextBox>(box).Parent);
+        Panel row = Assert.IsType<Panel>(Assert.IsType<TextBox>(box).Parent, exactMatch: false);
         TextBlock hint = Assert.Single(row.Children.OfType<TextBlock>(), t => t.Text == ScopeDataPopupBase.RowsHint);
         Assert.Equal(11, hint.FontSize);
         Assert.Equal(Avalonia.Layout.HorizontalAlignment.Right, hint.HorizontalAlignment);
@@ -1067,7 +1067,7 @@ public partial class ScopeFieldMenuTests
 
     private static void AssertBoldCaption(ScopeDataHsfPopup popup, string caption)
     {
-        Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+        Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
         TextBlock text = Assert.Single(content.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == caption);
         Assert.Equal(FontWeight.Bold, text.FontWeight);
     }
@@ -1119,7 +1119,7 @@ public partial class ScopeFieldMenuTests
     // Moves the pointer onto the centre of a control in an open popup.
     private static void HoverOver(Control control)
     {
-        TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(control));
+        TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(control), exactMatch: false);
         Point? at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), top);
         Assert.NotNull(at);
         top.MouseMove(at.Value);
@@ -1164,9 +1164,9 @@ public partial class ScopeFieldMenuTests
 
             Assert.True(row.IsPointerOver, "the row is not under the pointer");
             Assert.True(outline.IsVisible, "the hovered row shows no outline");
-            Assert.Equal(Color.Parse("#8FC1FF"), Assert.IsAssignableFrom<ISolidColorBrush>(outline.Stroke).Color);
+            Assert.Equal(Color.Parse("#8FC1FF"), Assert.IsType<ISolidColorBrush>(outline.Stroke, exactMatch: false).Color);
             Assert.Equal(1, outline.StrokeThickness);
-            Assert.NotEmpty(Assert.IsAssignableFrom<IEnumerable<double>>(outline.StrokeDashArray));
+            Assert.NotEmpty(Assert.IsType<IEnumerable<double>>(outline.StrokeDashArray, exactMatch: false));
         }
         finally
         {
@@ -1178,7 +1178,7 @@ public partial class ScopeFieldMenuTests
 
     private static Border BorderOf(TextBox box) => box.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_BorderElement");
 
-    private static Color BrushColor(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+    private static Color BrushColor(IBrush? brush) => Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
 
     [AvaloniaFact]
     public void EramPopup_TheBox_HasTheMockBorder_AndABlueBorderWhenFocused()
@@ -1223,7 +1223,7 @@ public partial class ScopeFieldMenuTests
     public void EramHsfPopup_TheChip_TheSectionRule_AndTheCaptions_MatchTheMock()
     {
         ScopeDataHsfPopup popup = NewHsf(HsfPopupKind.Combined, _ => { });
-        Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+        Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
         List<Border> borders = [.. content.GetLogicalDescendants().OfType<Border>()];
 
         Border chip = borders.First(b => b.Child is TextBlock { Text: "ERAM" });
@@ -1243,7 +1243,7 @@ public partial class ScopeFieldMenuTests
             Assert.Equal(Color.Parse("#CFD5DC"), ColorOf(text));
         }
 
-        Control freeText = Assert.IsAssignableFrom<Control>(NewHsf(HsfPopupKind.FreeText, _ => { }).Popup.Child);
+        Control freeText = Assert.IsType<Control>(NewHsf(HsfPopupKind.FreeText, _ => { }).Popup.Child, exactMatch: false);
         TextBlock freeTextCaption = Assert.Single(freeText.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "FREE TEXT");
         Assert.Equal(Color.Parse("#CFD5DC"), ColorOf(freeTextCaption));
     }
@@ -1327,7 +1327,7 @@ public partial class ScopeFieldMenuTests
         Window window = OpenInWindow(popup);
         try
         {
-            Control column = Assert.IsAssignableFrom<Control>(popup.PilotColumnHost);
+            Control column = Assert.IsType<Control>(popup.PilotColumnHost, exactMatch: false);
             SpeedFlyoutPanel panel = Assert.IsType<SpeedFlyoutPanel>(popup.SpeedPanel);
             Assert.True(column.Bounds.Width >= 319, $"the PILOT column is {column.Bounds.Width} wide");
             Assert.True(column.Bounds.Width >= panel.DesiredSize.Width + 8, $"{column.Bounds.Width} < {panel.DesiredSize.Width} + 8");
@@ -1359,7 +1359,7 @@ public partial class ScopeFieldMenuTests
                 $"the PILOT column ({scroll.Extent.Height}) fits its {scroll.Viewport.Height}"
             );
 
-            Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+            Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
             content.Measure(Size.Infinity);
             Assert.True(content.DesiredSize.Height <= 600, $"the Combined popup wants {content.DesiredSize.Height}");
         }
@@ -1445,7 +1445,7 @@ public partial class ScopeFieldMenuTests
     )
     {
         SKRect block = Assert.Single(view.Canvas.CurrentFrame.Tracks).Block.Bounds;
-        Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+        Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
         PixelPoint canvasAt = view.Canvas.PointToScreen(new Point(0, 0));
         PixelPoint contentAt = content.PointToScreen(new Point(0, 0));
         PixelPoint windowAt = window.PointToScreen(new Point(0, 0));
@@ -1680,7 +1680,7 @@ public partial class ScopeFieldMenuTests
             Assert.Null(popup.FreeTextBox);
             HeadingFlyoutPanel heading = Assert.IsType<HeadingFlyoutPanel>(popup.HeadingPanel);
             SpeedFlyoutPanel speed = Assert.IsType<SpeedFlyoutPanel>(popup.SpeedPanel);
-            Panel column = Assert.IsAssignableFrom<Panel>(heading.Parent);
+            Panel column = Assert.IsType<Panel>(heading.Parent, exactMatch: false);
             Assert.Same(column, speed.Parent);
             Assert.True(column.Children.IndexOf(heading) < column.Children.IndexOf(speed), "Fly heading is not above Assign speed");
             Assert.Equal("H270", popup.HeadingBox?.Text);
@@ -1931,7 +1931,7 @@ public partial class ScopeFieldMenuTests
             ScopeDataHsfPopup popup = OpenHsf(view);
             TextBox box = Assert.IsType<TextBox>(popup.FreeTextBox);
             Assert.True(box.Focus());
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(box));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(box), exactMatch: false);
 
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
@@ -2173,7 +2173,7 @@ public partial class ScopeFieldMenuTests
     // A click at the centre of a control inside a popup, through the popup's own top level, as a mouse gives it.
     private static void ClickInPopup(Control control, RawInputModifiers modifiers)
     {
-        TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(control));
+        TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(control), exactMatch: false);
         Point? at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), top);
         Assert.NotNull(at);
         top.MouseDown(at.Value, MouseButton.Left, modifiers);
@@ -2241,7 +2241,7 @@ public partial class ScopeFieldMenuTests
             string statusBefore = main.StatusText;
             Button chip = SpeedChip(view, 250);
             Assert.True(chip.Focus());
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(chip));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(chip), exactMatch: false);
 
             top.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Shift);
             Dispatcher.UIThread.RunJobs();
@@ -2352,7 +2352,7 @@ public partial class ScopeFieldMenuTests
         try
         {
             Button chip = SpeedChip(view, 250);
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(chip));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(chip), exactMatch: false);
             top.KeyPressQwerty(PhysicalKey.ShiftLeft, RawInputModifiers.Shift);
             top.KeyReleaseQwerty(PhysicalKey.ShiftLeft, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
@@ -2497,10 +2497,13 @@ public partial class ScopeFieldMenuTests
     }
 
     private static List<string> ButtonLabels(Popup popup) =>
-        [.. Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<Button>().Select(b => b.Content as string ?? "")];
+        [.. Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<Button>().Select(b => b.Content as string ?? "")];
 
     private static Button PopupButton(Popup popup, string label) =>
-        Assert.Single(Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<Button>(), b => (b.Content as string) == label);
+        Assert.Single(
+            Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<Button>(),
+            b => (b.Content as string) == label
+        );
 
     [AvaloniaFact]
     public async Task EuroScopeAltitudeClick_OpensTheEuroScopeAltitudeFlyout_FL400ToFL010_CappedAt280()
@@ -2757,7 +2760,7 @@ public partial class ScopeFieldMenuTests
     }
 
     private static TextBox EntryBox(Popup popup) =>
-        Assert.Single(Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<TextBox>());
+        Assert.Single(Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBox>());
 
     // Types the text in the open popup's box and presses Enter there, with the modifiers held.
     private static void SubmitTyped(Popup popup, string text, RawInputModifiers modifiers)
@@ -2765,7 +2768,7 @@ public partial class ScopeFieldMenuTests
         TextBox box = EntryBox(popup);
         box.Text = text;
         Assert.True(box.Focus());
-        TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(box));
+        TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(box), exactMatch: false);
         top.KeyPressQwerty(PhysicalKey.Enter, modifiers);
         Dispatcher.UIThread.RunJobs();
     }
@@ -2780,7 +2783,7 @@ public partial class ScopeFieldMenuTests
     }
 
     private static string PopupTitle(Popup popup) =>
-        Assert.IsAssignableFrom<Control>(popup.Child).GetLogicalDescendants().OfType<TextBlock>().First().Text ?? "";
+        Assert.IsType<Control>(popup.Child, exactMatch: false).GetLogicalDescendants().OfType<TextBlock>().First().Text ?? "";
 
     /// <summary>Esc in the open scratchpad box closes the popup and leaves the Scope's entry; Ctrl+M there arms nothing.</summary>
     [AvaloniaFact]
@@ -2793,7 +2796,7 @@ public partial class ScopeFieldMenuTests
             Popup popup = Assert.IsType<Popup>(view.ActiveEntryPopup);
             TextBox box = EntryBox(popup);
             Assert.True(box.Focus());
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(box));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(box), exactMatch: false);
             ScopeEntryResponse? responseBefore = scope.EntryResponse;
 
             top.KeyPressQwerty(PhysicalKey.M, RawInputModifiers.Control);
@@ -2996,7 +2999,7 @@ public partial class ScopeFieldMenuTests
 
     private static void ClickTab(Window window, ScopeDataPopupBase popup, ScopeFieldMenuMode mode)
     {
-        ClickInPopup(Assert.IsAssignableFrom<Button>(popup.TabFor(mode)), RawInputModifiers.None);
+        ClickInPopup(Assert.IsType<Button>(popup.TabFor(mode), exactMatch: false), RawInputModifiers.None);
         Settle(window);
         Assert.Equal(mode, popup.ShownTab);
     }
@@ -3104,10 +3107,10 @@ public partial class ScopeFieldMenuTests
             ScopeDataAltitudePopup popup = OpenPopup(view);
             Settle(window);
             Assert.Equal(ScopeFieldMenuMode.Pilot, popup.ShownTab);
-            Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+            Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
 
             Assert.True(content.IsKeyboardFocusWithin, "nothing in the popup has the focus");
-            TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(content));
+            TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(content), exactMatch: false);
             top.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
@@ -3132,7 +3135,7 @@ public partial class ScopeFieldMenuTests
             ClickTab(window, popup, ScopeFieldMenuMode.Pilot);
 
             Assert.False(popup.AltitudeBox.IsFocused, "the hidden altitude box keeps the focus");
-            Assert.True(Assert.IsAssignableFrom<Control>(popup.Popup.Child).IsKeyboardFocusWithin, "nothing in the popup has the focus");
+            Assert.True(Assert.IsType<Control>(popup.Popup.Child, exactMatch: false).IsKeyboardFocusWithin, "nothing in the popup has the focus");
         }
         finally
         {
@@ -3147,7 +3150,7 @@ public partial class ScopeFieldMenuTests
         try
         {
             ScopeDataAltitudePopup popup = OpenPopup(view);
-            Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+            Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
             Settle(window);
             Size onEram = content.Bounds.Size;
             Assert.True(popup.RowFor("Clear CERA").IsEffectivelyEnabled);
@@ -3217,7 +3220,7 @@ public partial class ScopeFieldMenuTests
         {
             ScopeDataHsfPopup popup = OpenHsf(view);
             Assert.Equal(ScopeFieldMenuMode.Eram, popup.ShownTab);
-            Control content = Assert.IsAssignableFrom<Control>(popup.Popup.Child);
+            Control content = Assert.IsType<Control>(popup.Popup.Child, exactMatch: false);
             Settle(window);
             Size onEram = content.Bounds.Size;
 

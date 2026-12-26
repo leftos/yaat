@@ -153,10 +153,7 @@ public sealed partial class SimulationEngine
             if (removed > 0)
             {
                 MarkCoordinationChanged();
-                if (_logger.IsEnabled(LogLevel.Debug))
-                {
-                    _logger.LogDebug("Removed {Count} coordination items for {Callsign} on radar acquisition", removed, callsign);
-                }
+                _logger.RemovedCoordinationItemsForOnRadar(removed, callsign);
             }
         }
     }
@@ -183,10 +180,7 @@ public sealed partial class SimulationEngine
         if (channels.Count > 0)
         {
             MarkCoordinationChanged();
-            if (_logger.IsEnabled(LogLevel.Information))
-            {
-                _logger.LogInformation("Loaded {Count} coordination channels for scenario '{Name}'", channels.Count, scenario.ScenarioName);
-            }
+            _logger.LoadedCoordinationChannelsForScenario(channels.Count, scenario.ScenarioName);
         }
     }
 
@@ -208,7 +202,19 @@ public sealed partial class SimulationEngine
         int listCount = TowerListTracker.GetLists().Count;
         if (listCount > 0 && _logger.IsEnabled(LogLevel.Information))
         {
-            _logger.LogInformation("Initialized {Count} tower list(s) for scenario '{Name}'", listCount, scenario.ScenarioName);
+            _logger.InitializedTowerListSForScenario(listCount, scenario.ScenarioName);
         }
     }
+}
+
+internal static partial class SimulationEngineCoordinationLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Removed {Count} coordination items for {Callsign} on radar acquisition")]
+    internal static partial void RemovedCoordinationItemsForOnRadar(this ILogger logger, int count, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {Count} coordination channels for scenario '{Name}'")]
+    internal static partial void LoadedCoordinationChannelsForScenario(this ILogger logger, int count, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Initialized {Count} tower list(s) for scenario '{Name}'")]
+    internal static partial void InitializedTowerListSForScenario(this ILogger logger, int count, string name);
 }

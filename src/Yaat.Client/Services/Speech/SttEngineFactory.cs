@@ -120,7 +120,7 @@ public static class SttEngineFactory
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Cannot read the STT model {Id} from {Manifest}; the model counts as not downloaded", id, manifestPath);
+            Log.CannotReadTheSTTModelFrom(ex, id, manifestPath);
             return null;
         }
     }
@@ -144,13 +144,13 @@ public static class SttEngineFactory
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The sherpa-onnx native failed while probing the accurate speech-recognition mode for {Dir}", beam.ModelDir);
+            Log.TheSherpaOnnxNativeFailedWhile(ex, beam.ModelDir);
             beam.Dispose();
             throw;
         }
         if (beam.LoadError is { } loadError)
         {
-            Log.LogError("The speech-recognition model failed to load, so the accurate mode cannot be checked: {Error}", loadError);
+            Log.TheSpeechRecognitionModelFailedTo(loadError);
             beam.Dispose();
             throw new InvalidOperationException($"The speech-recognition model {engine} failed to load: {loadError}");
         }
@@ -158,7 +158,7 @@ public static class SttEngineFactory
         {
             return (new SherpaClientSttEngine(beam), null);
         }
-        Log.LogWarning("The accurate speech-recognition mode is unavailable, decoding greedily instead: {Problem}", problem);
+        Log.TheAccurateSpeechRecognitionModeIs(problem);
         beam.Dispose();
         return (new SherpaClientSttEngine(BuildSherpa(engine, installRoot, SherpaDecoding.Greedy)), problem);
     }
@@ -171,4 +171,19 @@ public static class SttEngineFactory
         var probes = new SherpaGpuFallbackProbes(GpuProbe.Sample, NativeStderrCapture.Current);
         return new SherpaSttEngine(SttModelInstaller.ModelDir(installRoot, id), provider, decoding, SherpaOfflineNativeApi.Instance, probes);
     }
+}
+
+internal static partial class SttEngineFactoryLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot read the STT model {Id} from {Manifest}; the model counts as not downloaded")]
+    internal static partial void CannotReadTheSTTModelFrom(this ILogger logger, Exception ex, string id, string manifest);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The sherpa-onnx native failed while probing the accurate speech-recognition mode for {Dir}")]
+    internal static partial void TheSherpaOnnxNativeFailedWhile(this ILogger logger, Exception ex, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The speech-recognition model failed to load, so the accurate mode cannot be checked: {Error}")]
+    internal static partial void TheSpeechRecognitionModelFailedTo(this ILogger logger, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The accurate speech-recognition mode is unavailable, decoding greedily instead: {Problem}")]
+    internal static partial void TheAccurateSpeechRecognitionModeIs(this ILogger logger, string problem);
 }

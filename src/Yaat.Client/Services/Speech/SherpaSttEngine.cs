@@ -100,7 +100,7 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
             {
                 if (_disposed)
                 {
-                    Log.LogWarning("sherpa-onnx engine for {Dir} was disposed; transcription skipped", _modelDir);
+                    Log.SherpaOnnxEngineForWasDisposed(_modelDir);
                     return [];
                 }
 
@@ -110,7 +110,7 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "sherpa-onnx transcription failed for model dir {Dir}", _modelDir);
+            Log.SherpaOnnxTranscriptionFailedForModel(ex, _modelDir);
             return [];
         }
     }
@@ -179,7 +179,7 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
         IntPtr stream = api.CreateStream(recognizer, hotwords);
         if (stream == IntPtr.Zero)
         {
-            Log.LogError("sherpa-onnx could not create a stream for model dir {Dir}", _modelDir);
+            Log.SherpaOnnxCouldNotCreateA(_modelDir);
             return null;
         }
 
@@ -194,7 +194,7 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
             string? json = api.ResultJson(stream);
             if (json is null)
             {
-                Log.LogError("sherpa-onnx returned no result JSON for model dir {Dir}", _modelDir);
+                Log.SherpaOnnxReturnedNoResultJSON(_modelDir);
             }
             return json;
         }
@@ -219,7 +219,7 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
         if (!File.Exists(encoder) || !File.Exists(decoder) || !File.Exists(joiner) || !File.Exists(tokens))
         {
             _loadError = $"the model folder {_modelDir} is missing encoder/decoder/joiner .onnx or tokens.txt";
-            Log.LogError("sherpa-onnx model dir {Dir} is missing encoder/decoder/joiner .onnx or tokens.txt", _modelDir);
+            Log.SherpaOnnxModelDirIsMissing(_modelDir);
             return IntPtr.Zero;
         }
 
@@ -253,15 +253,12 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
         if (_recognizer == IntPtr.Zero)
         {
             _loadError = $"sherpa-onnx rejected the recognizer config for {_modelDir}";
-            Log.LogError("sherpa-onnx rejected the recognizer config for model dir {Dir}", _modelDir);
+            Log.SherpaOnnxRejectedTheRecognizerConfig(_modelDir);
             return IntPtr.Zero;
         }
 
         _loadError = null;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("sherpa-onnx NeMo transducer loaded from {Dir} on {Provider} ({Method})", _modelDir, provider, Decoding.Method);
-        }
+        Log.SherpaOnnxNeMoTransducerLoadedFrom(_modelDir, provider, Decoding.Method);
 
         RecordProviderOutcome(fallbackReason);
         return _recognizer;
@@ -331,4 +328,28 @@ public sealed class SherpaSttEngine(string modelDir, string provider, SherpaDeco
         string int8 = Path.Combine(_modelDir, $"{stem}.int8.onnx");
         return File.Exists(int8) ? int8 : Path.Combine(_modelDir, $"{stem}.onnx");
     }
+}
+
+internal static partial class SherpaSttEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "sherpa-onnx engine for {Dir} was disposed; transcription skipped")]
+    internal static partial void SherpaOnnxEngineForWasDisposed(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx transcription failed for model dir {Dir}")]
+    internal static partial void SherpaOnnxTranscriptionFailedForModel(this ILogger logger, Exception ex, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx could not create a stream for model dir {Dir}")]
+    internal static partial void SherpaOnnxCouldNotCreateA(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx returned no result JSON for model dir {Dir}")]
+    internal static partial void SherpaOnnxReturnedNoResultJSON(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx model dir {Dir} is missing encoder/decoder/joiner .onnx or tokens.txt")]
+    internal static partial void SherpaOnnxModelDirIsMissing(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx rejected the recognizer config for model dir {Dir}")]
+    internal static partial void SherpaOnnxRejectedTheRecognizerConfig(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "sherpa-onnx NeMo transducer loaded from {Dir} on {Provider} ({Method})")]
+    internal static partial void SherpaOnnxNeMoTransducerLoadedFrom(this ILogger logger, string dir, string provider, SherpaDecodingMethod method);
 }

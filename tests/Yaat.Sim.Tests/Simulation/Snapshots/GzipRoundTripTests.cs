@@ -10,6 +10,12 @@ namespace Yaat.Sim.Tests.Simulation.Snapshots;
 
 public class CompressionRoundTripTests
 {
+    private static readonly JsonSerializerOptions RelaxedEscapingJson = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     [Fact]
     public void SessionRecording_BrotliRoundTrips()
     {
@@ -51,10 +57,8 @@ public class CompressionRoundTripTests
             ScenarioName = "Test Scenario",
         };
 
-        var options = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
         // Serialize → compress
-        byte[] jsonBytes = JsonSerializer.SerializeToUtf8Bytes(recording, options);
+        byte[] jsonBytes = JsonSerializer.SerializeToUtf8Bytes(recording, RelaxedEscapingJson);
         byte[] compressed = RecordingCompression.Compress(jsonBytes);
 
         // Verify compressed is smaller
@@ -62,10 +66,7 @@ public class CompressionRoundTripTests
 
         // Decompress → deserialize
         string decompressedJson = RecordingCompression.Decompress(compressed);
-        SessionRecording? deserialized = JsonSerializer.Deserialize<SessionRecording>(
-            decompressedJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-        );
+        SessionRecording? deserialized = JsonSerializer.Deserialize<SessionRecording>(decompressedJson, CaseInsensitiveJson);
 
         Assert.NotNull(deserialized);
         Assert.Equal(2, deserialized.Version);

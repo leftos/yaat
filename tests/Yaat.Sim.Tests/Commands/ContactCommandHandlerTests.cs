@@ -422,10 +422,10 @@ public class ContactCommandHandlerTests
         Assert.Contains($"Oakland Tower on {expectedSpoken}", SingleTransmission(ac).SpeechText);
     }
 
-    // --- Origin: an AI position's (or a preset's) CT is not the student's handoff ---
+    // --- Origin: an AI position's or a preset's CT is not the student's handoff; only the AI's retunes the pilot ---
 
     [Fact]
-    public void Contact_AiOrigin_LeavesStudentFrequencyAndCompletionUntouched()
+    public void Contact_PresetOrigin_LeavesStudentFrequencyAndCompletionUntouched()
     {
         ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
         if (config is null)
@@ -433,8 +433,8 @@ public class ContactCommandHandlerTests
             return;
         }
 
-        // AI Ground hands a taxiing departure to tower: the pilot is joining the (possibly student) tower frequency,
-        // not leaving the student's, and nothing has been "handed off" for the session report.
+        // A preset hands a taxiing departure to tower: it is no position's transfer, so the pilot stays where it is tuned,
+        // and nothing has been "handed off" for the session report.
         AircraftState ac = MakeAircraft();
         DispatchContext ctx = TestDispatch.Context(
             new Random(0),
@@ -482,7 +482,7 @@ public class ContactCommandHandlerTests
     }
 
     [Fact]
-    public void FrequencyChangeApproved_AiOrigin_LeavesStudentFrequencyAndCompletionUntouched()
+    public void FrequencyChangeApproved_PresetOrigin_LeavesStudentFrequencyAndCompletionUntouched()
     {
         ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
         if (config is null)
@@ -503,6 +503,78 @@ public class ContactCommandHandlerTests
         Assert.True(result.Success);
         Assert.False(ac.IsTunedAwayFrom(ctx.StudentPosition));
         Assert.Equal(CompletionReason.Active, ac.CompletionReason);
+    }
+
+    [Fact]
+    public void Contact_AiOrigin_TunesToTheTargetAndLeavesCompletionUntouched()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        // AI Ground hands a departure to the tower: the AI's transfer moves the pilot to the tower's frequency, but nothing has
+        // been "handed off" by the student for the session report.
+        AircraftState ac = MakeAircraft();
+        DispatchContext ctx = TestDispatch.Context(
+            new Random(0),
+            soloTrainingMode: true,
+            artccConfig: config,
+            scenarioElapsedSeconds: 42,
+            isScenarioScripted: true,
+            isControllerAi: true,
+            studentPosition: StudentGround(config)
+        );
+        CommandResult result = ContactCommandHandler.HandleContact(new ContactCommand("OAK_TWR"), ac, ctx);
+
+        Assert.True(result.Success);
+        Assert.Equal("OAK_TWR", ac.TunedPosition?.Callsign);
+        Assert.True(ac.IsTunedAwayFrom(ctx.StudentPosition));
+        Assert.Equal(CompletionReason.Active, ac.CompletionReason);
+        Assert.Null(ac.CompletedAtSeconds);
+        Assert.Null(ac.CompletionDetail);
+    }
+
+    [Fact]
+    public void FrequencyChangeApproved_AiOrigin_TunesElsewhereAndLeavesCompletionUntouched()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        AircraftState ac = MakeAircraft();
+        DispatchContext ctx = TestDispatch.Context(
+            new Random(0),
+            soloTrainingMode: true,
+            scenarioElapsedSeconds: 42,
+            isScenarioScripted: true,
+            isControllerAi: true,
+            studentPosition: StudentGround(config)
+        );
+        CommandResult result = ContactCommandHandler.HandleFrequencyChangeApproved(ac, ctx);
+
+        Assert.True(result.Success);
+        Assert.Same(TrackOwner.Elsewhere, ac.TunedPosition);
+        Assert.Equal(CompletionReason.Active, ac.CompletionReason);
+    }
+
+    [Fact]
+    public void AiCt_OnTheGround_DoesNotStamp()
+    {
+        ArtccConfigRoot? config = TestArtccConfig.LoadZoa();
+        if (config is null)
+        {
+            return;
+        }
+
+        AircraftState ac = MakeGroundAircraft();
+        DispatchContext ctx = StudentCtx(config, 42, true) with { IsControllerAi = true };
+        Assert.True(ContactCommandHandler.HandleContact(new ContactCommand("OAK_TWR"), ac, ctx).Success);
+
+        Assert.Null(ac.Ground.LeftStudentFrequencyAtSeconds);
     }
 
     // --- The transfer stamp the simulated tower clears a departure from ---

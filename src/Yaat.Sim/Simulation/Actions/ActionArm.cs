@@ -136,7 +136,8 @@ public static class ArmTable
             Sim(
                 RecordedCommandKind.Tdls,
                 RecordingPolicy.Text,
-                static ctx => TdlsCommandHandler.Handle(ctx.Engine, ctx.Parsed!, ctx.Aircraft!.Callsign)
+                static ctx =>
+                    TdlsCommandHandler.Handle(ctx.Engine, ctx.Parsed!, ctx.Engine.FindAircraft(ctx.Input.Callsign)?.Callsign ?? ctx.Input.Callsign)
             ),
             Sim(RecordedCommandKind.TdlsOps, RecordingPolicy.Text, static ctx => ctx.Engine.ApplyTdlsOpConfig((TdlsOpsConfigCommand)ctx.Parsed!)),
             Sim(

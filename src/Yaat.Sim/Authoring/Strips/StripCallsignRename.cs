@@ -67,10 +67,7 @@ public static class StripCallsignRename
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Rewrote {Count} presets for {Renames} rename(s)", rewritten, pairs.Count);
-        }
+        Log.RewrotePresetsForRenameS(rewritten, pairs.Count);
 
         return rewritten;
     }
@@ -292,4 +289,10 @@ public static class StripCallsignRename
 
     // A rename carried through a preset: the pairs, and the route and fix context the preset parses with.
     private readonly record struct RenameContext(IReadOnlyDictionary<string, string> Renames, string? Route, FixResolutionContext Context);
+}
+
+internal static partial class StripCallsignRenameLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Rewrote {Count} presets for {Renames} rename(s)")]
+    internal static partial void RewrotePresetsForRenameS(this ILogger logger, int count, int renames);
 }

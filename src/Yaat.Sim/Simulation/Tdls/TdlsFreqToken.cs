@@ -36,19 +36,13 @@ public static class TdlsFreqToken
         PositionConfig? position = artcc.FindPositionByCallsign(student.Callsign, student.FacilityId);
         if (position is null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("No position {Callsign} in the ARTCC configuration; {Token} stays literal", student.Callsign, Token);
-            }
+            Log.NoPositionInTheARTCCConfiguration(student.Callsign, Token);
             return null;
         }
 
         if (position.Frequency <= 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Position {Callsign} has no frequency; {Token} stays literal", student.Callsign, Token);
-            }
+            Log.PositionHasNoFrequencyStaysLiteral(student.Callsign, Token);
             return null;
         }
 
@@ -62,4 +56,13 @@ public static class TdlsFreqToken
     [return: NotNullIfNotNull(nameof(value))]
     public static string? Apply(string? value, string? frequencyMhz) =>
         ((value is null) || (frequencyMhz is null)) ? value : value.Replace(Token, frequencyMhz, StringComparison.Ordinal);
+}
+
+internal static partial class TdlsFreqTokenLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No position {Callsign} in the ARTCC configuration; {Token} stays literal")]
+    internal static partial void NoPositionInTheARTCCConfiguration(this ILogger logger, string callsign, string token);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Position {Callsign} has no frequency; {Token} stays literal")]
+    internal static partial void PositionHasNoFrequencyStaysLiteral(this ILogger logger, string callsign, string token);
 }

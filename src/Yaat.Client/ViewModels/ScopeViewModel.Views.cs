@@ -255,11 +255,7 @@ public sealed partial class ScopeViewModel
         EramBeaconCodes = ValidCodes(set.EramBeaconCodes, dropped);
         if (dropped.Count > 0)
         {
-            Log.LogWarning(
-                "Pref set '{Name}' holds ERAM list entries that are no station or beacon code, or codes past nine ({Values}); ignoring them",
-                set.Name,
-                string.Join(", ", dropped)
-            );
+            Log.PrefSetHoldsERAMListEntries(set.Name, string.Join(", ", dropped));
         }
     }
 
@@ -357,4 +353,13 @@ public abstract partial class ScopeDockViewModel(ScopeViewModel scope, string na
     /// <summary>Returns the view to the dock through <c>.view {name} dock</c>, as a floating card's dock button does.</summary>
     [RelayCommand]
     private void Dock() => Scope.RunCommand(ScopeToolbarButtons.ViewDockCommand(Name));
+}
+
+internal static partial class ScopeViewModelViewsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Pref set '{Name}' holds ERAM list entries that are no station or beacon code, or codes past nine ({Values}); ignoring them"
+    )]
+    internal static partial void PrefSetHoldsERAMListEntries(this ILogger logger, string? name, string values);
 }

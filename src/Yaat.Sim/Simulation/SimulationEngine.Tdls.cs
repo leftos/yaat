@@ -27,7 +27,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     public void TickAutoTdlsQueue()
     {
-        if (Tdls.Configs.Count == 0 || Scenario is not { } scenario)
+        if (Tdls.Configs.IsEmpty || Scenario is not { } scenario)
         {
             return;
         }
@@ -52,7 +52,7 @@ public sealed partial class SimulationEngine
     {
         // A live-traffic shadow is a real departure someone else already cleared; auto-queuing it would flood
         // the PDC queue with every real flight at a TDLS airport. Manual TDLS on a shadow stays possible.
-        if (tdls.Configs.Count == 0 || ac.IsShadow)
+        if (tdls.Configs.IsEmpty || ac.IsShadow)
         {
             return null;
         }
@@ -253,6 +253,29 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
+    /// Expires every vTDLS item of the call sign the world just lost — any facility, any status — and its scheduled
+    /// auto-WILCO: a PDC is no clearance for an aircraft that is no longer there. Run by <see cref="RemoveFromWorld"/>
+    /// after the aircraft is gone, so every removal route that funnels through it takes the item's list entry with it.
+    /// No dump lockout and no expiry memory, so a later spawn under the same callsign is listed again; it touches no
+    /// strips and leaves a captured sent-PDC altitude (<see cref="AircraftProcedure.SentPdcAltitudeKind"/>) alone.
+    /// </summary>
+    private void RemoveTdlsItemsOf(string callsign)
+    {
+        TdlsState tdls = Tdls;
+
+        lock (tdls.Gate)
+        {
+            var removed = tdls.Items.Values.Where(item => string.Equals(item.AircraftId, callsign, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            foreach (TdlsItemRecord item in removed)
+            {
+                TdlsMutations.Expire(tdls, item.Id);
+                tdls.ScheduledWilcoAt.Remove(item.Id);
+            }
+        }
+    }
+
+    /// <summary>
     /// Clears the altitude captured from a sent PDC (<see cref="AircraftProcedure.SentPdcAltitudeKind"/>) when an amendment
     /// moves <paramref name="aircraft"/>'s departure to <paramref name="newDeparture"/>, an airport served by a different TDLS
     /// facility or by none: a clearance built at one airport is no clearance for another, so the departure flies the new
@@ -395,10 +418,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("Auto-queued PDC for {Callsign} at facility {FacilityId}", queued.AircraftId, queued.FacilityId);
-        }
+        _logger.AutoQueuedPDCForAtFacility(queued.AircraftId, queued.FacilityId);
     }
 
     /// <summary>
@@ -493,4 +513,10 @@ public sealed partial class SimulationEngine
         DrainAsdexSafetyLogicConfigChangesInto(host);
         DrainDisconnectCoastClearsInto(host);
     }
+}
+
+internal static partial class SimulationEngineTdlsLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-queued PDC for {Callsign} at facility {FacilityId}")]
+    internal static partial void AutoQueuedPDCForAtFacility(this ILogger logger, string callsign, string facilityId);
 }

@@ -9,14 +9,12 @@ public sealed class FrequencyState
     private const double SecondsPerWord = 0.25;
 
     /// <summary>
-    /// Maximum wall-clock seconds either gate (awaited-readback or
-    /// awaited-controller-response) holds back other transmissions. Real readbacks land in
-    /// 1-2 seconds; controllers typically respond in a few seconds. This is generous to
-    /// absorb dispatch latency and a backlog of higher-priority transmissions, but bounded
-    /// so a missing readback / unresponsive controller (e.g. aircraft deleted, scenario
-    /// quirk) can never silence every other pilot indefinitely. After the timeout the gate
-    /// degrades to normal FIFO order — the held transmission can still emerge first if it's
-    /// already at the head, just without veto power over the rest of the queue.
+    /// Maximum seconds either exchange holds back other transmissions. Real readbacks land in 1-2 seconds; controllers
+    /// typically respond in a few seconds. This is generous to absorb dispatch latency and a backlog of higher-priority
+    /// transmissions, but bounded so a missing readback / unresponsive controller (e.g. aircraft deleted, scenario quirk)
+    /// can never silence every other pilot indefinitely. After the timeout the gate degrades to normal FIFO order — the
+    /// held transmission can still emerge first if it's already at the head, just without veto power over the rest of the
+    /// queue.
     /// </summary>
     private const double AwaitedTimeoutSeconds = 8.0;
 
@@ -30,16 +28,29 @@ public sealed class FrequencyState
     private static readonly ILogger Log = SimLog.CreateLogger("FrequencyState");
 
     private readonly Queue<PilotTransmission> _pending = [];
-    private readonly Queue<AwaitedReadback> _awaitingReadbacks = [];
+    private readonly List<ExchangeState> _exchanges = [];
     private double _nextAvailableAtSeconds;
-    private string? _awaitingControllerResponseTo;
-    private bool _awaitingControllerResponseIsCheckIn;
-    private double _awaitingControllerResponseSinceSeconds;
 
     public FrequencyActivityMeter ActivityMeter { get; } = new();
     public int PendingCount => _pending.Count;
-    public string? AwaitingReadbackFrom => (_awaitingReadbacks.Count > 0) ? _awaitingReadbacks.Peek().Transmission.Callsign : null;
-    public string? AwaitingControllerResponseTo => _awaitingControllerResponseTo;
+
+    public string? AwaitingReadbackFrom
+    {
+        get
+        {
+            int index = FirstReadbackIndex();
+            return (index >= 0) ? _exchanges[index].HeldByCallsign : null;
+        }
+    }
+
+    public string? AwaitingControllerResponseTo
+    {
+        get
+        {
+            ExchangeState? response = ResponseExchange();
+            return response?.HeldByCallsign;
+        }
+    }
 
     /// <summary>The frequency's load band at <paramref name="elapsedSeconds"/>, trimming the meter's window first.</summary>
     public FrequencyLoadBand GetLoadBand(double elapsedSeconds)
@@ -63,35 +74,20 @@ public sealed class FrequencyState
     {
         foreach (PilotTransmission readback in readbacks)
         {
-            _awaitingReadbacks.Enqueue(new AwaitedReadback(readback, elapsedSeconds));
+            _exchanges.Add(ExchangeState.Readback(readback, elapsedSeconds));
         }
     }
 
     /// <summary>
     /// Drops the awaited read-backs of an aircraft that left the world: they can never arrive, so holding the frequency
-    /// for one would silence every other pilot for a transmission that no longer exists.
+    /// for one would silence every other pilot for a transmission that no longer exists. A controller-response exchange it
+    /// holds stays, to time out on its own.
     /// </summary>
     public void ForgetAircraft(string callsign)
     {
-        if (_awaitingReadbacks.Count == 0)
-        {
-            return;
-        }
-
-        AwaitedReadback[] keep =
-        [
-            .. _awaitingReadbacks.Where(a => !string.Equals(a.Transmission.Callsign, callsign, StringComparison.OrdinalIgnoreCase)),
-        ];
-        if (keep.Length == _awaitingReadbacks.Count)
-        {
-            return;
-        }
-
-        _awaitingReadbacks.Clear();
-        foreach (AwaitedReadback entry in keep)
-        {
-            _awaitingReadbacks.Enqueue(entry);
-        }
+        _exchanges.RemoveAll(exchange =>
+            (exchange.Phase == ExchangePhase.AwaitingReadback) && string.Equals(exchange.HeldByCallsign, callsign, StringComparison.OrdinalIgnoreCase)
+        );
     }
 
     /// <summary>
@@ -101,12 +97,48 @@ public sealed class FrequencyState
     /// </summary>
     public void AcknowledgeControllerResponse(string callsign)
     {
-        if (!string.IsNullOrWhiteSpace(callsign) && string.Equals(_awaitingControllerResponseTo, callsign, StringComparison.OrdinalIgnoreCase))
+        if (ReleaseResponseHeldBy(callsign))
         {
             Log.ControllerAcknowledgedReleasingAwaitingControllerResponse(callsign);
-            _awaitingControllerResponseTo = null;
-            _awaitingControllerResponseIsCheckIn = false;
         }
+    }
+
+    /// <summary>
+    /// Releases the awaiting-controller-response gate <paramref name="callsign"/> holds because its aircraft left this
+    /// frequency, by a transfer to another position or by leaving the world: the controller here will never answer it, so
+    /// holding other pilots for the timeout would only silence them.
+    /// </summary>
+    public void ReleaseControllerResponseFrom(string callsign)
+    {
+        if (ReleaseResponseHeldBy(callsign))
+        {
+            Log.AircraftLeftReleasingAwaitingControllerResponse(callsign);
+        }
+    }
+
+    /// <summary>Whether this frequency holds an awaited read-back for <paramref name="transmission"/> itself, matched by reference.</summary>
+    public bool AwaitsReadback(PilotTransmission transmission) =>
+        _exchanges.Exists(exchange =>
+            (exchange.Phase == ExchangePhase.AwaitingReadback) && ReferenceEquals(exchange.ReadbackTransmission, transmission)
+        );
+
+    /// <summary>Releases the response exchange when <paramref name="callsign"/> holds it, keeping its since-time.</summary>
+    private bool ReleaseResponseHeldBy(string callsign)
+    {
+        int index = ResponseIndex();
+        if (index < 0)
+        {
+            return false;
+        }
+
+        ExchangeState response = _exchanges[index];
+        if (string.IsNullOrWhiteSpace(callsign) || !string.Equals(response.HeldByCallsign, callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        _exchanges[index] = ExchangeState.Response(null, response.SinceSeconds, false);
+        return true;
     }
 
     public void Enqueue(PilotTransmission transmission) => _pending.Enqueue(transmission);
@@ -141,7 +173,7 @@ public sealed class FrequencyState
     public PilotTransmission? TryDequeueReady(double elapsedSeconds, int rngSeed)
     {
         ActivityMeter.Trim(elapsedSeconds);
-        if (_pending.Count == 0 || elapsedSeconds < _nextAvailableAtSeconds)
+        if ((_pending.Count == 0) || (elapsedSeconds < _nextAvailableAtSeconds))
         {
             return null;
         }
@@ -153,41 +185,69 @@ public sealed class FrequencyState
         }
 
         PilotTransmission transmission = DequeueAt(index);
-        if (
-            (transmission.Kind == PilotTransmissionKind.Readback)
-            && (_awaitingReadbacks.Count > 0)
-            && ReferenceEquals(_awaitingReadbacks.Peek().Transmission, transmission)
-        )
-        {
-            _awaitingReadbacks.Dequeue();
-        }
+        ConsumeAwaitedReadback(transmission);
 
         double airtime = EstimateAirtimeSeconds(transmission.SpeechText);
         _nextAvailableAtSeconds = elapsedSeconds + airtime;
 
-        // A pilot-initiated call (Proactive/Report) is implicitly addressed to the
-        // controller and expects a response. Hold other pilots' proactive calls until
-        // the controller dispatches to this callsign (gate cleared by
-        // SimulationEngine.SendCommand → SimulationWorld.AcknowledgeControllerResponse)
-        // or until the AwaitedTimeoutSeconds ceiling falls through to FIFO.
-        //
-        // Start the timer at end-of-transmission, not start, so the airtime doesn't
-        // eat into the controller's response window — the timeout means "N seconds of
-        // silence after the pilot stops speaking", which is what radio etiquette
-        // models.
-        if (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report)
-        {
-            _awaitingControllerResponseTo = transmission.Callsign;
-            _awaitingControllerResponseIsCheckIn = transmission.IsInitialContact;
-            _awaitingControllerResponseSinceSeconds = _nextAvailableAtSeconds;
-            LogAwaitingControllerResponse(transmission, _nextAvailableAtSeconds, airtime);
-        }
+        MaybeArmControllerResponse(transmission, airtime);
 
         // The meter takes the canonical text's airtime, not the spoken one: a busy pilot's terser read-back must not make
         // the frequency read quieter. Keyed at this second, it adds nothing yet to the band read here: the band is the
         // minute's airtime up to the second the transmission goes on air.
         ActivityMeter.Record(elapsedSeconds, transmission.CanonicalAirtimeSeconds);
         return transmission with { LoadBand = ActivityMeter.PeekLoadBand(elapsedSeconds) };
+    }
+
+    /// <summary>Drops the awaited read-back the dequeued line satisfied, matched by reference.</summary>
+    private void ConsumeAwaitedReadback(PilotTransmission transmission)
+    {
+        if (transmission.Kind != PilotTransmissionKind.Readback)
+        {
+            return;
+        }
+
+        int index = FirstReadbackIndex();
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_exchanges[index].ReadbackTransmission, transmission))
+        {
+            _exchanges.RemoveAt(index);
+        }
+    }
+
+    /// <summary>
+    /// A pilot-initiated call (Proactive/Report) is implicitly addressed to the controller and expects a response. Holds
+    /// other pilots' proactive calls until the controller dispatches to this callsign (gate cleared by
+    /// SimulationEngine.SendCommand → SimulationWorld.AcknowledgeControllerResponse) or until the AwaitedTimeoutSeconds
+    /// ceiling falls through to FIFO.
+    ///
+    /// Starts the timer at end-of-transmission, not start, so the airtime doesn't eat into the controller's response
+    /// window — the timeout means "N seconds of silence after the pilot stops speaking", which is what radio etiquette
+    /// models.
+    /// </summary>
+    private void MaybeArmControllerResponse(PilotTransmission transmission, double airtime)
+    {
+        if (transmission.Kind is not (PilotTransmissionKind.Proactive or PilotTransmissionKind.Report))
+        {
+            return;
+        }
+
+        var response = ExchangeState.Response(transmission.Callsign, _nextAvailableAtSeconds, transmission.IsInitialContact);
+        int index = ResponseIndex();
+        if (index >= 0)
+        {
+            _exchanges[index] = response;
+        }
+        else
+        {
+            _exchanges.Add(response);
+        }
+
+        LogAwaitingControllerResponse(transmission, _nextAvailableAtSeconds, airtime);
     }
 
     /// <summary>Logs at Information that the frequency now awaits the controller's response to <paramref name="transmission"/>.</summary>
@@ -197,43 +257,49 @@ public sealed class FrequencyState
     public void Clear()
     {
         _pending.Clear();
-        _awaitingReadbacks.Clear();
-        _awaitingControllerResponseTo = null;
-        _awaitingControllerResponseIsCheckIn = false;
-        _awaitingControllerResponseSinceSeconds = 0;
+        _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
         ActivityMeter.Restore([]);
     }
 
     /// <summary>
-    /// The frequency's queue and gates, or null when it is quiet — nothing queued, no read-back awaited that is still
-    /// queued, no gate held and next free now — so a quiet frequency writes no field and a snapshot written before they
-    /// were captured restores an empty one. Each awaited read-back records the index of its transmission in the pending
-    /// queue, so <see cref="Restore"/> can hand it back the very object its reference match needs; one whose transmission
-    /// is no longer queued could never match a restored object, so it is not written.
+    /// The frequency's queue and exchanges, or null when it is quiet — nothing queued, no read-back awaited that is still
+    /// queued, no exchange held and next free now — so a quiet frequency writes no field and a snapshot written before
+    /// they were captured restores an empty one. Each awaited read-back records the index of its transmission in the
+    /// pending queue, so <see cref="Restore"/> can hand it back the very object its reference match needs; one whose
+    /// transmission is no longer queued could never match a restored object, so it is not written.
     /// </summary>
     public FrequencyStateDto? ToSnapshot()
     {
         List<AwaitedReadbackDto> awaited = [];
-        foreach (AwaitedReadback entry in _awaitingReadbacks)
+        foreach (ExchangeState exchange in _exchanges)
         {
-            int index = PendingIndexOf(entry.Transmission);
+            if (exchange.Phase != ExchangePhase.AwaitingReadback)
+            {
+                continue;
+            }
+
+            int index = PendingIndexOf(exchange.ReadbackTransmission);
             if (index >= 0)
             {
-                awaited.Add(new AwaitedReadbackDto { PendingIndex = index, SinceSeconds = entry.SinceSeconds });
+                awaited.Add(new AwaitedReadbackDto { PendingIndex = index, SinceSeconds = exchange.SinceSeconds });
             }
         }
 
-        if (
-            (_pending.Count == 0)
-            && (awaited.Count == 0)
-            && (_nextAvailableAtSeconds == 0)
-            && (_awaitingControllerResponseTo is null)
-            && (!_awaitingControllerResponseIsCheckIn)
-            && (_awaitingControllerResponseSinceSeconds == 0)
-        )
+        if (HasNoPersistedState(awaited.Count))
         {
             return null;
+        }
+
+        ExchangeState? response = ResponseExchange();
+        string? awaitingTo = null;
+        bool awaitingIsCheckIn = false;
+        double awaitingSince = 0;
+        if (response is not null)
+        {
+            awaitingTo = response.HeldByCallsign;
+            awaitingIsCheckIn = response.IsCheckIn;
+            awaitingSince = response.SinceSeconds;
         }
 
         return new FrequencyStateDto
@@ -241,14 +307,31 @@ public sealed class FrequencyState
             Pending = [.. _pending.Select(PilotTransmissionDto.From)],
             AwaitingReadbacks = awaited,
             NextAvailableAtSeconds = _nextAvailableAtSeconds,
-            AwaitingControllerResponseTo = _awaitingControllerResponseTo,
-            AwaitingControllerResponseIsCheckIn = _awaitingControllerResponseIsCheckIn,
-            AwaitingControllerResponseSinceSeconds = _awaitingControllerResponseSinceSeconds,
+            AwaitingControllerResponseTo = awaitingTo,
+            AwaitingControllerResponseIsCheckIn = awaitingIsCheckIn,
+            AwaitingControllerResponseSinceSeconds = awaitingSince,
         };
     }
 
+    /// <summary>Whether no queue line, queued awaited read-back, next-free second or exchange field is worth writing.</summary>
+    private bool HasNoPersistedState(int awaitedCount)
+    {
+        if ((_pending.Count > 0) || (awaitedCount > 0) || (_nextAvailableAtSeconds != 0))
+        {
+            return false;
+        }
+
+        ExchangeState? response = ResponseExchange();
+        if (response is null)
+        {
+            return true;
+        }
+
+        return (response.HeldByCallsign is null) && (!response.IsCheckIn) && (response.SinceSeconds == 0);
+    }
+
     /// <summary>
-    /// Replaces the queue and gates with a snapshot's, or empties them when it holds none. The <see cref="ActivityMeter"/>
+    /// Replaces the queue and exchanges with a snapshot's, or empties them when it holds none. The <see cref="ActivityMeter"/>
     /// is left alone: it keeps its own restore. An awaited read-back points at its queued entry, so the reference match
     /// keeps holding the frequency for it; an index the restored queue has no line for is dropped with a warning rather
     /// than turned into an object that can never match and would hold the frequency for the timeout.
@@ -256,11 +339,8 @@ public sealed class FrequencyState
     public void Restore(FrequencyStateDto? dto)
     {
         _pending.Clear();
-        _awaitingReadbacks.Clear();
+        _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
-        _awaitingControllerResponseTo = null;
-        _awaitingControllerResponseIsCheckIn = false;
-        _awaitingControllerResponseSinceSeconds = 0;
 
         if (dto is null)
         {
@@ -281,13 +361,32 @@ public sealed class FrequencyState
                 continue;
             }
 
-            _awaitingReadbacks.Enqueue(new AwaitedReadback(pending[awaited.PendingIndex], awaited.SinceSeconds));
+            _exchanges.Add(ExchangeState.Readback(pending[awaited.PendingIndex], awaited.SinceSeconds));
         }
 
         _nextAvailableAtSeconds = dto.NextAvailableAtSeconds;
-        _awaitingControllerResponseTo = dto.AwaitingControllerResponseTo;
-        _awaitingControllerResponseIsCheckIn = dto.AwaitingControllerResponseIsCheckIn;
-        _awaitingControllerResponseSinceSeconds = dto.AwaitingControllerResponseSinceSeconds;
+        AddRestoredControllerResponse(dto);
+    }
+
+    /// <summary>Restores a response exchange when any field the flat DTO carries is non-default.</summary>
+    private void AddRestoredControllerResponse(FrequencyStateDto dto)
+    {
+        if (
+            (dto.AwaitingControllerResponseTo is null)
+            && (!dto.AwaitingControllerResponseIsCheckIn)
+            && (dto.AwaitingControllerResponseSinceSeconds == 0)
+        )
+        {
+            return;
+        }
+
+        _exchanges.Add(
+            ExchangeState.Response(
+                dto.AwaitingControllerResponseTo,
+                dto.AwaitingControllerResponseSinceSeconds,
+                dto.AwaitingControllerResponseIsCheckIn
+            )
+        );
     }
 
     private int SelectReadyIndex(double elapsedSeconds, int rngSeed)
@@ -297,9 +396,10 @@ public sealed class FrequencyState
             return awaitedIndex;
         }
 
-        if (_awaitingControllerResponseTo is { Length: > 0 } awaitingCallsign)
+        int responseIndex = ResponseIndex();
+        if ((responseIndex >= 0) && (_exchanges[responseIndex].HeldByCallsign is { Length: > 0 } awaitingCallsign))
         {
-            return ControllerResponseGateIndex(awaitingCallsign, elapsedSeconds, rngSeed);
+            return ControllerResponseGateIndex(responseIndex, awaitingCallsign, elapsedSeconds, rngSeed);
         }
 
         return 0;
@@ -312,7 +412,7 @@ public sealed class FrequencyState
     /// proactive/report transmissions are held back, until the controller answers, a check-in butts in, or
     /// <see cref="AwaitedTimeoutSeconds"/> of silence fall through to FIFO.
     /// </summary>
-    private int ControllerResponseGateIndex(string awaitingCallsign, double elapsedSeconds, int rngSeed)
+    private int ControllerResponseGateIndex(int responseIndex, string awaitingCallsign, double elapsedSeconds, int rngSeed)
     {
         int index = 0;
         foreach (PilotTransmission transmission in _pending)
@@ -325,16 +425,16 @@ public sealed class FrequencyState
             index++;
         }
 
-        double waitedSeconds = elapsedSeconds - _awaitingControllerResponseSinceSeconds;
+        ExchangeState response = _exchanges[responseIndex];
+        double waitedSeconds = elapsedSeconds - response.SinceSeconds;
         if (waitedSeconds >= AwaitedTimeoutSeconds)
         {
             Log.AwaitedControllerResponseToTimedOut(awaitingCallsign, waitedSeconds);
-            _awaitingControllerResponseTo = null;
-            _awaitingControllerResponseIsCheckIn = false;
+            _exchanges[responseIndex] = ExchangeState.Response(null, response.SinceSeconds, false);
             return 0;
         }
 
-        int buttInIndex = ButtInIndex(elapsedSeconds, rngSeed);
+        int buttInIndex = ButtInIndex(response, awaitingCallsign, elapsedSeconds, rngSeed);
         if (buttInIndex >= 0)
         {
             return buttInIndex;
@@ -355,14 +455,14 @@ public sealed class FrequencyState
     /// first call's end second, not the current tick, so a held call gets one answer that repeats until it speaks or the
     /// gate clears.
     /// </summary>
-    private int ButtInIndex(double elapsedSeconds, int rngSeed)
+    private int ButtInIndex(ExchangeState response, string awaitingCallsign, double elapsedSeconds, int rngSeed)
     {
-        if (!ButtInWindowOpen(elapsedSeconds))
+        if (!ButtInWindowOpen(response, elapsedSeconds))
         {
             return -1;
         }
 
-        int firstCallEndSecond = (int)Math.Floor(_awaitingControllerResponseSinceSeconds);
+        int firstCallEndSecond = (int)Math.Floor(response.SinceSeconds);
         int index = 0;
         foreach (PilotTransmission transmission in _pending)
         {
@@ -370,8 +470,9 @@ public sealed class FrequencyState
             {
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.ButtsInSAfterSUnanswered(transmission.Callsign, elapsedSeconds - LastTransmissionEndSeconds(), _awaitingControllerResponseTo);
+                    Log.ButtsInSAfterSUnanswered(transmission.Callsign, elapsedSeconds - LastTransmissionEndSeconds(response), awaitingCallsign);
                 }
+
                 return index;
             }
 
@@ -387,23 +488,23 @@ public sealed class FrequencyState
     /// frequency last carried a transmission. A pilot listens and pauses after every transmission (AIM 4-2-2.a), so a
     /// winner held back by a third call keys three seconds after that call ends, not the instant it ends.
     /// </summary>
-    private bool ButtInWindowOpen(double elapsedSeconds)
+    private bool ButtInWindowOpen(ExchangeState response, double elapsedSeconds)
     {
-        if (!_awaitingControllerResponseIsCheckIn)
+        if (!response.IsCheckIn)
         {
             return false;
         }
 
-        if (elapsedSeconds - _awaitingControllerResponseSinceSeconds >= AwaitedTimeoutSeconds)
+        if (elapsedSeconds - response.SinceSeconds >= AwaitedTimeoutSeconds)
         {
             return false;
         }
 
-        return elapsedSeconds - LastTransmissionEndSeconds() >= CheckInButtInDelaySeconds;
+        return elapsedSeconds - LastTransmissionEndSeconds(response) >= CheckInButtInDelaySeconds;
     }
 
     /// <summary>The second the frequency last carried a transmission, never earlier than the awaited check-in's end.</summary>
-    private double LastTransmissionEndSeconds() => Math.Max(_awaitingControllerResponseSinceSeconds, _nextAvailableAtSeconds);
+    private double LastTransmissionEndSeconds(ExchangeState response) => Math.Max(response.SinceSeconds, _nextAvailableAtSeconds);
 
     private static bool IsButtingIn(PilotTransmission transmission, int firstCallEndSecond, int rngSeed) =>
         (transmission.Kind == PilotTransmissionKind.Proactive)
@@ -422,27 +523,70 @@ public sealed class FrequencyState
     /// </summary>
     private int? AwaitedReadbackIndex(double elapsedSeconds)
     {
-        while (_awaitingReadbacks.Count > 0)
+        int index = 0;
+        while (index < _exchanges.Count)
         {
-            AwaitedReadback awaited = _awaitingReadbacks.Peek();
-            int index = PendingIndexOf(awaited.Transmission);
-            if (index >= 0)
+            ExchangeState exchange = _exchanges[index];
+            if (exchange.Phase != ExchangePhase.AwaitingReadback)
             {
-                return index;
+                index++;
+                continue;
             }
 
-            double waitedSeconds = elapsedSeconds - Math.Max(awaited.SinceSeconds, _nextAvailableAtSeconds);
+            PilotTransmission transmission = exchange.ReadbackTransmission;
+            int pendingIndex = PendingIndexOf(transmission);
+            if (pendingIndex >= 0)
+            {
+                return pendingIndex;
+            }
+
+            double waitedSeconds = elapsedSeconds - Math.Max(exchange.SinceSeconds, _nextAvailableAtSeconds);
             if (waitedSeconds < AwaitedTimeoutSeconds)
             {
-                Log.HoldingFrequencyForReadbackSWaited(awaited.Transmission.Callsign, waitedSeconds, _pending.Count);
+                Log.HoldingFrequencyForReadbackSWaited(transmission.Callsign, waitedSeconds, _pending.Count);
                 return -1;
             }
 
-            Log.AwaitedReadbackFromTimedOutAfter(awaited.Transmission.Callsign, waitedSeconds);
-            _awaitingReadbacks.Dequeue();
+            Log.AwaitedReadbackFromTimedOutAfter(transmission.Callsign, waitedSeconds);
+            _exchanges.RemoveAt(index);
         }
 
         return null;
+    }
+
+    /// <summary>The index of the first awaited read-back exchange, or -1 when none is left.</summary>
+    private int FirstReadbackIndex()
+    {
+        for (int index = 0; index < _exchanges.Count; index++)
+        {
+            if (_exchanges[index].Phase == ExchangePhase.AwaitingReadback)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The index of the controller-response exchange, or -1 when none was ever armed or restored.</summary>
+    private int ResponseIndex()
+    {
+        for (int index = 0; index < _exchanges.Count; index++)
+        {
+            if (_exchanges[index].Phase == ExchangePhase.AwaitingResponse)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The controller-response exchange, held or released, or null when there is none.</summary>
+    private ExchangeState? ResponseExchange()
+    {
+        int index = ResponseIndex();
+        return (index >= 0) ? _exchanges[index] : null;
     }
 
     /// <summary>The queue index of <paramref name="transmission"/> itself and not a value-equal copy, or -1.</summary>
@@ -461,9 +605,6 @@ public sealed class FrequencyState
 
         return -1;
     }
-
-    /// <summary>One controller instruction's read-back, awaited from the second its instruction was dispatched.</summary>
-    private readonly record struct AwaitedReadback(PilotTransmission Transmission, double SinceSeconds);
 
     private PilotTransmission DequeueAt(int targetIndex)
     {
@@ -497,10 +638,55 @@ public sealed class FrequencyState
     }
 }
 
+/// <summary>Which gate an exchange holds: a controller instruction's awaited read-back, or the controller's answer to a call.</summary>
+internal enum ExchangePhase
+{
+    AwaitingReadback,
+    AwaitingResponse,
+}
+
+/// <summary>
+/// One exchange on the frequency: its gate, who holds it, the second its timeout counts from, and what the gate needs —
+/// the awaited read-back's transmission, or whether the pilot's call was an initial check-in. A response exchange released
+/// by acknowledgement or timeout keeps its entry with no callsign, so its since-time stays snapshotted as it was.
+/// </summary>
+internal sealed record ExchangeState
+{
+    private ExchangeState(ExchangePhase phase, string? heldByCallsign, double sinceSeconds, PilotTransmission? transmission, bool isCheckIn)
+    {
+        Phase = phase;
+        HeldByCallsign = heldByCallsign;
+        SinceSeconds = sinceSeconds;
+        AwaitedTransmission = transmission;
+        IsCheckIn = isCheckIn;
+    }
+
+    public ExchangePhase Phase { get; }
+    public string? HeldByCallsign { get; }
+    public double SinceSeconds { get; }
+    public bool IsCheckIn { get; }
+    private PilotTransmission? AwaitedTransmission { get; }
+
+    /// <summary>The awaited read-back's transmission; every <see cref="ExchangePhase.AwaitingReadback"/> exchange carries one.</summary>
+    public PilotTransmission ReadbackTransmission =>
+        AwaitedTransmission ?? throw new InvalidOperationException("Only an awaited-read-back exchange carries a transmission");
+
+    /// <summary>The only way to build an awaited-read-back exchange, so it always carries its transmission.</summary>
+    public static ExchangeState Readback(PilotTransmission transmission, double sinceSeconds) =>
+        new(ExchangePhase.AwaitingReadback, transmission.Callsign, sinceSeconds, transmission, isCheckIn: false);
+
+    /// <summary>Builds an awaiting-response exchange, held while <paramref name="callsign"/> is non-null.</summary>
+    public static ExchangeState Response(string? callsign, double sinceSeconds, bool isCheckIn) =>
+        new(ExchangePhase.AwaitingResponse, callsign, sinceSeconds, transmission: null, isCheckIn);
+}
+
 internal static partial class FrequencyStateLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Controller acknowledged {Callsign}; releasing awaiting-controller-response gate")]
     internal static partial void ControllerAcknowledgedReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Callsign} left the frequency; releasing awaiting-controller-response gate")]
+    internal static partial void AircraftLeftReleasingAwaitingControllerResponse(this ILogger logger, string callsign);
 
     [LoggerMessage(
         Level = LogLevel.Information,

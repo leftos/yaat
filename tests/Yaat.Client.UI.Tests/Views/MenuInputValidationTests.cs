@@ -243,8 +243,8 @@ public class MenuInputValidationTests
         HeadlessWindowExtensions.PumpDispatcher();
         entry.IsSubMenuOpen = true;
         HeadlessWindowExtensions.PumpDispatcher();
-        FlyoutPanelHost holder = Assert.IsAssignableFrom<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header);
-        return new BoxFlyout(window, menu, Assert.IsAssignableFrom<Control>(holder.Child), sent);
+        FlyoutPanelHost holder = Assert.IsType<FlyoutPanelHost>(Assert.Single(entry.Items.OfType<MenuItem>()).Header, exactMatch: false);
+        return new BoxFlyout(window, menu, Assert.IsType<Control>(holder.Child, exactMatch: false), sent);
     }
 
     private static void SubmitBox(TextBox box, string typed)

@@ -30,6 +30,11 @@ internal static partial class BrowserSessionInterop
     internal static partial Task<int> RefreshSessionAsync();
 }
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives as long as the browser tab."
+)]
 public partial class MainView : UserControl
 {
     private static readonly ILogger Log = SimLog.CreateLogger("Yaat.VTdls.Web.MainView");
@@ -158,10 +163,7 @@ public partial class MainView : UserControl
             // localStorage can throw under private-browsing modes or strict
             // cookie policies. Fall back to the default (light) and continue;
             // the toggle still works in-session, it just won't persist.
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Reading {Key} from localStorage failed; defaulting to light", DarkModeStorageKey);
-            }
+            Log.ReadingFromLocalStorageFailedDefaultingTo(ex, DarkModeStorageKey);
             return false;
         }
     }
@@ -174,10 +176,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Writing {Key} to localStorage failed", DarkModeStorageKey);
-            }
+            Log.WritingToLocalStorageFailed(ex, DarkModeStorageKey);
         }
     }
 
@@ -193,7 +192,7 @@ public partial class MainView : UserControl
         catch (Exception ex)
         {
             // A missing/renamed JS hook must never take the TDLS UI down with it.
-            Log.LogWarning(ex, "Setting document.title failed");
+            Log.SettingDocumentTitleFailed(ex);
         }
     }
 
@@ -296,17 +295,12 @@ public partial class MainView : UserControl
         }
         else if (result == SessionRefresh.Refused)
         {
-            Log.LogWarning("Session refresh ({Reason}) was refused (HTTP 401): the session has expired", reason);
+            Log.SessionRefreshWasRefusedHTTP401(reason);
         }
         else if (!_refreshFailureLogged)
         {
             _refreshFailureLogged = true;
-            Log.LogWarning(
-                ex,
-                "Session refresh ({Reason}) failed (HTTP {Status}; 0 is no answer); not logged again until one succeeds",
-                reason,
-                status
-            );
+            Log.SessionRefreshFailedHTTP0Is(ex, reason, status);
         }
     }
 
@@ -379,7 +373,7 @@ public partial class MainView : UserControl
         {
             await _connection.ConnectAsync(serverUrl);
             _connectFailureLogged = false;
-            Log.LogInformation("Connected again after the connection closed");
+            Log.ConnectedAgainAfterTheConnectionClosed();
             return true;
         }
         catch (Exception ex)
@@ -387,11 +381,7 @@ public partial class MainView : UserControl
             if (!_connectFailureLogged)
             {
                 _connectFailureLogged = true;
-                Log.LogWarning(
-                    ex,
-                    "Reconnecting after the connection closed failed; retrying every {Seconds} s, not logged again until it succeeds",
-                    ConnectionRetryInterval.TotalSeconds
-                );
+                Log.ReconnectingAfterTheConnectionClosedFailed(ex, ConnectionRetryInterval.TotalSeconds);
             }
             return false;
         }
@@ -485,7 +475,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "SendCommand failed: {Command}", command);
+            Log.SendCommandFailed(ex, command);
             return null;
         }
     }
@@ -513,7 +503,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Connect failed");
+            Log.ConnectFailed(ex);
             SetStatus($"Connect failed: {ex.Message}");
             return;
         }
@@ -540,7 +530,7 @@ public partial class MainView : UserControl
             BrowserTdlsRoomInfoDto? room = await _connection.FindRoomForMyCidAsync();
             if (room is null)
             {
-                Log.LogInformation("No active room found yet; will auto-join when one becomes available");
+                Log.NoActiveRoomFoundYetWill();
                 SetStatus("Connected — no active room yet. Waiting for one to become available...");
                 WaitForRoom(vm, initials, artcc);
                 return;
@@ -550,18 +540,12 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Auto-join lookup failed");
+            Log.AutoJoinLookupFailed(ex);
             SetStatus($"Auto-join lookup failed: {ex.Message}");
         }
     }
 
-    private static void LogConnecting(string what)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Connecting to {Server}", what);
-        }
-    }
+    private static void LogConnecting(string what) => Log.ConnectingTo(what);
 
     /// <summary>Joins the room and bootstraps its facility page; returns how the join ended.</summary>
     private async Task<JoinOutcome> JoinRoomAsync(VTdlsViewModel vm, string roomId, string initials, string artcc)
@@ -574,14 +558,14 @@ public partial class MainView : UserControl
             if (state is null)
             {
                 _lastJoin = null;
-                Log.LogWarning("JoinRoom {RoomId} returned null state", roomId);
+                Log.JoinRoomReturnedNullState(roomId);
                 SetStatus($"JoinRoom {roomId} returned null — room may have ended");
                 return JoinOutcome.AnsweredNull;
             }
             StopWaitingForRoom();
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Joined {RoomId} as {Initials}; scenario={Scenario}", roomId, initials, state.ScenarioName ?? "(none)");
+                Log.JoinedAsScenario(roomId, initials, state.ScenarioName ?? "(none)");
             }
             string joined = $"Joined {roomId} ({state.ScenarioName ?? "no scenario"})";
             SetStatus($"{joined} — fetching TDLS state...");
@@ -590,7 +574,7 @@ public partial class MainView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "JoinRoom {RoomId} failed", roomId);
+            Log.JoinRoomFailed(ex, roomId);
             SetStatus($"JoinRoom {roomId} failed: {ex.Message}");
             return JoinOutcome.Failed;
         }
@@ -691,11 +675,65 @@ public partial class MainView : UserControl
         {
             return;
         }
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Reconnected; rejoining {RoomId}", last.RoomId);
-        }
+        Log.ReconnectedRejoining(last.RoomId);
         SetStatus($"Reconnected — rejoining room {last.RoomId}...");
         _ = JoinRoomAsync(vm, last.RoomId, last.Initials, last.Artcc);
     }
+}
+
+internal static partial class MainViewLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Reading {Key} from localStorage failed; defaulting to light")]
+    internal static partial void ReadingFromLocalStorageFailedDefaultingTo(this ILogger logger, Exception ex, string key);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Writing {Key} to localStorage failed")]
+    internal static partial void WritingToLocalStorageFailed(this ILogger logger, Exception ex, string key);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Setting document.title failed")]
+    internal static partial void SettingDocumentTitleFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Session refresh ({Reason}) was refused (HTTP 401): the session has expired")]
+    internal static partial void SessionRefreshWasRefusedHTTP401(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Session refresh ({Reason}) failed (HTTP {Status}; 0 is no answer); not logged again until one succeeds"
+    )]
+    internal static partial void SessionRefreshFailedHTTP0Is(this ILogger logger, Exception? ex, string reason, int status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connected again after the connection closed")]
+    internal static partial void ConnectedAgainAfterTheConnectionClosed(this ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Reconnecting after the connection closed failed; retrying every {Seconds} s, not logged again until it succeeds"
+    )]
+    internal static partial void ReconnectingAfterTheConnectionClosedFailed(this ILogger logger, Exception ex, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SendCommand failed: {Command}")]
+    internal static partial void SendCommandFailed(this ILogger logger, Exception ex, string command);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Connect failed")]
+    internal static partial void ConnectFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No active room found yet; will auto-join when one becomes available")]
+    internal static partial void NoActiveRoomFoundYetWill(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Auto-join lookup failed")]
+    internal static partial void AutoJoinLookupFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connecting to {Server}")]
+    internal static partial void ConnectingTo(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "JoinRoom {RoomId} returned null state")]
+    internal static partial void JoinRoomReturnedNullState(this ILogger logger, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Joined {RoomId} as {Initials}; scenario={Scenario}")]
+    internal static partial void JoinedAsScenario(this ILogger logger, string roomId, string initials, string scenario);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "JoinRoom {RoomId} failed")]
+    internal static partial void JoinRoomFailed(this ILogger logger, Exception ex, string roomId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reconnected; rejoining {RoomId}")]
+    internal static partial void ReconnectedRejoining(this ILogger logger, string roomId);
 }

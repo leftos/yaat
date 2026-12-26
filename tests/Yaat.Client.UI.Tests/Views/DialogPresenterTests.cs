@@ -13,7 +13,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// used while the dialog is open; outside it the helper is plain <c>ShowDialog</c>. The assembly
 /// runs its tests serially, so flipping the process-wide flag cannot leak; each test restores it.
 /// </summary>
-public class DialogPresenterTests : IDisposable
+public sealed class DialogPresenterTests : IDisposable
 {
     public void Dispose() => AutomationMode.IsEnabled = false;
 

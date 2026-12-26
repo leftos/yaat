@@ -9,6 +9,8 @@ namespace Yaat.Sim.Tests;
 
 public class GeoJsonParserTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     /// <summary>Minimal GeoJSON with 2 parking spots, 2 taxiways, and 1 spot.</summary>
     private const string MinimalGeoJson = """
         {
@@ -619,7 +621,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
         }
 
         var dump = new { nodes, edges };
-        string json = JsonSerializer.Serialize(dump, new JsonSerializerOptions { WriteIndented = true });
+        string json = JsonSerializer.Serialize(dump, IndentedJson);
 
         string outPath = Path.Combine(AppContext.BaseDirectory, "oak_layout_dump.json");
         File.WriteAllText(outPath, json);

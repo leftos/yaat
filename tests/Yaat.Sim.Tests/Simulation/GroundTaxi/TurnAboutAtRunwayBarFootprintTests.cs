@@ -695,7 +695,7 @@ public class TurnAboutAtRunwayBarFootprintTests(ITestOutputHelper output)
                 .Select(p => p[nameof(GroundNavigatorPlaybackDto.TurnAboutHold)])
                 .OfType<JsonObject>()
         );
-        double Number(string name) => Assert.IsAssignableFrom<JsonValue>(hold[name]).GetValue<double>();
+        double Number(string name) => Assert.IsType<JsonValue>(hold[name], exactMatch: false).GetValue<double>();
         var stopPoint = new LatLon(Number(nameof(TurnAboutHoldDto.StopLat)), Number(nameof(TurnAboutHoldDto.StopLon)));
         double stopFt = GeoMath.DistanceNm(aircraft.Position, stopPoint) * GeoMath.FeetPerNm;
         output.WriteLine($"hold: {hold.ToJsonString()}; stop {stopFt:F2} ft ahead");
@@ -764,7 +764,7 @@ public class TurnAboutAtRunwayBarFootprintTests(ITestOutputHelper output)
                 .Select(p => p[nameof(GroundNavigatorPlaybackDto.TurnAboutHold)])
                 .OfType<JsonObject>()
         );
-        double Number(string name) => Assert.IsAssignableFrom<JsonValue>(hold[name]).GetValue<double>();
+        double Number(string name) => Assert.IsType<JsonValue>(hold[name], exactMatch: false).GetValue<double>();
         var stopPoint = new LatLon(Number(nameof(TurnAboutHoldDto.StopLat)), Number(nameof(TurnAboutHoldDto.StopLon)));
         double stopFt = GeoMath.DistanceNm(aircraft.Position, stopPoint) * GeoMath.FeetPerNm;
         output.WriteLine($"hold: {hold.ToJsonString()}; stop {stopFt:F2} ft ahead");

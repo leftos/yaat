@@ -12,6 +12,11 @@ namespace Yaat.Client.Services;
 /// /api/artccs endpoint does not support HEAD or Last-Modified.)
 /// Provides airport ID extraction and tower cab video map ID lookup.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class ArtccAirportResolver
 {
     private const string DataApiBase = "https://data-api.vnas.vatsim.net/api/artccs";
@@ -35,8 +40,9 @@ public sealed class ArtccAirportResolver
     private static bool IsDiskFresh(string cachePath) => File.Exists(cachePath) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) < CacheTtl);
 
     /// <summary>
-    /// Returns the list of underlying airport ICAO IDs for the given ARTCC.
-    /// Results are cached in-memory and on disk with conditional HTTP freshness.
+    /// Returns the list of underlying airport FAA IDs for the given ARTCC.
+    /// Results are cached in-memory, and the config on disk is refetched once it is older than
+    /// <see cref="CacheTtl"/>.
     /// </summary>
     public async Task<IReadOnlyList<string>> GetAirportIdsAsync(string artccId)
     {
@@ -53,10 +59,7 @@ public sealed class ArtccAirportResolver
 
         List<string> airports = ExtractUnderlyingAirports(json);
         _airportCache[artccId] = airports;
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Resolved {Count} airports for {Artcc}", airports.Count, artccId);
-        }
+        _log.ResolvedAirportsFor(airports.Count, artccId);
         return airports;
     }
 
@@ -106,8 +109,8 @@ public sealed class ArtccAirportResolver
     /// A STARS config belongs to a facility, not to the ARTCC document — each TRACON carries its own
     /// under <c>facility.childFacilities[].starsConfiguration.areas[].underlyingAirports[]</c>, nested
     /// arbitrarily deep. Airports repeat heavily across areas and facilities, so results are deduplicated.
-    /// IDs are FAA-style (<c>OAK</c>) for domestic airports; <see cref="LiveWeatherService"/> prefixes
-    /// three-letter IDs with K before querying aviationweather.gov.
+    /// IDs are FAA-style (<c>OAK</c>, <c>GUM</c>); <see cref="MetarParser.ToIcao"/> maps each ID to the station
+    /// queried at aviationweather.gov (<c>HNL</c> to <c>PHNL</c>).
     /// </remarks>
     public static List<string> ExtractUnderlyingAirports(string json)
     {
@@ -120,6 +123,20 @@ public sealed class ArtccAirportResolver
         }
 
         return [.. airports.Order()];
+    }
+
+    /// <summary>
+    /// Chooses the airports live weather fetches for: the ARTCC's underlying airports when any are
+    /// configured, otherwise the scenario's primary airport when one is set, otherwise an empty list.
+    /// </summary>
+    public static IReadOnlyList<string> ChooseLiveWeatherAirports(IReadOnlyList<string> underlyingAirports, string? primaryAirportId)
+    {
+        if (underlyingAirports.Count > 0)
+        {
+            return underlyingAirports;
+        }
+
+        return string.IsNullOrWhiteSpace(primaryAirportId) ? [] : [primaryAirportId];
     }
 
     private static void CollectUnderlyingAirports(JsonElement facility, HashSet<string> airports)
@@ -186,4 +203,10 @@ public sealed class ArtccAirportResolver
 
         return null;
     }
+}
+
+internal static partial class ArtccAirportResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Resolved {Count} airports for {Artcc}")]
+    internal static partial void ResolvedAirportsFor(this ILogger logger, int count, string artcc);
 }

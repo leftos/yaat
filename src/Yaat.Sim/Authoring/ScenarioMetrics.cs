@@ -114,10 +114,7 @@ public static class ScenarioMetrics
 
     private static string UnknownKind(string? kind)
     {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Unrecognised starting-condition kind '{Kind}'", kind);
-        }
+        Log.UnrecognisedStartingConditionKind(kind);
 
         return kind ?? "";
     }
@@ -362,3 +359,9 @@ public enum HourlyRateRowKind
 /// <param name="AircraftCount">The tier's aircraft.</param>
 /// <param name="Rate">The tier's aircraft per hour, or null when every aircraft shares one effective time.</param>
 public sealed record HourlyRateTierRow(string Label, int AircraftCount, double? Rate);
+
+internal static partial class ScenarioMetricsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Unrecognised starting-condition kind '{Kind}'")]
+    internal static partial void UnrecognisedStartingConditionKind(this ILogger logger, string? kind);
+}

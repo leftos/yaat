@@ -196,7 +196,11 @@ public class TaxiCtoSequentialNotFiringTests(ITestOutputHelper output)
             // transmission's supersede holds.
             ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT 5000 CM 7000");
             Assert.True(parsed.IsSuccess, parsed.Reason);
-            CommandResult climb = CommandDispatcher.DispatchCompound(parsed.Value!, ac, engine.BuildDispatchContext(ac, false, facilityHint: null));
+            CommandResult climb = CommandDispatcher.DispatchCompound(
+                parsed.Value!,
+                ac,
+                engine.BuildDispatchContext(ac, false, isControllerAi: false, facilityHint: null)
+            );
             Assert.True(climb.Success, climb.Message);
             CommandBlock armed = Assert.Single(ac.Queue.Blocks, b => !b.IsApplied && (b.ParsedCommands?.Any(c => c is ClimbMaintainCommand) == true));
             ac.Queue.Blocks.Remove(armed);

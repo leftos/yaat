@@ -287,10 +287,7 @@ public sealed partial class AirportEditorViewModel
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Force probe failed");
-            }
+            Log.ForceProbeFailed(ex);
         }
     }
 
@@ -305,17 +302,14 @@ public sealed partial class AirportEditorViewModel
             FilletSkipReason? refusal = FilletArcGenerator.ForceRefusal(run.LayoutId, geoJson, run.Airport, ValidationInputsOf(run), row);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Force probe {A}/{B}: {Refusal} in {Ms} ms", row.TaxiwayA, row.TaxiwayB, refusal, clock.ElapsedMilliseconds);
+                Log.ForceProbeInMs(row.TaxiwayA, row.TaxiwayB, refusal, clock.ElapsedMilliseconds);
             }
 
             return refusal;
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Force probe {A}/{B}: parsing the validated map for the probe failed", row.TaxiwayA, row.TaxiwayB);
-            }
+            Log.ForceProbeParsingTheValidatedMap(ex, row.TaxiwayA, row.TaxiwayB);
 
             return row.SkipReason;
         }
@@ -793,4 +787,16 @@ public sealed partial class AirportEditorViewModel
         ResetCornerPinsCommand.NotifyCanExecuteChanged();
         ResetCornerCommand.NotifyCanExecuteChanged();
     }
+}
+
+internal static partial class AirportEditorViewModelFilletsLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Force probe failed")]
+    internal static partial void ForceProbeFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Force probe {A}/{B}: {Refusal} in {Ms} ms")]
+    internal static partial void ForceProbeInMs(this ILogger logger, string? a, string? b, FilletSkipReason? refusal, long ms);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Force probe {A}/{B}: parsing the validated map for the probe failed")]
+    internal static partial void ForceProbeParsingTheValidatedMap(this ILogger logger, Exception ex, string? a, string? b);
 }

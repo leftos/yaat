@@ -207,8 +207,8 @@ public sealed class Yaat3802DownwindWidthTests(ITestOutputHelper output)
         RunwayInfo rwy = Fat("29R");
         (SimulationEngine engine, AircraftState ac) = Airborne("C172", rwy, PatternDirection.Right, 100, 3.0);
 
-        CommandResult result = engine.SendCommand(Callsign, "DCT FAT; ERD 29R 3");
-        output.WriteLine($"DCT FAT; ERD 29R 3 -> {result.Success} {result.Message}");
+        CommandResult result = engine.SendCommand(Callsign, "DCT KFAT; ERD 29R 3");
+        output.WriteLine($"DCT KFAT; ERD 29R 3 -> {result.Success} {result.Message}");
         Assert.True(result.Success, result.Message);
 
         PatternWaypoints line = NextDownwind(engine, ac, _ => false);

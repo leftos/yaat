@@ -16,6 +16,8 @@ namespace Yaat.Sim.Tests.Simulation.Snapshots;
 
 public class SnapshotRoundTripTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     public SnapshotRoundTripTests()
     {
         // FlightPhysics_UpdateSpeed_NullDesiredDecelRateUsesDefault makes two
@@ -537,6 +539,26 @@ public class SnapshotRoundTripTests
         Assert.True(restored.BrakedByDetectorLastPass);
     }
 
+    /// <summary>
+    /// YAAT-4147: the detector's record that a swept pair held the aircraft in its last pass round-trips through a snapshot, so a
+    /// replay from a snapshot taken mid-hold keeps a routeless mover it brought to rest on its swept path; unset, it is not written.
+    /// </summary>
+    [Fact]
+    public void AircraftGroundOps_HeldBySweptPairLastPass_RoundTrips()
+    {
+        var held = new AircraftGroundOps { SpeedLimit = 0.0, HeldBySweptPairLastPass = true };
+
+        string json = JsonSerializer.Serialize(held.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = AircraftGroundOps.FromSnapshot(JsonSerializer.Deserialize<AircraftGroundOpsDto>(json, RecordingJsonOptions.Default)!, null);
+
+        Assert.True(restored.HeldBySweptPairLastPass);
+        Assert.DoesNotContain(
+            nameof(AircraftGroundOpsDto.HeldBySweptPairLastPass),
+            JsonSerializer.Serialize(new AircraftGroundOps().ToSnapshot(), RecordingJsonOptions.Default),
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void HoldAnnotation_RawRadialAndBlankInstructions_RoundTripThroughJson()
     {
@@ -822,7 +844,7 @@ public class SnapshotRoundTripTests
 
         string json = JsonSerializer.Serialize(route.ToSnapshot(), RecordingJsonOptions.Default);
         JsonArray holds = Assert.IsType<JsonArray>(JsonNode.Parse(json)?["HoldShortPoints"]);
-        Assert.True(holds[0]?["EndsNoDestinationRoute"]?.GetValue<bool>() == true, json);
+        Assert.True(holds[0]?["EndsNoDestinationRoute"]?.GetValue<bool>(), json);
         Assert.Null(holds[1]?["EndsNoDestinationRoute"]);
 
         TaxiRoute restored = Assert.IsType<TaxiRoute>(
@@ -1277,7 +1299,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1510,7 +1532,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1637,7 +1659,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1717,7 +1739,7 @@ public class SnapshotRoundTripTests
             },
         };
 
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        JsonSerializerOptions options = CaseInsensitiveJson;
         string json = JsonSerializer.Serialize(snapshot, options);
         StateSnapshotDto? deserialized = JsonSerializer.Deserialize<StateSnapshotDto>(json, options);
 
@@ -1756,10 +1778,7 @@ public class SnapshotRoundTripTests
             }
             """;
 
-        SessionRecording? recording = JsonSerializer.Deserialize<SessionRecording>(
-            json,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-        );
+        SessionRecording? recording = JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson);
 
         Assert.NotNull(recording);
         Assert.Equal(1, recording.Version);
@@ -1881,17 +1900,17 @@ public class SnapshotRoundTripTests
         FrequencyTransmission[] beforeSnapshot = [new(now - 50, 45), new(now - 2, 5)];
         foreach (FrequencyTransmission transmission in beforeSnapshot)
         {
-            engine.World.ActiveFrequency.ActivityMeter.Record(transmission.Start, transmission.Duration);
+            engine.World.DefaultFrequency.ActivityMeter.Record(transmission.Start, transmission.Duration);
         }
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
 
-        engine.World.ActiveFrequency.ActivityMeter.Record(now + 1, 20);
+        engine.World.DefaultFrequency.ActivityMeter.Record(now + 1, 20);
 
         engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
 
-        Assert.Equal(beforeSnapshot, engine.World.ActiveFrequency.ActivityMeter.Transmissions);
-        Assert.Equal(FrequencyLoadBand.Busy, engine.World.ActiveFrequency.GetLoadBand(now));
+        Assert.Equal(beforeSnapshot, engine.World.DefaultFrequency.ActivityMeter.Transmissions);
+        Assert.Equal(FrequencyLoadBand.Busy, engine.World.DefaultFrequency.GetLoadBand(now));
     }
 
     /// <summary>
@@ -1918,7 +1937,7 @@ public class SnapshotRoundTripTests
         Assert.Equal(SnapshotSchemaMigrator.CurrentSchemaVersion, snapshot.SchemaVersion);
         Assert.Equal(
             [new FrequencyTransmissionDto { Start = 5, Duration = 3 }, new FrequencyTransmissionDto { Start = 8.5, Duration = 3 }],
-            snapshot.FrequencyTransmissions
+            Assert.Single(snapshot.Frequencies!, f => f.Key == SimulationWorld.DefaultFrequencyKey).Transmissions
         );
         string rewritten = JsonSerializer.Serialize(snapshot, RecordingJsonOptions.Default);
         Assert.DoesNotContain("FrequencyTransmissionTimes", rewritten, StringComparison.Ordinal);
@@ -1930,7 +1949,7 @@ public class SnapshotRoundTripTests
 
         SnapshotSchemaMigrator.Migrate(withoutTimes);
 
-        Assert.Null(withoutTimes.FrequencyTransmissions);
+        Assert.Null(withoutTimes.Frequencies);
     }
 
     /// <summary>
@@ -1956,7 +1975,7 @@ public class SnapshotRoundTripTests
         double[] times = [.. Enumerable.Range(0, 15).Select(i => now - 45 + (3 * i))];
         JsonObject node = JsonNode.Parse(JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default))!.AsObject();
         node[nameof(StateSnapshotDto.SchemaVersion)] = 38;
-        node.Remove(nameof(StateSnapshotDto.FrequencyTransmissions));
+        node.Remove(nameof(StateSnapshotDto.Frequencies));
         node["FrequencyTransmissionTimes"] = new JsonArray([.. times.Select(t => (JsonNode)t)]);
         StateSnapshotDto v38 = JsonSerializer.Deserialize<StateSnapshotDto>(node.ToJsonString(), RecordingJsonOptions.Default)!;
 
@@ -1964,9 +1983,9 @@ public class SnapshotRoundTripTests
 
         Assert.Equal(
             [.. times.Select(t => new FrequencyTransmission(t, SnapshotSchemaMigrator.LegacyTransmissionSeconds))],
-            engine.World.ActiveFrequency.ActivityMeter.Transmissions
+            engine.World.DefaultFrequency.ActivityMeter.Transmissions
         );
-        Assert.Equal(FrequencyLoadBand.Busy, engine.World.ActiveFrequency.GetLoadBand(now));
+        Assert.Equal(FrequencyLoadBand.Busy, engine.World.DefaultFrequency.GetLoadBand(now));
     }
 
     /// <summary>
@@ -1988,18 +2007,18 @@ public class SnapshotRoundTripTests
             return;
         }
 
-        engine.World.ActiveFrequency.ActivityMeter.Record(scenario.ElapsedSeconds - 25, 25);
+        engine.World.DefaultFrequency.ActivityMeter.Record(scenario.ElapsedSeconds - 25, 25);
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         JsonObject node = JsonNode.Parse(json)!.AsObject();
-        Assert.True(node.ContainsKey(nameof(StateSnapshotDto.FrequencyTransmissions)));
-        node.Remove(nameof(StateSnapshotDto.FrequencyTransmissions));
+        Assert.True(node.ContainsKey(nameof(StateSnapshotDto.Frequencies)));
+        node.Remove(nameof(StateSnapshotDto.Frequencies));
 
         StateSnapshotDto withoutTimes = JsonSerializer.Deserialize<StateSnapshotDto>(node.ToJsonString(), RecordingJsonOptions.Default)!;
 
         engine.RestoreFromSnapshot(withoutTimes);
 
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     [Fact]
@@ -2048,11 +2067,11 @@ public class SnapshotRoundTripTests
             return;
         }
 
-        engine.World.ActiveFrequency.ActivityMeter.Record(scenario.ElapsedSeconds - 15, 15);
+        engine.World.DefaultFrequency.ActivityMeter.Record(scenario.ElapsedSeconds - 15, 15);
 
         engine.LoadScenario(File.ReadAllText(ScenarioPath), rngSeed: 1, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
 
-        Assert.Empty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.Empty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
     }
 
     /// <summary>
@@ -2075,7 +2094,7 @@ public class SnapshotRoundTripTests
             return;
         }
 
-        FrequencyState frequency = engine.World.ActiveFrequency;
+        FrequencyState frequency = engine.World.DefaultFrequency;
         double now = scenario.ElapsedSeconds;
         PilotTransmission readback = Transmission("AAL100", PilotTransmissionKind.Readback, initialContact: false);
         PilotTransmission checkIn = Transmission("AAL200", PilotTransmissionKind.Proactive, initialContact: true);
@@ -2105,15 +2124,15 @@ public class SnapshotRoundTripTests
         Assert.Equal("AAL200", awaitingController);
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
-        Assert.Contains("\"Frequency\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"Frequencies\"", json, StringComparison.Ordinal);
 
         var fresh = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
         fresh.LoadScenario(File.ReadAllText(ScenarioPath), rngSeed: 1, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
         fresh.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
 
-        Assert.Equal(pendingCount, fresh.World.ActiveFrequency.PendingCount);
-        Assert.Equal(awaitingReadback, fresh.World.ActiveFrequency.AwaitingReadbackFrom);
-        Assert.Equal(awaitingController, fresh.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(pendingCount, fresh.World.DefaultFrequency.PendingCount);
+        Assert.Equal(awaitingReadback, fresh.World.DefaultFrequency.AwaitingReadbackFrom);
+        Assert.Equal(awaitingController, fresh.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         // Both frequencies spend the next 20 s the same way, at the same seconds and with the same seeded draws.
         var before = new List<(double Second, string Callsign, string Text)>();
@@ -2126,7 +2145,7 @@ public class SnapshotRoundTripTests
                 before.Add((second, spoken.Callsign, spoken.Text));
             }
 
-            while (fresh.World.ActiveFrequency.TryDequeueReady(second, 1) is { } spoken)
+            while (fresh.World.DefaultFrequency.TryDequeueReady(second, 1) is { } spoken)
             {
                 after.Add((second, spoken.Callsign, spoken.Text));
             }
@@ -2158,9 +2177,9 @@ public class SnapshotRoundTripTests
         double now = scenario.ElapsedSeconds;
         PilotTransmission call = Transmission("AAL200", PilotTransmissionKind.Proactive, initialContact: true);
         PilotTransmission readback = Transmission("AAL300", PilotTransmissionKind.Readback, initialContact: false);
-        engine.World.ActiveFrequency.Enqueue(call);
-        engine.World.ActiveFrequency.Enqueue(readback);
-        engine.World.ActiveFrequency.ExpectReadback([readback], now);
+        engine.World.DefaultFrequency.Enqueue(call);
+        engine.World.DefaultFrequency.Enqueue(readback);
+        engine.World.DefaultFrequency.ExpectReadback([readback], now);
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
 
@@ -2168,7 +2187,7 @@ public class SnapshotRoundTripTests
         fresh.LoadScenario(File.ReadAllText(ScenarioPath), rngSeed: 1, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
         fresh.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
 
-        PilotTransmission? first = fresh.World.ActiveFrequency.TryDequeueReady(now, 1);
+        PilotTransmission? first = fresh.World.DefaultFrequency.TryDequeueReady(now, 1);
 
         Assert.NotNull(first);
         Assert.Equal("AAL300", first.Callsign);
@@ -2196,7 +2215,7 @@ public class SnapshotRoundTripTests
         }
 
         double now = scenario.ElapsedSeconds;
-        engine.World.ActiveFrequency.ExpectReadback([Transmission("AAL300", PilotTransmissionKind.Readback, initialContact: false)], now);
+        engine.World.DefaultFrequency.ExpectReadback([Transmission("AAL300", PilotTransmissionKind.Readback, initialContact: false)], now);
 
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
 
@@ -2204,11 +2223,11 @@ public class SnapshotRoundTripTests
         fresh.LoadScenario(File.ReadAllText(ScenarioPath), rngSeed: 1, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
         fresh.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
 
-        Assert.Null(fresh.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(fresh.World.DefaultFrequency.AwaitingReadbackFrom);
 
         // Another pilot's call is not held: it airs on the first dequeue, not after the awaited-readback timeout.
-        fresh.World.ActiveFrequency.Enqueue(Transmission("AAL200", PilotTransmissionKind.Proactive, initialContact: true));
-        PilotTransmission? first = fresh.World.ActiveFrequency.TryDequeueReady(now, 1);
+        fresh.World.DefaultFrequency.Enqueue(Transmission("AAL200", PilotTransmissionKind.Proactive, initialContact: true));
+        PilotTransmission? first = fresh.World.DefaultFrequency.TryDequeueReady(now, 1);
 
         Assert.NotNull(first);
         Assert.Equal("AAL200", first.Callsign);
@@ -2241,7 +2260,7 @@ public class SnapshotRoundTripTests
         engine.TickOneSecond();
 
         // The line spoke, so it reached the frequency queue during the tick...
-        Assert.NotEmpty(engine.World.ActiveFrequency.ActivityMeter.Transmissions);
+        Assert.NotEmpty(engine.World.DefaultFrequency.ActivityMeter.Transmissions);
         // ...and no aircraft still holds a staged transmission at the capture point.
         Assert.All(engine.World.GetSnapshot(), ac => Assert.Empty(ac.PendingPilotTransmissions));
     }
@@ -2265,7 +2284,7 @@ public class SnapshotRoundTripTests
             return;
         }
 
-        FrequencyState frequency = engine.World.ActiveFrequency;
+        FrequencyState frequency = engine.World.DefaultFrequency;
         double now = scenario.ElapsedSeconds;
         frequency.Enqueue(Transmission("AAL200", PilotTransmissionKind.Proactive, initialContact: true));
         Assert.NotNull(frequency.TryDequeueReady(now, 1));
@@ -2278,9 +2297,9 @@ public class SnapshotRoundTripTests
 
         engine.LoadScenario(File.ReadAllText(ScenarioPath), rngSeed: 1, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
 
-        Assert.Equal(0, engine.World.ActiveFrequency.PendingCount);
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
-        Assert.Null(engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(0, engine.World.DefaultFrequency.PendingCount);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingControllerResponseTo);
     }
 
     /// <summary>

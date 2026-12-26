@@ -210,10 +210,7 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
             return found;
         }
 
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Scenario editor: {What} skipped: the selected aircraft {Id} is not in the document", what, selected.Id);
-        }
+        Log.ScenarioEditorSkippedTheSelectedAircraft(what, selected.Id);
 
         return null;
     }
@@ -231,9 +228,9 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
             {
                 indices.Add(index);
             }
-            else if (Log.IsEnabled(LogLevel.Warning))
+            else
             {
-                Log.LogWarning("Scenario editor: {What} skipped: the selected aircraft {Id} is not in the document", what, id);
+                Log.ScenarioEditorSkippedTheSelectedAircraft(what, id);
             }
         }
 
@@ -308,4 +305,10 @@ public sealed partial class ScenarioAircraftViewModel : ObservableObject
 
         return ((oldIndex >= 0) && (oldIndex < Rows.Count)) ? Rows[oldIndex] : Rows[^1];
     }
+}
+
+internal static partial class ScenarioAircraftViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: {What} skipped: the selected aircraft {Id} is not in the document")]
+    internal static partial void ScenarioEditorSkippedTheSelectedAircraft(this ILogger logger, string what, string id);
 }

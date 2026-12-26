@@ -738,14 +738,14 @@ public partial class VStripsViewModel : ObservableObject
             FlightStripsConfigDto? config = await _transport.GetFlightStripsConfigForFacilityAsync(facilityId);
             if (config is null)
             {
-                _log.LogWarning("SwitchFacilityAsync: server refused facility {FacilityId} (not in accessible set)", facilityId);
+                _log.SwitchFacilityAsyncServerRefusedFacilityNotIn(facilityId);
                 return;
             }
             ApplyBayConfig(config);
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "SwitchFacilityAsync failed for {FacilityId}", facilityId);
+            _log.SwitchFacilityAsyncFailedFor(ex, facilityId);
         }
     }
 
@@ -772,7 +772,7 @@ public partial class VStripsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "RefreshAccessibleFacilitiesAsync failed");
+            _log.RefreshAccessibleFacilitiesAsyncFailed(ex);
         }
     }
 
@@ -1025,7 +1025,7 @@ public partial class VStripsViewModel : ObservableObject
 
         if (canonical is null)
         {
-            _log.LogWarning("MoveStripAsync: no canonical mapping for strip type {Type}", strip.Type);
+            _log.MoveStripAsyncNoCanonicalMappingForStrip(strip.Type);
             return;
         }
 
@@ -1057,13 +1057,13 @@ public partial class VStripsViewModel : ObservableObject
     {
         if (!strip.IsFullStrip)
         {
-            _log.LogWarning("ScanStripAsync: cannot scan non-full strip {Type}", strip.Type);
+            _log.ScanStripAsyncCannotScanNonFullStrip(strip.Type);
             return;
         }
 
         if (!destBay.IsExternal)
         {
-            _log.LogWarning("ScanStripAsync: destination bay {Bay} is not external", destBay.Name);
+            _log.ScanStripAsyncDestinationBayIsNotExternal(destBay.Name);
             return;
         }
 
@@ -1088,7 +1088,7 @@ public partial class VStripsViewModel : ObservableObject
 
         if (canonical is null)
         {
-            _log.LogWarning("DeleteStripAsync: no canonical mapping for strip type {Type}", strip.Type);
+            _log.DeleteStripAsyncNoCanonicalMappingForStrip(strip.Type);
             return;
         }
 
@@ -1247,10 +1247,7 @@ public partial class VStripsViewModel : ObservableObject
             CommandResultDto result = await _transport.RequestFlightStripForAircraftAsync(trimmed);
             if (result.Success)
             {
-                if (_log.IsEnabled(LogLevel.Information))
-                {
-                    _log.LogInformation("RequestStripAsync({Aircraft}): {Message}", trimmed, result.Message);
-                }
+                _log.RequestStripAsync(trimmed, result.Message);
 
                 // Bring the new strip into view immediately — CRC parity so the
                 // user doesn't have to scroll the carousel to find what they
@@ -1260,12 +1257,12 @@ public partial class VStripsViewModel : ObservableObject
             }
             else
             {
-                _log.LogWarning("RequestStripAsync({Aircraft}) failed: {Message}", trimmed, result.Message);
+                _log.RequestStripAsyncFailed(trimmed, result.Message);
             }
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "RequestStripAsync({Aircraft}) RPC threw", trimmed);
+            _log.RequestStripAsyncRPCThrew(ex, trimmed);
         }
     }
 
@@ -1284,12 +1281,12 @@ public partial class VStripsViewModel : ObservableObject
                 return null;
             }
 
-            _log.LogWarning("SendStripInkAsync({StripId}) refused: {Message}", strip.Id, result.Message);
+            _log.SendStripInkAsyncRefused(strip.Id, result.Message);
             return string.IsNullOrWhiteSpace(result.Message) ? InkRefusedText : result.Message;
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "SendStripInkAsync({StripId}) RPC threw", strip.Id);
+            _log.SendStripInkAsyncRPCThrew(ex, strip.Id);
             return InkNoAnswerText;
         }
     }
@@ -1565,4 +1562,43 @@ public enum PrinterQueueKind
 {
     Departure,
     Arrival,
+}
+
+internal static partial class VStripsViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SwitchFacilityAsync: server refused facility {FacilityId} (not in accessible set)")]
+    internal static partial void SwitchFacilityAsyncServerRefusedFacilityNotIn(this ILogger logger, string facilityId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SwitchFacilityAsync failed for {FacilityId}")]
+    internal static partial void SwitchFacilityAsyncFailedFor(this ILogger logger, Exception ex, string facilityId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RefreshAccessibleFacilitiesAsync failed")]
+    internal static partial void RefreshAccessibleFacilitiesAsyncFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "MoveStripAsync: no canonical mapping for strip type {Type}")]
+    internal static partial void MoveStripAsyncNoCanonicalMappingForStrip(this ILogger logger, StripItemType type);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ScanStripAsync: cannot scan non-full strip {Type}")]
+    internal static partial void ScanStripAsyncCannotScanNonFullStrip(this ILogger logger, StripItemType type);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ScanStripAsync: destination bay {Bay} is not external")]
+    internal static partial void ScanStripAsyncDestinationBayIsNotExternal(this ILogger logger, string bay);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DeleteStripAsync: no canonical mapping for strip type {Type}")]
+    internal static partial void DeleteStripAsyncNoCanonicalMappingForStrip(this ILogger logger, StripItemType type);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "RequestStripAsync({Aircraft}): {Message}")]
+    internal static partial void RequestStripAsync(this ILogger logger, string aircraft, string? message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RequestStripAsync({Aircraft}) failed: {Message}")]
+    internal static partial void RequestStripAsyncFailed(this ILogger logger, string aircraft, string? message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "RequestStripAsync({Aircraft}) RPC threw")]
+    internal static partial void RequestStripAsyncRPCThrew(this ILogger logger, Exception ex, string aircraft);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SendStripInkAsync({StripId}) refused: {Message}")]
+    internal static partial void SendStripInkAsyncRefused(this ILogger logger, string stripId, string? message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "SendStripInkAsync({StripId}) RPC threw")]
+    internal static partial void SendStripInkAsyncRPCThrew(this ILogger logger, Exception ex, string stripId);
 }

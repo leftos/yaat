@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// the entry was cancelled — the symptom only surfaces minutes later when the
 /// aircraft sails past the airport.
 /// </summary>
-public class PhaseClearWarningTests : IDisposable
+public sealed class PhaseClearWarningTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navScope;

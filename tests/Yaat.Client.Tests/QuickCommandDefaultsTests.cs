@@ -592,7 +592,10 @@ public class QuickCommandDefaultsTests
         var window = new Window { Content = forcedIcon };
         window.Show();
         Assert.True(Application.Current!.TryGetResource(ThemeKeys.Warning, Application.Current.ActualThemeVariant, out object? warning));
-        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(warning).Color, Assert.IsAssignableFrom<ISolidColorBrush>(disc.Fill).Color);
+        Assert.Equal(
+            Assert.IsType<ISolidColorBrush>(warning, exactMatch: false).Color,
+            Assert.IsType<ISolidColorBrush>(disc.Fill, exactMatch: false).Color
+        );
         Assert.IsType<Avalonia.Controls.Shapes.Path>(forced.Children[2]);
         window.Close();
     }

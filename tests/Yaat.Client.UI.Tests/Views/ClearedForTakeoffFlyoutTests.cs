@@ -549,7 +549,7 @@ public class ClearedForTakeoffFlyoutTests
         TypeInto(BoxOf(row), "SUN");
         Popup list = FixBoxOf(row).GetVisualDescendants().OfType<Popup>().Single();
         Assert.True(list.IsOpen, "the suggestion list did not open");
-        Control listChild = Assert.IsAssignableFrom<Control>(list.Child);
+        Control listChild = Assert.IsType<Control>(list.Child, exactMatch: false);
         listChild.UpdateLayout();
 
         ClickOn(listChild.GetVisualDescendants().OfType<ListBoxItem>().First(item => item.Content as string == "SUNOL"));
@@ -599,7 +599,7 @@ public class ClearedForTakeoffFlyoutTests
         QuickCommandStrip.OpenSubmenu(button);
         MenuFlyout flyout = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(button));
         Dispatcher.UIThread.RunJobs();
-        Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+        Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
         return new StripFlyout(window, menu, flyout, [.. flyout.Items.OfType<MenuItem>()]);
     }
 

@@ -13,6 +13,11 @@ namespace Yaat.Client.ViewModels;
 /// The option list is the online controllers' TCPs plus the current one. The default is the scenario's
 /// student position, delivered in the scenario bootstrap's <c>PositionDisplayConfig.TcpCode</c>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public partial class MainViewModel
 {
     /// <summary>The TCP the controller is currently operating as (e.g. "3Y"); null before a scenario loads.</summary>
@@ -162,8 +167,14 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Active position change failed");
+            _log.ActivePositionChangeFailed(ex);
             StatusText = $"AS error: {ex.Message}";
         }
     }
+}
+
+internal static partial class MainViewModelActivePositionLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Active position change failed")]
+    internal static partial void ActivePositionChangeFailed(this ILogger logger, Exception ex);
 }

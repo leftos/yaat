@@ -89,7 +89,7 @@ public partial class CommandInputView : UserControl
     {
         if (!SessionSettingsButton.IsEffectivelyVisible || (SessionSettingsButton.Flyout is not PopupFlyoutBase flyout))
         {
-            Log.LogDebug("Session flyout not opened: the session settings button is hidden");
+            Log.SessionFlyoutNotOpenedTheSession();
             return;
         }
 
@@ -467,4 +467,10 @@ public partial class CommandInputView : UserControl
     }
 
     private static void MoveCaret(TextBox? textBox, int position) => textBox?.CaretIndex = position;
+}
+
+internal static partial class CommandInputViewLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Session flyout not opened: the session settings button is hidden")]
+    internal static partial void SessionFlyoutNotOpenedTheSession(this ILogger logger);
 }

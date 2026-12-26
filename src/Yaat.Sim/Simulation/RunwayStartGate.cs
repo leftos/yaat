@@ -167,12 +167,12 @@ public static class RunwayStartGate
             return;
         }
 
-        Log.LogDebug(
-            "{Callsign} waits to spawn on runway {Runway}: {Blocker} ({Kind})",
-            entry.Aircraft.State.Callsign,
-            runway.Designator,
-            blocker,
-            kind
-        );
+        Log.WaitsToSpawnOnRunway(entry.Aircraft.State.Callsign, runway.Designator, blocker, kind);
     }
+}
+
+internal static partial class RunwayStartGateLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} waits to spawn on runway {Runway}: {Blocker} ({Kind})")]
+    internal static partial void WaitsToSpawnOnRunway(this ILogger logger, string callsign, string runway, string blocker, string kind);
 }

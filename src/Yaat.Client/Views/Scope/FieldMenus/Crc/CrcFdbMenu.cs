@@ -286,10 +286,7 @@ public abstract class CrcFdbMenu : Control, ICustomHitTest
             return;
         }
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Menu} for {Callsign}: picked {Key} (shift {Shift})", _menuName, Callsign, target.Key, shift);
-        }
+        Log.ForPickedShift(_menuName, Callsign, target.Key, shift);
         target.Pick(shift);
         Relayout();
     }
@@ -391,4 +388,10 @@ public abstract class CrcFdbMenu : Control, ICustomHitTest
             : FontFamily.Default;
 
     private static Rect ToRect(CrcRect r) => new(r.X, r.Y, r.Width, r.Height);
+}
+
+internal static partial class CrcFdbMenuLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Menu} for {Callsign}: picked {Key} (shift {Shift})")]
+    internal static partial void ForPickedShift(this ILogger logger, string menu, string callsign, string key, bool shift);
 }

@@ -438,7 +438,8 @@ internal static class AddCommandSuggester
 
         string upperFix = parsed.Value.Fix.ToUpperInvariant();
         int? distance = parsed.Value.Distance;
-        bool fixKnown = NavigationDatabase.Instance.GetFixPosition(upperFix) is not null;
+        // A spawn position names a place, so the anchor resolves as ADD resolves it: a fix, or an airport by any of its ids (PAO).
+        bool fixKnown = NavigationDatabase.Instance.GetFixOrAirportPosition(upperFix) is not null;
 
         string description;
         if (!fixKnown)

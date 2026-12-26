@@ -68,6 +68,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             };
@@ -79,6 +80,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             };
@@ -203,6 +205,7 @@ public static partial class CommandDispatcher
             {
                 SourceText = compound.SourceText,
                 IsScenarioScripted = ctx.IsScenarioScripted,
+                IsControllerAi = ctx.IsControllerAi,
                 FacilityHint = ctx.FacilityHint,
                 ActingAs = ctx.ActingAs,
             }

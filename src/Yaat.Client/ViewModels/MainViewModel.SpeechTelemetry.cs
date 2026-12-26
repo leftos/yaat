@@ -46,7 +46,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Speech telemetry offer failed");
+            _log.SpeechTelemetryOfferFailed(ex);
         }
         finally
         {
@@ -69,7 +69,16 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Speech telemetry upload failed");
+            _log.SpeechTelemetryUploadFailed(ex);
         }
     }
+}
+
+internal static partial class MainViewModelSpeechTelemetryLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Speech telemetry offer failed")]
+    internal static partial void SpeechTelemetryOfferFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech telemetry upload failed")]
+    internal static partial void SpeechTelemetryUploadFailed(this ILogger logger, Exception ex);
 }

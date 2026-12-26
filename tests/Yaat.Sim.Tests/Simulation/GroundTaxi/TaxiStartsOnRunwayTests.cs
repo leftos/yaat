@@ -353,7 +353,12 @@ public class TaxiStartsOnRunwayTests(ITestOutputHelper output)
         AircraftState aircraft = staged.Aircraft;
         ParseResult<ParsedCommand> parsed = CommandParser.Parse($"TAXI {BranchBehind}");
         Assert.True(parsed.IsSuccess, parsed.Reason);
-        DispatchContext scripted = staged.Ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: null);
+        DispatchContext scripted = staged.Ground.Engine.BuildDispatchContext(
+            aircraft,
+            isScenarioScripted: true,
+            isControllerAi: false,
+            facilityHint: null
+        );
         CommandResult taxi = CommandDispatcher.Dispatch(Assert.IsType<TaxiCommand>(parsed.Value), aircraft, scripted);
         TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
         output.WriteLine(

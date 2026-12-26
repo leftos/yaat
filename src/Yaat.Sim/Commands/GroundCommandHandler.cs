@@ -10453,6 +10453,11 @@ public static partial class GroundCommandHandler
             return onAFollow;
         }
 
+        if (TryHoldShortWithExit(aircraft, hs.Target, groundLayout) is { } withExit)
+        {
+            return withExit;
+        }
+
         TaxiRoute? route = aircraft.ActiveOrStoredTaxiRoute;
         if (route is null)
         {
@@ -10792,6 +10797,142 @@ public static partial class GroundCommandHandler
         StationaryHolds.IsHolding(aircraft.Phases?.CurrentPhase)
             ? CommandDispatcher.Ok($"Hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(target, spoken: false)}")
             : null;
+
+    /// <summary>
+    /// <c>HS {runway}</c> during the landing rollout or the runway exit, for any runway the exit path crosses: stored on the exit
+    /// preference (<see cref="ExitPreference.HoldShortRunway"/>, which makes the exit hold at that runway's near bar), dropping a
+    /// crossing of that runway a <c>CROSS</c> pre-cleared. Null for any other target or phase, and for a runway the exit path does not
+    /// cross while a stored taxi route stands, which the route's own hold-short handling then judges; refused with the route
+    /// refusal when neither applies.
+    /// </summary>
+    private static CommandResult? TryHoldShortWithExit(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout)
+    {
+        if (!IsRunwayTarget(target) || (aircraft.Phases is not { CurrentPhase: LandingPhase or RunwayExitPhase } phases))
+        {
+            return null;
+        }
+
+        if (ExitPathCrossingOf(aircraft, target, groundLayout) is not { } crossedRunwayId)
+        {
+            return (aircraft.ActiveOrStoredTaxiRoute is null) ? DescribeHoldShortFailure(ExplicitHoldShortOutcome.NotOnRoute, target) : null;
+        }
+
+        if ((phases.PreClearedCrossing is { } cleared) && RunwayIdentifier.Parse(crossedRunwayId).Contains(cleared))
+        {
+            phases.PreClearedCrossing = null;
+        }
+
+        AttachExitHoldShort(phases, target.Target);
+        return HoldShortReadback(target, unable: false);
+    }
+
+    /// <summary>
+    /// The runway (both ends) <paramref name="target"/> names among every runway the exit path leads across
+    /// (<see cref="AirportGroundLayout.FindRunwayCrossings"/>); null when it names none of them or no exit path is known.
+    /// </summary>
+    private static string? ExitPathCrossingOf(AircraftState aircraft, HoldShortTarget target, AirportGroundLayout? groundLayout)
+    {
+        if (
+            (ResolvedLayout(aircraft, groundLayout) is not { } layout)
+            || (aircraft.Phases?.AssignedRunway is not { } runway)
+            || (ExitPathForHoldShort(aircraft, layout, runway) is not { } exit)
+        )
+        {
+            return null;
+        }
+
+        string holdTaxiway = RunwayExitPhase.HoldTaxiwayForPath(exit.Path, exit.Taxiway);
+        return AirportGroundLayout
+            .FindRunwayCrossings(exit.HoldShort, exit.Path[^2], holdTaxiway, runway.Designator)
+            .Select(static crossing => crossing.RunwayId)
+            .FirstOrDefault(runwayId => HoldShortAnnotator.TargetMatches(runwayId, target.MatchKey));
+    }
+
+    /// <summary>An exit path an <c>HS {runway}</c> is judged against: the exit's bar, its node path (the bar last) and its taxiway.</summary>
+    private readonly record struct HoldShortExitPath(GroundNode HoldShort, List<GroundNode> Path, string Taxiway);
+
+    /// <summary>
+    /// The exit path <c>HS {runway}</c> is judged against: the runway exit's committed path, else the exit the preference names
+    /// ahead, else the rollout's candidate. Null when none is known, and for a path of fewer than two nodes (a candidate a snapshot
+    /// restored with no path), which crosses nothing.
+    /// </summary>
+    private static HoldShortExitPath? ExitPathForHoldShort(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway) =>
+        (AnyExitPathForHoldShort(aircraft, layout, runway) is { Path.Count: >= 2 } path) ? path : null;
+
+    private static HoldShortExitPath? AnyExitPathForHoldShort(AircraftState aircraft, AirportGroundLayout layout, RunwayInfo runway)
+    {
+        if ((aircraft.Phases?.CurrentPhase is RunwayExitPhase exit) && (exit.ExitPathForHoldShort is { } committed))
+        {
+            return new HoldShortExitPath(committed.Bar, committed.Path, committed.Taxiway);
+        }
+
+        if (aircraft.Phases?.RequestedExit is { Taxiway: { } token } instruction)
+        {
+            return ResolveExitPathAhead(aircraft, layout, runway, instruction, token);
+        }
+
+        return (aircraft.Phases?.CurrentPhase is LandingPhase { CandidateExit: { } candidate })
+            ? new HoldShortExitPath(candidate.HoldShortNode, candidate.Path, candidate.TaxiwayName)
+            : null;
+    }
+
+    /// <summary>
+    /// The exit <paramref name="token"/> finds ahead of the aircraft on <paramref name="runway"/>, as its bar, path and taxiway; null
+    /// when none is ahead.
+    /// </summary>
+    private static HoldShortExitPath? ResolveExitPathAhead(
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        RunwayInfo runway,
+        ExitPreference preference,
+        string token
+    )
+    {
+        if (layout.TryGetExitRunwayCenterline(token, runway.Designator, out _))
+        {
+            AirportGroundLayout.CenterlineExitResult? found =
+                layout.FindRunwayExitFrom(aircraft.Position, runway.TrueHeading, runway.Designator, token, preference.Side)
+                ?? layout.FindRunwayExitFrom(aircraft.Position, runway.TrueHeading, runway.Designator, token, side: null);
+            return (found is { } exit) ? new HoldShortExitPath(exit.HoldShort, exit.Path, exit.Taxiway) : null;
+        }
+
+        ExitSide? side = preference.Side ?? ArrivalExitSide.Resolve(aircraft, runway, layout, runway.TrueHeading);
+        var searchPref = new ExitPreference
+        {
+            Side = side,
+            Taxiway = token,
+            HoldShortRunway = preference.HoldShortRunway,
+        };
+        AirportGroundLayout.CenterlineExitResult? taxiExit = layout.FindOnSidePreferredExit(
+            aircraft.Position.Lat,
+            aircraft.Position.Lon,
+            runway.TrueHeading,
+            runway.Designator,
+            searchPref,
+            side,
+            excludeBranchPoints: null,
+            excludeHoldShortNodes: null,
+            filter: null,
+            maxIterations: AirportGroundLayout.DefaultMaxIterations
+        );
+        return (taxiExit is { } exitFound) ? new HoldShortExitPath(exitFound.HoldShort, exitFound.Path, exitFound.Taxiway) : null;
+    }
+
+    /// <summary>
+    /// Stores <paramref name="runway"/> as the exit's hold-short runway on the standing exit preference, in place so a rollout sees
+    /// no new instruction; with none standing, on a preference of the hold-short alone (<see cref="ExitPreference.NamesExit"/>).
+    /// </summary>
+    private static void AttachExitHoldShort(PhaseList phases, string runway)
+    {
+        if (phases.RequestedExit is { } existing)
+        {
+            existing.HoldShortRunway = runway;
+        }
+        else
+        {
+            phases.RequestedExit = new ExitPreference { HoldShortRunway = runway };
+        }
+    }
 
     internal static CommandResult TryFollow(
         AircraftState aircraft,
@@ -11910,6 +12051,11 @@ public static partial class GroundCommandHandler
         // kept: the side of an exit a rollout TAXI implied (PhaseList.TaxiImpliedExit) is not, so the exit picks its side as
         // it would with no TAXI.
         // A standing EL/ER applies to EXIT {runway} alike: "ER ; EXIT 1L" exits right onto 1L.
+        if (ResolveBareExitRunway(aircraft, ref preference, dispatchLayout) is { } bareRefusal)
+        {
+            return bareRefusal;
+        }
+
         preference = WithStandingSide(aircraft, aircraft.Phases, preference, dispatchLayout);
         ExitPreference spoken = preference;
         preference = ConfirmedImpliedExit(aircraft.Phases, preference);
@@ -11973,6 +12119,13 @@ public static partial class GroundCommandHandler
             (phases.CurrentPhase as LandingPhase)?.DropSideTowardTaxiRoute();
         }
 
+        // A later exit keeps the hold-short runway an HS set on the standing one; it takes effect only where the new exit path
+        // crosses that runway.
+        if ((preference.HoldShortRunway is null) && (phases.RequestedExit?.HoldShortRunway is { } held))
+        {
+            preference.HoldShortRunway = held;
+        }
+
         phases.RequestedExit = preference;
         if (noDelete)
         {
@@ -12003,8 +12156,55 @@ public static partial class GroundCommandHandler
             return preference;
         }
 
-        var merged = new ExitPreference { Side = standingSide, Taxiway = preference.Taxiway };
+        var merged = new ExitPreference
+        {
+            Side = standingSide,
+            Taxiway = preference.Taxiway,
+            HoldShortRunway = preference.HoldShortRunway,
+        };
         return RunwayGoesSide(aircraft, merged, dispatchLayout) ? merged : preference;
+    }
+
+    /// <summary>
+    /// Rewrites a bare-number exit token (<c>EXIT 4</c>, <c>EXIT 30</c>) to the runway designator it names when no taxiway of
+    /// that name exists and one runway crosses the landing runway ahead; leaves it a taxiway when none does. A suffix-less number
+    /// naming more than one crossing runway is refused: "Unable, say runway: 1L or 1R" / "say again, runway one left or one right?".
+    /// Null when the token is not a bare number, names no crossing runway, or was rewritten (see <paramref name="preference"/>).
+    /// </summary>
+    private static CommandResult? ResolveBareExitRunway(AircraftState aircraft, ref ExitPreference preference, AirportGroundLayout? dispatchLayout)
+    {
+        if (
+            (preference.Taxiway is not { } token)
+            || (ResolvedLayout(aircraft, dispatchLayout) is not { } layout)
+            || (aircraft.Phases?.AssignedRunway is not { } runway)
+            || !token.All(char.IsAsciiDigit)
+        )
+        {
+            return null;
+        }
+
+        LatLon from = aircraft.IsOnGround ? aircraft.Position : RunwayExitJudgedFrom(aircraft, layout, runway);
+        IReadOnlyList<string> runways = layout.ResolveBareExitRunwayDesignators(token, from, runway.TrueHeading, runway.Designator);
+        if (runways.Count == 0)
+        {
+            return null;
+        }
+
+        if (runways.Count == 1)
+        {
+            preference = new ExitPreference
+            {
+                Side = preference.Side,
+                Taxiway = runways[0],
+                HoldShortRunway = preference.HoldShortRunway,
+            };
+            return null;
+        }
+
+        string display = string.Join(" or ", runways.Select(RunwayIdentifier.ToDisplayDesignator));
+        string terminal = $"Unable, say runway: {display}";
+        string tts = $"say again, runway {string.Join(" or ", runways.Select(PhraseologyVerbalizer.SpellRunway))}?";
+        return new CommandResult(false, terminal) { PilotUnable = new PilotSpeechText(terminal, tts) };
     }
 
     /// <summary>

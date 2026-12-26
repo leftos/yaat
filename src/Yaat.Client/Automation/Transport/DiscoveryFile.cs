@@ -101,7 +101,7 @@ public sealed class DiscoveryFile(string directory, string pipeName) : IDisposab
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not read automation discovery file {File}; leaving it", file);
+            Log.CouldNotReadAutomationDiscoveryFile(ex, file);
             return null;
         }
 
@@ -149,14 +149,11 @@ public sealed class DiscoveryFile(string directory, string pipeName) : IDisposab
         try
         {
             File.Delete(file);
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Removed stale automation discovery file {File}: {Reason}", file, reason);
-            }
+            Log.RemovedStaleAutomationDiscoveryFile(file, reason);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not remove stale automation discovery file {File} ({Reason})", file, reason);
+            Log.CouldNotRemoveStaleAutomationDiscovery(ex, file, reason);
         }
     }
 
@@ -174,7 +171,22 @@ public sealed class DiscoveryFile(string directory, string pipeName) : IDisposab
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not delete automation discovery file {File}", FilePath);
+            Log.CouldNotDeleteAutomationDiscoveryFile(ex, FilePath);
         }
     }
+}
+
+internal static partial class DiscoveryFileLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read automation discovery file {File}; leaving it")]
+    internal static partial void CouldNotReadAutomationDiscoveryFile(this ILogger logger, Exception ex, string file);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed stale automation discovery file {File}: {Reason}")]
+    internal static partial void RemovedStaleAutomationDiscoveryFile(this ILogger logger, string file, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove stale automation discovery file {File} ({Reason})")]
+    internal static partial void CouldNotRemoveStaleAutomationDiscovery(this ILogger logger, Exception ex, string file, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete automation discovery file {File}")]
+    internal static partial void CouldNotDeleteAutomationDiscoveryFile(this ILogger logger, Exception ex, string file);
 }

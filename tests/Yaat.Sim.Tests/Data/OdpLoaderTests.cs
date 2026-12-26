@@ -132,15 +132,31 @@ public sealed class OdpLoaderTests
     }
 
     [Fact]
-    public void Ccr_EveryRunwayVcoaIsCoded()
+    public void Fat_EveryRunwayVcoaIsCoded()
+    {
+        TestVnasData.EnsureInitialized();
+
+        OdpAirport? fat = NavigationDatabase.Instance.Odps.For("KFAT");
+
+        Assert.NotNull(fat);
+        Assert.NotEmpty(fat.Procedures);
+        Assert.All(fat.Procedures, clause => Assert.True(clause.VcoaIsCoded, $"runway {clause.Runway}"));
+    }
+
+    [Theory]
+    [InlineData("1L")]
+    [InlineData("1R")]
+    [InlineData("32L")]
+    [InlineData("32R")]
+    public void Ccr_ConcordRunways_ReferToCcr1(string runway)
     {
         TestVnasData.EnsureInitialized();
 
         OdpAirport? ccr = NavigationDatabase.Instance.Odps.For("KCCR");
 
         Assert.NotNull(ccr);
-        Assert.NotEmpty(ccr.Procedures);
-        Assert.All(ccr.Procedures, clause => Assert.True(clause.VcoaIsCoded, $"runway {clause.Runway}"));
+        OdpProcedure clause = Assert.Single(ccr.ClausesFor(runway));
+        Assert.Equal(("CONCORD", "CCR1"), (clause.Referral?.Name, clause.Referral?.SidId));
     }
 
     [Fact]
@@ -297,7 +313,7 @@ public sealed class OdpLoaderTests
     }
 
     /// <summary>
-    /// The committed KCCR file with one field taken off its runway 19R HA leg (the climb in the CCR holding pattern), read from a
+    /// The committed KHAF file with one field taken off its runway 12 HA leg (the climb in the OSI holding pattern), read from a
     /// copy in a temporary directory: the clause is marked uncoded and the one warning names the field the HA needs.
     /// </summary>
     [Theory]
@@ -307,10 +323,10 @@ public sealed class OdpLoaderTests
     [InlineData(null, "fix", "a fix")]
     public void HoldToAltitudeLegWithoutAField_WarnsAndMarksUncoded(string? parent, string field, string missing)
     {
-        JsonObject file = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(Path.Combine(ShippedArtccs, "ZOA", "Odps", "CCR.json"))));
+        JsonObject file = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(Path.Combine(ShippedArtccs, "ZOA", "Odps", "HAF.json"))));
         JsonArray procedures = Assert.IsType<JsonArray>(file["procedures"]);
-        int i = procedures.ToList().FindIndex(p => ((string?)p?["runway"] == "19R") && HaLegIndex(p) >= 0);
-        Assert.True(i >= 0, "setup: KCCR has no runway 19R clause with an HA leg");
+        int i = procedures.ToList().FindIndex(p => ((string?)p?["runway"] == "12") && HaLegIndex(p) >= 0);
+        Assert.True(i >= 0, "setup: KHAF has no runway 12 clause with an HA leg");
         JsonNode procedure = procedures[i]!;
         int k = HaLegIndex(procedure);
         JsonObject leg = Assert.IsType<JsonObject>(procedure["legs"]![k]);
@@ -320,7 +336,7 @@ public sealed class OdpLoaderTests
         try
         {
             Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, "CCR.json");
+            string path = Path.Combine(dir, "HAF.json");
             File.WriteAllText(path, file.ToJsonString());
             var warnings = new List<string>();
 

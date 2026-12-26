@@ -3,7 +3,7 @@
   "airport": "ABQ",
   "icao": "KABQ",
   "artcc": "ZAB",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SW-1",
   "procedures": [
     {
@@ -135,7 +135,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -163,7 +163,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -439,7 +439,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -467,7 +467,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -743,7 +743,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -771,7 +771,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1051,7 +1051,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1079,7 +1079,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1355,7 +1355,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1383,7 +1383,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1659,7 +1659,7 @@
             {
               "airway": "J6",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },
@@ -1687,7 +1687,7 @@
             {
               "airway": "J78",
               "toward": "TCC",
-              "mea": 18000,
+              "mea": 22000,
               "mca": null,
               "moca": null
             },

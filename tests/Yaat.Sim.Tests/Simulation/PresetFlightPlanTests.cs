@@ -479,6 +479,7 @@ public class PresetFlightPlanTests
             SessionStartUtc = engine.Scenario.SessionStartUtc,
             PreserveConditionals = false,
             IsScenarioScripted = true,
+            IsControllerAi = false,
             FacilityHint = null,
             StudentPosition = engine.Scenario.StudentPosition,
             LayoutForAirport = null,

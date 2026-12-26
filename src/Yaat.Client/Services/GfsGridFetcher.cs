@@ -32,6 +32,11 @@ public sealed record GfsGridFetchResult(byte[]? Grib2, DateTime? CycleUtc, int? 
 /// </summary>
 /// <param name="handler">The HTTP handler NOMADS is reached through (<see cref="HttpClientHandler"/> in production).</param>
 /// <param name="requestTimeout">The bound on each GET and its body read (<see cref="DefaultRequestTimeout"/> in production).</param>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Lives for the process; MainWindow.OnClosing does not dispose it, given the close path's freeze history."
+)]
 public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestTimeout)
 {
     /// <summary>The production bound on each NOMADS GET and its body read.</summary>
@@ -139,19 +144,8 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
         return GfsGridFetchResult.Failure(NoCyclePosted);
     }
 
-    private static void LogCycleNotPosted(DateTime cycle, int forecastHour, string artccId, string url)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "GFS cycle {Cycle:yyyy-MM-dd HH}Z f{ForecastHour:D3} not posted for {Artcc}: {Url}",
-                cycle,
-                forecastHour,
-                artccId,
-                url
-            );
-        }
-    }
+    private static void LogCycleNotPosted(DateTime cycle, int forecastHour, string artccId, string url) =>
+        Log.GFSCycleZFNotPosted(cycle, forecastHour, artccId, url);
 
     /// <summary>
     /// One GET and its body read, bounded together by the request timeout (with <see cref="HttpCompletionOption.ResponseHeadersRead"/>
@@ -169,7 +163,7 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
         {
             // A cancellation is the request timeout, or the caller stopping the fetch; both end it like any failed request.
             string cause = cancellationToken.IsCancellationRequested ? "cancelled by the caller" : "failed";
-            Log.LogWarning(ex, "GFS grid request {Cause}: {Url}", cause, url);
+            Log.GFSGridRequest(ex, cause, url);
             return GfsGridFetchResult.Failure(RequestFailed);
         }
     }
@@ -184,27 +178,18 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
 
         if (!response.IsSuccessStatusCode)
         {
-            Log.LogWarning("GFS grid request failed with HTTP {Status}: {Url}", (int)response.StatusCode, url);
+            Log.GFSGridRequestFailedWithHTTP((int)response.StatusCode, url);
             return GfsGridFetchResult.Failure(RequestFailed);
         }
 
         byte[]? grib2 = await ReadWithinCapAsync(response.Content, cancellationToken);
         if (grib2 is null)
         {
-            Log.LogWarning("GFS grid response passed the {Cap}-byte upload limit; reading stopped: {Url}", WindGridRegistry.MaxGridBytes, url);
+            Log.GFSGridResponsePassedTheByte(WindGridRegistry.MaxGridBytes, url);
             return GfsGridFetchResult.Failure(OverUploadLimit);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Fetched GFS grid: {Bytes} bytes, cycle {Cycle:yyyy-MM-dd HH}Z f{ForecastHour:D3}: {Url}",
-                grib2.Length,
-                cycle,
-                forecastHour,
-                url
-            );
-        }
+        Log.FetchedGFSGridBytesCycleZ(grib2.Length, cycle, forecastHour, url);
         return GfsGridFetchResult.Success(grib2, cycle, forecastHour);
     }
 
@@ -311,4 +296,22 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
     }
 
     private static double ToGfsLon(double lon) => lon < 0 ? lon + 360 : lon;
+}
+
+internal static partial class GfsGridFetcherLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "GFS cycle {Cycle:yyyy-MM-dd HH}Z f{ForecastHour:D3} not posted for {Artcc}: {Url}")]
+    internal static partial void GFSCycleZFNotPosted(this ILogger logger, DateTime cycle, int forecastHour, string artcc, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS grid request {Cause}: {Url}")]
+    internal static partial void GFSGridRequest(this ILogger logger, Exception ex, string cause, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS grid request failed with HTTP {Status}: {Url}")]
+    internal static partial void GFSGridRequestFailedWithHTTP(this ILogger logger, int status, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "GFS grid response passed the {Cap}-byte upload limit; reading stopped: {Url}")]
+    internal static partial void GFSGridResponsePassedTheByte(this ILogger logger, int cap, string url);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fetched GFS grid: {Bytes} bytes, cycle {Cycle:yyyy-MM-dd HH}Z f{ForecastHour:D3}: {Url}")]
+    internal static partial void FetchedGFSGridBytesCycleZ(this ILogger logger, int bytes, DateTime cycle, int forecastHour, string url);
 }

@@ -221,10 +221,12 @@ public class FilletCornerRoutingTests(ITestOutputHelper output)
         RouteGeometryAsserts.AssertNoSquarePivotWhereFilletExists(route, $"OAK gate 22 -> 30 ({preference})");
     }
 
-    public static IEnumerable<object[]> SmokePairsByPreference() =>
-        from pair in TaxiCoverageData.OakSmoke.Concat(TaxiCoverageData.SfoSmoke).Concat(TaxiCoverageData.FllSmoke)
-        from preference in AllPreferences
-        select new object[] { $"{pair.PairId}/{preference}", pair, preference };
+    public static TheoryData<string, TaxiPair, RoutePreference> SmokePairsByPreference() =>
+        [
+            .. from pair in TaxiCoverageData.OakSmoke.Concat(TaxiCoverageData.SfoSmoke).Concat(TaxiCoverageData.FllSmoke)
+            from preference in AllPreferences
+            select ($"{pair.PairId}/{preference}", pair, preference),
+        ];
 
     [Theory]
     [MemberData(nameof(SmokePairsByPreference))]

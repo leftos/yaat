@@ -108,7 +108,7 @@ log and the router ignores it from a record.
 | `Strip` | `STRIP*`, `AN`, `SEPM`, `HSC` … (`TrackEngine.IsStripCommand`) | Callsign | Sim: `StripCommandHandler.Handle` (bakes the id a creating verb minted) | Text |
 | `Coordination` | `RD`, `RDH`, `RDR`, `RDACK`, `RDDEL`, `RDPOS`, `RDTXT` | Aircraft | Sim: `CoordinationCommandHandler.Handle` | Text |
 | `GlobalCoordination` | `RDAUTO` | Position | Sim: `CoordinationCommandHandler.HandleGlobal` | Text |
-| `Consolidate` / `Deconsolidate` | `CON` / `CON+` / `DECON` | Global | Sim: `SimulationEngine.Consolidate` / `Deconsolidate` | Text |
+| `Consolidate` / `Deconsolidate` | `CONS` / `CONS+` / `DECON` | Global | Sim: `SimulationEngine.Consolidate` / `Deconsolidate` | Text |
 | `SpawnNow` / `SpawnDelay` | `SPAWN` / `SPAWNDELAY` | Callsign | Sim: `SimulationEngine.SpawnNow` / `SpawnDelay` | Text |
 | `SquawkAll` | `SQALL` / `SNALL` / `SSALL` | Global | Sim: `SimulationEngine.SquawkAll` | Text |
 | `AcceptAllHandoffs` / `InitiateHandoffAll` | `ACCEPTALL` / `HOALL` | Position | Sim: `TrackEngine.DispatchGlobal` | Text |
@@ -152,7 +152,7 @@ the `REL` spawn jitter (`SpawnJitterSeconds`), the aircraft an `ADD` generated (
 
 The connection id also says **who** issued the command: an AI-controller position dispatches under
 `AiConnectionId.Format(positionId)` (`"AI:{positionId}"`, `Commands/DispatchOrigin.cs`), and the aviation arm derives
-`DispatchOrigin.ControllerAi` from it — the dispatch runs with `IsScenarioScripted: true` (not the student establishing
+`DispatchOrigin.ControllerAi` from it — the dispatch runs with `IsScenarioScripted: true` and `IsControllerAi: true` (not the student establishing
 contact) and `ApplyPostDispatch` skips two-way-comms registration and evaluator scoring. Because the origin is derived
 from the recorded connection id, a reconstruction or tape playback (the router's `Apply` under the server's `RoomHost`) replays an AI command exactly as it ran live.
 
@@ -276,6 +276,7 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
 | `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
+| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
 | `FacilityHint` | the issuing position's facility, else the student position's, which `CT` uses to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
 | `TerminalEmitter` | broadcasts SAY-class verbs to the terminal log; **null in dry-run / tests**, otherwise SAYs would fire twice |
 | `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
@@ -299,8 +300,8 @@ conflicts, a `DROP` of a ghost lifts the overlay (`OnGhostOverlayRemoved`) or de
 `ACCEPTALL` / `HOALL`, `GHOST` and `RPOSLOC` / `RPOSMOVE` are the `GlobalTrack`, `GhostTrack` and `Reposition`
 arms over `TrackEngine.DispatchGlobal` / `CreateGhostTrack` / `RepositionToLocation` / `RepositionMove`; `CAACK` is a
 table arm like every other verb (`AcknowledgeConflictAlert`, over the conflict-alert set the `TrackDispatchContext`
-carries), so a preset, a triggered block and a deferred payload acknowledge exactly as the router's `Track` arm does; `CON` / `CON+` / `DECON` are the `Consolidate` / `Deconsolidate` arms over
-`SimulationEngine.Consolidate` / `Deconsolidate` (the canonical full form is `CON+ {receiving} {sending}` — `ConsolidationCanonicalRoundTripTests`; the CRC console's `C{receiving}{sending}[+]` and bare `C` are issued as that text through `RecordAndDispatch`, so a console consolidation is recorded and moves the sender's consolidated block exactly as the typed form does). yaat-server has no track handler of its own — a CRC click is issued as
+carries), so a preset, a triggered block and a deferred payload acknowledge exactly as the router's `Track` arm does; `CONS` / `CONS+` / `DECON` are the `Consolidate` / `Deconsolidate` arms over
+`SimulationEngine.Consolidate` / `Deconsolidate` (the canonical full form is `CONS+ {receiving} {sending}` — `ConsolidationCanonicalRoundTripTests`; the CRC console's `C{receiving}{sending}[+]` and bare `C` are issued as that text through `RecordAndDispatch`, so a console consolidation is recorded and moves the sender's consolidated block exactly as the typed form does). yaat-server has no track handler of its own — a CRC click is issued as
 `AS {tcp} <verb>` text through the same router; its test harness's `TrackCommandSeam` wraps the leaves for tests that act
 on a resolved aircraft directly.
 Add a track verb once, in `TrackEngine.Dispatch`, and test it in `Yaat.Sim.Tests`.

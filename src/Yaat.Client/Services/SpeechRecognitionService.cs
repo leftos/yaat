@@ -376,7 +376,7 @@ public sealed class SpeechRecognitionService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Log.LogWarning(ex, "Preparing the speech-recognition engine failed; warming up the one in place");
+                Log.PreparingTheSpeechRecognitionEngineFailed(ex);
             }
             Task sttTask = Task.CompletedTask;
             if (_isModelReady())
@@ -385,24 +385,24 @@ public sealed class SpeechRecognitionService(
             }
             else
             {
-                Log.LogInformation("Speech-recognition model not downloaded; skipping its warm-up");
+                Log.SpeechRecognitionModelNotDownloadedSkipping();
             }
             Task llmTask = _llmService?.PrewarmAsync(ct) ?? Task.CompletedTask;
             await Task.WhenAll(sttTask, llmTask).ConfigureAwait(false);
             sw.Stop();
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Speech pipeline pre-warmed in {Ms} ms", sw.ElapsedMilliseconds);
+                Log.SpeechPipelinePreWarmedInMs(sw.ElapsedMilliseconds);
             }
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("Speech pipeline prewarm cancelled");
+            Log.SpeechPipelinePrewarmCancelled();
         }
         catch (Exception ex)
         {
             // Prewarm must never crash startup — the lazy-load path will retry on first PTT.
-            Log.LogWarning(ex, "Speech pipeline prewarm failed; lazy-load will retry on first PTT");
+            Log.SpeechPipelinePrewarmFailedLazyLoad(ex);
         }
         finally
         {
@@ -441,7 +441,7 @@ public sealed class SpeechRecognitionService(
 
         if (!_isModelReady())
         {
-            Log.LogInformation("PTT refused: the speech-recognition model is not downloaded");
+            Log.PTTRefusedTheSpeechRecognitionModel();
             SetStatus(SpeechStatus.ModelMissing);
             return false;
         }
@@ -471,7 +471,7 @@ public sealed class SpeechRecognitionService(
         float[] samples = _audio.StopCapture();
         if (samples.Length == 0)
         {
-            Log.LogInformation("PTT ended with zero samples; resetting to idle");
+            Log.PTTEndedWithZeroSamplesResetting();
             SetStatus(SpeechStatus.Idle);
             return;
         }
@@ -533,7 +533,7 @@ public sealed class SpeechRecognitionService(
                 // debug window still shows empty-transcript sessions. Previously this early-
                 // returned and the session disappeared without a trace — indistinguishable from
                 // a successful recording with no audio.
-                Log.LogInformation("Whisper returned empty transcript");
+                Log.WhisperReturnedEmptyTranscript();
                 outcome = SpeechSessionOutcome.EmptyTranscript;
                 trace = BuildTrace(
                     ctx,
@@ -548,10 +548,7 @@ public sealed class SpeechRecognitionService(
             else
             {
                 transcript = raw.Trim();
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.LogInformation("PTT transcript: {Transcript}", transcript);
-                }
+                Log.PTTTranscript(transcript);
 
                 SetStatus(SpeechStatus.Mapping);
                 var mapSw = Stopwatch.StartNew();
@@ -578,12 +575,12 @@ public sealed class SpeechRecognitionService(
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("Speech pipeline cancelled");
+            Log.SpeechPipelineCancelled();
             outcome = SpeechSessionOutcome.Cancelled;
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Speech pipeline failed");
+            Log.SpeechPipelineFailed(ex);
             outcome = SpeechSessionOutcome.Error;
             errorMessage = ex.Message;
             SetStatus(SpeechStatus.Error);
@@ -668,7 +665,7 @@ public sealed class SpeechRecognitionService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Log.LogWarning(ex, "Accurate decode failed for room airport {Airport}; mapping the press on the fast path", room.AirportIcao);
+                Log.AccurateDecodeFailedForRoomAirport(ex, room.AirportIcao);
                 return await MapFastAsync(transcript, ctx, ex.Message, ct).ConfigureAwait(false);
             }
         }
@@ -879,12 +876,12 @@ public sealed class SpeechRecognitionService(
             callsign ??= extracted.Accept(ruleResult.Callsign);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Rule engine mapped transcript to: {Callsign} {Canonical}", callsign ?? "(no callsign)", canonical);
+                Log.RuleEngineMappedTranscriptTo(callsign ?? "(no callsign)", canonical);
             }
         }
         else if (llmMapper is not null)
         {
-            Log.LogInformation("Rule engine returned null, trying LLM fallback");
+            Log.RuleEngineReturnedNullTryingLLM();
             MapResult? llmResult;
             if (llmMapper is LocalLlmCommandMapper local)
             {
@@ -908,12 +905,12 @@ public sealed class SpeechRecognitionService(
                 usedLlmFallback = true;
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.LogInformation("LLM fallback mapped transcript to: {Callsign} {Canonical}", callsign ?? "(no callsign)", canonical);
+                    Log.LLMFallbackMappedTranscriptTo(callsign ?? "(no callsign)", canonical);
                 }
             }
             else
             {
-                Log.LogInformation("LLM fallback also returned null");
+                Log.LLMFallbackAlsoReturnedNull();
             }
         }
 
@@ -925,7 +922,7 @@ public sealed class SpeechRecognitionService(
         // in the scenario.
         if (canonical is not null && callsign is null && callsignResolver is not null && ctx.ActiveCallsigns.Count > 0)
         {
-            Log.LogInformation("Rule-based callsign extraction failed, trying LLM resolver");
+            Log.RuleBasedCallsignExtractionFailedTrying();
             callsign = extracted.Accept(await callsignResolver.ResolveAsync(transcript, ctx.ActiveCallsigns, ct).ConfigureAwait(false));
         }
 
@@ -937,10 +934,7 @@ public sealed class SpeechRecognitionService(
         {
             canonical = commandText.Trim();
             isRawTextFallback = true;
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("Both mappers failed; surfacing extracted callsign {Callsign} + raw command text", callsign);
-            }
+            Log.BothMappersFailedSurfacingExtractedCallsign(callsign);
         }
 
         return (new TranscriptMapResult(commandText, canonical, callsign, usedLlmFallback, isRawTextFallback), ruleTrace, llmTrace);
@@ -994,8 +988,7 @@ public sealed class SpeechRecognitionService(
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "Accurate decode of {Count} hypotheses: {State} on hypothesis {Index}, callsign {Callsign}",
+            Log.AccurateDecodeOfHypothesesOnHypothesis(
                 hypotheses.Entries.Count,
                 decoded.State,
                 decoded.HypothesisIndex,
@@ -1348,3 +1341,69 @@ internal sealed record PressDecodeTrace(
 /// when it has one — and null on every other press.
 /// </param>
 public sealed record SpeechResult(string Transcript, string? CanonicalCommand, string? Callsign, string? SayAgainText);
+
+internal static partial class SpeechRecognitionServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preparing the speech-recognition engine failed; warming up the one in place")]
+    internal static partial void PreparingTheSpeechRecognitionEngineFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech-recognition model not downloaded; skipping its warm-up")]
+    internal static partial void SpeechRecognitionModelNotDownloadedSkipping(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech pipeline pre-warmed in {Ms} ms")]
+    internal static partial void SpeechPipelinePreWarmedInMs(this ILogger logger, long ms);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech pipeline prewarm cancelled")]
+    internal static partial void SpeechPipelinePrewarmCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Speech pipeline prewarm failed; lazy-load will retry on first PTT")]
+    internal static partial void SpeechPipelinePrewarmFailedLazyLoad(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PTT refused: the speech-recognition model is not downloaded")]
+    internal static partial void PTTRefusedTheSpeechRecognitionModel(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PTT ended with zero samples; resetting to idle")]
+    internal static partial void PTTEndedWithZeroSamplesResetting(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper returned empty transcript")]
+    internal static partial void WhisperReturnedEmptyTranscript(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PTT transcript: {Transcript}")]
+    internal static partial void PTTTranscript(this ILogger logger, string transcript);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Speech pipeline cancelled")]
+    internal static partial void SpeechPipelineCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Speech pipeline failed")]
+    internal static partial void SpeechPipelineFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Accurate decode failed for room airport {Airport}; mapping the press on the fast path")]
+    internal static partial void AccurateDecodeFailedForRoomAirport(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rule engine mapped transcript to: {Callsign} {Canonical}")]
+    internal static partial void RuleEngineMappedTranscriptTo(this ILogger logger, string callsign, string canonical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rule engine returned null, trying LLM fallback")]
+    internal static partial void RuleEngineReturnedNullTryingLLM(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM fallback mapped transcript to: {Callsign} {Canonical}")]
+    internal static partial void LLMFallbackMappedTranscriptTo(this ILogger logger, string callsign, string canonical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "LLM fallback also returned null")]
+    internal static partial void LLMFallbackAlsoReturnedNull(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rule-based callsign extraction failed, trying LLM resolver")]
+    internal static partial void RuleBasedCallsignExtractionFailedTrying(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Both mappers failed; surfacing extracted callsign {Callsign} + raw command text")]
+    internal static partial void BothMappersFailedSurfacingExtractedCallsign(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Accurate decode of {Count} hypotheses: {State} on hypothesis {Index}, callsign {Callsign}")]
+    internal static partial void AccurateDecodeOfHypothesesOnHypothesis(
+        this ILogger logger,
+        int count,
+        DecodeState state,
+        int index,
+        string callsign
+    );
+}

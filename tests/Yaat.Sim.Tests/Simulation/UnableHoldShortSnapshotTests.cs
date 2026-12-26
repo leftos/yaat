@@ -232,7 +232,7 @@ public class UnableHoldShortSnapshotTests(ITestOutputHelper output)
         var dto = (TaxiingPhaseDto)phases.CurrentPhase!.ToSnapshot();
         TaxiRoute route = aircraft.Ground.AssignedTaxiRoute ?? throw new InvalidOperationException($"{Callsign} has no taxi route");
         Assert.True(
-            route.ToSnapshot().HoldShortPoints?.Single(h => h.NodeId == bar.NodeId).StopMoved == true,
+            route.ToSnapshot().HoldShortPoints?.Single(h => h.NodeId == bar.NodeId).StopMoved,
             "the route's snapshot does not record that the bar's stop was moved"
         );
         phases.Phases[phases.CurrentIndex] = TaxiingPhase.FromSnapshot(dto);

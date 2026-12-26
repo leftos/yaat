@@ -1075,10 +1075,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning("Copy coordinates failed: the canvas has no clipboard");
-            }
+            Log.CopyCoordinatesFailedTheCanvasHas();
 
             return Task.CompletedTask;
         }
@@ -1095,7 +1092,7 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Copy coordinates failed");
+            Log.CopyCoordinatesFailed(ex);
         }
     }
 
@@ -1293,4 +1290,13 @@ internal static class AirportEditorImageryStatus
 
         return state == ImageryTileState.Offline ? Offline : null;
     }
+}
+
+internal static partial class AirportEditorCanvasLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Copy coordinates failed: the canvas has no clipboard")]
+    internal static partial void CopyCoordinatesFailedTheCanvasHas(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Copy coordinates failed")]
+    internal static partial void CopyCoordinatesFailed(this ILogger logger, Exception ex);
 }

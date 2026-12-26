@@ -46,14 +46,14 @@ public static class SttBenchLastRunStore
             SttBenchLastRun? run = JsonSerializer.Deserialize(File.ReadAllText(path), SttBenchLastRunJsonContext.Default.SttBenchLastRun);
             if (run?.Rows is null)
             {
-                log.LogWarning("The last speech benchmark file {Path} holds no run; ignoring it", path);
+                log.TheLastSpeechBenchmarkFileHolds(path);
                 return null;
             }
             return run;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            log.LogWarning(ex, "The last speech benchmark file {Path} could not be read; ignoring it", path);
+            log.TheLastSpeechBenchmarkFileCould(ex, path);
             return null;
         }
     }
@@ -77,3 +77,12 @@ public static class SttBenchLastRunStore
     RespectRequiredConstructorParameters = true
 )]
 public sealed partial class SttBenchLastRunJsonContext : JsonSerializerContext;
+
+internal static partial class SttBenchLastRunLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The last speech benchmark file {Path} holds no run; ignoring it")]
+    internal static partial void TheLastSpeechBenchmarkFileHolds(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The last speech benchmark file {Path} could not be read; ignoring it")]
+    internal static partial void TheLastSpeechBenchmarkFileCould(this ILogger logger, Exception ex, string path);
+}

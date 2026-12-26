@@ -11,6 +11,8 @@ namespace Yaat.Client.Tests;
 /// </summary>
 public class SessionServerLogDtoWireTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     [Fact]
     public void ServerShape_DeserializesThroughTheHubContext()
     {
@@ -29,7 +31,7 @@ public class SessionServerLogDtoWireTests
                 },
             },
         };
-        string json = JsonSerializer.Serialize(serverShape, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        string json = JsonSerializer.Serialize(serverShape, WebJson);
 
         SessionServerLogDto? dto = JsonSerializer.Deserialize(json, YaatHubJsonContext.Default.SessionServerLogDto);
 

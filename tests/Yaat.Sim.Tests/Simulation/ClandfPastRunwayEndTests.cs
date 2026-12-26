@@ -281,7 +281,7 @@ public sealed class ClandfPastRunwayEndTests(ITestOutputHelper output)
         CommandResult result = Dispatch(aircraft, layout, "FH 270");
 
         Assert.True(result.Success, result.Message);
-        Assert.False(aircraft.Phases?.ForceLanding == true);
+        Assert.False(aircraft.Phases?.ForceLanding ?? false);
         Assert.Null(aircraft.Targets.DesiredDecelRate);
     }
 
@@ -303,7 +303,7 @@ public sealed class ClandfPastRunwayEndTests(ITestOutputHelper output)
         CommandResult result = Dispatch(aircraft, layout, "FH 270");
 
         Assert.True(result.Success, result.Message);
-        Assert.False(aircraft.Phases?.ForceLanding == true);
+        Assert.False(aircraft.Phases?.ForceLanding ?? false);
         Assert.Null(aircraft.Targets.DesiredDecelRate);
     }
 }

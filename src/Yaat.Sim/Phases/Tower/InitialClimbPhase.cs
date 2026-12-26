@@ -745,12 +745,12 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     /// <summary>
     /// Manages the RV SID heading hold state machine, keyed off comms transfer rather than
     /// track ownership (the two are independent: a HOO or auto-track does not move comms,
-    /// FAA 7110.65 §7-6-11). The controller must explicitly hand the aircraft off via CT/FCA
-    /// — which tunes the pilot away from the student (<see cref="AircraftState.IsTunedAwayFrom"/>) — before the heading
-    /// hold releases:
+    /// FAA 7110.65 §7-6-11). The aircraft must be transferred to a radar position (<see cref="IsTransferredToRadar"/>: a CT, an FCA
+    /// or a call that tunes the pilot away from the student to anything but a tower-cab position) before the heading hold releases:
     /// <list type="bullet">
-    ///   <item>While the controller still has comms: fly the published heading indefinitely.</item>
-    ///   <item>After CT/FCA (the pilot is tuned away from the student): start 5s post-handoff timer.</item>
+    ///   <item>Until then (the student still has comms, or the pilot is on a tower-cab position): fly the published heading
+    ///   indefinitely. A CT to a tower-cab position (TWR, GND, DEL) never starts the timer.</item>
+    ///   <item>Once transferred to a radar position: start the 5s post-handoff timer.</item>
     ///   <item>After 5s: load nav route (pilot has retuned and is now flying the route).</item>
     /// </list>
     /// Any explicit nav/heading command (D, H, etc.) clears the phase via CanAcceptCommand
@@ -759,9 +759,9 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
     /// </summary>
     private void UpdateRvSidHeadingHold(PhaseContext ctx)
     {
-        if (!ctx.Aircraft.IsTunedAwayFrom(ctx.StudentPosition))
+        if (!IsTransferredToRadar(ctx.Aircraft, ctx.StudentPosition))
         {
-            // Controller still has comms — hold heading, reset any accidental timer.
+            // No radar position has comms yet — hold heading, reset any accidental timer.
             _rvSidHandoffElapsed = 0;
             ctx.Targets.TargetTrueHeading = ActiveRvSidHoldHeading();
             return;
@@ -786,6 +786,23 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
             // Still in post-handoff delay — continue holding heading.
             ctx.Targets.TargetTrueHeading = ActiveRvSidHoldHeading();
         }
+    }
+
+    /// <summary>
+    /// Whether the pilot has been transferred to a position that vectors the departure: tuned away from the student
+    /// (<see cref="AircraftState.IsTunedAwayFrom"/>) to anything but a tower-cab position (TWR, GND or DEL by
+    /// <see cref="AtcPositionTypeClassifier"/>): an approach, departure or center position, a sector whose callsign names no type
+    /// (a TRACON's <c>NCT_4U</c>), or <see cref="TrackOwner.Elsewhere"/>. A tower-cab position, such as an AI Local the pilot called
+    /// or was sent to, never releases the hold, whoever the student is.
+    /// </summary>
+    private static bool IsTransferredToRadar(AircraftState aircraft, TrackOwner? studentPosition)
+    {
+        if (!aircraft.IsTunedAwayFrom(studentPosition) || (aircraft.TunedPosition is not { } tuned))
+        {
+            return false;
+        }
+
+        return AtcPositionTypeClassifier.Classify(tuned.Callsign) is not ("TWR" or "GND");
     }
 
     private TrueHeading? ActiveRvSidHoldHeading()

@@ -15,7 +15,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// loads at once, recents are local entries shared with File → Recent Scenarios, a missing file is
 /// marked and not loadable, and Remove drops an entry.
 /// </summary>
-public class LoadScenarioWindowTests : IDisposable
+public sealed class LoadScenarioWindowTests : IDisposable
 {
     private readonly List<string> _tempDirs = [];
 
@@ -521,7 +521,7 @@ public class LoadScenarioWindowTests : IDisposable
         var sources = new ArtccTabSources(
             () => false,
             NoHub,
-            (_, _, _) => Task.FromException<DownloadReport>(new NullReferenceException("a summary was null"))
+            (_, _, _) => Task.FromException<DownloadReport>(new FormatException("a summary was null"))
         );
         LoadScenarioWindow window = WindowOver(prefs, sources);
         try

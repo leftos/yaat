@@ -31,6 +31,8 @@ namespace Yaat.Client.UI.Render.Tests.Views;
 /// </summary>
 public sealed class FlightStripEditorRenderTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     private const string Target = "SWA1822";
 
     private const string SaveRendersVariable = "YAAT_SAVE_RENDERS";
@@ -275,10 +277,7 @@ public sealed class FlightStripEditorRenderTests
     private static string TestData() => Path.Combine(ModuleInit.FindRepoRoot(), "tests", "Yaat.Sim.Tests", "TestData");
 
     private static ArtccConfigRoot? Config() =>
-        JsonSerializer.Deserialize<ArtccConfigRoot>(
-            File.ReadAllText(Path.Combine(TestData(), "artcc-zoa-snapshot.json")),
-            new JsonSerializerOptions(JsonSerializerDefaults.Web)
-        );
+        JsonSerializer.Deserialize<ArtccConfigRoot>(File.ReadAllText(Path.Combine(TestData(), "artcc-zoa-snapshot.json")), WebJson);
 
     // Shows the editor over the scenario at the view time, lays it out, asserts on it and, when asked, saves its PNG.
     private static void Render(string json, string viewTime, string png, Action<FlightStripEditorWindow> check, double width)

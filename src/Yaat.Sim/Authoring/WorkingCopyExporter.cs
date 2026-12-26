@@ -126,18 +126,8 @@ public static class WorkingCopyExporter
 
     // The merged text did not read, so the export checks the copy instead; said at warning level, since the sidecar's part of
     // what the editor shows goes unchecked.
-    private static void LogUnreadableMerged(string scenarioId, string reason, Exception? exception)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(
-                exception,
-                "The merged scenario {ScenarioId} does not read ({Reason}); the export checks the copy instead",
-                scenarioId,
-                reason
-            );
-        }
-    }
+    private static void LogUnreadableMerged(string scenarioId, string reason, Exception? exception) =>
+        Log.TheMergedScenarioDoesNotRead(exception, scenarioId, reason);
 
     // The reported parts the copy's own text does not carry, matched on kind and name: the ones the merge brought in from
     // the sidecar.
@@ -165,10 +155,7 @@ public static class WorkingCopyExporter
 
         RefuseVnasCache(path);
         StoreFiles.WriteAtomically(path, result.Json);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Exported a scenario to {Path}", path);
-        }
+        Log.ExportedAScenarioTo(path);
     }
 
     /// <summary>
@@ -196,10 +183,7 @@ public static class WorkingCopyExporter
 
         RefuseVnasCache(path);
         StoreFiles.WriteBytesAtomically(path, ZipBytes(json, sidecarText, scenarioId));
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Exported scenario {ScenarioId} with its sidecar as a zip to {Path}", scenarioId, path);
-        }
+        Log.ExportedScenarioWithItsSidecarAs(scenarioId, path);
     }
 
     // The vNAS cache is the downloaders' alone: an export into it is refused before any byte is written.
@@ -359,13 +343,7 @@ public static class WorkingCopyExporter
         }
     }
 
-    private static void LogUnreadable(string reason)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("A working copy could not be exported: {Reason}", reason);
-        }
-    }
+    private static void LogUnreadable(string reason) => Log.AWorkingCopyCouldNotBe(reason);
 
     /// <summary>
     /// The name an aircraft goes by in a YAAT-only part: its callsign or, when the callsign is empty, "#" and its 1-based
@@ -563,11 +541,7 @@ public static class WorkingCopyExporter
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "Export of scenario {Id} refused: {Count} error(s)",
-                scenario.Id,
-                issues.Count(i => i.Severity == ExportIssueSeverity.Error)
-            );
+            Log.ExportOfScenarioRefusedErrorS(scenario.Id, issues.Count(i => i.Severity == ExportIssueSeverity.Error));
         }
     }
 }
@@ -666,4 +640,25 @@ public sealed record ExportResult(
     /// <see cref="WorkingCopyExporter.DescribeSidecarOnly"/>: an export without the sidecar drops them. Empty when none.
     /// </summary>
     public IReadOnlyList<string> SidecarSettings { get; init; } = [];
+}
+
+internal static partial class WorkingCopyExporterLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The merged scenario {ScenarioId} does not read ({Reason}); the export checks the copy instead"
+    )]
+    internal static partial void TheMergedScenarioDoesNotRead(this ILogger logger, Exception? ex, string scenarioId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Exported a scenario to {Path}")]
+    internal static partial void ExportedAScenarioTo(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Exported scenario {ScenarioId} with its sidecar as a zip to {Path}")]
+    internal static partial void ExportedScenarioWithItsSidecarAs(this ILogger logger, string scenarioId, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A working copy could not be exported: {Reason}")]
+    internal static partial void AWorkingCopyCouldNotBe(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Export of scenario {Id} refused: {Count} error(s)")]
+    internal static partial void ExportOfScenarioRefusedErrorS(this ILogger logger, string id, int count);
 }

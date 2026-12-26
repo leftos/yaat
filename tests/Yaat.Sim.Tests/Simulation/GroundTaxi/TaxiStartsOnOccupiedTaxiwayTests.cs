@@ -494,7 +494,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         CommandResult result = CommandDispatcher.Dispatch(
             Assert.IsType<TaxiCommand>(parsed.Value),
             aircraft,
-            ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted, facilityHint: null)
+            ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted, isControllerAi: false, facilityHint: null)
         );
         output.WriteLine(
             $"{type} {shortOfNodeFt:F1} ft short of node {tangentCut.Id} at {speedKts:F1} kt; {command}: {result.Success} — {result.Message}"
@@ -1765,7 +1765,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         CommandResult result = CommandDispatcher.Dispatch(
             Assert.IsType<TaxiCommand>(parsed.Value),
             aircraft,
-            ground.Engine.BuildDispatchContext(aircraft, taxi.IsScenarioScripted, facilityHint: null)
+            ground.Engine.BuildDispatchContext(aircraft, taxi.IsScenarioScripted, isControllerAi: false, facilityHint: null)
         );
         output.WriteLine($"{taxi.Command}: {result.Success} — {result.Message}");
         Assert.True(result.Success, $"'{taxi.Command}' was refused: {result.Message}");
@@ -2239,7 +2239,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         string command = $"TAXI C {RunwayClearanceOffCBeyond(farEnd, tangentCut)}";
         ParseResult<ParsedCommand> parsed = CommandParser.Parse(command);
         Assert.True(parsed.IsSuccess, parsed.Reason);
-        DispatchContext scripted = ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: null);
+        DispatchContext scripted = ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: null);
         CommandResult result = CommandDispatcher.Dispatch(Assert.IsType<TaxiCommand>(parsed.Value), aircraft, scripted);
         output.WriteLine($"scripted {command} at heading {angled.Degrees:F0}: {result.Success} — {result.Message}");
 
@@ -2493,7 +2493,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         string command = $"TAXI C {RunwayClearanceOffCBeyond(farEnd, tangentCut)}";
         ParseResult<ParsedCommand> parsed = CommandParser.Parse(command);
         Assert.True(parsed.IsSuccess, parsed.Reason);
-        DispatchContext scripted = ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: null);
+        DispatchContext scripted = ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: null);
         CommandResult result = CommandDispatcher.Dispatch(Assert.IsType<TaxiCommand>(parsed.Value), aircraft, scripted);
         output.WriteLine($"scripted {command}: {result.Success} — {result.Message}");
 
@@ -3281,7 +3281,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         CommandResult pushed = CommandDispatcher.DispatchCompound(
             ParseCompound("PUSH"),
             aircraft,
-            spawned.Ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted, facilityHint: null)
+            spawned.Ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted, isControllerAi: false, facilityHint: null)
         );
         Assert.True(pushed.Success, pushed.Message);
         int heldAt = SfoGroundHarness.TickUntil(
@@ -3307,7 +3307,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         CommandResult dispatched = CommandDispatcher.DispatchCompound(
             ParseCompound($"PUSH; TAXI @{M2Gate}"),
             aircraft,
-            ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, facilityHint: null)
+            ground.Engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: null)
         );
         Assert.True(dispatched.Success, dispatched.Message);
 
@@ -3390,7 +3390,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
             ? CommandDispatcher.Dispatch(
                 taxi,
                 spawned.Aircraft,
-                spawned.Ground.Engine.BuildDispatchContext(spawned.Aircraft, isScenarioScripted: true, facilityHint: null)
+                spawned.Ground.Engine.BuildDispatchContext(spawned.Aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: null)
             )
             : GroundCommandHandler.TryTaxi(spawned.Aircraft, taxi, spawned.Ground.Layout);
         output.WriteLine(

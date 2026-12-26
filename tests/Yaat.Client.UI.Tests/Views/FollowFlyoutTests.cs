@@ -295,7 +295,7 @@ public class FollowFlyoutTests
 
         Assert.True(row.IsPointerOver, "the pointer did not reach the row");
         Assert.True(
-            Assert.IsAssignableFrom<ISolidColorBrush>(atRest).Color == (layoutRoot.Background as ISolidColorBrush)?.Color,
+            Assert.IsType<ISolidColorBrush>(atRest, exactMatch: false).Color == (layoutRoot.Background as ISolidColorBrush)?.Color,
             $"the list's menu row went from {atRest} to {layoutRoot.Background}; classes {string.Join(' ', listRow.Classes)}"
         );
     }
@@ -475,7 +475,7 @@ public class FollowFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout and returns what holds it after.</summary>
     private static IInputElement? Press(MenuFlyout flyout, Key key)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
         Layout(flyout);
         return Focused(flyout);

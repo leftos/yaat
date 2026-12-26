@@ -52,13 +52,7 @@ public sealed class Attendance
     }
 
     /// <summary>Logs at Debug that the room's ARTCC configuration cannot place <paramref name="positionId"/>, so it is kept by id only.</summary>
-    private static void LogUnresolvedPosition(string positionId)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Attended position {PositionId} is not in the room's ARTCC config; keeping it by id only", positionId);
-        }
-    }
+    private static void LogUnresolvedPosition(string positionId) => Log.AttendedPositionIsNotInThe(positionId);
 
     /// <summary>Drops every entry — a fresh replay starts with nobody attended until the log says otherwise.</summary>
     public void Clear() => _positions.Clear();
@@ -113,4 +107,10 @@ public sealed class Attendance
         && (owner.SectorId is not null)
         && string.Equals(attended.FacilityId, owner.FacilityId, StringComparison.OrdinalIgnoreCase)
         && ArtccConfigResolver.SectorIdsMatch(attended.SectorId, owner.SectorId);
+}
+
+internal static partial class AttendanceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Attended position {PositionId} is not in the room's ARTCC config; keeping it by id only")]
+    internal static partial void AttendedPositionIsNotInThe(this ILogger logger, string positionId);
 }

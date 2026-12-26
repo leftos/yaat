@@ -27,7 +27,7 @@ public class ArrivalStarSpawnTests
     private const string Airport = "KOAK";
     private const string StarId = "OAKES3";
 
-    private record Fixture(string EntryFix, string Runway, LatLon EntryPos);
+    private sealed record Fixture(string EntryFix, string Runway, LatLon EntryPos);
 
     /// <summary>Derives a spawn entry fix and a runway transition from OAKES3, or null if absent offline.</summary>
     private static Fixture? TryBuildFixture()

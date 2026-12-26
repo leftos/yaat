@@ -608,6 +608,7 @@ public static partial class CommandDispatcher
             HasTrackCommand = hasTrackCommand,
             HasDeleteCommand = parsedCommands.Exists(c => c is DeleteCommand),
             IsScenarioScripted = ctx.IsScenarioScripted,
+            IsControllerAi = ctx.IsControllerAi,
             FacilityHint = ctx.FacilityHint,
             TransmissionId = ctx.TransmissionId,
             CrossingsClearedInTransmission = ctx.CrossingsClearedInTransmission,

@@ -8,7 +8,7 @@ using Yaat.Sim.Phases;
 namespace Yaat.Sim.Tests;
 
 [Collection("NavDbMutator")]
-public class NavigationCommandTests : IDisposable
+public sealed class NavigationCommandTests : IDisposable
 {
     private static readonly string[] RouteZoeeeCasstBepea = ["ZOEEE", "CASST", "BEPEA"];
     private static readonly string[] RouteAlphaBravoCharlie = ["ALPHA", "BRAVO", "CHARLIE"];
@@ -536,7 +536,10 @@ public class NavigationCommandTests : IDisposable
     private const string RealAirway = "V27";
 
     private static IReadOnlyList<string> RealAirwayFixes() =>
-        Assert.IsAssignableFrom<IReadOnlyList<string>>(NavigationDatabase.Instance.GetAirwayFragments(RealAirway) is [var first, ..] ? first : null);
+        Assert.IsType<IReadOnlyList<string>>(
+            NavigationDatabase.Instance.GetAirwayFragments(RealAirway) is [var first, ..] ? first : null,
+            exactMatch: false
+        );
 
     /// <summary>The airway's first segment of at least 20 NM between resolvable fixes: its origin, far end and course.</summary>
     private static (LatLon Origin, LatLon Ahead, double Course) RealAirwaySegment(IReadOnlyList<string> fixes)

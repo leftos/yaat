@@ -188,7 +188,7 @@ public partial class ImportExportViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Building the settings export failed");
+            Log.BuildingTheSettingsExportFailed(ex);
             ExportStatus = $"Export failed: {ex.Message}";
             return null;
         }
@@ -203,14 +203,14 @@ public partial class ImportExportViewModel : ObservableObject
             ExportStatus = $"Exported {ItemCount(plan.Entries.Count)} to {Path.GetFileName(path)}.";
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Exported settings ({Items}) to {Path}", string.Join(", ", plan.Entries.Select(e => e.ItemType)), path);
+                Log.ExportedSettingsTo(string.Join(", ", plan.Entries.Select(e => e.ItemType)), path);
             }
 
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Writing the settings export to {Path} failed", path);
+            Log.WritingTheSettingsExportToFailed(ex, path);
             ExportStatus = $"Could not write '{Path.GetFileName(path)}': {ex.Message}";
             return false;
         }
@@ -295,12 +295,12 @@ public partial class ImportExportViewModel : ObservableObject
             );
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Imported settings from {File}: {Items}", ImportFileName, string.Join("; ", ImportResults.Select(r => r.Text)));
+                Log.ImportedSettingsFrom(ImportFileName, string.Join("; ", ImportResults.Select(r => r.Text)));
             }
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Importing settings from {File} failed after {Count} item(s)", ImportFileName, ImportResults.Count);
+            Log.ImportingSettingsFromFailedAfterItem(ex, ImportFileName, ImportResults.Count);
             ImportError = $"Import failed: {ex.Message}. Items applied before the failure stay applied.";
         }
 
@@ -335,7 +335,7 @@ public partial class ImportExportViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Opening the settings backups folder {Path} failed", _backupsFolder);
+            Log.OpeningTheSettingsBackupsFolderFailed(ex, _backupsFolder);
         }
     }
 
@@ -358,14 +358,14 @@ public partial class ImportExportViewModel : ObservableObject
             WriteAtomically(path, stream => SettingsBundleFile.Write(plan.Entries, _writtenBy, stream));
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Backed up all settings to {Path} before importing {File}", path, ImportFileName);
+                Log.BackedUpAllSettingsToBefore(path, ImportFileName);
             }
 
             return fileName;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Writing the settings backup to {Path} failed", path);
+            Log.WritingTheSettingsBackupToFailed(ex, path);
             ImportError = $"Could not write the backup '{fileName}': {ex.Message.TrimEnd('.')}. Nothing was imported.";
             return null;
         }
@@ -415,15 +415,12 @@ public partial class ImportExportViewModel : ObservableObject
             if (File.Exists(temp))
             {
                 File.Delete(temp);
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("Deleted the temporary file {Path} after a failed write", temp);
-                }
+                Log.DeletedTheTemporaryFileAfterA(temp);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not delete the temporary file {Path} after a failed write", temp);
+            Log.CouldNotDeleteTheTemporaryFile(ex, temp);
         }
     }
 
@@ -441,7 +438,7 @@ public partial class ImportExportViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Building the settings backup failed");
+            Log.BuildingTheSettingsBackupFailed(ex);
             ImportError = $"Backup failed: {ex.Message.TrimEnd('.')}. Nothing was imported.";
             return null;
         }
@@ -478,12 +475,12 @@ public partial class ImportExportViewModel : ObservableObject
         }
         catch (InvalidDataException ex)
         {
-            Log.LogWarning(ex, "Settings file {Path} could not be read", path);
+            Log.SettingsFileCouldNotBeRead(ex, path);
             ImportError = ex.Message;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Settings file {Path} could not be opened", path);
+            Log.SettingsFileCouldNotBeOpened(ex, path);
             ImportError = $"'{Path.GetFileName(path)}' could not be opened: {ex.Message}";
         }
 
@@ -811,7 +808,7 @@ public partial class ImportItemRow : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Settings entry {File} could not be planned", entry.FileName);
+            Log.SettingsEntryCouldNotBePlanned(ex, entry.FileName);
             Plan = null;
             Error = (ex is InvalidDataException) ? ex.Message : $"'{entry.FileName}' could not be read: {ex.Message}";
             IsSelected = false;
@@ -1011,4 +1008,49 @@ public partial class ImportClashRow(ImportClash clash) : ObservableObject
     partial void OnChoiceChanging(ClashChoice value) => Clash.Choice = value;
 
     partial void OnRenameToChanging(string value) => Clash.RenameTo = value;
+}
+
+internal static partial class ImportExportViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Building the settings export failed")]
+    internal static partial void BuildingTheSettingsExportFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Exported settings ({Items}) to {Path}")]
+    internal static partial void ExportedSettingsTo(this ILogger logger, string items, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Writing the settings export to {Path} failed")]
+    internal static partial void WritingTheSettingsExportToFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Imported settings from {File}: {Items}")]
+    internal static partial void ImportedSettingsFrom(this ILogger logger, string? file, string items);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Importing settings from {File} failed after {Count} item(s)")]
+    internal static partial void ImportingSettingsFromFailedAfterItem(this ILogger logger, Exception ex, string? file, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Opening the settings backups folder {Path} failed")]
+    internal static partial void OpeningTheSettingsBackupsFolderFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Backed up all settings to {Path} before importing {File}")]
+    internal static partial void BackedUpAllSettingsToBefore(this ILogger logger, string path, string? file);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Writing the settings backup to {Path} failed")]
+    internal static partial void WritingTheSettingsBackupToFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Deleted the temporary file {Path} after a failed write")]
+    internal static partial void DeletedTheTemporaryFileAfterA(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the temporary file {Path} after a failed write")]
+    internal static partial void CouldNotDeleteTheTemporaryFile(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Building the settings backup failed")]
+    internal static partial void BuildingTheSettingsBackupFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Settings file {Path} could not be read")]
+    internal static partial void SettingsFileCouldNotBeRead(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Settings file {Path} could not be opened")]
+    internal static partial void SettingsFileCouldNotBeOpened(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Settings entry {File} could not be planned")]
+    internal static partial void SettingsEntryCouldNotBePlanned(this ILogger logger, Exception ex, string file);
 }

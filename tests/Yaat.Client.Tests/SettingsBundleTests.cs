@@ -15,7 +15,7 @@ namespace Yaat.Client.Tests;
 /// Writing and reading <c>.yaat-settings.zip</c> bundles: the six item types round-trip, a single legacy item exports as
 /// today's file, today's files still import, and unreadable or newer bundles fail or degrade as documented.
 /// </summary>
-public class SettingsBundleTests : IDisposable
+public sealed class SettingsBundleTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settingsbundle-tests", Guid.NewGuid().ToString("N"));
 

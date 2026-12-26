@@ -396,7 +396,7 @@ internal static partial class DepartureCommandParser
         }
 
         // Fly heading: H{N}, RH{N}, LH{N}, RT{N}, LT{N}
-        if (mod.StartsWith("H", StringComparison.Ordinal) && mod.Length > 1 && int.TryParse(mod[1..], out int hHdg) && hHdg >= 1 && hHdg <= 360)
+        if (mod.StartsWith('H') && mod.Length > 1 && int.TryParse(mod[1..], out int hHdg) && hHdg >= 1 && hHdg <= 360)
         {
             return new FlyHeadingDeparture(new MagneticHeading(hHdg), null);
         }

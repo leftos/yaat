@@ -21,7 +21,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// The Scope toolbar's PREF menu: a menu labelled with the active pref set, whose tray lists the facility's sets and then
 /// SAVE, SAVE AS, RENAME and DELETE.
 /// </summary>
-public class ScopePrefMenuTests : IDisposable
+public sealed class ScopePrefMenuTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

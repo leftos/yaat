@@ -3,13 +3,13 @@
   "airport": "MQJ",
   "icao": "KMQJ",
   "artcc": "ZID",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "EC-2",
   "procedures": [
     {
       "runway": "25",
-      "text": "Rwy 25, climb on heading 270° to 2100 before turning left.",
-      "textHash": "030e7648f1d3fc256a46112d9863ff475c445c64eea8df0bff97b36a4e90152f",
+      "text": "Rwy 25, climb on heading 252° to 2100 before proceeding on course.",
+      "textHash": "89e6faca38a8d20cedbf908369ce12c6bbc0e1c40b8d7617a1242c7c1f548612",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -17,7 +17,7 @@
         {
           "type": "VA",
           "turn": null,
-          "heading": 270,
+          "heading": 252,
           "course": null,
           "fix": null,
           "navaid": null,
@@ -29,13 +29,13 @@
           },
           "hold": null,
           "speedMaxKias": null,
-          "source": "on heading 270° to 2100",
+          "source": "on heading 252° to 2100",
           "interceptAfter": false,
           "interceptAirway": null
         }
       ],
       "onCourse": true,
-      "onCourseTurn": "L",
+      "onCourseTurn": null,
       "onCourseDirection": null,
       "headingRange": null,
       "headingRangeAlternatives": [],

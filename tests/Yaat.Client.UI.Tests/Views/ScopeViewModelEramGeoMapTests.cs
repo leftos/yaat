@@ -19,12 +19,14 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class ScopeViewModelEramGeoMapTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     // ZOA's "TDM MAP" (TDM-only), the first map of ZOAHI.
     private const string TdmMapId = "01HA7QZJ0G6TG3Y03JYAQ6RSF9";
 
     internal static readonly ArtccConfigRoot Zoa = JsonSerializer.Deserialize<ArtccConfigRoot>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "zoa.json")),
-        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+        CaseInsensitiveJson
     )!;
 
     internal static List<EramGeoMapConfig> GeoMaps => Zoa.Facility.EramConfiguration!.GeoMaps;

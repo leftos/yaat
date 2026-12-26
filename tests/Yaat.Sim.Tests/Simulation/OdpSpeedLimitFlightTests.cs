@@ -569,8 +569,9 @@ public sealed class OdpSpeedLimitFlightTests
             }
         );
         InitialClimbPhase climb = Assert.Single(ac.Phases!.Phases.OfType<InitialClimbPhase>());
-        JsonNode node = Assert.IsAssignableFrom<JsonNode>(
-            JsonNode.Parse(JsonSerializer.Serialize(Assert.IsType<InitialClimbPhaseDto>(climb.ToSnapshot()), RecordingJsonOptions.Default))
+        JsonNode node = Assert.IsType<JsonNode>(
+            JsonNode.Parse(JsonSerializer.Serialize(Assert.IsType<InitialClimbPhaseDto>(climb.ToSnapshot()), RecordingJsonOptions.Default)),
+            exactMatch: false
         );
         Assert.Equal(150, (double?)node["OdpSpeedLimitKts"]);
         Assert.Equal(250, (double?)node["OdpPriorSpeedCeilingKts"]);

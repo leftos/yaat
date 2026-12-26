@@ -190,6 +190,9 @@ def resolve_cycle(cache_dir: Path) -> str:
         return ET.parse(metafile).getroot().get("cycle") or cycle
 
 
+WITHDRAWN_USERACTION = "D"
+
+
 @dataclass(frozen=True)
 class Metafile:
     """What the extractor needs from the d-TPP metafile."""
@@ -199,7 +202,10 @@ class Metafile:
 
 
 def parse_metafile(path: Path) -> Metafile:
-    """Map apt_ident to icao_ident ("" where the metafile has none), and each volume to its TAKEOFF MINIMUMS pdf names."""
+    """Map apt_ident to icao_ident ("" where the metafile has none), and each volume to its TAKEOFF MINIMUMS pdf names.
+
+    A record whose useraction is D is a chart withdrawn this cycle (its pdf_name is DELETED_JOB.PDF) and is skipped.
+    """
     icao: dict[str, str] = {}
     pdfs: dict[str, set[str]] = {}
     for city in ET.parse(path).getroot().iter("city_name"):
@@ -207,6 +213,8 @@ def parse_metafile(path: Path) -> Metafile:
         for airport in city.iter("airport_name"):
             icao[airport.get("apt_ident", "")] = airport.get("icao_ident", "")
             for record in airport.iter("record"):
+                if record.findtext("useraction") == WITHDRAWN_USERACTION:
+                    continue
                 if record.findtext("chart_code") == "MIN" and record.findtext("chart_name") == "TAKEOFF MINIMUMS":
                     pdfs.setdefault(volume, set()).add(record.findtext("pdf_name") or "")
     return Metafile(icao, {volume: sorted(names) for volume, names in pdfs.items()})

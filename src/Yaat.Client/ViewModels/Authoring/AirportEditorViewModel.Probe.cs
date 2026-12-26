@@ -210,10 +210,7 @@ public sealed partial class AirportEditorViewModel
     // A search that threw is logged and leaves the pair without a route or a not-found message: it did not answer.
     private void ProbeSearchFailed(ProbeRequest request, CancellationTokenSource cts, Exception ex)
     {
-        if (Log.IsEnabled(LogLevel.Error))
-        {
-            Log.LogError(ex, "The taxi probe from #{From} to #{To} failed", request.From, request.To);
-        }
+        Log.TheTaxiProbeFromToFailed(ex, request.From, request.To);
 
         if (IsProbeCurrent(request, cts))
         {
@@ -257,4 +254,10 @@ public sealed partial class AirportEditorViewModel
 
     // One probe search: the layout it runs on and the pair it routes.
     private sealed record ProbeRequest(AirportGroundLayout Layout, int From, int To);
+}
+
+internal static partial class AirportEditorViewModelProbeLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The taxi probe from #{From} to #{To} failed")]
+    internal static partial void TheTaxiProbeFromToFailed(this ILogger logger, Exception ex, int from, int to);
 }

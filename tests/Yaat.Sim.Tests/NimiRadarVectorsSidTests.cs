@@ -314,7 +314,9 @@ public class NimiRadarVectorsSidTests
     // 315° regardless of who owns the radar track.
     // -------------------------------------------------------------------------
 
-    private static (InitialClimbPhase Phase, AircraftState Aircraft, PhaseContext Ctx) BuildRvSidClimbHarness()
+    private static (InitialClimbPhase Phase, AircraftState Aircraft, PhaseContext Ctx) BuildRvSidClimbHarness() => BuildRvSidClimbHarness(null);
+
+    private static (InitialClimbPhase Phase, AircraftState Aircraft, PhaseContext Ctx) BuildRvSidClimbHarness(TrackOwner? studentPosition)
     {
         const double fieldElev = 6.0;
         RunwayInfo runway = TestRunwayFactory.Make(designator: "28R", airportId: "OAK", heading: 280.0, elevationFt: fieldElev);
@@ -361,6 +363,7 @@ public class NimiRadarVectorsSidTests
             Runway = runway,
             FieldElevation = fieldElev,
             Logger = NullLogger.Instance,
+            StudentPosition = studentPosition,
         };
         climb.OnStart(ctx);
         return (climb, ac, ctx);
@@ -426,5 +429,118 @@ public class NimiRadarVectorsSidTests
         phase.OnTick(ctx);
         Assert.Single(ctx.Targets.NavigationRoute);
         Assert.Equal("FESIK", ctx.Targets.NavigationRoute[0].Name);
+    }
+
+    // An AI position's CT tunes the pilot too, so the hold releases on the position the pilot is tuned to: a radar position (or
+    // Elsewhere) releases it, a tower-cab position never does, whoever the student is.
+
+    private static TrackOwner? ZoaPosition(ArtccConfigRoot zoa, string callsign) =>
+        zoa.ResolvePosition(zoa.FindPositionByCallsign(callsign, facilityHint: null)!.Id);
+
+    private static void ContactAs(AircraftState ac, ArtccConfigRoot zoa, string target, TrackOwner? student, bool byAi)
+    {
+        DispatchContext dispatch = TestDispatch.Context(
+            new Random(0),
+            artccConfig: zoa,
+            isScenarioScripted: true,
+            isControllerAi: byAi,
+            studentPosition: student
+        );
+        CommandResult result = ContactCommandHandler.HandleContact(new ContactCommand(target), ac, dispatch);
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void RvSid_AiContactToDeparture_HoldsHeadingFor5SecondsThenLoadsRoute()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        TrackOwner? student = ZoaPosition(zoa, "OAK_TWR");
+        (InitialClimbPhase? phase, AircraftState? ac, PhaseContext? ctx) = BuildRvSidClimbHarness(student);
+
+        ContactAs(ac, zoa, "OAK_DEP", student, byAi: true);
+        Assert.Equal("OAK_DEP", ac.TunedPosition?.Callsign);
+
+        for (int i = 0; i < 4; i++)
+        {
+            phase.OnTick(ctx);
+            Assert.Equal(ExpectedRvHeading, ctx.Targets.TargetTrueHeading?.Degrees);
+            Assert.Empty(ctx.Targets.NavigationRoute);
+        }
+
+        phase.OnTick(ctx);
+        Assert.Single(ctx.Targets.NavigationRoute);
+        Assert.Equal("FESIK", ctx.Targets.NavigationRoute[0].Name);
+    }
+
+    [Fact]
+    public void RvSid_TunedToATraconSectorWithNoTypedCallsign_HoldsHeadingFor5SecondsThenLoadsRoute()
+    {
+        (InitialClimbPhase? phase, AircraftState? ac, PhaseContext? ctx) = BuildRvSidClimbHarness();
+
+        ac.TunedPosition = TrackOwner.CreateStars("NCT_4U", "NCT", 4, "U");
+
+        for (int i = 0; i < 4; i++)
+        {
+            phase.OnTick(ctx);
+            Assert.Equal(ExpectedRvHeading, ctx.Targets.TargetTrueHeading?.Degrees);
+            Assert.Empty(ctx.Targets.NavigationRoute);
+        }
+
+        phase.OnTick(ctx);
+        Assert.Single(ctx.Targets.NavigationRoute);
+        Assert.Equal("FESIK", ctx.Targets.NavigationRoute[0].Name);
+    }
+
+    [Theory]
+    [InlineData("NCT_APP")]
+    [InlineData(null)]
+    public void RvSid_AiContactToTower_KeepsHoldingHeading(string? studentCallsign)
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        TrackOwner? student = studentCallsign is null ? null : ZoaPosition(zoa, studentCallsign);
+        (InitialClimbPhase? phase, AircraftState? ac, PhaseContext? ctx) = BuildRvSidClimbHarness(student);
+
+        ContactAs(ac, zoa, "OAK_TWR", student, byAi: true);
+        Assert.Equal("OAK_TWR", ac.TunedPosition?.Callsign);
+        Assert.True(ac.IsTunedAwayFrom(ctx.StudentPosition));
+
+        for (int i = 0; i < 30; i++)
+        {
+            phase.OnTick(ctx);
+        }
+
+        Assert.Equal(ExpectedRvHeading, ctx.Targets.TargetTrueHeading?.Degrees);
+        Assert.Empty(ctx.Targets.NavigationRoute);
+    }
+
+    [Fact]
+    public void RvSid_PresetContactToDeparture_LeavesTuningAndKeepsHoldingHeading()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        TrackOwner? student = ZoaPosition(zoa, "OAK_TWR");
+        (InitialClimbPhase? phase, AircraftState? ac, PhaseContext? ctx) = BuildRvSidClimbHarness(student);
+
+        ContactAs(ac, zoa, "OAK_DEP", student, byAi: false);
+        Assert.Null(ac.TunedPosition);
+
+        for (int i = 0; i < 30; i++)
+        {
+            phase.OnTick(ctx);
+        }
+
+        Assert.Equal(ExpectedRvHeading, ctx.Targets.TargetTrueHeading?.Degrees);
+        Assert.Empty(ctx.Targets.NavigationRoute);
     }
 }

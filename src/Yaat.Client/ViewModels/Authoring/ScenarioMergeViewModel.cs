@@ -242,7 +242,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Merge window: a choice for {Path} arrived while an Apply runs; dropped", row.Path);
+                Log.MergeWindowAChoiceForArrived(row.Path);
             }
 
             return;
@@ -271,10 +271,7 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
     {
         if (_applying)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Merge window: a choice for {Count} rows arrived while an Apply runs; dropped", rows.Count);
-            }
+            Log.MergeWindowAChoiceForRows(rows.Count);
 
             return;
         }
@@ -582,9 +579,21 @@ public sealed partial class ScenarioMergeViewModel : ObservableObject
             }
             catch (JsonException ex)
             {
-                Log.LogWarning(ex, "Merge window: a side does not read as a scenario; its aircraft show no grid cells");
+                Log.MergeWindowASideDoesNot(ex);
                 return null;
             }
         }
     }
+}
+
+internal static partial class ScenarioMergeViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Merge window: a choice for {Path} arrived while an Apply runs; dropped")]
+    internal static partial void MergeWindowAChoiceForArrived(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Merge window: a choice for {Count} rows arrived while an Apply runs; dropped")]
+    internal static partial void MergeWindowAChoiceForRows(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: a side does not read as a scenario; its aircraft show no grid cells")]
+    internal static partial void MergeWindowASideDoesNot(this ILogger logger, Exception ex);
 }

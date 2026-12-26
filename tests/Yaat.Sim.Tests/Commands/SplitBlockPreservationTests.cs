@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// CreateBlock from the kept commands or explicitly copied from the block being replaced — and a
 /// NEW property added to CommandBlock fails the reflection pin below until someone decides which.
 /// </summary>
-public class SplitBlockPreservationTests : IDisposable
+public sealed class SplitBlockPreservationTests : IDisposable
 {
     private readonly IDisposable _navScope;
 
@@ -50,6 +50,7 @@ public class SplitBlockPreservationTests : IDisposable
         ["HasTrackCommand"] = "CreateBlock",
         ["HasDeleteCommand"] = "CreateBlock",
         ["IsScenarioScripted"] = "CreateBlock",
+        ["IsControllerAi"] = "CreateBlock",
         // CreateBlock re-derives it from a ctx carrying the split block's own id (YAAT-956)
         ["TransmissionId"] = "CreateBlock",
         // The split passes the block's own facts through the ctx CreateBlock reads

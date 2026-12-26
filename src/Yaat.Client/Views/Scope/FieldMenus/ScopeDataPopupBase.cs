@@ -212,7 +212,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
     {
         if (_tabs is not { } tabs)
         {
-            Log.LogWarning("{Flid} popup has no tabs; {Mode} is not shown alone", Flid, mode);
+            Log.PopupHasNoTabsIsNot(Flid, mode);
             return;
         }
 
@@ -238,7 +238,7 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
 
         if ((PilotFocus?.Focus(NavigationMethod.Directional) != true) && (_tabFrame?.Focus() != true))
         {
-            Log.LogWarning("{Flid} popup: nothing in its PILOT column took the focus", Flid);
+            Log.PopupNothingInItsPILOTColumn(Flid);
         }
     }
 
@@ -299,19 +299,19 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
     {
         if (Popup.Child is not { } content)
         {
-            Log.LogWarning("{Flid} popup has no content to measure; it keeps its below-or-above placement", Flid);
+            Log.PopupHasNoContentToMeasure(Flid);
             return;
         }
 
         if (TopLevel.GetTopLevel(anchor) is not { } top)
         {
-            Log.LogWarning("{Flid} popup's anchor has no TopLevel; it keeps its below-or-above placement", Flid);
+            Log.PopupSAnchorHasNoTopLevel(Flid);
             return;
         }
 
         if (anchor.TranslatePoint(default, top) is not { } offset)
         {
-            Log.LogWarning("{Flid} popup's anchor does not translate to its TopLevel; it keeps its below-or-above placement", Flid);
+            Log.PopupSAnchorDoesNotTranslate(Flid);
             return;
         }
 
@@ -956,4 +956,25 @@ internal abstract class ScopeDataPopupBase : IScopeFieldSurface
 
         public Button Button { get; }
     }
+}
+
+internal static partial class ScopeDataPopupBaseLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Flid} popup has no tabs; {Mode} is not shown alone")]
+    internal static partial void PopupHasNoTabsIsNot(this ILogger logger, string flid, ScopeFieldMenuMode mode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Flid} popup: nothing in its PILOT column took the focus")]
+    internal static partial void PopupNothingInItsPILOTColumn(this ILogger logger, string flid);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Flid} popup has no content to measure; it keeps its below-or-above placement")]
+    internal static partial void PopupHasNoContentToMeasure(this ILogger logger, string flid);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Flid} popup's anchor has no TopLevel; it keeps its below-or-above placement")]
+    internal static partial void PopupSAnchorHasNoTopLevel(this ILogger logger, string flid);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Flid} popup's anchor does not translate to its TopLevel; it keeps its below-or-above placement"
+    )]
+    internal static partial void PopupSAnchorDoesNotTranslate(this ILogger logger, string flid);
 }

@@ -470,7 +470,7 @@ public class AircraftDtoSituationTests
         Assert.Equal(rows, model.ExitsAhead!);
 
         model.UpdateFromDto(Dto(AircraftSituation.RolloutExit) with { ExitsAhead = [] });
-        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(model.ExitsAhead));
+        Assert.Empty(Assert.IsType<IReadOnlyList<ExitAheadDto>>(model.ExitsAhead, exactMatch: false));
 
         model.UpdateFromDto(Dto(AircraftSituation.Taxiing));
         Assert.Null(model.ExitsAhead);

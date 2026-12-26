@@ -367,7 +367,7 @@ public static class TaxiToRunwayFlyout
             }
             catch (Exception ex)
             {
-                Log.LogError(ex, "Taxi to runway: showing the rows of runway {Runway} once its search landed failed", runway);
+                Log.TaxiToRunwayShowingTheRows(ex, runway);
             }
         }
 
@@ -640,4 +640,10 @@ public sealed class TaxiToRunwayPanel : StackPanel
         _lines = lines;
         Scroll.Offset = default;
     }
+}
+
+internal static partial class TaxiToRunwayFlyoutLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Taxi to runway: showing the rows of runway {Runway} once its search landed failed")]
+    internal static partial void TaxiToRunwayShowingTheRows(this ILogger logger, Exception ex, RunwayIdentifier runway);
 }

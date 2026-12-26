@@ -31,10 +31,7 @@ public static class AutomationMode
         {
             if (value && !AutomationGate.SuppressActivation && Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Automation mode on ({Variable}=1): windows show never-activated; key hook and Discord presence off",
-                    EnvironmentVariable
-                );
+                Log.AutomationModeOn1WindowsShow(EnvironmentVariable);
             }
 
             AutomationGate.SuppressActivation = value;
@@ -52,4 +49,13 @@ public static class AutomationMode
 
     /// <summary>True when <c>YAAT_CLOAK</c> is exactly <c>"1"</c>; any other value, or none, is off.</summary>
     public static bool ReadCloakFromEnvironment() => Environment.GetEnvironmentVariable(CloakEnvironmentVariable) == "1";
+}
+
+internal static partial class AutomationModeLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Automation mode on ({Variable}=1): windows show never-activated; key hook and Discord presence off"
+    )]
+    internal static partial void AutomationModeOn1WindowsShow(this ILogger logger, string variable);
 }

@@ -17,6 +17,8 @@ namespace Yaat.Sim.Data;
 /// </summary>
 public static class AircraftSiblingMap
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private static readonly ILogger Log = SimLog.CreateLogger("AircraftSiblingMap");
 
     private static Dictionary<string, string> _lookup = new(StringComparer.OrdinalIgnoreCase);
@@ -57,7 +59,7 @@ public static class AircraftSiblingMap
     {
         string json = File.ReadAllText(path);
         SiblingMapDocument doc =
-            JsonSerializer.Deserialize<SiblingMapDocument>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            JsonSerializer.Deserialize<SiblingMapDocument>(json, CaseInsensitiveJson)
             ?? throw new InvalidOperationException($"Failed to deserialize aircraft sibling map from {path}");
 
         var result = new Dictionary<string, string>(doc.Siblings.Count, StringComparer.OrdinalIgnoreCase);

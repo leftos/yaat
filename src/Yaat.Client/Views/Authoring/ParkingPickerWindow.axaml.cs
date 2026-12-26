@@ -22,7 +22,7 @@ namespace Yaat.Client.Views.Authoring;
 /// is still chosen, its status line naming the reason. When nothing free fits, nothing is selected and the status line
 /// says the parking is unchanged.</para>
 /// </summary>
-public partial class ParkingPickerWindow : Window
+public sealed partial class ParkingPickerWindow : Window, IDisposable
 {
     /// <summary>The key the window's position and size are kept under.</summary>
     public const string GeometryKey = "ParkingPicker";
@@ -40,6 +40,7 @@ public partial class ParkingPickerWindow : Window
     private readonly Func<string, CancellationToken, Task<AirportGroundLayout?>> _loadLayout;
     private readonly GateAssignContext? _ranking;
     private readonly CancellationTokenSource _closing = new();
+    private bool _disposed;
     private readonly WindowGeometryHelper _geometry;
     private AirportGroundLayout? _layout;
     private IReadOnlyList<GateCandidate> _ranked = [];
@@ -133,7 +134,7 @@ public partial class ParkingPickerWindow : Window
         {
             if (!ct.IsCancellationRequested)
             {
-                Log.LogWarning(ex, "Parking picker: loading the vNAS map for {AirportId} failed", airportId);
+                Log.ParkingPickerLoadingTheVNASMap(ex, airportId);
                 StatusText.Text = $"Could not load the vNAS map for {airportId}: {ex.Message}";
             }
 
@@ -236,7 +237,7 @@ public partial class ParkingPickerWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Parking picker: ranking the stands of {Area} at {AirportId} failed", area, _airportId);
+            Log.ParkingPickerRankingTheStandsOf(ex, area, _airportId);
             ClearDraw(ranking, $"Could not rank stands: {ex.Message}");
             return;
         }
@@ -319,8 +320,16 @@ public partial class ParkingPickerWindow : Window
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    private void OnClosed(object? sender, EventArgs e) => Dispose();
+
+    /// <summary>Cancels the load, unhooks the controls and disposes the map; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _closing.Cancel();
         _closing.Dispose();
         MapCanvas.SelectionChanged -= OnStandSelected;
@@ -347,4 +356,13 @@ public partial class ParkingPickerWindow : Window
             return new PickerLoad(layout, scene.WithRanking(ranked), ranked);
         }
     }
+}
+
+internal static partial class ParkingPickerWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Parking picker: loading the vNAS map for {AirportId} failed")]
+    internal static partial void ParkingPickerLoadingTheVNASMap(this ILogger logger, Exception ex, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Parking picker: ranking the stands of {Area} at {AirportId} failed")]
+    internal static partial void ParkingPickerRankingTheStandsOf(this ILogger logger, Exception ex, string area, string airportId);
 }

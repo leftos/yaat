@@ -156,18 +156,27 @@ public sealed record EramFontSizes(int Fdb, int Ldb, int Rdb)
             return saved;
         }
 
-        log.LogWarning(
-            "Pref set {Set}: ERAM font sizes FDB {Fdb}, LDB {Ldb}, RDB {Rdb}, LINE4 {Line4} are out of range "
-                + "(FDB, LDB 1-5; RDB 1-3; LINE4 -2-0); keeping {Current}",
-            setName ?? "(saved state)",
-            saved.Fdb,
-            saved.Ldb,
-            saved.Rdb,
-            saved.Line4,
-            current
-        );
+        log.PrefSetERAMFontSizesFDB(setName ?? "(saved state)", saved.Fdb, saved.Ldb, saved.Rdb, saved.Line4, current);
         return current;
     }
 
     private static bool InRange(int size, EramFontKind kind) => size >= Min && size <= MaxOf(kind);
+}
+
+internal static partial class EramFontSizesLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Pref set {Set}: ERAM font sizes FDB {Fdb}, LDB {Ldb}, RDB {Rdb}, LINE4 {Line4} are out of range "
+            + "(FDB, LDB 1-5; RDB 1-3; LINE4 -2-0); keeping {Current}"
+    )]
+    internal static partial void PrefSetERAMFontSizesFDB(
+        this ILogger logger,
+        string set,
+        int fdb,
+        int ldb,
+        int rdb,
+        int line4,
+        EramFontSizes current
+    );
 }

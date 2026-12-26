@@ -190,7 +190,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Add bookmark failed");
+            _log.AddBookmarkFailed(ex);
             StatusText = $"Add bookmark error: {ex.Message}";
         }
     }
@@ -208,7 +208,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Rename bookmark failed");
+            _log.RenameBookmarkFailed(ex);
             StatusText = $"Rename bookmark error: {ex.Message}";
         }
     }
@@ -230,7 +230,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Delete bookmark failed");
+            _log.DeleteBookmarkFailed(ex);
             StatusText = $"Delete bookmark error: {ex.Message}";
         }
     }
@@ -259,4 +259,16 @@ public partial class MainViewModel
             )
         );
     }
+}
+
+internal static partial class MainViewModelBookmarksLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Add bookmark failed")]
+    internal static partial void AddBookmarkFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Rename bookmark failed")]
+    internal static partial void RenameBookmarkFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Delete bookmark failed")]
+    internal static partial void DeleteBookmarkFailed(this ILogger logger, Exception ex);
 }

@@ -539,8 +539,7 @@ On the property side, `MainWindow.OnViewModelPropertyChanged` (`MainWindow.axaml
 - **`AppLifetime.MarkShuttingDown()`** (`AppLifetime.cs`) is the cross-window signal. Pop-out `Closing` handlers call `IsClosingFromShutdown(_isMainWindowClosing)` (`MainWindow.axaml.cs`), which is `isMainWindowClosing || AppLifetime.IsShuttingDown`, and only revert the dock flag when the user closed *that* window manually — covering shutdown paths (File > Exit, Velopack restart, `CancelKeyPress`) that close pop-outs before `MainWindow.OnClosing` runs.
 - **Velopack restart bypasses the close pipeline.** `UpdateNowAsync` (`MainViewModel.cs`) calls `WindowGeometryHelper.FlushAllSavedGeometries()` (`MainViewModel.cs`) **before** `ApplyUpdateAndRestart`, because Velopack's restart never fires `Window.Closing`, so the per-window geometry save (hooked there by `WindowGeometryHelper`) would otherwise be lost.
 
-When `_isMainWindowClosing` is set, `OnClosing` also disposes the global key hook and cancels the auto-connect CTS. Two rules keep that path from
-wedging the UI thread (#347):
+When `_isMainWindowClosing` is set, `OnClosing` also calls `MainWindow.Dispose`, which disposes the global key hook and the Discord presence and cancels the auto-connect CTS. Two rules keep that path from wedging the UI thread (#347):
 
 - **No untimed native waits on the UI thread during shutdown.** SharpHook's `Dispose` is a blocking P/Invoke into libuiohook's `hook_stop()`
   with no timeout; calling it synchronously from `OnClosing` froze the app permanently when the native teardown wedged, and everything after it

@@ -818,7 +818,7 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
     private static void Layout(MenuFlyout flyout)
     {
         Dispatcher.UIThread.RunJobs();
-        Assert.IsAssignableFrom<Control>(flyout.Popup.Child).UpdateLayout();
+        Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false).UpdateLayout();
     }
 
     /// <summary>Opens <paramref name="menu"/> over a shown window and lays it out, so its strip buttons can show their flyouts.</summary>
@@ -867,7 +867,7 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
 
     /// <summary>A row's header as its template builds it, apart from any layout: the row's own content when it has no template.</summary>
     private static Control HeaderView(MenuItem row) =>
-        (row.HeaderTemplate is { } template) ? template.Build(row.Header)! : Assert.IsAssignableFrom<Control>(row.Header);
+        (row.HeaderTemplate is { } template) ? template.Build(row.Header)! : Assert.IsType<Control>(row.Header, exactMatch: false);
 
     /// <summary>Clicks the centre of <paramref name="target"/> with the mouse, as a user would.</summary>
     private static void ClickOn(Control target)

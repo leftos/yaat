@@ -52,10 +52,7 @@ public sealed partial class ScenarioAircraftViewModel
             || !string.Equals(aircraft[documentIndex].Id, stamped.Id, StringComparison.Ordinal)
         )
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning("Scenario editor: Apply Route skipped: aircraft {Id} is not at index {Index}", stamped.Id, documentIndex);
-            }
+            Log.ScenarioEditorApplyRouteSkippedAircraft(stamped.Id, documentIndex);
 
             return;
         }
@@ -86,7 +83,7 @@ public sealed partial class ScenarioAircraftViewModel
         (int Index, ScenarioAircraft Stamped)[] fresh = [.. stamps.Where(s => HoldsAt(aircraft, s.Index, s.Stamped.Id))];
         if ((fresh.Length < stamps.Count) && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Scenario editor: Refresh skipped {Count} aircraft no longer at their index", stamps.Count - fresh.Length);
+            Log.ScenarioEditorRefreshSkippedAircraftNo(stamps.Count - fresh.Length);
         }
 
         if (fresh.Length == 0)
@@ -116,4 +113,13 @@ public sealed partial class ScenarioAircraftViewModel
 
     private static bool HoldsAt(List<ScenarioAircraft> aircraft, int index, string id) =>
         (index >= 0) && (index < aircraft.Count) && string.Equals(aircraft[index].Id, id, StringComparison.Ordinal);
+}
+
+internal static partial class ScenarioAircraftViewModelStampLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: Apply Route skipped: aircraft {Id} is not at index {Index}")]
+    internal static partial void ScenarioEditorApplyRouteSkippedAircraft(this ILogger logger, string id, int index);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: Refresh skipped {Count} aircraft no longer at their index")]
+    internal static partial void ScenarioEditorRefreshSkippedAircraftNo(this ILogger logger, int count);
 }

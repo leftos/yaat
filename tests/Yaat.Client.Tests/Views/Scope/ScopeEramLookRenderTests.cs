@@ -415,7 +415,7 @@ public class ScopeEramLookRenderTests
 
         using SKBitmap bitmap = Render(frame, setup);
 
-        IReadOnlyList<SKPoint> samples = Assert.IsAssignableFrom<IReadOnlyList<SKPoint>>(track.History);
+        IReadOnlyList<SKPoint> samples = Assert.IsType<IReadOnlyList<SKPoint>>(track.History, exactMatch: false);
         Assert.Equal(3, samples.Count);
         Assert.Equal([EramTargetGlyph.CorrelatedBeacon, EramTargetGlyph.CorrelatedBeacon, EramTargetGlyph.CorrelatedBeacon], track.HistoryGlyphs);
         foreach (SKPoint sample in samples)
@@ -663,8 +663,8 @@ public class ScopeEramLookRenderTests
 
         ScopeTrack track = HistoryTrack(ac, hist);
 
-        Assert.Equal(hist, Assert.IsAssignableFrom<IReadOnlyList<SKPoint>>(track.History).Count);
-        Assert.Equal(hist, Assert.IsAssignableFrom<IReadOnlyList<EramTargetGlyph?>>(track.HistoryGlyphs).Count);
+        Assert.Equal(hist, Assert.IsType<IReadOnlyList<SKPoint>>(track.History, exactMatch: false).Count);
+        Assert.Equal(hist, Assert.IsType<IReadOnlyList<EramTargetGlyph?>>(track.HistoryGlyphs, exactMatch: false).Count);
     }
 
     [Theory]
@@ -700,8 +700,8 @@ public class ScopeEramLookRenderTests
         Assert.True(track.EramLook);
         Assert.Equal(EramSymbolState.Of(ac, track.Level), track.EramSymbols);
         Assert.Equal(c.Target, track.EramSymbols.Target);
-        IReadOnlyList<EramTargetGlyph?> glyphs = Assert.IsAssignableFrom<IReadOnlyList<EramTargetGlyph?>>(track.HistoryGlyphs);
-        Assert.Equal(Assert.IsAssignableFrom<IReadOnlyList<SKPoint>>(track.History).Count, glyphs.Count);
+        IReadOnlyList<EramTargetGlyph?> glyphs = Assert.IsType<IReadOnlyList<EramTargetGlyph?>>(track.HistoryGlyphs, exactMatch: false);
+        Assert.Equal(Assert.IsType<IReadOnlyList<SKPoint>>(track.History, exactMatch: false).Count, glyphs.Count);
         Assert.All(glyphs, g => Assert.Equal(steady, g));
     }
 

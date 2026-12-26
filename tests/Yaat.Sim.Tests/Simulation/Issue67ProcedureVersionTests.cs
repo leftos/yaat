@@ -16,6 +16,8 @@ namespace Yaat.Sim.Tests.Simulation;
 /// </summary>
 public class Issue67ProcedureVersionTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private const string RecordingPath = "TestData/issue67-procedure-version-recording.json";
 
     private static SessionRecording? LoadRecording()
@@ -26,7 +28,7 @@ public class Issue67ProcedureVersionTests(ITestOutputHelper output)
         }
 
         string json = File.ReadAllText(RecordingPath);
-        return JsonSerializer.Deserialize<SessionRecording>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        return JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson);
     }
 
     private SimulationEngine? BuildEngine()

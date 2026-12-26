@@ -433,7 +433,7 @@ public static class ScenarioLoader
         return cond.Type switch
         {
             "Coordinates" => cond.Coordinates is not null,
-            "FixOrFrd" => (cond.Fix is not null) && (FrdResolver.Resolve(cond.Fix, NavigationDatabase.Instance) is not null),
+            "FixOrFrd" => (cond.Fix is not null) && (FrdResolver.ResolveLocation(cond.Fix, NavigationDatabase.Instance) is not null),
             "Parking" or "OnRunway" or "OnFinal" => true,
             _ => false,
         };
@@ -515,7 +515,7 @@ public static class ScenarioLoader
                     warnings.Add($"{ac.AircraftId}: FixOrFrd type " + "but no fix provided");
                     return null;
                 }
-                LatLon? resolved = FrdResolver.Resolve(cond.Fix, navDb);
+                LatLon? resolved = FrdResolver.ResolveLocation(cond.Fix, navDb);
                 if (resolved is null)
                 {
                     warnings.Add($"{ac.AircraftId}: Could not " + $"resolve fix '{cond.Fix}'");

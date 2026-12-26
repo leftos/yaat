@@ -162,7 +162,7 @@ public static class PhraseologyMapper
         string normalized = AtcNumberParser.NormalizeDigits(transcript);
         if (!string.Equals(normalized, transcript, StringComparison.Ordinal) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Speech] NumberNormalize: \"{Before}\" → \"{After}\"", transcript, normalized);
+            Log.SpeechNumberNormalize(transcript, normalized);
         }
 
         // Step 2: tokenize, strip filler, collapse custom fix names. Runway designator collapse
@@ -175,7 +175,7 @@ public static class PhraseologyMapper
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Speech] FillerStrip: removed [{Fillers}]", string.Join(", ", strippedFillers));
+                Log.SpeechFillerStripRemoved(string.Join(", ", strippedFillers));
             }
             tokens = [.. tokens.Where(t => !FillerWords.Contains(t))];
         }
@@ -185,7 +185,7 @@ public static class PhraseologyMapper
             tokens = CollapseCustomFixNames(tokens, context.CustomFixPatterns);
             if (!beforeCustomFix.SequenceEqual(tokens) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Speech] CustomFixCollapse: \"{Before}\" → \"{After}\"", string.Join(' ', beforeCustomFix), string.Join(' ', tokens));
+                Log.SpeechCustomFixCollapse(string.Join(' ', beforeCustomFix), string.Join(' ', tokens));
             }
         }
 
@@ -213,7 +213,7 @@ public static class PhraseologyMapper
             List<string> consumedTokens = tokens.GetRange(callsignStart, callsignEnd - callsignStart);
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Speech] CallsignExtract: \"{Spoken}\" → {Icao}", string.Join(' ', consumedTokens), callsign);
+                Log.SpeechCallsignExtract(string.Join(' ', consumedTokens), callsign);
             }
             // Remove the callsign tokens from the list.
             tokens = RemoveRange(tokens, callsignStart, callsignEnd - callsignStart);
@@ -231,7 +231,7 @@ public static class PhraseologyMapper
             var consumedTokens = tokens.Take(conditionConsumed).ToList();
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Speech] ConditionPrefix: \"{Spoken}\" → {Canonical}", string.Join(' ', consumedTokens), conditionPrefix);
+                Log.SpeechConditionPrefix(string.Join(' ', consumedTokens), conditionPrefix);
             }
             tokens = [.. tokens.Skip(conditionConsumed)];
         }
@@ -246,8 +246,7 @@ public static class PhraseologyMapper
         tokens = CollapseNatoKeepingAliasFixes(tokens, context);
         if (!beforeNatoCollapse.SequenceEqual(tokens) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Speech] NatoCollapse: \"{Before}\" → \"{After}\" (topology-aware, {Count} taxiway names)",
+            Log.SpeechNatoCollapseTopologyAwareTaxiwayNames(
                 string.Join(' ', beforeNatoCollapse),
                 string.Join(' ', tokens),
                 context.TaxiwayNames.Count
@@ -264,12 +263,7 @@ public static class PhraseologyMapper
             tokens = SidStarNameNormalizer.Collapse(tokens, context.Procedures);
             if (!beforeProcedureCollapse.SequenceEqual(tokens) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Speech] SidStarCollapse: \"{Before}\" → \"{After}\" ({Count} procedures)",
-                    string.Join(' ', beforeProcedureCollapse),
-                    string.Join(' ', tokens),
-                    context.Procedures.Count
-                );
+                Log.SpeechSidStarCollapseProcedures(string.Join(' ', beforeProcedureCollapse), string.Join(' ', tokens), context.Procedures.Count);
             }
         }
 
@@ -316,10 +310,7 @@ public static class PhraseologyMapper
             var pass2Stripped = tokens.Where(t => SecondPassFillers.Contains(t)).ToList();
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Speech] Pass2FillerStrip: retrying with [{Fillers}] removed (pass 1 did not consume them)",
-                    string.Join(", ", pass2Stripped)
-                );
+                Log.SpeechPass2FillerStripRetryingWithRemovedPass(string.Join(", ", pass2Stripped));
             }
             var strippedTokens = tokens.Where(t => !SecondPassFillers.Contains(t)).ToList();
             var matchedRulesPass2 = new List<PhraseologyRule>();
@@ -333,10 +324,7 @@ public static class PhraseologyMapper
             // additional non-filler tokens beyond what pass 1 reached.
             if (outputsPass2.Count > outputs.Count || (outputsPass2.Count == outputs.Count && consumedPass2 > consumedPass1))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Speech] Pass2Wins: {Pass1Count} outputs → {Pass2Count} outputs", outputs.Count, outputsPass2.Count);
-                }
+                Log.SpeechPass2WinsOutputsOutputs(outputs.Count, outputsPass2.Count);
                 outputs = outputsPass2;
                 winningMatchedRules = matchedRulesPass2;
             }
@@ -378,7 +366,7 @@ public static class PhraseologyMapper
         {
             if (!string.Equals(before[i], after[i], StringComparison.Ordinal) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("[Speech] {Step}: \"{Before}\" → \"{After}\"", step, before[i], after[i]);
+                Log.Speech(step, before[i], after[i]);
             }
         }
     }
@@ -449,12 +437,7 @@ public static class PhraseologyMapper
             totalConsumed += best.Value.Consumed;
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug(
-                    "[Speech] RuleMatch: {Pattern} → {Canonical} (consumed {Consumed} tokens)",
-                    string.Join(' ', best.Value.Rule.Pattern),
-                    best.Value.Output,
-                    best.Value.Consumed
-                );
+                Log.SpeechRuleMatchConsumedTokens(string.Join(' ', best.Value.Rule.Pattern), best.Value.Output, best.Value.Consumed);
             }
             idx += best.Value.Consumed;
         }
@@ -549,7 +532,7 @@ public static class PhraseologyMapper
                         // "CEPIN") is routine and doesn't need a log line per call.
                         if (!string.Equals(matched, rawValue, StringComparison.OrdinalIgnoreCase) && Log.IsEnabled(LogLevel.Debug))
                         {
-                            Log.LogDebug("[Speech] FixCorrect: \"{Before}\" → \"{After}\" (phonetic match to programmed fix)", rawValue, matched);
+                            Log.SpeechFixCorrectPhoneticMatchToProgrammed(rawValue, matched);
                         }
                         captures[name] = matched;
                     }
@@ -582,24 +565,14 @@ public static class PhraseologyMapper
                         string? recovered = TryRecoverRunway(rawValue, context.AvailableRunways);
                         if (recovered is null)
                         {
-                            if (Log.IsEnabled(LogLevel.Debug))
-                            {
-                                Log.LogDebug("[Speech] RunwayRecover: \"{Raw}\" failed — not in scenario runway list, rule rejected", rawValue);
-                            }
+                            Log.SpeechRunwayRecoverFailedNotInScenario(rawValue);
                             runwayInvalid = true;
                             output = "";
                             return false;
                         }
                         if (!string.Equals(recovered, rawValue, StringComparison.Ordinal))
                         {
-                            if (Log.IsEnabled(LogLevel.Debug))
-                            {
-                                Log.LogDebug(
-                                    "[Speech] RunwayRecover: \"{Raw}\" → \"{Recovered}\" (fuzzy-matched to scenario runway)",
-                                    rawValue,
-                                    recovered
-                                );
-                            }
+                            Log.SpeechRunwayRecoverFuzzyMatchedToScenario(rawValue, recovered);
                             captures[name] = recovered;
                         }
                     }
@@ -612,10 +585,7 @@ public static class PhraseologyMapper
             // in "behind the landing traffic") is not a callsign, so the rule does not match.
             if (captures.TryGetValue("callsign", out string? callsignCapture) && !callsignCapture.Any(char.IsDigit))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[Speech] CallsignCapture: \"{Raw}\" has no digit, not a callsign, rule rejected", callsignCapture);
-                }
+                Log.SpeechCallsignCaptureHasNoDigitNot(callsignCapture);
                 output = "";
                 return false;
             }
@@ -630,17 +600,11 @@ public static class PhraseologyMapper
                     string? letter = AtcNumberParser.TryResolveCardinalLetter(rawValue);
                     if (letter is null)
                     {
-                        if (Log.IsEnabled(LogLevel.Debug))
-                        {
-                            Log.LogDebug("[Speech] CardinalResolve: \"{Raw}\" failed — not a cardinal direction, rule rejected", rawValue);
-                        }
+                        Log.SpeechCardinalResolveFailedNotACardinal(rawValue);
                         output = "";
                         return false;
                     }
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug("[Speech] CardinalResolve: \"{Raw}\" → {Letter}", rawValue, letter);
-                    }
+                    Log.SpeechCardinalResolve(rawValue, letter);
                     captures[name] = letter;
                 }
             }
@@ -656,20 +620,14 @@ public static class PhraseologyMapper
                 {
                     if (!IsPlausibleTaxiwayName(rawValue))
                     {
-                        if (Log.IsEnabled(LogLevel.Debug))
-                        {
-                            Log.LogDebug("[Speech] TaxiwayValidate: \"{Raw}\" failed length/charset sanity, rule rejected", rawValue);
-                        }
+                        Log.SpeechTaxiwayValidateFailedLengthCharsetSanity(rawValue);
                         output = "";
                         return false;
                     }
                     string upper = rawValue.ToUpperInvariant();
                     if (context.TaxiwayNames.Count > 0 && !context.TaxiwayNames.Contains(upper))
                     {
-                        if (Log.IsEnabled(LogLevel.Debug))
-                        {
-                            Log.LogDebug("[Speech] TaxiwayValidate: \"{Raw}\" failed — not in scenario taxiway list, rule rejected", rawValue);
-                        }
+                        Log.SpeechTaxiwayValidateFailedNotInScenario(rawValue);
                         output = "";
                         return false;
                     }
@@ -691,13 +649,7 @@ public static class PhraseologyMapper
                     || (((next + 1) < tokens.Count) && string.Equals(tokens[next + 1], "departure", StringComparison.OrdinalIgnoreCase));
                 if (ClimbViaWordStopWords.Contains(viaWord) || IsDigitString(viaWord) || followedByDeparture)
                 {
-                    if (Log.IsEnabled(LogLevel.Debug))
-                    {
-                        Log.LogDebug(
-                            "[Speech] ClimbViaWord: \"{Raw}\" is a clearance keyword, number, or followed by \"departure\", rule rejected",
-                            viaWord
-                        );
-                    }
+                    Log.SpeechClimbViaWordIsAClearanceKeyword(viaWord);
                     output = "";
                     return false;
                 }
@@ -713,10 +665,7 @@ public static class PhraseologyMapper
                     string? resolved = ResolveDestinationName(rawValue, name, context.DestinationNames);
                     if (resolved is null)
                     {
-                        if (Log.IsEnabled(LogLevel.Debug))
-                        {
-                            Log.LogDebug("[Speech] DestinationName: \"{Raw}\" is not a parking/spot name, rule rejected", rawValue);
-                        }
+                        Log.SpeechDestinationNameIsNotAParking(rawValue);
                         output = "";
                         return false;
                     }
@@ -748,14 +697,7 @@ public static class PhraseologyMapper
                         }
                         if (!isKnown)
                         {
-                            if (Log.IsEnabled(LogLevel.Debug))
-                            {
-                                Log.LogDebug(
-                                    "[Speech] ProcedureValidate: \"{Raw}\" failed — not a known {Kind} in scenario, rule rejected",
-                                    rawValue,
-                                    expectedKind
-                                );
-                            }
+                            Log.SpeechProcedureValidateFailedNotAKnown(rawValue, expectedKind);
                             output = "";
                             return false;
                         }
@@ -1012,11 +954,7 @@ public static class PhraseologyMapper
     {
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "[Speech] CallsignExtract: \"{Spoken}\" after parking/spot read as the position name, not {Callsign}",
-                string.Join(' ', tokens.Skip(trailingStart)),
-                callsign
-            );
+            Log.SpeechCallsignExtractAfterParkingSpotRead(string.Join(' ', tokens.Skip(trailingStart)), callsign);
         }
     }
 
@@ -1558,4 +1496,82 @@ public static class PhraseologyMapper
 
         return output;
     }
+}
+
+internal static partial class PhraseologyMapperLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] NumberNormalize: \"{Before}\" → \"{After}\"")]
+    internal static partial void SpeechNumberNormalize(this ILogger logger, string before, string after);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] FillerStrip: removed [{Fillers}]")]
+    internal static partial void SpeechFillerStripRemoved(this ILogger logger, string fillers);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] CustomFixCollapse: \"{Before}\" → \"{After}\"")]
+    internal static partial void SpeechCustomFixCollapse(this ILogger logger, string before, string after);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] CallsignExtract: \"{Spoken}\" → {Icao}")]
+    internal static partial void SpeechCallsignExtract(this ILogger logger, string spoken, string icao);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] ConditionPrefix: \"{Spoken}\" → {Canonical}")]
+    internal static partial void SpeechConditionPrefix(this ILogger logger, string spoken, string canonical);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] NatoCollapse: \"{Before}\" → \"{After}\" (topology-aware, {Count} taxiway names)")]
+    internal static partial void SpeechNatoCollapseTopologyAwareTaxiwayNames(this ILogger logger, string before, string after, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] SidStarCollapse: \"{Before}\" → \"{After}\" ({Count} procedures)")]
+    internal static partial void SpeechSidStarCollapseProcedures(this ILogger logger, string before, string after, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] Pass2FillerStrip: retrying with [{Fillers}] removed (pass 1 did not consume them)")]
+    internal static partial void SpeechPass2FillerStripRetryingWithRemovedPass(this ILogger logger, string fillers);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] Pass2Wins: {Pass1Count} outputs → {Pass2Count} outputs")]
+    internal static partial void SpeechPass2WinsOutputsOutputs(this ILogger logger, int pass1Count, int pass2Count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] {Step}: \"{Before}\" → \"{After}\"")]
+    internal static partial void Speech(this ILogger logger, string step, string before, string after);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] RuleMatch: {Pattern} → {Canonical} (consumed {Consumed} tokens)")]
+    internal static partial void SpeechRuleMatchConsumedTokens(this ILogger logger, string pattern, string canonical, int consumed);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] FixCorrect: \"{Before}\" → \"{After}\" (phonetic match to programmed fix)")]
+    internal static partial void SpeechFixCorrectPhoneticMatchToProgrammed(this ILogger logger, string before, string after);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] RunwayRecover: \"{Raw}\" failed — not in scenario runway list, rule rejected")]
+    internal static partial void SpeechRunwayRecoverFailedNotInScenario(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] RunwayRecover: \"{Raw}\" → \"{Recovered}\" (fuzzy-matched to scenario runway)")]
+    internal static partial void SpeechRunwayRecoverFuzzyMatchedToScenario(this ILogger logger, string raw, string recovered);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] CallsignCapture: \"{Raw}\" has no digit, not a callsign, rule rejected")]
+    internal static partial void SpeechCallsignCaptureHasNoDigitNot(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] CardinalResolve: \"{Raw}\" failed — not a cardinal direction, rule rejected")]
+    internal static partial void SpeechCardinalResolveFailedNotACardinal(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] CardinalResolve: \"{Raw}\" → {Letter}")]
+    internal static partial void SpeechCardinalResolve(this ILogger logger, string raw, string letter);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] TaxiwayValidate: \"{Raw}\" failed length/charset sanity, rule rejected")]
+    internal static partial void SpeechTaxiwayValidateFailedLengthCharsetSanity(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] TaxiwayValidate: \"{Raw}\" failed — not in scenario taxiway list, rule rejected")]
+    internal static partial void SpeechTaxiwayValidateFailedNotInScenario(this ILogger logger, string raw);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Speech] ClimbViaWord: \"{Raw}\" is a clearance keyword, number, or followed by \"departure\", rule rejected"
+    )]
+    internal static partial void SpeechClimbViaWordIsAClearanceKeyword(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] DestinationName: \"{Raw}\" is not a parking/spot name, rule rejected")]
+    internal static partial void SpeechDestinationNameIsNotAParking(this ILogger logger, string raw);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] ProcedureValidate: \"{Raw}\" failed — not a known {Kind} in scenario, rule rejected")]
+    internal static partial void SpeechProcedureValidateFailedNotAKnown(this ILogger logger, string raw, ProcedureKind kind);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[Speech] CallsignExtract: \"{Spoken}\" after parking/spot read as the position name, not {Callsign}"
+    )]
+    internal static partial void SpeechCallsignExtractAfterParkingSpotRead(this ILogger logger, string spoken, string callsign);
 }

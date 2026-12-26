@@ -19,6 +19,8 @@ namespace Yaat.Sim.Tests.Simulation;
 /// </summary>
 public class Issue97SpeedConstraintTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     private const string RecordingPath = "TestData/issue95-capp-ambiguity-recording.json";
 
     /// <summary>Tolerance for IAS at a max-speed fix (kt). Look-ahead should keep IAS within this band.</summary>
@@ -35,7 +37,7 @@ public class Issue97SpeedConstraintTests(ITestOutputHelper output)
         }
 
         string json = File.ReadAllText(RecordingPath);
-        return JsonSerializer.Deserialize<SessionRecording>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        return JsonSerializer.Deserialize<SessionRecording>(json, CaseInsensitiveJson);
     }
 
     private SimulationEngine? BuildEngine()

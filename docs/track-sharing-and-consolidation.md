@@ -121,7 +121,7 @@ index and defers to the same `ResolveOwner` walk the item build uses, so the two
   from the prospective receiver to check. This is the only path that *adds* an override, so rejecting here keeps every writer safe —
   see the cycle footgun below for why a loop is dangerous rather than merely meaningless. Callers must surface the rejection
   (`SimulationEngine.Consolidate` refuses with "Circular consolidation" — one body for live, replay and reconstruction, so a rejected
-  `CON` is rejected on every run kind; `CrcMultiFuncConsolidate` issues the typed `CON` / `CON+` through `RecordAndDispatch` and shows the router's refusal).
+  `CONS` is rejected on every run kind; `CrcMultiFuncConsolidate` issues the typed `CONS` / `CONS+` through `RecordAndDispatch` and shows the router's refusal).
 - `Deconsolidate(tcp)` removes the override keyed by that TCP (the sender).
 - `RemoveOverridesInvolving(tcpId)` removes the override *keyed by* the TCP **and** every override whose `ReceivingTcpId` equals it
   (sender OR receiver) — called on position deactivation/disconnect (`ConsolidationState.cs:49`).
@@ -157,7 +157,7 @@ auto-accept suppression correctly treat that airspace as unstaffed.
 
 ## Full consolidation: track transfer & handoff redirection
 
-When a `CON+` (Full) command fires, `SimulationEngine.Consolidate` (`SimulationEngine.Consolidation.cs`) records the override and then calls
+When a `CONS+` (Full) command fires, `SimulationEngine.Consolidate` (`SimulationEngine.Consolidation.cs`) records the override and then calls
 `TransferTracksForConsolidation(scenario, sendingTcp, receivingTcpCode)` — the same body on live, replay and reconstruction. Whether a subsector is attended is read from `SimulationEngine.Attendance` (`Attendance.IsTcpAttended`), the recorded attendance, so a replay spares the same subsectors the live session did. That method walks the world snapshot and:
 
 It first resolves the **block of TCPs moving with the sender** via

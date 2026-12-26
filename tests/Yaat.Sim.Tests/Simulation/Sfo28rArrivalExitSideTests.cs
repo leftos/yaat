@@ -45,7 +45,7 @@ public class Sfo28rArrivalExitSideTests(ITestOutputHelper output)
     }
 
     private static IReadOnlyList<ExitAheadDto> Forecast(AircraftState aircraft, AirportGroundLayout layout) =>
-        Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(FinalApproachExitForecast.ListExitsAhead(aircraft, layout, null, 0));
+        Assert.IsType<IReadOnlyList<ExitAheadDto>>(FinalApproachExitForecast.ListExitsAhead(aircraft, layout, null, 0), exactMatch: false);
 
     private static bool Lists(IReadOnlyList<ExitAheadDto> list, string taxiway, ExitSide side) =>
         list.Any(row => (row.Side == side) && string.Equals(row.Taxiway, taxiway, StringComparison.OrdinalIgnoreCase));

@@ -16,7 +16,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// when it is disposed, and restores the key's saved state when the key is set; a viewer change saves and restores
 /// nothing.
 /// </summary>
-public class ScopeSavedStateTests : IDisposable
+public sealed class ScopeSavedStateTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

@@ -93,12 +93,15 @@ public static class WebMercatorTile
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("{Count} tiles at zoom {Zoom} cover {South},{West} to {North},{East}", keys.Count, z, south, west, north, east);
-        }
+        Log.TilesAtZoomCoverTo(keys.Count, z, south, west, north, east);
         return keys;
     }
 
     private static double RowLatitude(int y, double n) => Math.Atan(Math.Sinh(Math.PI * (1 - (2 * y / n)))) * 180 / Math.PI;
+}
+
+internal static partial class WebMercatorTileLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{Count} tiles at zoom {Zoom} cover {South},{West} to {North},{East}")]
+    internal static partial void TilesAtZoomCoverTo(this ILogger logger, int count, int zoom, double south, double west, double north, double east);
 }

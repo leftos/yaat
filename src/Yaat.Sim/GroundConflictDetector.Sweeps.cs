@@ -7,7 +7,9 @@ namespace Yaat.Sim;
 /// <summary>
 /// The adapters that build an aircraft's <see cref="RemainingSweep"/> from the source the detector reads its path from, each
 /// sampled as that source samples it: a taxier's path ahead (<see cref="TaxierAheadSweep"/>, <see cref="TaxierTurnAboutSweep"/>),
-/// a tug move's remaining run (<see cref="TugMoveRemainingSweep"/>), a tow's poses (<see cref="TowSweep"/>), a pose at rest
+/// a FOLLOWG follower's driven route (<see cref="FollowerRouteSweep"/>), a runway crosser's path ahead (<see cref="CrossingPathSweep"/>),
+/// a mover with no route to read (<see cref="ExtrapolatedSweep"/>), a tug move's remaining run (<see cref="TugMoveRemainingSweep"/>),
+/// a tow's poses (<see cref="TowSweep"/>), a pose at rest
 /// (<see cref="RestingSweep"/>), a push waiting on its stand (<see cref="PushStandWaitSweep"/>) and the turn a taxi waiting on its
 /// stand starts with (<see cref="StandTurnSweep"/>). Each is built only where its path is read, never once per aircraft per pass:
 /// <see cref="PushbackPhase.RemainingPath"/> moves an anchor the snapshot keeps.
@@ -61,6 +63,77 @@ public static partial class GroundConflictDetector
             Started: false,
             taxier.Ground.IsImmobile
         );
+    }
+
+    /// <summary>
+    /// The sweep of a FOLLOWG follower's driven route (<see cref="FollowingPhase.DrivenRouteOf"/>) from where it stands, laid as a
+    /// taxier's route is (<see cref="AddRouteAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>; null while it drives none, or one
+    /// it has completed.
+    /// </summary>
+    /// <param name="follower">The aircraft on its FOLLOWG.</param>
+    /// <returns>Its path ahead, or null.</returns>
+    internal static RemainingSweep? FollowerRouteSweep(AircraftState follower) =>
+        FollowingPhase.DrivenRouteOf(follower) is { IsComplete: false } route
+            ? RouteAheadSweep(follower, route, route.CurrentSegmentIndex, onward: null)
+            : null;
+
+    /// <summary>
+    /// The sweep of a runway crosser's path ahead (<see cref="CrossingRunwayPhase.PathAhead"/>): the rest of its crossing slice, then
+    /// the route it takes on, laid as a taxier's route is (<see cref="AddRouteAhead"/>), out to <see cref="TaxierSweepLookAheadFt"/>;
+    /// null until its slice is built.
+    /// </summary>
+    /// <param name="crosser">The aircraft crossing a runway.</param>
+    /// <param name="crossing">Its crossing phase.</param>
+    /// <returns>Its path ahead, or null.</returns>
+    internal static RemainingSweep? CrossingPathSweep(AircraftState crosser, CrossingRunwayPhase crossing) =>
+        crossing.PathAhead(crosser) is { } ahead
+            ? RouteAheadSweep(crosser, ahead.Slice, ahead.SliceStart, ahead.Onward is { } onward ? (onward, ahead.OnwardStart) : null)
+            : null;
+
+    /// <summary>
+    /// A route's sweep from the live pose: <paramref name="route"/> from segment <paramref name="fromIndex"/> (from its point nearest
+    /// the aircraft), then <paramref name="onward"/> from its own index (whole), out to <see cref="TaxierSweepLookAheadFt"/>.
+    /// </summary>
+    private static RemainingSweep RouteAheadSweep(AircraftState mover, TaxiRoute route, int fromIndex, (TaxiRoute Route, int FromIndex)? onward)
+    {
+        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(mover.Position, mover.TrueHeading.Degrees), 0.0) };
+        AddRouteAhead(path, route, fromIndex, nearestFirst: true);
+        if (onward is { } next)
+        {
+            AddRouteAhead(path, next.Route, next.FromIndex, nearestFirst: false);
+        }
+
+        return new RemainingSweep(path, [], [], TowedNoseFirst: false, path[^1].AlongFt, SweepKind.Taxi, Started: false, mover.Ground.IsImmobile);
+    }
+
+    /// <summary>
+    /// The sweep of a mover with no route to read (a routeless taxier, a moving live-traffic shadow): a straight line along its
+    /// true heading from its live pose, sampled every <see cref="TaxierSweepStepFt"/> or closer, out to the
+    /// <see cref="TaxierSweepLookAheadFt"/> a routed taxier's sweep reaches. It has one while its ground speed or its commanded speed
+    /// is above 0, or while a swept pair holds it (held last pass, <see cref="_heldBySweptPairLastPass"/>: a hold that brings it to rest
+    /// clears its commanded speed); null otherwise: it rolls nowhere.
+    /// </summary>
+    /// <param name="mover">The aircraft rolling with no route.</param>
+    /// <returns>Its straight line, or null.</returns>
+    internal static RemainingSweep? ExtrapolatedSweep(AircraftState mover)
+    {
+        double speedKts = Math.Max(mover.GroundSpeed, mover.Targets.TargetSpeed ?? 0.0);
+        if ((speedKts <= 0.0) && (_heldBySweptPairLastPass?.Contains(mover) != true))
+        {
+            return null;
+        }
+
+        const double lengthFt = TaxierSweepLookAheadFt;
+        double headingDeg = mover.TrueHeading.Degrees;
+        int steps = (int)Math.Ceiling(lengthFt / TaxierSweepStepFt);
+        var path = new List<(PushbackPose Pose, double AlongFt)>(steps + 1) { (new PushbackPose(mover.Position, headingDeg), 0.0) };
+        for (int step = 1; step <= steps; step++)
+        {
+            double alongFt = lengthFt * step / steps;
+            path.Add((new PushbackPose(GeoMath.ProjectPointRaw(mover.Position, headingDeg, alongFt / FtPerNm), headingDeg), alongFt));
+        }
+
+        return new RemainingSweep(path, [], [], TowedNoseFirst: false, lengthFt, SweepKind.Extrapolated, Started: false, mover.Ground.IsImmobile);
     }
 
     /// <summary>
@@ -197,10 +270,7 @@ public static partial class GroundConflictDetector
             AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
         }
 
-        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
-        {
-            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
-        }
+        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
 
         return path;
     }
@@ -232,12 +302,21 @@ public static partial class GroundConflictDetector
             AddSlowTurn(path, reversal, 0.0);
         }
 
-        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
-        {
-            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
-        }
+        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
 
         return path;
+    }
+
+    /// <summary>
+    /// Appends <paramref name="route"/>'s segments from <paramref name="fromIndex"/> on while the path is short of
+    /// <see cref="TaxierSweepLookAheadFt"/>, the first from its point nearest the last pose when <paramref name="nearestFirst"/>.
+    /// </summary>
+    private static void AddRouteAhead(List<(PushbackPose Pose, double AlongFt)> path, TaxiRoute route, int fromIndex, bool nearestFirst)
+    {
+        for (int index = fromIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
+        {
+            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: nearestFirst && (index == fromIndex));
+        }
     }
 
     /// <summary>How much of <paramref name="turn"/> the aircraft at <paramref name="position"/> has already swept, degrees.</summary>

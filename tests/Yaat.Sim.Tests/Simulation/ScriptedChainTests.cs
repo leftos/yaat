@@ -320,7 +320,10 @@ public class ScriptedChainTests
         AircraftState ac = engine.FindAircraft("UAL1")!;
         Dictionary<string, uint> before = Codes(engine);
         CompoundCommand compound = CommandParser.ParseCompound("FH 090; SQALL").Value!;
-        DispatchContext ctx = engine.BuildDispatchContext(ac, isScenarioScripted: false, facilityHint: null) with { ScriptedArm = null };
+        DispatchContext ctx = engine.BuildDispatchContext(ac, isScenarioScripted: false, isControllerAi: false, facilityHint: null) with
+        {
+            ScriptedArm = null,
+        };
 
         CommandResult result = CommandDispatcher.DispatchCompound(compound, ac, ctx);
 

@@ -228,7 +228,7 @@ Each folder sits under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` and is read at startu
 
 | Folder | What it is | Effect |
 |--------|------------|--------|
-| `CustomFixes/` | Facility landmarks and training waypoints, each at a latitude and longitude or an FRD, with aliases and optional spoken phrases | The alias works in `DCT`, routes and fix autocomplete, and spoken phrases map to it in speech recognition. An alias that clashes with a real fix is skipped |
+| `CustomFixes/` | Facility landmarks and training waypoints, each at a latitude and longitude or an FRD (anchored on a navaid, a fix or an airport's ICAO id, such as KPAO090005; a bare airport id such as PAO is not a fix), with aliases and optional spoken phrases | The alias works in `DCT`, routes and fix autocomplete, and spoken phrases map to it in speech recognition. An alias that clashes with a real fix is skipped |
 | `FixPronunciations/` | Phonetic hints for fixes that are easy to mishear, and optional display names | Helps speech recognition; pilot voices speak a fix by its first pronunciation; a `displayName` also appears in operator text and pilot readbacks |
 | `GatePronunciations/` | How controllers say an airport's gate and spot names, and named ground places (FBOs, ramps, bays) | Helps speech recognition. Schema: [GatePronunciations](src/Yaat.Sim/Data/ARTCCs/README.md#gatepronunciations) |
 | `ProcedurePronunciations/` | How controllers say a SID, STAR or approach name | Helps speech recognition. Schema: [ProcedurePronunciations](src/Yaat.Sim/Data/ARTCCs/README.md#procedurepronunciations) |

@@ -55,10 +55,7 @@ public sealed partial class CskoRouteSource(HttpClient? http, string? cacheDir) 
         }
         catch (JsonException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "csko reply for {Url} is not readable JSON; discarding the cached copy", url);
-            }
+            Log.CskoReplyForIsNotReadable(ex, url);
 
             File.Delete(cachePath);
             return new RouteSourceResult([], "csko returned an unreadable reply");
@@ -181,4 +178,10 @@ public sealed partial class CskoRouteSource(HttpClient? http, string? cacheDir) 
         [property: JsonPropertyName("route_text")] string? RouteText,
         [property: JsonPropertyName("last_route_text")] string? LastRouteText
     );
+}
+
+internal static partial class CskoRouteSourceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "csko reply for {Url} is not readable JSON; discarding the cached copy")]
+    internal static partial void CskoReplyForIsNotReadable(this ILogger logger, Exception ex, string url);
 }

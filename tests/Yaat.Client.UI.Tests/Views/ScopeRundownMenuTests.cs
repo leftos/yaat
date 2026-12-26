@@ -196,13 +196,13 @@ public class ScopeRundownMenuTests
 
         IInputElement? focused = window.FocusManager?.GetFocusedElement();
         TextBox box = Assert.IsType<TextBox>(focused);
-        return Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(box));
+        return Assert.IsType<TopLevel>(TopLevel.GetTopLevel(box), exactMatch: false);
     }
 
     // Presses and releases the left button over the middle of the control, through its own top level's mouse.
     private static void ClickOn(Control target)
     {
-        TopLevel top = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(target));
+        TopLevel top = Assert.IsType<TopLevel>(TopLevel.GetTopLevel(target), exactMatch: false);
         Point? centre = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), top);
         Assert.NotNull(centre);
         top.MouseDown(centre.Value, MouseButton.Left);

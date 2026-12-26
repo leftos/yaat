@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// template: a straight push back along the stand heading to about one turn radius from TE's line, then the turn and the
 /// pull onto TE, ending inside the dead end facing south.
 /// </summary>
-public class Yaat3786OakStand24PushTeFaceSouthTests
+public sealed class Yaat3786OakStand24PushTeFaceSouthTests : IDisposable
 {
     private const string BundlePath = "TestData/yaat3785-oak-s1-oak7-eval-prep-recording.yaat-bug-report-bundle.zip";
 
@@ -45,6 +45,8 @@ public class Yaat3786OakStand24PushTeFaceSouthTests
         _output = output;
         TestVnasData.EnsureInitialized();
     }
+
+    public void Dispose() => _log.Dispose();
 
     [Fact]
     public void RecordedStand24Push_FliesPushNearOntoTe()

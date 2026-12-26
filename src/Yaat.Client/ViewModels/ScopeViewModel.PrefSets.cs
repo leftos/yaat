@@ -202,12 +202,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning(
-            "NEXRAD levels of {Value} are not ones the scope takes (0 to {Max}); keeping {Current}",
-            levels,
-            NexradPicture.MaxLevels,
-            NexradLevels
-        );
+        Log.NEXRADLevelsOfAreNotOnes(levels, NexradPicture.MaxLevels, NexradLevels);
     }
 
     // Takes the saved CURSOR SIZE when it is 1 to 5, else keeps the current one with a warning.
@@ -219,7 +214,7 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning("Cursor size {Value} in pref set {Set} is not one the scope takes (1 to 5); keeping {Current}", size, setName, EramCursorSize);
+        Log.CursorSizeInPrefSetIs(size, setName, EramCursorSize);
     }
 
     // An ERAM altitude limit block as a pref set saves it: null at CRC's default 000B999, so the file leaves it out.
@@ -239,7 +234,7 @@ public sealed partial class ScopeViewModel
             return limits;
         }
 
-        Log.LogWarning("Altitude limits {Value} in pref set {Set} are not ones the scope takes; keeping {Current}", saved, setName, current);
+        Log.AltitudeLimitsInPrefSetAre(saved, setName, current);
         return current;
     }
 
@@ -283,11 +278,7 @@ public sealed partial class ScopeViewModel
         ];
         if (off.Count > 0)
         {
-            Log.LogWarning(
-                "Pref set '{Name}' holds ERAM BCG brightness outside 0-100 or past BCG 40 ({Values}); clamping to 0-100 and ignoring BCGs past 40",
-                setName,
-                string.Join(", ", off)
-            );
+            Log.PrefSetHoldsERAMBCGBrightness(setName, string.Join(", ", off));
         }
     }
 
@@ -338,7 +329,7 @@ public sealed partial class ScopeViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not save the scope's state for {Kind} {Key}", key.IsPosition ? "position" : "scenario", key.Value);
+            Log.CouldNotSaveTheScopeS(ex, key.IsPosition ? "position" : "scenario", key.Value);
         }
     }
 
@@ -447,7 +438,7 @@ public sealed partial class ScopeViewModel
             ScopeBrightnessGroup? group = ScopeBrightness.FindGroup(name);
             if ((group is null) || !group.Contains(value))
             {
-                Log.LogWarning("A pref set's BRITE group '{Group}' = {Value} is not one this scope takes; keeping it", name, value);
+                Log.APrefSetSBRITEGroup(name, value);
                 continue;
             }
 
@@ -464,13 +455,7 @@ public sealed partial class ScopeViewModel
         }
         else
         {
-            Log.LogWarning(
-                "A pref set's CHAR {Size} is outside {Min}-{Max}; keeping {Current}",
-                db.CharSize,
-                ScopeDbSettings.MinCharSize,
-                ScopeDbSettings.MaxCharSize,
-                size
-            );
+            Log.APrefSetSCHARIs(db.CharSize, ScopeDbSettings.MinCharSize, ScopeDbSettings.MaxCharSize, size);
         }
 
         DbSettings = new ScopeDbSettings(db.Line4, db.HoverDwell, db.Atpa, db.AtpaAlertCones, db.AtpaMonitorCones, db.EramCaRing, size, db.SatComm);
@@ -485,20 +470,14 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        Log.LogWarning(
-            "A pref set's range {Range} is outside {Min}-{Max}; keeping {Current}",
-            rangeNm,
-            ProfileMinRangeNm,
-            ProfileMaxRangeNm,
-            RangeNm
-        );
+        Log.APrefSetSRangeIs(rangeNm, ProfileMinRangeNm, ProfileMaxRangeNm, RangeNm);
     }
 
     private void ApplyCentre(double lat, double lon)
     {
         if (!IsCentre(lat, lon))
         {
-            Log.LogWarning("A pref set's centre {Lat}, {Lon} is not a centre; keeping {CurrentLat}, {CurrentLon}", lat, lon, CenterLat, CenterLon);
+            Log.APrefSetSCentreIs(lat, lon, CenterLat, CenterLon);
             return;
         }
 
@@ -516,7 +495,7 @@ public sealed partial class ScopeViewModel
         {
             if (!IsViewName(name))
             {
-                Log.LogWarning("A pref set names unknown view '{Name}' to open; ignoring it", name);
+                Log.APrefSetNamesUnknownView(name);
             }
         }
     }
@@ -532,7 +511,7 @@ public sealed partial class ScopeViewModel
 
         if ((!double.IsFinite(origin.X)) || (!double.IsFinite(origin.Y)))
         {
-            Log.LogWarning("A pref set's RUNDOWN origin {X}, {Y} is not a point; placing the list at its default", origin.X, origin.Y);
+            Log.APrefSetSRUNDOWNOrigin(origin.X, origin.Y);
             RundownOrigin = DefaultRundownOrigin;
             return;
         }
@@ -552,13 +531,13 @@ public sealed partial class ScopeViewModel
     {
         if (entry?.Name is null)
         {
-            Log.LogWarning("A pref set holds an empty view place; skipping it");
+            Log.APrefSetHoldsAnEmpty();
             return;
         }
 
         if (!IsViewName(entry.Name))
         {
-            Log.LogWarning("A pref set names unknown view '{Name}'; keeping every view's place", entry.Name);
+            Log.APrefSetNamesUnknownView2(entry.Name);
             return;
         }
 
@@ -570,7 +549,7 @@ public sealed partial class ScopeViewModel
 
         if (!ScopePlacement.TryParseCorner(entry.Corner, out ScopeCorner corner))
         {
-            Log.LogWarning("A pref set gives view '{Name}' unknown corner '{Corner}'; keeping its place", entry.Name, entry.Corner);
+            Log.APrefSetGivesViewUnknown(entry.Name, entry.Corner);
             return;
         }
 
@@ -615,4 +594,55 @@ public sealed partial class ScopeViewModel
         _pendingPrefSet = null;
         _ = ApplySeededParts(set);
     }
+}
+
+internal static partial class ScopeViewModelPrefSetsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "NEXRAD levels of {Value} are not ones the scope takes (0 to {Max}); keeping {Current}")]
+    internal static partial void NEXRADLevelsOfAreNotOnes(this ILogger logger, int value, int max, int current);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Cursor size {Value} in pref set {Set} is not one the scope takes (1 to 5); keeping {Current}"
+    )]
+    internal static partial void CursorSizeInPrefSetIs(this ILogger logger, int value, string? set, int current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Altitude limits {Value} in pref set {Set} are not ones the scope takes; keeping {Current}")]
+    internal static partial void AltitudeLimitsInPrefSetAre(this ILogger logger, string value, string? set, EramAltitudeLimits current);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Pref set '{Name}' holds ERAM BCG brightness outside 0-100 or past BCG 40 ({Values}); clamping to 0-100 and ignoring BCGs past 40"
+    )]
+    internal static partial void PrefSetHoldsERAMBCGBrightness(this ILogger logger, string? name, string values);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the scope's state for {Kind} {Key}")]
+    internal static partial void CouldNotSaveTheScopeS(this ILogger logger, Exception ex, string kind, string key);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's BRITE group '{Group}' = {Value} is not one this scope takes; keeping it")]
+    internal static partial void APrefSetSBRITEGroup(this ILogger logger, string group, int value);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's CHAR {Size} is outside {Min}-{Max}; keeping {Current}")]
+    internal static partial void APrefSetSCHARIs(this ILogger logger, int size, int min, int max, int current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's range {Range} is outside {Min}-{Max}; keeping {Current}")]
+    internal static partial void APrefSetSRangeIs(this ILogger logger, double range, double min, double max, double current);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's centre {Lat}, {Lon} is not a centre; keeping {CurrentLat}, {CurrentLon}")]
+    internal static partial void APrefSetSCentreIs(this ILogger logger, double lat, double lon, double currentLat, double currentLon);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set names unknown view '{Name}' to open; ignoring it")]
+    internal static partial void APrefSetNamesUnknownView(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set's RUNDOWN origin {X}, {Y} is not a point; placing the list at its default")]
+    internal static partial void APrefSetSRUNDOWNOrigin(this ILogger logger, double x, double y);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set holds an empty view place; skipping it")]
+    internal static partial void APrefSetHoldsAnEmpty(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set names unknown view '{Name}'; keeping every view's place")]
+    internal static partial void APrefSetNamesUnknownView2(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A pref set gives view '{Name}' unknown corner '{Corner}'; keeping its place")]
+    internal static partial void APrefSetGivesViewUnknown(this ILogger logger, string name, string corner);
 }

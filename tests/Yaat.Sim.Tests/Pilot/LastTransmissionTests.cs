@@ -194,7 +194,7 @@ public sealed class LastTransmissionTests
         world.AddAircraft(aircraft);
         // The line sits on the frequency, as it does once the drain moves a pilot's pending lines in. The aircraft then
         // leaves before the line's airtime, so the dequeue has nobody to record against.
-        world.ActiveFrequency.Enqueue(
+        world.DefaultFrequency.Enqueue(
             new PilotTransmission(
                 "N123AB",
                 "tower, ready to taxi",

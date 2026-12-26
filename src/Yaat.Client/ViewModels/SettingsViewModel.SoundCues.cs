@@ -184,7 +184,7 @@ public partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Choosing a {Cue} sound file failed", cue);
+            Log.ChoosingASoundFileFailed(ex, cue);
             SelectWithoutPicking(cue, previousIndex);
         }
     }
@@ -206,4 +206,10 @@ public partial class SettingsViewModel
         _soundCuePreview ??= SoundCueService.CreateDefault(_preferences);
         _soundCuePreview.Preview(cue, new SoundCueSource(id, file), SoundCueVolume);
     }
+}
+
+internal static partial class SettingsViewModelSoundCuesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Choosing a {Cue} sound file failed")]
+    internal static partial void ChoosingASoundFileFailed(this ILogger logger, Exception ex, SoundCue cue);
 }

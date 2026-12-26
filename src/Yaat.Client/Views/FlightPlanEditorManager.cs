@@ -46,7 +46,7 @@ public static class FlightPlanEditorManager
                 }
                 catch (Exception ex)
                 {
-                    Log.LogError(ex, "Failed to amend flight plan for {Callsign}", callsign);
+                    Log.FailedToAmendFlightPlanFor(ex, callsign);
                 }
             },
             async callsign =>
@@ -56,13 +56,13 @@ public static class FlightPlanEditorManager
                     CommandResultDto result = await vm.Connection.RequestNewBeaconCodeAsync(callsign);
                     if (!result.Success)
                     {
-                        Log.LogWarning("New beacon code refused for {Callsign}: {Message}", callsign, result.Message);
+                        Log.NewBeaconCodeRefusedFor(callsign, result.Message);
                     }
                     return result;
                 }
                 catch (Exception ex)
                 {
-                    Log.LogError(ex, "Failed to request new beacon code for {Callsign}", callsign);
+                    Log.FailedToRequestNewBeaconCode(ex, callsign);
                     return new CommandResultDto(false, ex.Message);
                 }
             }
@@ -100,4 +100,16 @@ public static class FlightPlanEditorManager
         _openEditor?.Close();
         _openEditor = null;
     }
+}
+
+internal static partial class FlightPlanEditorManagerLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to amend flight plan for {Callsign}")]
+    internal static partial void FailedToAmendFlightPlanFor(this ILogger logger, Exception ex, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "New beacon code refused for {Callsign}: {Message}")]
+    internal static partial void NewBeaconCodeRefusedFor(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to request new beacon code for {Callsign}")]
+    internal static partial void FailedToRequestNewBeaconCode(this ILogger logger, Exception ex, string callsign);
 }

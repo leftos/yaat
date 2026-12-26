@@ -3,7 +3,7 @@
   "airport": "EKO",
   "icao": "KEKO",
   "artcc": "ZLC",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SW-4",
   "procedures": [
     {
@@ -112,9 +112,9 @@
             {
               "airway": "V293",
               "toward": "DUCAY",
-              "mea": 14000,
-              "mca": 12000,
-              "moca": 13100
+              "mea": 16000,
+              "mca": 10800,
+              "moca": 13200
             },
             {
               "airway": "V32",
@@ -295,9 +295,9 @@
             {
               "airway": "V293",
               "toward": "DUCAY",
-              "mea": 14000,
-              "mca": 12000,
-              "moca": 13100
+              "mea": 16000,
+              "mca": 10800,
+              "moca": 13200
             },
             {
               "airway": "V32",

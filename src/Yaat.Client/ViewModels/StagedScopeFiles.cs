@@ -66,8 +66,14 @@ public sealed class StagedScopeFiles(IScopeSettingsFiles live, SettingsViewModel
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Applying the imported Scope file {Path} from Settings failed", relativePath);
+            Log.ApplyingTheImportedScopeFileFrom(ex, relativePath);
             settings.NoteScopeImportApplied(relativePath, $"'{relativePath}' could not be written: {ex.Message}");
         }
     }
+}
+
+internal static partial class StagedScopeFilesLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Applying the imported Scope file {Path} from Settings failed")]
+    internal static partial void ApplyingTheImportedScopeFileFrom(this ILogger logger, Exception ex, string path);
 }

@@ -17,7 +17,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// <c>ProcessTriggeredTrackBlocks</c> so the handoff never fires, and (b) drives the track command into
 /// <c>ApplyCommand</c>'s no-dispatcher-arm default at fire time.
 /// </summary>
-public class SplitBlockTrackCommandTests : IDisposable
+public sealed class SplitBlockTrackCommandTests : IDisposable
 {
     private readonly IDisposable _navScope;
 

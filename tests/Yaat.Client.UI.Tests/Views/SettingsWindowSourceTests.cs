@@ -392,7 +392,7 @@ public partial class SettingsWindowSourceTests
         string speech = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Yaat.Client", "Views", "Settings", "SpeechSection.axaml"));
 
         // Speech-recognition model, GPU runtime, Whisper model, LLM model, CUDA runtime, saved samples, Piper voice pack.
-        Assert.Equal(7, Regex.Matches(speech, Regex.Escape("Text=\"Takes effect at once; Cancel doesn't undo it.\"")).Count);
+        Assert.Equal(7, Regex.Count(speech, Regex.Escape("Text=\"Takes effect at once; Cancel doesn't undo it.\"")));
     }
 
     /// <summary>

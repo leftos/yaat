@@ -51,7 +51,7 @@ public static class FiledAltitudeSpawnStateRewriter
         int seeded = actions.Count(static action => SeedClimbViaCap(SpawnOf(action)));
         if ((seeded > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Seeded the climb-via cap of {Count} pre-63 recorded spawn(s) from their filed altitudes", seeded);
+            Log.SeededTheClimbViaCapOf(seeded);
         }
 
         return seeded > 0;
@@ -74,7 +74,7 @@ public static class FiledAltitudeSpawnStateRewriter
 
         if ((seeded > 0) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Seeded the filed altitude of {Count} pre-55 recorded spawn(s) from their plans", seeded);
+            Log.SeededTheFiledAltitudeOfPre(seeded);
         }
 
         return seeded > 0;
@@ -128,4 +128,13 @@ public static class FiledAltitudeSpawnStateRewriter
         spawn.ClimbViaCruiseCapFt = spawn.FlightPlan.ToPlannedAltitude().ClimbViaCapFeet;
         return true;
     }
+}
+
+internal static partial class FiledAltitudeSpawnStateRewriterLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Seeded the climb-via cap of {Count} pre-63 recorded spawn(s) from their filed altitudes")]
+    internal static partial void SeededTheClimbViaCapOf(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Seeded the filed altitude of {Count} pre-55 recorded spawn(s) from their plans")]
+    internal static partial void SeededTheFiledAltitudeOfPre(this ILogger logger, int count);
 }

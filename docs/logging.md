@@ -41,7 +41,7 @@ This is **not optional** (CLAUDE.md, Error Handling). Real examples: `FlightPhys
 
 ## LoggerMessage
 
-In a folder converted to LoggerMessage, a log call goes through a `[LoggerMessage]` source-generated extension method on `ILogger`, not `LogDebug`, `LogInformation`, `LogWarning` and the like. The `Log` field above stays as it is. Each file's methods sit in a class at the end of that file:
+A log call goes through a `[LoggerMessage]` source-generated extension method on `ILogger`, not `LogDebug`, `LogInformation`, `LogWarning` and the like. The `Log` field above stays as it is. Each file's methods sit in a class at the end of that file:
 
 ```csharp
 Log.CouldNotDeleteTheTemporaryFile(ex, tmpPath);
@@ -54,16 +54,17 @@ internal static partial class StoreFilesLog
 ```
 
 - **Class name**: the file stem without its non-alphanumerics, plus `Log` (`FlightPhysics.CommandQueue.cs` → `FlightPhysicsCommandQueueLog`).
-- **Adding a log call**: add a method to the file's `<Stem>Log` class (create the class if the file has none) and call it as `Log.<Name>(args)`. Give the method a name no other log method in the namespace has. No event ids.
+- **Adding a log call**: add a method to the file's `<Stem>Log` class (create the class if the file has none) and call it as `Log.<Name>(args)`. A large class may keep its log class in a sibling `<Stem>.Log.cs`. No event ids.
+
+  In a `.axaml.cs` file the class is `{Type}Log`, named for the type and never from the file name (`MainWindowLog`, not `MainWindowaxamlLog`).
+
+  Give the method a name that says what it logs and that no other log method in the namespace has. Two log classes in one namespace with same-named methods are an ambiguous call (CS0121) where one project sees the other's internals: rename one side's methods with a prefix naming its type.
+
+  A level chosen at run time is the method's `LogLevel level` parameter, ahead of the message's arguments.
+
+  A method with more than six message placeholders, or with a `LogLevel level` parameter, prints a null argument as an empty string, not `(null)`, and a collection as `[a, b]`, not `a, b`. Pre-format such an argument at the call, a null one to `"(null)"`.
 - **`IsEnabled` guards**: the generated method checks the level itself, so do not guard a call whose arguments are cheap (locals, fields, properties). Keep the guard when building an argument costs something (a method call, LINQ, string formatting).
-- **Where it is enforced**: CA1848 is `warning`, so an error under `TreatWarningsAsErrors`, in the folders with their own CA1848 section in `.editorconfig` (each converted folder gets its own section, so `.editorconfig` is the list). It is off under `tests/` and for `build/sherpa/EnsureSherpaNatives.cs`, and a `suggestion` elsewhere.
-- **Converting a folder**: `tools/Yaat.LoggerMessageCodemod`, a throwaway Roslyn tool outside `yaat.slnx`, rewrites the calls; run it from the repo root with `--dry-run` first. It may put a large file's log class in a sibling `<Stem>.Log.cs`. A `Log(LogLevel, …)` call with a level chosen at run time becomes a method taking `LogLevel level` first (one with a nullable or collection argument is skipped for hand conversion, since the generator prints null there as an empty string, not `(null)`), and a `Message =` line past 150 characters is split into `+`-joined literals. It has no `--exclude`: select a folder minus a subfolder with one `--include` per remaining item. A method whose body was only a dropped guard and a log call, and that holds a comment, is left as a block body, which IDE0022 refuses: rewrite it as an expression body by hand. Add the folder's `.editorconfig` section with the conversion.
-
-```bash
-dotnet run --project tools/Yaat.LoggerMessageCodemod -c Release -- --project <csproj> --include <repo-relative glob> [--include <glob>...] [--dry-run]
-```
-
-It prints a `CONVERT` or `SKIP` line per call and a `TOTAL`, and exits 3 when the restore fails or the project does not compile.
+- **Where it is enforced**: CA1848 is `warning` in `.editorconfig`'s `[*.cs]` section, so an error under `TreatWarningsAsErrors`, everywhere except `tests/` and `build/sherpa/EnsureSherpaNatives.cs`.
 
 ## SimLog's deferred-resolution model
 

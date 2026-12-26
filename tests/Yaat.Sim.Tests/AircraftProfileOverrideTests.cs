@@ -12,6 +12,8 @@ namespace Yaat.Sim.Tests;
 /// </summary>
 public sealed class AircraftProfileOverrideTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     // Pin the singletons (NavigationDatabase, AircraftProfileDatabase, FAA ACD, etc.) before any
     // test body reads them — see CLAUDE.md "Static singleton races".
     public AircraftProfileOverrideTests() => TestVnasData.EnsureInitialized();
@@ -199,10 +201,8 @@ public sealed class AircraftProfileOverrideTests
     {
         string path = Path.Combine(AppContext.BaseDirectory, "TestData", "FaaAcd.json");
         string json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<Dictionary<string, FaaAircraftRecord>>(
-                json,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-            ) ?? throw new InvalidOperationException($"Failed to deserialize {path}");
+        return JsonSerializer.Deserialize<Dictionary<string, FaaAircraftRecord>>(json, CaseInsensitiveJson)
+            ?? throw new InvalidOperationException($"Failed to deserialize {path}");
     }
 
     // --- ApplyTo partial merge (pure unit) ---

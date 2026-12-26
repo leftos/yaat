@@ -251,7 +251,7 @@ public sealed partial class UserPreferences
         {
             if (data.Layouts.Any(l => string.Equals(l.Name, profile.Name, StringComparison.OrdinalIgnoreCase)))
             {
-                Log.LogWarning("Dropped saved window profile '{Name}': a layout with that name already exists", profile.Name);
+                Log.DroppedSavedWindowProfileALayout(profile.Name);
                 continue;
             }
 
@@ -261,10 +261,7 @@ public sealed partial class UserPreferences
 
         data.Layouts.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         data.LegacyWindowProfiles = null;
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Renamed {Count} saved window profile(s) to layouts", moved);
-        }
+        Log.RenamedSavedWindowProfileSTo(moved);
     }
 
     /// <summary>
@@ -325,7 +322,7 @@ public sealed partial class UserPreferences
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Could not save migrated preferences to {Path}; the migration is retried on the next launch", _filePath);
+            Log.CouldNotSaveMigratedPreferencesTo(ex, _filePath);
         }
     }
 
@@ -361,67 +358,23 @@ public sealed partial class UserPreferences
     }
 
     /// <summary>Logs at Information the v1 migration: auto arrival spacing on an occupied runway (TWR) reset to off.</summary>
-    private static void LogMigratedToV1(int fromVersion)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Preferences v{From} → v1: auto arrival spacing on occupied runway (TWR) reset to off", fromVersion);
-        }
-    }
+    private static void LogMigratedToV1(int fromVersion) => Log.PreferencesVV1AutoArrivalSpacing(fromVersion);
 
     /// <summary>Logs at Information the v2 migration and how many stored lists gained the Track and coordination rows.</summary>
-    private static void LogMigratedToV2(int fromVersion, int changed)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Preferences v{From} → v2: Track and coordination quick commands added to {Count} stored list(s)",
-                fromVersion,
-                changed
-            );
-        }
-    }
+    private static void LogMigratedToV2(int fromVersion, int changed) => Log.PreferencesVV2TrackAndCoordination(fromVersion, changed);
 
     /// <summary>Logs at Information the v3 migration and how many stored lists gained the Altitude… row.</summary>
-    private static void LogMigratedToV3(int fromVersion, int changed)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Preferences v{From} → v3: Altitude… quick command added to {Count} stored list(s)", fromVersion, changed);
-        }
-    }
+    private static void LogMigratedToV3(int fromVersion, int changed) => Log.PreferencesVV3AltitudeQuickCommand(fromVersion, changed);
 
     /// <summary>Logs at Information the v4 migration: how many layouts' Radar windows became Scope windows, and whether the store changed.</summary>
-    private static void LogMigratedToV4(int fromVersion, int changed, bool storeChanged)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Preferences v{From} → v4: Radar windows made Scope windows in {Count} layout(s); geometry store changed: {StoreChanged}",
-                fromVersion,
-                changed,
-                storeChanged
-            );
-        }
-    }
+    private static void LogMigratedToV4(int fromVersion, int changed, bool storeChanged) =>
+        Log.PreferencesVV4RadarWindowsMade(fromVersion, changed, storeChanged);
 
     /// <summary>Logs at Information the v5 migration and how many stored lists gained the Ident row.</summary>
-    private static void LogMigratedToV5(int fromVersion, int changed)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Preferences v{From} → v5: Ident quick command added to {Count} stored list(s)", fromVersion, changed);
-        }
-    }
+    private static void LogMigratedToV5(int fromVersion, int changed) => Log.PreferencesVV5IdentQuickCommand(fromVersion, changed);
 
     /// <summary>Logs at Information the v6 migration and how many position types it gave the EuroScope profile.</summary>
-    private static void LogMigratedToV6(int fromVersion, int set)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Preferences v{From} → v6: EuroScope mode made the EuroScope profile for {Count} position type(s)", fromVersion, set);
-        }
-    }
+    private static void LogMigratedToV6(int fromVersion, int set) => Log.PreferencesVV6EuroScopeModeMade(fromVersion, set);
 
     /// <summary>
     /// The v6 step: when the retired EuroScope-mode preference was on, each of <see cref="EuroScopeModePositionTypes"/> (every
@@ -447,26 +400,10 @@ public sealed partial class UserPreferences
     }
 
     /// <summary>Logs at Information the v7 migration and how many EuroScope profile picks it made STARS with the EuroScope datablock.</summary>
-    private static void LogMigratedToV7(int fromVersion, int moved)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Preferences v{From} → v7: EuroScope profile made the STARS profile with the EuroScope datablock for {Count} position type(s)",
-                fromVersion,
-                moved
-            );
-        }
-    }
+    private static void LogMigratedToV7(int fromVersion, int moved) => Log.PreferencesVV7EuroScopeProfileMade(fromVersion, moved);
 
     /// <summary>Logs at Information the v8 migration and how many stored lists gained the Draw heading or Draw route row.</summary>
-    private static void LogMigratedToV8(int fromVersion, int changed)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Preferences v{From} → v8: Draw route quick command added to {Count} stored list(s)", fromVersion, changed);
-        }
-    }
+    private static void LogMigratedToV8(int fromVersion, int changed) => Log.PreferencesVV8DrawRouteQuick(fromVersion, changed);
 
     /// <summary>
     /// The v7 step: each position type (and the no-type key) whose profile pick is the retired EuroScope profile (any case)
@@ -3314,7 +3251,7 @@ public sealed partial class UserPreferences
             }
             catch (IOException ex)
             {
-                Log.LogWarning(ex, "Could not read preferences from {Path}", path);
+                Log.CouldNotReadPreferencesFrom(ex, path);
                 return ApplyDefaultServers(new SavedPrefs());
             }
         }
@@ -3345,7 +3282,7 @@ public sealed partial class UserPreferences
         }
 
         // Slow path: recover individual fields so one bad field doesn't wipe everything
-        Log.LogWarning("Full preferences deserialization failed — recovering individual fields from {Path}", path);
+        Log.FullPreferencesDeserializationFailedRecoveringIndividual(path);
         BackupFile(path);
         return RecoverFields(json);
     }
@@ -3359,7 +3296,7 @@ public sealed partial class UserPreferences
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Preferences JSON is completely unparseable");
+            Log.PreferencesJSONIsCompletelyUnparseable(ex);
             return new SavedPrefs();
         }
 
@@ -3627,16 +3564,11 @@ public sealed partial class UserPreferences
         {
             if (drop.Entry is null)
             {
-                Log.LogWarning("Dropped the stored quick-command list for situation '{Situation}': {Reason}", drop.Situation, drop.Reason);
+                Log.DroppedTheStoredQuickCommandList(drop.Situation, drop.Reason);
             }
             else
             {
-                Log.LogWarning(
-                    "Dropped stored quick command '{Entry}' from situation '{Situation}': {Reason}",
-                    drop.Entry,
-                    drop.Situation,
-                    drop.Reason
-                );
+                Log.DroppedStoredQuickCommandFromSituation(drop.Entry, drop.Situation, drop.Reason);
             }
         }
 
@@ -3720,7 +3652,7 @@ public sealed partial class UserPreferences
         }
         catch (JsonException)
         {
-            Log.LogWarning("Skipped unreadable preference field '{Field}'", name);
+            Log.SkippedUnreadablePreferenceField(name);
             return fallback;
         }
     }
@@ -3735,7 +3667,7 @@ public sealed partial class UserPreferences
             }
             catch (IOException ex)
             {
-                Log.LogWarning(ex, "Could not back up preferences file");
+                Log.CouldNotBackUpPreferencesFile(ex);
             }
         }
     }
@@ -3810,12 +3742,12 @@ public sealed partial class UserPreferences
 
     private static CommandScheme? FromSaved(SavedCommandScheme s)
     {
-        var patterns = new Dictionary<CanonicalCommandType, CommandPattern>();
+        var lists = new Dictionary<CanonicalCommandType, List<string>>();
 
         var defaults = CommandScheme.Default();
         foreach ((CanonicalCommandType type, CommandPattern? pattern) in defaults.Patterns)
         {
-            patterns[type] = new CommandPattern { Aliases = [.. pattern.Aliases] };
+            lists[type] = [.. pattern.Aliases];
         }
 
         foreach ((string? key, SavedPattern? sp) in s.Patterns)
@@ -3832,13 +3764,14 @@ public sealed partial class UserPreferences
                 continue;
             }
 
-            if (patterns.TryGetValue(type, out CommandPattern? existing))
+            if (lists.ContainsKey(type))
             {
-                existing.Aliases = aliases;
+                lists[type] = aliases;
             }
         }
 
-        return new CommandScheme { Patterns = patterns };
+        CommandSchemeFile.MigrateRetiredAliases(lists);
+        return new CommandScheme { Patterns = lists.ToDictionary(kvp => kvp.Key, kvp => new CommandPattern { Aliases = kvp.Value }) };
     }
 
     private static SavedCommandScheme ToSaved(CommandScheme scheme)
@@ -4567,4 +4500,73 @@ public sealed class SavedGroundSettings
             ShowSpot = ShowSpot,
             ShowAdwMarkings = ShowAdwMarkings,
         };
+}
+
+internal static partial class UserPreferencesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dropped saved window profile '{Name}': a layout with that name already exists")]
+    internal static partial void DroppedSavedWindowProfileALayout(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Renamed {Count} saved window profile(s) to layouts")]
+    internal static partial void RenamedSavedWindowProfileSTo(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save migrated preferences to {Path}; the migration is retried on the next launch")]
+    internal static partial void CouldNotSaveMigratedPreferencesTo(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v1: auto arrival spacing on occupied runway (TWR) reset to off")]
+    internal static partial void PreferencesVV1AutoArrivalSpacing(this ILogger logger, int from);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Preferences v{From} → v2: Track and coordination quick commands added to {Count} stored list(s)"
+    )]
+    internal static partial void PreferencesVV2TrackAndCoordination(this ILogger logger, int from, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v3: Altitude… quick command added to {Count} stored list(s)")]
+    internal static partial void PreferencesVV3AltitudeQuickCommand(this ILogger logger, int from, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Preferences v{From} → v4: Radar windows made Scope windows in {Count} layout(s); geometry store changed: {StoreChanged}"
+    )]
+    internal static partial void PreferencesVV4RadarWindowsMade(this ILogger logger, int from, int count, bool storeChanged);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v5: Ident quick command added to {Count} stored list(s)")]
+    internal static partial void PreferencesVV5IdentQuickCommand(this ILogger logger, int from, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Preferences v{From} → v6: EuroScope mode made the EuroScope profile for {Count} position type(s)"
+    )]
+    internal static partial void PreferencesVV6EuroScopeModeMade(this ILogger logger, int from, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Preferences v{From} → v7: EuroScope profile made the STARS profile with the EuroScope datablock for {Count} position type(s)"
+    )]
+    internal static partial void PreferencesVV7EuroScopeProfileMade(this ILogger logger, int from, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Preferences v{From} → v8: Draw route quick command added to {Count} stored list(s)")]
+    internal static partial void PreferencesVV8DrawRouteQuick(this ILogger logger, int from, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read preferences from {Path}")]
+    internal static partial void CouldNotReadPreferencesFrom(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Full preferences deserialization failed — recovering individual fields from {Path}")]
+    internal static partial void FullPreferencesDeserializationFailedRecoveringIndividual(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Preferences JSON is completely unparseable")]
+    internal static partial void PreferencesJSONIsCompletelyUnparseable(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dropped the stored quick-command list for situation '{Situation}': {Reason}")]
+    internal static partial void DroppedTheStoredQuickCommandList(this ILogger logger, string situation, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dropped stored quick command '{Entry}' from situation '{Situation}': {Reason}")]
+    internal static partial void DroppedStoredQuickCommandFromSituation(this ILogger logger, string entry, string situation, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped unreadable preference field '{Field}'")]
+    internal static partial void SkippedUnreadablePreferenceField(this ILogger logger, string field);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not back up preferences file")]
+    internal static partial void CouldNotBackUpPreferencesFile(this ILogger logger, Exception ex);
 }

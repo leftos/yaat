@@ -26,10 +26,7 @@ public static class StripSpawnPlacement
         string? refusal = Refusal(scenario, aircraftId, facilityId, bayId, rack0);
         if (refusal is not null)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Spawn placement for {AircraftId} refused: {Reason}", aircraftId, refusal);
-            }
+            Log.SpawnPlacementForRefused(aircraftId, refusal);
             return refusal;
         }
 
@@ -130,4 +127,10 @@ public static class StripSpawnPlacement
 
         return removed;
     }
+}
+
+internal static partial class StripSpawnPlacementLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Spawn placement for {AircraftId} refused: {Reason}")]
+    internal static partial void SpawnPlacementForRefused(this ILogger logger, string aircraftId, string reason);
 }

@@ -22,7 +22,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// band and every profile until AUTO clears it, AUTO lights while any pin is set, and pref sets and the saved state keep
 /// the pinned values only. The canvas draws others' tracks at the band's level, or the pin's over it.
 /// </summary>
-public class ScopeBandPinTests : IDisposable
+public sealed class ScopeBandPinTests : IDisposable
 {
     private static readonly ActivePositionDto Sector44 = new(
         Callsign: "OAK_44_CTR",

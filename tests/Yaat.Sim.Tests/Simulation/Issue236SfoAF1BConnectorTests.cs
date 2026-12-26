@@ -151,7 +151,7 @@ public class Issue236SfoAF1BConnectorTests(ITestOutputHelper output)
 
             bool onBravo =
                 twy is not null
-                && (twy.Equals("B", StringComparison.OrdinalIgnoreCase) || twy.Contains("B", StringComparison.OrdinalIgnoreCase))
+                && (twy.Equals("B", StringComparison.OrdinalIgnoreCase) || twy.Contains('B', StringComparison.OrdinalIgnoreCase))
                 && !onF1;
             if (onBravo && wasOnF1)
             {

@@ -94,7 +94,7 @@ public static class CrcConfigService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to read CRC DevEnvironments.json at {Path}", jsonPath);
+            Log.FailedToReadCRCDevEnvironmentsJson(ex, jsonPath);
             return false;
         }
     }
@@ -104,7 +104,7 @@ public static class CrcConfigService
         string? configDir = GetCrcConfigDir();
         if (configDir is null)
         {
-            Log.LogWarning("CRC config directory not found — cannot configure environments");
+            Log.CRCConfigDirectoryNotFoundCannot();
             return;
         }
 
@@ -156,36 +156,18 @@ public static class CrcConfigService
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to configure CRC DevEnvironments.json at {Path}", jsonPath);
+            Log.FailedToConfigureCRCDevEnvironmentsJson(ex, jsonPath);
         }
     }
 
     /// <summary>Logs at Information that an existing CRC environment of the entry's name is being updated.</summary>
-    private static void LogUpdatingEnvironment(CrcEnvironmentEntry entry)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Updating existing CRC environment '{Name}'", entry.Name);
-        }
-    }
+    private static void LogUpdatingEnvironment(CrcEnvironmentEntry entry) => Log.UpdatingExistingCRCEnvironment(entry.Name);
 
     /// <summary>Logs at Information that the entry is being added as a new CRC environment.</summary>
-    private static void LogAddingEnvironment(CrcEnvironmentEntry entry)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Adding CRC environment '{Name}'", entry.Name);
-        }
-    }
+    private static void LogAddingEnvironment(CrcEnvironmentEntry entry) => Log.AddingCRCEnvironment(entry.Name);
 
     /// <summary>Logs at Information that DevEnvironments.json was written at the path.</summary>
-    private static void LogEnvironmentsUpdated(string jsonPath)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("CRC DevEnvironments.json updated at {Path}", jsonPath);
-        }
-    }
+    private static void LogEnvironmentsUpdated(string jsonPath) => Log.CRCDevEnvironmentsJsonUpdatedAt(jsonPath);
 
     internal static string? GetCrcConfigDir() => FindFirstConfigDir(EnumerateCandidates());
 
@@ -202,10 +184,7 @@ public static class CrcConfigService
             }
             catch (Exception ex)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(ex, "Error probing CRC candidate path {Path}", candidate);
-                }
+                Log.ErrorProbingCRCCandidatePath(ex, candidate);
             }
         }
 
@@ -265,7 +244,7 @@ public static class CrcConfigService
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "Failed to read CRC registry key");
+            Log.FailedToReadCRCRegistryKey(ex);
             return null;
         }
     }
@@ -287,4 +266,31 @@ public static class CrcConfigService
         [JsonPropertyName("isSweatbox")]
         public bool IsSweatbox { get; set; }
     }
+}
+
+internal static partial class CrcConfigServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to read CRC DevEnvironments.json at {Path}")]
+    internal static partial void FailedToReadCRCDevEnvironmentsJson(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CRC config directory not found — cannot configure environments")]
+    internal static partial void CRCConfigDirectoryNotFoundCannot(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to configure CRC DevEnvironments.json at {Path}")]
+    internal static partial void FailedToConfigureCRCDevEnvironmentsJson(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Updating existing CRC environment '{Name}'")]
+    internal static partial void UpdatingExistingCRCEnvironment(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Adding CRC environment '{Name}'")]
+    internal static partial void AddingCRCEnvironment(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CRC DevEnvironments.json updated at {Path}")]
+    internal static partial void CRCDevEnvironmentsJsonUpdatedAt(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Error probing CRC candidate path {Path}")]
+    internal static partial void ErrorProbingCRCCandidatePath(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Failed to read CRC registry key")]
+    internal static partial void FailedToReadCRCRegistryKey(this ILogger logger, Exception ex);
 }

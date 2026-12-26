@@ -187,7 +187,7 @@ public partial class ScopeView
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Copy FRD failed");
+            Log.CopyFRDFailed(ex);
         }
     }
 
@@ -215,4 +215,10 @@ public partial class ScopeView
         item.Click += (_, _) => action();
         return item;
     }
+}
+
+internal static partial class ScopeViewPointMenuLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Copy FRD failed")]
+    internal static partial void CopyFRDFailed(this ILogger logger, Exception ex);
 }

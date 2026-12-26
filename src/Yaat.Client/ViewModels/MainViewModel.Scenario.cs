@@ -127,7 +127,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Export room as scenario failed");
+            _log.ExportRoomAsScenarioFailed(ex);
             AddWarningEntry($"Export failed: {ex.Message}");
             return [];
         }
@@ -158,7 +158,7 @@ public partial class MainViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _log.LogError(ex, "Writing exported scenario to {Path} failed", path);
+            _log.WritingExportedScenarioToFailed(ex, path);
             AddWarningEntry($"Export failed: could not write {path}: {ex.Message}");
             return [];
         }
@@ -199,7 +199,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Auto-load scenario error");
+            _log.AutoLoadScenarioError(ex);
             LoadOverlay.ApplyRefusal();
             ReportScenarioActionFailure("Load", ex.Message);
         }
@@ -218,10 +218,7 @@ public partial class MainViewModel
         }
 
         string hardest = difficulties[^1];
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Auto-selecting difficulty: {Level}", hardest);
-        }
+        _log.AutoSelectingDifficulty(hardest);
 
         return FilterAndResolve(json, hardest);
     }
@@ -344,14 +341,14 @@ public partial class MainViewModel
                 _pendingApiScenarioId = null;
                 if (_log.IsEnabled(LogLevel.Information))
                 {
-                    _log.LogInformation("Loading scenario from API: {Name}", ScenarioFilePath);
+                    _log.LoadingScenarioFromAPI(ScenarioFilePath);
                 }
             }
             else
             {
                 if (_log.IsEnabled(LogLevel.Information))
                 {
-                    _log.LogInformation("Loading scenario from {Path}", ScenarioFilePath);
+                    _log.LoadingScenarioFrom(ScenarioFilePath);
                 }
 
                 json = await File.ReadAllTextAsync(ScenarioFilePath);
@@ -384,7 +381,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Scenario load error");
+            _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
             ReportScenarioActionFailure("Load", ex.Message);
         }
@@ -522,7 +519,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Scenario load error");
+            _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
             ReportScenarioActionFailure("Load", ex.Message);
         }
@@ -559,10 +556,7 @@ public partial class MainViewModel
 
             if (result.AccessDeniedReason is { } reason)
             {
-                if (_log.IsEnabled(LogLevel.Information))
-                {
-                    _log.LogInformation("Scenario load denied: {Reason}", reason);
-                }
+                _log.ScenarioLoadDenied(reason);
 
                 StatusText = reason;
                 AddSystemEntry($"Access denied: {reason}");
@@ -571,7 +565,7 @@ public partial class MainViewModel
 
             if (result.Json is null)
             {
-                _log.LogWarning("Scenario fetch by id returned no JSON");
+                _log.ScenarioFetchByIdReturnedNo();
                 StatusText = "Scenario load failed";
                 return;
             }
@@ -580,7 +574,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Load scenario by id error");
+            _log.LoadScenarioByIdError(ex);
             ReportScenarioActionFailure("Load", ex.Message);
         }
     }
@@ -669,7 +663,7 @@ public partial class MainViewModel
         }
 
         string? reason = result.Warnings.FirstOrDefault();
-        _log.LogWarning("Scenario load failed: {Reason}", reason ?? "(no reason given)");
+        _log.ScenarioLoadFailed(reason ?? "(no reason given)");
         if (reason is null)
         {
             StatusText = "Scenario load failed";
@@ -689,10 +683,7 @@ public partial class MainViewModel
         string scenarioName = result.Name;
         if (_skipRecentScenario)
         {
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug("Test in Room load of '{Name}': not added to Recent Scenarios", scenarioName);
-            }
+            _log.TestInRoomLoadOfNot(scenarioName);
         }
         else if (apiId is not null)
         {
@@ -703,18 +694,14 @@ public partial class MainViewModel
             _preferences.AddRecentScenario(ScenarioFilePath, scenarioName);
         }
 
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation(
-                "Scenario loaded: '{Name}' ({Id}), {Count} aircraft, {Delayed} delayed, {All} total, {Warnings} warnings",
-                result.Name,
-                result.ScenarioId,
-                result.AircraftCount,
-                result.DelayedCount,
-                result.AllAircraft.Count,
-                result.Warnings.Count
-            );
-        }
+        _log.ScenarioLoadedAircraftDelayedTotalWarnings(
+            result.Name,
+            result.ScenarioId,
+            result.AircraftCount,
+            result.DelayedCount,
+            result.AllAircraft.Count,
+            result.Warnings.Count
+        );
     }
 
     /// <summary>
@@ -799,7 +786,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "UnloadScenario failed");
+            _log.UnloadScenarioFailed(ex);
             ReportScenarioActionFailure("Unload", ex.Message);
         }
     }
@@ -860,7 +847,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "RestartScenario failed");
+            _log.RestartScenarioFailed(ex);
             ReportScenarioActionFailure("Restart", ex.Message);
         }
     }
@@ -891,7 +878,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "ConfirmUnloadScenario failed");
+            _log.ConfirmUnloadScenarioFailed(ex);
             ReportScenarioActionFailure("Unload", ex.Message);
         }
     }
@@ -951,10 +938,7 @@ public partial class MainViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Scenario loaded by another client: '{Name}' ({Id})", dto.ScenarioName, dto.ScenarioId);
-            }
+            _log.ScenarioLoadedByAnotherClient(dto.ScenarioName, dto.ScenarioId);
 
             RelabelRoomTitle(dto.ArtccId);
             ResetPilotVoiceWarningSession();
@@ -1197,7 +1181,7 @@ public partial class MainViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            _log.LogInformation("Scenario unloaded by another client");
+            _log.ScenarioUnloadedByAnotherClient();
             ClearScenarioState();
             RelabelRoomTitle(dto.ArtccId);
             StatusText = "Scenario unloaded";
@@ -1400,4 +1384,72 @@ public sealed record ScenarioSetupPlan(
             Math.Clamp(goAroundProbabilityPercent, 0, 100)
         );
     }
+}
+
+internal static partial class MainViewModelScenarioLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Export room as scenario failed")]
+    internal static partial void ExportRoomAsScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Writing exported scenario to {Path} failed")]
+    internal static partial void WritingExportedScenarioToFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Auto-load scenario error")]
+    internal static partial void AutoLoadScenarioError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-selecting difficulty: {Level}")]
+    internal static partial void AutoSelectingDifficulty(this ILogger logger, string level);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading scenario from API: {Name}")]
+    internal static partial void LoadingScenarioFromAPI(this ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loading scenario from {Path}")]
+    internal static partial void LoadingScenarioFrom(this ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scenario load error")]
+    internal static partial void ScenarioLoadError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario load denied: {Reason}")]
+    internal static partial void ScenarioLoadDenied(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario fetch by id returned no JSON")]
+    internal static partial void ScenarioFetchByIdReturnedNo(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Load scenario by id error")]
+    internal static partial void LoadScenarioByIdError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario load failed: {Reason}")]
+    internal static partial void ScenarioLoadFailed(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Test in Room load of '{Name}': not added to Recent Scenarios")]
+    internal static partial void TestInRoomLoadOfNot(this ILogger logger, string name);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Scenario loaded: '{Name}' ({Id}), {Count} aircraft, {Delayed} delayed, {All} total, {Warnings} warnings"
+    )]
+    internal static partial void ScenarioLoadedAircraftDelayedTotalWarnings(
+        this ILogger logger,
+        string name,
+        string id,
+        int count,
+        int delayed,
+        int all,
+        int warnings
+    );
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "UnloadScenario failed")]
+    internal static partial void UnloadScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "RestartScenario failed")]
+    internal static partial void RestartScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "ConfirmUnloadScenario failed")]
+    internal static partial void ConfirmUnloadScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario loaded by another client: '{Name}' ({Id})")]
+    internal static partial void ScenarioLoadedByAnotherClient(this ILogger logger, string name, string id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario unloaded by another client")]
+    internal static partial void ScenarioUnloadedByAnotherClient(this ILogger logger);
 }

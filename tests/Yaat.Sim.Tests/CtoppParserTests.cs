@@ -4,7 +4,7 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Sim.Tests;
 
-public class CtoppParserTests : IDisposable
+public sealed class CtoppParserTests : IDisposable
 {
     private IDisposable _scope;
 

@@ -941,10 +941,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Couldn't read {Path} to count its comment lines before the export", path);
-            }
+            Log.CouldnTReadToCountIts(ex, path);
 
             return MapOverwriteChoice.Overwrite;
         }
@@ -960,10 +957,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Exporting the airport map to {Path} failed", path);
-            }
+            Log.ExportingTheAirportMapToFailed(ex, path);
 
             StatusText = $"Couldn't export to {path}: {ex.Message}";
             return false;
@@ -1260,20 +1254,14 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Publishing {Airport}'s editor validation failed", target.LayoutId);
-            }
+            Log.PublishingSEditorValidationFailed(ex, target.LayoutId);
         }
     }
 
     // Live validation runs after every edit: a failure over user-edited input is reported as an issue, never thrown.
     private static AirportEditorValidationOutcome FailedOutcome(AirportEditorValidationTarget target, Exception ex)
     {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Validating {Airport} for the editor failed", target.LayoutId);
-        }
+        Log.ValidatingForTheEditorFailed(ex, target.LayoutId);
 
         return new AirportEditorValidationOutcome(FailedValidation(ex), null);
     }
@@ -1420,10 +1408,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Failed to load the tower-cab image for {AirportId} ({ArtccId})", airportId, artccId);
-            }
+            Log.FailedToLoadTheTowerCab(ex, airportId, artccId);
         }
         finally
         {
@@ -1717,3 +1702,21 @@ internal sealed record AirportEditorState(
     IReadOnlyDictionary<string, MovementAreaMark> Marks,
     IReadOnlyDictionary<string, string> Notes
 );
+
+internal static partial class AirportEditorViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read {Path} to count its comment lines before the export")]
+    internal static partial void CouldnTReadToCountIts(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Exporting the airport map to {Path} failed")]
+    internal static partial void ExportingTheAirportMapToFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Publishing {Airport}'s editor validation failed")]
+    internal static partial void PublishingSEditorValidationFailed(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Validating {Airport} for the editor failed")]
+    internal static partial void ValidatingForTheEditorFailed(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load the tower-cab image for {AirportId} ({ArtccId})")]
+    internal static partial void FailedToLoadTheTowerCab(this ILogger logger, Exception ex, string airportId, string artccId);
+}

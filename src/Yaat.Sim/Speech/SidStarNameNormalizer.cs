@@ -65,11 +65,7 @@ public static class SidStarNameNormalizer
             {
                 if (Log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(
-                        "[Speech] SidStarCollapse: \"{Spoken}\" → \"{Canonical}\"",
-                        string.Join(' ', tokens.GetRange(i, consumed)),
-                        canonical
-                    );
+                    Log.SpeechSidStarCollapse(string.Join(' ', tokens.GetRange(i, consumed)), canonical);
                 }
                 output.Add(canonical);
                 i += consumed;
@@ -214,4 +210,10 @@ public static class SidStarNameNormalizer
         }
         return true;
     }
+}
+
+internal static partial class SidStarNameNormalizerLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Speech] SidStarCollapse: \"{Spoken}\" → \"{Canonical}\"")]
+    internal static partial void SpeechSidStarCollapse(this ILogger logger, string spoken, string canonical);
 }

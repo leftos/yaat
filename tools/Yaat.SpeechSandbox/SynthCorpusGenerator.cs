@@ -45,6 +45,8 @@ internal sealed record SynthCorpusResult(IReadOnlyList<WrittenCase> Written, IRe
 /// </summary>
 internal static class SynthCorpusGenerator
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private const int LeadingSilenceMs = 400;
     private const int TrailingSilenceMs = 400;
 
@@ -210,11 +212,7 @@ internal static class SynthCorpusGenerator
             ["voice"] = $"piper speaker {rendered.Speaker} speed {rendered.Speed.ToString("F1", CultureInfo.InvariantCulture)}",
             ["cacheKey"] = cacheKey,
         };
-        await File.WriteAllTextAsync(
-                Path.Combine(caseDir, "expected.json"),
-                JsonSerializer.Serialize(expected, new JsonSerializerOptions { WriteIndented = true })
-            )
-            .ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(caseDir, "expected.json"), JsonSerializer.Serialize(expected, IndentedJson)).ConfigureAwait(false);
         return new WrittenCase(caseDir, rendered.Template.Key, cacheHit);
     }
 }

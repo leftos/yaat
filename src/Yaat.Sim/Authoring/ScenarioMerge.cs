@@ -137,7 +137,7 @@ public static class ScenarioMerge
         var plan = new ScenarioMergePlan(new MergeTree(baseRoot, MergeTree.ParseRoot(mineJson), MergeTree.ParseRoot(theirsJson)));
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Merge planned: {Rows} rows, {Clashes} clashes, two-way {TwoWay}", plan.Rows.Count, plan.ClashCount, plan.IsTwoWay);
+            Log.MergePlannedRowsClashesTwoWay(plan.Rows.Count, plan.ClashCount, plan.IsTwoWay);
         }
 
         return plan;
@@ -338,7 +338,7 @@ internal sealed class MergeTree
         {
             if (((mine.Count > 0) || (theirs.Count > 0)) && Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("List at {Path} matched by position: not every item carries a distinct id", slots.Place.Path);
+                Log.ListAtMatchedByPositionNot(slots.Place.Path);
             }
 
             return Enumerable
@@ -579,4 +579,13 @@ internal sealed class MergeTree
             _ => JsonSlot.Of(choice.Value?.DeepClone()),
         };
     }
+}
+
+internal static partial class ScenarioMergeLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Merge planned: {Rows} rows, {Clashes} clashes, two-way {TwoWay}")]
+    internal static partial void MergePlannedRowsClashesTwoWay(this ILogger logger, int rows, int clashes, bool twoWay);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "List at {Path} matched by position: not every item carries a distinct id")]
+    internal static partial void ListAtMatchedByPositionNot(this ILogger logger, string path);
 }

@@ -89,10 +89,7 @@ public static class CoordinationListProjection
     {
         if (findAircraft(callsign) is not { } aircraft)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Coordination item for {Callsign}: the engine holds no such aircraft, so type, beacon and category are empty", callsign);
-            }
+            Log.CoordinationItemForTheEngineHolds(callsign);
 
             return ("", "", "");
         }
@@ -111,4 +108,13 @@ public static class CoordinationListProjection
 
         return WakeTurbulenceData.GetCwt(type) ?? FaaAircraftDatabase.Get(type)?.Cwt ?? "";
     }
+}
+
+internal static partial class CoordinationListProjectionLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Coordination item for {Callsign}: the engine holds no such aircraft, so type, beacon and category are empty"
+    )]
+    internal static partial void CoordinationItemForTheEngineHolds(this ILogger logger, string callsign);
 }

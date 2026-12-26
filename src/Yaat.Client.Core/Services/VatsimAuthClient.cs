@@ -129,7 +129,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Token refresh failed unexpectedly for {Server}", key);
+            _log.TokenRefreshFailedUnexpectedlyFor(ex, key);
             completion.SetResult(null);
         }
         finally
@@ -203,7 +203,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _log.LogWarning(ex, "Server-side logout failed for {Server}", serverUrl);
+            _log.ServerSideLogoutFailedFor(ex, serverUrl);
         }
     }
 
@@ -217,7 +217,7 @@ public sealed class VatsimAuthClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             // Default to requiring auth — fail secure if the probe fails.
-            _log.LogWarning(ex, "auth/required probe failed for {Server}; assuming auth is required", serverUrl);
+            _log.AuthRequiredProbeFailedForAssuming(ex, serverUrl);
             return true;
         }
     }
@@ -232,10 +232,7 @@ public sealed class VatsimAuthClient
         listener.Start();
 
         string startUrl = $"{serverUrl}/auth/vatsim/start?return={Uri.EscapeDataString(returnUrl)}";
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Opening VATSIM login for {Server}", serverUrl);
-        }
+        _log.OpeningVATSIMLoginFor(serverUrl);
 
         Process.Start(new ProcessStartInfo { FileName = startUrl, UseShellExecute = true });
 
@@ -248,7 +245,7 @@ public sealed class VatsimAuthClient
             Task completed = await Task.WhenAny(contextTask, Task.Delay(Timeout.Infinite, timeoutCts.Token));
             if (completed != contextTask)
             {
-                _log.LogWarning("VATSIM login timed out or was cancelled for {Server}", serverUrl);
+                _log.VATSIMLoginTimedOutOrWas(serverUrl);
                 return null;
             }
 
@@ -259,13 +256,13 @@ public sealed class VatsimAuthClient
 
             if (query["error"] is { } error)
             {
-                _log.LogWarning("VATSIM login returned error '{Error}' for {Server}", error, serverUrl);
+                _log.VATSIMLoginReturnedErrorFor(error, serverUrl);
                 return null;
             }
 
             if (string.IsNullOrEmpty(code))
             {
-                _log.LogWarning("VATSIM login returned no exchange code for {Server}", serverUrl);
+                _log.VATSIMLoginReturnedNoExchangeCode(serverUrl);
                 return null;
             }
 
@@ -287,7 +284,7 @@ public sealed class VatsimAuthClient
             using HttpResponseMessage response = await _http.PostAsync($"{serverUrl}/auth/exchange", content, ct);
             if (!response.IsSuccessStatusCode)
             {
-                _log.LogWarning("Token exchange failed with status {Status} for {Server}", (int)response.StatusCode, serverUrl);
+                _log.TokenExchangeFailedWithStatusFor((int)response.StatusCode, serverUrl);
                 return null;
             }
 
@@ -297,7 +294,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _log.LogWarning(ex, "Token exchange failed for {Server}", serverUrl);
+            _log.TokenExchangeFailedFor(ex, serverUrl);
             return null;
         }
     }
@@ -316,7 +313,7 @@ public sealed class VatsimAuthClient
             using HttpResponseMessage response = await _http.PostAsync(url, content, ct);
             if (!response.IsSuccessStatusCode)
             {
-                _log.LogWarning("Dev token request failed with status {Status} for {Server}", (int)response.StatusCode, serverUrl);
+                _log.DevTokenRequestFailedWithStatus((int)response.StatusCode, serverUrl);
                 return null;
             }
 
@@ -326,7 +323,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _log.LogWarning(ex, "Dev login failed for {Server}", serverUrl);
+            _log.DevLoginFailedFor(ex, serverUrl);
             return null;
         }
     }
@@ -385,7 +382,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _log.LogWarning(ex, "Token refresh failed for {Server}", serverUrl);
+            _log.TokenRefreshFailedFor(ex, serverUrl);
             return null;
         }
     }
@@ -472,7 +469,7 @@ public sealed class VatsimAuthClient
         catch (Exception ex) when (ex is FormatException or JsonException)
         {
             // Unparseable token — treat as already expired so the next call refreshes.
-            _log.LogWarning(ex, "Could not decode the access token's claims; treating it as expired and not training staff");
+            _log.CouldNotDecodeTheAccessToken(ex);
         }
 
         return (DateTime.UtcNow, false);
@@ -529,7 +526,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or CryptographicException)
         {
-            _log.LogWarning(ex, "Failed to load saved auth sessions; starting fresh");
+            _log.FailedToLoadSavedAuthSessions(ex);
         }
 
         return new Dictionary<string, StoredSession>(StringComparer.OrdinalIgnoreCase);
@@ -544,7 +541,7 @@ public sealed class VatsimAuthClient
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            _log.LogWarning(ex, "Failed to persist auth sessions");
+            _log.FailedToPersistAuthSessions(ex);
         }
     }
 
@@ -572,4 +569,52 @@ public sealed class VatsimAuthClient
         string? Artcc,
         IReadOnlyList<string>? EditableArtccs
     );
+}
+
+internal static partial class VatsimAuthClientLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Token refresh failed unexpectedly for {Server}")]
+    internal static partial void TokenRefreshFailedUnexpectedlyFor(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Server-side logout failed for {Server}")]
+    internal static partial void ServerSideLogoutFailedFor(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "auth/required probe failed for {Server}; assuming auth is required")]
+    internal static partial void AuthRequiredProbeFailedForAssuming(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Opening VATSIM login for {Server}")]
+    internal static partial void OpeningVATSIMLoginFor(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VATSIM login timed out or was cancelled for {Server}")]
+    internal static partial void VATSIMLoginTimedOutOrWas(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VATSIM login returned error '{Error}' for {Server}")]
+    internal static partial void VATSIMLoginReturnedErrorFor(this ILogger logger, string error, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "VATSIM login returned no exchange code for {Server}")]
+    internal static partial void VATSIMLoginReturnedNoExchangeCode(this ILogger logger, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Token exchange failed with status {Status} for {Server}")]
+    internal static partial void TokenExchangeFailedWithStatusFor(this ILogger logger, int status, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Token exchange failed for {Server}")]
+    internal static partial void TokenExchangeFailedFor(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dev token request failed with status {Status} for {Server}")]
+    internal static partial void DevTokenRequestFailedWithStatus(this ILogger logger, int status, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dev login failed for {Server}")]
+    internal static partial void DevLoginFailedFor(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Token refresh failed for {Server}")]
+    internal static partial void TokenRefreshFailedFor(this ILogger logger, Exception ex, string server);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not decode the access token's claims; treating it as expired and not training staff")]
+    internal static partial void CouldNotDecodeTheAccessToken(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load saved auth sessions; starting fresh")]
+    internal static partial void FailedToLoadSavedAuthSessions(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to persist auth sessions")]
+    internal static partial void FailedToPersistAuthSessions(this ILogger logger, Exception ex);
 }

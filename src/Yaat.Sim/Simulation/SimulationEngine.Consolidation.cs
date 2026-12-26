@@ -4,12 +4,12 @@ using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Simulation;
 
-// The manual-consolidation bodies (CON / CON+ / DECON) over ConsolidationState — one body for the live server, a replay
+// The manual-consolidation bodies (CONS / CONS+ / DECON) over ConsolidationState — one body for the live server, a replay
 // and a bare run. The live server wraps them with its terminal echoes and the StarsConsolidation rebroadcast.
 public sealed partial class SimulationEngine
 {
     /// <summary>
-    /// <c>CON</c> / <c>CON+</c>: records the manual override consolidating the sending TCP into the receiving one. A full
+    /// <c>CONS</c> / <c>CONS+</c>: records the manual override consolidating the sending TCP into the receiving one. A full
     /// consolidation also moves the sender's whole block — the sender plus every descendant that is neither attended
     /// (<see cref="Attendance"/>, engine state on every run kind) nor carrying its own override — onto the receiver:
     /// owned tracks transfer and in-progress handoffs redirect. Refused for an unknown position and for an edge that
@@ -54,7 +54,7 @@ public sealed partial class SimulationEngine
         return new CommandResult(true, message);
     }
 
-    /// <summary><c>DECON</c>: removes the manual override keyed by the TCP (the sender of an earlier <c>CON</c>).</summary>
+    /// <summary><c>DECON</c>: removes the manual override keyed by the TCP (the sender of an earlier <c>CONS</c>).</summary>
     public CommandResult Deconsolidate(DeconsolidateCommand decon)
     {
         if (Scenario is not { } scenario)

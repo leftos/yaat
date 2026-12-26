@@ -153,7 +153,7 @@ public class MeetPointsStepTests(ITestOutputHelper output)
         AircraftSnapshotDto dto = JsonSerializer.Deserialize<AircraftSnapshotDto>(json, RecordingJsonOptions.Default)!;
         var restored = AircraftState.FromSnapshot(dto, null);
 
-        Assert.Equal(rows, Assert.IsAssignableFrom<IReadOnlyList<GroundMeetPointDto>>(restored.Situation.MeetPoints));
+        Assert.Equal(rows, Assert.IsType<IReadOnlyList<GroundMeetPointDto>>(restored.Situation.MeetPoints, exactMatch: false));
     }
 
     [Fact]

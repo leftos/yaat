@@ -145,10 +145,7 @@ public static class StripChecks
         var replay = new Replay(aircraft, inputs, target, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
         AddStepFindings(replay, StripViewAtTime.Applied(owned, external), new Conditionals(owned, external), issues);
         AddUnreplayedFindings(aircraft, external, issues);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Strip checks of {Callsign}: {Count} findings over {Steps} steps", aircraft.AircraftId, issues.Count, stepCount);
-        }
+        Log.StripChecksOfFindingsOverSteps(aircraft.AircraftId, issues.Count, stepCount);
 
         return issues;
     }
@@ -501,4 +498,10 @@ public static class StripChecks
             return CommandParser.ParseCompound(text, null, ctx: FixResolutionContext.None).Value?.Blocks.FirstOrDefault()?.Commands.FirstOrDefault();
         }
     }
+}
+
+internal static partial class StripChecksLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip checks of {Callsign}: {Count} findings over {Steps} steps")]
+    internal static partial void StripChecksOfFindingsOverSteps(this ILogger logger, string callsign, int count, int steps);
 }

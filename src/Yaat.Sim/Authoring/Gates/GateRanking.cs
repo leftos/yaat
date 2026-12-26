@@ -94,14 +94,7 @@ public static class GateRanking
         ];
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "{Airport} {Callsign} ({Type}): {Count} stand(s) ranked, {Fitting} fitting",
-                layout.AirportId,
-                aircraft.AircraftId,
-                aircraft.AircraftType,
-                ranked.Count,
-                ranked.Count(c => c.IsFit)
-            );
+            Log.StandSRankedFitting(layout.AirportId, aircraft.AircraftId, aircraft.AircraftType, ranked.Count, ranked.Count(c => c.IsFit));
         }
 
         return ranked;
@@ -278,12 +271,7 @@ public static class GateRanking
             _occupants = occupants;
             if (_spanKnown && (_spanFt >= AirplaneDesignGroups.MaxWingspanFt(AirplaneDesignGroup.VI)))
             {
-                Log.LogWarning(
-                    "{Callsign} ({Type}): its {Span:F0} ft span is past ADG VI's ceiling; it fits only an area whose maxAdg is VI",
-                    aircraft.AircraftId,
-                    aircraft.AircraftType,
-                    _spanFt
-                );
+                Log.ItsFtSpanIsPastADG(aircraft.AircraftId, aircraft.AircraftType, _spanFt);
             }
         }
 
@@ -359,11 +347,23 @@ public static class GateRanking
         }
 
         double floorFt = AirplaneDesignGroups.MaxWingspanFt(group);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Type}: no FAA design group or span; wake floor ADG {Group} applies, {Span:F0} ft", aircraftType, group, floorFt);
-        }
+        Log.NoFAADesignGroupOrSpan(aircraftType, group, floorFt);
 
         return (floorFt, false);
     }
+}
+
+internal static partial class GateRankingLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Airport} {Callsign} ({Type}): {Count} stand(s) ranked, {Fitting} fitting")]
+    internal static partial void StandSRankedFitting(this ILogger logger, string airport, string callsign, string type, int count, int fitting);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Callsign} ({Type}): its {Span:F0} ft span is past ADG VI's ceiling; it fits only an area whose maxAdg is VI"
+    )]
+    internal static partial void ItsFtSpanIsPastADG(this ILogger logger, string callsign, string type, double span);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Type}: no FAA design group or span; wake floor ADG {Group} applies, {Span:F0} ft")]
+    internal static partial void NoFAADesignGroupOrSpan(this ILogger logger, string type, AirplaneDesignGroup group, double span);
 }

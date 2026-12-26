@@ -49,10 +49,7 @@ public static class ScenarioDiff
         ArgumentNullException.ThrowIfNull(rightJson);
         var tree = new MergeTree(null, MergeTree.ParseRoot(leftJson), MergeTree.ParseRoot(rightJson));
         List<ScenarioDiffEntry> entries = [.. tree.Rows.Select(Entry)];
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Scenario diff: {Entries} differences", entries.Count);
-        }
+        Log.ScenarioDiffDifferences(entries.Count);
 
         return entries;
     }
@@ -223,4 +220,10 @@ internal static class ScenarioFieldLabels
         ];
         return Map([.. shared, .. own]);
     }
+}
+
+internal static partial class ScenarioDiffLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario diff: {Entries} differences")]
+    internal static partial void ScenarioDiffDifferences(this ILogger logger, int entries);
 }

@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests;
 /// Builds phase lists and ticks through them to verify complete pattern circuits.
 /// </summary>
 [Collection("NavDbMutator")]
-public class PatternCircuitE2ETests : IDisposable
+public sealed class PatternCircuitE2ETests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 

@@ -39,10 +39,7 @@ public static class ScenarioIdGenerator
         random.NextBytes(bytes);
         EncodeRandom(bytes, id[TimeChars..]);
         string result = new(id);
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("Made scenario id {Id}", result);
-        }
+        Log.MadeScenarioId(result);
 
         return result;
     }
@@ -66,4 +63,10 @@ public static class ScenarioIdGenerator
             buffer &= (1 << bits) - 1;
         }
     }
+}
+
+internal static partial class ScenarioIdGeneratorLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Made scenario id {Id}")]
+    internal static partial void MadeScenarioId(this ILogger logger, string id);
 }

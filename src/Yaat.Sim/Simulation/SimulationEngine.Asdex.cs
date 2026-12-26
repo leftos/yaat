@@ -106,14 +106,7 @@ public sealed partial class SimulationEngine
     {
         if (Scenario is not { } scenario)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug(
-                    "ASDE-X safety-logic push for facility {FacilityId} at t={Seconds} dropped: no scenario is loaded",
-                    change.FacilityId,
-                    change.ElapsedSeconds
-                );
-            }
+            _logger.ASDEXSafetyLogicPushFor(change.FacilityId, change.ElapsedSeconds);
             return;
         }
 
@@ -558,15 +551,7 @@ public sealed partial class SimulationEngine
 
         AsdexHoldBarFacility built = BuildHoldBarFacility(runways, layout) with { ReportedActive = held?.ReportedActive ?? NoActiveHoldBars };
         _asdexHoldBars = _asdexHoldBars.SetItem(facilityId, built);
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug(
-                "ASDE-X hold bars for {FacilityId}: {Count} built from the {Airport} layout",
-                facilityId,
-                built.Bars.Count,
-                layout.AirportId
-            );
-        }
+        _logger.ASDEXHoldBarsForBuilt(facilityId, built.Bars.Count, layout.AirportId);
         return built;
     }
 
@@ -738,13 +723,7 @@ public sealed partial class SimulationEngine
         string[] callsigns = dto.PairKey[(dto.PairKey.LastIndexOf('|') + 1)..].Split(',');
         if (!oppDirKind || !callsigns.Contains(first, StringComparer.Ordinal))
         {
-            _logger.LogWarning(
-                "ASDE-X facility {FacilityId} pair {PairKey}: snapshot raise ({Kind}, {FirstCallsign}) is unusable; restoring the pair with none",
-                dto.FacilityId,
-                dto.PairKey,
-                kind,
-                first
-            );
+            _logger.ASDEXFacilityPairSnapshotRaise(dto.FacilityId, dto.PairKey, kind, first);
             return null;
         }
 
@@ -789,12 +768,7 @@ public sealed partial class SimulationEngine
         foreach (AsdexSafetyAlert alert in newAlerts)
         {
             next[alert.Id] = alert;
-            _logger.LogWarning(
-                "ASDE-X Safety Logic alert at {FacilityId}: {Kind} {Lines}",
-                facilityId,
-                alert.Kind,
-                string.Join(" / ", alert.MessageLines)
-            );
+            _logger.ASDEXSafetyLogicAlertAt(facilityId, alert.Kind, string.Join(" / ", alert.MessageLines));
         }
 
         foreach (string id in clearedIds)
@@ -1056,4 +1030,31 @@ public sealed partial class SimulationEngine
             TrackEngine.SetSaidField(ac, field, value);
         }
     }
+}
+
+internal static partial class SimulationEngineAsdexLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "ASDE-X safety-logic push for facility {FacilityId} at t={Seconds} dropped: no scenario is loaded"
+    )]
+    internal static partial void ASDEXSafetyLogicPushFor(this ILogger logger, string facilityId, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ASDE-X hold bars for {FacilityId}: {Count} built from the {Airport} layout")]
+    internal static partial void ASDEXHoldBarsForBuilt(this ILogger logger, string facilityId, int count, string airport);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "ASDE-X facility {FacilityId} pair {PairKey}: snapshot raise ({Kind}, {FirstCallsign}) is unusable; restoring the pair with none"
+    )]
+    internal static partial void ASDEXFacilityPairSnapshotRaise(
+        this ILogger logger,
+        string facilityId,
+        string pairKey,
+        AsdexAlertKind kind,
+        string firstCallsign
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ASDE-X Safety Logic alert at {FacilityId}: {Kind} {Lines}")]
+    internal static partial void ASDEXSafetyLogicAlertAt(this ILogger logger, string facilityId, AsdexAlertKind kind, string lines);
 }

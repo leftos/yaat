@@ -3,13 +3,13 @@
   "airport": "W05",
   "icao": null,
   "artcc": "ZDC",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "NE-4",
   "procedures": [
     {
-      "runway": "24",
-      "text": "Rwy 24, climb heading 241° to 1900 before proceeding on course.",
-      "textHash": "575c8b4a5e611bedb1cad186a3732565e03ba428a8f8d7984f111d7212888eef",
+      "runway": "6",
+      "text": "Rwy 6: climb on heading 061° to 1200 before proceeding on course.",
+      "textHash": "7f5b7aaca0a33aeb56ec6b1af3839d095e90d7fa1a427141cafa45fcf47cfaf1",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -17,19 +17,19 @@
         {
           "type": "VA",
           "turn": null,
-          "heading": 241,
+          "heading": 61,
           "course": null,
           "fix": null,
           "navaid": null,
           "radial": null,
           "dme": null,
           "altitude": {
-            "atOrAbove": 1900,
+            "atOrAbove": 1200,
             "atOrBelow": null
           },
           "hold": null,
           "speedMaxKias": null,
-          "source": "heading 241° to 1900",
+          "source": "on heading 061° to 1200",
           "interceptAfter": false,
           "interceptAirway": null
         }
@@ -49,15 +49,61 @@
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24: climb on heading 241° to 1900 before turning right.",
+      "textHash": "e8c0b9a1510f848cc29e2d431461639630feccaecedcc77f535583c26ec6a48c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 241,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 241° to 1900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
       "vcoa": {
         "airport": "Gettysburg Rgnl",
         "atOrAbove": 1900,
         "crossDirection": null,
         "minimums": {
           "ceilingFt": 1500,
-          "visibilitySm": 2.5
+          "visibilitySm": 3
         },
-        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Gettysburg Rgnl airport at or above 1900 before proceeding on course.",
+        "text": "Rwy 24: obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Gettysburg Rgnl airport at or above 1900 before proceeding on course.",
         "legs": [],
         "onCourse": true,
         "notes": [

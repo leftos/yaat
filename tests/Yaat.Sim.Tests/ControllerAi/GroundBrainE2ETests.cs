@@ -124,7 +124,7 @@ public partial class GroundBrainE2ETests
     }
 
     [Fact]
-    public void Departure_HandedToAStaffedTower_KeepsItsStudentFrequencyAndCompletion()
+    public void Departure_HandedToAStaffedTower_TunesToTheTowerAndKeepsItsCompletion()
     {
         if (_zoa is null)
         {
@@ -148,7 +148,7 @@ public partial class GroundBrainE2ETests
         Assert.NotNull(transfer);
         Assert.Equal("CT OAK_TWR", transfer.Command);
         AircraftState handed = engine.FindAircraft(AiTestFixture.Callsign)!;
-        Assert.False(handed.IsTunedAwayFrom(engine.Scenario!.StudentPosition));
+        Assert.Equal(tower.Identity, handed.TunedPosition);
         Assert.Equal(CompletionReason.Active, handed.CompletionReason);
         Assert.Null(handed.CompletedAtSeconds);
     }

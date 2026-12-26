@@ -64,13 +64,7 @@ public static class NotesSheet
         return new NotesSheetResult(output.Edits, [.. output.Issues.Distinct(StringComparer.Ordinal)]);
     }
 
-    private static void LogSummary(int records, int edits, int issues)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Notes sheet: {Records} records, {Edits} edits, {Issues} issues", records, edits, issues);
-        }
-    }
+    private static void LogSummary(int records, int edits, int issues) => Log.NotesSheetRecordsEditsIssues(records, edits, issues);
 
     // A tab when the first non-blank line (the header) holds one, else a comma.
     private static char DelimiterOf(string body)
@@ -355,4 +349,10 @@ public static class NotesSheet
             return field.ToString();
         }
     }
+}
+
+internal static partial class NotesSheetLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Notes sheet: {Records} records, {Edits} edits, {Issues} issues")]
+    internal static partial void NotesSheetRecordsEditsIssues(this ILogger logger, int records, int edits, int issues);
 }

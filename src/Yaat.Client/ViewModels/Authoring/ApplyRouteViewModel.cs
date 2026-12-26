@@ -208,11 +208,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
             Show(result);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Apply Route wrote nothing to {Callsign}: {Reason}",
-                    inputs.Aircraft.AircraftId,
-                    result.SkipReason ?? "the stamp changes nothing"
-                );
+                Log.ApplyRouteWroteNothingTo(inputs.Aircraft.AircraftId, result.SkipReason ?? "the stamp changes nothing");
             }
 
             return;
@@ -232,10 +228,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
 
         if ((_aircraft.SelectedForStamp() is not { } target) || !string.Equals(target.Aircraft.Id, seeds.AircraftId, StringComparison.Ordinal))
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning("Apply Route refused: the selected aircraft is no longer {Id}", seeds.AircraftId);
-            }
+            Log.ApplyRouteRefusedTheSelectedAircraft(seeds.AircraftId);
 
             return null;
         }
@@ -282,10 +275,7 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
             return (conversion.Route, null);
         }
 
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Apply Route: route {Route} cannot be used for {Callsign}: {Failure}", saved.Name, aircraft.AircraftId, failure);
-        }
+        Log.ApplyRouteRouteCannotBeUsed(saved.Name, aircraft.AircraftId, failure);
 
         return (null, $"Can't use this route: {failure}");
     }
@@ -422,4 +412,16 @@ public sealed partial class ApplyRouteViewModel : ObservableObject, IDisposable
 
     // What one Apply stamps: the aircraft and its document index, the route, the profile and the kept seeds.
     private sealed record WriteInput(int Index, ScenarioAircraft Aircraft, StampRoute Route, StampProfile Profile, StampSeeds Seeds);
+}
+
+internal static partial class ApplyRouteViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Apply Route wrote nothing to {Callsign}: {Reason}")]
+    internal static partial void ApplyRouteWroteNothingTo(this ILogger logger, string callsign, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Apply Route refused: the selected aircraft is no longer {Id}")]
+    internal static partial void ApplyRouteRefusedTheSelectedAircraft(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Apply Route: route {Route} cannot be used for {Callsign}: {Failure}")]
+    internal static partial void ApplyRouteRouteCannotBeUsed(this ILogger logger, string route, string callsign, string failure);
 }

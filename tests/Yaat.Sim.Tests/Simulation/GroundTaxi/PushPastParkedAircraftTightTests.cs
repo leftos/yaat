@@ -243,8 +243,9 @@ public class PushPastParkedAircraftTightTests(ITestOutputHelper output)
             engine.TickOneSecond();
         }
 
-        IReadOnlyDictionary<string, string?> judged = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
-            interrupted.Pusher.Ground.TowJudgedNeighbours
+        IReadOnlyDictionary<string, string?> judged = Assert.IsType<IReadOnlyDictionary<string, string?>>(
+            interrupted.Pusher.Ground.TowJudgedNeighbours,
+            exactMatch: false
         );
         Assert.Contains(TightNeighbour, judged);
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
@@ -256,7 +257,7 @@ public class PushPastParkedAircraftTightTests(ITestOutputHelper output)
         Assert.Equal(
             judged.OrderBy(n => n.Key, StringComparer.Ordinal),
             Assert
-                .IsAssignableFrom<IReadOnlyDictionary<string, string?>>(restored.Ground.TowJudgedNeighbours)
+                .IsType<IReadOnlyDictionary<string, string?>>(restored.Ground.TowJudgedNeighbours, exactMatch: false)
                 .OrderBy(n => n.Key, StringComparer.Ordinal)
         );
 
@@ -267,8 +268,9 @@ public class PushPastParkedAircraftTightTests(ITestOutputHelper output)
         AircraftGroundOpsDto opsDto = Assert.IsType<AircraftGroundOpsDto>(
             JsonSerializer.Deserialize<AircraftGroundOpsDto>(opsJson, RecordingJsonOptions.Default)
         );
-        IReadOnlyDictionary<string, string?> stands = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
-            AircraftGroundOps.FromSnapshot(opsDto, layout: null).TowJudgedNeighbours
+        IReadOnlyDictionary<string, string?> stands = Assert.IsType<IReadOnlyDictionary<string, string?>>(
+            AircraftGroundOps.FromSnapshot(opsDto, layout: null).TowJudgedNeighbours,
+            exactMatch: false
         );
         Assert.Equal(2, stands.Count);
         Assert.Null(Assert.Contains("SKW1", stands));

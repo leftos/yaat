@@ -31,7 +31,7 @@ public sealed class ReadbackGateLeakTests
             "[N100AA] descend and maintain five thousand, november one zero zero alpha alpha.",
             PilotTransmissionKind.Readback
         );
-        world.ExpectPilotReadback([readback], elapsedSeconds: 10);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 10);
         QueueSetupTransmission(other, "tower, november two zero zero bravo bravo ready to taxi.", PilotTransmissionKind.Proactive);
 
         // The instructed read-back has not been queued at all yet: the other pilot is held for the window.
@@ -40,7 +40,7 @@ public sealed class ReadbackGateLeakTests
         awaited.PendingPilotTransmissions.Add(readback);
         List<PilotTransmission> drained = world.DrainReadyPilotTransmissions(elapsedSeconds: 13, rngSeed: 1, studentPosition: null);
         AssertSpoke(readback, drained);
-        Assert.Null(world.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(world.DefaultFrequency.AwaitingReadbackFrom);
 
         // With the read-back on air, the held call follows once its airtime is over.
         List<PilotTransmission> released = world.DrainReadyPilotTransmissions(elapsedSeconds: 30, rngSeed: 1, studentPosition: null);
@@ -93,7 +93,7 @@ public sealed class ReadbackGateLeakTests
 
         Assert.True(engine.SendCommand("N100AA", "FH 270").Success);
         Assert.True(engine.SendCommand("N200BB", "DM 5000").Success);
-        Assert.Equal("N100AA", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N100AA", engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         List<PilotTransmission> firstDrain = engine.World.DrainReadyPilotTransmissions(
             elapsedSeconds: 10,
@@ -156,13 +156,13 @@ public sealed class ReadbackGateLeakTests
             "[N100AA] fly heading 270, november one zero zero alpha alpha.",
             PilotTransmissionKind.Readback
         );
-        world.ExpectPilotReadback([readback], elapsedSeconds: 5);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 5);
         QueueSetupTransmission(other, "tower, november two zero zero bravo bravo ready to taxi.", PilotTransmissionKind.Proactive);
 
         List<PilotTransmission> drained = world.DrainReadyPilotTransmissions(elapsedSeconds: 5, rngSeed: 1, studentPosition: null);
 
         AssertSpoke(readback, drained);
-        Assert.Null(world.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(world.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Theory]
@@ -189,7 +189,7 @@ public sealed class ReadbackGateLeakTests
         // The delay row really defers the command; the 0 row does not. The read-back is queued at issue time either way.
         Assert.Equal(reactionDelaySeconds > 0 ? 1 : 0, instructed.DeferredDispatches.Count);
         PilotTransmission readback = Assert.Single(instructed.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
-        Assert.Equal("N100AA", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N100AA", engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         List<PilotTransmission> first = engine.World.DrainReadyPilotTransmissions(
             elapsedSeconds: 30,
@@ -222,7 +222,7 @@ public sealed class ReadbackGateLeakTests
 
         Assert.False(result.Success);
         Assert.Contains(unable.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
-        Assert.Equal("N123AB", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N123AB", engine.World.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class ReadbackGateLeakTests
 
         Assert.True(result.Success, result.Message);
         Assert.Contains(contact.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
-        Assert.Equal("N123AB", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N123AB", engine.World.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class ReadbackGateLeakTests
         Assert.Single(aircraft.PendingPilotTransmissions);
 
         // The pilot's own message is not a reply to the instruction, so it arms no gate.
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         List<PilotTransmission> drained = engine.World.DrainReadyPilotTransmissions(
             elapsedSeconds: 30,
@@ -300,7 +300,7 @@ public sealed class ReadbackGateLeakTests
 
         Assert.True(engine.SendCommand("N100AA", "FH 270").Success);
         PilotTransmission instructionReadback = Assert.Single(aircraft.PendingPilotTransmissions, t => t.Text == "fly heading 270");
-        Assert.Equal("N100AA", engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N100AA", engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         // The instruction's read-back takes the slot, not the pilot's own earlier message.
         List<PilotTransmission> first = engine.World.DrainReadyPilotTransmissions(
@@ -383,7 +383,7 @@ public sealed class ReadbackGateLeakTests
             "[N100AA] fly heading 270, november one zero zero alpha alpha.",
             PilotTransmissionKind.Readback
         );
-        world.ExpectPilotReadback([readback], elapsedSeconds: 5);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 5);
         QueueSetupTransmission(other, "tower, november two zero zero bravo bravo ready to taxi.", PilotTransmissionKind.Proactive);
 
         // The read-back was never queued and its aircraft is gone: there is nothing left to wait for.
@@ -392,7 +392,7 @@ public sealed class ReadbackGateLeakTests
         List<PilotTransmission> drained = world.DrainReadyPilotTransmissions(elapsedSeconds: 5, rngSeed: 1, studentPosition: null);
 
         Assert.Equal("N200BB", Assert.Single(drained).Callsign);
-        Assert.Null(world.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(world.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Fact]
@@ -409,7 +409,7 @@ public sealed class ReadbackGateLeakTests
             "[N100AA] fly heading 270, november one zero zero alpha alpha.",
             PilotTransmissionKind.Readback
         );
-        world.ExpectPilotReadback([readback], elapsedSeconds: 5);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 5);
         QueueSetupTransmission(other, "tower, november two zero zero bravo bravo ready to taxi.", PilotTransmissionKind.Proactive);
 
         // A same-callsign spawn replaces N100AA: the replaced aircraft's read-back can never arrive either.
@@ -418,7 +418,7 @@ public sealed class ReadbackGateLeakTests
         List<PilotTransmission> drained = world.DrainReadyPilotTransmissions(elapsedSeconds: 5, rngSeed: 1, studentPosition: null);
 
         Assert.Equal("N200BB", Assert.Single(drained).Callsign);
-        Assert.Null(world.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(world.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     /// <summary>

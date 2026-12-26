@@ -124,10 +124,7 @@ public static class SnapshotTreeDiff
         StripInkDecodeResult decoded = StripInkCodec.Decode(Convert.FromBase64String(base64));
         if (decoded.Ink is not { } ink)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Strip {StripId} ink did not decode ({Reason}); comparing its Annotations as bytes", stripId, decoded.Error);
-            }
+            Log.StripInkDidNotDecodeComparing(stripId, decoded.Error);
 
             return null;
         }
@@ -305,10 +302,7 @@ public static class SnapshotTreeDiff
             // The caller falls back to comparing the raw strings, which is honest but unlocalized. Both sides of a
             // real sweep are produced by JsonSerializer, so a property that does not parse means something upstream
             // already wrote something unexpected — worth a line rather than passing silently.
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Embedded-JSON property {Property} did not parse; comparing it as a plain string.", propertyName);
-            }
+            Log.EmbeddedJSONPropertyDidNotParse(ex, propertyName);
             return null;
         }
     }
@@ -350,4 +344,13 @@ public static class SnapshotTreeDiff
         left.Union(right, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal);
 
     private static string Join(string path, string key) => path.Length == 0 ? key : $"{path}.{key}";
+}
+
+internal static partial class SnapshotTreeDiffLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip {StripId} ink did not decode ({Reason}); comparing its Annotations as bytes")]
+    internal static partial void StripInkDidNotDecodeComparing(this ILogger logger, string? stripId, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Embedded-JSON property {Property} did not parse; comparing it as a plain string.")]
+    internal static partial void EmbeddedJSONPropertyDidNotParse(this ILogger logger, Exception ex, string property);
 }

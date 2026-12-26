@@ -105,7 +105,7 @@ public class App : Application
             ILogger dispatcherLog = AppLog.CreateLogger("Dispatcher");
             Dispatcher.UIThread.UnhandledException += (_, e) =>
             {
-                dispatcherLog.LogError(e.Exception, "Unhandled UI-thread exception (recovered)");
+                dispatcherLog.UnhandledUIThreadExceptionRecovered(e.Exception);
                 e.Handled = true;
             };
 
@@ -154,4 +154,10 @@ public class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
+}
+
+internal static partial class ClientAppLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled UI-thread exception (recovered)")]
+    internal static partial void UnhandledUIThreadExceptionRecovered(this ILogger logger, Exception ex);
 }

@@ -42,10 +42,7 @@ public static class StripSpawnDefault
                 ? (ResolveConfigured(inputs, assignment) ?? ResolveDepartureDefault(inputs, aircraft))
             : StripCommandText.IsArrival(aircraft, inputs.PrimaryAirportId) ? ResolveArrival(inputs)
             : StripSpawnTarget.None;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Strip spawn target of {Callsign}: {Kind}", aircraft.AircraftId, target.Kind);
-        }
+        Log.StripSpawnTargetOf(aircraft.AircraftId, target.Kind);
 
         return target;
     }
@@ -238,4 +235,10 @@ public static class StripSpawnDefault
         new(kind, bay, rack, bay.Owner.Id, ShowDestination(bay), isConfigured);
 
     private static bool ShowDestination(AccessibleBay bay) => bay.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false;
+}
+
+internal static partial class StripSpawnDefaultLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip spawn target of {Callsign}: {Kind}")]
+    internal static partial void StripSpawnTargetOf(this ILogger logger, string callsign, StripSpawnTargetKind kind);
 }

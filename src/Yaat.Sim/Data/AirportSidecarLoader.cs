@@ -890,7 +890,7 @@ public static class AirportSidecarLoader
             return "needs at least one stand and no blank stand";
         }
 
-        if (stands.Any(s => (s.IndexOf('*') >= 0) && (s.IndexOf('*') != s.Length - 1)))
+        if (stands.Any(s => (s.Contains('*')) && (s.IndexOf('*') != s.Length - 1)))
         {
             return "a '*' may only end a stand pattern";
         }

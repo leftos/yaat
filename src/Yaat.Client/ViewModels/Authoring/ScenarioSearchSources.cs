@@ -70,7 +70,7 @@ internal sealed record ScenarioSearchSources(
     {
         if (corrupt)
         {
-            Log.LogWarning("Search and replace skipped {Kind} {ArtccId}/{Id}: the store lists it as corrupt", copy.Kind, artccId, copy.Id);
+            Log.SearchAndReplaceSkippedTheStore(copy.Kind, artccId, copy.Id);
             return null;
         }
 
@@ -82,8 +82,17 @@ internal sealed record ScenarioSearchSources(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            Log.LogWarning(ex, "Search and replace could not read {Kind} {ArtccId}/{Id}", copy.Kind, artccId, copy.Id);
+            Log.SearchAndReplaceCouldNotRead(ex, copy.Kind, artccId, copy.Id);
             return null;
         }
     }
+}
+
+internal static partial class ScenarioSearchSourcesLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Search and replace skipped {Kind} {ArtccId}/{Id}: the store lists it as corrupt")]
+    internal static partial void SearchAndReplaceSkippedTheStore(this ILogger logger, ScenarioSourceKind kind, string artccId, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Search and replace could not read {Kind} {ArtccId}/{Id}")]
+    internal static partial void SearchAndReplaceCouldNotRead(this ILogger logger, Exception ex, ScenarioSourceKind kind, string artccId, string id);
 }

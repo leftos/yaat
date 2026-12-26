@@ -123,7 +123,7 @@ public class ScopeRendererBrightnessTests
     /// <summary>The pixels of each of the track's history dots.</summary>
     private static IEnumerable<SKRectI> HistoryDotAreas(ScopeTrack track)
     {
-        IReadOnlyList<SKPoint> dots = Assert.IsAssignableFrom<IReadOnlyList<SKPoint>>(track.History);
+        IReadOnlyList<SKPoint> dots = Assert.IsType<IReadOnlyList<SKPoint>>(track.History, exactMatch: false);
         Assert.NotEmpty(dots);
         return dots.Select(d => new SKRectI(
             (int)MathF.Round(d.X) - 1,

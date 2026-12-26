@@ -67,11 +67,7 @@ public static class PatternRunwayChoices
         {
             if (End(airport, designator) is not { } end)
             {
-                Log.LogWarning(
-                    "Pattern entry: runway {Runway} is listed at {Airport} but the navigation data does not resolve it; left out",
-                    designator,
-                    airport
-                );
+                Log.PatternEntryRunwayIsListedAt(designator, airport);
                 continue;
             }
 
@@ -160,4 +156,13 @@ public static class PatternRunwayChoices
 
     private static RunwayInfo? End(string airport, string designator) =>
         NavigationDatabase.Instance.GetRunway(airport, RunwayIdentifier.NormalizeDesignator(designator));
+}
+
+internal static partial class PatternRunwayChoicesLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Pattern entry: runway {Runway} is listed at {Airport} but the navigation data does not resolve it; left out"
+    )]
+    internal static partial void PatternEntryRunwayIsListedAt(this ILogger logger, string runway, string airport);
 }

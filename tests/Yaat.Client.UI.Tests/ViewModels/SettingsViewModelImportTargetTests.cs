@@ -19,7 +19,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// land in the view model's rows and fields, the preferences file is untouched until Apply, and a window closed with
 /// Cancel leaves it as it was.
 /// </summary>
-public class SettingsViewModelImportTargetTests : IDisposable
+public sealed class SettingsViewModelImportTargetTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settings-import-target-tests", Guid.NewGuid().ToString("N"));
     private static readonly string[] NonEnumImportValues =

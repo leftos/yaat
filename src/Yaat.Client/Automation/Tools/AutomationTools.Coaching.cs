@@ -159,7 +159,7 @@ public sealed partial class AutomationTools
         {
             return Task.FromResult(AppToolOutcome.Unavailable("The navigation data is still loading."));
         }
-        else if (FrdResolver.Resolve(target.Trim().ToUpperInvariant(), NavigationDatabase.Instance) is { } fix)
+        else if (FrdResolver.ResolveLocation(target.Trim().ToUpperInvariant(), NavigationDatabase.Instance) is { } fix)
         {
             centre = new LatLon(fix.Lat, fix.Lon);
         }

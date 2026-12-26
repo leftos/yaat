@@ -207,15 +207,12 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         }
         catch (OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation("The {Model} download was cancelled", Title);
-            }
+            Log.TheDownloadWasCancelled(Title);
         }
         catch (Exception ex)
         {
             // The installer logged the failure (or the refusal) and set its StatusMessage; StateText shows a refusal.
-            Log.LogWarning(ex, "The {Model} download did not complete", Title);
+            Log.TheDownloadDidNotComplete(ex, Title);
         }
     }
 
@@ -235,7 +232,7 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "Removing the {Model} model failed", Title);
+            Log.RemovingTheModelFailed(ex, Title);
         }
     }
 
@@ -258,7 +255,7 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
             catch (Win32Exception ex)
             {
                 // LICENSE has no extension, so the shell may have nothing to open it with; the upstream page carries the licence too.
-                Log.LogWarning(ex, "Opening the {Model} licence {Target} failed; opening its upstream page instead", Title, licence);
+                Log.OpeningTheLicenceFailedOpeningIts(ex, Title, licence);
             }
         }
         if (page is not null)
@@ -275,7 +272,7 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Opening the {Model} licence {Target} failed", Title, target);
+            Log.OpeningTheLicenceFailed(ex, Title, target);
         }
     }
 
@@ -287,4 +284,22 @@ public sealed partial class SttModelCardViewModel : ObservableObject, IDisposabl
         DeleteCommand.NotifyCanExecuteChanged();
         ViewLicenceCommand.NotifyCanExecuteChanged();
     }
+}
+
+internal static partial class SttModelCardViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "The {Model} download was cancelled")]
+    internal static partial void TheDownloadWasCancelled(this ILogger logger, string model);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The {Model} download did not complete")]
+    internal static partial void TheDownloadDidNotComplete(this ILogger logger, Exception ex, string model);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Removing the {Model} model failed")]
+    internal static partial void RemovingTheModelFailed(this ILogger logger, Exception ex, string model);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Opening the {Model} licence {Target} failed; opening its upstream page instead")]
+    internal static partial void OpeningTheLicenceFailedOpeningIts(this ILogger logger, Exception ex, string model, string target);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Opening the {Model} licence {Target} failed")]
+    internal static partial void OpeningTheLicenceFailed(this ILogger logger, Exception ex, string model, string target);
 }

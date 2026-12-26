@@ -438,7 +438,10 @@ public class NavigationQueuedBlockRestoreTests
 
     /// <summary>The pinned airway's fix sequence, asserting the pinned id still exists in this navdata.</summary>
     private static IReadOnlyList<string> AirwayFixes(string airwayId) =>
-        Assert.IsAssignableFrom<IReadOnlyList<string>>(NavigationDatabase.Instance.GetAirwayFragments(airwayId) is [var first, ..] ? first : null);
+        Assert.IsType<IReadOnlyList<string>>(
+            NavigationDatabase.Instance.GetAirwayFragments(airwayId) is [var first, ..] ? first : null,
+            exactMatch: false
+        );
 
     /// <summary>
     /// The pinned airway's first segment long enough to lay an intercept geometry on (both fixes resolving). The
@@ -553,7 +556,7 @@ public class NavigationQueuedBlockRestoreTests
         CommandResult result = CommandDispatcher.DispatchCompound(
             parsed.Value!,
             aircraft,
-            engine.BuildDispatchContext(aircraft, false, facilityHint: null)
+            engine.BuildDispatchContext(aircraft, false, isControllerAi: false, facilityHint: null)
         );
         Assert.True(result.Success, result.Message);
     }

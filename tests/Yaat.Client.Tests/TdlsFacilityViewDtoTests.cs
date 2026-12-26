@@ -17,8 +17,7 @@ public class TdlsFacilityViewDtoTests
         PropertyNameCaseInsensitive = true,
     };
 
-    private static TdlsFacilityViewDto? Read(string json) =>
-        (TdlsFacilityViewDto?)JsonSerializer.Deserialize(json, typeof(TdlsFacilityViewDto), HubOptions);
+    private static TdlsFacilityViewDto? Read(string json) => JsonSerializer.Deserialize<TdlsFacilityViewDto>(json, HubOptions);
 
     [Fact]
     public void StudentFrequency_DeserializesFromTheHubPayload()

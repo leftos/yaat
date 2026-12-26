@@ -141,7 +141,7 @@ public class ScenarioEditorYaatOnlyTests
             Assert.True(window.FindControl<TabItem>("GeneralTab")!.IsSelected);
             Assert.True(general.FindControl<Expander>("GeneratorsSection")!.IsExpanded);
             Control vfrRow = general.FindControl<ItemsControl>("VfrArrivalGeneratorList")!.ContainerFromIndex(0)!;
-            Visual focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
+            Visual focused = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
             Assert.True(vfrRow.IsVisualAncestorOf(focused));
 
             await ClickLinkAsync(window, r => r.Setting == "Arrival generator Enabled");
@@ -222,7 +222,7 @@ public class ScenarioEditorYaatOnlyTests
     // The label's own row holds a YAAT-only badge.
     private static void AssertBadgeBeside(TextBlock label)
     {
-        Panel line = Assert.IsAssignableFrom<Panel>(label.Parent);
+        Panel line = Assert.IsType<Panel>(label.Parent, exactMatch: false);
         AssertBadge(line.Children.OfType<ContentControl>().Single(c => c.Classes.Contains("yaat-only")));
     }
 

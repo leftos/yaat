@@ -74,10 +74,7 @@ public static class StripInkCodec
     private static StripInkDecodeResult Refuse(string reason)
     {
         // Debug, not Warning: the payload comes from a client, which could otherwise flood the log.
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Strip ink payload refused: {Reason}", reason);
-        }
+        Log.StripInkPayloadRefused(reason);
 
         return new StripInkDecodeResult(null, reason);
     }
@@ -167,10 +164,7 @@ public static class StripInkCodec
         }
         catch (InvalidDataException ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Strip ink payload is not a DEFLATE stream");
-            }
+            Log.StripInkPayloadIsNotA(ex);
 
             error = "not a DEFLATE stream";
             return null;
@@ -327,4 +321,13 @@ public static class StripInkCodec
             return false;
         }
     }
+}
+
+internal static partial class StripInkCodecLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip ink payload refused: {Reason}")]
+    internal static partial void StripInkPayloadRefused(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Strip ink payload is not a DEFLATE stream")]
+    internal static partial void StripInkPayloadIsNotA(this ILogger logger, Exception ex);
 }

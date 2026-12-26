@@ -67,7 +67,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "CRC alias load failed");
+            _log.CRCAliasLoadFailed(ex);
         }
     }
 
@@ -123,7 +123,7 @@ public partial class MainViewModel
                 sink.ReportError($"CRC alias {verb}: {execution.Message}");
                 return;
             default:
-                _log.LogError("Unhandled CRC alias action {Action} for {Verb}", execution.Action, verb);
+                _log.UnhandledCRCAliasActionFor(execution.Action, verb);
                 sink.ReportError($"CRC alias {verb}: unhandled result");
                 return;
         }
@@ -138,4 +138,13 @@ public partial class MainViewModel
         AircraftModel? aircraft = SelectedAircraft;
         return aircraft is null ? CrcAliasContext.None : new CrcAliasContext(aircraft.Departure, aircraft.Destination, aircraft.Route);
     }
+}
+
+internal static partial class MainViewModelCrcAliasesLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "CRC alias load failed")]
+    internal static partial void CRCAliasLoadFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled CRC alias action {Action} for {Verb}")]
+    internal static partial void UnhandledCRCAliasActionFor(this ILogger logger, CrcAliasAction action, string verb);
 }

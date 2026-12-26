@@ -72,7 +72,7 @@ public static class PilotRepeat
     public static AircraftState? PickUnaddressedTarget(SimulationWorld world, TrackOwner? studentPosition)
     {
         List<AircraftState> candidates = [.. world.GetSnapshot().Where(a => !a.IsTunedAwayFrom(studentPosition))];
-        if (world.ActiveFrequency.AwaitingControllerResponseTo is { } awaited)
+        if (world.DefaultFrequency.AwaitingControllerResponseTo is { } awaited)
         {
             AircraftState? awaitedAircraft = candidates.Find(a => string.Equals(a.Callsign, awaited, StringComparison.Ordinal));
             if (awaitedAircraft is not null)

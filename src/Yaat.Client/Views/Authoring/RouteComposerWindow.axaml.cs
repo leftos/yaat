@@ -19,7 +19,7 @@ namespace Yaat.Client.Views.Authoring;
 /// ticked. New or picking another route with unsaved edits asks Save, Discard or Cancel first. Code-behind only wires the
 /// view model to the canvas and answers the view model's question.
 /// </summary>
-public partial class RouteComposerWindow : Window, IRouteComposerPrompts
+public sealed partial class RouteComposerWindow : Window, IRouteComposerPrompts, IDisposable
 {
     /// <summary>The key the window's position and size are kept under.</summary>
     public const string GeometryKey = "RouteComposer";
@@ -29,6 +29,7 @@ public partial class RouteComposerWindow : Window, IRouteComposerPrompts
     private const string CancelChoiceButton = "Cancel";
 
     private readonly CancellationTokenSource _closing = new();
+    private bool _disposed;
     private readonly WindowGeometryHelper _geometry;
 
     // Parameterless ctor for the Avalonia designer / XamlLoader: it loads no map and lists the per-user library.
@@ -128,8 +129,16 @@ public partial class RouteComposerWindow : Window, IRouteComposerPrompts
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    private void OnClosed(object? sender, EventArgs e) => Dispose();
+
+    /// <summary>Cancels the load and disposes the view model and the map; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _closing.Cancel();
         _closing.Dispose();
         ViewModel.RouteLoaded -= OnRouteLoaded;

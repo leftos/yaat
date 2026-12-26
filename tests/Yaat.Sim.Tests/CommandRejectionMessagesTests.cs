@@ -26,7 +26,7 @@ namespace Yaat.Sim.Tests;
 /// test loudly — a new command cannot ship with a silent failure path.
 /// </summary>
 [Collection("NavDbMutator")]
-public class CommandRejectionMessagesTests : IDisposable
+public sealed class CommandRejectionMessagesTests : IDisposable
 {
     private readonly IDisposable _navDbScope;
 
@@ -61,7 +61,7 @@ public class CommandRejectionMessagesTests : IDisposable
         CanonicalCommandType.SquawkStandbyAll,
     ];
 
-    public static IEnumerable<object[]> AllCommandTypes() => CommandRegistry.All.Keys.Select(t => new object[] { t });
+    public static TheoryData<CanonicalCommandType> AllCommandTypes() => [.. CommandRegistry.All.Keys];
 
     [Theory]
     [MemberData(nameof(AllCommandTypes))]

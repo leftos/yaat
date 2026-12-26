@@ -149,10 +149,7 @@ public static class FiledCruiseAltitude
 
         if (altitudes.Count == 0)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("No direction-of-flight altitude is at or below the type's ceiling; the filed cruise altitude stays empty");
-            }
+            Log.NoDirectionOfFlightAltitudeIs();
 
             return null;
         }
@@ -456,31 +453,15 @@ public static class FiledCruiseAltitude
         return (text.Length <= 3) ? value * 100 : value;
     }
 
-    private static void LogUnknownType(string? aircraftType)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Aircraft type '{Type}' is not in the aircraft tables; the filed cruise altitude stays empty", aircraftType);
-        }
-    }
+    private static void LogUnknownType(string? aircraftType) => Log.AircraftTypeIsNotInThe(aircraftType);
 
-    private static void LogNoUsualCruise(string aircraftType)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("No usual cruise altitude for type {Type}; the filed cruise altitude stays empty", aircraftType);
-        }
-    }
+    private static void LogNoUsualCruise(string aircraftType) => Log.NoUsualCruiseAltitudeForType(aircraftType);
 
     private static void LogNoPreferredAltitude(string? preferredAltitude, string aircraftType)
     {
         if ((!string.IsNullOrWhiteSpace(preferredAltitude)) && (Log.IsEnabled(LogLevel.Debug)))
         {
-            Log.LogDebug(
-                "Preferred route altitude '{Altitude}' names no usable band for {Type}; using the direction-of-flight altitude",
-                preferredAltitude,
-                aircraftType
-            );
+            Log.PreferredRouteAltitudeNamesNoUsable(preferredAltitude, aircraftType);
         }
     }
 }
@@ -489,3 +470,24 @@ public static class FiledCruiseAltitude
 /// <param name="Position">The airport reference point.</param>
 /// <param name="ElevationFt">The field elevation in feet MSL.</param>
 public sealed record CruiseAirport(LatLon Position, double ElevationFt);
+
+internal static partial class FiledCruiseAltitudeLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "No direction-of-flight altitude is at or below the type's ceiling; the filed cruise altitude stays empty"
+    )]
+    internal static partial void NoDirectionOfFlightAltitudeIs(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Aircraft type '{Type}' is not in the aircraft tables; the filed cruise altitude stays empty")]
+    internal static partial void AircraftTypeIsNotInThe(this ILogger logger, string? type);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No usual cruise altitude for type {Type}; the filed cruise altitude stays empty")]
+    internal static partial void NoUsualCruiseAltitudeForType(this ILogger logger, string type);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Preferred route altitude '{Altitude}' names no usable band for {Type}; using the direction-of-flight altitude"
+    )]
+    internal static partial void PreferredRouteAltitudeNamesNoUsable(this ILogger logger, string altitude, string type);
+}

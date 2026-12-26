@@ -9,8 +9,18 @@ namespace Yaat.Client.Tests;
 /// Zip export/import round-trips for favorites. Each test builds isolated source/target stores
 /// in throwaway directories.
 /// </summary>
-public class FavoriteExportTests : IDisposable
+public sealed class FavoriteExportTests : IDisposable
 {
+    private static readonly System.Text.Json.JsonSerializerOptions CamelCaseJson = new()
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+    };
+    private static readonly System.Text.Json.JsonSerializerOptions CamelCaseEnumStringJson = new()
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-favexport-tests", Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -205,10 +215,7 @@ public class FavoriteExportTests : IDisposable
         FavoriteStore store = NewStore("store");
         FavoriteCommand favorite = Fav("Solo");
         favorite.Id = "0123abcd";
-        string json = System.Text.Json.JsonSerializer.Serialize(
-            favorite,
-            new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }
-        );
+        string json = System.Text.Json.JsonSerializer.Serialize(favorite, CamelCaseJson);
 
         using (var first = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)))
         {
@@ -238,14 +245,7 @@ public class FavoriteExportTests : IDisposable
         FavoriteCommand a = Fav("Gone");
         source.SaveFavorite(a);
         source.AddToSet(set.Id, a.Id);
-        string json = System.Text.Json.JsonSerializer.Serialize(
-            set,
-            new System.Text.Json.JsonSerializerOptions
-            {
-                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
-                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
-            }
-        );
+        string json = System.Text.Json.JsonSerializer.Serialize(set, CamelCaseEnumStringJson);
 
         FavoriteStore target = NewStore("target");
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));

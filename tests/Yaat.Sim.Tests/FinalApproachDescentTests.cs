@@ -11,7 +11,7 @@ public class FinalApproachDescentTests(ITestOutputHelper output)
 {
     private readonly ITestOutputHelper _output = output;
 
-    private record DescentResult(double FinalAltitude, double FinalDistNm, int CompleteTick, bool GoAroundTriggered, List<string> Warnings);
+    private sealed record DescentResult(double FinalAltitude, double FinalDistNm, int CompleteTick, bool GoAroundTriggered, List<string> Warnings);
 
     private DescentResult RunDescentScenario(
         string label,

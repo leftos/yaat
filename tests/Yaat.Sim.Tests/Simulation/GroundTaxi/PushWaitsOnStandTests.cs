@@ -754,8 +754,9 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         }
 
         (AircraftState pusher, AircraftState holder, GapWatch watch, _) = StartWaitingPush(ground);
-        IReadOnlyDictionary<string, string?> judged = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
-            pusher.Ground.TowJudgedNeighbours
+        IReadOnlyDictionary<string, string?> judged = Assert.IsType<IReadOnlyDictionary<string, string?>>(
+            pusher.Ground.TowJudgedNeighbours,
+            exactMatch: false
         );
         Assert.Null(Assert.Contains(Other, judged));
         List<string> warnings = [];
@@ -1718,7 +1719,10 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         AircraftState g = SfoGroundHarness.SpawnParked(ground, Pusher, "B739", "C5");
         g.Ground.ParkingSpot = "C5";
         Send(ground, Pusher, "PUSH $5A");
-        Assert.Equal("F8", Assert.Contains(Other, Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(g.Ground.TowJudgedNeighbours)));
+        Assert.Equal(
+            "F8",
+            Assert.Contains(Other, Assert.IsType<IReadOnlyDictionary<string, string?>>(g.Ground.TowJudgedNeighbours, exactMatch: false))
+        );
         TickUntil(ground, () => g.Phases?.CurrentPhase is not PushbackPhase { HasMoved: false });
         for (int s = 0; s < 29; s++)
         {

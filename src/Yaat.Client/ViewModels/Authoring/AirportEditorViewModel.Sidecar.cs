@@ -128,7 +128,7 @@ public sealed partial class AirportEditorViewModel
         StatusText = string.Join(" ", [written, .. result.AlsoListed]) + filletStatus;
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Write sidecar for {Airport}: {Status} {Path}", AirportId, result.Status, result.FilePath);
+            Log.WriteSidecarFor(AirportId, result.Status, result.FilePath);
         }
 
         _pendingMarks.Clear();
@@ -420,4 +420,10 @@ public sealed partial class AirportEditorViewModel
 
     // The map's layout, built with those verdicts; null until the first validation lands and after an open.
     private AirportGroundLayout? GateLayout() => _classifiedLayout;
+}
+
+internal static partial class AirportEditorViewModelSidecarLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Write sidecar for {Airport}: {Status} {Path}")]
+    internal static partial void WriteSidecarFor(this ILogger logger, string? airport, SidecarWriteStatus status, string? path);
 }

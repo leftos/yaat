@@ -73,10 +73,7 @@ public sealed partial class SimulationEngine
                     if (justExpired)
                     {
                         string command = DescribeDeferredPayload(d.Payload);
-                        if (_logger.IsEnabled(LogLevel.Debug))
-                        {
-                            _logger.LogDebug("[Deferred] {Callsign}: {Command} held until pushback completes", aircraft.Callsign, command);
-                        }
+                        _logger.DeferredHeldUntilPushbackCompletes(aircraft.Callsign, command);
                         EmitTerminal("System", aircraft.Callsign, $"{command} held until pushback completes");
                     }
 
@@ -202,7 +199,10 @@ public sealed partial class SimulationEngine
         CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, payload, survivingDeferrals);
         if (d.OvertakenBy.Count > 0)
         {
-            DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
+            DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, d.IsControllerAi, facilityHint: null) with
+            {
+                ActingAs = d.ActingAs,
+            };
             CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
         }
     }
@@ -228,10 +228,7 @@ public sealed partial class SimulationEngine
             conditionDesc = "WAIT expired";
         }
 
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("[Deferred] {Callsign}: {Condition} → {Payload}", aircraft.Callsign, conditionDesc, payloadDesc);
-        }
+        _logger.Deferred(aircraft.Callsign, conditionDesc, payloadDesc);
 
         EmitTerminal("System", aircraft.Callsign, $"[Deferred] {conditionDesc} → {payloadDesc}");
     }
@@ -261,7 +258,7 @@ public sealed partial class SimulationEngine
         {
             // A deferred/preset command that fails when it finally fires (e.g. a DVIA whose STAR
             // never activated) used to vanish silently after the optimistic line above — surface it.
-            _logger.LogWarning("[Deferred] {Callsign}: dispatch failed — {Message}", aircraft.Callsign, deferredResult.Message);
+            _logger.DeferredDispatchFailed(aircraft.Callsign, deferredResult.Message);
             EmitTerminal("Warning", aircraft.Callsign, $"[Deferred] could not apply: {deferredResult.Message}");
         }
 
@@ -293,13 +290,14 @@ public sealed partial class SimulationEngine
             SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
             PreserveConditionals = true,
             IsScenarioScripted = d.IsScenarioScripted,
+            IsControllerAi = d.IsControllerAi,
             ActingAs = d.ActingAs,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
+            SpeechContextFor = ac => DispatchSpeechContextFor(ac, d.IsScenarioScripted),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
         };
     }
@@ -504,14 +502,7 @@ public sealed partial class SimulationEngine
             }
         }
 
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug(
-                "[TrackBlock] {Callsign}: could not disambiguate restored track block from source '{Source}'",
-                aircraft.Callsign,
-                block.SourceCommandText
-            );
-        }
+        _logger.TrackBlockCouldNotDisambiguateRestoredTrack(aircraft.Callsign, block.SourceCommandText);
         return [];
     }
 
@@ -633,11 +624,7 @@ public sealed partial class SimulationEngine
         {
             if (FlightPhysics.LatchGiveWayJudgement(deferral, verdict: null, nodeId: null) && _logger.IsEnabled(LogLevel.Debug))
             {
-                _logger.LogDebug(
-                    "Deferred GIVEWAY for {Callsign} behind {Target}: left to the geometry, its taxi route does not build",
-                    aircraft.Callsign,
-                    target.Callsign
-                );
+                _logger.DeferredGIVEWAYForBehindLeftTo(aircraft.Callsign, target.Callsign);
             }
 
             return null;
@@ -648,9 +635,7 @@ public sealed partial class SimulationEngine
         bool? clear = verdict?.Clear ?? (FlightPhysics.DrivesGiveWayTrafficRoute(target) ? null : false);
         if (FlightPhysics.LatchGiveWayJudgement(deferral, clear, verdict?.Junction.NodeId) && _logger.IsEnabled(LogLevel.Debug))
         {
-            _logger.LogDebug(
-                "Deferred GIVEWAY for {Callsign} behind {Target}: clear={Clear}, deciding node {Node}, "
-                    + "tail past {TailPast:F0} ft (needs {Required:F0} ft)",
+            _logger.DeferredGIVEWAYForBehindClearDeciding(
                 aircraft.Callsign,
                 target.Callsign,
                 clear,
@@ -662,4 +647,40 @@ public sealed partial class SimulationEngine
 
         return clear;
     }
+}
+
+internal static partial class SimulationEngineDeferredCommandsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[Deferred] {Callsign}: {Command} held until pushback completes")]
+    internal static partial void DeferredHeldUntilPushbackCompletes(this ILogger logger, string callsign, string command);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Deferred] {Callsign}: {Condition} → {Payload}")]
+    internal static partial void Deferred(this ILogger logger, string callsign, string condition, string payload);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[Deferred] {Callsign}: dispatch failed — {Message}")]
+    internal static partial void DeferredDispatchFailed(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TrackBlock] {Callsign}: could not disambiguate restored track block from source '{Source}'")]
+    internal static partial void TrackBlockCouldNotDisambiguateRestoredTrack(this ILogger logger, string callsign, string source);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Deferred GIVEWAY for {Callsign} behind {Target}: left to the geometry, its taxi route does not build"
+    )]
+    internal static partial void DeferredGIVEWAYForBehindLeftTo(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Deferred GIVEWAY for {Callsign} behind {Target}: clear={Clear}, deciding node {Node}, "
+            + "tail past {TailPast:F0} ft (needs {Required:F0} ft)"
+    )]
+    internal static partial void DeferredGIVEWAYForBehindClearDeciding(
+        this ILogger logger,
+        string callsign,
+        string target,
+        bool? clear,
+        int? node,
+        double? tailPast,
+        double? required
+    );
 }

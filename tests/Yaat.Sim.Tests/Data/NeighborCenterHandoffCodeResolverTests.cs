@@ -16,6 +16,8 @@ namespace Yaat.Sim.Tests.Data;
 /// </summary>
 public sealed class NeighborCenterHandoffCodeResolverTests
 {
+    private static readonly JsonSerializerOptions CompactJson = new() { WriteIndented = false };
+
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     // ZOA's own letter is "O"; NCT's ERAM-to-STARS prefix is "Q". ZLA ("L") is the neighbour the tests hand off to;
@@ -100,7 +102,7 @@ public sealed class NeighborCenterHandoffCodeResolverTests
     {
         // The server bundles the room's config into a recording as JsonSerializer.Serialize(config) with default
         // naming; replay and bug bundles read it back through RecordingArchive.
-        string artccJson = JsonSerializer.Serialize(Config(), new JsonSerializerOptions { WriteIndented = false });
+        string artccJson = JsonSerializer.Serialize(Config(), CompactJson);
         var recording = new SessionRecording
         {
             ScenarioJson = "{}",

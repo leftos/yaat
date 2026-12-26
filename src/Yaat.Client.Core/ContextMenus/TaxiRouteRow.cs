@@ -180,7 +180,7 @@ public sealed class TaxiToRunwayEndList(
             catch (Exception ex)
             {
                 // A search that throws or faults no longer applies, as a null result: its ends go back to be searched again.
-                Log.LogError(ex, "Taxi to runway: the search of runway {Runway} failed", runway);
+                Log.TaxiToRunwayTheSearchOf(ex, runway);
                 found = null;
             }
 
@@ -209,4 +209,10 @@ public sealed class TaxiToRunwayEndList(
 
     private static bool SameEnd(string a, string b) =>
         string.Equals(RunwayIdentifier.NormalizeDesignator(a), RunwayIdentifier.NormalizeDesignator(b), StringComparison.OrdinalIgnoreCase);
+}
+
+internal static partial class TaxiRouteRowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Taxi to runway: the search of runway {Runway} failed")]
+    internal static partial void TaxiToRunwayTheSearchOf(this ILogger logger, Exception ex, RunwayIdentifier runway);
 }

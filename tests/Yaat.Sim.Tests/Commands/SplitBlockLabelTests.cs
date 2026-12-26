@@ -12,7 +12,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// <c>SplitBlockNonConflicting</c> rebuilds it from the surviving commands — and must keep the condition label, or the
 /// queue entry silently degrades to a bare <c>"HO 2W"</c> that no longer says when it will happen.
 /// </summary>
-public class SplitBlockLabelTests : IDisposable
+public sealed class SplitBlockLabelTests : IDisposable
 {
     private readonly IDisposable _navScope;
 

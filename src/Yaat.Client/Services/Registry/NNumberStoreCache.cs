@@ -273,11 +273,11 @@ public sealed class NNumberStoreCache : IDisposable
         return null;
     }
 
-    private static void LogUnreadable(string path, string reason, Exception? ex)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "The N-number store at {Path} is unreadable ({Reason}); it counts as missing", path, reason);
-        }
-    }
+    private static void LogUnreadable(string path, string reason, Exception? ex) => Log.TheNNumberStoreAtIs(ex, path, reason);
+}
+
+internal static partial class NNumberStoreCacheLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The N-number store at {Path} is unreadable ({Reason}); it counts as missing")]
+    internal static partial void TheNNumberStoreAtIs(this ILogger logger, Exception? ex, string path, string reason);
 }

@@ -310,6 +310,38 @@ public class RemainingSweepTests(ITestOutputHelper output)
         Assert.Equal(SweepKind.StandTurn, sweep.Kind);
     }
 
+    /// <summary>
+    /// YAAT-4147: a B738 with no route rolling at 12 kt on 047: its extrapolated sweep is a straight line along its heading from its
+    /// live pose, sampled no more than 5 ft apart, out to the 800 ft a routed taxier's sweep reaches.
+    /// </summary>
+    [Fact]
+    public void ExtrapolatedSweep_OfARoutelessMover_IsAStraightLineAlongItsHeading_ToTheLookAhead()
+    {
+        AircraftState mover = RoutelessMover(groundKts: ExtrapolatedKts, commandedKts: null);
+        RemainingSweep sweep =
+            GroundConflictDetector.ExtrapolatedSweep(mover) ?? throw new InvalidOperationException("a rolling mover has no extrapolated sweep");
+        AssertExtrapolated(mover, sweep);
+    }
+
+    /// <summary>YAAT-4147: the mover of the case above held at 0 kt but still commanded to 12 kt has the same 800 ft line.</summary>
+    [Fact]
+    public void ExtrapolatedSweep_OfAMoverStoppedButCommandedToRoll_StillHasItsLine()
+    {
+        AircraftState mover = RoutelessMover(groundKts: 0.0, commandedKts: ExtrapolatedKts);
+        RemainingSweep sweep =
+            GroundConflictDetector.ExtrapolatedSweep(mover)
+            ?? throw new InvalidOperationException("a mover commanded to roll has no extrapolated sweep");
+        AssertExtrapolated(mover, sweep);
+    }
+
+    /// <summary>YAAT-4147: a mover stopped with no speed commanded, or one of 0 kt, has no extrapolated sweep.</summary>
+    [Fact]
+    public void ExtrapolatedSweep_OfAMoverStoppedWithNoCommandedSpeed_IsNone()
+    {
+        Assert.Null(GroundConflictDetector.ExtrapolatedSweep(RoutelessMover(groundKts: 0.0, commandedKts: null)));
+        Assert.Null(GroundConflictDetector.ExtrapolatedSweep(RoutelessMover(groundKts: 0.0, commandedKts: 0.0)));
+    }
+
     [Fact]
     public void APassWithNoConsumerOfATowsPath_LeavesItsSnapshotAnchors()
     {
@@ -531,6 +563,58 @@ public class RemainingSweepTests(ITestOutputHelper output)
         double turnedDeg = turn.RightTurn ? (bearingDeg - turn.StartBearingFromCenterDeg) : (turn.StartBearingFromCenterDeg - bearingDeg);
         double sweptDeg = ((turnedDeg % 360.0) + 360.0) % 360.0;
         return (sweptDeg > turn.SweepDeg) ? 0.0 : sweptDeg;
+    }
+
+    /// <summary>The speed of the routeless mover of the extrapolated-sweep cases, knots.</summary>
+    private const double ExtrapolatedKts = 12.0;
+
+    /// <summary>The true heading of the routeless mover of the extrapolated-sweep cases, degrees.</summary>
+    private const double ExtrapolatedHeadingDeg = 47.0;
+
+    /// <summary>How close a sample of an extrapolated sweep lies to the line along the mover's heading, feet.</summary>
+    private const double LineToleranceFt = 0.01;
+
+    /// <summary>A B738 on the ground at SFO with no route and no phase, on <see cref="ExtrapolatedHeadingDeg"/>.</summary>
+    private static AircraftState RoutelessMover(double groundKts, double? commandedKts)
+    {
+        var mover = new AircraftState
+        {
+            Callsign = Taxier,
+            AircraftType = FallbackType,
+            Position = new LatLon(37.615, -122.385),
+            TrueHeading = new TrueHeading(ExtrapolatedHeadingDeg),
+            IsOnGround = true,
+            IndicatedAirspeed = groundKts,
+        };
+        mover.Targets.TargetSpeed = commandedKts;
+        return mover;
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="sweep"/> is <paramref name="mover"/>'s extrapolated sweep: its live pose, then samples along its
+    /// heading no more than <see cref="TaxierStepFt"/> apart, out to <see cref="LookAheadFt"/>.
+    /// </summary>
+    private static void AssertExtrapolated(AircraftState mover, RemainingSweep sweep)
+    {
+        Assert.Equal(SweepKind.Extrapolated, sweep.Kind);
+        Assert.Equal((new PushbackPose(mover.Position, ExtrapolatedHeadingDeg), 0.0), sweep.Path[0]);
+        Assert.Equal(LookAheadFt, sweep.Path[^1].AlongFt, 6);
+        Assert.Equal(LookAheadFt, sweep.RemainingFt, 6);
+        for (int i = 1; i < sweep.Path.Count; i++)
+        {
+            (PushbackPose pose, double alongFt) = sweep.Path[i];
+            double stepFt = alongFt - sweep.Path[i - 1].AlongFt;
+            Assert.True(stepFt is > 0.0 and <= TaxierStepFt + 1e-9, $"sample {i} is {stepFt:F3} ft past the one before");
+            Assert.Equal(ExtrapolatedHeadingDeg, pose.NoseTrueDeg, 6);
+            LatLon onLine = GeoMath.ProjectPointRaw(mover.Position, ExtrapolatedHeadingDeg, alongFt / GeoMath.FeetPerNm);
+            double offFt = GeoMath.DistanceNm(onLine, pose.Position) * GeoMath.FeetPerNm;
+            Assert.True(offFt < LineToleranceFt, $"sample {i} lies {offFt:F4} ft off the line along the heading");
+        }
+
+        Assert.Empty(sweep.Poses);
+        Assert.Empty(sweep.Traces);
+        Assert.False(sweep.TowedNoseFirst);
+        Assert.False(sweep.Started);
     }
 
     /// <summary>The navigator's turn-about pieces now: the sweep of its current slow turn, a pending reversal arc, a brake leg.</summary>

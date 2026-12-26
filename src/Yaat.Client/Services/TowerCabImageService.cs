@@ -123,10 +123,7 @@ public sealed class TowerCabImageService : IDisposable
         // is synchronous and slow, is skipped because nothing would draw the result.
         if ((progress is ITowerCabRequest request) && (request.TrySkipDecode()))
         {
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug("Tower cab image {AirportId} {Res}Res: every caller left, skipping the decode", airportId, resolution);
-            }
+            _log.TowerCabImageResEveryCaller(airportId, resolution);
 
             return null;
         }
@@ -178,10 +175,7 @@ public sealed class TowerCabImageService : IDisposable
 
                 if (headResp.StatusCode == HttpStatusCode.NotFound)
                 {
-                    if (_log.IsEnabled(LogLevel.Debug))
-                    {
-                        _log.LogDebug("Tower cab image {AirportId} {Res}Res not found on server", airportId, resolution);
-                    }
+                    _log.TowerCabImageResNotFound(airportId, resolution);
 
                     return;
                 }
@@ -191,29 +185,18 @@ public sealed class TowerCabImageService : IDisposable
                     DateTime? serverLastModified = headResp.Content.Headers.LastModified?.UtcDateTime;
                     if ((serverLastModified is { } sm) && (sm <= fileInfo.LastWriteTimeUtc))
                     {
-                        if (_log.IsEnabled(LogLevel.Debug))
-                        {
-                            _log.LogDebug("Tower cab image {AirportId} {Res}Res is up to date", airportId, resolution);
-                        }
+                        _log.TowerCabImageResIsUp(airportId, resolution);
 
                         return;
                     }
 
-                    if (_log.IsEnabled(LogLevel.Debug))
-                    {
-                        _log.LogDebug("Tower cab image {AirportId} {Res}Res has been updated, re-downloading", airportId, resolution);
-                    }
+                    _log.TowerCabImageResHasBeen(airportId, resolution);
 
                     await DownloadAsync(request, serverLastModified);
                     return;
                 }
 
-                _log.LogWarning(
-                    "HEAD for tower cab image {AirportId} {Res}Res returned {Status}; using cached copy",
-                    airportId,
-                    resolution,
-                    headResp.StatusCode
-                );
+                _log.HEADForTowerCabImageRes(airportId, resolution, headResp.StatusCode);
                 return;
             }
 
@@ -221,17 +204,14 @@ public sealed class TowerCabImageService : IDisposable
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to check/download tower cab image {AirportId} {Res}Res", airportId, resolution);
+            _log.FailedToCheckDownloadTowerCab(ex, airportId, resolution);
         }
     }
 
     private async Task DownloadAsync(TowerCabImageRequest request, DateTime? serverLastModified)
     {
         (string url, string cachePath, string airportId, string resolution, _) = request;
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Downloading tower cab image {AirportId} {Res}Res from {Url}", airportId, resolution, url);
-        }
+        _log.DownloadingTowerCabImageResFrom(airportId, resolution, url);
 
         // ResponseHeadersRead ends the client's own timeout at the headers, so the body is timed here: a stalled body
         // throws, and the caller's failure path keeps the cached copy.
@@ -239,10 +219,7 @@ public sealed class TowerCabImageService : IDisposable
         using HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug("Tower cab image {AirportId} {Res}Res not found (404)", airportId, resolution);
-            }
+            _log.TowerCabImageResNotFound2(airportId, resolution);
 
             return;
         }
@@ -261,13 +238,8 @@ public sealed class TowerCabImageService : IDisposable
     }
 
     /// <summary>Logs at Information that the airport's tower cab image at the resolution is cached, with its size.</summary>
-    private void LogCached(string airportId, string resolution, byte[] bytes)
-    {
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("Cached tower cab image {AirportId} {Res}Res ({Size:N0} bytes)", airportId, resolution, bytes.Length);
-        }
-    }
+    private void LogCached(string airportId, string resolution, byte[] bytes) =>
+        _log.CachedTowerCabImageResBytes(airportId, resolution, bytes.Length);
 
     private TowerCabImage? DecodeImage(string path, string airportId)
     {
@@ -276,14 +248,14 @@ public sealed class TowerCabImageService : IDisposable
             (double BLLat, double BLLon, double TRLat, double TRLon)? bounds = ExtractGpsBounds(path);
             if (bounds is null)
             {
-                _log.LogWarning("Tower cab image {AirportId} has no EXIF GPS data", airportId);
+                _log.TowerCabImageHasNoEXIF(airportId);
                 return null;
             }
 
             using var decoded = SKBitmap.Decode(path);
             if (decoded is null)
             {
-                _log.LogWarning("Failed to decode tower cab image {AirportId}", airportId);
+                _log.FailedToDecodeTowerCabImage(airportId);
                 return null;
             }
 
@@ -305,20 +277,13 @@ public sealed class TowerCabImageService : IDisposable
                 working = decoded.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell));
                 if (working is null)
                 {
-                    _log.LogWarning("Failed to downscale tower cab image {AirportId}", airportId);
+                    _log.FailedToDownscaleTowerCabImage(airportId);
                     return null;
                 }
 
                 if (_log.IsEnabled(LogLevel.Debug))
                 {
-                    _log.LogDebug(
-                        "Downscaled tower cab image {AirportId} from {OldW}x{OldH} to {NewW}x{NewH}",
-                        airportId,
-                        decoded.Width,
-                        decoded.Height,
-                        newW,
-                        newH
-                    );
+                    _log.DownscaledTowerCabImageFromX(airportId, decoded.Width, decoded.Height, newW, newH);
                 }
             }
             else
@@ -336,7 +301,7 @@ public sealed class TowerCabImageService : IDisposable
 
             if (image is null)
             {
-                _log.LogWarning("Failed to wrap tower cab image {AirportId} as SKImage", airportId);
+                _log.FailedToWrapTowerCabImage(airportId);
                 return null;
             }
 
@@ -344,23 +309,14 @@ public sealed class TowerCabImageService : IDisposable
 
             if (_log.IsEnabled(LogLevel.Debug))
             {
-                _log.LogDebug(
-                    "Tower cab image {AirportId}: {W}x{H}, bounds ({BLLat:F6},{BLLon:F6})-({TRLat:F6},{TRLon:F6})",
-                    airportId,
-                    image.Width,
-                    image.Height,
-                    blLat,
-                    blLon,
-                    trLat,
-                    trLon
-                );
+                _log.TowerCabImageXBounds(airportId, image.Width, image.Height, blLat, blLon, trLat, trLon);
             }
 
             return new TowerCabImage(image, blLat, blLon, trLat, trLon);
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to decode tower cab image {AirportId}", airportId);
+            _log.FailedToDecodeTowerCabImage2(ex, airportId);
             return null;
         }
     }
@@ -438,4 +394,64 @@ public sealed class TowerCabImageService : IDisposable
     }
 
     public void Dispose() => _http.Dispose();
+}
+
+internal static partial class TowerCabImageServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId} {Res}Res: every caller left, skipping the decode")]
+    internal static partial void TowerCabImageResEveryCaller(this ILogger logger, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId} {Res}Res not found on server")]
+    internal static partial void TowerCabImageResNotFound(this ILogger logger, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId} {Res}Res is up to date")]
+    internal static partial void TowerCabImageResIsUp(this ILogger logger, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId} {Res}Res has been updated, re-downloading")]
+    internal static partial void TowerCabImageResHasBeen(this ILogger logger, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "HEAD for tower cab image {AirportId} {Res}Res returned {Status}; using cached copy")]
+    internal static partial void HEADForTowerCabImageRes(this ILogger logger, string airportId, string res, HttpStatusCode status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to check/download tower cab image {AirportId} {Res}Res")]
+    internal static partial void FailedToCheckDownloadTowerCab(this ILogger logger, Exception ex, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading tower cab image {AirportId} {Res}Res from {Url}")]
+    internal static partial void DownloadingTowerCabImageResFrom(this ILogger logger, string airportId, string res, string url);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId} {Res}Res not found (404)")]
+    internal static partial void TowerCabImageResNotFound2(this ILogger logger, string airportId, string res);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Cached tower cab image {AirportId} {Res}Res ({Size:N0} bytes)")]
+    internal static partial void CachedTowerCabImageResBytes(this ILogger logger, string airportId, string res, int size);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Tower cab image {AirportId} has no EXIF GPS data")]
+    internal static partial void TowerCabImageHasNoEXIF(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to decode tower cab image {AirportId}")]
+    internal static partial void FailedToDecodeTowerCabImage(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to downscale tower cab image {AirportId}")]
+    internal static partial void FailedToDownscaleTowerCabImage(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Downscaled tower cab image {AirportId} from {OldW}x{OldH} to {NewW}x{NewH}")]
+    internal static partial void DownscaledTowerCabImageFromX(this ILogger logger, string airportId, int oldW, int oldH, int newW, int newH);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to wrap tower cab image {AirportId} as SKImage")]
+    internal static partial void FailedToWrapTowerCabImage(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab image {AirportId}: {W}x{H}, bounds ({BLLat:F6},{BLLon:F6})-({TRLat:F6},{TRLon:F6})")]
+    internal static partial void TowerCabImageXBounds(
+        this ILogger logger,
+        string airportId,
+        int w,
+        int h,
+        double bLLat,
+        double bLLon,
+        double tRLat,
+        double tRLon
+    );
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to decode tower cab image {AirportId}")]
+    internal static partial void FailedToDecodeTowerCabImage2(this ILogger logger, Exception ex, string airportId);
 }

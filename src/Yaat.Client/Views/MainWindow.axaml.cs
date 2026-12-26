@@ -32,7 +32,7 @@ using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Views;
 
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger("MainWindow");
 
@@ -634,23 +634,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.LogInformation("Auto-creating room for scenario {ScenarioId}", scenarioId);
-            }
+            log.AutoCreatingRoomForScenario(scenarioId);
             vm.StatusText = "Creating room...";
             await vm.CreateRoomCommand.ExecuteAsync(null);
 
             if (!vm.IsInRoom)
             {
-                log.LogWarning("Auto-create room failed — cannot load scenario");
+                log.AutoCreateRoomFailedCannotLoad();
                 return;
             }
 
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.LogInformation("Fetching scenario {ScenarioId} from vNAS API", scenarioId);
-            }
+            log.FetchingScenarioFromVNASAPI(scenarioId);
             vm.StatusText = $"Fetching scenario {scenarioId}...";
             VnasFetchResult<string> fetched;
             using (var training = new VnasTrainingClient())
@@ -660,24 +654,18 @@ public partial class MainWindow : Window
 
             if (!fetched.Succeeded)
             {
-                if (log.IsEnabled(LogLevel.Warning))
-                {
-                    log.LogWarning("Failed to fetch scenario {ScenarioId}: {Reason}", scenarioId, fetched.Failure);
-                }
+                log.FailedToFetchScenario(scenarioId, fetched.Failure);
 
                 vm.StatusText = $"--scenario: failed to fetch scenario '{scenarioId}'";
                 return;
             }
 
-            if (log.IsEnabled(LogLevel.Information))
-            {
-                log.LogInformation("Auto-loading scenario {ScenarioId}", scenarioId);
-            }
+            log.AutoLoadingScenario(scenarioId);
             await vm.AutoLoadScenarioFromJsonAsync(fetched.Value, scenarioId, scenarioId);
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Auto-load scenario failed");
+            log.AutoLoadScenarioFailed(ex);
             vm.StatusText = $"--scenario: {ex.Message}";
         }
     }
@@ -2710,7 +2698,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "{Title} failed", title);
+            Log.Failed(ex, title);
             vm.StatusText = $"{title} failed: {ex.Message}";
         }
     }
@@ -3068,7 +3056,7 @@ public partial class MainWindow : Window
         {
             // Opening the session report failed: log it, and drop the half-built window so a second
             // click retries instead of re-activating a window that never showed.
-            Log.LogError(ex, "Failed to open the session report");
+            Log.FailedToOpenTheSessionReport(ex);
             if (ReferenceEquals(_sessionReportWindow, window))
             {
                 _sessionReportWindow = null;
@@ -3099,7 +3087,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Export room as scenario failed");
+            Log.ExportRoomAsScenarioFailed(ex);
             vm.StatusText = $"Export error: {ex.Message}";
         }
     }
@@ -3253,7 +3241,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Tools › Import / Export failed");
+            Log.ToolsImportExportFailed(ex);
         }
     }
 
@@ -3296,7 +3284,7 @@ public partial class MainWindow : Window
 
         if (commandInput is null)
         {
-            Log.LogWarning("Live traffic… found no command input to open the session flyout on");
+            Log.LiveTrafficFoundNoCommandInput();
             return;
         }
 
@@ -3330,7 +3318,7 @@ public partial class MainWindow : Window
             }
         }
 
-        Log.LogDebug("The element focused before Settings opened cannot take focus again; focusing the command input");
+        Log.TheElementFocusedBeforeSettingsOpened();
         FocusActiveCommandInput();
     }
 
@@ -3427,7 +3415,7 @@ public partial class MainWindow : Window
                 // Fire-and-forget: the swap loads a model for seconds while the mic shows Warming.
                 _ = vm.SwapSttEngineAsync()
                     .ContinueWith(
-                        t => Log.LogError(t.Exception, "Swapping in the speech-recognition engine Settings applied failed"),
+                        t => Log.SwappingInTheSpeechRecognitionEngine(t.Exception),
                         CancellationToken.None,
                         TaskContinuationOptions.OnlyOnFaulted,
                         TaskScheduler.Default
@@ -3438,7 +3426,7 @@ public partial class MainWindow : Window
                 // Fire-and-forget: the warm loads a model for seconds while the mic shows Warming.
                 _ = vm.WarmSpeechModelsAsync()
                     .ContinueWith(
-                        t => Log.LogError(t.Exception, "Warming the speech models Settings applied failed"),
+                        t => Log.WarmingTheSpeechModelsSettingsApplied(t.Exception),
                         CancellationToken.None,
                         TaskContinuationOptions.OnlyOnFaulted,
                         TaskScheduler.Default
@@ -3781,7 +3769,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            Log.LogError(ex, "Reading the speech benchmark reference {Path} failed; the window shows no reference figures", path);
+            Log.ReadingTheSpeechBenchmarkReferenceFailed(ex, path);
             return null;
         }
     }
@@ -3799,7 +3787,7 @@ public partial class MainWindow : Window
             // Fire-and-forget: the swap loads a model for seconds while the mic shows Warming.
             _ = vm.SwapSttEngineAsync()
                 .ContinueWith(
-                    t => Log.LogError(t.Exception, "Swapping in the speech-recognition engine the speech benchmark applied failed"),
+                    t => Log.SwappingInTheSpeechRecognitionEngine2(t.Exception),
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
                     TaskScheduler.Default
@@ -4089,12 +4077,7 @@ public partial class MainWindow : Window
         // path got, so every decision on this path logs.
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "MainWindow closing: reason={Reason} programmatic={Programmatic} confirmed={Confirmed}",
-                e.CloseReason,
-                e.IsProgrammatic,
-                _isConfirmedClose
-            );
+            Log.MainWindowClosingReasonProgrammaticConfirmed(e.CloseReason, e.IsProgrammatic, _isConfirmedClose);
         }
 
         bool hasActiveScenario = DataContext is MainViewModel vm && vm.IsConnected && vm.IsInRoom && vm.HasScenario;
@@ -4179,33 +4162,9 @@ public partial class MainWindow : Window
             AppLifetime.MarkShuttingDown();
         }
 
-        if (_isMainWindowClosing && _globalKeyHook is { } hook)
+        if (_isMainWindowClosing)
         {
-            Log.LogInformation("MainWindow closing: disposing global key hook");
-            hook.KeyDown -= OnGlobalKeyDown;
-            hook.KeyUp -= OnGlobalKeyUp;
-            hook.Dispose();
-            _globalKeyHook = null;
-            Log.LogInformation("MainWindow closing: global key hook disposed");
-        }
-
-        if (_isMainWindowClosing && _richPresence is { } richPresence)
-        {
-            // Bounded internally the same way the key hook's teardown is: closing the IPC connection
-            // must not be able to hold up shutdown on the UI thread.
-            richPresence.Dispose();
-            _richPresence = null;
-            if (DataContext is MainViewModel presenceVm)
-            {
-                presenceVm.RichPresence = null;
-            }
-        }
-
-        if (_isMainWindowClosing && _autoConnectCts is { } cts)
-        {
-            cts.Cancel();
-            cts.Dispose();
-            _autoConnectCts = null;
+            Dispose();
         }
 
         if (_isMainWindowClosing && !_sttDownloadsDisposed && DataContext is MainViewModel downloadsVm)
@@ -4218,10 +4177,46 @@ public partial class MainWindow : Window
         if (_isMainWindowClosing)
         {
             DisposeScopesAtExit();
-            Log.LogInformation("MainWindow closing: teardown complete, close proceeding");
+            Log.MainWindowClosingTeardownCompleteCloseProceeding();
         }
 
         base.OnClosing(e);
+    }
+
+    /// <summary>
+    /// Disposes the global key hook, the Discord presence and the auto-connect cancellation; <see cref="OnClosing"/> calls it
+    /// once the main window is really closing. Each part is nulled as it goes, so a second call does nothing.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_globalKeyHook is { } hook)
+        {
+            Log.MainWindowClosingDisposingGlobalKeyHook();
+            hook.KeyDown -= OnGlobalKeyDown;
+            hook.KeyUp -= OnGlobalKeyUp;
+            hook.Dispose();
+            _globalKeyHook = null;
+            Log.MainWindowClosingGlobalKeyHookDisposed();
+        }
+
+        if (_richPresence is { } richPresence)
+        {
+            // Bounded internally the same way the key hook's teardown is: closing the IPC connection
+            // must not be able to hold up shutdown on the UI thread.
+            richPresence.Dispose();
+            _richPresence = null;
+            if (DataContext is MainViewModel presenceVm)
+            {
+                presenceVm.RichPresence = null;
+            }
+        }
+
+        if (_autoConnectCts is { } cts)
+        {
+            cts.Cancel();
+            cts.Dispose();
+            _autoConnectCts = null;
+        }
     }
 
     /// <summary>
@@ -4363,4 +4358,75 @@ public partial class MainWindow : Window
 
         base.OnKeyUp(e);
     }
+}
+
+internal static partial class MainWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-creating room for scenario {ScenarioId}")]
+    internal static partial void AutoCreatingRoomForScenario(this ILogger logger, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Auto-create room failed — cannot load scenario")]
+    internal static partial void AutoCreateRoomFailedCannotLoad(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fetching scenario {ScenarioId} from vNAS API")]
+    internal static partial void FetchingScenarioFromVNASAPI(this ILogger logger, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch scenario {ScenarioId}: {Reason}")]
+    internal static partial void FailedToFetchScenario(this ILogger logger, string scenarioId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Auto-loading scenario {ScenarioId}")]
+    internal static partial void AutoLoadingScenario(this ILogger logger, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Auto-load scenario failed")]
+    internal static partial void AutoLoadScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Title} failed")]
+    internal static partial void Failed(this ILogger logger, Exception ex, string title);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to open the session report")]
+    internal static partial void FailedToOpenTheSessionReport(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Export room as scenario failed")]
+    internal static partial void ExportRoomAsScenarioFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Tools › Import / Export failed")]
+    internal static partial void ToolsImportExportFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live traffic… found no command input to open the session flyout on")]
+    internal static partial void LiveTrafficFoundNoCommandInput(this ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "The element focused before Settings opened cannot take focus again; focusing the command input"
+    )]
+    internal static partial void TheElementFocusedBeforeSettingsOpened(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the speech-recognition engine Settings applied failed")]
+    internal static partial void SwappingInTheSpeechRecognitionEngine(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Warming the speech models Settings applied failed")]
+    internal static partial void WarmingTheSpeechModelsSettingsApplied(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reading the speech benchmark reference {Path} failed; the window shows no reference figures")]
+    internal static partial void ReadingTheSpeechBenchmarkReferenceFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the speech-recognition engine the speech benchmark applied failed")]
+    internal static partial void SwappingInTheSpeechRecognitionEngine2(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "MainWindow closing: reason={Reason} programmatic={Programmatic} confirmed={Confirmed}")]
+    internal static partial void MainWindowClosingReasonProgrammaticConfirmed(
+        this ILogger logger,
+        WindowCloseReason reason,
+        bool programmatic,
+        bool confirmed
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "MainWindow closing: disposing global key hook")]
+    internal static partial void MainWindowClosingDisposingGlobalKeyHook(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "MainWindow closing: global key hook disposed")]
+    internal static partial void MainWindowClosingGlobalKeyHookDisposed(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "MainWindow closing: teardown complete, close proceeding")]
+    internal static partial void MainWindowClosingTeardownCompleteCloseProceeding(this ILogger logger);
 }

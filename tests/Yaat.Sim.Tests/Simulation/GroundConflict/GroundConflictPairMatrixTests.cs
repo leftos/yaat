@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -8,6 +9,7 @@ using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Tests.Authoring;
 
 namespace Yaat.Sim.Tests.Simulation.GroundConflict;
@@ -136,6 +138,44 @@ public partial class GroundConflictPairMatrixTests
     private const double SideEdgeMinFt = 60.0;
     private const int PushBudgetSeconds = 300;
 
+    /// <summary>How far along D3's push track the routeless mover and shadow of the YAAT-4147 cases stand, feet.</summary>
+    private const double RoutelessAlleyFt = 150.0;
+
+    /// <summary>How far ahead of the routeless mover, along its heading, the tow pushing across its line stands, feet.</summary>
+    private const double RoutelessTowAheadFt = 130.0;
+
+    /// <summary>How far to the left of the routeless mover's line the tow pushing across it stands, feet.</summary>
+    private const double RoutelessTowAbeamFt = 90.0;
+
+    /// <summary>
+    /// How far to the left of the shadow's line the tow pushing across it stands, feet: its live pose clear of the line, its tail
+    /// reaching it soon.
+    /// </summary>
+    private const double ShadowTowAbeamFt = 110.0;
+
+    /// <summary>The SFO node of the 01L/19R entry bar on G the YAAT-4147 runway crosser starts its crossing from.</summary>
+    private const int SfoG01LEntryBarNodeId = 878;
+
+    /// <summary>The routeless mover and shadow of the YAAT-4147 cases: a C172 at 10 kt.</summary>
+    private const string RoutelessType = "C172";
+
+    private const double RoutelessKts = 10.0;
+
+    /// <summary>How many passes the held routeless mover case runs at most.</summary>
+    private const int HeldRunPasses = 3000;
+
+    /// <summary>How far along the pull track, from the puller, the shadow of the pull case crosses it, feet.</summary>
+    private const double PullShadowAlongFt = 130.0;
+
+    private const string CrosserType = "C172";
+    private const double CrosserKts = 10.0;
+
+    /// <summary>How far ahead of the runway crosser, along its heading, the tow's push crosses its path, feet.</summary>
+    private const double CrosserTowAheadFt = 100.0;
+
+    /// <summary>How far to the left of the runway crosser's path the tow pushing across it stands, feet.</summary>
+    private const double CrosserTowAbeamFt = 120.0;
+
     /// <summary>The fixed session start every world in this class is anchored to, so nothing in a pin reads the process day.</summary>
     private static readonly DateTime PinnedSessionStartUtc = new(2026, 12, 18, 0, 0, 0, DateTimeKind.Utc);
 
@@ -256,6 +296,190 @@ public partial class GroundConflictPairMatrixTests
         AircraftState pusher = PusherOff(stand, push);
         AircraftState other = MoverAhead(layout, pusher.Position, push, mover);
         Expect([pusherOutcome, moverOutcome], OnePass(layout, pusher, other));
+    }
+
+    /// <summary>
+    /// YAAT-4147: a C172 with no route rolling at 10 kt across the alley off SFO's D3, and a B738 tow under way 90 ft to its left
+    /// and 130 ft ahead pushing across its heading: judged by the mover's extrapolated sweep (a straight line along its heading out to
+    /// 800 ft) against the tow's swept path, the tow's live pose is already in the zone, so the mover gives way to the pushback at
+    /// its last clear sample and the tow is not limited.
+    /// </summary>
+    [Fact]
+    public void PushMover_RoutelessMoverCrossingAMovedTowsPath_ItsExtrapolatedSweepHoldsIt()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        (AircraftState mover, AircraftState tow) = RoutelessPairOffSfoD3(layout, RoutelessTowAbeamFt);
+        Expect(["limit=- yield=- warn=[]", "limit=8.88 yield=PSH warn=[]"], OnePass(layout, tow, mover));
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.Contains("[PushSweep] PSH/ARR: zone entry", StringComparison.Ordinal)
+                && l.EndsWith("ARR holds (the other is in the zone)", StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>
+    /// YAAT-4147: the crossing of <see cref="PushTaxier_TaxierCrossingAMovedTowsPath_TaxierHoldsAtItsLastClearSampleThenGoes"/> with the
+    /// CRJ200 a FOLLOWG follower driving the same one-edge route: judged by its driven route's swept path, it holds at its last
+    /// clear sample as the routed taxier does, and the push is not limited.
+    /// </summary>
+    [Fact]
+    public void PushMover_FollowerCrossingAMovedTowsPath_ItsDrivenRouteHoldsIt()
+    {
+        if (CrossingStage() is not { } stage)
+        {
+            return;
+        }
+
+        AircraftState follower = FollowerTo(stage.Layout, Project(stage.Across, stage.Push + 120.0, HeldShortFt), stage.Push + 120.0, stage.Beyond);
+        Assert.NotNull(FollowingPhase.DrivenRouteOf(follower));
+        Expect(["limit=- yield=- warn=[]", "limit=6.12 yield=PSH warn=[]"], OnePass(stage.Layout, stage.Pusher, follower));
+        Assert.Contains(
+            _passLog,
+            l => l.EndsWith("zone entry 7.5ft/10.0ft along, last clear 5.0ft/5.0ft, ARR holds (tow under way)", StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>
+    /// YAAT-4147: a C172 crossing SFO's 01L on G at 10 kt from its entry bar, its crossing slice built, and a B738 tow 120 ft to its
+    /// left and 100 ft ahead pushing across its path: judged by the crosser's path ahead against the tow's swept path, the tow
+    /// holds (a runway crosser is never held for a tow) and the crosser is not limited.
+    /// </summary>
+    [Fact]
+    public void PushMover_RunwayCrosserWithItsPathAhead_TheTowHoldsForItsSweptPath()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        AircraftState crosser = CrosserOnSfoG(layout);
+        double crossDeg = crosser.TrueHeading.Degrees;
+        LatLon onItsPath = Project(crosser.Position, crossDeg, CrosserTowAheadFt);
+        AircraftState tow = TowAcross(Project(onItsPath, crossDeg - 90.0, CrosserTowAbeamFt), crossDeg + 90.0);
+        Expect(["limit=3.51 yield=CROSS warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, tow, crosser));
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.Contains("[PushSweep] PSH/CROSS: zone entry", StringComparison.Ordinal)
+                && l.EndsWith("PSH holds (never held for a tow)", StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>
+    /// YAAT-4147: the routeless mover of <see cref="PushMover_RoutelessMoverCrossingAMovedTowsPath_ItsExtrapolatedSweepHoldsIt"/> as a
+    /// live-traffic shadow, the tow 110 ft to the left of its line: judged by its extrapolated sweep, the tow holds (a shadow never yields) and
+    /// no limit is written on the shadow.
+    /// </summary>
+    [Fact]
+    public void PushMover_MovingShadowCrossingAMovedTowsPath_TheTowHoldsAndTheShadowIsNeverLimited()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        (AircraftState shadow, AircraftState tow) = RoutelessPairOffSfoD3(layout, ShadowTowAbeamFt);
+        shadow.LiveTraffic = new AircraftLiveTraffic();
+        Expect(["limit=2.75 yield=ARR warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, tow, shadow));
+        Assert.Null(shadow.Ground.SpeedLimit);
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.Contains("[PushSweep] PSH/ARR: zone entry", StringComparison.Ordinal)
+                && l.EndsWith("PSH holds (never held for a tow)", StringComparison.Ordinal)
+        );
+    }
+
+    /// <summary>
+    /// YAAT-4147: the routeless mover and moved tow of <see cref="PushMover_RoutelessMoverCrossingAMovedTowsPath_ItsExtrapolatedSweepHoldsIt"/>
+    /// run pass by pass, the mover flown as physics flies it (<see cref="AdvanceAsPhysics"/>): held to a stop short of the tow's
+    /// swept path, it comes to rest and its commanded speed is cleared, so nothing speeds it back up. On every pass after, the pair
+    /// is still judged by the swept paths, the mover the holder, until the tow clears the zone and the mover is released.
+    /// </summary>
+    [Fact]
+    public void PushMover_RoutelessMoverHeldToAStop_StaysJudgedBySweptPathsUntilTheTowClears()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        (AircraftState mover, AircraftState tow) = RoutelessPairOffSfoD3(layout, RoutelessTowAbeamFt);
+        mover.Targets.TargetSpeed = RoutelessKts;
+        double pushDeg = tow.Ground.PushbackTrueHeading?.Degrees ?? throw new InvalidOperationException("the tow has no push heading");
+        var towRun = new RunMover(tow, PushKts, pushDeg);
+        double moverDeg = mover.TrueHeading.Degrees;
+        int stoppedPasses = 0;
+        string[]? releaseLog = null;
+        for (int pass = 0; (pass < HeldRunPasses) && (releaseLog is null); pass++)
+        {
+            bool stopped = mover.Targets.TargetSpeed is null;
+            var log = new List<string>();
+            GroundConflictDetector.ApplySpeedLimits([tow, mover], layout, PassSeconds, log.Add);
+            Advance(towRun);
+            AdvanceAsPhysics(mover, moverDeg);
+            if (!stopped)
+            {
+                continue;
+            }
+
+            if (mover.Ground.SpeedLimit is null)
+            {
+                releaseLog = [.. log];
+                break;
+            }
+
+            Assert.True(
+                log.Any(l =>
+                    l.Contains("[PushSweep] PSH/ARR: zone entry", StringComparison.Ordinal) && l.Contains("ARR holds (", StringComparison.Ordinal)
+                ),
+                $"pass {pass}: the held mover left the swept paths: {string.Join(" | ", log)}"
+            );
+            stoppedPasses++;
+        }
+
+        _output.WriteLine($"stopped passes: {stoppedPasses}");
+        Assert.True(stoppedPasses > 0, "the mover was never held to a stop, or was released the first pass it stood stopped");
+        Assert.NotNull(releaseLog);
+        Assert.True(
+            releaseLog.Any(l => l.EndsWith("[PushSweep] PSH/ARR: swept paths share no zone, no limit", StringComparison.Ordinal)),
+            $"the stopped mover was released without the swept paths parting: {string.Join(" | ", releaseLog)}"
+        );
+    }
+
+    /// <summary>
+    /// YAAT-4147: a CRJ200 pull under way off D3, and a live-traffic shadow CRJ200 at 8 kt square toward the pull track ahead of
+    /// the tug: a crossing pair judged by the swept paths (the shadow's extrapolated sweep against the pull's), not the crossing
+    /// rules: the tow holds (a shadow never yields) and no limit is written on the shadow.
+    /// </summary>
+    [Fact]
+    public void PullMover_MovingShadowCrossingAMovedPullsPath_TheTowHoldsAndTheShadowIsNeverLimited()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double push = PushDeg(stand);
+        AircraftState puller = MovedPuller(stand, push, PullOffFt, LongPushLeftFt, CrossingType);
+        LatLon at = Project(Project(puller.Position, push, PullShadowAlongFt), push - 90.0, PullCrossAbeamFt);
+        AircraftState shadow = Taxier("ARR", at, new TaxiSetup(push + 90.0, MoverKts, null, CrossingType));
+        shadow.LiveTraffic = new AircraftLiveTraffic();
+        Expect(["limit=3.06 yield=ARR warn=[]", "limit=- yield=- warn=[]"], OnePass(layout, puller, shadow));
+        Assert.Null(shadow.Ground.SpeedLimit);
+        Assert.Contains(
+            _passLog,
+            l =>
+                l.Contains("[PushSweep] TUG/ARR: zone entry", StringComparison.Ordinal)
+                && l.EndsWith("TUG holds (never held for a tow)", StringComparison.Ordinal)
+        );
+        Assert.DoesNotContain(_passLog, l => l.Contains("[Crossing]", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -1001,6 +1225,25 @@ public partial class GroundConflictPairMatrixTests
         }
     }
 
+    /// <summary>
+    /// Moves <paramref name="ac"/> for one pass along <paramref name="travelDeg"/> as physics flies an aircraft with no phase:
+    /// toward its commanded speed (<see cref="ControlTargets.TargetSpeed"/>), gaining at most <see cref="GainKtsPerPass"/>, held to
+    /// its limit; a limit of 0 kt that brings it to rest clears its commanded speed (physics' arrival at a 0 kt speed limit), and
+    /// with none commanded it keeps its speed under the limit, never speeding back up.
+    /// </summary>
+    private static void AdvanceAsPhysics(AircraftState ac, double travelDeg)
+    {
+        double limitKts = ac.Ground.SpeedLimit ?? double.MaxValue;
+        double kts = ac.Targets.TargetSpeed is { } targetKts ? Math.Min(targetKts, ac.GroundSpeed + GainKtsPerPass) : ac.GroundSpeed;
+        ac.IndicatedAirspeed = Math.Max(Math.Min(kts, limitKts), 0.0);
+        if ((ac.IndicatedAirspeed <= 0.0) && (limitKts <= 0.0))
+        {
+            ac.Targets.TargetSpeed = null;
+        }
+
+        ac.Position = Project(ac.Position, travelDeg, ac.IndicatedAirspeed * GeoMath.FeetPerNm / 3600.0 * PassSeconds);
+    }
+
     /// <summary>A mover of a multi-pass case: the aircraft, the speed it goes at when nothing limits it, and the bearing it goes on.</summary>
     private sealed record RunMover(AircraftState Aircraft, double FreeKts, double TravelDeg);
 
@@ -1288,6 +1531,147 @@ public partial class GroundConflictPairMatrixTests
         return target is null
             ? throw new InvalidOperationException("SFO has no far-side 28L hold-short bar paired with the near-side one")
             : (approach.Id, target.Id);
+    }
+
+    /// <summary>
+    /// The crossing stage of the YAAT-4147 cases: the SFO layout, a B738 tow moved off D3 with 400 ft of its push left, its push
+    /// track, the point <see cref="CrossAlongFt"/> along it and <see cref="CrossAbeamFt"/> to its left, and the node beyond the track a
+    /// routed crossing goes to; null when SFO is missing.
+    /// </summary>
+    private static CrossingStageSetup? CrossingStage()
+    {
+        if (new TestAirportGroundData().GetLayout("SFO") is not { } layout)
+        {
+            return null;
+        }
+
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double push = PushDeg(stand);
+        AircraftState pusher = MovedPusher(stand, push, LongPushLeftFt);
+        LatLon across = Project(Project(pusher.Position, push, CrossAlongFt), push - 90.0, CrossAbeamFt);
+        return new CrossingStageSetup(layout, pusher, push, across, RouteNodeToward(layout, across, push + 90.0));
+    }
+
+    /// <summary>
+    /// A <see cref="RoutelessType"/> "ARR" with no route and no phase at <see cref="RoutelessKts"/> in the alley off SFO's D3,
+    /// <see cref="RoutelessAlleyFt"/> along its push track and nose square across it, and a B738 tow under way
+    /// <paramref name="abeamFt"/> to its left and <see cref="RoutelessTowAheadFt"/> ahead, pushing across its heading
+    /// (<see cref="MovedTowAcross"/>).
+    /// </summary>
+    private static (AircraftState Mover, AircraftState Tow) RoutelessPairOffSfoD3(AirportGroundLayout layout, double abeamFt)
+    {
+        GroundNode stand = layout.FindParkingByName(PushStand) ?? throw new InvalidOperationException($"SFO has no stand {PushStand}");
+        double headingDeg = PushDeg(stand) + 90.0;
+        LatLon at = Project(stand.Position, PushDeg(stand), RoutelessAlleyFt);
+        AircraftState mover = Taxier("ARR", at, new TaxiSetup(headingDeg, RoutelessKts, null, RoutelessType));
+        LatLon onItsLine = Project(at, headingDeg, RoutelessTowAheadFt);
+        return (mover, MovedTowAcross(Project(onItsLine, headingDeg - 90.0, abeamFt), headingDeg + 90.0));
+    }
+
+    /// <summary>
+    /// A B738 "PSH" on a straight 320 ft push along <paramref name="push"/> from <see cref="MovedFt"/> short of
+    /// <paramref name="at"/>, flown that far on so the move has moved the aircraft: a tow under way, at <paramref name="at"/>.
+    /// </summary>
+    private static AircraftState MovedTowAcross(LatLon at, double push)
+    {
+        LatLon from = Project(at, push, -MovedFt);
+        AircraftState tow = Taxier("PSH", from, new TaxiSetup(push + 180.0, PushKts, null, "B738"));
+        var tugMove = new PushbackPhase
+        {
+            Move = TugMove.Straight(PushbackLegKind.Push, 320.0),
+            PlannedEnd = Project(from, push, 320.0),
+            ContinuesIntoNextMove = false,
+            ContinuesStandPushOff = false,
+        };
+        tow.Phases = new PhaseList();
+        tow.Phases.Add(tugMove);
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(tow, ActiveRunways.Empty);
+        tow.Phases.Start(ctx);
+        tow.Ground.PushbackTrueHeading = new TrueHeading(push);
+        tow.Position = at;
+        tugMove.OnTick(ctx);
+        return tugMove.HasMoved ? tow : throw new InvalidOperationException("the staged tow has not moved");
+    }
+
+    private sealed record CrossingStageSetup(AirportGroundLayout Layout, AircraftState Pusher, double Push, LatLon Across, GroundNode Beyond);
+
+    /// <summary>
+    /// A <see cref="CrossingType"/> "ARR" at 8 kt at <paramref name="at"/>, nose on <paramref name="headingDeg"/>, told FOLLOWG and
+    /// driving a follow route along one straight layout edge to <paramref name="to"/> (restored from a snapshot, as a follow
+    /// already planned).
+    /// </summary>
+    private static AircraftState FollowerTo(AirportGroundLayout layout, LatLon at, double headingDeg, GroundNode to)
+    {
+        TaxiRoute route =
+            RoutedTaxierTo(at, headingDeg, to, CrossingType).Ground.AssignedTaxiRoute ?? throw new InvalidOperationException("no route");
+        AircraftState follower = Taxier("ARR", at, new TaxiSetup(headingDeg, MoverKts, null, CrossingType));
+        var dto = new FollowingPhaseDto
+        {
+            TargetCallsign = "LEAD",
+            TimeSinceLastLog = 0.0,
+            FollowRoute = route.ToSnapshot(),
+            Status = (int)PhaseStatus.Active,
+            ElapsedSeconds = 0.0,
+        };
+        follower.Phases = new PhaseList();
+        follower.Phases.Add(FollowingPhase.FromSnapshot(dto, layout));
+        follower.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+        return follower;
+    }
+
+    /// <summary>
+    /// A C172 "CROSS" at 10 kt on SFO's 01L/19R entry bar on G, taxied G B M1 M5 and crossing 01L with its slice built, nose on the
+    /// way to the far bar.
+    /// </summary>
+    private static AircraftState CrosserOnSfoG(AirportGroundLayout layout)
+    {
+        GroundNode entry = layout.Nodes[SfoG01LEntryBarNodeId];
+        var crosser = new AircraftState
+        {
+            Callsign = "CROSS",
+            AircraftType = CrosserType,
+            Position = entry.Position,
+            IsOnGround = true,
+            IndicatedAirspeed = CrosserKts,
+        };
+        Assert.True(
+            GroundCommandHandler
+                .TryTaxi(crosser, new TaxiCommand(Path: ["G", "B", "M1", "M5"], HoldShorts: [], Expedite: false, DestinationParking: "A6S"), layout)
+                .Success
+        );
+        TaxiRoute route = Assert.IsType<TaxiRoute>(crosser.Ground.AssignedTaxiRoute);
+        int entryIndex = route.Segments.FindIndex(s => s.FromNodeId == SfoG01LEntryBarNodeId);
+        TaxiRouteSegment farBarSegment = route
+            .Segments.Skip(entryIndex)
+            .First(s =>
+                (s.ToNodeId != entry.Id)
+                && (s.Edge.ToNode.Type == GroundNodeType.RunwayHoldShort)
+                && (s.Edge.ToNode.RunwayId?.Equals(entry.RunwayId) == true)
+            );
+        foreach (int barId in new[] { entry.Id, farBarSegment.ToNodeId })
+        {
+            route.GetHoldShortAt(barId)?.IsCleared = true;
+        }
+
+        crosser.TrueHeading = new TrueHeading(GeoMath.BearingTo(entry.Position, farBarSegment.Edge.ToNode.Position));
+        var crossing = new CrossingRunwayPhase(entry.Id, farBarSegment.ToNodeId, entry.RunwayId?.ToString());
+        crossing.OnStart(
+            new PhaseContext
+            {
+                ActiveRunways = ActiveRunways.Empty,
+                Aircraft = crosser,
+                Targets = crosser.Targets,
+                Category = AircraftCategory.Piston,
+                DeltaSeconds = 1.0 / SimulationEngine.PhysicsSubTickRate,
+                GroundLayout = layout,
+                Logger = NullLogger.Instance,
+            }
+        );
+        crosser.Phases = new PhaseList();
+        crosser.Phases.Add(crossing);
+        crosser.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+        Assert.NotNull(crossing.PathAhead(crosser));
+        return crosser;
     }
 
     private static double PushDeg(GroundNode stand) => new TrueHeading(stand.TrueHeading?.Degrees ?? 0.0).ToReciprocal().Degrees;

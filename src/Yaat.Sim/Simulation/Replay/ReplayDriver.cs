@@ -159,6 +159,13 @@ internal sealed class ReplayDriver(SimulationEngine engine)
             scenario.AtcPositions = [.. roster.Select(ResolvedAtcPosition.FromSnapshot)];
         }
 
+        // The controller-AI configuration the live session ran with: the replay never runs the brains, but publishes the positions
+        // they staffed (SimulationEngine.TickControllerAi), so pilots call the positions they called live.
+        if (recording.InitialControllerAi is { } controllerAi)
+        {
+            scenario.ControllerAi = ControllerAiConfig.FromSnapshot(controllerAi);
+        }
+
         // The strip bays, TDLS facility configurations, coordination channels and tower list airports the presets, the
         // mutations and the tick steps assume exist: the server's load builds them from the ARTCC, and the config and the
         // student position it needs are restored above. They survive the ClearSession the replay's range runs at t=0
@@ -256,7 +263,7 @@ internal sealed class ReplayDriver(SimulationEngine engine)
         }
         catch (JsonException ex)
         {
-            _engine.Logger.LogWarning(ex, "Failed to deserialize bundled ArtccConfig; replay will fall back to scenario-only resolution");
+            _engine.Logger.FailedToDeserializeBundledArtccConfigReplay(ex);
             return null;
         }
     }
@@ -328,4 +335,13 @@ internal sealed class ReplayDriver(SimulationEngine engine)
         // The integer itself on the fourth sub-tick, which also snaps away any floating-point drift across the four.
         scenario.ElapsedSeconds = atSecondEnd ? second : next;
     }
+}
+
+internal static partial class ReplayDriverLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Failed to deserialize bundled ArtccConfig; replay will fall back to scenario-only resolution"
+    )]
+    internal static partial void FailedToDeserializeBundledArtccConfigReplay(this ILogger logger, Exception ex);
 }

@@ -324,11 +324,11 @@ public static class MapEdits
     private static AirportMapDocument Replace(AirportMapDocument document, int featureIndex, MapFeature feature) =>
         new(document.Features.SetItem(featureIndex, feature), document.ForeignMembers);
 
-    private static void LogEdit(string edit, int featureIndex)
-    {
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("{Edit} on feature {Feature}", edit, featureIndex);
-        }
-    }
+    private static void LogEdit(string edit, int featureIndex) => Log.OnFeature(edit, featureIndex);
+}
+
+internal static partial class MapEditsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Edit} on feature {Feature}")]
+    internal static partial void OnFeature(this ILogger logger, string edit, int feature);
 }

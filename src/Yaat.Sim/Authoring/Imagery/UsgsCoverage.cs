@@ -39,12 +39,15 @@ public static class UsgsCoverage
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("{Lat},{Lon} is outside the USGS imagery coverage", latDeg, lonDeg);
-        }
+        Log.IsOutsideTheUSGSImageryCoverage(latDeg, lonDeg);
         return false;
     }
 
     private readonly record struct CoverageBox(double South, double North, double West, double East);
+}
+
+internal static partial class UsgsCoverageLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "{Lat},{Lon} is outside the USGS imagery coverage")]
+    internal static partial void IsOutsideTheUSGSImageryCoverage(this ILogger logger, double lat, double lon);
 }

@@ -12,6 +12,9 @@ namespace Yaat.Sim.Tests;
 /// </summary>
 public class TaxiRouteDefinitionTests
 {
+    private static readonly JsonSerializerOptions CompactJson = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     [Theory]
     [InlineData("W", "30", null, null, "TAXI W RWY 30")]
     [InlineData("K W", "28L", null, null, "TAXI K W RWY 28L")]
@@ -80,11 +83,8 @@ public class TaxiRouteDefinitionTests
             Tags = ["dep", "28R"],
         };
 
-        string json = JsonSerializer.Serialize(def, new JsonSerializerOptions { WriteIndented = false });
-        TaxiRouteDefinition? parsed = JsonSerializer.Deserialize<TaxiRouteDefinition>(
-            json,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-        );
+        string json = JsonSerializer.Serialize(def, CompactJson);
+        TaxiRouteDefinition? parsed = JsonSerializer.Deserialize<TaxiRouteDefinition>(json, CaseInsensitiveJson);
 
         Assert.NotNull(parsed);
         Assert.Equal(def.Name, parsed!.Name);

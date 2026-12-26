@@ -303,7 +303,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Favorite command execution failed");
+            _log.FavoriteCommandExecutionFailed(ex);
             CommandText = savedText;
             CommandCaretIndex = Math.Min(savedCaret, savedText.Length);
         }
@@ -553,7 +553,7 @@ public partial class MainViewModel
         FavoriteSet? set = _favoriteStore.GetSet(setId);
         if (set is null)
         {
-            _log.LogWarning("{Caller}: unknown set {SetId}", caller, setId);
+            _log.UnknownSet(caller, setId);
             return null;
         }
 
@@ -561,7 +561,7 @@ public partial class MainViewModel
         int index = ids.FindIndex(id => string.Equals(id, favoriteId, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
         {
-            _log.LogWarning("{Caller}: favorite {FavoriteId} is not in set {SetId}", caller, favoriteId, set.Id);
+            _log.FavoriteIsNotInSet(caller, favoriteId, set.Id);
             return null;
         }
 
@@ -627,7 +627,7 @@ public partial class MainViewModel
         bool sameSet = string.Equals(source.Set.Id, target.Set.Id, StringComparison.OrdinalIgnoreCase);
         if ((!sameSet) && (target.Ids.Contains(moving.Id, StringComparer.OrdinalIgnoreCase)))
         {
-            _log.LogWarning("PasteFavoriteOnto: set {SetId} already holds the cut button {FavoriteId}", target.Set.Id, moving.Id);
+            _log.PasteFavoriteOntoSetAlreadyHoldsTheCut(target.Set.Id, moving.Id);
             return null;
         }
 
@@ -758,4 +758,19 @@ public partial class MainViewModel
         _favoriteStore.ReplaceSetFavorites(set.Id, ids);
         RefreshDisplayFavorites();
     }
+}
+
+internal static partial class MainViewModelFavoritesLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Favorite command execution failed")]
+    internal static partial void FavoriteCommandExecutionFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Caller}: unknown set {SetId}")]
+    internal static partial void UnknownSet(this ILogger logger, string caller, string setId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Caller}: favorite {FavoriteId} is not in set {SetId}")]
+    internal static partial void FavoriteIsNotInSet(this ILogger logger, string caller, string favoriteId, string setId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "PasteFavoriteOnto: set {SetId} already holds the cut button {FavoriteId}")]
+    internal static partial void PasteFavoriteOntoSetAlreadyHoldsTheCut(this ILogger logger, string setId, string favoriteId);
 }

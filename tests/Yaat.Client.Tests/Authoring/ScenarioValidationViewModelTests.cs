@@ -433,7 +433,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
             if (count == 1)
             {
                 entered.SetResult();
-                Assert.True(release.Wait(HangGuard), "Hung: the test never released the first fetch.");
+                Assert.True(release.Wait(HangGuard, ct), "Hung: the test never released the first fetch.");
             }
             else
             {

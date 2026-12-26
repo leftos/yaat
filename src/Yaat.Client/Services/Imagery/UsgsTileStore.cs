@@ -53,10 +53,7 @@ internal sealed class UsgsTileStore(string root, TimeProvider time)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (_log.IsEnabled(LogLevel.Warning))
-            {
-                _log.LogWarning(ex, "Reading the cached imagery tile {Path} failed", path);
-            }
+            _log.ReadingTheCachedImageryTileFailed(ex, path);
             return null;
         }
     }
@@ -79,10 +76,7 @@ internal sealed class UsgsTileStore(string root, TimeProvider time)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (_log.IsEnabled(LogLevel.Warning))
-            {
-                _log.LogWarning(ex, "Writing the imagery tile {Path} failed; it is not cached", path);
-            }
+            _log.WritingTheImageryTileFailedIt(ex, path);
         }
         finally
         {
@@ -128,10 +122,19 @@ internal sealed class UsgsTileStore(string root, TimeProvider time)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug(ex, "Deleting the temporary tile file {Path} failed; it is left behind", path);
-            }
+            _log.DeletingTheTemporaryTileFileFailed(ex, path);
         }
     }
+}
+
+internal static partial class UsgsTileStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the cached imagery tile {Path} failed")]
+    internal static partial void ReadingTheCachedImageryTileFailed(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the imagery tile {Path} failed; it is not cached")]
+    internal static partial void WritingTheImageryTileFailedIt(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Deleting the temporary tile file {Path} failed; it is left behind")]
+    internal static partial void DeletingTheTemporaryTileFileFailed(this ILogger logger, Exception ex, string path);
 }

@@ -10,7 +10,7 @@ namespace Yaat.Client.Tests;
 /// by name) are listed with a suggested rename, each clash's Skip / Overwrite / Rename lands as chosen, and renames are
 /// validated before anything is written.
 /// </summary>
-public class SettingsBundleClashTests : IDisposable
+public sealed class SettingsBundleClashTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settingsbundle-clash-tests", Guid.NewGuid().ToString("N"));
 

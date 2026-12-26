@@ -173,7 +173,7 @@ public sealed class SttDownloads : IDisposable
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "The STT download manifest {Path} could not be read; no speech-recognition model can be downloaded", manifestPath);
+            Log.TheSTTDownloadManifestCouldNot(ex, manifestPath);
             return [];
         }
     }
@@ -186,12 +186,21 @@ public sealed class SttDownloads : IDisposable
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Information))
-            {
-                Log.LogInformation(ex, "The STT download manifest {Path} pins no GPU runtime for this platform", manifestPath);
-            }
+            Log.TheSTTDownloadManifestPinsNo(ex, manifestPath);
 
             return null;
         }
     }
+}
+
+internal static partial class SttDownloadsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The STT download manifest {Path} could not be read; no speech-recognition model can be downloaded"
+    )]
+    internal static partial void TheSTTDownloadManifestCouldNot(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The STT download manifest {Path} pins no GPU runtime for this platform")]
+    internal static partial void TheSTTDownloadManifestPinsNo(this ILogger logger, Exception ex, string path);
 }

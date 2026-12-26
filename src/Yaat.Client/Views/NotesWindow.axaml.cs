@@ -217,7 +217,7 @@ public partial class NotesWindow : Window
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException)
         {
-            Log.LogWarning(ex, "The notes could not be copied to the clipboard");
+            Log.TheNotesCouldNotBeCopied(ex);
         }
     }
 
@@ -246,7 +246,7 @@ public partial class NotesWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "The notes could not be saved to {Path}", path);
+            Log.TheNotesCouldNotBeSaved(ex, path);
             await MessageBoxPresenter.ShowStandardAsync(this, "Notes", $"Could not save the notes: {ex.Message}", ButtonEnum.Ok);
         }
     }
@@ -271,7 +271,7 @@ public partial class NotesWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
         {
-            Log.LogWarning(ex, "The notes could not be printed");
+            Log.TheNotesCouldNotBePrinted(ex);
         }
     }
 
@@ -283,4 +283,16 @@ public partial class NotesWindow : Window
         _editor.Document.TextChanged -= OnDocumentTextChanged;
         _viewModel.Flush();
     }
+}
+
+internal static partial class NotesWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notes could not be copied to the clipboard")]
+    internal static partial void TheNotesCouldNotBeCopied(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notes could not be saved to {Path}")]
+    internal static partial void TheNotesCouldNotBeSaved(this ILogger logger, Exception ex, string? path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notes could not be printed")]
+    internal static partial void TheNotesCouldNotBePrinted(this ILogger logger, Exception ex);
 }

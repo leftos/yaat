@@ -115,7 +115,7 @@ internal sealed class SessionSettingCommitter(
 
         if ((discarded > 0) && log.IsEnabled(LogLevel.Information))
         {
-            log.LogInformation("Discarded {Count} pending session setting(s): {Reason}", discarded, reason);
+            log.DiscardedPendingSessionSettingS(discarded, reason);
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed class SessionSettingCommitter(
     {
         if (!commits.TryGetValue(key, out Action? commit))
         {
-            log.LogError("No commit action is registered for session setting {Key}", key);
+            log.NoCommitActionIsRegisteredFor(key);
             return;
         }
 
@@ -178,7 +178,19 @@ internal sealed class SessionSettingCommitter(
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Failed to commit session setting {Key}", key);
+            log.FailedToCommitSessionSetting(ex, key);
         }
     }
+}
+
+internal static partial class SessionSettingCommitterLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Discarded {Count} pending session setting(s): {Reason}")]
+    internal static partial void DiscardedPendingSessionSettingS(this ILogger logger, int count, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No commit action is registered for session setting {Key}")]
+    internal static partial void NoCommitActionIsRegisteredFor(this ILogger logger, SessionSettingKey key);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to commit session setting {Key}")]
+    internal static partial void FailedToCommitSessionSetting(this ILogger logger, Exception ex, SessionSettingKey key);
 }

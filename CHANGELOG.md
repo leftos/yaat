@@ -8,6 +8,8 @@
 - The pilot refuses an EXIT {runway} it cannot fly with the runway reason: behind, does not cross, no room, or too late.
 - EXIT {runway} to a LAHSO lander, stopped or rolling, turns it onto that runway; the hold-short still bars every other exit past it.
 - After any runway exit, CROSS or CROSS {runway} taxis the aircraft along to the first runway hold bar ahead and across it.
+- EXIT takes a bare runway number, such as EXIT 1, and the pilot asks which runway when parallels share the number.
+- HS {runway} during the rollout, with or after an exit, is read back with the exit; the aircraft holds short there until a CROSS of that runway.
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
@@ -15,9 +17,18 @@
 - STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
 
+### Changed
+
+- Fix arguments name an airport by its ICAO id, such as KPAO; a bare PAO is refused unless a fix of that name lies within 1 NM.
+- CON and CONTACT now hand an aircraft off like CT; consolidation is typed CONS and CONS+, and older recordings and saved settings are converted.
+
 ### Fixed
 
-- Taxiing traffic no longer stops for a push or pull whose path it never meets; where paths meet, the waiting aircraft holds clear of the crossing.
+- A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
+- A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
+- Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.
+- Deleting an aircraft now removes its vTDLS entry, and TDLSDUMP clears an entry whose aircraft is already gone.
+- Taxiers, followers and runway crossers no longer stop for a push or pull whose path they never meet; where paths meet, the waiting aircraft holds clear.
 - A queued or delayed CT to a callsign two facilities share now resolves the same position after a snapshot restore or a delay as when it was issued.
 - A pilot still waiting for pushback after a STAND BY now asks again briefly, "still waiting on pushback at gate S7", without repeating the ATIS.
 - A PUSH now releases a HOLD on the aircraft, as TAXI does, so the tow no longer sits braked waiting for RES.
@@ -43,6 +54,8 @@
 - A handoff to an ERAM center a CRC controller is working is no longer auto-accepted, and an unaccepted one raises the unaccepted-handoff alert.
 - A stand given to an arrival during its landing rollout is no longer picked for a second arrival, by AI Ground or by that arrival's pilot.
 - Where two ground aircraft meet, one order decides who waits in every case, and an aircraft crossing a runway clears it before taxiing traffic.
+- In solo sessions, pilots handed to another position no longer hold up your frequency; each position's pilots take turns only with each other.
+- Textual ODPs follow the FAA's current edition; at Buchanan Field (KCCR), runways 1L/R and 32L/R now refer to the CONCORD ONE departure.
 
 ## v0.22.1-beta [2026/12/21]
 

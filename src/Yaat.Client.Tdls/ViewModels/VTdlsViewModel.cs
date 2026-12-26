@@ -298,7 +298,7 @@ public partial class VTdlsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set TDLS ops config {OpConfig} at {Facility}", opConfigId, targetFacility);
+            _log.FailedToSetTDLSOpsConfig(ex, opConfigId, targetFacility);
             return false;
         }
     }
@@ -486,7 +486,7 @@ public partial class VTdlsViewModel : ObservableObject
         TdlsConfigDto? config = Config;
         if (config is null)
         {
-            _log.LogWarning("No TDLS configuration for {FacilityId}; item {AircraftId} not opened", newValue.FacilityId, newValue.AircraftId);
+            _log.NoTDLSConfigurationForItemNot(newValue.FacilityId, newValue.AircraftId);
             RejectSelection(newValue, $"TDLS configuration for {newValue.FacilityId} not found");
             return;
         }
@@ -503,7 +503,7 @@ public partial class VTdlsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Opening the TDLS editor for {AircraftId} failed", newValue.AircraftId);
+            _log.OpeningTheTDLSEditorForFailed(ex, newValue.AircraftId);
             RejectSelection(newValue, $"Error opening {newValue.AircraftId}: {ex.Message}");
         }
     }
@@ -585,13 +585,7 @@ public partial class VTdlsViewModel : ObservableObject
     {
         if (_log.IsEnabled(LogLevel.Debug))
         {
-            _log.LogDebug(
-                "Selection {OldAircraftId}/{OldStatus} -> {NewAircraftId}/{NewStatus}",
-                oldValue?.AircraftId,
-                oldValue?.Status,
-                newValue?.AircraftId,
-                newValue?.Status
-            );
+            _log.Selection(oldValue?.AircraftId, oldValue?.Status, newValue?.AircraftId, newValue?.Status);
         }
     }
 
@@ -619,11 +613,7 @@ public partial class VTdlsViewModel : ObservableObject
             {
                 if (_log.IsEnabled(LogLevel.Debug))
                 {
-                    _log.LogDebug(
-                        "Row {AircraftId} ignored: the editor for {OpenAircraftId} is open",
-                        newValue?.AircraftId,
-                        SelectedItem?.AircraftId
-                    );
+                    _log.RowIgnoredTheEditorForIs(newValue?.AircraftId, SelectedItem?.AircraftId);
                 }
 
                 // Posted: the ListBox is still inside its own selection change and would overwrite a synchronous write.
@@ -746,7 +736,7 @@ public partial class VTdlsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to fetch accessible TDLS facilities");
+            _log.FailedToFetchAccessibleTDLSFacilities(ex);
             return [];
         }
     }
@@ -795,16 +785,13 @@ public partial class VTdlsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to fetch TDLS facility view for {Facility}", facilityId);
+            _log.FailedToFetchTDLSFacilityView(ex, facilityId);
             return false;
         }
 
         if (generation != _pageGeneration)
         {
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug("TDLS facility view for {Facility} superseded before it arrived; not applied", facilityId);
-            }
+            _log.TDLSFacilityViewForSupersededBefore(facilityId);
             return false;
         }
         Dispatcher.UIThread.Post(() =>
@@ -832,7 +819,7 @@ public partial class VTdlsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "RequestFullTdlsState failed after switch to {Facility}", facilityId);
+            _log.RequestFullTdlsStateFailedAfterSwitchTo(ex, facilityId);
         }
     }
 
@@ -1078,4 +1065,40 @@ public enum TdlsAircraftList
     Dcl,
     Cpdlc,
     Pdc,
+}
+
+internal static partial class VTdlsViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to set TDLS ops config {OpConfig} at {Facility}")]
+    internal static partial void FailedToSetTDLSOpsConfig(this ILogger logger, Exception ex, string opConfig, string facility);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No TDLS configuration for {FacilityId}; item {AircraftId} not opened")]
+    internal static partial void NoTDLSConfigurationForItemNot(this ILogger logger, string facilityId, string aircraftId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Opening the TDLS editor for {AircraftId} failed")]
+    internal static partial void OpeningTheTDLSEditorForFailed(this ILogger logger, Exception ex, string aircraftId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Selection {OldAircraftId}/{OldStatus} -> {NewAircraftId}/{NewStatus}")]
+    internal static partial void Selection(
+        this ILogger logger,
+        string? oldAircraftId,
+        TdlsStatus? oldStatus,
+        string? newAircraftId,
+        TdlsStatus? newStatus
+    );
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Row {AircraftId} ignored: the editor for {OpenAircraftId} is open")]
+    internal static partial void RowIgnoredTheEditorForIs(this ILogger logger, string? aircraftId, string? openAircraftId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch accessible TDLS facilities")]
+    internal static partial void FailedToFetchAccessibleTDLSFacilities(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch TDLS facility view for {Facility}")]
+    internal static partial void FailedToFetchTDLSFacilityView(this ILogger logger, Exception ex, string facility);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "TDLS facility view for {Facility} superseded before it arrived; not applied")]
+    internal static partial void TDLSFacilityViewForSupersededBefore(this ILogger logger, string facility);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "RequestFullTdlsState failed after switch to {Facility}")]
+    internal static partial void RequestFullTdlsStateFailedAfterSwitchTo(this ILogger logger, Exception ex, string facility);
 }

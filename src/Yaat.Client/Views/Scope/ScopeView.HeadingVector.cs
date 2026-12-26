@@ -68,7 +68,7 @@ public partial class ScopeView
         AircraftModel? ac = vm.Main.Aircraft.FirstOrDefault(a => string.Equals(a.Callsign, callsign, StringComparison.OrdinalIgnoreCase));
         if ((ac is null) || !AcceptsFlightCommands(ac))
         {
-            Log.LogWarning("Draw heading: {Callsign} left the traffic or takes no flight commands now; no heading started", callsign);
+            Log.DrawHeadingLeftTheTrafficOr(callsign);
             return;
         }
 
@@ -103,4 +103,13 @@ public partial class ScopeView
 
         await vm.FlyHeadingAsync(callsign, heading);
     }
+}
+
+internal static partial class ScopeViewHeadingVectorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Draw heading: {Callsign} left the traffic or takes no flight commands now; no heading started"
+    )]
+    internal static partial void DrawHeadingLeftTheTrafficOr(this ILogger logger, string callsign);
 }

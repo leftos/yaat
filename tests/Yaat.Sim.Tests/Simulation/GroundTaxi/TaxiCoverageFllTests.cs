@@ -17,7 +17,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// </summary>
 public class TaxiCoverageFllTests(ITestOutputHelper output)
 {
-    public static IEnumerable<object[]> Pairs() => TaxiCoverageData.FllSmoke.Select(p => new object[] { p.PairId, p });
+    public static TheoryData<string, TaxiPair> Pairs() => [.. TaxiCoverageData.FllSmoke.Select(p => (p.PairId, p))];
 
     [Theory]
     [MemberData(nameof(Pairs))]

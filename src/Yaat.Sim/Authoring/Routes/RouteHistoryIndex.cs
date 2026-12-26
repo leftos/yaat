@@ -270,18 +270,12 @@ public sealed partial class RouteHistoryIndex
         }
         catch (JsonException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Route history line {Line} is not readable; skipping it", lineNumber);
-            }
+            Log.RouteHistoryLineIsNotReadable(ex, lineNumber);
 
             return null;
         }
 
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning("Route history line {Line} is not a valid record; skipping it", lineNumber);
-        }
+        Log.RouteHistoryLineIsNotA(lineNumber);
 
         return null;
     }
@@ -355,4 +349,13 @@ public sealed partial class RouteHistoryIndex
 
         public RouteHistoryRecord ToRecord(int count) => new(Day, Departure, Destination, RouteText, AircraftType, AirlinePrefix, count);
     }
+}
+
+internal static partial class RouteHistoryIndexLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route history line {Line} is not readable; skipping it")]
+    internal static partial void RouteHistoryLineIsNotReadable(this ILogger logger, Exception ex, int line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route history line {Line} is not a valid record; skipping it")]
+    internal static partial void RouteHistoryLineIsNotA(this ILogger logger, int line);
 }

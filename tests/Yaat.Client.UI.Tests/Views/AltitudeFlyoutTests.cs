@@ -157,7 +157,7 @@ public class AltitudeFlyoutTests
         using StripFlyout open = OpenStripMaintain(Aircraft(3000, null), host);
 
         Assert.True(open.Panel.MvaLine.IsVisible);
-        Assert.IsNotAssignableFrom<Button>(open.Panel.MvaLine);
+        Assert.IsNotType<Button>(open.Panel.MvaLine, exactMatch: false);
         Assert.False(open.Panel.MvaLine.Focusable);
         Assert.DoesNotContain(open.Panel.Rows, row => ReferenceEquals(row, open.Panel.MvaLine));
     }
@@ -609,7 +609,7 @@ public class AltitudeFlyoutTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             AltitudeFlyoutHost holder = HolderOf(entry.Items);
-            Control panel = Assert.IsAssignableFrom<Control>(holder.Child);
+            Control panel = Assert.IsType<Control>(holder.Child, exactMatch: false);
             (TopLevel.GetTopLevel(panel) as Control)?.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             return new OpenedFlyout(window, menu, null, entry, holder);
@@ -654,8 +654,10 @@ public class AltitudeFlyoutTests
     /// <summary>Presses <paramref name="key"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key)
     {
-        IInputElement? focused = TopLevel.GetTopLevel(Assert.IsAssignableFrom<Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
-        PressOn(Assert.IsAssignableFrom<Control>(focused), key);
+        IInputElement? focused = TopLevel
+            .GetTopLevel(Assert.IsType<Visual>(flyout.Popup.Child, exactMatch: false))
+            ?.FocusManager?.GetFocusedElement();
+        PressOn(Assert.IsType<Control>(focused, exactMatch: false), key);
         Layout(flyout);
     }
 

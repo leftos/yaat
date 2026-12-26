@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests;
 /// rejection-message contract because the test enumerates the entire registry.
 /// </summary>
 [Collection("NavDbMutator")]
-public class CommandSchemeParserOverloadMismatchTests : IDisposable
+public sealed class CommandSchemeParserOverloadMismatchTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
     private readonly IDisposable _navDbScope;
@@ -32,10 +32,12 @@ public class CommandSchemeParserOverloadMismatchTests : IDisposable
 
     public void Dispose() => _navDbScope.Dispose();
 
-    public static IEnumerable<object[]> RequiredArgVerbs() =>
-        CommandRegistry
-            .All.Values.Where(d => d.ArgMode == ArgMode.Required && d.DefaultAliases.Length > 0)
-            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+    public static TheoryData<CanonicalCommandType, string> RequiredArgVerbs() =>
+        [
+            .. CommandRegistry
+                .All.Values.Where(d => d.ArgMode == ArgMode.Required && d.DefaultAliases.Length > 0)
+                .Select(d => (d.Type, d.DefaultAliases[0])),
+        ];
 
     /// <summary>
     /// Condition-prefix verbs (LV/AT/ATFN/ONHO/GIVEWAY/BEHIND/GW) trigger compound-parse
@@ -51,15 +53,19 @@ public class CommandSchemeParserOverloadMismatchTests : IDisposable
         CanonicalCommandType.GiveWay,
     ];
 
-    public static IEnumerable<object[]> NoArgVerbs() =>
-        CommandRegistry
-            .All.Values.Where(d => d.ArgMode == ArgMode.None && d.DefaultAliases.Length > 0 && !ConditionPrefixVerbs.Contains(d.Type))
-            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+    public static TheoryData<CanonicalCommandType, string> NoArgVerbs() =>
+        [
+            .. CommandRegistry
+                .All.Values.Where(d => d.ArgMode == ArgMode.None && d.DefaultAliases.Length > 0 && !ConditionPrefixVerbs.Contains(d.Type))
+                .Select(d => (d.Type, d.DefaultAliases[0])),
+        ];
 
-    public static IEnumerable<object[]> OptionalArgVerbs() =>
-        CommandRegistry
-            .All.Values.Where(d => d.ArgMode == ArgMode.Optional && d.DefaultAliases.Length > 0)
-            .Select(d => new object[] { d.Type, d.DefaultAliases[0] });
+    public static TheoryData<CanonicalCommandType, string> OptionalArgVerbs() =>
+        [
+            .. CommandRegistry
+                .All.Values.Where(d => d.ArgMode == ArgMode.Optional && d.DefaultAliases.Length > 0)
+                .Select(d => (d.Type, d.DefaultAliases[0])),
+        ];
 
     [Theory]
     [MemberData(nameof(OptionalArgVerbs))]

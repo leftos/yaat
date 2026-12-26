@@ -148,7 +148,7 @@ public class ApproachDatabaseTests
     // the current US CIFP cycle, so that arm has no data-backed case here.
     [InlineData("OAK", "VOR10R", "S10R")] // spelled-out VOR → S-coded approach
     [InlineData("OAK", "V10R", "S10R")] // single-letter V → S-coded approach
-    [InlineData("CCR", "VOR19R", "S19R")]
+    [InlineData("SNS", "VOR13", "S13")]
     [InlineData("APC", "VOR06", "S06")]
     public void ResolveApproachId_NavaidFamilyShorthand_ResolvesFamilyCodedApproach(string airport, string shorthand, string expectedId)
     {

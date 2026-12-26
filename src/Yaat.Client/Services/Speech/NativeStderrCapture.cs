@@ -88,7 +88,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
                 : null;
             if (redirect is null)
             {
-                Log.LogInformation("Native stderr is not captured on this platform");
+                Log.NativeStderrIsNotCapturedOn();
                 return;
             }
             var capture = new NativeStderrCapture(redirect.CopyToOriginal);
@@ -97,15 +97,12 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
             Volatile.Write(ref _installed, capture);
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation(
-                    "Native stderr is captured into this log; copied to the original stderr too: {Copied}",
-                    redirect.CopyToOriginal is not null
-                );
+                Log.NativeStderrIsCapturedIntoThis(redirect.CopyToOriginal is not null);
             }
         }
         catch (Exception ex) when (ex is IOException or ExternalException or DllNotFoundException or EntryPointNotFoundException)
         {
-            Log.LogWarning(ex, "Native stderr could not be captured; a GPU fallback's native reason will not be logged");
+            Log.NativeStderrCouldNotBeCaptured(ex);
         }
     }
 
@@ -143,10 +140,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
             NativeFallbackLine previous = Volatile.Read(ref _latest);
             Volatile.Write(ref _latest, new NativeFallbackLine(previous.Sequence + 1, reason));
         }
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("{Line}", line);
-        }
+        Log.NativeStderrLine(line);
     }
 
     /// <summary>The text after the third <c> : </c> from <c>[ONNXRuntimeError]</c>, or the status as it is without one.</summary>
@@ -180,11 +174,11 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
                 OnLine(line);
                 CopyToOriginal(line);
             }
-            Log.LogWarning("Native stderr closed; nothing more it prints is logged");
+            Log.NativeStderrClosedNothingMoreIt();
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Reading native stderr failed; nothing more it prints is logged");
+            Log.ReadingNativeStderrFailedNothingMore(ex);
         }
     }
 
@@ -197,10 +191,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         if (!_copyToOriginal(Encoding.UTF8.GetBytes(line + Environment.NewLine)))
         {
             _copyFailed = true;
-            Log.LogWarning(
-                "Copying native stderr to the original stderr failed (error {Error}); later lines go to this log only",
-                Marshal.GetLastPInvokeError()
-            );
+            Log.CopyingNativeStderrToTheOriginal(Marshal.GetLastPInvokeError());
         }
     }
 
@@ -209,14 +200,14 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         IntPtr original = GetStdHandle(StdErrorHandle);
         if (!CreatePipe(out SafeFileHandle read, out IntPtr write, IntPtr.Zero, 0))
         {
-            throw new ExternalException("CreatePipe failed for native stderr", Marshal.GetLastPInvokeError());
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError(), "CreatePipe failed for native stderr");
         }
         if (!SetStdHandle(StdErrorHandle, write))
         {
             int error = Marshal.GetLastPInvokeError();
             read.Dispose();
             CloseHandle(write);
-            throw new ExternalException("SetStdHandle(STD_ERROR_HANDLE) failed for native stderr", error);
+            throw new System.ComponentModel.Win32Exception(error, "SetStdHandle(STD_ERROR_HANDLE) failed for native stderr");
         }
         // A WinExe started from Explorer has no standard error to copy back to.
         bool hasOriginal = (original != IntPtr.Zero) && (original != new IntPtr(-1));
@@ -241,7 +232,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
             {
                 int error = Marshal.GetLastPInvokeError();
                 CloseAll(fds[0], fds[1], original);
-                throw new ExternalException("dup2() onto fd 2 failed for native stderr", error);
+                throw new System.ComponentModel.Win32Exception(error, "dup2() onto fd 2 failed for native stderr");
             }
             CloseFd(fds[1]);
         }
@@ -257,7 +248,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         {
             int error = Marshal.GetLastPInvokeError();
             CloseAll(original);
-            throw new ExternalException("pipe() failed for native stderr", error);
+            throw new System.ComponentModel.Win32Exception(error, "pipe() failed for native stderr");
         }
         if (fds[0] == StdErrorFd)
         {
@@ -276,7 +267,7 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
         }
         int error = Marshal.GetLastPInvokeError();
         CloseAll([fd, .. closeOnFailure]);
-        throw new ExternalException($"fcntl(F_SETFD, FD_CLOEXEC) failed on fd {fd} for native stderr", error);
+        throw new System.ComponentModel.Win32Exception(error, $"fcntl(F_SETFD, FD_CLOEXEC) failed on fd {fd} for native stderr");
     }
 
     private static void CloseAll(params int[] fds)
@@ -335,4 +326,31 @@ public sealed partial class NativeStderrCapture : INativeFallbackSource
 
         public NativeFallbackLine Latest => NativeFallbackLine.None;
     }
+}
+
+internal static partial class NativeStderrCaptureLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Native stderr is not captured on this platform")]
+    internal static partial void NativeStderrIsNotCapturedOn(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Native stderr is captured into this log; copied to the original stderr too: {Copied}")]
+    internal static partial void NativeStderrIsCapturedIntoThis(this ILogger logger, bool copied);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Native stderr could not be captured; a GPU fallback's native reason will not be logged")]
+    internal static partial void NativeStderrCouldNotBeCaptured(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Line}")]
+    internal static partial void NativeStderrLine(this ILogger logger, string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Native stderr closed; nothing more it prints is logged")]
+    internal static partial void NativeStderrClosedNothingMoreIt(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reading native stderr failed; nothing more it prints is logged")]
+    internal static partial void ReadingNativeStderrFailedNothingMore(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Copying native stderr to the original stderr failed (error {Error}); later lines go to this log only"
+    )]
+    internal static partial void CopyingNativeStderrToTheOriginal(this ILogger logger, int error);
 }

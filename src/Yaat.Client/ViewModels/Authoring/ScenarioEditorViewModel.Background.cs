@@ -104,10 +104,7 @@ public sealed partial class ScenarioEditorViewModel
     {
         if (_disposed || (seq != _openSeq))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(failure, "Scenario editor: the open of {Id} was overtaken by a newer one; its read is dropped", id);
-            }
+            Log.ScenarioEditorTheOpenOfWas(failure, id);
 
             return OpenStep.Dropped;
         }
@@ -521,10 +518,7 @@ public sealed partial class ScenarioEditorViewModel
     private bool RefuseSave(ScenarioEditSession session, ScenarioSaveTicket ticket, ScenarioSaveResult refused)
     {
         session.RecordSidecarWrite(ticket);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Scenario editor: the save of {Id} was refused: {Reason}", session.ScenarioId, refused.Reason);
-        }
+        Log.ScenarioEditorTheSaveOfWas(session.ScenarioId, refused.Reason);
 
         SaveMessage = refused.Reason;
         NotifyState();
@@ -558,9 +552,9 @@ public sealed partial class ScenarioEditorViewModel
         {
             LogFailure(failure, "saving " + session.ScenarioId + " after it was closed");
         }
-        else if (Log.IsEnabled(LogLevel.Debug))
+        else
         {
-            Log.LogDebug("Scenario editor: the save of {Id} ended after it was closed; nothing shown", session.ScenarioId);
+            Log.ScenarioEditorTheSaveOfEnded(session.ScenarioId);
         }
 
         if (!_disposed)
@@ -587,7 +581,7 @@ public sealed partial class ScenarioEditorViewModel
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("Scenario editor: the save waited for failed ({Message}); going on", ex.Message);
+                Log.ScenarioEditorTheSaveWaitedFor(ex.Message);
             }
 
             return false;
@@ -645,4 +639,19 @@ public sealed partial class ScenarioEditorViewModel
 
         public void Fail(Exception failure) => _done.SetException(failure);
     }
+}
+
+internal static partial class ScenarioEditorViewModelBackgroundLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: the open of {Id} was overtaken by a newer one; its read is dropped")]
+    internal static partial void ScenarioEditorTheOpenOfWas(this ILogger logger, Exception? ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scenario editor: the save of {Id} was refused: {Reason}")]
+    internal static partial void ScenarioEditorTheSaveOfWas(this ILogger logger, string id, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: the save of {Id} ended after it was closed; nothing shown")]
+    internal static partial void ScenarioEditorTheSaveOfEnded(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: the save waited for failed ({Message}); going on")]
+    internal static partial void ScenarioEditorTheSaveWaitedFor(this ILogger logger, string message);
 }

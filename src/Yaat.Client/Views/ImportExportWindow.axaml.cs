@@ -155,7 +155,7 @@ public partial class ImportExportWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Settings export failed");
+            Log.SettingsExportFailed(ex);
             vm.ExportStatus = $"Export failed: {ex.Message}";
         }
     }
@@ -174,7 +174,7 @@ public partial class ImportExportWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Settings import failed");
+            Log.SettingsImportFailed(ex);
             vm.ImportError = $"Import failed: {ex.Message}";
         }
     }
@@ -196,8 +196,20 @@ public partial class ImportExportWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Choosing a settings file to import failed");
+            Log.ChoosingASettingsFileToImport(ex);
             vm.ImportError = $"Could not open the file: {ex.Message}";
         }
     }
+}
+
+internal static partial class ImportExportWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Settings export failed")]
+    internal static partial void SettingsExportFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Settings import failed")]
+    internal static partial void SettingsImportFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Choosing a settings file to import failed")]
+    internal static partial void ChoosingASettingsFileToImport(this ILogger logger, Exception ex);
 }

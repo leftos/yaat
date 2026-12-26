@@ -18,7 +18,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// view model's store lives under the per-process YAAT_APPDATA_DIR, shared by every test in this assembly, so each test
 /// names its sets and favorites "FHI-…" and deletes them afterwards.
 /// </summary>
-public class FavoritesHubImportTests : IDisposable
+public sealed class FavoritesHubImportTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-favorites-hub-import-tests", Guid.NewGuid().ToString("N"));
 

@@ -594,6 +594,35 @@ def test_parse_metafile_maps_idents_and_takeoff_minimums_pdfs(tmp_path: Path) ->
     assert (metafile.icao_by_ident, metafile.pdfs_by_volume) == ({"MER": "KMER", "O41": ""}, {"SW-2": ["SW2TO.PDF"]})
 
 
+WITHDRAWN_METAFILE_XML = (
+    '<digital_tpp cycle="2613"><state_code><city_name volume="AK-1"><airport_name apt_ident="AKN" icao_ident="PAKN">'
+    "<record><chart_code>MIN</chart_code><chart_name>TAKEOFF MINIMUMS</chart_name><useraction></useraction>"
+    "<pdf_name>AKTO.PDF</pdf_name></record></airport_name>"
+    '<airport_name apt_ident="Z09" icao_ident="PFKA"><record><chart_code>MIN</chart_code>'
+    "<chart_name>TAKEOFF MINIMUMS</chart_name><useraction>D</useraction><pdf_name>DELETED_JOB.PDF</pdf_name></record>"
+    "</airport_name></city_name></state_code></digital_tpp>"
+)
+
+
+class _FetchReached(Exception):
+    pass
+
+
+def test_extract_volume_ignores_a_withdrawn_takeoff_minimums_chart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "meta.xml"
+    path.write_text(WITHDRAWN_METAFILE_XML, encoding="utf-8")
+    fetched: list[str] = []
+
+    def fake_fetch(url: str, dest: Path) -> Path:
+        fetched.append(url)
+        raise _FetchReached
+
+    monkeypatch.setattr(odps, "fetch", fake_fetch)
+    with pytest.raises(_FetchReached):
+        odps.extract_volume("AK-1", "2613", odps.parse_metafile(path), tmp_path, tmp_path)
+    assert fetched == [f"{odps.DTPP_URL}/2613/AKTO.PDF"]
+
+
 def test_resolve_cycle_falls_back_to_the_metafile_and_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

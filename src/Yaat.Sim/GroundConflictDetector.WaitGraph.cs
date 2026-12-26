@@ -460,14 +460,14 @@ public static partial class GroundConflictDetector
             _onStack.Add(callsign);
             foreach (string blocker in next.GetValueOrDefault(callsign) ?? [])
             {
-                if (!_index.ContainsKey(blocker))
+                if (!_index.TryGetValue(blocker, out int blockerIndex))
                 {
                     Visit(blocker);
                     _low[callsign] = Math.Min(_low[callsign], _low[blocker]);
                 }
                 else if (_onStack.Contains(blocker))
                 {
-                    _low[callsign] = Math.Min(_low[callsign], _index[blocker]);
+                    _low[callsign] = Math.Min(_low[callsign], blockerIndex);
                 }
             }
 

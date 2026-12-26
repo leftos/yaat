@@ -515,13 +515,7 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         return done.Task;
     }
 
-    private static void LogFailure(Exception ex, string what)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "Scenario editor: {What} failed", what);
-        }
-    }
+    private static void LogFailure(Exception ex, string what) => Log.ScenarioEditorFailed2(ex, what);
 
     // What one config load gives the pickers: null lists when the config could not be read, the load's problem, whether
     // every neighbouring center's config was read, and the config itself (null when it could not be read).
@@ -533,4 +527,10 @@ public sealed partial class ScenarioGeneralViewModel : ObservableObject, IDispos
         bool NeighboursRead,
         ArtccConfigRoot? Config
     );
+}
+
+internal static partial class ScenarioGeneralViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario editor: {What} failed")]
+    internal static partial void ScenarioEditorFailed2(this ILogger logger, Exception ex, string what);
 }

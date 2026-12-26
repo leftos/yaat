@@ -8,8 +8,9 @@ namespace Yaat.Sim;
 /// Each sweep reuses its source's lists, apart from a tow's thinned poses and a resting sweep's one-pose list, which the adapter builds.
 /// </summary>
 /// <param name="Path">
-/// The poses along the path from the live pose, each with how far along it sits, feet: a taxier's path ahead or a tug move's
-/// remaining run (a tow's too); empty for a resting pose, for a push waiting on its stand and for a turn off a stand.
+/// The poses along the path from the live pose, each with how far along it sits, feet: a taxier's path ahead (a FOLLOWG
+/// follower's driven route, a runway crosser's path ahead), a tug move's remaining run (a tow's too) or a mover's straight line
+/// along its heading; empty for a resting pose, for a push waiting on its stand and for a turn off a stand.
 /// </param>
 /// <param name="Poses">
 /// The poses the aircraft is judged at one by one: a tow's live pose, its remaining path thinned and its end pose, the one pose
@@ -43,7 +44,10 @@ internal readonly record struct RemainingSweep(
 /// <summary>Which adapter built a <see cref="RemainingSweep"/>, one member per adapter of <c>GroundConflictDetector.Sweeps.cs</c>.</summary>
 internal enum SweepKind
 {
-    /// <summary>A taxier's path ahead (<c>TaxierAheadSweep</c>).</summary>
+    /// <summary>
+    /// A route's path ahead: a taxier's (<c>TaxierAheadSweep</c>), a FOLLOWG follower's driven route (<c>FollowerRouteSweep</c>) or
+    /// a runway crosser's path ahead (<c>CrossingPathSweep</c>).
+    /// </summary>
     Taxi,
 
     /// <summary>A taxier turning about (<c>TaxierTurnAboutSweep</c>).</summary>
@@ -66,4 +70,10 @@ internal enum SweepKind
 
     /// <summary>The turn a taxi waiting on its stand starts with, its poses (<c>StandTurnSweep</c>).</summary>
     StandTurn,
+
+    /// <summary>
+    /// A mover with no route to read, a routeless taxier or a moving live-traffic shadow: a straight line along its heading for
+    /// the look-ahead a routed taxier's sweep reaches (<c>ExtrapolatedSweep</c>).
+    /// </summary>
+    Extrapolated,
 }

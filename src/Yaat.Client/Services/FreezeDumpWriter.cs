@@ -62,7 +62,7 @@ internal static partial class FreezeDumpWriter
 
             if (!ok)
             {
-                Log.LogWarning("MiniDumpWriteDump failed (error {Error}) — freeze report will have no native stacks", Marshal.GetLastWin32Error());
+                Log.MiniDumpWriteDumpFailedErrorFreezeReportWill(Marshal.GetLastWin32Error());
                 stream.Close();
                 File.Delete(path);
                 return null;
@@ -74,7 +74,7 @@ internal static partial class FreezeDumpWriter
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Freeze minidump capture failed — freeze report will have no native stacks");
+            Log.FreezeMinidumpCaptureFailedFreezeReport(ex);
             return null;
         }
     }
@@ -110,4 +110,13 @@ internal static partial class FreezeDumpWriter
         IntPtr userStreamParam,
         IntPtr callbackParam
     );
+}
+
+internal static partial class FreezeDumpWriterLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "MiniDumpWriteDump failed (error {Error}) — freeze report will have no native stacks")]
+    internal static partial void MiniDumpWriteDumpFailedErrorFreezeReportWill(this ILogger logger, int error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Freeze minidump capture failed — freeze report will have no native stacks")]
+    internal static partial void FreezeMinidumpCaptureFailedFreezeReport(this ILogger logger, Exception ex);
 }

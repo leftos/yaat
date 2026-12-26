@@ -12,7 +12,7 @@ namespace Yaat.Sim.Tests;
 /// still overrides. If no RTIS has succeeded, bare FOLLOW fails clearly.
 /// </summary>
 [Collection("NavDbMutator")]
-public class FollowImpliedCallsignTests : IDisposable
+public sealed class FollowImpliedCallsignTests : IDisposable
 {
     // KOAK: ~37.721, -122.221, elevation 9ft
     private const double AptLat = 37.721;

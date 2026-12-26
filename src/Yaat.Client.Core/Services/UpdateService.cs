@@ -69,7 +69,7 @@ public sealed class UpdateService
     {
         if (!_updateManager.IsInstalled)
         {
-            Log.LogDebug("App is not installed via Velopack — skipping update check");
+            Log.AppIsNotInstalledViaVelopack();
             return UpdateCheckResult.NotInstalled();
         }
 
@@ -78,19 +78,19 @@ public sealed class UpdateService
             UpdateInfo? update = await _updateManager.CheckForUpdatesAsync();
             if (update is null)
             {
-                Log.LogDebug("No updates available");
+                Log.NoUpdatesAvailable();
                 return UpdateCheckResult.UpToDate();
             }
 
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("Update available: {Version}", update.TargetFullRelease.Version);
+                Log.UpdateAvailable(update.TargetFullRelease.Version);
             }
             return UpdateCheckResult.Available(update);
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to check for updates");
+            Log.FailedToCheckForUpdates(ex);
             return UpdateCheckResult.Failed(ex.Message);
         }
     }
@@ -99,13 +99,13 @@ public sealed class UpdateService
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Downloading update {Version}", info.TargetFullRelease.Version);
+            Log.DownloadingUpdate(info.TargetFullRelease.Version);
         }
 
         await _updateManager.DownloadUpdatesAsync(info, progress);
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Download complete for {Version}", info.TargetFullRelease.Version);
+            Log.DownloadCompleteFor(info.TargetFullRelease.Version);
         }
     }
 
@@ -113,9 +113,33 @@ public sealed class UpdateService
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Applying update {Version} and restarting", info.TargetFullRelease.Version);
+            Log.ApplyingUpdateAndRestarting(info.TargetFullRelease.Version);
         }
 
         _updateManager.ApplyUpdatesAndRestart(info);
     }
+}
+
+internal static partial class UpdateServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "App is not installed via Velopack — skipping update check")]
+    internal static partial void AppIsNotInstalledViaVelopack(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No updates available")]
+    internal static partial void NoUpdatesAvailable(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Update available: {Version}")]
+    internal static partial void UpdateAvailable(this ILogger logger, SemanticVersion version);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to check for updates")]
+    internal static partial void FailedToCheckForUpdates(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading update {Version}")]
+    internal static partial void DownloadingUpdate(this ILogger logger, SemanticVersion version);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Download complete for {Version}")]
+    internal static partial void DownloadCompleteFor(this ILogger logger, SemanticVersion version);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applying update {Version} and restarting")]
+    internal static partial void ApplyingUpdateAndRestarting(this ILogger logger, SemanticVersion version);
 }

@@ -90,7 +90,7 @@ public sealed class CrcAliasStore
 
             if (Log.IsEnabled(LogLevel.Information))
             {
-                Log.LogInformation("No CRC alias directory found (resolved {Directory}); CRC aliases unavailable", directory ?? "<none>");
+                Log.NoCRCAliasDirectoryFoundResolved(directory ?? "<none>");
             }
 
             return missing;
@@ -115,7 +115,7 @@ public sealed class CrcAliasStore
 
         if (shadowed.Count > 0)
         {
-            Log.LogWarning("{Count} CRC alias(es) are shadowed by YAAT built-in commands: {Names}", shadowed.Count, string.Join(", ", shadowed));
+            Log.CRCAliasEsAreShadowedBy(shadowed.Count, string.Join(", ", shadowed));
         }
 
         LogLoaded(aliases.Count, filesLoaded);
@@ -144,7 +144,7 @@ public sealed class CrcAliasStore
     {
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Loaded {Count} CRC aliases from {Files}", aliasCount, string.Join(", ", filesLoaded));
+            Log.LoadedCRCAliasesFrom(aliasCount, string.Join(", ", filesLoaded));
         }
     }
 
@@ -166,7 +166,7 @@ public sealed class CrcAliasStore
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to read CRC alias file {Path}", path);
+            Log.FailedToReadCRCAliasFile(ex, path);
         }
     }
 
@@ -253,4 +253,19 @@ public sealed class CrcAliasStore
         public IReadOnlyDictionary<string, CrcAlias> Aliases { get; } = aliases;
         public CrcAliasLoadResult LastLoad { get; } = lastLoad;
     }
+}
+
+internal static partial class CrcAliasStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "No CRC alias directory found (resolved {Directory}); CRC aliases unavailable")]
+    internal static partial void NoCRCAliasDirectoryFoundResolved(this ILogger logger, string directory);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} CRC alias(es) are shadowed by YAAT built-in commands: {Names}")]
+    internal static partial void CRCAliasEsAreShadowedBy(this ILogger logger, int count, string names);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {Count} CRC aliases from {Files}")]
+    internal static partial void LoadedCRCAliasesFrom(this ILogger logger, int count, string files);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to read CRC alias file {Path}")]
+    internal static partial void FailedToReadCRCAliasFile(this ILogger logger, Exception ex, string path);
 }

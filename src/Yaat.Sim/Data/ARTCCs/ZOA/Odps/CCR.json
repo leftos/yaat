@@ -3,875 +3,149 @@
   "airport": "CCR",
   "icao": "KCCR",
   "artcc": "ZOA",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "SW-2",
   "procedures": [
     {
       "runway": "1L",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
+      "text": "Rwys 1L/R, 32L/R: use CONCORD DEPARTURE.",
+      "textHash": "4ff2eda6b6d931f27b139c048fea8740dd15f0e4bc1460038cdd3298da5ea14c",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
+      "legs": [],
+      "onCourse": false,
       "onCourseTurn": null,
       "onCourseDirection": null,
       "headingRange": null,
       "headingRangeAlternatives": [],
       "assignedHeading": null,
-      "referral": null,
+      "referral": {
+        "name": "CONCORD",
+        "sidId": "CCR1"
+      },
       "notAuthorised": null,
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
+      "groups": [],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
+      "vcoa": null,
       "notes": []
     },
     {
       "runway": "1R",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
+      "text": "Rwys 1L/R, 32L/R: use CONCORD DEPARTURE.",
+      "textHash": "4ff2eda6b6d931f27b139c048fea8740dd15f0e4bc1460038cdd3298da5ea14c",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
+      "legs": [],
+      "onCourse": false,
       "onCourseTurn": null,
       "onCourseDirection": null,
       "headingRange": null,
       "headingRangeAlternatives": [],
       "assignedHeading": null,
-      "referral": null,
+      "referral": {
+        "name": "CONCORD",
+        "sidId": "CCR1"
+      },
       "notAuthorised": null,
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
+      "groups": [],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
-      "notes": []
-    },
-    {
-      "runway": "14L",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
-      "status": "parsed",
-      "guards": [],
-      "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
-      "onCourseTurn": null,
-      "onCourseDirection": null,
-      "headingRange": null,
-      "headingRangeAlternatives": [],
-      "assignedHeading": null,
-      "referral": null,
-      "notAuthorised": null,
-      "orNextClause": false,
-      "alternatives": [],
-      "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
-      "crossings": [],
-      "routeAltitudes": [],
-      "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
-      "notes": []
-    },
-    {
-      "runway": "14R",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
-      "status": "parsed",
-      "guards": [],
-      "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
-      "onCourseTurn": null,
-      "onCourseDirection": null,
-      "headingRange": null,
-      "headingRangeAlternatives": [],
-      "assignedHeading": null,
-      "referral": null,
-      "notAuthorised": null,
-      "orNextClause": false,
-      "alternatives": [],
-      "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
-      "crossings": [],
-      "routeAltitudes": [],
-      "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
-      "notes": []
-    },
-    {
-      "runway": "19L",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
-      "status": "parsed",
-      "guards": [],
-      "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
-      "onCourseTurn": null,
-      "onCourseDirection": null,
-      "headingRange": null,
-      "headingRangeAlternatives": [],
-      "assignedHeading": null,
-      "referral": null,
-      "notAuthorised": null,
-      "orNextClause": false,
-      "alternatives": [],
-      "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
-      "crossings": [],
-      "routeAltitudes": [],
-      "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
-      "notes": []
-    },
-    {
-      "runway": "19R",
-      "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "3a24d565f798d2842e8045c9d35d9478eec8273b6bab04f34997b4cf0569b257",
-      "status": "parsed",
-      "guards": [],
-      "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "L",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
-      "onCourseTurn": null,
-      "onCourseDirection": null,
-      "headingRange": null,
-      "headingRangeAlternatives": [],
-      "assignedHeading": null,
-      "referral": null,
-      "notAuthorised": null,
-      "orNextClause": false,
-      "alternatives": [],
-      "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
-      "crossings": [],
-      "routeAltitudes": [],
-      "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
+      "vcoa": null,
       "notes": []
     },
     {
       "runway": "32L",
-      "text": "Rwys 32L/R, climbing right turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "b34d66117c8a3494df267b6e8dd3b63cfaf909a8b7894095cc07ff5b6845e0f8",
+      "text": "Rwys 1L/R, 32L/R: use CONCORD DEPARTURE.",
+      "textHash": "4ff2eda6b6d931f27b139c048fea8740dd15f0e4bc1460038cdd3298da5ea14c",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
-      "legs": [
-        {
-          "type": "DF",
-          "turn": "R",
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": {
-            "atOrAbove": 3400,
-            "atOrBelow": null
-          },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
-          "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
-          "interceptAfter": false,
-          "interceptAirway": null
-        }
-      ],
-      "onCourse": true,
+      "legs": [],
+      "onCourse": false,
       "onCourseTurn": null,
       "onCourseDirection": null,
       "headingRange": null,
       "headingRangeAlternatives": [],
       "assignedHeading": null,
-      "referral": null,
+      "referral": {
+        "name": "CONCORD",
+        "sidId": "CCR1"
+      },
       "notAuthorised": null,
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
+      "groups": [],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
+      "vcoa": null,
       "notes": []
     },
     {
       "runway": "32R",
-      "text": "Rwys 32L/R, climbing right turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
-      "textHash": "b34d66117c8a3494df267b6e8dd3b63cfaf909a8b7894095cc07ff5b6845e0f8",
+      "text": "Rwys 1L/R, 32L/R: use CONCORD DEPARTURE.",
+      "textHash": "4ff2eda6b6d931f27b139c048fea8740dd15f0e4bc1460038cdd3298da5ea14c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "CONCORD",
+        "sidId": "CCR1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "14L",
+      "text": "Rwys 14L/R: climbing left turn heading 020° to 4900 before proceeding on course.",
+      "textHash": "0438ca5cd1b4c02806d8958c44fb61ca9678315c08c91a1250e937a2d117fc4a",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
       "legs": [
         {
-          "type": "DF",
-          "turn": "R",
-          "heading": null,
+          "type": "VA",
+          "turn": "L",
+          "heading": 20,
           "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
-          "navaid": null,
-          "radial": null,
-          "dme": null,
-          "altitude": null,
-          "hold": null,
-          "speedMaxKias": null,
-          "source": "direct CCR VOR/DME",
-          "interceptAfter": false,
-          "interceptAirway": null
-        },
-        {
-          "type": "HA",
-          "turn": null,
-          "heading": null,
-          "course": null,
-          "fix": {
-            "ident": "CCR",
-            "navaid": null,
-            "radial": null,
-            "dme": null
-          },
+          "fix": null,
           "navaid": null,
           "radial": null,
           "dme": null,
           "altitude": {
-            "atOrAbove": 3400,
+            "atOrAbove": 4900,
             "atOrBelow": null
           },
-          "hold": {
-            "inboundCourse": 191,
-            "turn": "L",
-            "side": "N"
-          },
+          "hold": null,
           "speedMaxKias": null,
-          "source": "climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400",
+          "source": "heading 020° to 4900",
           "interceptAfter": false,
           "interceptAirway": null
         }
@@ -887,51 +161,149 @@
       "orNextClause": false,
       "alternatives": [],
       "alternativeFixes": [],
-      "groups": [
-        {
-          "kind": "onCourseWhen",
-          "when": "departing on CCR VOR/DME R-150 clockwise R-110",
-          "leg": 1,
-          "onCourse": true,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": {
-            "from": 150,
-            "to": 110,
-            "clockwise": true
-          }
-        },
-        {
-          "kind": "branch",
-          "when": "All others",
-          "leg": 1,
-          "onCourse": false,
-          "turnOnCourse": null,
-          "cross": null,
-          "sector": null
-        }
-      ],
+      "groups": [],
       "crossings": [],
       "routeAltitudes": [],
       "minimumAltitudes": [],
-      "vcoa": {
-        "airport": "Buchanan Fld",
-        "atOrAbove": 3600,
-        "crossDirection": null,
-        "minimums": {
-          "ceilingFt": 3700,
-          "visibilitySm": 3
-        },
-        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
-        "legs": [],
-        "onCourse": true,
-        "notes": [
-          {
-            "vcoa_atc_approval": true
-          }
-        ],
-        "unparsed": ""
-      },
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "14R",
+      "text": "Rwys 14L/R: climbing left turn heading 020° to 4900 before proceeding on course.",
+      "textHash": "0438ca5cd1b4c02806d8958c44fb61ca9678315c08c91a1250e937a2d117fc4a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 20,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 020° to 4900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "19L",
+      "text": "Rwys 19L/R: climbing left turn heading 011° to 4900 before proceeding on course.",
+      "textHash": "575d76bccc2bdc09898dbd41d2742cd899e05b13ba7ccf89cd0c01c7eeddcce0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 11,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 011° to 4900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "19R",
+      "text": "Rwys 19L/R: climbing left turn heading 011° to 4900 before proceeding on course.",
+      "textHash": "575d76bccc2bdc09898dbd41d2742cd899e05b13ba7ccf89cd0c01c7eeddcce0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": "L",
+          "heading": 11,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 011° to 4900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
       "notes": []
     }
   ]

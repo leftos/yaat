@@ -118,7 +118,7 @@ public sealed class FlyoutTabStrip : Border
     {
         foreach (TabView old in _tabs)
         {
-            old.StopSpinning();
+            old.Dispose();
         }
 
         _tabs.Clear();
@@ -226,7 +226,7 @@ public sealed class FlyoutTabStrip : Border
     }
 
     /// <summary>One tab's controls: the label, the spinner and the <c>none</c> note in a rounded box.</summary>
-    private sealed class TabView
+    private sealed class TabView : IDisposable
     {
         private readonly Control _spinner;
         private readonly TextBlock _none;
@@ -300,6 +300,9 @@ public sealed class FlyoutTabStrip : Border
             _spinning = null;
         }
 
+        /// <summary>Stops the spinner; the tab has left the strip.</summary>
+        public void Dispose() => StopSpinning();
+
         /// <summary>Whether this tab's spinner animation is running.</summary>
         public bool IsSpinning => _spinning is not null;
 
@@ -342,7 +345,7 @@ public sealed class FlyoutTabStrip : Border
             _spinning = new CancellationTokenSource();
             Spin.RunAsync(_spinner, _spinning.Token)
                 .ContinueWith(
-                    run => Log.LogError(run.Exception, "The tab spinner's animation failed"),
+                    run => Log.TheTabSpinnerSAnimationFailed(run.Exception),
                     CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted,
                     TaskScheduler.Default
@@ -371,4 +374,10 @@ public sealed class FlyoutTabStrip : Border
                 },
             };
     }
+}
+
+internal static partial class FlyoutTabStripLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The tab spinner's animation failed")]
+    internal static partial void TheTabSpinnerSAnimationFailed(this ILogger logger, Exception? ex);
 }

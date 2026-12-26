@@ -28,7 +28,7 @@ public class NavaidServiceVolumeTests
 
     [Theory]
     [InlineData("EDW", NavaidServiceVolume.Terminal)]
-    [InlineData("CCR", NavaidServiceVolume.Terminal)]
+    [InlineData("AHC", NavaidServiceVolume.Terminal)]
     [InlineData("ALW", NavaidServiceVolume.Low)]
     [InlineData("SFO", NavaidServiceVolume.Low)]
     [InlineData("OAK", NavaidServiceVolume.High)]

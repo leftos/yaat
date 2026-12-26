@@ -1097,12 +1097,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "Strip drag start: strip={StripId} fromRack={FromRack} fromIdx={FromIdx}",
-                strip.Id,
-                _draggingFromRack?.RackIndex,
-                _draggingFromIndex
-            );
+            Log.StripDragStartStripFromRackFromIdx(strip.Id, _draggingFromRack?.RackIndex, _draggingFromIndex);
         }
     }
 
@@ -1305,14 +1300,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         DropTarget target = ResolveDropTarget(e.GetPosition(this));
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation(
-                "Strip drag end: strip={StripId} target={Kind} rack={Rack} index={Index} bay={Bay}",
-                strip.Id,
-                target.Kind,
-                target.Rack?.RackIndex,
-                target.Index,
-                target.Bay?.Name
-            );
+            Log.StripDragEnd(strip.Id, target.Kind.ToString(), target.Rack?.RackIndex, target.Index, target.Bay?.Name);
         }
 
         // Settle animation: the ghost flies into the open gap (rack drop)
@@ -1413,7 +1401,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // that emits no canonical actually left the strip.
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Strip drag returned: strip={StripId}", strip.Id);
+            Log.StripDragReturnedStrip(strip.Id);
         }
 
         UpdateRackPreview(sourceBorder, sourceRack, _draggingFromIndex);
@@ -1558,7 +1546,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _heldButton.Reset();
         if (Log.IsEnabled(LogLevel.Information))
         {
-            Log.LogInformation("Strip drag cancelled: strip={StripId}", _draggingStrip?.Id);
+            Log.StripDragCancelledStrip(_draggingStrip?.Id);
         }
 
         ReleaseDragCapture();
@@ -3569,4 +3557,19 @@ public partial class VStripsView : UserControl, IFlightStripHost
         await vm.DispatchRawAsync(del);
         await vm.DispatchRawAsync(create);
     }
+}
+
+internal static partial class VStripsViewLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Strip drag end: strip={StripId} target={Kind} rack={Rack} index={Index} bay={Bay}")]
+    internal static partial void StripDragEnd(this ILogger logger, string stripId, string kind, int? rack, int index, string? bay);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Strip drag start: strip={StripId} fromRack={FromRack} fromIdx={FromIdx}")]
+    internal static partial void StripDragStartStripFromRackFromIdx(this ILogger logger, string stripId, int? fromRack, int fromIdx);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Strip drag returned: strip={StripId}")]
+    internal static partial void StripDragReturnedStrip(this ILogger logger, string stripId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Strip drag cancelled: strip={StripId}")]
+    internal static partial void StripDragCancelledStrip(this ILogger logger, string? stripId);
 }

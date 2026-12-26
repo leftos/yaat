@@ -180,7 +180,7 @@ public class Issue315LuawAfterCrossingTests(ITestOutputHelper output) : Issue315
         Assert.Equal(crossingBar.Id, route.Segments[^1].FromNodeId);
         Assert.True(layout.Nodes.TryGetValue(route.Segments[^1].ToNodeId, out GroundNode? departureBar), "route terminus missing from the layout");
         Assert.Equal(GroundNodeType.RunwayHoldShort, departureBar.Type);
-        Assert.True(departureBar.RunwayId?.Contains("28R") == true, $"route terminus #{departureBar.Id} is not a 28R bar");
+        Assert.True(departureBar.RunwayId?.Contains("28R"), $"route terminus #{departureBar.Id} is not a 28R bar");
 
         HoldingShortPhase? atCrossing = TickUntilHoldingShort(engine, "10R", 180);
         Assert.NotNull(atCrossing);

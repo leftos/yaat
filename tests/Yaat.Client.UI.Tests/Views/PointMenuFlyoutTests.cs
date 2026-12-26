@@ -652,7 +652,7 @@ public class PointMenuFlyoutTests
     /// <summary>Presses <paramref name="key"/> with <paramref name="modifiers"/> on whatever holds focus in the flyout.</summary>
     private static void Press(MenuFlyout flyout, Key key, KeyModifiers modifiers)
     {
-        Control focused = Assert.IsAssignableFrom<Control>(Focused(flyout));
+        Control focused = Assert.IsType<Control>(Focused(flyout), exactMatch: false);
         focused.RaiseEvent(
             new KeyEventArgs
             {
@@ -665,7 +665,7 @@ public class PointMenuFlyoutTests
     }
 
     private static IInputElement? Focused(MenuFlyout flyout) =>
-        TopLevel.GetTopLevel(Assert.IsAssignableFrom<Avalonia.Visual>(flyout.Popup.Child))?.FocusManager?.GetFocusedElement();
+        TopLevel.GetTopLevel(Assert.IsType<Avalonia.Visual>(flyout.Popup.Child, exactMatch: false))?.FocusManager?.GetFocusedElement();
 
     private static string? FocusedCommand(MenuFlyout flyout) =>
         ((Focused(flyout) as Avalonia.Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault() is { } row)

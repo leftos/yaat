@@ -430,7 +430,7 @@ public class QuickCommandStripTests
 
         RaisePointer(allCommands, InputElement.PointerEnteredEvent);
         RaisePointer(allCommands, InputElement.PointerExitedEvent);
-        RaisePointer(Assert.IsAssignableFrom<Control>(flyout.Popup.Child), InputElement.PointerEnteredEvent);
+        RaisePointer(Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false), InputElement.PointerEnteredEvent);
         RunPast(DefaultMenuInteractionHandler.MenuShowDelay);
 
         Assert.True(flyout.IsOpen, "the flyout closed when the row the pointer left the menu from opened its submenu late");
@@ -457,7 +457,7 @@ public class QuickCommandStripTests
         RaisePointer(allCommands, InputElement.PointerEnteredEvent);
         RaisePointer(plain, InputElement.PointerEnteredEvent);
         RaisePointer(plain, InputElement.PointerExitedEvent);
-        RaisePointer(Assert.IsAssignableFrom<Control>(flyout.Popup.Child), InputElement.PointerEnteredEvent);
+        RaisePointer(Assert.IsType<Control>(flyout.Popup.Child, exactMatch: false), InputElement.PointerEnteredEvent);
         RunPast(DefaultMenuInteractionHandler.MenuShowDelay);
 
         Assert.True(flyout.IsOpen, "the flyout closed after the pointer crossed the menu into it");

@@ -130,10 +130,7 @@ public partial class ScenarioEditorWindow : Window
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Opening the Scenario Editor's scenario list failed");
-            }
+            Log.OpeningTheScenarioEditorSScenario(ex);
 
             Browser.StatusText = $"Couldn't open the scenario list: {ex.Message}";
         }
@@ -236,7 +233,7 @@ public partial class ScenarioEditorWindow : Window
         {
             if ((guard.Exception is { } failure) && Log.IsEnabled(LogLevel.Error))
             {
-                Log.LogError(failure.GetBaseException(), "Asking before the Scenario Editor closes failed");
+                Log.AskingBeforeTheScenarioEditorCloses(failure.GetBaseException());
             }
 
             e.Cancel = !(guard.IsCompletedSuccessfully && guard.Result);
@@ -259,7 +256,7 @@ public partial class ScenarioEditorWindow : Window
 
         if (Editor.IsDirty && Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("The app is shutting down with unsaved edits in the Scenario Editor; the open copy's unsaved edits are dropped");
+            Log.TheAppIsShuttingDownWith2();
         }
 
         return true;
@@ -274,10 +271,7 @@ public partial class ScenarioEditorWindow : Window
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Error))
-            {
-                Log.LogError(ex, "Asking before the Scenario Editor closes failed");
-            }
+            Log.AskingBeforeTheScenarioEditorCloses(ex);
 
             allowed = false;
         }
@@ -310,4 +304,19 @@ public partial class ScenarioEditorWindow : Window
     {
         public Task<IReadOnlyList<string>> GetEditableArtccsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
     }
+}
+
+internal static partial class ScenarioEditorWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Opening the Scenario Editor's scenario list failed")]
+    internal static partial void OpeningTheScenarioEditorSScenario(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Asking before the Scenario Editor closes failed")]
+    internal static partial void AskingBeforeTheScenarioEditorCloses(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The app is shutting down with unsaved edits in the Scenario Editor; the open copy's unsaved edits are dropped"
+    )]
+    internal static partial void TheAppIsShuttingDownWith2(this ILogger logger);
 }

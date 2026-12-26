@@ -31,7 +31,7 @@ public sealed class CorpusWerGroupsTests
             (Segment("c_seg0001", feed: null, provenance: "claude"), Counts(5, 5, 5, 50)),
         ]);
 
-        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsAssignableFrom<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows);
+        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsType<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows, exactMatch: false);
         Assert.Equal(2, rows.Count);
         Assert.Equal("owner", rows[0].Role);
         Assert.Equal(1, rows[0].Segments);
@@ -53,7 +53,7 @@ public sealed class CorpusWerGroupsTests
             (Segment("b_seg0001", feed: null, provenance: "claude"), Counts(0, 0, 0, 10)),
         ]);
 
-        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsAssignableFrom<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows);
+        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsType<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows, exactMatch: false);
         Assert.Equal(2, rows.Count);
         Assert.Equal("owner", rows[0].Role);
         Assert.Equal(0, rows[0].Segments);
@@ -75,7 +75,7 @@ public sealed class CorpusWerGroupsTests
             (Segment("koak-app_seg0002", feed: "koak-app", provenance: null), Counts(0, 1, 0, 10)),
         ]);
 
-        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsAssignableFrom<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows);
+        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsType<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows, exactMatch: false);
         Assert.Equal(["koak-app", "ksfo-gnd"], [.. rows.Select(r => r.Role)]);
         Assert.Equal(2, rows[0].Segments);
         Assert.Equal(20, rows[0].ReferenceWords);
@@ -94,7 +94,7 @@ public sealed class CorpusWerGroupsTests
             (Segment("c_seg0001", feed: null, provenance: null), Counts(0, 1, 0, 20)),
         ]);
 
-        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsAssignableFrom<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows);
+        IReadOnlyList<CorpusWerRoleTotals> rows = Assert.IsType<IReadOnlyList<CorpusWerRoleTotals>>(nullableRows, exactMatch: false);
         Assert.Equal(["koak-app", "unknown"], [.. rows.Select(r => r.Role)]);
         Assert.Equal("unknown", rows[1].Role);
         Assert.Equal(2, rows[1].Segments);

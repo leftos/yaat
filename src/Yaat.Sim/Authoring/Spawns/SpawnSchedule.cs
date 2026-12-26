@@ -144,17 +144,7 @@ public static class SpawnSchedule
 
         SpawnOverrun? overrun = FindOverrun(assignments, scenario, lengthSec, deconfliction);
         int unused = slots.Count - count;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Assigned {Assigned} of {Matched} aircraft over {LengthSec} s; {UnusedSlots} slots unused; overrun at {LastSpawnSec}",
-                count,
-                ordered.Count,
-                lengthSec,
-                unused,
-                overrun?.LastSpawnSec
-            );
-        }
+        Log.AssignedOfAircraftOverSSlots(count, ordered.Count, lengthSec, unused, overrun?.LastSpawnSec);
 
         return new SpawnScheduleResult(assignments, [.. ordered.Skip(count)], unused, lengthSec, overrun, false);
     }
@@ -568,4 +558,20 @@ public static class SpawnSchedule
 
         return compressed;
     }
+}
+
+internal static partial class SpawnScheduleLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Assigned {Assigned} of {Matched} aircraft over {LengthSec} s; {UnusedSlots} slots unused; overrun at {LastSpawnSec}"
+    )]
+    internal static partial void AssignedOfAircraftOverSSlots(
+        this ILogger logger,
+        int assigned,
+        int matched,
+        int lengthSec,
+        int unusedSlots,
+        int? lastSpawnSec
+    );
 }

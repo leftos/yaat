@@ -1747,7 +1747,9 @@ public class CtoOdpTests
         FlyCrossingTheFix(ac, hold.FixPosition!.Value, c.Exit, c.RouteFix, holds);
     }
 
-    /// <summary>One flown climb-hold case: the airport, the spawn, the runway, the hold fix, its exit altitude, a fix of the route after it.</summary>
+    /// <summary>
+    /// One flown climb-hold case: the airport, the spawn, the runway, the hold fix, its exit altitude, a fix of the route after it.
+    /// </summary>
     private sealed record ClimbHoldCase(string Airport, string Spawn, string Runway, string Fix, int Exit, string? RouteFix);
 
     /// <summary>
@@ -1842,28 +1844,9 @@ public class CtoOdpTests
         AssertAtOrAbove(legs[1], ProcedureLegType.CourseToFix, "NIKOL", feet);
     }
 
-    [Theory]
-    [InlineData("19R")]
-    [InlineData("1L")]
-    public void Concord_RouteInsideTheOnCourseSector_FliesDirectCcrThenOnCourse(string runway)
-    {
-        AircraftState ac = Spawn("KCCR", $"I S P {runway} CCR.SAC");
-
-        CommandResult result = Cto(ac, $"CTO ODP{runway}", null);
-
-        Assert.True(result.Success, result.Message);
-        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
-        Assert.Equal(ProcedureLegType.DirectToFix, leg.Type);
-        Assert.Equal("CCR", leg.FixName);
-        Assert.Equal(TurnDirection.Left, leg.Turn);
-        Assert.True(leg.JoinsRouteAhead);
-    }
-
-    [Theory]
-    [InlineData("19R", false)]
-    [InlineData("1L", true)]
-    public void Concord_RouteOutsideTheOnCourseSector_ReachesCcrAtOrAbove3400(string runway, bool holds) =>
-        AssertFliesTheClimbHold(new ClimbHoldCase("KCCR", $"I S P {runway} CCR.ALTAM", runway, "CCR", 3400, "ALTAM"), holds);
+    [Fact]
+    public void CrescentCity_RouteOutsideTheOnCourseSector_ReachesCecAtOrAbove4300() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KCEC", "I S P 12 CEC.ELENN", "12", "CEC", 4300, "ELENN"), holds: true);
 
     [Fact]
     public void Placerville23_RouteInsideTheOnCourseSector_FliesToHnwThenOnCourse()
@@ -1913,51 +1896,65 @@ public class CtoOdpTests
         AssertClearedWithTheClimbHold("F34", "I S P 12 PRB", "12", "MENDO", 3000);
 
     [Fact]
-    public void Concord19R_RouteFixOnTheSectorsFirstRadial_FliesTheOnCourseBranch()
+    public void Placerville23_RouteFixOnTheSectorsFirstRadial_FliesTheOnCourseBranch()
     {
-        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.MISON");
+        AircraftState ac = Spawn("KPVF", "I S P 23 HNW.MUREQ");
 
-        CommandResult result = Cto(ac, "CTO ODP19R", null);
+        CommandResult result = Cto(ac, "CTO ODP23", null);
 
         Assert.True(result.Success, result.Message);
-        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
-        Assert.Equal("CCR", leg.FixName);
-        Assert.True(leg.JoinsRouteAhead);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.Equal(2, legs.Count);
+        AssertLeg(legs[0], ProcedureLegType.CourseToAltitude, 226, 5000, null);
+        Assert.Equal(ProcedureLegType.CourseToFix, legs[1].Type);
+        Assert.Equal("HNW", legs[1].FixName);
+        Assert.True(legs[1].JoinsRouteAhead);
     }
 
     [Fact]
-    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_CrossesCcrAtOrAbove3400_NoClimbHold()
+    public void Firebaugh12_NoRouteFixAhead_FliesThePublishedRightTurnOntoHeading134_CrossesMendoAtOrAbove3000_NoClimbHold()
     {
-        AircraftState first = Spawn("KCCR", "I S P 19R CCR.SAC");
+        AircraftState first = Spawn("F34", "I S P 12 PRB");
         first.FlightPlan.Route = "";
-        Assert.True(Cto(first, "CTO ODP19R", null).Success);
-        TurnDirection? preferred = null;
+        Assert.True(Cto(first, "CTO ODP12", null).Success);
+        Assert.Equal(TurnDirection.Right, Climb(first).DepartureProcedureLegs![0].Turn);
+        List<TrueHeading> headings = [];
+        TrueHeading goal = default;
         FlyWhile(
             first,
             a =>
             {
                 if (ProcedureOf(a) is not { ActiveLegIndex: 0 })
                 {
-                    return true;
+                    return headings.Count == 0;
                 }
 
-                preferred = a.Targets.PreferredTurnDirection;
-                return false;
+                goal = new MagneticHeading(134).ToTrue(a.Declination);
+                headings.Add(a.TrueHeading);
+                return a.TrueHeading.AbsAngleTo(goal) >= 0.5;
             },
             600
         );
-        Assert.Equal(TurnDirection.Left, preferred);
+        Assert.True(headings.Count >= 2, $"only {headings.Count} heading(s) seen on leg 0");
+        Assert.True(headings[0].SignedAngleTo(goal) > 0, $"leg 0 starts {headings[0].SignedAngleTo(goal):F2} deg off 134 M; a right turn needs > 0");
+        for (int i = 1; i < headings.Count; i++)
+        {
+            double turned = headings[i - 1].SignedAngleTo(headings[i]);
+            Assert.True(turned >= 0, $"turned left {turned:F2} deg at tick {i} on leg 0");
+        }
 
-        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.SAC");
+        Assert.True(headings[^1].AbsAngleTo(goal) < 0.5, $"leg 0 ended {headings[^1].AbsAngleTo(goal):F2} deg off 134 M");
+
+        AircraftState ac = Spawn("F34", "I S P 12 PRB");
         ac.FlightPlan.Route = "";
 
-        CommandResult result = Cto(ac, "CTO ODP19R", null);
+        CommandResult result = Cto(ac, "CTO ODP12", null);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cleared for takeoff runway 19R, obstacle departure procedure", result.Message);
+        Assert.Equal("Cleared for takeoff runway 12, obstacle departure procedure", result.Message);
         ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
-        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "CCR", 3400);
-        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 3400, null, expectHold: false);
+        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "MENDO", 3000);
+        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 3000, null, expectHold: false);
     }
 
     [Theory]
@@ -2233,11 +2230,11 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Ccr1L_TurnRight_IsRefused()
+    public void Firebaugh12_TurnLeft_IsRefused()
     {
-        AircraftState ac = Spawn("KCCR", "I S P 1L CCR.SAC");
+        AircraftState ac = Spawn("F34", "I S P 12 SNS");
 
-        AssertRefused(ac, "CTO ODP1L TR", $"Unable right turn, the runway 1L obstacle departure at {AirportOf(ac)} turns left", null);
+        AssertRefused(ac, "CTO ODP12 TL", $"Unable left turn, the runway 12 obstacle departure at {AirportOf(ac)} turns right", null);
     }
 
     [Fact]

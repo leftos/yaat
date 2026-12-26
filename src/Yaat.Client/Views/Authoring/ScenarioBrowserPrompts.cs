@@ -255,10 +255,7 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
         }
         catch (Exception ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Merge window: loading the pickers failed after the window closed");
-            }
+            Log.MergeWindowLoadingThePickersFailed(ex);
         }
     }
 
@@ -329,4 +326,10 @@ internal sealed class ScenarioBrowserPrompts(Window owner, IFilePickerService pi
             ],
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
+}
+
+internal static partial class ScenarioBrowserPromptsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Merge window: loading the pickers failed after the window closed")]
+    internal static partial void MergeWindowLoadingThePickersFailed(this ILogger logger, Exception ex);
 }

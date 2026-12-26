@@ -114,10 +114,7 @@ public static class StartingConditionKinds
         }
 
         StartingConditions switched = ScenarioAircraftFactory.ReadAircraft(new JsonObject { ["startingConditions"] = json }).StartingConditions;
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Switched starting conditions {From} -> {To}", current.Type, newKind);
-        }
+        Log.SwitchedStartingConditions(current.Type, newKind);
 
         return switched;
     }
@@ -134,4 +131,10 @@ public static class StartingConditionKinds
 
         throw new ArgumentException($"Unknown starting-condition kind '{kind}'; expected one of {string.Join(", ", Kinds)}.", nameof(kind));
     }
+}
+
+internal static partial class StartingConditionKindsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Switched starting conditions {From} -> {To}")]
+    internal static partial void SwitchedStartingConditions(this ILogger logger, string from, string to);
 }

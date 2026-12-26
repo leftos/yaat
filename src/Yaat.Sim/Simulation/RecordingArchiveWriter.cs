@@ -344,7 +344,7 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
             }
             else
             {
-                Log.LogWarning("GFS wind grid {Hash} named by the recording's weather is not registered; the archive is written without it", hash);
+                Log.GFSWindGridNamedByThe(hash);
             }
         }
     }
@@ -386,4 +386,13 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
         using Stream entryStream = entry.Open();
         entryStream.Write(utf8Bytes);
     }
+}
+
+internal static partial class RecordingArchiveWriterLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "GFS wind grid {Hash} named by the recording's weather is not registered; the archive is written without it"
+    )]
+    internal static partial void GFSWindGridNamedByThe(this ILogger logger, string hash);
 }

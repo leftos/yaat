@@ -33,7 +33,7 @@ public class AirportGroundLayoutSearchMemoTests
             new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
             FilletMode.Standard
         );
-        Assert.NotEmpty(Assert.IsAssignableFrom<IReadOnlyList<ExitAheadDto>>(ListExitsAheadOnRollout(layout, runway)));
+        Assert.NotEmpty(Assert.IsType<IReadOnlyList<ExitAheadDto>>(ListExitsAheadOnRollout(layout, runway), exactMatch: false));
         Assert.True(layout.HoldsExitSearchMemo());
 
         layout.RebuildAdjacencyLists();

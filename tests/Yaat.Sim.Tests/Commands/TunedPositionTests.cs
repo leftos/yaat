@@ -1,6 +1,8 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Tests.ControllerAi;
@@ -8,7 +10,8 @@ using Yaat.Sim.Tests.ControllerAi;
 namespace Yaat.Sim.Tests.Commands;
 
 /// <summary>
-/// <see cref="AircraftState.TunedPosition"/>: the position the pilot is tuned to. A CT tunes it to the target, an FCA to
+/// <see cref="AircraftState.TunedPosition"/>: the position the pilot is tuned to. A CT tunes it to the target (a CT to the
+/// student's own position leaves it on the student's side, null), an FCA to
 /// <see cref="TrackOwner.Elsewhere"/>; no other instruction, human or AI-controller, tunes it. A handoff the student accepts
 /// from another position in solo training tunes it back to the student (null). "Left the student's frequency" is a tuned
 /// position that is not the student's (<see cref="AircraftState.IsTunedAwayFrom"/>).
@@ -208,9 +211,9 @@ public class TunedPositionTests
         Assert.Null(aircraft.TunedPosition);
     }
 
-    /// <summary>A scripted or AI contact to any other position leaves the pilot's tuning alone.</summary>
+    /// <summary>An AI position's contact to any other position is that position's transfer: it tunes the pilot to the target.</summary>
     [Fact]
-    public void ScriptedContact_ToAnotherPosition_KeepsTheTunedPosition()
+    public void AiContact_ToAnotherPosition_TunesToIt()
     {
         (SimulationEngine engine, AircraftState aircraft) = HandedInEngine(solo: true);
         engine.Scenario!.StudentPosition = Position("OAK_TWR");
@@ -220,7 +223,108 @@ public class TunedPositionTests
         CommandResult contact = engine.DispatchAiCommand(TestAiPositions.OakGround(Zoa), AiTestFixture.Callsign, "CT OAK_GND");
 
         Assert.True(contact.Success, contact.Message);
+        Assert.Equal("OAK_GND", aircraft.TunedPosition?.Callsign);
+    }
+
+    /// <summary>A scenario preset's contact to any other position leaves the pilot's tuning alone.</summary>
+    [Fact]
+    public void PresetContact_ToAnotherPosition_KeepsTheTunedPosition()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = HandedInEngine(solo: true);
+        engine.Scenario!.StudentPosition = Position("OAK_TWR");
+        CompoundCommand compound = CommandParser.ParseCompound("CT OAK_GND", aircraft.FlightPlan.Route).Value!;
+
+        CommandResult contact = CommandDispatcher.DispatchCompound(
+            compound,
+            aircraft,
+            engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: false, facilityHint: null)
+        );
+
+        Assert.True(contact.Success, contact.Message);
         Assert.Same(Nct4U, aircraft.TunedPosition);
+    }
+
+    /// <summary>An AI position's waited contact survives a snapshot round-trip as the AI's, and still tunes the pilot when it fires.</summary>
+    [Fact]
+    public void WaitedAiContact_RestoredFromASnapshot_StillTunes()
+    {
+        (SimulationEngine engine, AircraftState aircraft, TrackOwner? _) = Engine(StudentCallsign);
+        engine.Scenario!.CommandRunDelayMinSeconds = 0;
+        engine.Scenario.CommandRunDelayMaxSeconds = 0;
+        CommandResult waited = engine.DispatchAiCommand(TestAiPositions.OakGround(Zoa), AiTestFixture.Callsign, "WAIT 5 CT OAK_TWR");
+        Assert.True(waited.Success, waited.Message);
+        Assert.True(Assert.Single(aircraft.DeferredDispatches).IsControllerAi, "test setup: the AI's WAIT should carry the AI mark");
+
+        SimulationEngine restored = AiTestFixture.Load(AiTestFixture.ParkedAtOak, Zoa, 7, []);
+        restored.RestoreFromSnapshot(engine.CaptureSnapshot());
+        AiTestFixture.Tick(restored, 10);
+
+        Assert.Equal("OAK_TWR", restored.FindAircraft(AiTestFixture.Callsign)!.TunedPosition?.Callsign);
+    }
+
+    /// <summary>An AI position's queued contact survives a snapshot round-trip as the AI's, and still tunes the pilot when it fires.</summary>
+    [Fact]
+    public void QueuedAiContact_RestoredFromASnapshot_StillTunes()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = QueuedContactEngine();
+        CompoundCommand compound = CommandParser.ParseCompound($"AT {QueueFix} WAIT 5 CT NCT_APP", aircraft.FlightPlan.Route).Value!;
+        CommandResult queued = CommandDispatcher.DispatchCompound(
+            compound,
+            aircraft,
+            engine.BuildDispatchContext(aircraft, isScenarioScripted: true, isControllerAi: true, facilityHint: null)
+        );
+        Assert.True(queued.Success, queued.Message);
+        Assert.True(Assert.Single(aircraft.Queue.Blocks).IsControllerAi, "test setup: the AI's queued block should carry the AI mark");
+
+        (SimulationEngine restored, AircraftState _) = QueuedContactEngine();
+        restored.RestoreFromSnapshot(engine.CaptureSnapshot());
+        AircraftState fired = restored.FindAircraft(QueueCallsign)!;
+        for (int second = 0; (second < 20) && (fired.TunedPosition is null); second++)
+        {
+            restored.TickOneSecond();
+        }
+
+        Assert.Equal("NCT_APP", fired.TunedPosition?.Callsign);
+    }
+
+    private const string QueueFix = "SUNOL";
+    private const string QueueCallsign = "SWA100";
+
+    /// <summary>A bare engine on the ZOA config with no student and one airliner over the queue's fix.</summary>
+    private (SimulationEngine Engine, AircraftState Aircraft) QueuedContactEngine()
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "queued-ai-contact",
+                ScenarioName = "Queued AI contact",
+                RngSeed = 1,
+                OriginalScenarioJson = "{}",
+            },
+        };
+        engine.Scenario.ArtccConfig = Zoa;
+        (double lat, double lon) = NavigationDatabase.Instance.GetFixPosition(QueueFix)!.Value;
+        var aircraft = new AircraftState
+        {
+            Callsign = QueueCallsign,
+            AircraftType = "B738",
+            Position = new LatLon(lat, lon),
+            TrueHeading = new TrueHeading(280),
+            TrueTrack = new TrueHeading(280),
+            Altitude = 8000,
+            IndicatedAirspeed = 250,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Destination = "OAK",
+                FlightRules = "IFR",
+                HasFlightPlan = true,
+            },
+            Track = new AircraftTrack(),
+        };
+        engine.World.AddAircraft(aircraft);
+        return (engine, aircraft);
     }
 
     [Fact]
@@ -389,7 +493,7 @@ public class TunedPositionTests
 
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "CT").Success);
 
-        Assert.Equal(student, aircraft.TunedPosition);
+        Assert.Null(aircraft.TunedPosition);
         Assert.False(aircraft.IsTunedAwayFrom(student));
     }
 }

@@ -3,13 +3,13 @@
   "airport": "BZN",
   "icao": "KBZN",
   "artcc": "ZLC",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "NW-1",
   "procedures": [
     {
       "runway": "12",
-      "text": "Rwys 12, 30, use BOZEMAN DEPARTURE.",
-      "textHash": "7b5a115f88079c24f34836501ea0159fb327f5bbeaa58a8135702b51985aab8b",
+      "text": "Rwys 12, 30, use WHITEHALL DEPARTURE.",
+      "textHash": "f9ede1b612e40ce51c70ad904d42ba1f13897cd9e2f2ee4c657bd8d3ba22b6a3",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -21,8 +21,8 @@
       "headingRangeAlternatives": [],
       "assignedHeading": null,
       "referral": {
-        "name": "BOZEMAN",
-        "sidId": "BZN6"
+        "name": "WHITEHALL",
+        "sidId": "HIA1"
       },
       "notAuthorised": null,
       "orNextClause": false,
@@ -37,8 +37,8 @@
     },
     {
       "runway": "30",
-      "text": "Rwys 12, 30, use BOZEMAN DEPARTURE.",
-      "textHash": "7b5a115f88079c24f34836501ea0159fb327f5bbeaa58a8135702b51985aab8b",
+      "text": "Rwys 12, 30, use WHITEHALL DEPARTURE.",
+      "textHash": "f9ede1b612e40ce51c70ad904d42ba1f13897cd9e2f2ee4c657bd8d3ba22b6a3",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -50,8 +50,8 @@
       "headingRangeAlternatives": [],
       "assignedHeading": null,
       "referral": {
-        "name": "BOZEMAN",
-        "sidId": "BZN6"
+        "name": "WHITEHALL",
+        "sidId": "HIA1"
       },
       "notAuthorised": null,
       "orNextClause": false,

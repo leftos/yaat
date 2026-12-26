@@ -393,6 +393,8 @@ internal sealed class EvalPipeline : IDisposable
 /// </summary>
 public static class EvalRunner
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     /// <summary>The options <see cref="SpeechSampleStore"/> writes <c>session.json</c> with, so the stub reads the same schema.</summary>
     private static readonly JsonSerializerOptions SessionJsonOptions = new()
     {
@@ -997,7 +999,7 @@ public static class EvalRunner
             ["approachPosition"] = false,
             ["facilityRadioNames"] = new List<string>(),
         };
-        File.WriteAllText(expectedPath, JsonSerializer.Serialize(stub, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(expectedPath, JsonSerializer.Serialize(stub, IndentedJson));
         Console.WriteLine(
             $"SKIP  {caseName}: wrote unreviewed expected.json stub from session.json — review it, fix the labels, remove \"unreviewed\""
         );

@@ -202,11 +202,11 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
         double Declination
     );
 
-    /// <summary>KCCR VOR RWY 19R from south of CCR, direct CCR: the chain engages the procedure turn at CCR.</summary>
-    private static readonly ApproachSetup KccrS19RFromSouth = new(
+    /// <summary>KCCR LDA RWY 19R from south-west of KTLIN, direct KTLIN: the chain engages the procedure turn at KTLIN.</summary>
+    private static readonly ApproachSetup KccrX19RFromSouth = new(
         "KCCR",
-        "S19R",
-        "CCR",
+        "X19R",
+        "KTLIN",
         new LatLon(37.88, -122.28),
         new TrueHeading(41.0),
         6000,
@@ -326,12 +326,12 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
         Assert.IsType<ApproachNavigationPhase>(follower.Phases!.CurrentPhase);
     }
 
-    /// <summary>KCCR VOR RWY 19R from the south engages the procedure turn at CCR; the follower is flying it.</summary>
+    /// <summary>KCCR LDA RWY 19R from the south engages the procedure turn at KTLIN; the follower is flying it.</summary>
     [Fact]
     public void FollowFromProcedureTurn_SameRunwayLeadAhead_KeepsApproach()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         ClearToLandWithTrafficInSight(follower);
         AddFinalLead(engine, follower.Phases!.AssignedRunway!, 1.5);
         SetControlState(follower);
@@ -400,7 +400,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     public void FollowFromIntercept_LeadOnProcedureTurn_IsRefusedAsNotAhead()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState lead = AddClearedForApproach<ProcedureTurnPhase>(engine, Leader, KccrS19RFromSouth);
+        AircraftState lead = AddClearedForApproach<ProcedureTurnPhase>(engine, Leader, KccrX19RFromSouth);
         RunwayInfo rwy = lead.Phases!.AssignedRunway!;
         AircraftState follower = MakeVfr(Follower, OffFinal(rwy, 3.0, 0.8), rwy.TrueHeading, 1200, rwy.AirportId);
         follower.Approach.HasReportedTrafficInSight = true;
@@ -497,15 +497,15 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A follower outbound on the KCCR S19R procedure turn, 4 nm past CCR, is measured to the threshold through CCR and the
+    /// A follower outbound on the KCCR X19R procedure turn, 4 nm past KTLIN, is measured to the threshold through KTLIN and the
     /// approach's fixes, not in a straight line: a lead on the final farther out than the follower's straight line but no
-    /// farther than its path through CCR is ahead, and FOLLOW keeps the approach.
+    /// farther than its path through KTLIN is ahead, and FOLLOW keeps the approach.
     /// </summary>
     [Fact]
     public void FollowFromProcedureTurn_OutboundPastFix_LeadWithinPathThroughFix_IsAccepted()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         ClearToLandWithTrafficInSight(follower);
         var turn = (ProcedureTurnPhase)follower.Phases!.CurrentPhase!;
         RunwayInfo rwy = follower.Phases.AssignedRunway!;
@@ -734,12 +734,12 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
 
     // ─── Course reversals: the lead lifecycle runs on the procedure turn and the hold-in-lieu ───
 
-    /// <summary>An IFR follower on the KCCR S19R procedure turn following a lead that goes around: the follow ends there.</summary>
+    /// <summary>An IFR follower on the KCCR X19R procedure turn following a lead that goes around: the follow ends there.</summary>
     [Fact]
     public void FollowFromProcedureTurn_LeadGoesAround_EndsFollowAndWarns()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         FileFlightRules(follower, "IFR");
         ClearToLandWithTrafficInSight(follower);
         AddFinalLead(engine, follower.Phases!.AssignedRunway!, 1.5);
@@ -788,7 +788,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     public void KeptApproachFollow_EndsWhenLeadStartsItsMissedApproach()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         FileFlightRules(follower, "IFR");
         ClearToLandWithTrafficInSight(follower);
         AircraftState lead = AddFinalLead(engine, follower.Phases!.AssignedRunway!, 1.5);
@@ -797,7 +797,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
         Phase? turn = follower.Phases.CurrentPhase;
         follower.PendingWarnings.Clear();
 
-        ClearForApproach(lead, KccrS19RFromSouth);
+        ClearForApproach(lead, KccrX19RFromSouth);
         InstallMissedApproach(lead);
 
         TickSeconds(engine, 1);
@@ -815,7 +815,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     public void ApproachFollower_LeadInMissedApproachHold_IsNotGoingAround()
     {
         SimulationEngine engine = BuildEngine();
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         FileFlightRules(follower, "IFR");
         ClearToLandWithTrafficInSight(follower);
         AircraftState lead = AddFinalLead(engine, follower.Phases!.AssignedRunway!, 1.5);
@@ -823,7 +823,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
         Assert.True(follow.Success, follow.Message);
         follower.PendingWarnings.Clear();
 
-        ClearForApproach(lead, KccrS19RFromSouth);
+        ClearForApproach(lead, KccrX19RFromSouth);
         InstallMissedApproach(lead);
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(lead, ActiveRunways.Empty);
         lead.Phases!.AdvanceToNext(ctx);
@@ -844,7 +844,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     /// </summary>
     private static AircraftState AddOnMissedApproach(SimulationEngine engine, string callsign)
     {
-        AircraftState ac = AddClearedForApproach<ProcedureTurnPhase>(engine, callsign, KccrS19RFromSouth);
+        AircraftState ac = AddClearedForApproach<ProcedureTurnPhase>(engine, callsign, KccrX19RFromSouth);
         InstallMissedApproach(ac);
         return ac;
     }
@@ -923,7 +923,7 @@ public class FollowKeepApproachTests(ITestOutputHelper output)
     {
         SimulationEngine engine = BuildEngine();
         AddOnMissedApproach(engine, Leader);
-        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrS19RFromSouth);
+        AircraftState follower = AddClearedForApproach<ProcedureTurnPhase>(engine, Follower, KccrX19RFromSouth);
         ClearToLandWithTrafficInSight(follower);
         KeptState before = Capture(follower);
 

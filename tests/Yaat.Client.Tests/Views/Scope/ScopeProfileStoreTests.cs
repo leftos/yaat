@@ -11,7 +11,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// ScopeProfileStore: the shipped profiles written when absent and never over an edit, a missing field taking the shipped
 /// value, an unknown field kept, and a corrupt file set aside. Every test gets its own throwaway root directory.
 /// </summary>
-public class ScopeProfileStoreTests : IDisposable
+public sealed class ScopeProfileStoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-profile-tests", Guid.NewGuid().ToString("N"));
     private readonly CapturingLogger _log = new();

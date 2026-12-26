@@ -15,7 +15,7 @@ namespace Yaat.Client.Tests;
 /// without a hand pick. Tests share the per-process preferences.json as <see cref="QuickCommandStorageTests"/> does,
 /// writing a file at a version below the current one, and each test resets every stored list when it ends.
 /// </summary>
-public class QuickCommandMigrationTests : IDisposable
+public sealed class QuickCommandMigrationTests : IDisposable
 {
     private static readonly string PreferencesPath = YaatPaths.Combine("preferences.json");
 

@@ -907,11 +907,12 @@ public sealed class PhaseList
             ForceLanding = dto.ForceLanding,
             ForcedRollout = dto.ForcedRollout,
             RequestedExit =
-                (dto.RequestedExit.HasValue || dto.RequestedExitTaxiway is not null)
+                (dto.RequestedExit.HasValue || dto.RequestedExitTaxiway is not null || dto.RequestedExitHoldShortRunway is not null)
                     ? new ExitPreference
                     {
                         Side = dto.RequestedExit.HasValue ? (ExitSide)dto.RequestedExit.Value : null,
                         Taxiway = dto.RequestedExitTaxiway,
+                        HoldShortRunway = dto.RequestedExitHoldShortRunway,
                     }
                     : null,
             TrafficDirection = dto.TrafficDirection.HasValue ? (PatternDirection)dto.TrafficDirection.Value : null,
@@ -1086,6 +1087,7 @@ public sealed class PhaseList
             DepartureRunway = DepartureRunway?.ToSnapshot(),
             RequestedExit = RequestedExit?.Side is not null ? (int)RequestedExit.Side.Value : null,
             RequestedExitTaxiway = RequestedExit?.Taxiway,
+            RequestedExitHoldShortRunway = RequestedExit?.HoldShortRunway,
             ActiveApproach = ActiveApproach?.ToSnapshot(),
             LahsoHoldShort = LahsoHoldShort?.ToSnapshot(),
             GivenUpExitTaxiways = (GivenUpExitTaxiways.Count > 0) ? [.. GivenUpExitTaxiways.Order(StringComparer.OrdinalIgnoreCase)] : null,

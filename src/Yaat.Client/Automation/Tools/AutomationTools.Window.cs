@@ -49,7 +49,7 @@ public sealed partial class AutomationTools
             if (failure is not null)
             {
                 string title = string.IsNullOrEmpty(window.Title) ? $"(untitled {window.GetType().Name})" : window.Title;
-                WindowLog.LogError("set_cloaked: could not {Verb} '{Title}': {Failure}", verb, title, failure);
+                WindowLog.SetCloakedCouldNot(verb, title, failure);
                 failures.Add($"'{title}': {failure}");
             }
         }
@@ -77,4 +77,10 @@ public sealed partial class AutomationTools
 
     private static IReadOnlyList<Window> DesktopWindows() =>
         (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) ? desktop.Windows : [];
+}
+
+internal static partial class AutomationToolsWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "set_cloaked: could not {Verb} '{Title}': {Failure}")]
+    internal static partial void SetCloakedCouldNot(this ILogger logger, string verb, string title, string failure);
 }

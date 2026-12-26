@@ -155,14 +155,11 @@ public static class RoutePointResolver
         string? text = FrdResolver.ToFrd(click.Lat, click.Lon, anchors, navDb, anchor.DistanceNm + 1.0);
         if ((text is null) || (FrdResolver.Resolve(text, navDb) is not { } resolved))
         {
-            Log.LogWarning("Anchor: {Navaid} in range but {Text} does not resolve; writing a lat/lon token", anchor.Name, text);
+            Log.AnchorInRangeButDoesNot(anchor.Name, text);
             return LatLonToken(click);
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Anchored {Lat},{Lon} as {Text}", click.Lat, click.Lon, text);
-        }
+        Log.AnchoredAs(click.Lat, click.Lon, text);
 
         return new RoutePointResult(resolved, text, null, DisplacementWarning(click, resolved, text));
     }
@@ -204,10 +201,7 @@ public static class RoutePointResolver
             throw new InvalidOperationException($"RoutePointResolver wrote a lat/lon token the scenario loader cannot read: {text}");
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Anchored {Lat},{Lon} as {Text}", point.Lat, point.Lon, text);
-        }
+        Log.AnchoredAs(point.Lat, point.Lon, text);
 
         return new RoutePointResult(position, text, null, DisplacementWarning(point, position, text));
     }
@@ -379,4 +373,13 @@ public static class RoutePointResolver
 
         return instances;
     }
+}
+
+internal static partial class RoutePointResolverLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Anchor: {Navaid} in range but {Text} does not resolve; writing a lat/lon token")]
+    internal static partial void AnchorInRangeButDoesNot(this ILogger logger, string navaid, string? text);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Anchored {Lat},{Lon} as {Text}")]
+    internal static partial void AnchoredAs(this ILogger logger, double lat, double lon, string text);
 }

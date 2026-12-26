@@ -169,19 +169,8 @@ public static class CoordinationCommandHandler
         item.ExpireTime = autoAck ? now + SimScenarioState.CoordinationAckExpirySeconds : null;
     }
 
-    private static void LogRelease(string callsign, CoordinationChannel channel, CoordinationItem item, bool revived)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation(
-                "Coordination release: {Callsign} on list {ListId} (status={Status}, revived={Revived})",
-                callsign,
-                channel.ListId,
-                item.Status,
-                revived
-            );
-        }
-    }
+    private static void LogRelease(string callsign, CoordinationChannel channel, CoordinationItem item, bool revived) =>
+        Log.CoordinationReleaseOnListStatusRevived(callsign, channel.ListId, item.Status, revived);
 
     /// <summary>
     /// <c>RDH</c>: sends the aircraft's held message when one stands (refusing new text for it, which RDTXT changes),
@@ -245,13 +234,8 @@ public static class CoordinationCommandHandler
         return new CommandResult(true, $"Hold sent for {callsign} on list {channel.ListId}");
     }
 
-    private static void LogCoordination(string kind, string callsign, CoordinationChannel channel)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Coordination {Kind}: {Callsign} on list {ListId}", kind, callsign, channel.ListId);
-        }
-    }
+    private static void LogCoordination(string kind, string callsign, CoordinationChannel channel) =>
+        Log.CoordinationOnList(kind, callsign, channel.ListId);
 
     private static CommandResult HandleRecall(SimulationEngine engine, string callsign, TrackOwner identity, string? listId)
     {
@@ -411,10 +395,7 @@ public static class CoordinationCommandHandler
         int index = Math.Clamp(position - 1, 0, channel.Items.Count);
         channel.Items.Insert(index, item);
         engine.MarkCoordinationChanged();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Coordination reorder: {Callsign} to line {Position} on list {ListId}", callsign, position, channel.ListId);
-        }
+        Log.CoordinationReorderToLineOnList(callsign, position, channel.ListId);
         return new CommandResult(true, $"Moved {callsign} to line {position} on list {channel.ListId}");
     }
 
@@ -509,4 +490,22 @@ public static class CoordinationCommandHandler
 
         return matches[0];
     }
+}
+
+internal static partial class CoordinationCommandHandlerLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Coordination release: {Callsign} on list {ListId} (status={Status}, revived={Revived})")]
+    internal static partial void CoordinationReleaseOnListStatusRevived(
+        this ILogger logger,
+        string callsign,
+        string listId,
+        StarsCoordinationStatus status,
+        bool revived
+    );
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Coordination {Kind}: {Callsign} on list {ListId}")]
+    internal static partial void CoordinationOnList(this ILogger logger, string kind, string callsign, string listId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Coordination reorder: {Callsign} to line {Position} on list {ListId}")]
+    internal static partial void CoordinationReorderToLineOnList(this ILogger logger, string callsign, int position, string listId);
 }

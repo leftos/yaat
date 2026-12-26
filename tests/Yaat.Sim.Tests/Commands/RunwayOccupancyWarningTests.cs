@@ -427,13 +427,14 @@ public class RunwayOccupancyWarningTests
         Assert.DoesNotContain(departure.PendingWarnings, w => w.Contains("N200AR", StringComparison.OrdinalIgnoreCase));
     }
 
-    public static IEnumerable<object[]> TouchedDownLandingFamilyCases() =>
-        [
-            [ClearanceType.ClearedTouchAndGo, new TouchAndGoPhase()],
-            [ClearanceType.ClearedStopAndGo, new StopAndGoPhase()],
-            [ClearanceType.ClearedForOption, new TouchAndGoPhase()],
-            [ClearanceType.ClearedToLand, new HelicopterLandingPhase()],
-        ];
+    public static TheoryData<ClearanceType, Phase> TouchedDownLandingFamilyCases() =>
+        new()
+        {
+            { ClearanceType.ClearedTouchAndGo, new TouchAndGoPhase() },
+            { ClearanceType.ClearedStopAndGo, new StopAndGoPhase() },
+            { ClearanceType.ClearedForOption, new TouchAndGoPhase() },
+            { ClearanceType.ClearedToLand, new HelicopterLandingPhase() },
+        };
 
     [Theory]
     [MemberData(nameof(TouchedDownLandingFamilyCases))]

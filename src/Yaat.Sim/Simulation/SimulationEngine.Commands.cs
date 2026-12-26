@@ -22,16 +22,23 @@ namespace Yaat.Sim.Simulation;
 /// </summary>
 /// <param name="BravoWait">The Class B the pilot was waiting on before the dispatch.</param>
 /// <param name="Readbacks">The read-backs pending for the aircraft when the dispatch began.</param>
-public sealed record PreDispatchCapture(BravoClearanceWait? BravoWait, IReadOnlySet<PilotTransmission> Readbacks)
+/// <param name="FrequencyKey">
+/// The frequency the aircraft was tuned to when the dispatch began (<see cref="SimulationWorld.FrequencyKeyFor"/>): the one
+/// an AI-controller instruction is spoken on, and its read-back too, even when the instruction retunes the pilot. A
+/// <see cref="DispatchOrigin.Human"/> instruction is spoken on the student's frequency instead
+/// (<see cref="SimulationEngine.ApplyPostDispatch"/>).
+/// </param>
+public sealed record PreDispatchCapture(BravoClearanceWait? BravoWait, IReadOnlySet<PilotTransmission> Readbacks, string FrequencyKey)
 {
-    /// <summary>Takes both captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
+    /// <summary>Takes the captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
     public static PreDispatchCapture BeforeDispatch(AircraftState aircraft) =>
         new(
             ImplicitBravoClearance.CaptureWait(aircraft),
             new HashSet<PilotTransmission>(
                 aircraft.PendingPilotTransmissions.Where(t => t.Kind == PilotTransmissionKind.Readback),
                 ReferenceEqualityComparer.Instance
-            )
+            ),
+            SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition)
         );
 }
 
@@ -101,6 +108,7 @@ public sealed partial class SimulationEngine
                 SourceText = compound.SourceText,
                 IsReactionDelay = true,
                 IsScenarioScripted = origin == DispatchOrigin.ControllerAi,
+                IsControllerAi = origin == DispatchOrigin.ControllerAi,
                 FacilityHint = facilityHint,
                 // The pilot's answer to each first-block REPORT REACHING / LEAVING, decided now: the readback says it and the
                 // handler obeys it when the delay fires.
@@ -110,7 +118,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
-    internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, string? facilityHint)
+    internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, bool isControllerAi, string? facilityHint)
     {
         AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
         return new DispatchContext
@@ -134,10 +142,11 @@ public sealed partial class SimulationEngine
             SessionStartUtc = Scenario?.SessionStartUtc ?? SimScenarioState.ProcessDayUtc,
             PreserveConditionals = false,
             IsScenarioScripted = isScenarioScripted,
+            IsControllerAi = isControllerAi,
             FacilityHint = facilityHint ?? Scenario?.StudentPosition?.FacilityId,
             StudentPosition = Scenario?.StudentPosition,
             LayoutForAirport = ResolveAirportLayout,
-            SpeechContextFor = ac => PilotSpeechContextFor(ac, ac.HasControllerAcknowledgedInitialContact),
+            SpeechContextFor = ac => DispatchSpeechContextFor(ac, isScenarioScripted),
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
             ScriptedArm = ScriptedArmFor(null),
         };
@@ -170,7 +179,7 @@ public sealed partial class SimulationEngine
             CommandResult result = CommandDispatcher.Dispatch(
                 taxi,
                 aircraft,
-                BuildDispatchContext(aircraft, isScenarioScripted: false, facilityHint: null)
+                BuildDispatchContext(aircraft, isScenarioScripted: false, isControllerAi: false, facilityHint: null)
             );
             if (result.Success)
             {
@@ -180,7 +189,7 @@ public sealed partial class SimulationEngine
             else
             {
                 failed++;
-                _logger.LogWarning("[TaxiAll] {Callsign}: failed — {Message}", aircraft.Callsign, result.Message);
+                _logger.TaxiAllFailed(aircraft.Callsign, result.Message);
             }
         }
 
@@ -189,13 +198,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Logs at Information that TAXIALL taxied <paramref name="aircraft"/>, with the dispatch's message.</summary>
-    private void LogTaxiAllTaxied(AircraftState aircraft, CommandResult result)
-    {
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("[TaxiAll] {Callsign}: {Message}", aircraft.Callsign, result.Message);
-        }
-    }
+    private void LogTaxiAllTaxied(AircraftState aircraft, CommandResult result) => _logger.TaxiAll(aircraft.Callsign, result.Message);
 
     /// <summary>
     /// Post-dispatch bookkeeping for a controller-issued command: two-way-comms registration and, in
@@ -235,6 +238,9 @@ public sealed partial class SimulationEngine
         // bookkeeping — two-way-comms registration and evaluator scoring — never runs for an AI-controller dispatch.
         bool answering = Scenario?.PilotContacts.AnyAnswering ?? false;
         bool human = origin == DispatchOrigin.Human;
+        // The student speaks on the student's frequency whatever the pilot is tuned to, so a human instruction is metered
+        // and its read-back awaited there; an AI controller speaks on the frequency the pilot was tuned to.
+        string frequencyKey = human ? SimulationWorld.DefaultFrequencyKey : capture.FrequencyKey;
         double elapsedSeconds = Scenario?.ElapsedSeconds ?? 0;
         // Whether the controller had acknowledged the pilot's contact before this command, so the read-back to the command
         // that acknowledges it keeps the full callsign: read before the registration below, and false for a compound
@@ -252,7 +258,7 @@ public sealed partial class SimulationEngine
                 compound,
                 result,
                 capture,
-                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore)
+                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore, frequencyKey)
             );
         }
         else if (answering)
@@ -272,12 +278,19 @@ public sealed partial class SimulationEngine
         ];
         if (answering && (queuedReadbacks.Length > 0))
         {
-            World.ExpectPilotReadback(queuedReadbacks, elapsedSeconds);
+            World.ExpectPilotReadback(frequencyKey, queuedReadbacks, elapsedSeconds);
         }
     }
 
     /// <summary>What <see cref="ApplyPostDispatch"/> knows about a dispatch before it runs the accepted-command side.</summary>
-    private readonly record struct DispatchFlags(bool Human, bool Answering, bool SoloTrainingMode, double ElapsedSeconds, bool AcknowledgedBefore);
+    private readonly record struct DispatchFlags(
+        bool Human,
+        bool Answering,
+        bool SoloTrainingMode,
+        double ElapsedSeconds,
+        bool AcknowledgedBefore,
+        string FrequencyKey
+    );
 
     /// <summary>
     /// A successful dispatch's instruction in both views: <see cref="Typed"/> is the compound as parsed, the object a
@@ -318,7 +331,7 @@ public sealed partial class SimulationEngine
 
         if (flags.Answering)
         {
-            AnswerAcceptedCommand(aircraft, instruction.Applied, result, flags.ElapsedSeconds, flags.AcknowledgedBefore, bravo);
+            AnswerAcceptedCommand(aircraft, instruction.Applied, result, flags, bravo);
         }
 
         if (scenario is { } room)
@@ -420,11 +433,11 @@ public sealed partial class SimulationEngine
         AircraftState aircraft,
         CompoundCommand compound,
         CommandResult result,
-        double elapsedSeconds,
-        bool acknowledgedBefore,
+        DispatchFlags flags,
         BravoReadback bravo
     )
     {
+        double elapsedSeconds = flags.ElapsedSeconds;
         if (!PilotRepeat.IsSayAgainOnly(compound))
         {
             // The student's or a controller AI's accepted descent, once the aircraft has made its initial contact, starts the
@@ -449,10 +462,11 @@ public sealed partial class SimulationEngine
         // before the read-back below reads the load band, so the read-back's band counts the controller's
         // transmission.
         World.RecordControllerTransmission(
+            flags.FrequencyKey,
             elapsedSeconds,
             ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty, Scenario?.SimTimeUtc)
         );
-        QueueAppliedReadback(aircraft, compound, result, acknowledgedBefore, bravo);
+        QueueAppliedReadback(aircraft, compound, result, flags, bravo);
     }
 
     /// <summary>
@@ -517,7 +531,10 @@ public sealed partial class SimulationEngine
     /// same read-back said canonically for the meter. A granted Class B clearance, or a cleared path that enters an
     /// uncleared one, joins both forms. A compound with no read-back queues nothing.
     /// </summary>
-    /// <param name="acknowledgedBefore">Whether the controller had acknowledged the pilot's contact before this command.</param>
+    /// <param name="flags">
+    /// What the dispatch knew before it ran: whether the controller had acknowledged the pilot's contact before this command,
+    /// and the frequency the instruction was spoken on, whose load words the read-back.
+    /// </param>
     /// <param name="bravo">
     /// The implicit Class B clearance this dispatch granted, if any; the vector or direct that takes the pilot into a
     /// Class B it is told to remain outside, whose clause the pilot reads back as the advisory, the rest of the compound
@@ -527,11 +544,11 @@ public sealed partial class SimulationEngine
         AircraftState aircraft,
         CompoundCommand compound,
         CommandResult result,
-        bool acknowledgedBefore,
+        DispatchFlags flags,
         BravoReadback bravo
     )
     {
-        PilotSpeechContext speechContext = PilotSpeechContextFor(aircraft, acknowledgedBefore);
+        PilotSpeechContext speechContext = PilotSpeechContextOn(aircraft, flags.AcknowledgedBefore, flags.FrequencyKey);
         var applied = new PilotResponder.AppliedCompound(compound, result, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
         {
             NotClearedIntoBravo = bravo.NotCleared,
@@ -580,7 +597,30 @@ public sealed partial class SimulationEngine
     /// </summary>
     /// <param name="aircraft">The aircraft reading back.</param>
     /// <param name="acknowledgedBefore">Whether the controller had acknowledged the pilot's contact before this command.</param>
-    private PilotSpeechContext PilotSpeechContextFor(AircraftState aircraft, bool acknowledgedBefore)
+    private PilotSpeechContext PilotSpeechContextFor(AircraftState aircraft, bool acknowledgedBefore) =>
+        PilotSpeechContextOn(aircraft, acknowledgedBefore, SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition));
+
+    /// <summary>
+    /// The spoken-wording context a dispatch handler words its own read-back with (a contact or FCA read-back): worded
+    /// for the frequency the instruction is spoken on, the student's (<see cref="SimulationWorld.DefaultFrequencyKey"/>)
+    /// for a human instruction, else the frequency the pilot is tuned to (<see cref="PilotSpeechContextFor"/>).
+    /// </summary>
+    /// <param name="aircraft">The aircraft reading back.</param>
+    /// <param name="isScenarioScripted">Whether the dispatch is an AI-controller or scripted one, not the student's.</param>
+    private PilotSpeechContext DispatchSpeechContextFor(AircraftState aircraft, bool isScenarioScripted) =>
+        PilotSpeechContextOn(
+            aircraft,
+            aircraft.HasControllerAcknowledgedInitialContact,
+            isScenarioScripted ? SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition) : SimulationWorld.DefaultFrequencyKey
+        );
+
+    /// <summary>
+    /// <see cref="PilotSpeechContextFor"/> worded for the load of the frequency of <paramref name="frequencyKey"/>.
+    /// </summary>
+    /// <param name="aircraft">The aircraft reading back.</param>
+    /// <param name="acknowledgedBefore">Whether the controller had acknowledged the pilot's contact before this command.</param>
+    /// <param name="frequencyKey">The frequency the pilot speaks on.</param>
+    private PilotSpeechContext PilotSpeechContextOn(AircraftState aircraft, bool acknowledgedBefore, string frequencyKey)
     {
         if ((Scenario is not { } scenario) || !scenario.PilotContacts.AnyAnswering)
         {
@@ -590,7 +630,7 @@ public sealed partial class SimulationEngine
         double elapsedSeconds = scenario.ElapsedSeconds;
         int second = (int)Math.Floor(elapsedSeconds);
         FrequencyLoadBand band = PilotTraits.EffectiveBand(
-            World.ActiveFrequency.GetLoadBand(elapsedSeconds),
+            World.Frequency(frequencyKey).GetLoadBand(elapsedSeconds),
             PilotTraits.For(aircraft.Callsign, scenario.RngSeed)
         );
         bool shortenCallsign =
@@ -687,7 +727,7 @@ public sealed partial class SimulationEngine
     {
         if (!Callsign.IsValid(callsign))
         {
-            _logger.LogWarning("AmendFlightPlan rejected invalid callsign '{Callsign}'", callsign);
+            _logger.AmendFlightPlanRejectedInvalidCallsign(callsign);
             return new CommandResult(false, $"{InvalidCallsignRefusalPrefix}{callsign}'");
         }
 
@@ -1033,10 +1073,7 @@ public sealed partial class SimulationEngine
         }
         if (!ac.FlightPlan.HasFlightPlan)
         {
-            if (_logger.IsEnabled(LogLevel.Debug))
-            {
-                _logger.LogDebug("RequestNewBeaconCode for {Callsign} draws no code: no flight plan", callsign);
-            }
+            _logger.RequestNewBeaconCodeForDrawsNoCodeNo(callsign);
             return 0;
         }
 
@@ -1045,4 +1082,19 @@ public sealed partial class SimulationEngine
         ac.Transponder.AssignCode(newCode, assignedByFacilityId, assignedBySectorId);
         return newCode;
     }
+}
+
+internal static partial class SimulationEngineCommandsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[TaxiAll] {Callsign}: failed — {Message}")]
+    internal static partial void TaxiAllFailed(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[TaxiAll] {Callsign}: {Message}")]
+    internal static partial void TaxiAll(this ILogger logger, string callsign, string? message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "AmendFlightPlan rejected invalid callsign '{Callsign}'")]
+    internal static partial void AmendFlightPlanRejectedInvalidCallsign(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "RequestNewBeaconCode for {Callsign} draws no code: no flight plan")]
+    internal static partial void RequestNewBeaconCodeForDrawsNoCodeNo(this ILogger logger, string callsign);
 }

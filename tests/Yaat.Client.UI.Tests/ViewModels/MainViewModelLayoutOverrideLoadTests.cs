@@ -16,7 +16,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// question or the setup dialog drops the pick. A file over the size cap is never uploaded, and a refused upload reaches
 /// the terminal with the file named; neither load is sent. The files are edited copies of the committed OAK layout.
 /// </summary>
-public class MainViewModelLayoutOverrideLoadTests : IDisposable
+public sealed class MainViewModelLayoutOverrideLoadTests : IDisposable
 {
     private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("yaat-layout-override-");
 

@@ -39,7 +39,7 @@ public class GiveWayInTrailReleaseTests(ITestOutputHelper output)
             engine.RestoreFromSnapshot(snapshot.State);
 
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft("ASA826"));
-            Assert.True(held.Ground.Hold?.IsGiveWayFor("ASA1187") == true, "test setup: ASA826 gives way to ASA1187 at the restore point");
+            Assert.True(held.Ground.Hold?.IsGiveWayFor("ASA1187"), "test setup: ASA826 gives way to ASA1187 at the restore point");
 
             int? releasedAt = null;
             string? targetTwyAtRelease = null;

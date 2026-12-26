@@ -299,7 +299,7 @@ public static class LmKitModelCatalog
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to add the recommended ATC Whisper entry to the catalog");
+            Log.FailedToAddTheRecommendedATC(ex);
         }
 
         return catalog;
@@ -368,7 +368,7 @@ public static class LmKitModelCatalog
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to build LM-Kit model catalog");
+            Log.FailedToBuildLMKitModel(ex);
         }
         return result;
     }
@@ -521,4 +521,13 @@ public static class LmKitGpuDetector
             return new LmKitGpuSnapshot([], IsResolved: true);
         }
     }
+}
+
+internal static partial class LmKitModelCatalogLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to add the recommended ATC Whisper entry to the catalog")]
+    internal static partial void FailedToAddTheRecommendedATC(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to build LM-Kit model catalog")]
+    internal static partial void FailedToBuildLMKitModel(this ILogger logger, Exception ex);
 }

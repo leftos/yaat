@@ -120,7 +120,7 @@ internal sealed class SherpaStreamingSttEngine(string modelDir, string provider)
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "sherpa-onnx streaming transcription failed for model dir {Dir}", _modelDir);
+            Log.SherpaOnnxStreamingTranscriptionFailedFor(ex, _modelDir);
             return (null, 0);
         }
     }
@@ -138,7 +138,7 @@ internal sealed class SherpaStreamingSttEngine(string modelDir, string provider)
         string tokens = Path.Combine(_modelDir, "tokens.txt");
         if (!File.Exists(encoder) || !File.Exists(decoder) || !File.Exists(joiner) || !File.Exists(tokens))
         {
-            Log.LogError("sherpa-onnx streaming model dir {Dir} is missing encoder/decoder/joiner .onnx or tokens.txt", _modelDir);
+            Log.SherpaOnnxStreamingModelDirIs(_modelDir);
             return null;
         }
 
@@ -153,10 +153,7 @@ internal sealed class SherpaStreamingSttEngine(string modelDir, string provider)
         config.EnableEndpoint = 0;
 
         _recognizer = new OnlineRecognizer(config);
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("sherpa-onnx NeMo streaming transducer loaded from {Dir} on {Provider}", _modelDir, provider);
-        }
+        Log.SherpaOnnxNeMoStreamingTransducerLoaded(_modelDir, provider);
         return _recognizer;
     }
 
@@ -172,4 +169,16 @@ internal sealed class SherpaStreamingSttEngine(string modelDir, string provider)
         _recognizer?.Dispose();
         _recognizer = null;
     }
+}
+
+internal static partial class SherpaStreamingSttEngineLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx streaming transcription failed for model dir {Dir}")]
+    internal static partial void SherpaOnnxStreamingTranscriptionFailedFor(this ILogger logger, Exception ex, string dir);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "sherpa-onnx streaming model dir {Dir} is missing encoder/decoder/joiner .onnx or tokens.txt")]
+    internal static partial void SherpaOnnxStreamingModelDirIs(this ILogger logger, string dir);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "sherpa-onnx NeMo streaming transducer loaded from {Dir} on {Provider}")]
+    internal static partial void SherpaOnnxNeMoStreamingTransducerLoaded(this ILogger logger, string dir, string provider);
 }

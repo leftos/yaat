@@ -180,7 +180,7 @@ public sealed class SoundCueService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to play the {Cue} sound cue", cue);
+            Log.FailedToPlayTheSoundCue(ex, cue);
         }
     }
 
@@ -192,7 +192,7 @@ public sealed class SoundCueService
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to play the {Cue} sound cue", cue);
+            Log.FailedToPlayTheSoundCue(ex, cue);
         }
     }
 
@@ -275,7 +275,7 @@ public sealed class SoundCueService
 
         if (first)
         {
-            Log.LogWarning(ex, "Sound cue file {Path} could not be played; the cue's default sound plays instead", path);
+            Log.SoundCueFileCouldNotBe(ex, path);
         }
     }
 
@@ -399,4 +399,13 @@ public sealed class SoundCueService
     internal sealed record DecodedSound(float[] Samples, int SampleRate);
 
     private readonly record struct OwnFileKey(string FullPath, DateTime LastWriteUtc);
+}
+
+internal static partial class SoundCueServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to play the {Cue} sound cue")]
+    internal static partial void FailedToPlayTheSoundCue(this ILogger logger, Exception ex, SoundCue cue);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sound cue file {Path} could not be played; the cue's default sound plays instead")]
+    internal static partial void SoundCueFileCouldNotBe(this ILogger logger, Exception ex, string path);
 }

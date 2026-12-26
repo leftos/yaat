@@ -22,7 +22,7 @@ namespace Yaat.Sim.Tests;
 /// still cleared to land. A touch-and-go must be requested explicitly with
 /// <c>TG</c>/<c>COPT</c>, never as a side effect of re-entering the pattern.
 /// </summary>
-public class PatternEntryPreservesLandingClearanceTests : IDisposable
+public sealed class PatternEntryPreservesLandingClearanceTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

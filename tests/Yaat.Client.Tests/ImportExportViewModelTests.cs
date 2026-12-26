@@ -14,7 +14,7 @@ namespace Yaat.Client.Tests;
 /// file for one; import previews a file's entries, offers Merge only where the item supports it, lists Merge clashes
 /// with the planner's choices and rename errors, skips what this version cannot read, and applies to the import target.
 /// </summary>
-public class ImportExportViewModelTests : IDisposable
+public sealed class ImportExportViewModelTests : IDisposable
 {
     private const string WrittenBy = "test-version";
 

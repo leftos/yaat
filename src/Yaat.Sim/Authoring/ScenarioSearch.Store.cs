@@ -106,7 +106,7 @@ public static partial class ScenarioSearch
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Search and replace write of {Kind} {Id} threw", copy.Kind, copy.Id);
+            Log.SearchAndReplaceWriteOfThrew(ex, copy.Kind, copy.Id);
             return Outcome(copy, ScenarioCopyWriteOutcome.Failed, ex.Message);
         }
     }
@@ -226,7 +226,7 @@ public static partial class ScenarioSearch
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Search and replace revert of {Id} threw", id);
+            Log.SearchAndReplaceRevertOfThrew(ex, id);
             return new ScenarioCopyRevert(write.Copy, id, ScenarioRevertOutcome.Failed, ex.Message);
         }
     }
@@ -302,18 +302,11 @@ public static partial class ScenarioSearch
     {
         if (result.Outcome is ScenarioCopyWriteOutcome.Failed)
         {
-            Log.LogWarning("Search and replace did not write {Kind} {Id}: {Reason}", result.Copy.Kind, result.Copy.Id, result.Reason);
+            Log.SearchAndReplaceDidNotWrite(result.Copy.Kind, result.Copy.Id, result.Reason);
         }
-        else if (Log.IsEnabled(LogLevel.Information))
+        else
         {
-            Log.LogInformation(
-                "Search and replace write of {Kind} {Id}: {Outcome}, {Applied} changes {Reason}",
-                result.Copy.Kind,
-                result.Copy.Id,
-                result.Outcome,
-                result.Applied,
-                result.Reason
-            );
+            Log.SearchAndReplaceWriteOfChanges(result.Copy.Kind, result.Copy.Id, result.Outcome, result.Applied, result.Reason);
         }
     }
 
@@ -321,11 +314,39 @@ public static partial class ScenarioSearch
     {
         if (result.Outcome is ScenarioRevertOutcome.Failed or ScenarioRevertOutcome.Refused)
         {
-            Log.LogWarning("Search and replace did not revert {Id}: {Outcome} {Reason}", result.WorkingCopyId, result.Outcome, result.Reason);
+            Log.SearchAndReplaceDidNotRevert(result.WorkingCopyId, result.Outcome, result.Reason);
         }
-        else if (Log.IsEnabled(LogLevel.Information))
+        else
         {
-            Log.LogInformation("Search and replace revert of {Id}: {Outcome}", result.WorkingCopyId, result.Outcome);
+            Log.SearchAndReplaceRevertOf(result.WorkingCopyId, result.Outcome);
         }
     }
+}
+
+internal static partial class ScenarioSearchStoreLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Search and replace write of {Kind} {Id} threw")]
+    internal static partial void SearchAndReplaceWriteOfThrew(this ILogger logger, Exception ex, ScenarioSourceKind kind, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Search and replace revert of {Id} threw")]
+    internal static partial void SearchAndReplaceRevertOfThrew(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Search and replace did not write {Kind} {Id}: {Reason}")]
+    internal static partial void SearchAndReplaceDidNotWrite(this ILogger logger, ScenarioSourceKind kind, string id, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Search and replace write of {Kind} {Id}: {Outcome}, {Applied} changes {Reason}")]
+    internal static partial void SearchAndReplaceWriteOfChanges(
+        this ILogger logger,
+        ScenarioSourceKind kind,
+        string id,
+        ScenarioCopyWriteOutcome outcome,
+        int applied,
+        string? reason
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Search and replace did not revert {Id}: {Outcome} {Reason}")]
+    internal static partial void SearchAndReplaceDidNotRevert(this ILogger logger, string id, ScenarioRevertOutcome outcome, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Search and replace revert of {Id}: {Outcome}")]
+    internal static partial void SearchAndReplaceRevertOf(this ILogger logger, string id, ScenarioRevertOutcome outcome);
 }

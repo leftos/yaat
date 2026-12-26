@@ -127,7 +127,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Live-traffic window query failed");
+            _log.LiveTrafficWindowQueryFailed(ex);
             LiveTrafficWindow = new LiveTrafficWindowDto(false, null, null, 0, 0, ex.Message);
         }
     }
@@ -143,7 +143,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Live-traffic seek failed");
+            _log.LiveTrafficSeekFailed(ex);
             StatusText = $"Seek error: {ex.Message}";
         }
     }
@@ -174,7 +174,7 @@ public partial class MainViewModel
             if (!result.Success)
             {
                 string reason = result.Warnings.FirstOrDefault() ?? "Live session refused";
-                _log.LogWarning("Live session refused: {Reason}", reason);
+                _log.LiveSessionRefused(reason);
                 StatusText = reason;
                 AddSystemEntry($"Live session refused: {reason}");
                 return;
@@ -182,10 +182,7 @@ public partial class MainViewModel
 
             ApplyScenarioResult(result);
             _preferences.SetLastLiveSession(choice);
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Live session started: '{Name}' ({Id})", result.Name, result.ScenarioId);
-            }
+            _log.LiveSessionStarted(result.Name, result.ScenarioId);
 
             StatusText = $"Live session: {result.Name}";
             AddSystemEntry($"Live session started: {result.Name}");
@@ -197,7 +194,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Start live session error");
+            _log.StartLiveSessionError(ex);
             LoadOverlay.ApplyRefusal();
             ReportScenarioActionFailure("Start live session", ex.Message);
         }
@@ -214,20 +211,14 @@ public partial class MainViewModel
             AssumeLiveTrafficResultDto result = await _connection.AssumeLiveTrafficAsync(request);
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.LogInformation(
-                    "Bulk live-traffic assume ({Mode}): {Assumed} of {Considered}, error {Error}",
-                    request.Mode,
-                    result.Assumed,
-                    result.Considered,
-                    result.Error ?? "none"
-                );
+                _log.BulkLiveTrafficAssumeOfError(request.Mode, result.Assumed, result.Considered, result.Error ?? "none");
             }
 
             AddSystemEntry(FormatAssumeLiveTrafficSummary(result));
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Bulk live-traffic assume failed");
+            _log.BulkLiveTrafficAssumeFailed(ex);
             AddSystemEntry($"Assume live traffic failed: {ex.Message}");
         }
     }
@@ -300,8 +291,41 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "GoLive failed");
+            _log.GoLiveFailed(ex);
             StatusText = $"Go live error: {ex.Message}";
         }
     }
+}
+
+internal static partial class MainViewModelLiveSessionLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live-traffic window query failed")]
+    internal static partial void LiveTrafficWindowQueryFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Live-traffic seek failed")]
+    internal static partial void LiveTrafficSeekFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Live session refused: {Reason}")]
+    internal static partial void LiveSessionRefused(this ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Live session started: '{Name}' ({Id})")]
+    internal static partial void LiveSessionStarted(this ILogger logger, string name, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Start live session error")]
+    internal static partial void StartLiveSessionError(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bulk live-traffic assume ({Mode}): {Assumed} of {Considered}, error {Error}")]
+    internal static partial void BulkLiveTrafficAssumeOfError(
+        this ILogger logger,
+        AssumeLiveTrafficMode mode,
+        int assumed,
+        int considered,
+        string error
+    );
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Bulk live-traffic assume failed")]
+    internal static partial void BulkLiveTrafficAssumeFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "GoLive failed")]
+    internal static partial void GoLiveFailed(this ILogger logger, Exception ex);
 }

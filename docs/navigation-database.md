@@ -21,7 +21,7 @@ tightly coupled: `RouteExpander` reads SID/STAR/airway data straight out of a `N
 |---|---|
 | `src/Yaat.Sim/Data/NavigationDatabase.cs` | The static singleton (`NavigationDatabase.Instance`, initialized at startup, `SetInstance` for tests): unified NavData fixes/runways/airways/SID/STAR indexes + lazy CIFP procedures, lookups, normalization, procedure-version resolution, approach shorthand. `FixesNear` lists every fix whose name starts with a prefix, however far, nearest first; `FixesWithin` every fix inside a radius of a position, nearest first (the solo advisory flyout's reporting points); `NavaidsNear` the same for the VOR, VORTAC and TACAN navaids (`IsRadialNavaid` tells one; `IsDmeRadialNavaid` the VOR/DME, VORTAC and TACAN that give a radial and a DME, which an FRD may anchor on; a DME never counts as radial; `GetNavaidCapability` gives what a navaid offers; `GetNavaidServiceVolume` its standard service volume, null for an unknown navaid); `AirwaysNear` the non-military airways through given route fixes or any fix within a radius, nearest first; `DeclaredLandingDistanceFt(airport, end)` the nav data's declared landing distance per runway end (null when none), kept off `RunwayInfo`. |
 | `src/Yaat.Sim/Data/RouteExpander.cs` | Stateless route-token expander: route strings (SID → STAR → dot-airway → bare-airway → plain fix) into ordered fix lists. |
-| `src/Yaat.Sim/Data/FrdResolver.cs` | Fix-Radial-Distance string ↔ lat/lon (exact inverses, magnetic radials); `IsFrdIdentifier` gates FRD-named fixes; `ToFrd` anchors only on a navaid that gives radial and distance, `ToSpokenFrd` (pilot position reports) on any reporting point but a standalone DME. |
+| `src/Yaat.Sim/Data/FrdResolver.cs` | Fix-Radial-Distance string ↔ lat/lon (exact inverses, magnetic radials); `IsFrdIdentifier` gates FRD-named fixes; `ResolveLocation` is the form for fields that name a location and may anchor on a bare airport id; `ToFrd` anchors only on a navaid that gives radial and distance, `ToSpokenFrd` (pilot position reports) on any reporting point but a standalone DME. |
 | `src/Yaat.Sim/Data/NavaidCapabilities.cs` | `NavaidCapability` flags (Radial, Distance, Bearing) and the one check of whether a navaid can give what a typed command asks: `FromClass` reads the ARINC 424 class, `Refusal`, `CourseRefusal` and `FrdRefusal` return the reason or null, `TypedFrdRefusal` and `TypedCourseRefusal` apply it only when `FixResolutionContext.ChecksNavaidCapability` is set |
 | `src/Yaat.Sim/Data/NavaidServiceVolume.cs` | `NavaidServiceVolume` (Terminal, Low, High, Undefined) and `NavaidServiceVolumes.FromClass`, which reads the coverage character of the ARINC 424 class field (NDBs by their own class); `CifpNavaid.ServiceVolume` carries it. `RoutePointResolver.AnchorRangeNm` turns it into the FRD anchor range (AIM 1-1-8 table 1-1-1). |
 | `src/Yaat.Sim/Data/CustomFixLoader.cs` / `CustomFixDefinition.cs` | Loads `Data/ARTCCs/{ARTCC}/CustomFixes/*.json` into custom fixes. |
@@ -207,16 +207,28 @@ The CIFP loaders resolve the ident the file holds an airport under with one help
 
 ### A bare id shared by an airport and a navaid is the navaid
 
-About 450 airport FAA ids are also CIFP navaid ids (`SAC`, `OAK`, `CCR`, `LKV`). `GetFixPosition` resolves such a bare id to the **navaid**, including for an airport whose only id is its FAA id (`AZN`, `HEY`, `HGT`, `TNV`); for those, the index build adds `K<id>` as the airport's name when that key is otherwise free (user ruling 2026-09-28), so `DCT KHEY` reaches Hanchey and `DCT HEY` the HANCHEY navaid.
+About 450 airport FAA ids are also CIFP navaid ids (`SAC`, `OAK`, `LKV`). `GetFixPosition` resolves such a bare id to the **navaid**, including for an airport whose only id is its FAA id (`AZN`, `HEY`, `HGT`, `TNV`); for those, the index build adds `K<id>` as the airport's name when that key is otherwise free (user ruling 2026-09-28), so `DCT KHEY` reaches Hanchey and `DCT HEY` the HANCHEY navaid.
 
 A standalone TACAN or DME wins a bare id the same way: `DOB` is the DME, and the FAA-only airport keeps its K-form (`KDOB`). An ILS/DME never enters this contest, being no fix.
 
-So `DCT CCR` flies to the CONCORD VOR and `DCT KCCR` to Buchanan Field; scenario spawns and paths written with a bare colliding id sit on the navaid (LKV is 20.5 nm from its field, SAC 4.97 nm).
+So `DCT SAC` flies to the SACRAMENTO VORTAC and `DCT KSAC` to Sacramento Executive; scenario spawns and paths written with a bare colliding id sit on the navaid (LKV is 20.5 nm from its field, SAC 4.97 nm).
 
-A caller that means the airport never uses `GetFixPosition`:
+A caller that means the airport never relies on `GetFixPosition` alone:
 
 - **`GetAirportPosition(id)`** takes the FAA or ICAO form and returns the airport reference point. Weather and METAR interpolation, the tower list, visual acquisition, the generators, auto-delete, the live-traffic scope and the SWIM slicer use it.
-- **Route tokens are always fixes** (user ruling 2026-09-28). A US flight plan's route field never names its own airports: `NIMI6 OAK V6 SAC` to KSAC ends at the SACRAMENTO VORTAC, with "direct the field" implied after it, and a first token `CCR` from KCCR is the CONCORD VOR. Only the explicit ICAO form (`KCCR`) in a route is the airport. Route callers resolve every token with `GetFixPosition` / `ResolveFixOrFrd`. A bare id that names no navaid still resolves to the airport (`PAO`, `MRY`).
+- **`GetFixOrAirportPosition(name)`** is `GetFixPosition` falling back to `GetAirportPosition`, and **`FrdResolver.ResolveLocation`** is the FRD form of the same. They are for fields that name a location: typed `WARP`, ERAM/CRC location fields, scenario spawn and position fields, radar markers, the measure tool, the distance reference, the client's automation centre tools and the live-traffic filter centre. Never use them for a token a pilot flies.
+- **Route tokens are always fixes** (user ruling 2026-09-28). A US flight plan's route field never names its own airports: `NIMI6 OAK V6 SAC` to KSAC ends at the SACRAMENTO VORTAC, with "direct the field" implied after it, and a first token `SAC` from KSAC is the SACRAMENTO VORTAC. Only the explicit ICAO form (`KSAC`) in a route is the airport. Route callers resolve every token with `GetFixPosition` / `ResolveFixOrFrd`. A bare letter id of an ICAO airport that names no navaid or fix is no fix at all (below).
+
+### A bare letter id of an ICAO airport is no fix
+
+A fix token names an airport only by its ICAO id (`KPAO`). `BuildIndex` (`IndexAirportFaaFix`) leaves the pure-letter FAA id of an airport that has a different ICAO id (`PAO`, `CCR`) out of `_navDb` and records it in `_icaoAirportLetterIds`. So `GetFixPosition`, `AllFixNames` and `GetFixTuples` do not know it, while `GetAirportPosition` and `TryResolveAirport` do. An FAA id with a digit (`O27`) and the id of an airport with no ICAO id (`HEY`) stay indexed.
+
+Such an id still names a fix in two cases:
+
+- A NavData fix of the same ident within `MaxAirportLetterIdFixOffsetNm` (1 NM) of the airport takes it (`IAD`), the nearest when several do (`IndexFixes`). A farther fix (the `CCR` fix near KCCR) or a foreign one never does.
+- A CIFP navaid of a US region takes it (`SAC`). A foreign-region navaid never does (`PlaceNavaid`).
+
+A typed command refuses the bare id as any unknown fix. A filed-route or CIFP-leg token that does not resolve is dropped with a log warning. An ODP leg naming a fix the navigation data lacks refuses the departure (`OdpRouteResolver.RefuseUnknownLegFix`).
 
 ## Procedure-version resolution
 
@@ -476,6 +488,8 @@ radar-vectors departure (`RvSidHoldRunwayHeading: true`) and retains the expande
 `Resolve` (`:7`) looks up the fix position, then projects via great-circle `ProjectPosition` (`:133`). Because the parse is
 length/suffix-driven with only a `>= 2` minimum fix-name length, a short fix name with trailing digits can be misparsed — keep fix
 names ≥ 2 chars and be wary of digit-suffixed names.
+
+`Resolve` anchors only on a fix, so `PAO090005` is unknown to it; `ResolveLocation` also anchors on an airport by any of its ids, for the location fields listed under [the airport lookups](#a-bare-id-shared-by-an-airport-and-a-navaid-is-the-navaid).
 
 **FRD radials are magnetic** (AIM §4-2-10 — all bearings are magnetic unless "true" is stated; 7110.65 §4-4-3.a.1.2 — degree-distance "azimuth in degrees magnetic"), read against the **anchor's variation of record**: the station declination of a navaid anchor from its CIFP record, else the modelled declination at the anchor (`RadialConversion`, over `GetPublishedCourseDeclination(anchor, "", anchorPosition)`).
 

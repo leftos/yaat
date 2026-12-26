@@ -20,7 +20,7 @@ public static class SpawnParser
         }
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        string? refusal = navDb.GetFixPosition(fixId) is null ? NavaidCapabilities.FrdRefusal(navDb, fixId) : null;
+        string? refusal = navDb.GetFixOrAirportPosition(fixId) is null ? NavaidCapabilities.FrdRefusal(navDb, fixId) : null;
         return refusal is null ? (request, error) : (null, refusal);
     }
 

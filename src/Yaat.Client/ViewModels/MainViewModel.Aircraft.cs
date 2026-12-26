@@ -13,10 +13,7 @@ public partial class MainViewModel
 {
     private void AddTerminalEntry(TerminalEntry entry)
     {
-        if (_log.IsEnabled(LogLevel.Information))
-        {
-            _log.LogInformation("[Terminal] [{Kind}] {Initials} {Callsign}: {Message}", entry.Kind, entry.Initials, entry.Callsign, entry.Message);
-        }
+        _log.Terminal(entry.Kind, entry.Initials, entry.Callsign, entry.Message);
         TerminalEntries.Add(entry);
         TrimTerminal();
 
@@ -748,7 +745,7 @@ public partial class MainViewModel
         }
         catch (ArgumentOutOfRangeException ex)
         {
-            _log.LogWarning(ex, "DataGridCollectionView currency desync removing {Callsign}; rebuilt view", ac.Callsign);
+            _log.DataGridCollectionViewCurrencyDesyncRemovingRebuiltView(ex, ac.Callsign);
             AircraftView.Refresh();
         }
 
@@ -845,4 +842,13 @@ public partial class MainViewModel
         // is computed server-side (AircraftStatusDescriber) and already accounts for the session
         // auto-clear setting, so no client-side status recompute is needed here.
         model.IsAutoClearedToLand = _isAutoClearedToLand;
+}
+
+internal static partial class MainViewModelAircraftLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "[Terminal] [{Kind}] {Initials} {Callsign}: {Message}")]
+    internal static partial void Terminal(this ILogger logger, TerminalEntryKind kind, string initials, string callsign, string message);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DataGridCollectionView currency desync removing {Callsign}; rebuilt view")]
+    internal static partial void DataGridCollectionViewCurrencyDesyncRemovingRebuiltView(this ILogger logger, Exception ex, string callsign);
 }

@@ -67,17 +67,19 @@ public class NavigationDatabaseNonKKeyTests
     [Theory]
     [InlineData("TRI", 36.475, -82.407)]
     [InlineData("PNA", 42.795, -109.807)]
-    public void CifpNavaidOfAnotherArea_DoesNotDisplaceTheUsaFix(string ident, double lat, double lon)
+    public void CifpNavaidOfAnotherArea_NeverTakesTheUsaAirportsId(string ident, double lat, double lon)
     {
-        // The Latin American area holds NDB TRI (Piarco) and VOR PNA (Punta Cana); in the USA they are Tri-Cities and Pinedale.
+        // The Latin American area holds NDB TRI (Piarco) and VOR PNA (Punta Cana); in the USA they are Tri-Cities and Pinedale,
+        // airports with an ICAO id, so the bare id names no fix and the ICAO id names the airport.
         NavigationDatabase? navDb = TestVnasData.NavigationDb;
         if (navDb is null)
         {
             return;
         }
 
-        (double Lat, double Lon)? position = navDb.GetFixPosition(ident);
+        (double Lat, double Lon)? position = navDb.GetFixPosition("K" + ident);
 
+        Assert.Null(navDb.GetFixPosition(ident));
         Assert.NotNull(position);
         Assert.InRange(position.Value.Lat, lat - 0.3, lat + 0.3);
         Assert.InRange(position.Value.Lon, lon - 0.3, lon + 0.3);

@@ -59,7 +59,7 @@ internal static class StripCommandHandler
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Strip command handler threw for {Type} callsign={Callsign}", parsed.GetType().Name, callsign);
+            Log.StripCommandHandlerThrewForCallsign(ex, parsed.GetType().Name, callsign);
             return Verdict(new CommandResult(false, $"Strip command error: {ex.Message}"));
         }
     }
@@ -1628,4 +1628,10 @@ internal static class StripCommandHandler
         }
         return null;
     }
+}
+
+internal static partial class StripCommandHandlerLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Strip command handler threw for {Type} callsign={Callsign}")]
+    internal static partial void StripCommandHandlerThrewForCallsign(this ILogger logger, Exception ex, string type, string callsign);
 }

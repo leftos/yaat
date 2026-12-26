@@ -235,7 +235,7 @@ public partial class ColumnChooserWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The column chooser's Import / Export failed");
+            Log.TheColumnChooserSImportExport(ex);
         }
     }
 
@@ -460,4 +460,10 @@ public partial class ColumnEntry : ObservableObject
 
     [ObservableProperty]
     private bool _isVisible = true;
+}
+
+internal static partial class ColumnChooserWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The column chooser's Import / Export failed")]
+    internal static partial void TheColumnChooserSImportExport(this ILogger logger, Exception ex);
 }

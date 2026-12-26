@@ -52,11 +52,14 @@ public static partial class ScenarioFleetRealism
         }
 
         bool operates = fleet.ContainsKey(baseType);
-        if (Log.IsEnabled(LogLevel.Trace))
-        {
-            Log.LogTrace("Fleet realism: {Airline} operates {Type}: {Operates}", airline, baseType, operates);
-        }
+        Log.FleetRealismOperates(airline, baseType, operates);
 
         return operates;
     }
+}
+
+internal static partial class ScenarioFleetRealismLog
+{
+    [LoggerMessage(Level = LogLevel.Trace, Message = "Fleet realism: {Airline} operates {Type}: {Operates}")]
+    internal static partial void FleetRealismOperates(this ILogger logger, string airline, string type, bool operates);
 }

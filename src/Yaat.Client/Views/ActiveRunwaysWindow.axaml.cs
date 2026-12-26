@@ -47,7 +47,7 @@ public partial class ActiveRunwaysWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Apply active runways error");
+            Log.ApplyActiveRunwaysError(ex);
         }
     }
 
@@ -64,4 +64,10 @@ public partial class ActiveRunwaysWindow : Window
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.Close();
     }
+}
+
+internal static partial class ActiveRunwaysWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Apply active runways error")]
+    internal static partial void ApplyActiveRunwaysError(this ILogger logger, Exception ex);
 }

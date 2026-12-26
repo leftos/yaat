@@ -196,7 +196,7 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Listing the speech benchmark rows failed");
+            Log.ListingTheSpeechBenchmarkRowsFailed(ex);
             RunsText = "";
         }
     }
@@ -252,7 +252,7 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The speech benchmark run failed");
+            Log.TheSpeechBenchmarkRunFailed(ex);
             ErrorText = $"The benchmark stopped: {ex.Message}";
         }
     }
@@ -282,7 +282,7 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Applying the speech benchmark row {Row} failed", row.Key);
+            Log.ApplyingTheSpeechBenchmarkRowFailed(ex, row.Key);
             ErrorText = $"Apply failed: {ex.Message}";
         }
     }
@@ -390,7 +390,7 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
         {
             return SpeechBenchmarkRowViewModel.FromSkip(key, reason, reference);
         }
-        Log.LogWarning("The last speech benchmark run has a row {Row} with neither a result nor a skip reason", key);
+        Log.TheLastSpeechBenchmarkRunHas(key);
         return SpeechBenchmarkRowViewModel.FromResult(key, SttBenchResult.Failed("no result", 0, null), reference, false);
     }
 
@@ -431,4 +431,19 @@ public sealed partial class SpeechBenchmarkViewModel : ObservableObject, IDispos
             row.PropertyChanged -= OnRowPropertyChanged;
         }
     }
+}
+
+internal static partial class SpeechBenchmarkViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Listing the speech benchmark rows failed")]
+    internal static partial void ListingTheSpeechBenchmarkRowsFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The speech benchmark run failed")]
+    internal static partial void TheSpeechBenchmarkRunFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Applying the speech benchmark row {Row} failed")]
+    internal static partial void ApplyingTheSpeechBenchmarkRowFailed(this ILogger logger, Exception ex, SpeechBenchmarkRowKey row);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The last speech benchmark run has a row {Row} with neither a result nor a skip reason")]
+    internal static partial void TheLastSpeechBenchmarkRunHas(this ILogger logger, SpeechBenchmarkRowKey row);
 }

@@ -195,7 +195,7 @@ public sealed partial class KeybindRow : ObservableObject
     }
 }
 
-public partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SettingsViewModel>();
 
@@ -1263,7 +1263,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Failed to load the LM-Kit model catalogs for the Settings window");
+            Log.FailedToLoadTheLMKit(ex);
         }
     }
 
@@ -2849,6 +2849,17 @@ public partial class SettingsViewModel : ObservableObject
     private void UninstallPiperVoicePack() => PiperVoice.Uninstall();
 
     /// <summary>
+    /// Releases the STT downloads and disposes the install cancellation sources without cancelling them: an install the
+    /// window started keeps running after it closes. Harmless when called again.
+    /// </summary>
+    public void Dispose()
+    {
+        ReleaseSttDownloads();
+        _cudaInstallCts?.Dispose();
+        _piperVoiceInstallCts?.Dispose();
+    }
+
+    /// <summary>
     /// Opens the on-disk speech-samples directory in the OS file explorer. The folder may not
     /// exist yet if the user has never enabled capture — create it on demand so the explorer
     /// window isn't empty.
@@ -2864,7 +2875,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to open speech-samples folder {Path}", path);
+            Log.FailedToOpenSpeechSamplesFolder(ex, path);
         }
     }
 
@@ -3092,7 +3103,7 @@ public partial class SettingsViewModel : ObservableObject
             SttModelInstaller? installer = downloads.ModelInstaller(model.Id);
             if ((engine is not { } modelEngine) || (installer is null))
             {
-                Log.LogWarning("The STT download manifest lists model {Id}, which no speech-recognition engine runs; it gets no card", model.Id);
+                Log.TheSTTDownloadManifestListsModel(model.Id);
                 continue;
             }
             cards.Add(
@@ -3133,7 +3144,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The n-best check of the sherpa-onnx native failed; Accurate stays available in Settings");
+            Log.TheNBestCheckOfThe(ex);
         }
     }
 
@@ -3151,7 +3162,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The GPU check failed; Settings keeps showing it as running");
+            Log.TheGPUCheckFailedSettingsKeeps(ex);
         }
     }
 
@@ -3234,12 +3245,12 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            Log.LogInformation("The GPU runtime download was cancelled");
+            Log.TheGPURuntimeDownloadWasCancelled();
         }
         catch (Exception ex)
         {
             // The installer logged the failure (or the refusal) and set its StatusMessage, which the group shows.
-            Log.LogWarning(ex, "The GPU runtime download did not complete");
+            Log.TheGPURuntimeDownloadDidNot(ex);
         }
     }
 
@@ -3269,8 +3280,38 @@ public partial class SettingsViewModel : ObservableObject
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             // The installer set its StatusMessage (a refusal or the failure), which the group shows.
-            Log.LogWarning(ex, "Removing the GPU runtime failed");
+            Log.RemovingTheGPURuntimeFailed(ex);
         }
         IsGpuRuntimeRemovalScheduled = gpu.IsRemovalScheduled;
     }
+}
+
+internal static partial class SettingsViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load the LM-Kit model catalogs for the Settings window")]
+    internal static partial void FailedToLoadTheLMKit(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to open speech-samples folder {Path}")]
+    internal static partial void FailedToOpenSpeechSamplesFolder(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The STT download manifest lists model {Id}, which no speech-recognition engine runs; it gets no card"
+    )]
+    internal static partial void TheSTTDownloadManifestListsModel(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The n-best check of the sherpa-onnx native failed; Accurate stays available in Settings")]
+    internal static partial void TheNBestCheckOfThe(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The GPU check failed; Settings keeps showing it as running")]
+    internal static partial void TheGPUCheckFailedSettingsKeeps(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The GPU runtime download was cancelled")]
+    internal static partial void TheGPURuntimeDownloadWasCancelled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The GPU runtime download did not complete")]
+    internal static partial void TheGPURuntimeDownloadDidNot(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Removing the GPU runtime failed")]
+    internal static partial void RemovingTheGPURuntimeFailed(this ILogger logger, Exception ex);
 }

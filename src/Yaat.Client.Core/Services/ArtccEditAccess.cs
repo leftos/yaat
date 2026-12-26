@@ -60,7 +60,7 @@ public sealed class ArtccEditAccess(VatsimAuthClient auth, Func<string?> setting
         }
         catch (Exception ex) when (IsConnectionFailure(ex, ct))
         {
-            Log.LogWarning(ex, "Editable ARTCCs unavailable from the server; using the cached list or the Settings ARTCC");
+            Log.EditableARTCCsUnavailableFromTheServer(ex);
             return GetOffline(serverUrl) with { ServerFailure = ex.Message };
         }
 
@@ -93,4 +93,10 @@ public sealed class ArtccEditAccess(VatsimAuthClient auth, Func<string?> setting
     // its connection closes, so a cancellation counts as a failure unless the caller's own token asked for it.
     private static bool IsConnectionFailure(Exception ex, CancellationToken ct) =>
         ex is HubException or InvalidOperationException or IOException || ((ex is OperationCanceledException) && !ct.IsCancellationRequested);
+}
+
+internal static partial class ArtccEditAccessLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Editable ARTCCs unavailable from the server; using the cached list or the Settings ARTCC")]
+    internal static partial void EditableARTCCsUnavailableFromTheServer(this ILogger logger, Exception ex);
 }

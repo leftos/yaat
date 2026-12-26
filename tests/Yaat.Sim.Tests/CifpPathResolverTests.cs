@@ -5,7 +5,7 @@ using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Sim.Tests;
 
-public class CifpPathResolverTests : IDisposable
+public sealed class CifpPathResolverTests : IDisposable
 {
     private static readonly string BundledGz = Path.Combine(AppContext.BaseDirectory, "TestData", "FAACIFP18.gz");
 

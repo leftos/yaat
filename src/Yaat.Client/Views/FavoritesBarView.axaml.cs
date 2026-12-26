@@ -264,7 +264,7 @@ public partial class FavoritesBarView : UserControl
         int staleFlyouts = _openEditorFlyouts.RemoveAll(f => !f.IsOpen);
         if (staleFlyouts > 0)
         {
-            Log.LogWarning("Dropped {Count} favorites editor flyout(s) that closed without raising Closed", staleFlyouts);
+            Log.DroppedFavoritesEditorFlyoutSThat(staleFlyouts);
             _rebuildPending = false;
         }
 
@@ -689,7 +689,7 @@ public partial class FavoritesBarView : UserControl
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "The favorites bar's Import / Export failed");
+            Log.TheFavoritesBarSImportExport(ex);
         }
     }
 
@@ -1793,4 +1793,13 @@ public partial class FavoritesBarView : UserControl
         public List<string> ResolveSelectedSetIds(MainViewModel vm) =>
             [.. _entries.Where(e => e.Box.IsChecked == true).Select(e => vm.EnsureFavoriteContainer(e.Option))];
     }
+}
+
+internal static partial class FavoritesBarViewLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dropped {Count} favorites editor flyout(s) that closed without raising Closed")]
+    internal static partial void DroppedFavoritesEditorFlyoutSThat(this ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The favorites bar's Import / Export failed")]
+    internal static partial void TheFavoritesBarSImportExport(this ILogger logger, Exception ex);
 }

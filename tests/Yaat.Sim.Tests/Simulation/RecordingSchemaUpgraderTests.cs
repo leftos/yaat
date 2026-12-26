@@ -21,6 +21,9 @@ public class RecordingSchemaUpgraderTests
     /// <summary>The last snapshot schema before CTO and LUAW took a runway.</summary>
     private const int PreCtoRunwayGrammarVersion = 41;
 
+    /// <summary>The last snapshot schema before consolidation moved to CONS / CONS+ and CON became a contact alias.</summary>
+    private const int PreConsVerbVersion = 65;
+
     /// <summary>The last snapshot schema before a shadow spawn state carried the pilot's filed altitude.</summary>
     private const int PreFiledCruiseAltitudeVersion = 54;
 
@@ -285,6 +288,37 @@ public class RecordingSchemaUpgraderTests
         Assert.Equal(["CTO 28", "CTO 28R", "LUAW 28L", "CTO 330"], RecordedCommandTexts(archive.ReadActions()));
     }
 
+    [Fact]
+    public void Upgrade_V4ArchiveBelowV66_RewritesRecordedConToCons()
+    {
+        // Before V66 CON / CON+ consolidated; the upgrade keeps them consolidations under the CONS / CONS+ verbs, after an AS
+        // prefix too, and a second upgrade leaves the archive alone.
+        byte[] input = BuildArchive(EmptySnapshotAt(PreConsVerbVersion), ConCommands(), null);
+
+        RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
+
+        Assert.True(result.Changed);
+        using var archive = RecordingArchive.Open(new MemoryStream(result.Output));
+        Assert.Equal(["CONS 1T 1F", "CONS+ 1N 1R", "AS NCT_APP CONS 1T 1F"], RecordedCommandTexts(archive.ReadActions()));
+
+        RecordingUpgradeResult again = RecordingSchemaUpgrader.Upgrade(result.Output);
+        Assert.False(again.Changed);
+        Assert.Same(result.Output, again.Output);
+    }
+
+    [Fact]
+    public void Upgrade_V4ArchiveAtCurrentSchema_KeepsRecordedConAsContact()
+    {
+        // From V66 on, CON is a contact alias; an archive already at the current schema is left alone.
+        byte[] input = BuildArchive(EmptySnapshotAt(CurrentVersion), [new RecordedCommand(1, "N1", "CON OAK_TWR", "TS", "c1")], null);
+
+        RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
+
+        Assert.False(result.Changed);
+        using var archive = RecordingArchive.Open(new MemoryStream(result.Output));
+        Assert.Equal(["CON OAK_TWR"], RecordedCommandTexts(archive.ReadActions()));
+    }
+
     /// <summary>
     /// Before V55 a shadow spawn state carried no pilot filed altitude; the upgrade seeds a recorded shadow spawn state's
     /// <c>FiledCruiseAltitudeFt</c> from its plan altitude, as the V55 snapshot migration does, in an archive and in a
@@ -345,6 +379,13 @@ public class RecordingSchemaUpgraderTests
             new RecordedCommand(2, "N2", "CTO 28R", "TS", "c1"),
             new RecordedCommand(3, "N3", "LUAW 28L", "TS", "c1"),
             new RecordedCommand(4, "N4", "CTO 330", "TS", "c1"),
+        ];
+
+    private static List<RecordedAction> ConCommands() =>
+        [
+            new RecordedCommand(1, "", "CON 1T 1F", "TS", "c1"),
+            new RecordedCommand(2, "", "CON+ 1N 1R", "TS", "c1"),
+            new RecordedCommand(3, "", "AS NCT_APP CON 1T 1F", "TS", "c1"),
         ];
 
     private static List<string> RecordedCommandTexts(IEnumerable<RecordedAction> actions) =>

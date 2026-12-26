@@ -581,13 +581,7 @@ public sealed partial class NNumberFinderViewModel : ObservableObject, IDisposab
         await landed.Task.ConfigureAwait(false);
     }
 
-    private static void LogFailure(Exception ex, string what)
-    {
-        if (Log.IsEnabled(LogLevel.Warning))
-        {
-            Log.LogWarning(ex, "N-number finder: the registry {What} failed", what);
-        }
-    }
+    private static void LogFailure(Exception ex, string what) => Log.NNumberFinderTheRegistryFailed(ex, what);
 
     /// <summary>Posts each build report to the UI thread; a report made after the finder is disposed is dropped.</summary>
     private sealed class PostedProgress(NNumberFinderViewModel finder) : IProgress<NNumberBuildProgress>
@@ -650,4 +644,10 @@ public sealed partial class NNumberFinderRow : ObservableObject
 
     /// <summary>Gets the row's opacity: greyed when taken.</summary>
     public double RowOpacity => IsTaken ? 0.45 : 1.0;
+}
+
+internal static partial class NNumberFinderViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "N-number finder: the registry {What} failed")]
+    internal static partial void NNumberFinderTheRegistryFailed(this ILogger logger, Exception ex, string what);
 }

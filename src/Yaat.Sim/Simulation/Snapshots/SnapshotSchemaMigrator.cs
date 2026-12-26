@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 65;
+    public const int CurrentSchemaVersion = 67;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -312,7 +312,8 @@ public static class SnapshotSchemaMigrator
         // V38→V39: StateSnapshotDto.FrequencyTransmissionTimes (the second each transmission started, the meter then
         //   counting transmissions) replaced by FrequencyTransmissions (start and duration, the meter now judging dead air).
         //   Each stored time becomes a LegacyTransmissionSeconds transmission from that second; a snapshot without times
-        //   restores an empty meter. The legacy field is nulled so a rewritten snapshot drops it.
+        //   restores an empty meter. The legacy field is nulled so a rewritten snapshot drops it. (V65 moves the result under
+        //   the default frequency key, below.)
         if (snapshot.SchemaVersion < 39)
         {
             MigrateLegacyFrequencyTransmissionTimes(snapshot);
@@ -655,8 +656,20 @@ public static class SnapshotSchemaMigrator
         // V64 (no bump): CommandBlockDto.FacilityHint and DeferredDispatchDto.FacilityHint added;
         // an older snapshot reads null, which falls back to the student position's facility as before.
 
-        // V64→V65: RunwayExitPhaseDto.BacktrackStarted added, whether a forced rollout's backtrack route is built and its
-        //   rollout datum flipped to the reciprocal. An additive nullable field: a pre-65 snapshot restores it false.
+        // V64→V65: StateSnapshotDto.Frequency and FrequencyTransmissions (the one frequency's queue, gates and meter) replaced
+        //   by Frequencies, one FrequencySnapshotDto per position key. The old single frequency was the default key's
+        //   (SimulationWorld.DefaultFrequencyKey), so both legacy members move under it unchanged and are nulled.
+        if (snapshot.SchemaVersion < 65)
+        {
+            MigrateLegacySingleFrequency(snapshot);
+        }
+
+        // V65→V66: consolidation's verbs moved from CON / CON+ to CONS / CONS+, and CON became an alias of Contact. No snapshot
+        //   data transformation: recorded text written before 66 is rewritten on load (ConsolidationVerbCanonicalRewriter, gated
+        //   in RecordingArchive.ReadActions, RecordingSchemaUpgrader and the server's recording and checkpoint loads).
+
+        // V66→V67: RunwayExitPhaseDto.BacktrackStarted added, whether a forced rollout's backtrack route is built and its
+        //   rollout datum flipped to the reciprocal. An additive nullable field: a pre-67 snapshot restores it false.
         //   No data transformation.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
@@ -735,13 +748,33 @@ public static class SnapshotSchemaMigrator
     {
         if (snapshot.LegacyFrequencyTransmissionTimes is { Count: > 0 } times)
         {
-            snapshot.FrequencyTransmissions =
+            snapshot.LegacyFrequencyTransmissions =
             [
                 .. times.Select(start => new FrequencyTransmissionDto { Start = start, Duration = LegacyTransmissionSeconds }),
             ];
         }
 
         snapshot.LegacyFrequencyTransmissionTimes = null;
+    }
+
+    /// <summary>Moves a pre-V65 snapshot's single frequency under the default frequency key.</summary>
+    private static void MigrateLegacySingleFrequency(StateSnapshotDto snapshot)
+    {
+        if ((snapshot.LegacyFrequency is not null) || (snapshot.LegacyFrequencyTransmissions is not null))
+        {
+            snapshot.Frequencies =
+            [
+                new FrequencySnapshotDto
+                {
+                    Key = SimulationWorld.DefaultFrequencyKey,
+                    Transmissions = snapshot.LegacyFrequencyTransmissions,
+                    State = snapshot.LegacyFrequency,
+                },
+            ];
+        }
+
+        snapshot.LegacyFrequency = null;
+        snapshot.LegacyFrequencyTransmissions = null;
     }
 
     /// <summary>Gives each fix a pre-V37 aircraft carries with a crossing stamp and a speed restriction that stamp as its speed stamp.</summary>
@@ -828,10 +861,7 @@ public static class SnapshotSchemaMigrator
 
         if (scenario.PrimaryAirportId is not { Length: > 0 } primaryAirportId)
         {
-            Log.LogWarning(
-                "Snapshot before schema 36 has an ASDE-X safety-logic configuration or alerts "
-                    + "but no primary airport to file them under; dropping them"
-            );
+            Log.SnapshotBeforeSchema36HasAn();
             scenario.LegacyAsdexSafetyLogicConfig = null;
             scenario.ActiveAsdexAlerts = null;
             return;
@@ -892,4 +922,14 @@ public static class SnapshotSchemaMigrator
 
         return (phases.CurrentIndex >= 0) && (phases.CurrentIndex < list.Count) && (list[phases.CurrentIndex] is AtParkingPhaseDto);
     }
+}
+
+internal static partial class SnapshotSchemaMigratorLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Snapshot before schema 36 has an ASDE-X safety-logic configuration or alerts "
+            + "but no primary airport to file them under; dropping them"
+    )]
+    internal static partial void SnapshotBeforeSchema36HasAn(this ILogger logger);
 }

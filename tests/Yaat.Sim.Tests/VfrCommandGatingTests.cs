@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests;
 /// <c>VfrCommandPolicyTests</c> for the classification itself.
 /// </summary>
 [Collection("NavDbMutator")]
-public class VfrCommandGatingTests : IDisposable
+public sealed class VfrCommandGatingTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

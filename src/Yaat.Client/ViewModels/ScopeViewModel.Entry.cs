@@ -1436,7 +1436,7 @@ public sealed partial class ScopeViewModel
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Scope entry failed");
+            Log.ScopeEntryFailed(ex);
             sink.ReportError(ex.Message);
         }
 
@@ -1674,7 +1674,7 @@ public sealed partial class ScopeViewModel
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Scope ERAM entry failed");
+            Log.ScopeERAMEntryFailed(ex);
             string failure = (Main.IsConnected) ? EramResponseTexts.MessageFailed : EramResponseTexts.NotConnected;
             Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, failure, entry, []));
         }
@@ -1781,7 +1781,7 @@ public sealed partial class ScopeViewModel
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Scope STARS entry failed");
+            Log.ScopeSTARSEntryFailed(ex);
             Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, ex.Message, entry, []));
         }
     }
@@ -2036,4 +2036,16 @@ public sealed partial class ScopeViewModel
             : string.IsNullOrWhiteSpace(_status) ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, entry, [])
             : new ScopeEntryResponse(ScopeResponseKind.Text, _status, entry, []);
     }
+}
+
+internal static partial class ScopeViewModelEntryLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scope entry failed")]
+    internal static partial void ScopeEntryFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scope ERAM entry failed")]
+    internal static partial void ScopeERAMEntryFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scope STARS entry failed")]
+    internal static partial void ScopeSTARSEntryFailed(this ILogger logger, Exception ex);
 }

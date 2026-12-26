@@ -29,7 +29,7 @@ public sealed class SayAgainUnaddressedTests
         AircraftState second = SayAgainTests.AddAirborne(engine, Second);
         QueueProactive(second, "tower, november four five six charlie delta, eight miles east, inbound landing.");
         PilotTransmission call = Assert.Single(Drain(engine, 10));
-        Assert.Equal(Second, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Second, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
         // The other aircraft spoke after that call, so it is the last to transmit; the awaited call still wins.
         first.LastPilotTransmission = LastLine(first, "fly heading 270", atSeconds: 20);
 
@@ -51,7 +51,7 @@ public sealed class SayAgainUnaddressedTests
         Assert.Single(Drain(engine, 10));
         Assert.True(engine.SendCommand(Second, "FH 090").Success);
         Assert.Single(Drain(engine, 20));
-        Assert.Null(engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         Assert.True(engine.SendCommand("", "AGAINU").Success);
 
@@ -87,7 +87,7 @@ public sealed class SayAgainUnaddressedTests
         first.LastPilotTransmission = LastLine(first, "fly heading 270", atSeconds: 5);
         QueueProactive(second, "tower, november four five six charlie delta, eight miles east, inbound landing.");
         Assert.Single(Drain(engine, 10));
-        Assert.Equal(Second, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Second, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
         // Awaited and the last to transmit, but no longer on the student's frequency.
         second.TunedPosition = TrackOwner.Elsewhere;
 
@@ -107,13 +107,13 @@ public sealed class SayAgainUnaddressedTests
     {
         SimulationEngine engine = SayAgainTests.NewEngine(soloTrainingMode: true);
         AircraftState aircraft = SayAgainTests.AddAirborne(engine, First);
-        int pendingBefore = engine.World.ActiveFrequency.PendingCount;
+        int pendingBefore = engine.World.DefaultFrequency.PendingCount;
 
         CommandResult result = engine.SendCommand("", command);
 
         Assert.False(result.Success);
         Assert.Equal("Say again: no pilot has called", result.Message);
-        Assert.Equal(pendingBefore, engine.World.ActiveFrequency.PendingCount);
+        Assert.Equal(pendingBefore, engine.World.DefaultFrequency.PendingCount);
         Assert.False(aircraft.PendingRepeat || aircraft.PendingRepeatCallsignOnly);
         Assert.Empty(Drain(engine, 30));
     }
@@ -194,12 +194,12 @@ public sealed class SayAgainUnaddressedTests
         Assert.Single(Drain(engine, 10));
         // Clear of the read-back's airtime, so the controller's transmission is not hidden inside it.
         engine.Scenario!.ElapsedSeconds = 15;
-        double before = engine.World.ActiveFrequency.ActivityMeter.DeadAirShare(20);
+        double before = engine.World.DefaultFrequency.ActivityMeter.DeadAirShare(20);
 
         CommandResult result = send(engine);
 
         Assert.True(result.Success, result.Message);
-        double after = engine.World.ActiveFrequency.ActivityMeter.DeadAirShare(20);
+        double after = engine.World.DefaultFrequency.ActivityMeter.DeadAirShare(20);
         return before - after;
     }
 

@@ -90,8 +90,8 @@ public class OdpSectorAltitudeTests
     [Fact]
     public void CrescentCity12_NextFixInTheR351ToR048Sector_ClimbsInTheCecHoldTo2900()
     {
-        AssertBearingFromIn("CEC", FixPosition("MFR"), 351, 48);
-        AircraftState ac = Spawn("KCEC", "I S P 12 CEC.MFR");
+        AssertBearingFromIn("CEC", FixPosition("KMFR"), 351, 48);
+        AircraftState ac = Spawn("KCEC", "I S P 12 CEC.KMFR");
 
         CommandResult result = Cto(ac, "CTO ODP12");
 

@@ -65,21 +65,15 @@ public sealed class NamedPipeTransport(string pipeName) : IDisposable
         }
         catch (OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Automation pipe {PipeName} stopped listening: host shutdown", pipeName);
-            }
+            Log.AutomationPipeStoppedListeningHostShutdown(pipeName);
         }
         catch (Exception ex) when (IsShutdownClose(ex, ct))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Automation pipe {PipeName} stopped listening: host shutdown closed the pending instance", pipeName);
-            }
+            Log.AutomationPipeStoppedListeningHostShutdown2(ex, pipeName);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Automation pipe {PipeName} stopped listening: a server instance could not be created or accepted", pipeName);
+            Log.AutomationPipeStoppedListeningAServer(ex, pipeName);
         }
     }
 
@@ -96,7 +90,7 @@ public sealed class NamedPipeTransport(string pipeName) : IDisposable
         }
         catch (IOException ex) when (!ct.IsCancellationRequested)
         {
-            Log.LogWarning(ex, "Automation pipe {PipeName}: accepting a client failed; listening again", pipeName);
+            Log.AutomationPipeAcceptingAClientFailed(ex, pipeName);
             await Task.Delay(AcceptRetryDelay, ct).ConfigureAwait(false);
         }
         finally
@@ -159,28 +153,19 @@ public sealed class NamedPipeTransport(string pipeName) : IDisposable
         }
         catch (OperationCanceledException)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Automation pipe {PipeName}: connection closed by host shutdown", pipeName);
-            }
+            Log.AutomationPipeConnectionClosedByHost(pipeName);
         }
         catch (Exception ex) when (IsShutdownClose(ex, ct))
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Automation pipe {PipeName}: connection closed by host shutdown", pipeName);
-            }
+            Log.AutomationPipeConnectionClosedByHost2(ex, pipeName);
         }
         catch (IOException ex)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(ex, "Automation pipe {PipeName}: client disconnected", pipeName);
-            }
+            Log.AutomationPipeClientDisconnected(ex, pipeName);
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Automation pipe {PipeName}: connection handler failed; the connection is closed", pipeName);
+            Log.AutomationPipeConnectionHandlerFailedThe(ex, pipeName);
         }
     }
 
@@ -209,11 +194,7 @@ public sealed class NamedPipeTransport(string pipeName) : IDisposable
 
         if (!Volatile.Read(ref _listenLoop).Wait(ListenStopGuard))
         {
-            Log.LogError(
-                "Automation pipe {PipeName}: the listen loop did not end within {Guard} of dispose; closing its instances anyway",
-                pipeName,
-                ListenStopGuard
-            );
+            Log.AutomationPipeTheListenLoopDid(pipeName, ListenStopGuard);
         }
 
         // Disposed under the lock, so a connection task's release still closing an instance finishes before this returns.
@@ -230,14 +211,53 @@ public sealed class NamedPipeTransport(string pipeName) : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    Log.LogError(ex, "Automation pipe {PipeName}: closing a server instance on dispose failed", pipeName);
+                    Log.AutomationPipeClosingAServerInstance(ex, pipeName);
                 }
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Automation pipe {PipeName}: closed {Count} server instance(s) on dispose", pipeName, open.Count);
-        }
+        Log.AutomationPipeClosedServerInstanceS(pipeName, open.Count);
     }
+}
+
+internal static partial class NamedPipeTransportLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName} stopped listening: host shutdown")]
+    internal static partial void AutomationPipeStoppedListeningHostShutdown(this ILogger logger, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName} stopped listening: host shutdown closed the pending instance")]
+    internal static partial void AutomationPipeStoppedListeningHostShutdown2(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation pipe {PipeName} stopped listening: a server instance could not be created or accepted"
+    )]
+    internal static partial void AutomationPipeStoppedListeningAServer(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Automation pipe {PipeName}: accepting a client failed; listening again")]
+    internal static partial void AutomationPipeAcceptingAClientFailed(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName}: connection closed by host shutdown")]
+    internal static partial void AutomationPipeConnectionClosedByHost(this ILogger logger, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName}: connection closed by host shutdown")]
+    internal static partial void AutomationPipeConnectionClosedByHost2(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName}: client disconnected")]
+    internal static partial void AutomationPipeClientDisconnected(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Automation pipe {PipeName}: connection handler failed; the connection is closed")]
+    internal static partial void AutomationPipeConnectionHandlerFailedThe(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Automation pipe {PipeName}: the listen loop did not end within {Guard} of dispose; closing its instances anyway"
+    )]
+    internal static partial void AutomationPipeTheListenLoopDid(this ILogger logger, string pipeName, TimeSpan guard);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Automation pipe {PipeName}: closing a server instance on dispose failed")]
+    internal static partial void AutomationPipeClosingAServerInstance(this ILogger logger, Exception ex, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation pipe {PipeName}: closed {Count} server instance(s) on dispose")]
+    internal static partial void AutomationPipeClosedServerInstanceS(this ILogger logger, string pipeName, int count);
 }

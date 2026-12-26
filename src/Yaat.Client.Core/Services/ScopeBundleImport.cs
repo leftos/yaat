@@ -62,7 +62,7 @@ public sealed class ScopeBundleImport
                 continue;
             }
 
-            Log.LogWarning("Skipping Scope file {Path} in {Entry}: {Reason}", path, entry.FileName, problem);
+            Log.SkippingScopeFileIn(path, entry.FileName, problem);
             skipped.Add(new SkippedScopeFile(path, problem));
         }
 
@@ -147,7 +147,7 @@ public sealed class ScopeBundleImport
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                Log.LogError(ex, "Importing Scope file {Path} failed; the {Count} file(s) before it are written", file.Path, tally.Paths.Count);
+                Log.ImportingScopeFileFailedTheFile(ex, file.Path, tally.Paths.Count);
                 tally.Error = $"'{file.Path}' could not be written: {ex.Message}";
                 break;
             }
@@ -357,4 +357,13 @@ public sealed class ScopeBundleImport
 
         public string? Error { get; set; }
     }
+}
+
+internal static partial class ScopeBundleImportLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipping Scope file {Path} in {Entry}: {Reason}")]
+    internal static partial void SkippingScopeFileIn(this ILogger logger, string path, string entry, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Importing Scope file {Path} failed; the {Count} file(s) before it are written")]
+    internal static partial void ImportingScopeFileFailedTheFile(this ILogger logger, Exception ex, string path, int count);
 }

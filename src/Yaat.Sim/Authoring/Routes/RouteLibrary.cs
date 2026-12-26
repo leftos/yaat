@@ -139,17 +139,26 @@ public sealed class RouteLibrary(string? rootDir)
 
             if (Log.IsEnabled(LogLevel.Warning))
             {
-                Log.LogWarning("Route file {File} holds no complete route named by its id", Path.GetFileName(path));
+                Log.RouteFileHoldsNoCompleteRoute(Path.GetFileName(path));
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             if (Log.IsEnabled(LogLevel.Warning))
             {
-                Log.LogWarning(ex, "Route file {File} could not be read", Path.GetFileName(path));
+                Log.RouteFileCouldNotBeRead(ex, Path.GetFileName(path));
             }
         }
 
         return null;
     }
+}
+
+internal static partial class RouteLibraryLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route file {File} holds no complete route named by its id")]
+    internal static partial void RouteFileHoldsNoCompleteRoute(this ILogger logger, string file);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route file {File} could not be read")]
+    internal static partial void RouteFileCouldNotBeRead(this ILogger logger, Exception ex, string file);
 }

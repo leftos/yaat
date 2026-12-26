@@ -29,10 +29,7 @@ internal static class ArrivalSpacingReportText
         AppendFlaggedInTrailSection(text, report.Pairs);
         AppendParallelOvertakesSection(text, report.Overtakes);
         AppendParallelPairsSection(text, report.Pairs);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Formatted {Arrivals} arrivals and {Pairs} pairs", report.Arrivals.Count, report.Pairs.Count);
-        }
+        Log.FormattedArrivalsAndPairs(report.Arrivals.Count, report.Pairs.Count);
 
         return text.ToString();
     }
@@ -128,4 +125,10 @@ internal static class ArrivalSpacingReportText
             text.Append("  (none)\n");
         }
     }
+}
+
+internal static partial class ArrivalSpacingReportTextLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Formatted {Arrivals} arrivals and {Pairs} pairs")]
+    internal static partial void FormattedArrivalsAndPairs(this ILogger logger, int arrivals, int pairs);
 }

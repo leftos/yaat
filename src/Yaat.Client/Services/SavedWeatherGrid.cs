@@ -49,7 +49,7 @@ public static class SavedWeatherGrid
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Weather JSON did not parse while reading its GFS grid; sending it unchanged");
+            Log.WeatherJSONDidNotParseWhile(ex);
             return new SavedWeatherGridExtract(json, null, false);
         }
 
@@ -93,7 +93,7 @@ public static class SavedWeatherGrid
         }
         catch (JsonException ex)
         {
-            Log.LogWarning(ex, "Weather JSON did not parse while reading its GFS grid hash");
+            Log.WeatherJSONDidNotParseWhile2(ex);
             return null;
         }
     }
@@ -178,7 +178,7 @@ public static class SavedWeatherGrid
     {
         if ((embedded is not JsonValue value) || !value.TryGetValue(out string? base64))
         {
-            Log.LogWarning("Saved weather's {Property} is not a string; loading without the grid", GridProperty);
+            Log.SavedWeatherSIsNotA(GridProperty);
             return null;
         }
 
@@ -188,8 +188,23 @@ public static class SavedWeatherGrid
         }
         catch (FormatException ex)
         {
-            Log.LogWarning(ex, "Saved weather's {Property} is not base64; loading without the grid", GridProperty);
+            Log.SavedWeatherSIsNotBase64(ex, GridProperty);
             return null;
         }
     }
+}
+
+internal static partial class SavedWeatherGridLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weather JSON did not parse while reading its GFS grid; sending it unchanged")]
+    internal static partial void WeatherJSONDidNotParseWhile(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weather JSON did not parse while reading its GFS grid hash")]
+    internal static partial void WeatherJSONDidNotParseWhile2(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saved weather's {Property} is not a string; loading without the grid")]
+    internal static partial void SavedWeatherSIsNotA(this ILogger logger, string property);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saved weather's {Property} is not base64; loading without the grid")]
+    internal static partial void SavedWeatherSIsNotBase64(this ILogger logger, Exception ex, string property);
 }

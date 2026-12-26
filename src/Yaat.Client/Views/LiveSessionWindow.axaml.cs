@@ -85,7 +85,7 @@ public partial class LiveSessionWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to fetch the facility tree for {Artcc}", artccId);
+            Log.FailedToFetchTheFacilityTree(ex, artccId);
         }
 
         if (_root is null)
@@ -276,4 +276,10 @@ public partial class LiveSessionWindow : Window
     {
         public override string ToString() => $"{(Position.Starred ? "★ " : "")}{Position.Callsign} — {Position.Name}";
     }
+}
+
+internal static partial class LiveSessionWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to fetch the facility tree for {Artcc}")]
+    internal static partial void FailedToFetchTheFacilityTree(this ILogger logger, Exception ex, string artcc);
 }

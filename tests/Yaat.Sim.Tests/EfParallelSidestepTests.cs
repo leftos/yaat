@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests;
 ///
 /// Uses OAK 28L/28R: parallel pair, ~0.16 nm centerline separation, FAC 292°.
 /// </summary>
-public class EfParallelSidestepTests : IDisposable
+public sealed class EfParallelSidestepTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
     private readonly IDisposable _navDbScope;

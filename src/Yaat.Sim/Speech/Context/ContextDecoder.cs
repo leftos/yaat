@@ -37,16 +37,7 @@ public static partial class ContextDecoder
         }
 
         DecodeResult chosen = ChooseHypothesis(input.Hypotheses, outcomes, settings);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug(
-                "Decoded hypothesis {Index}: {State}, callsign {Callsign}, joint score {Joint}",
-                chosen.HypothesisIndex,
-                chosen.State,
-                chosen.Callsign?.Entity.Value,
-                chosen.JointScore
-            );
-        }
+        Log.DecodedHypothesisCallsignJointScore(chosen.HypothesisIndex, chosen.State, chosen.Callsign?.Entity.Value, chosen.JointScore);
         return chosen;
     }
 
@@ -186,4 +177,16 @@ public static partial class ContextDecoder
         int wordCount = hypothesis.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
         return logProbs.Count == wordCount ? [.. logProbs.Select(Math.Exp)] : null;
     }
+}
+
+internal static partial class ContextDecoderLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Decoded hypothesis {Index}: {State}, callsign {Callsign}, joint score {Joint}")]
+    internal static partial void DecodedHypothesisCallsignJointScore(
+        this ILogger logger,
+        int index,
+        DecodeState state,
+        string? callsign,
+        double joint
+    );
 }

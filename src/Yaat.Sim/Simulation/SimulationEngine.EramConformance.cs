@@ -65,14 +65,12 @@ public sealed partial class SimulationEngine
         }
 
         eram.ReachedAssignedAltitude = true;
-        if (_logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug(
-                "{Callsign} reached its ERAM assigned altitude {Feet} ft at {Altitude:F0} ft",
-                ac.Callsign,
-                key.AssignedFeet,
-                ac.Altitude
-            );
-        }
+        _logger.ReachedItsERAMAssignedAltitudeFt(ac.Callsign, key.AssignedFeet, ac.Altitude);
     }
+}
+
+internal static partial class SimulationEngineEramConformanceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign} reached its ERAM assigned altitude {Feet} ft at {Altitude:F0} ft")]
+    internal static partial void ReachedItsERAMAssignedAltitudeFt(this ILogger logger, string callsign, int? feet, double altitude);
 }

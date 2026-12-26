@@ -495,6 +495,9 @@ A push off a stand whose first move turns 15°, 30° or 45° with the tail away 
 **Extended straight**:
 A straight-then-line push whose straight back is lengthened in 20 ft steps so the turn onto the lane happens clear of a parked neighbour, always turning the lane's way (docs/ground/pushback.md).
 
+**Extrapolated sweep**:
+The swept path of a mover with no route to read (a routeless mover, a moving live-traffic shadow): a straight line along its heading as far as a routed taxier's sweep reaches (`GroundConflictDetector.ExtrapolatedSweep`).
+
 **Multi-point path**:
 The last push shape tried past a parked neighbour: push straight past the lane, push turn toward it, pull forward, push adjust onto the lane, creep pull onto the mark (the planner's T5 candidate, docs/ground/pushback.md).
 
@@ -677,7 +680,7 @@ What `RunwayExitPhase` does with an aircraft stopped on the runway with no exit 
 A scenario-scripted deferred command that would end an active pushback, or that the pushback would reject once one is held, waits until the pushback phase ends (`SimulationEngine.ProcessDeferredDispatches`, docs/ground/pushback.md).
 
 **Pushback zone hold**:
-A conflict-detector stop of a running push or pull short of the zone its swept path shares with a routed taxier's (`GroundConflictDetector.HoldTugShortOfZone`).
+A conflict-detector stop of a running push or pull short of the zone its swept path shares with the other mover's (`GroundConflictDetector.HoldTugShortOfZone`).
 _Avoid_: pushback hold (that defers a scripted command)
 
 **Taxi edge trail**:
@@ -861,6 +864,12 @@ The load band a pilot speaks at: the frequency's load band shifted by the pilot'
 **Compared row**:
 A row of `ReadbackAgreementTests` that dispatches one transmission and requires the RSP (parentheticals stripped) to appear in the pilot's Terminal readback; a row can instead be an **exempt row**, named with its reason (TAXI, solo traffic callsigns, ADCT), and the command describer is held to the same rows (`DescriberExemptions`, docs/pilot-phraseology.md).
 
+**Exchange**:
+An awaited read-back or controller response held on a frequency, one `ExchangeState` in `FrequencyState`'s list.
+
+**Frequency key**:
+Which position's `FrequencyState` a pilot speaks on: the callsign of its tuned position, or the empty default key for the student's side (`SimulationWorld.FrequencyKeyFor`).
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 
@@ -871,7 +880,7 @@ A readback clause a command handler builds itself and returns on `CommandResult.
 A clause spoken as its canonical text in every load band because it has no shorter form that keeps its meaning (a military route clearance, the Class B clearance, LAHSO, a cross-fix restriction with a speed, a circling approach clearance, CVA, airborne FOLLOW, PTAC); only the callsign position or an acknowledgement word may change.
 
 **Load band**:
-How busy the solo frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
+How busy a frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
 
 **Lowest position worked**:
 The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the session flyout's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
@@ -883,7 +892,7 @@ Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, Nu
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
 
 **Readback gate**:
-The hold on the solo frequency between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Not snapshotted.
+The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
 
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.
@@ -894,7 +903,9 @@ In solo training, every hub connection signed in with the VATSIM CID of a CRC se
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
 
-The student's `CT` sets it to the target (the track owner for a bare `CT`), the student's `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`. It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a scripted or AI contact names the student's callsign; a student instruction never retunes it.
+The student's or an AI controller's `CT` sets it to the target (the track owner for a bare `CT`), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
+
+It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`FCA` retunes it.
 
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 

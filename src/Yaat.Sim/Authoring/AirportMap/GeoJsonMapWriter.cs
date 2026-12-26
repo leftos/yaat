@@ -66,10 +66,7 @@ public static class GeoJsonMapWriter
         }
 
         StoreFiles.WriteAtomically(fullPath, Write(document));
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Wrote airport map {Path} ({Count} features)", fullPath, document.Features.Count);
-        }
+        Log.WroteAirportMapFeatures(fullPath, document.Features.Count);
     }
 
     /// <summary>
@@ -128,4 +125,10 @@ public static class GeoJsonMapWriter
             target[member.Name] = JsonNode.Parse(member.RawJson);
         }
     }
+}
+
+internal static partial class GeoJsonMapWriterLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Wrote airport map {Path} ({Count} features)")]
+    internal static partial void WroteAirportMapFeatures(this ILogger logger, string path, int count);
 }

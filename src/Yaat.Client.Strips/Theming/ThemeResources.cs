@@ -42,7 +42,7 @@ internal static class ThemeResources
     /// <summary>Logs that <paramref name="key"/> does not resolve and returns the exception to throw.</summary>
     public static InvalidOperationException Missing(string key)
     {
-        Log.LogError("The theme resource {Key} does not resolve", key);
+        Log.TheThemeResourceDoesNotResolve(key);
         return new InvalidOperationException($"The theme resource '{key}' does not resolve.");
     }
 
@@ -52,10 +52,19 @@ internal static class ThemeResources
     /// </summary>
     public static InvalidOperationException WrongType(string key, string expected)
     {
-        Log.LogError("The theme resource {Key} is not a {Expected}", key, expected);
+        Log.TheThemeResourceIsNotA(key, expected);
         return new InvalidOperationException($"The theme resource '{key}' is not a {expected}.");
     }
 
     private static object? Find(Application app, string key, ThemeVariant variant) =>
         app.TryGetResource(key, variant, out object? value) ? value : null;
+}
+
+internal static partial class ThemeResourcesLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "The theme resource {Key} does not resolve")]
+    internal static partial void TheThemeResourceDoesNotResolve(this ILogger logger, string key);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The theme resource {Key} is not a {Expected}")]
+    internal static partial void TheThemeResourceIsNotA(this ILogger logger, string key, string expected);
 }

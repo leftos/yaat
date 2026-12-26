@@ -120,10 +120,7 @@ public sealed partial class ScenarioGeneralViewModel
             return;
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Scenario editor: {What} skipped: no row, or the row no longer wraps its item", what);
-        }
+        Log.ScenarioEditorSkippedNoRowOr(what);
     }
 
     // Swaps the item with its neighbour one step up (-1) or down (+1); a move past either end writes nothing.
@@ -206,4 +203,10 @@ public sealed partial class ScenarioGeneralViewModel
         );
         return [.. bays.DistinctBy(b => b.Value, StringComparer.Ordinal)];
     }
+}
+
+internal static partial class ScenarioGeneralViewModelListsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario editor: {What} skipped: no row, or the row no longer wraps its item")]
+    internal static partial void ScenarioEditorSkippedNoRowOr(this ILogger logger, string what);
 }

@@ -183,9 +183,12 @@ public static class ScenarioArwyTriggers
     private static void Warn(List<string> warnings, string message)
     {
         warnings.Add(message);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Scenario ARWY prefill: {Warning}", message);
-        }
+        Log.ScenarioARWYPrefill(message);
     }
+}
+
+internal static partial class ScenarioArwyTriggersLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scenario ARWY prefill: {Warning}")]
+    internal static partial void ScenarioARWYPrefill(this ILogger logger, string warning);
 }

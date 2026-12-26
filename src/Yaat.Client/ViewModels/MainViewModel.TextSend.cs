@@ -117,7 +117,7 @@ public partial class MainViewModel
             }
             catch (Exception ex)
             {
-                _log.LogError(ex, "Chat send failed");
+                _log.ChatSendFailed(ex);
                 line.Sink.ReportError($"Chat error: {ex.Message}");
             }
         }
@@ -325,11 +325,7 @@ public partial class MainViewModel
         line.Target = SelectedAircraft;
         if (_log.IsEnabled(LogLevel.Debug))
         {
-            _log.LogDebug(
-                "SendCommand target resolution: SelectedAircraft={Selected}, target={Target}",
-                SelectedAircraft?.Callsign ?? "(none)",
-                line.Target?.Callsign ?? "(none)"
-            );
+            _log.SendCommandTargetResolutionSelectedAircraftTarget(SelectedAircraft?.Callsign ?? "(none)", line.Target?.Callsign ?? "(none)");
         }
 
         return true;
@@ -572,7 +568,7 @@ public partial class MainViewModel
         // Never label a known callsign (partial or complete match) as the bad command —
         // focus the error on the verb that follows it.
         CommandErrorFormatter.Result commandError = CommandErrorFormatter.Format(line.Command, parseFailure, line.Scheme, Aircraft);
-        _log.LogWarning("Command '{Verb}' {Reason} in input '{Input}'", commandError.Verb, commandError.Reason, line.Command);
+        _log.CommandInInput(commandError.Verb, commandError.Reason, line.Command);
         line.Sink.ReportError(commandError.StatusText);
         return null;
     }
@@ -599,10 +595,7 @@ public partial class MainViewModel
         try
         {
             string canonical = compound.CanonicalString;
-            if (_log.IsEnabled(LogLevel.Debug))
-            {
-                _log.LogDebug("SendCommand (global half-strip): '{Canonical}' (input: '{Input}')", canonical, line.OriginalInput);
-            }
+            _log.SendCommandGlobalHalfStripInput(canonical, line.OriginalInput);
 
             CommandResultDto result = await SubmitCommandAsync("", canonical);
 
@@ -616,7 +609,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Half-strip command failed");
+            _log.HalfStripCommandFailed(ex);
             line.Sink.ReportError($"Command error: {ex.Message}");
         }
     }
@@ -645,7 +638,7 @@ public partial class MainViewModel
             string canonical = line.ForceOverride ? $"** {compound.CanonicalString}" : compound.CanonicalString;
             if (_log.IsEnabled(LogLevel.Debug))
             {
-                _log.LogDebug("SendCommand: {Callsign} '{Canonical}' (input: '{Input}')", target.Callsign, canonical, line.OriginalInput);
+                _log.SendCommandInput(target.Callsign, canonical, line.OriginalInput);
             }
 
             CommandResultDto result = await SubmitCommandAsync(target.Callsign, canonical);
@@ -671,7 +664,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Command failed");
+            _log.CommandFailed(ex);
             line.Sink.ReportError($"Command error: {ex.Message}");
         }
     }
@@ -752,12 +745,7 @@ public partial class MainViewModel
         {
             if (_log.IsEnabled(LogLevel.Debug))
             {
-                _log.LogDebug(
-                    "Solo natural mapping did not produce a dispatchable command. Input='{Input}', Mapped='{Mapped}', Reason='{Reason}'",
-                    line.Command,
-                    normalization.CanonicalCommand,
-                    mappedFailure?.Reason ?? "parse failed"
-                );
+                _log.SoloNaturalMappingDidNotProduce(line.Command, normalization.CanonicalCommand, mappedFailure?.Reason ?? "parse failed");
             }
 
             return false;
@@ -816,13 +804,7 @@ public partial class MainViewModel
             string canonical = line.ForceOverride ? $"** {mappedCompound.CanonicalString}" : mappedCompound.CanonicalString;
             if (_log.IsEnabled(LogLevel.Information))
             {
-                _log.LogInformation(
-                    "Solo natural command mapped: {Input} -> {Callsign} {Canonical} (LLM fallback: {UsedLlmFallback})",
-                    line.OriginalInput,
-                    target.Callsign,
-                    canonical,
-                    usedLlmFallback
-                );
+                _log.SoloNaturalCommandMappedLLMFallback(line.OriginalInput, target.Callsign, canonical, usedLlmFallback);
             }
 
             CommandResultDto result = await SubmitCommandAsync(target.Callsign, canonical);
@@ -843,7 +825,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Solo natural command failed");
+            _log.SoloNaturalCommandFailed(ex);
             line.Sink.ReportError($"Command error: {ex.Message}");
         }
     }
@@ -902,4 +884,49 @@ public partial class MainViewModel
         /// <summary>The callsign the typed prefix named, null when the line named none.</summary>
         public string? ResolvedCallsign { get; set; }
     }
+}
+
+internal static partial class MainViewModelTextSendLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Chat send failed")]
+    internal static partial void ChatSendFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "SendCommand target resolution: SelectedAircraft={Selected}, target={Target}")]
+    internal static partial void SendCommandTargetResolutionSelectedAircraftTarget(this ILogger logger, string selected, string target);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Command '{Verb}' {Reason} in input '{Input}'")]
+    internal static partial void CommandInInput(this ILogger logger, string verb, string reason, string input);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "SendCommand (global half-strip): '{Canonical}' (input: '{Input}')")]
+    internal static partial void SendCommandGlobalHalfStripInput(this ILogger logger, string canonical, string input);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Half-strip command failed")]
+    internal static partial void HalfStripCommandFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "SendCommand: {Callsign} '{Canonical}' (input: '{Input}')")]
+    internal static partial void SendCommandInput(this ILogger logger, string callsign, string canonical, string input);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Command failed")]
+    internal static partial void CommandFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Solo natural mapping did not produce a dispatchable command. Input='{Input}', Mapped='{Mapped}', Reason='{Reason}'"
+    )]
+    internal static partial void SoloNaturalMappingDidNotProduce(this ILogger logger, string input, string mapped, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Solo natural command mapped: {Input} -> {Callsign} {Canonical} (LLM fallback: {UsedLlmFallback})"
+    )]
+    internal static partial void SoloNaturalCommandMappedLLMFallback(
+        this ILogger logger,
+        string input,
+        string callsign,
+        string canonical,
+        bool usedLlmFallback
+    );
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Solo natural command failed")]
+    internal static partial void SoloNaturalCommandFailed(this ILogger logger, Exception ex);
 }

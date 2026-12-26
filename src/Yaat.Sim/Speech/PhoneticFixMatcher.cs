@@ -97,7 +97,7 @@ public static class PhoneticFixMatcher
             catch (InvalidOperationException ex)
             {
                 // NavigationDatabase may not be initialized in some test contexts.
-                Log.LogDebug(ex, "NavigationDatabase not initialized; skipping full-DB fallback");
+                Log.NavigationDatabaseNotInitializedSkippingFullDB(ex);
             }
         }
 
@@ -321,4 +321,10 @@ public static class PhoneticFixMatcher
         }
         return result.ToString();
     }
+}
+
+internal static partial class PhoneticFixMatcherLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "NavigationDatabase not initialized; skipping full-DB fallback")]
+    internal static partial void NavigationDatabaseNotInitializedSkippingFullDB(this ILogger logger, Exception ex);
 }

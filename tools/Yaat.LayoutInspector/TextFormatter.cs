@@ -2,94 +2,94 @@ namespace Yaat.LayoutInspector;
 
 public sealed class TextFormatter(TextWriter w) : IFormatter
 {
-    public void WriteOverview(OverviewResult r)
+    public void WriteOverview(OverviewResult result)
     {
-        w.WriteLine($"Airport: {r.AirportId}");
+        w.WriteLine($"Airport: {result.AirportId}");
         w.WriteLine();
-        if (r.RunwayWidths.Count > 0)
+        if (result.RunwayWidths.Count > 0)
         {
             w.Write("Runway widths: ");
-            w.WriteLine(string.Join(", ", r.RunwayWidths.Select(rw => $"{rw.Name}={rw.WidthFt:F0}ft")));
+            w.WriteLine(string.Join(", ", result.RunwayWidths.Select(rw => $"{rw.Name}={rw.WidthFt:F0}ft")));
         }
 
         w.WriteLine();
-        w.WriteLine($"Nodes: {r.NodeCount} total");
-        foreach ((string? type, int count) in r.NodeCountsByType.OrderBy(kv => kv.Key))
+        w.WriteLine($"Nodes: {result.NodeCount} total");
+        foreach ((string? type, int count) in result.NodeCountsByType.OrderBy(kv => kv.Key))
         {
             w.WriteLine($"  {type}: {count}");
         }
 
         w.WriteLine();
-        w.WriteLine($"Edges: {r.EdgeCount} straight, {r.ArcCount} arcs");
+        w.WriteLine($"Edges: {result.EdgeCount} straight, {result.ArcCount} arcs");
         w.WriteLine();
-        w.WriteLine($"Taxiways: {string.Join(", ", r.TaxiwayNames)}");
-        w.WriteLine($"Runways: {string.Join(", ", r.RunwayNames)}");
+        w.WriteLine($"Taxiways: {string.Join(", ", result.TaxiwayNames)}");
+        w.WriteLine($"Runways: {string.Join(", ", result.RunwayNames)}");
     }
 
-    public void WriteTaxiway(TaxiwayResult r)
+    public void WriteTaxiway(TaxiwayResult result)
     {
-        w.WriteLine($"Taxiway {r.Name}: {r.Nodes.Count} nodes, {r.HoldShortCount} hold-shorts");
-        if (r.ConnectedTaxiways.Count > 0)
+        w.WriteLine($"Taxiway {result.Name}: {result.Nodes.Count} nodes, {result.HoldShortCount} hold-shorts");
+        if (result.ConnectedTaxiways.Count > 0)
         {
-            w.WriteLine($"  Connects to: {string.Join(", ", r.ConnectedTaxiways)}");
+            w.WriteLine($"  Connects to: {string.Join(", ", result.ConnectedTaxiways)}");
         }
 
-        if (r.Intersections.Count > 0)
+        if (result.Intersections.Count > 0)
         {
             w.WriteLine();
             w.WriteLine("  Intersections:");
-            foreach (TaxiwayIntersectionInfo ix in r.Intersections)
+            foreach (TaxiwayIntersectionInfo ix in result.Intersections)
             {
-                w.WriteLine($"    {r.Name}/{ix.OtherTaxiway} at #{ix.NodeId}");
+                w.WriteLine($"    {result.Name}/{ix.OtherTaxiway} at #{ix.NodeId}");
             }
         }
 
         w.WriteLine();
-        foreach (NodeInfo node in r.Nodes)
+        foreach (NodeInfo node in result.Nodes)
         {
             WriteNodeCompact(node);
         }
     }
 
-    public void WriteRunway(RunwayResult r)
+    public void WriteRunway(RunwayResult result)
     {
-        w.WriteLine($"Runway {r.Designator}:");
-        w.WriteLine($"  Centerline nodes: {r.CenterlineNodes.Count}");
-        w.WriteLine($"  Hold-short nodes: {r.HoldShortNodes.Count}");
+        w.WriteLine($"Runway {result.Designator}:");
+        w.WriteLine($"  Centerline nodes: {result.CenterlineNodes.Count}");
+        w.WriteLine($"  Hold-short nodes: {result.HoldShortNodes.Count}");
         w.WriteLine();
         w.WriteLine("  Centerline:");
-        foreach (NodeInfo node in r.CenterlineNodes)
+        foreach (NodeInfo node in result.CenterlineNodes)
         {
             WriteNodeCompact(node, "    ");
         }
 
         w.WriteLine();
         w.WriteLine("  Hold-shorts:");
-        foreach (NodeInfo node in r.HoldShortNodes)
+        foreach (NodeInfo node in result.HoldShortNodes)
         {
             WriteNodeCompact(node, "    ");
         }
     }
 
-    public void WriteNode(NodeInfo n)
+    public void WriteNode(NodeInfo node)
     {
-        w.WriteLine($"Node {n.Id}: {n.Type}");
-        w.WriteLine($"  Lat: {n.Latitude:F6}  Lon: {n.Longitude:F6}");
-        w.WriteLine($"  Name: {n.Name ?? "(none)"}");
-        w.WriteLine($"  RunwayId: {n.RunwayId ?? "(none)"}");
-        if (n.HeadingDeg is not null)
+        w.WriteLine($"Node {node.Id}: {node.Type}");
+        w.WriteLine($"  Lat: {node.Latitude:F6}  Lon: {node.Longitude:F6}");
+        w.WriteLine($"  Name: {node.Name ?? "(none)"}");
+        w.WriteLine($"  RunwayId: {node.RunwayId ?? "(none)"}");
+        if (node.HeadingDeg is not null)
         {
-            w.WriteLine($"  Heading: {n.HeadingDeg:F0}°");
+            w.WriteLine($"  Heading: {node.HeadingDeg:F0}°");
         }
 
-        if (n.Origin is not null)
+        if (node.Origin is not null)
         {
-            w.WriteLine($"  Origin: {n.Origin}");
+            w.WriteLine($"  Origin: {node.Origin}");
         }
 
         w.WriteLine();
-        w.WriteLine($"  Edges ({n.Edges.Count}):");
-        foreach (EdgeInfo e in n.Edges)
+        w.WriteLine($"  Edges ({node.Edges.Count}):");
+        foreach (EdgeInfo e in node.Edges)
         {
             string neighbor = $"[{e.NeighborType}";
             if (e.NeighborName is not null)
@@ -120,10 +120,10 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
         }
     }
 
-    public void WriteNodeAngles(NodeAnglesResult r)
+    public void WriteNodeAngles(NodeAnglesResult result)
     {
-        w.WriteLine($"  Edge-pair angles ({r.Pairs.Count}, tightest turn first):");
-        foreach (EdgePairAngle p in r.Pairs)
+        w.WriteLine($"  Edge-pair angles ({result.Pairs.Count}, tightest turn first):");
+        foreach (EdgePairAngle p in result.Pairs)
         {
             string bridge;
             if (p.Bridge is null)
@@ -150,11 +150,11 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
         w.WriteLine();
     }
 
-    public void WriteExits(ExitsResult r)
+    public void WriteExits(ExitsResult result)
     {
-        w.WriteLine($"Exits for runway {r.Designator}: {r.Exits.Count} found");
+        w.WriteLine($"Exits for runway {result.Designator}: {result.Exits.Count} found");
         w.WriteLine();
-        foreach (ExitCandidate e in r.Exits)
+        foreach (ExitCandidate e in result.Exits)
         {
             string angle = (e.AngleDeg is not null) ? $"{e.AngleDeg:F0}°" : "?";
             string hs = e.IsHighSpeed ? "  [high-speed]" : "";
@@ -164,24 +164,24 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
         }
 
         w.WriteLine();
-        w.WriteLine($"High-speed exits: {r.HighSpeedLeft} Left, {r.HighSpeedRight} Right");
-        w.WriteLine($"Avg parking dist: Left={r.AvgParkingDistLeft:F4}nm, Right={r.AvgParkingDistRight:F4}nm");
-        w.WriteLine($"Reachable parking: Left={r.ReachableParkingLeft}, Right={r.ReachableParkingRight}");
-        if (r.ParallelHsSide is not null)
+        w.WriteLine($"High-speed exits: {result.HighSpeedLeft} Left, {result.HighSpeedRight} Right");
+        w.WriteLine($"Avg parking dist: Left={result.AvgParkingDistLeft:F4}nm, Right={result.AvgParkingDistRight:F4}nm");
+        w.WriteLine($"Reachable parking: Left={result.ReachableParkingLeft}, Right={result.ReachableParkingRight}");
+        if (result.ParallelHsSide is not null)
         {
-            w.WriteLine($"Parallel runway HS side: {r.ParallelHsSide}");
+            w.WriteLine($"Parallel runway HS side: {result.ParallelHsSide}");
         }
 
-        w.WriteLine($"Inferred default side: {r.InferredDefaultSide ?? "(none)"}");
+        w.WriteLine($"Inferred default side: {result.InferredDefaultSide ?? "(none)"}");
     }
 
-    public void WriteBfsPath(BfsPathResult r)
+    public void WriteBfsPath(BfsPathResult result)
     {
-        w.WriteLine($"BFS from node {r.FromNodeId}, taxiway={r.Taxiway}, looking for RunwayHoldShort");
+        w.WriteLine($"BFS from node {result.FromNodeId}, taxiway={result.Taxiway}, looking for RunwayHoldShort");
         w.WriteLine();
-        for (int i = 0; i < r.Steps.Count; i++)
+        for (int i = 0; i < result.Steps.Count; i++)
         {
-            BfsStep step = r.Steps[i];
+            BfsStep step = result.Steps[i];
             w.WriteLine($"  Step {i + 1}: Node {step.NodeId} -- {step.NodeType} (depth {step.Depth})");
             foreach (BfsEdgeExplored e in step.EdgesExplored)
             {
@@ -191,11 +191,11 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
             w.WriteLine();
         }
 
-        if (r.FoundPath is not null)
+        if (result.FoundPath is not null)
         {
             w.WriteLine("  Result: PATH FOUND");
-            w.WriteLine($"    {string.Join(" -> ", r.FoundPath)} (RunwayHoldShort, rwy={r.HoldShortRunwayId})");
-            w.WriteLine($"    Total distance: {r.TotalDistanceNm:F4}nm");
+            w.WriteLine($"    {string.Join(" -> ", result.FoundPath)} (RunwayHoldShort, rwy={result.HoldShortRunwayId})");
+            w.WriteLine($"    Total distance: {result.TotalDistanceNm:F4}nm");
         }
         else
         {
@@ -213,75 +213,76 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
         }
     }
 
-    public void WriteIntersection(IntersectionResult r)
+    public void WriteIntersection(IntersectionResult result)
     {
-        w.WriteLine($"Intersection {r.Taxiway1}/{r.Taxiway2}: {r.Nodes.Count} node(s)");
+        w.WriteLine($"Intersection {result.Taxiway1}/{result.Taxiway2}: {result.Nodes.Count} node(s)");
         w.WriteLine();
-        foreach (NodeInfo node in r.Nodes)
+        foreach (NodeInfo node in result.Nodes)
         {
             WriteNode(node);
             w.WriteLine();
         }
     }
 
-    public void WriteNodeDistance(NodeDistanceResult r)
+    public void WriteNodeDistance(NodeDistanceResult result)
     {
         w.WriteLine(
-            $"Distance #{r.FromNodeId} → #{r.ToNodeId}: {r.StraightLineFt:F1} ft ({r.StraightLineNm:F4} nm) straight-line, bearing {r.BearingDeg:F1}°"
+            $"Distance #{result.FromNodeId} → #{result.ToNodeId}: {result.StraightLineFt:F1} ft ({result.StraightLineNm:F4} nm) straight-line, "
+                + $"bearing {result.BearingDeg:F1}°"
         );
     }
 
-    public void WritePathDistance(PathDistanceResult r)
+    public void WritePathDistance(PathDistanceResult result)
     {
         w.WriteLine(
-            $"Path distance [{string.Join(" → ", r.NodeIds.Select(n => $"#{n}"))}]: {r.TotalFt:F1} ft ({r.TotalNm:F4} nm), "
-                + $"heading range {r.HeadingRangeDeg:F1}°, total turn {r.TotalTurnDeg:F1}°"
+            $"Path distance [{string.Join(" → ", result.NodeIds.Select(n => $"#{n}"))}]: {result.TotalFt:F1} ft ({result.TotalNm:F4} nm), "
+                + $"heading range {result.HeadingRangeDeg:F1}°, total turn {result.TotalTurnDeg:F1}°"
         );
-        foreach (PathDistanceLeg leg in r.Legs)
+        foreach (PathDistanceLeg leg in result.Legs)
         {
             string note = leg.Mode == "straight" ? "  (no direct edge — straight-line)" : "";
             w.WriteLine($"  #{leg.FromNodeId, 5} → #{leg.ToNodeId, -5} {leg.Ft, 8:F1} ft  brg {leg.BearingDeg, 5:F1}°  [{leg.Mode}]{note}");
         }
     }
 
-    public void WriteValidation(ValidationResult r)
+    public void WriteValidation(ValidationResult result)
     {
-        w.WriteLine($"Validation: {r.WarningCount} warning(s)");
-        foreach (ValidationWarningDto warning in r.Warnings)
+        w.WriteLine($"Validation: {result.WarningCount} warning(s)");
+        foreach (ValidationWarningDto warning in result.Warnings)
         {
             string origin = (warning.Origin is not null) ? $" (origin: {warning.Origin})" : "";
             w.WriteLine($"  [{warning.Code}] {warning.Message}{origin}");
         }
     }
 
-    public void WritePathfinder(PathfinderResult r)
+    public void WritePathfinder(PathfinderResult result)
     {
-        w.WriteLine($"Pathfinder: from node {r.FromNodeId}, taxiways [{string.Join(" ", r.Taxiways)}]");
+        w.WriteLine($"Pathfinder: from node {result.FromNodeId}, taxiways [{string.Join(" ", result.Taxiways)}]");
         w.WriteLine();
-        foreach (string line in r.DiagnosticLog)
+        foreach (string line in result.DiagnosticLog)
         {
             w.WriteLine(line);
         }
 
         w.WriteLine();
-        if (r.Segments is null)
+        if (result.Segments is null)
         {
-            w.WriteLine($"RESULT: no route (reason: {r.FailReason ?? "null"})");
+            w.WriteLine($"RESULT: no route (reason: {result.FailReason ?? "null"})");
         }
         else
         {
-            w.WriteLine($"RESULT: {r.Segments.Count} segments");
-            foreach (PathfinderSegment seg in r.Segments)
+            w.WriteLine($"RESULT: {result.Segments.Count} segments");
+            foreach (PathfinderSegment seg in result.Segments)
             {
                 w.WriteLine($"  {seg.TaxiwayName}: {seg.FromNodeId} -> {seg.ToNodeId}");
             }
         }
 
-        if (r.HoldShorts is not null)
+        if (result.HoldShorts is not null)
         {
             w.WriteLine();
-            w.WriteLine($"HOLD-SHORTS: {r.HoldShorts.Count}");
-            foreach (PathfinderHoldShort hs in r.HoldShorts)
+            w.WriteLine($"HOLD-SHORTS: {result.HoldShorts.Count}");
+            foreach (PathfinderHoldShort hs in result.HoldShorts)
             {
                 string cleared = hs.IsCleared ? " cleared" : "";
                 w.WriteLine($"  #{hs.NodeId} {hs.TargetName ?? "(none)"} ({hs.Reason}){cleared}");
@@ -291,11 +292,11 @@ public sealed class TextFormatter(TextWriter w) : IFormatter
         // The route's own warnings — the connector notifications, unauthorized-taxiway warnings and
         // turn-hint advisories the controller's TAXI echo carries. Printed last so the segment list
         // and the warning that explains it stay together.
-        if (r.Warnings is not null)
+        if (result.Warnings is not null)
         {
             w.WriteLine();
-            w.WriteLine($"WARNINGS: {r.Warnings.Count}");
-            foreach (string warning in r.Warnings)
+            w.WriteLine($"WARNINGS: {result.Warnings.Count}");
+            foreach (string warning in result.Warnings)
             {
                 w.WriteLine($"  {warning}");
             }

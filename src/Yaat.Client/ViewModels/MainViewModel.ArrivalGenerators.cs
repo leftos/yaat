@@ -75,15 +75,16 @@ public partial class MainViewModel
             LatestArrivalGenerators = dto.Generators;
             LatestVfrArrivalGenerators = dto.VfrArrivalGenerators;
             LatestOverflightGenerators = dto.OverflightGenerators;
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation(
-                    "Generators updated: {Arrivals} arrival, {VfrArrivals} VFR arrival, {Overflights} overflight",
-                    dto.Generators.Count,
-                    dto.VfrArrivalGenerators.Count,
-                    dto.OverflightGenerators.Count
-                );
-            }
+            _log.GeneratorsUpdatedArrivalVFRArrivalOverflight(dto.Generators.Count, dto.VfrArrivalGenerators.Count, dto.OverflightGenerators.Count);
         });
     }
+}
+
+internal static partial class MainViewModelArrivalGeneratorsLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Generators updated: {Arrivals} arrival, {VfrArrivals} VFR arrival, {Overflights} overflight"
+    )]
+    internal static partial void GeneratorsUpdatedArrivalVFRArrivalOverflight(this ILogger logger, int arrivals, int vfrArrivals, int overflights);
 }

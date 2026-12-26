@@ -63,9 +63,15 @@ public static class HalfStripViewAtTime
         HalfStripView view = state.ToView();
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Half-strip view at {Time}s over {Steps} steps: {Description}", timeSeconds, owned.Count + external.Count, view.Description);
+            Log.HalfStripViewAtSOver(timeSeconds, owned.Count + external.Count, view.Description);
         }
 
         return view;
     }
+}
+
+internal static partial class HalfStripViewAtTimeLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Half-strip view at {Time}s over {Steps} steps: {Description}")]
+    internal static partial void HalfStripViewAtSOver(this ILogger logger, int time, int steps, string description);
 }

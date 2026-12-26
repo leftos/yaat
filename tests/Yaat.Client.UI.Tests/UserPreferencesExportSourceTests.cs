@@ -5,7 +5,7 @@ using Yaat.Sim.Commands;
 namespace Yaat.Client.UI.Tests;
 
 /// <summary>The export source over the user's preferences: what it exports reads back as the data the preferences hold at export time.</summary>
-public class UserPreferencesExportSourceTests : IDisposable
+public sealed class UserPreferencesExportSourceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-importexport-source-tests", Guid.NewGuid().ToString("N"));
 

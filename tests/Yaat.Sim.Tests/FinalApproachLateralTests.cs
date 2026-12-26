@@ -10,7 +10,7 @@ public class FinalApproachLateralTests(ITestOutputHelper output)
 {
     private readonly ITestOutputHelper _output = output;
 
-    private record ScenarioResult(double FinalXte, double FinalHdgDiff, int CompleteTick);
+    private sealed record ScenarioResult(double FinalXte, double FinalHdgDiff, int CompleteTick);
 
     private ScenarioResult RunScenario(
         string label,

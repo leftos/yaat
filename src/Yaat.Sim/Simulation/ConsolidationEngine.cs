@@ -185,12 +185,13 @@ public static class ConsolidationEngine
         foreach (Tcp tcp in allTcps)
         {
             string parentKey = tcp.ParentTcpId ?? "";
-            if (!childrenOf.ContainsKey(parentKey))
+            if (!childrenOf.TryGetValue(parentKey, out List<Tcp>? children))
             {
-                childrenOf[parentKey] = [];
+                children = [];
+                childrenOf[parentKey] = children;
             }
 
-            childrenOf[parentKey].Add(tcp);
+            children.Add(tcp);
         }
 
         return childrenOf;

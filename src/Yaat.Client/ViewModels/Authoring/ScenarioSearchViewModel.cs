@@ -203,7 +203,7 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Search and replace preview of {ArtccId} failed", ArtccId);
+            Log.SearchAndReplacePreviewOfFailed(ex, ArtccId);
             outcome = PreviewOutcome.Failed(ex.Message);
         }
 
@@ -326,4 +326,10 @@ public sealed partial class ScenarioSearchViewModel : ObservableObject, IDisposa
 
         public static PreviewOutcome Failed(string error) => new([], null, new Dictionary<ScenarioCopyRef, string>(), null, error);
     }
+}
+
+internal static partial class ScenarioSearchViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Search and replace preview of {ArtccId} failed")]
+    internal static partial void SearchAndReplacePreviewOfFailed(this ILogger logger, Exception ex, string artccId);
 }

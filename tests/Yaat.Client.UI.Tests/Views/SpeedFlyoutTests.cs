@@ -671,7 +671,7 @@ public class SpeedFlyoutTests
     private static void Press(OpenedFlyout open, Key key)
     {
         IInputElement? focused = TopLevel.GetTopLevel(open.Panel)?.FocusManager?.GetFocusedElement();
-        PressOn(Assert.IsAssignableFrom<Control>(focused), key);
+        PressOn(Assert.IsType<Control>(focused, exactMatch: false), key);
         Layout(open);
     }
 

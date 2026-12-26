@@ -46,10 +46,7 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
     {
         _transport.Start(HandleConnection);
         _discoveryFile.Write();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Automation host listening on pipe {PipeName}; discovery file {DiscoveryFile}", pipeName, _discoveryFile.FilePath);
-        }
+        Log.AutomationHostListeningOnPipeDiscovery(pipeName, _discoveryFile.FilePath);
     }
 
     private async Task HandleConnection(Stream stream, CancellationToken ct)
@@ -93,10 +90,7 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Automation request cancelled on pipe {PipeName}: the client disconnected", pipeName);
-            }
+            Log.AutomationRequestCancelledOnPipeThe(pipeName);
             RequestCancelledByDisconnect?.Invoke();
             return null;
         }
@@ -115,9 +109,18 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
 
         _transport.Dispose();
         _discoveryFile.Dispose();
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Automation host on pipe {PipeName} stopped", pipeName);
-        }
+        Log.AutomationHostOnPipeStopped(pipeName);
     }
+}
+
+internal static partial class AutomationHostLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Automation host listening on pipe {PipeName}; discovery file {DiscoveryFile}")]
+    internal static partial void AutomationHostListeningOnPipeDiscovery(this ILogger logger, string pipeName, string discoveryFile);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Automation request cancelled on pipe {PipeName}: the client disconnected")]
+    internal static partial void AutomationRequestCancelledOnPipeThe(this ILogger logger, string pipeName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Automation host on pipe {PipeName} stopped")]
+    internal static partial void AutomationHostOnPipeStopped(this ILogger logger, string pipeName);
 }

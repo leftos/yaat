@@ -10,7 +10,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// ScopePrefSetStore unit tests. Every test gets its own throwaway root directory, so tests are isolated from each
 /// other and from the per-process YAAT_APPDATA_DIR the rest of the project shares.
 /// </summary>
-public class ScopePrefSetStoreTests : IDisposable
+public sealed class ScopePrefSetStoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-prefset-tests", Guid.NewGuid().ToString("N"));
     private readonly CapturingLogger _log = new();

@@ -115,13 +115,13 @@ public static class ScenarioRunwaySignals
         catch (InvalidOperationException ex)
         {
             // A fix-bearing preset reaches the navigation database, which a reader without one cannot answer.
-            Log.LogWarning(ex, "{Callsign}: preset '{Preset}' could not be parsed; no runway read from it", state.Callsign, text);
+            Log.PresetCouldNotBeParsedNo(ex, state.Callsign, text);
             return null;
         }
 
         if ((parsed.Value is null) && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Callsign}: preset '{Preset}' does not parse ({Reason}); no runway read from it", state.Callsign, text, parsed.Reason);
+            Log.PresetDoesNotParseNoRunway(state.Callsign, text, parsed.Reason);
         }
 
         return parsed.Value;
@@ -220,9 +220,9 @@ public static class ScenarioRunwaySignals
             {
                 Add(new AircraftRunwaySignal(runway, ActiveRunwayUse.Arrival), mention: null);
             }
-            else if (Log.IsEnabled(LogLevel.Debug))
+            else
             {
-                Log.LogDebug("{Callsign}: expected approach {Approach} names no runway", state.Callsign, expected);
+                Log.ExpectedApproachNamesNoRunway(state.Callsign, expected);
             }
         }
 
@@ -247,9 +247,9 @@ public static class ScenarioRunwaySignals
             {
                 Add(signal, mention);
             }
-            else if (Log.IsEnabled(LogLevel.Debug))
+            else
             {
-                Log.LogDebug("{Callsign}: preset '{Preset}' names no runway the navigation data resolves; skipped", state.Callsign, preset);
+                Log.PresetNamesNoRunwayTheNavigation(state.Callsign, preset);
             }
         }
 
@@ -267,13 +267,9 @@ public static class ScenarioRunwaySignals
                     _expectedApproach = ApproachIds.Visual(visualRunway.Designator);
                     _destinationRunway = visualRunway.Designator;
                 }
-                else if (Log.IsEnabled(LogLevel.Debug))
+                else
                 {
-                    Log.LogDebug(
-                        "{Callsign}: preset '{Preset}' expects a visual to no known runway; expected approach unchanged",
-                        state.Callsign,
-                        preset
-                    );
+                    Log.PresetExpectsAVisualToNo(state.Callsign, preset);
                 }
 
                 return;
@@ -290,9 +286,9 @@ public static class ScenarioRunwaySignals
                 _expectedApproach = procedure.ApproachId;
                 _destinationRunway = runway.Designator;
             }
-            else if (Log.IsEnabled(LogLevel.Debug))
+            else
             {
-                Log.LogDebug("{Callsign}: preset '{Preset}' expects no approach that resolves; expected approach unchanged", state.Callsign, preset);
+                Log.PresetExpectsNoApproachThatResolves(state.Callsign, preset);
             }
         }
 
@@ -306,10 +302,7 @@ public static class ScenarioRunwaySignals
         {
             if (!NavigationDatabase.Instance.TryResolveAirport(airport, out string canonical))
             {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("{Callsign}: preset '{Preset}' names an unknown airport; destination unchanged", state.Callsign, preset);
-                }
+                Log.PresetNamesAnUnknownAirportDestination(state.Callsign, preset);
                 return;
             }
 
@@ -435,4 +428,31 @@ public static class ScenarioRunwaySignals
             }
         }
     }
+}
+
+internal static partial class ScenarioRunwaySignalsLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Callsign}: preset '{Preset}' could not be parsed; no runway read from it")]
+    internal static partial void PresetCouldNotBeParsedNo(this ILogger logger, Exception ex, string callsign, string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: preset '{Preset}' does not parse ({Reason}); no runway read from it")]
+    internal static partial void PresetDoesNotParseNoRunway(this ILogger logger, string callsign, string preset, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: expected approach {Approach} names no runway")]
+    internal static partial void ExpectedApproachNamesNoRunway(this ILogger logger, string callsign, string approach);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: preset '{Preset}' names no runway the navigation data resolves; skipped")]
+    internal static partial void PresetNamesNoRunwayTheNavigation(this ILogger logger, string callsign, string preset);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: preset '{Preset}' expects a visual to no known runway; expected approach unchanged"
+    )]
+    internal static partial void PresetExpectsAVisualToNo(this ILogger logger, string callsign, string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: preset '{Preset}' expects no approach that resolves; expected approach unchanged")]
+    internal static partial void PresetExpectsNoApproachThatResolves(this ILogger logger, string callsign, string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: preset '{Preset}' names an unknown airport; destination unchanged")]
+    internal static partial void PresetNamesAnUnknownAirportDestination(this ILogger logger, string callsign, string preset);
 }

@@ -46,7 +46,7 @@ public class ApproachKeepingCommandTests(ITestOutputHelper output)
         {
             ApproachLeg.InterceptCourse => FollowSequenceRefusalTests.AddApproachFollower(engine, 6.0),
             ApproachLeg.ApproachNavigation => FollowSequenceRefusalTests.AddApproachNavigationFollower(engine),
-            ApproachLeg.ProcedureTurn => AddClearedForApproach<ProcedureTurnPhase>(engine, KccrS19RFromSouth),
+            ApproachLeg.ProcedureTurn => AddClearedForApproach<ProcedureTurnPhase>(engine, KccrX19RFromSouth),
             ApproachLeg.HoldInLieu => AddHoldInLieu(engine),
             ApproachLeg.FinalOutsideGate => AddOnFinal(engine, 8.0),
             ApproachLeg.FinalInsideGate => AddOnFinal(engine, 3.0),
@@ -81,11 +81,11 @@ public class ApproachKeepingCommandTests(ITestOutputHelper output)
         double Declination
     );
 
-    /// <summary>KCCR VOR RWY 19R from south of CCR, direct CCR: the chain engages the procedure turn at CCR.</summary>
-    private static readonly ApproachSetup KccrS19RFromSouth = new(
+    /// <summary>KCCR LDA RWY 19R from south-west of KTLIN, direct KTLIN: the chain engages the procedure turn at KTLIN.</summary>
+    private static readonly ApproachSetup KccrX19RFromSouth = new(
         "KCCR",
-        "S19R",
-        "CCR",
+        "X19R",
+        "KTLIN",
         new LatLon(37.88, -122.28),
         new TrueHeading(41.0),
         6000,

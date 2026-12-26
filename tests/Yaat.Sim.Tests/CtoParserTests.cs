@@ -8,7 +8,7 @@ using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests;
 
-public class CtoParserTests : IDisposable
+public sealed class CtoParserTests : IDisposable
 {
     private readonly IDisposable _scope;
 

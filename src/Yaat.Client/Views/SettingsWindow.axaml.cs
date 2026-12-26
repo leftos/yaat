@@ -14,7 +14,7 @@ using Yaat.Client.Views.Settings;
 
 namespace Yaat.Client.Views;
 
-public partial class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window, IDisposable
 {
     private static readonly ILogger Log = AppLog.CreateLogger<SettingsWindow>();
 
@@ -250,13 +250,19 @@ public partial class SettingsWindow : Window
         try
         {
             UnblockOtherWindows();
-            _importTarget.Dispose();
-            ViewModel.ReleaseSttDownloads();
+            Dispose();
         }
         finally
         {
             base.OnClosed(e);
         }
+    }
+
+    /// <summary>Drops the staged import and releases the view model; called when the window closes. Harmless when called again.</summary>
+    public void Dispose()
+    {
+        _importTarget.Dispose();
+        ViewModel.Dispose();
     }
 
     // Settings is modal over every YAAT window, pop-outs included: each window open now gets no pointer or key input while
@@ -274,7 +280,7 @@ public partial class SettingsWindow : Window
         IReadOnlyList<Window> open = OpenWindows.All;
         if (open.Count == 0)
         {
-            Log.LogDebug("No windows registered; Settings is not modal over other windows");
+            Log.NoWindowsRegisteredSettingsIsNot();
         }
 
         foreach (Window window in open)
@@ -364,7 +370,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Settings' Import / Export failed");
+            Log.SettingsImportExportFailed(ex);
         }
     }
 
@@ -515,7 +521,7 @@ public partial class SettingsWindow : Window
     {
         if (FindLabel(section, match) is not { } label)
         {
-            Log.LogWarning("Settings search: no control labelled {Label} in the {Section} section", match.Label, match.Section);
+            Log.SettingsSearchNoControlLabelledIn(match.Label, match.Section);
             return;
         }
 
@@ -702,3 +708,15 @@ public sealed record SettingsWindowServices(
     SttDownloads SttDownloads,
     SttBenchService? SttBench
 );
+
+internal static partial class SettingsWindowLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No windows registered; Settings is not modal over other windows")]
+    internal static partial void NoWindowsRegisteredSettingsIsNot(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Settings' Import / Export failed")]
+    internal static partial void SettingsImportExportFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Settings search: no control labelled {Label} in the {Section} section")]
+    internal static partial void SettingsSearchNoControlLabelledIn(this ILogger logger, string label, SettingsSectionId section);
+}

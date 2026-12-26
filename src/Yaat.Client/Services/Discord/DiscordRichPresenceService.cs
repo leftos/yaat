@@ -140,7 +140,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
             {
                 if (_log.IsEnabled(LogLevel.Debug))
                 {
-                    _log.LogDebug(ex, "Discord rich presence session failed; retrying in {Seconds}s", retry.TotalSeconds);
+                    _log.DiscordRichPresenceSessionFailedRetrying(ex, retry.TotalSeconds);
                 }
             }
 
@@ -305,7 +305,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (JsonException ex)
         {
-            _log.LogDebug(ex, "Discord sent a frame that is not JSON while the handshake was outstanding");
+            _log.DiscordSentAFrameThatIs(ex);
             return false;
         }
     }
@@ -318,7 +318,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
     {
         if (opcode == DiscordIpcFrame.CloseOpcode)
         {
-            _log.LogDebug("Discord closed the rich presence connection");
+            _log.DiscordClosedTheRichPresenceConnection();
             return false;
         }
 
@@ -350,16 +350,16 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
             if (IsSetActivityRejection(document.RootElement))
             {
                 (int? code, string message) = ReadRejection(document.RootElement);
-                _log.LogWarning("Discord rejected the rich presence activity: {Code} {Message}", code, message);
+                _log.DiscordRejectedTheRichPresenceActivity(code, message);
             }
         }
         catch (JsonException ex)
         {
-            _log.LogDebug(ex, "Discord sent a frame that is not JSON");
+            _log.DiscordSentAFrameThatIs2(ex);
         }
         catch (InvalidOperationException ex)
         {
-            _log.LogDebug(ex, "Discord sent a reply the client cannot read");
+            _log.DiscordSentAReplyTheClient(ex);
         }
     }
 
@@ -417,10 +417,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
     {
         byte[] json = DiscordRpcJson.SetActivity(activity, Environment.ProcessId, Guid.NewGuid().ToString());
         await DiscordIpcFrame.WriteAsync(stream, DiscordIpcFrame.FrameOpcode, json, cancellationToken);
-        if (_log.IsEnabled(LogLevel.Debug))
-        {
-            _log.LogDebug("Discord rich presence set to \"{Details}\"", activity.Details);
-        }
+        _log.DiscordRichPresenceSetTo(activity.Details);
     }
 
     /// <summary>
@@ -435,7 +432,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (Exception ex)
         {
-            _log.LogDebug(ex, "Error closing the Discord IPC connection");
+            _log.ErrorClosingTheDiscordIPCConnection(ex);
         }
 
         Observe(pendingRead);
@@ -453,7 +450,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
 
         _ = pendingRead.ContinueWith(
-            t => _log.LogDebug(t.Exception, "Discord IPC read ended with the connection"),
+            t => _log.DiscordIPCReadEndedWithThe(t.Exception),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default
@@ -507,7 +504,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (Exception ex)
         {
-            _log.LogDebug(ex, "Discord rich presence worker ended with an error");
+            _log.DiscordRichPresenceWorkerEndedWith(ex);
             stopped = true;
         }
 
@@ -520,6 +517,42 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         // The worker is wedged in something that ignored cancellation (a native pipe connect, say).
         // Shutdown proceeds and process exit reaps it; the token source stays alive because the
         // abandoned worker still holds the token.
-        _log.LogWarning("Discord rich presence worker did not stop within {Seconds}s; abandoning it", ShutdownTimeout.TotalSeconds);
+        _log.DiscordRichPresenceWorkerDidNot(ShutdownTimeout.TotalSeconds);
     }
+}
+
+internal static partial class DiscordRichPresenceServiceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord rich presence session failed; retrying in {Seconds}s")]
+    internal static partial void DiscordRichPresenceSessionFailedRetrying(this ILogger logger, Exception ex, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord sent a frame that is not JSON while the handshake was outstanding")]
+    internal static partial void DiscordSentAFrameThatIs(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord closed the rich presence connection")]
+    internal static partial void DiscordClosedTheRichPresenceConnection(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Discord rejected the rich presence activity: {Code} {Message}")]
+    internal static partial void DiscordRejectedTheRichPresenceActivity(this ILogger logger, int? code, string message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord sent a frame that is not JSON")]
+    internal static partial void DiscordSentAFrameThatIs2(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord sent a reply the client cannot read")]
+    internal static partial void DiscordSentAReplyTheClient(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord rich presence set to \"{Details}\"")]
+    internal static partial void DiscordRichPresenceSetTo(this ILogger logger, string details);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Error closing the Discord IPC connection")]
+    internal static partial void ErrorClosingTheDiscordIPCConnection(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord IPC read ended with the connection")]
+    internal static partial void DiscordIPCReadEndedWithThe(this ILogger logger, Exception? ex);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Discord rich presence worker ended with an error")]
+    internal static partial void DiscordRichPresenceWorkerEndedWith(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Discord rich presence worker did not stop within {Seconds}s; abandoning it")]
+    internal static partial void DiscordRichPresenceWorkerDidNot(this ILogger logger, double seconds);
 }

@@ -41,6 +41,11 @@ namespace Yaat.Client.Services;
 /// has been written — a crashed download leaves only the .partial tree, which gets cleaned up
 /// at the start of the next install attempt.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Reliability",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "A download may outlive the window that started it; disposing the lock on close would break a running install."
+)]
 public sealed partial class CudaBackendInstaller : ObservableObject
 {
     private static readonly ILogger Log = AppLog.CreateLogger<CudaBackendInstaller>();
@@ -113,7 +118,7 @@ public sealed partial class CudaBackendInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to read CUDA backend sentinel at {Path}", SentinelPath);
+            Log.FailedToReadCUDABackendSentinel(ex, SentinelPath);
             return false;
         }
     }
@@ -176,7 +181,7 @@ public sealed partial class CudaBackendInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "CUDA backend install failed");
+            Log.CUDABackendInstallFailed(ex);
             StatusMessage = $"Failed: {ex.Message}";
             SafeDeletePartial();
             throw;
@@ -204,7 +209,7 @@ public sealed partial class CudaBackendInstaller : ObservableObject
                 Directory.Delete(InstallRoot, recursive: true);
                 if (Log.IsEnabled(LogLevel.Information))
                 {
-                    Log.LogInformation("Removed CUDA backend install at {Root}", InstallRoot);
+                    Log.RemovedCUDABackendInstallAt(InstallRoot);
                 }
             }
             IsInstalled = false;
@@ -375,13 +380,7 @@ public sealed partial class CudaBackendInstaller : ObservableObject
         File.Delete(nupkgPath);
     }
 
-    private static void LogDownloading(string packageId, string version, string url)
-    {
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("Downloading {PackageId} {Version} from {Url}", packageId, version, url);
-        }
-    }
+    private static void LogDownloading(string packageId, string version, string url) => Log.DownloadingFrom(packageId, version, url);
 
     private static void StitchCublasLt(string stitchDir, string nativeDir)
     {
@@ -437,7 +436,7 @@ public sealed partial class CudaBackendInstaller : ObservableObject
         }
         catch (Exception ex)
         {
-            Log.LogWarning(ex, "Failed to clean partial install dir at {Path}", partialRoot);
+            Log.FailedToCleanPartialInstallDir(ex, partialRoot);
         }
     }
 
@@ -446,4 +445,22 @@ public sealed partial class CudaBackendInstaller : ObservableObject
         // into Avalonia's binding pipeline. [ObservableProperty] compares with
         // EqualityComparer<double>.Default so an unchanged rounded value is a no-op.
         Progress = Math.Round(Math.Clamp(value, 0.0, 1.0), 3);
+}
+
+internal static partial class CudaBackendInstallerLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to read CUDA backend sentinel at {Path}")]
+    internal static partial void FailedToReadCUDABackendSentinel(this ILogger logger, Exception ex, string path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "CUDA backend install failed")]
+    internal static partial void CUDABackendInstallFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed CUDA backend install at {Root}")]
+    internal static partial void RemovedCUDABackendInstallAt(this ILogger logger, string root);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Downloading {PackageId} {Version} from {Url}")]
+    internal static partial void DownloadingFrom(this ILogger logger, string packageId, string version, string url);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to clean partial install dir at {Path}")]
+    internal static partial void FailedToCleanPartialInstallDir(this ILogger logger, Exception ex, string path);
 }

@@ -6,7 +6,7 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// The CIFP navaid primary record carries the station declination (ARINC 424 field 5.66, columns 75-79) that
-/// courses referenced to the VOR are charted against. CCR (CONCORD) is published E017 even though the KCCR airport
+/// courses referenced to the VOR are charted against. AHC (AMEDEE) is published E017 even though the KAHC airport
 /// record's variation of record is E013, which is why a VOR-referenced course must not use the airport value.
 /// </summary>
 public class CifpNavaidStationDeclinationTests
@@ -14,12 +14,13 @@ public class CifpNavaidStationDeclinationTests
     public CifpNavaidStationDeclinationTests() => TestVnasData.EnsureInitialized();
 
     [Fact]
-    public void CifpNavaid_ParsesStationDeclination_CcrIsEast17()
+    public void CifpNavaid_ParsesStationDeclination_AhcIsEast17()
     {
         IReadOnlyDictionary<string, CifpNavaid> navaids = CifpParser.ParseNavaids(TestVnasData.GetCifpPath()!);
 
-        Assert.Equal(17.0, navaids["CCR"].StationDeclination);
-        Assert.Equal(17.0, TestVnasData.NavigationDb!.GetStationDeclination("CCR"));
+        Assert.Equal(17.0, navaids["AHC"].StationDeclination);
+        Assert.Equal(17.0, TestVnasData.NavigationDb!.GetStationDeclination("AHC"));
+        Assert.Equal(13.0, TestVnasData.NavigationDb!.GetAirportMagneticVariation("KAHC"));
     }
 
     [Theory]
@@ -110,17 +111,17 @@ public class CifpNavaidStationDeclinationTests
     {
         NavigationDatabase navDb = TestVnasData.NavigationDb!;
         (double Lat, double Lon) merit = Assert.IsType<(double, double)>(navDb.GetFixPosition("MERIT"));
-        (double Lat, double Lon) ccr = Assert.IsType<(double, double)>(navDb.GetFixPosition("CCR"));
-        var ccrPosition = new LatLon(ccr.Lat, ccr.Lon);
+        (double Lat, double Lon) ahc = Assert.IsType<(double, double)>(navDb.GetFixPosition("AHC"));
+        var ahcPosition = new LatLon(ahc.Lat, ahc.Lon);
         Assert.Null(navDb.GetStationDeclination("MERIT"));
         Assert.Null(navDb.GetAirportMagneticVariation("ZZZZ"));
 
-        Assert.Equal(17.0, navDb.GetPublishedCourseDeclination("CCR", null, "KMOD", ccrPosition));
-        Assert.Equal(13.0, navDb.GetPublishedCourseDeclination("MERIT", null, "KCCR", ccrPosition));
+        Assert.Equal(17.0, navDb.GetPublishedCourseDeclination("AHC", null, "KMOD", ahcPosition));
+        Assert.Equal(13.0, navDb.GetPublishedCourseDeclination("MERIT", null, "KCCR", ahcPosition));
         Assert.Equal(
             MagneticDeclination.GetDeclination(merit.Lat, merit.Lon),
-            navDb.GetPublishedCourseDeclination("MERIT", null, "ZZZZ", ccrPosition)
+            navDb.GetPublishedCourseDeclination("MERIT", null, "ZZZZ", ahcPosition)
         );
-        Assert.Equal(MagneticDeclination.GetDeclination(ccrPosition), navDb.GetPublishedCourseDeclination(null, null, "ZZZZ", ccrPosition));
+        Assert.Equal(MagneticDeclination.GetDeclination(ahcPosition), navDb.GetPublishedCourseDeclination(null, null, "ZZZZ", ahcPosition));
     }
 }

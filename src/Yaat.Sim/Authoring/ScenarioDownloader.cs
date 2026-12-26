@@ -87,10 +87,7 @@ public sealed class ScenarioDownloader(VnasTrainingClient client, LocalScenarioS
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Scenario {Id} of {ArtccId} could not be stored", id, artccId);
-            }
+            Log.ScenarioOfCouldNotBeStored(ex, id, artccId);
 
             tally.Fail(id, name, "could not be stored: " + ex.Message);
         }
@@ -214,4 +211,10 @@ public sealed record DownloadReport(
     /// <param name="reason">Why the list call failed.</param>
     /// <returns>The report.</returns>
     public static DownloadReport ListFailed(string artccId, string reason) => new(artccId, reason, [], [], [], [], [], [], []);
+}
+
+internal static partial class ScenarioDownloaderLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scenario {Id} of {ArtccId} could not be stored")]
+    internal static partial void ScenarioOfCouldNotBeStored(this ILogger logger, Exception ex, string id, string artccId);
 }

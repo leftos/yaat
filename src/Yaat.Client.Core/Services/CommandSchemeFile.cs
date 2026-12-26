@@ -83,8 +83,86 @@ public static class CommandSchemeFile
             verbs[type] = cleaned;
         }
 
+        MigrateRetiredAliases(verbs);
         return new CommandSchemeImport(verbs, unknown);
     }
+
+    /// <summary>
+    /// Brings alias lists written before consolidation moved to CONS / CONS+ up to the current verbs, in place: a Consolidate
+    /// or Consolidate (Full) list has CON / CON+ renamed to CONS / CONS+; a Contact list equal to the retired default
+    /// (CT, CONT) takes the current default; and, when a retired consolidation verb was renamed, any other Contact list gains
+    /// CON and CONTACT, each only when no other list claims it. A scheme with nothing retired in it is left as it was. Every alias the user chose is kept, in its order. The preferences load and the verb-file import both call
+    /// it, so either path resolves CON to Contact.
+    /// </summary>
+    /// <param name="lists">Alias lists keyed by command: the whole scheme, or only the commands an import listed.</param>
+    internal static void MigrateRetiredAliases(Dictionary<CanonicalCommandType, List<string>> lists)
+    {
+        bool renamed = RenameRetiredAlias(lists, CanonicalCommandType.Consolidate, "CON", "CONS");
+        renamed |= RenameRetiredAlias(lists, CanonicalCommandType.ConsolidateFull, "CON+", "CONS+");
+        if (lists.TryGetValue(CanonicalCommandType.Contact, out List<string>? contact))
+        {
+            lists[CanonicalCommandType.Contact] = MigrateContactAliases(contact, lists, renamed);
+        }
+    }
+
+    private static readonly string[] RetiredContactDefault = ["CT", "CONT"];
+
+    private static readonly string[] AddedContactAliases = ["CON", "CONTACT"];
+
+    /// <summary>Renames <paramref name="retired"/> in the command's list; returns whether the list held it.</summary>
+    private static bool RenameRetiredAlias(
+        Dictionary<CanonicalCommandType, List<string>> lists,
+        CanonicalCommandType type,
+        string retired,
+        string current
+    )
+    {
+        if ((!lists.TryGetValue(type, out List<string>? aliases)) || (!aliases.Contains(retired, StringComparer.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        IEnumerable<string> renamed = aliases.Select(a => string.Equals(a, retired, StringComparison.OrdinalIgnoreCase) ? current : a);
+        lists[type] = [.. renamed.Distinct(StringComparer.OrdinalIgnoreCase)];
+        return true;
+    }
+
+    /// <summary>
+    /// The Contact list after the migration: the current default for the retired default, else the list with CON and
+    /// CONTACT appended where unclaimed when <paramref name="consolidateRenamed"/>, else the list as saved.
+    /// </summary>
+    private static List<string> MigrateContactAliases(
+        List<string> contact,
+        Dictionary<CanonicalCommandType, List<string>> lists,
+        bool consolidateRenamed
+    )
+    {
+        bool isRetiredDefault =
+            (contact.Count == RetiredContactDefault.Length) && RetiredContactDefault.All(a => contact.Contains(a, StringComparer.OrdinalIgnoreCase));
+        if (isRetiredDefault)
+        {
+            return [.. CommandScheme.Default().Patterns[CanonicalCommandType.Contact].Aliases];
+        }
+
+        if (!consolidateRenamed)
+        {
+            return contact;
+        }
+
+        List<string> migrated = [.. contact];
+        foreach (string alias in AddedContactAliases)
+        {
+            if (!migrated.Contains(alias, StringComparer.OrdinalIgnoreCase) && !IsClaimedByAnotherCommand(lists, alias))
+            {
+                migrated.Add(alias);
+            }
+        }
+
+        return migrated;
+    }
+
+    private static bool IsClaimedByAnotherCommand(Dictionary<CanonicalCommandType, List<string>> lists, string alias) =>
+        lists.Any(kvp => (kvp.Key != CanonicalCommandType.Contact) && kvp.Value.Contains(alias, StringComparer.OrdinalIgnoreCase));
 
     private sealed class VerbFile
     {

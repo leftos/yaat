@@ -231,7 +231,7 @@ public sealed partial class ScenarioBrowserViewModel
 
         if (Log.IsEnabled(LogLevel.Warning))
         {
-            Log.LogWarning("Import: the sidecar in {File} does not read: {Warnings}", fileName, string.Join("; ", warnings));
+            Log.ImportTheSidecarInDoesNot(fileName, string.Join("; ", warnings));
         }
 
         return false;
@@ -262,10 +262,7 @@ public sealed partial class ScenarioBrowserViewModel
         }
         catch (InvalidDataException ex)
         {
-            if (Log.IsEnabled(LogLevel.Warning))
-            {
-                Log.LogWarning(ex, "Import: {File} is not a readable scenario zip", fileName);
-            }
+            Log.ImportIsNotAReadableScenario(ex, fileName);
 
             return null;
         }
@@ -698,4 +695,13 @@ public sealed partial class ScenarioBrowserViewModel
     // Where an import's Compare… writes its merge: the ARTCC, the file, the stored id, whether a working copy holds it, and
     // the import's notices.
     private sealed record ImportMergeTarget(string Artcc, ImportFile File, string Id, bool HasCopy, NoticeRun Notices);
+}
+
+internal static partial class ScenarioBrowserViewModelImportLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Import: the sidecar in {File} does not read: {Warnings}")]
+    internal static partial void ImportTheSidecarInDoesNot(this ILogger logger, string file, string warnings);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Import: {File} is not a readable scenario zip")]
+    internal static partial void ImportIsNotAReadableScenario(this ILogger logger, Exception ex, string file);
 }

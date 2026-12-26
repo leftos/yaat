@@ -323,14 +323,7 @@ public partial class TdlsFlightPlanEditorViewModel : ObservableObject
         (string? filedSidId, string? filedTransitionId) = MatchSidFromFiledRoute(_config, plan?.Route, _opConfigId);
         if (ResolveSid(filedSidId) is not { } sid)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "Amended route '{Route}' for {Callsign} names no configured SID — leaving the selections as composed",
-                    plan?.Route,
-                    Callsign
-                );
-            }
+            Log.AmendedRouteForNamesNoConfigured(plan?.Route, Callsign);
             return;
         }
 
@@ -727,11 +720,7 @@ public partial class TdlsFlightPlanEditorViewModel : ObservableObject
 
         if (numeric is null && Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug(
-                "TDLS value '{Value}' has no match in [{Options}] — leaving the field unset",
-                wantedValue,
-                string.Join(", ", candidates.Select(i => i.Value))
-            );
+            Log.TDLSValueHasNoMatchIn(wantedValue, string.Join(", ", candidates.Select(i => i.Value)));
         }
 
         return numeric;
@@ -936,3 +925,15 @@ public partial class TdlsFlightPlanEditorViewModel : ObservableObject
 /// sessionStorage.
 /// </summary>
 public sealed record TdlsDepFreqChoices(IReadOnlyList<string> TempDepFreqs, string? OverrideDepFreq);
+
+internal static partial class TdlsFlightPlanEditorViewModelLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Amended route '{Route}' for {Callsign} names no configured SID — leaving the selections as composed"
+    )]
+    internal static partial void AmendedRouteForNamesNoConfigured(this ILogger logger, string? route, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "TDLS value '{Value}' has no match in [{Options}] — leaving the field unset")]
+    internal static partial void TDLSValueHasNoMatchIn(this ILogger logger, string value, string options);
+}

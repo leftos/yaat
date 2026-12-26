@@ -734,7 +734,7 @@ public partial class ScopeView : UserControl
         _activeEntryPopup?.Close();
         if (OverlayLayer.GetOverlayLayer(Canvas) is not { } overlay)
         {
-            Log.LogWarning("ScopeView: no overlay layer for the canvas; the EuroScope entry popup is not shown");
+            Log.ScopeViewNoOverlayLayerForThe();
             return;
         }
 
@@ -898,7 +898,7 @@ public partial class ScopeView : UserControl
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("ScopeView: no PILOT {Kind} panel for {Callsign}; the catalog menu opens instead", kind, ac.Callsign);
+                Log.ScopeViewNoPILOTPanelForThe(kind, ac.Callsign);
             }
 
             return false;
@@ -933,7 +933,7 @@ public partial class ScopeView : UserControl
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("ScopeView: the STARS pick {Area} for {Callsign} has no pilot command", area, ac.Callsign);
+                Log.ScopeViewTheSTARSPickForHas(area, ac.Callsign);
             }
 
             return;
@@ -964,7 +964,7 @@ public partial class ScopeView : UserControl
         {
             if (Log.IsEnabled(LogLevel.Debug))
             {
-                Log.LogDebug("ScopeView: the CRC {Mode} pick {Area} for {Callsign} has nothing to send", act.Mode, act.Area, ac.Callsign);
+                Log.ScopeViewTheCRCPickForHas(act.Mode, act.Area, ac.Callsign);
             }
 
             return;
@@ -1066,12 +1066,12 @@ public partial class ScopeView : UserControl
         Rect? block = Canvas.BlockBoundsOf(callsign);
         if (block is null)
         {
-            Log.LogWarning("ScopeView: no block drawn for {Callsign}; the {Action} popup opens at the pointer", callsign, action);
+            Log.ScopeViewNoBlockDrawnForThe(callsign, action);
         }
 
         if (!popup.Open(Canvas, block))
         {
-            Log.LogWarning("ScopeView: no overlay layer for the canvas; the ERAM field popup for {Callsign} is not shown", callsign);
+            Log.ScopeViewNoOverlayLayerForThe2(callsign);
             return;
         }
 
@@ -1241,4 +1241,28 @@ public partial class ScopeView : UserControl
         menu.Placement = PlacementMode.Pointer;
         menu.Open(Canvas);
     }
+}
+
+internal static partial class ScopeViewLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ScopeView: no overlay layer for the canvas; the EuroScope entry popup is not shown")]
+    internal static partial void ScopeViewNoOverlayLayerForThe(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ScopeView: no PILOT {Kind} panel for {Callsign}; the catalog menu opens instead")]
+    internal static partial void ScopeViewNoPILOTPanelForThe(this ILogger logger, StarsPilotPopupKind kind, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ScopeView: the STARS pick {Area} for {Callsign} has no pilot command")]
+    internal static partial void ScopeViewTheSTARSPickForHas(this ILogger logger, Enum area, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "ScopeView: the CRC {Mode} pick {Area} for {Callsign} has nothing to send")]
+    internal static partial void ScopeViewTheCRCPickForHas(this ILogger logger, ScopeFieldMenuMode mode, Enum area, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ScopeView: no block drawn for {Callsign}; the {Action} popup opens at the pointer")]
+    internal static partial void ScopeViewNoBlockDrawnForThe(this ILogger logger, string callsign, ScopeFieldAction action);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "ScopeView: no overlay layer for the canvas; the ERAM field popup for {Callsign} is not shown"
+    )]
+    internal static partial void ScopeViewNoOverlayLayerForThe2(this ILogger logger, string callsign);
 }

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -436,13 +437,13 @@ public partial class GroundViewModel : ObservableObject
 
         if (_vnasConfigService is null || _towerCabImageService is null || _towerCabMapDownloader is null)
         {
-            _log.LogDebug("Tower cab services not initialized; skipping layer load");
+            _log.TowerCabServicesNotInitializedSkipping();
             return;
         }
 
         if (!_vnasConfigService.IsInitialized)
         {
-            _log.LogDebug("vNAS config not available; skipping tower cab layers");
+            _log.VNASConfigNotAvailableSkippingTower();
             return;
         }
 
@@ -461,12 +462,12 @@ public partial class GroundViewModel : ObservableObject
                 BackgroundImage = image;
                 if ((image is not null) && _log.IsEnabled(LogLevel.Information))
                 {
-                    _log.LogInformation("Tower cab background image loaded for {AirportId}", airportId);
+                    _log.TowerCabBackgroundImageLoadedFor(airportId);
                 }
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "Failed to load tower cab image for {AirportId}", airportId);
+                _log.FailedToLoadTowerCabImage(ex, airportId);
             }
         }
 
@@ -487,18 +488,13 @@ public partial class GroundViewModel : ObservableObject
                     TowerCabMap = mapData;
                     if ((mapData is not null) && _log.IsEnabled(LogLevel.Information))
                     {
-                        _log.LogInformation(
-                            "Tower cab video map loaded for {AirportId}: {Polys} polygons, {Lines} lines",
-                            airportId,
-                            mapData.Polygons.Count,
-                            mapData.Lines.Count
-                        );
+                        _log.TowerCabVideoMapLoadedFor(airportId, mapData.Polygons.Count, mapData.Lines.Count);
                     }
                 }
             }
             catch (Exception ex)
             {
-                _log.LogWarning(ex, "Failed to load tower cab video map for {AirportId}", airportId);
+                _log.FailedToLoadTowerCabVideo(ex, airportId);
             }
         }
     }
@@ -652,7 +648,7 @@ public partial class GroundViewModel : ObservableObject
             GroundLayoutDto? dto = await _connection.GetAirportGroundLayoutAsync(airportId);
             if (dto is null)
             {
-                _log.LogWarning("No ground layout for airport {Id}", airportId);
+                _log.NoGroundLayoutForAirport(airportId);
                 DataBlockState.Clear();
                 InstallDomainLayout(null);
                 ForgetRunwayEntryRoutes();
@@ -674,14 +670,11 @@ public partial class GroundViewModel : ObservableObject
                 _isRestoring = false;
             }
 
-            if (_log.IsEnabled(LogLevel.Information))
-            {
-                _log.LogInformation("Ground layout loaded for {Id}: {Nodes} nodes, {Edges} edges", airportId, dto.Nodes.Count, dto.Edges.Count);
-            }
+            _log.GroundLayoutLoadedForNodesEdges(airportId, dto.Nodes.Count, dto.Edges.Count);
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Failed to load ground layout for {Id}", airportId);
+            _log.FailedToLoadGroundLayoutFor(ex, airportId);
         }
     }
 
@@ -1412,13 +1405,7 @@ public partial class GroundViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(
-                ex,
-                "Push back to…: checking stand {Stand}'s seed at {Airport} for {Callsign} threw; its targets are not used",
-                request.Origin.Name,
-                request.Layout.AirportId,
-                callsign
-            );
+            _log.PushBackToCheckingStandS(ex, request.Origin.Name, request.Layout.AirportId, callsign);
             return null;
         }
     }
@@ -1445,13 +1432,7 @@ public partial class GroundViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(
-                ex,
-                "Push back to…: planning {Origin} at {Airport} live for {Callsign} threw; the submenu checks the seed's targets, if any, instead",
-                request.Origin.Name,
-                request.Layout.AirportId,
-                callsign
-            );
+            _log.PushBackToPlanningAtLive(ex, request.Origin.Name, request.Layout.AirportId, callsign);
             return null;
         }
     }
@@ -1995,7 +1976,7 @@ public partial class GroundViewModel : ObservableObject
                     }
                     catch (Exception ex)
                     {
-                        _log.LogError(ex, "Taxi to runway: building the entry rows of runway {Runway} failed", runway);
+                        _log.TaxiToRunwayBuildingTheEntry(ex, runway);
                         result.SetResult(null);
                     }
                 }),
@@ -2023,7 +2004,7 @@ public partial class GroundViewModel : ObservableObject
 
         if (!routes.IsCompletedSuccessfully)
         {
-            _log.LogError(routes.Exception, "Taxi to runway: the entry search of runway {Runway} failed", runway);
+            _log.TaxiToRunwayTheEntrySearch(routes.Exception, runway);
             return null;
         }
 
@@ -2705,7 +2686,7 @@ public partial class GroundViewModel : ObservableObject
 
         if (!HoldShortTarget.TryParse(hold.BindTarget, out HoldShortTarget target, out string? error))
         {
-            _log.LogWarning("Hold short of… cannot find the held bar '{Target}': {Error}", hold.BindTarget, error);
+            _log.HoldShortOfCannotFindThe(hold.BindTarget, error);
             return start;
         }
 
@@ -2972,7 +2953,7 @@ public partial class GroundViewModel : ObservableObject
     {
         if (!HoldShortTarget.TryParse(rowTarget.Target, out HoldShortTarget holdShort, out string? error))
         {
-            _log.LogWarning("Hold short of… skips '{Target}': {Error}", rowTarget.Target, error);
+            _log.HoldShortOfSkips(rowTarget.Target, error);
             return null;
         }
 
@@ -3065,7 +3046,7 @@ public partial class GroundViewModel : ObservableObject
     /// read is logged and names no runway.
     /// </summary>
     private IReadOnlyList<ActiveRunway> RoomActiveRunwaysAt(string airportId, string label) =>
-        PatternRunwayChoices.ReadRoomActiveRunways(RoomActiveRunways(), label, warning => _log.LogWarning("{Warning}", warning)).For(airportId);
+        PatternRunwayChoices.ReadRoomActiveRunways(RoomActiveRunways(), label, warning => _log.RoomActiveRunwaysWarning(warning)).For(airportId);
 
     /// <summary>The runway number of an end (<c>09L</c> → 9); <see cref="int.MaxValue"/> for an end that starts with none.</summary>
     private static int RunwayNumber(string end)
@@ -3877,12 +3858,11 @@ public partial class GroundViewModel : ObservableObject
             : LogLevel.Debug;
         if (_log.IsEnabled(level))
         {
-            _log.Log(
+            _log.TurnAboutTargetMissingFromLayout(
                 level,
-                "{Callsign}: turn about {Shape} toward node {Target}, which the {Airport} layout lacks; drawing the route from node {Start}",
                 ac.Callsign,
                 ac.TaxiTurnAboutShape,
-                ac.TaxiTurnAboutTargetNodeId,
+                ac.TaxiTurnAboutTargetNodeId?.ToString(CultureInfo.InvariantCulture) ?? "(null)",
                 layout.AirportId,
                 start.Id
             );
@@ -4866,7 +4846,7 @@ public partial class GroundViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Push route preview: planning a tug move for {Callsign} threw", inputs.Subject.Callsign);
+            _log.PushRoutePreviewPlanningATug(ex, inputs.Subject.Callsign);
             return (null, "Push route could not be planned");
         }
     }
@@ -4891,12 +4871,7 @@ public partial class GroundViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _log.LogWarning(
-                ex,
-                "Push route gate: planning a tug move for {Callsign} to node {NodeId} threw, so Push route… is not offered",
-                aircraft.Callsign,
-                nodeId
-            );
+            _log.PushRouteGatePlanningATug(ex, aircraft.Callsign, nodeId);
             return false;
         }
     }
@@ -5192,4 +5167,83 @@ public sealed record TaxiSpotDestination(string Name, bool IsTaxiSpot)
     public char Prefix => IsTaxiSpot ? '$' : '@';
 
     public string Token => $"{Prefix}{Name}";
+}
+
+internal static partial class GroundViewModelLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Tower cab services not initialized; skipping layer load")]
+    internal static partial void TowerCabServicesNotInitializedSkipping(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "vNAS config not available; skipping tower cab layers")]
+    internal static partial void VNASConfigNotAvailableSkippingTower(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Tower cab background image loaded for {AirportId}")]
+    internal static partial void TowerCabBackgroundImageLoadedFor(this ILogger logger, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load tower cab image for {AirportId}")]
+    internal static partial void FailedToLoadTowerCabImage(this ILogger logger, Exception ex, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Tower cab video map loaded for {AirportId}: {Polys} polygons, {Lines} lines")]
+    internal static partial void TowerCabVideoMapLoadedFor(this ILogger logger, string airportId, int polys, int lines);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load tower cab video map for {AirportId}")]
+    internal static partial void FailedToLoadTowerCabVideo(this ILogger logger, Exception ex, string airportId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No ground layout for airport {Id}")]
+    internal static partial void NoGroundLayoutForAirport(this ILogger logger, string id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ground layout loaded for {Id}: {Nodes} nodes, {Edges} edges")]
+    internal static partial void GroundLayoutLoadedForNodesEdges(this ILogger logger, string id, int nodes, int edges);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load ground layout for {Id}")]
+    internal static partial void FailedToLoadGroundLayoutFor(this ILogger logger, Exception ex, string id);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Push back to…: checking stand {Stand}'s seed at {Airport} for {Callsign} threw; its targets are not used"
+    )]
+    internal static partial void PushBackToCheckingStandS(this ILogger logger, Exception ex, string stand, string airport, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Push back to…: planning {Origin} at {Airport} live for {Callsign} threw; the submenu checks the seed's targets, if any, instead"
+    )]
+    internal static partial void PushBackToPlanningAtLive(this ILogger logger, Exception ex, string origin, string airport, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Taxi to runway: building the entry rows of runway {Runway} failed")]
+    internal static partial void TaxiToRunwayBuildingTheEntry(this ILogger logger, Exception ex, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Taxi to runway: the entry search of runway {Runway} failed")]
+    internal static partial void TaxiToRunwayTheEntrySearch(this ILogger logger, Exception? ex, RunwayIdentifier runway);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hold short of… cannot find the held bar '{Target}': {Error}")]
+    internal static partial void HoldShortOfCannotFindThe(this ILogger logger, string target, string? error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hold short of… skips '{Target}': {Error}")]
+    internal static partial void HoldShortOfSkips(this ILogger logger, string target, string? error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Warning}")]
+    internal static partial void RoomActiveRunwaysWarning(this ILogger logger, string warning);
+
+    [LoggerMessage(
+        Message = "{Callsign}: turn about {Shape} toward node {Target}, which the {Airport} layout lacks; drawing the route from node {Start}"
+    )]
+    internal static partial void TurnAboutTargetMissingFromLayout(
+        this ILogger logger,
+        LogLevel level,
+        string callsign,
+        TaxiTurnAboutShape shape,
+        string target,
+        string airport,
+        int start
+    );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Push route preview: planning a tug move for {Callsign} threw")]
+    internal static partial void PushRoutePreviewPlanningATug(this ILogger logger, Exception ex, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Push route gate: planning a tug move for {Callsign} to node {NodeId} threw, so Push route… is not offered"
+    )]
+    internal static partial void PushRouteGatePlanningATug(this ILogger logger, Exception ex, string callsign, int nodeId);
 }

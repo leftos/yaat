@@ -255,10 +255,7 @@ public static class StripMutations
     private static CommandResult InkRefused(string stripId, string refusal)
     {
         // Debug, not Warning: the stroke comes from a client, which could otherwise flood the log.
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Ink stroke on {StripId} refused: {Refusal}", stripId, refusal);
-        }
+        Log.InkStrokeOnRefused(stripId, refusal);
 
         return new CommandResult(false, refusal);
     }
@@ -1491,4 +1488,10 @@ public static class StripMutations
         state.DeparturePrinterQueue.Remove(stripId);
         state.ArrivalPrinterQueue.Remove(stripId);
     }
+}
+
+internal static partial class StripMutationsLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Ink stroke on {StripId} refused: {Refusal}")]
+    internal static partial void InkStrokeOnRefused(this ILogger logger, string stripId, string refusal);
 }

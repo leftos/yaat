@@ -28,7 +28,7 @@ public static partial class ProcedureFixup
     {
         if (navigation is null)
         {
-            Log.LogWarning("Procedure fixup of scenario {ScenarioId} refused: no navigation data", scenario.Id);
+            Log.ProcedureFixupOfScenarioRefusedNo(scenario.Id);
             return new ProcedureFixupPlan([], NoNavigationData);
         }
 
@@ -46,10 +46,7 @@ public static partial class ProcedureFixup
 
         AnalyzeTriggers(scenario, navigation, rows);
 
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LogDebug("Procedure fixup of scenario {ScenarioId}: {Rows} rows", scenario.Id, rows.Count);
-        }
+        Log.ProcedureFixupOfScenarioRows(scenario.Id, rows.Count);
         return new ProcedureFixupPlan(WithOccurrences(rows), null);
     }
 
@@ -415,4 +412,13 @@ public static partial class ProcedureFixup
         public IReadOnlyList<(string Name, IReadOnlyList<string> Fixes)> TransitionList() =>
             [.. Enroute.Select(t => (t.Key, (IReadOnlyList<string>)[.. t.Value.Legs.Select(leg => leg.FixIdentifier)]))];
     }
+}
+
+internal static partial class ProcedureFixupLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Procedure fixup of scenario {ScenarioId} refused: no navigation data")]
+    internal static partial void ProcedureFixupOfScenarioRefusedNo(this ILogger logger, string scenarioId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Procedure fixup of scenario {ScenarioId}: {Rows} rows")]
+    internal static partial void ProcedureFixupOfScenarioRows(this ILogger logger, string scenarioId, int rows);
 }

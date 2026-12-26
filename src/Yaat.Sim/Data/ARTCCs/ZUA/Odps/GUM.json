@@ -3,13 +3,13 @@
   "airport": "GUM",
   "icao": "PGUM",
   "artcc": "ZUA",
-  "cycle": "2612",
+  "cycle": "2613",
   "volume": "PC-1",
   "procedures": [
     {
       "runway": "6L",
-      "text": "Rwys 6L/R, climb on heading 063° to 1000 before turning southeast.",
-      "textHash": "2a0f7e27b550fac5cfe95ba0d8742560082a2fb34753c411b496764ff86a4f6c",
+      "text": "Rwys 6L/R: climb on heading 063° to 1000 before turning southeast.",
+      "textHash": "f871629ac9e188adfaf5df8facc83dd18cb5a367cb88994254fbd7dfa7eecc3e",
       "status": "parsed",
       "guards": [],
       "unparsed": "",
@@ -54,8 +54,8 @@
     },
     {
       "runway": "6R",
-      "text": "Rwys 6L/R, climb on heading 063° to 1000 before turning southeast.",
-      "textHash": "2a0f7e27b550fac5cfe95ba0d8742560082a2fb34753c411b496764ff86a4f6c",
+      "text": "Rwys 6L/R: climb on heading 063° to 1000 before turning southeast.",
+      "textHash": "f871629ac9e188adfaf5df8facc83dd18cb5a367cb88994254fbd7dfa7eecc3e",
       "status": "parsed",
       "guards": [],
       "unparsed": "",

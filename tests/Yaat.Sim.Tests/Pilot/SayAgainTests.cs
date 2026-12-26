@@ -65,19 +65,19 @@ public sealed class SayAgainTests
         AircraftState second = AddAirborne(engine, "N456CD");
         QueueProactive(first, "tower, november one two three alpha bravo, ten miles south, inbound landing.");
         PilotTransmission call = Assert.Single(Drain(engine, 10));
-        Assert.Equal(Callsign, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Callsign, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         // The other pilot's call goes out once the gate times out, and the frequency now waits on that pilot.
         QueueProactive(second, "tower, november four five six charlie delta, eight miles east, inbound landing.");
         Assert.Equal("N456CD", Assert.Single(Drain(engine, 40)).Callsign);
-        Assert.Equal("N456CD", engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal("N456CD", engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         Assert.True(engine.SendCommand(Callsign, "AGAIN").Success);
         PilotTransmission repeat = Assert.Single(Drain(engine, 70));
 
         Assert.Equal(call.Text, repeat.Text);
         Assert.Equal(PilotTransmissionKind.Proactive, repeat.Kind);
-        Assert.Equal(Callsign, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Callsign, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class SayAgainTests
         Assert.True(engine.SendCommand(Callsign, "AGAIN").Success);
         // The copy is materialised behind the other pilot's call and waits there for airtime.
         Assert.Empty(Drain(engine, 14));
-        Assert.True(engine.World.ActiveFrequency.HasPendingFrom(Callsign));
+        Assert.True(engine.World.DefaultFrequency.HasPendingFrom(Callsign));
         Assert.True(engine.SendCommand(Callsign, "FCA").Success);
 
         List<PilotTransmission> afterHandoff = [.. Drain(engine, 30), .. Drain(engine, 60), .. Drain(engine, 90)];
@@ -275,11 +275,11 @@ public sealed class SayAgainTests
         AircraftState aircraft = AddAirborne(engine, Callsign);
         QueueProactive(aircraft, "tower, november one two three alpha bravo, ten miles south, inbound landing.");
         Assert.Single(Drain(engine, 10));
-        Assert.Equal(Callsign, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Callsign, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
 
         Assert.True(engine.SendCommand(Callsign, "AGAIN").Success);
 
-        Assert.Equal(Callsign, engine.World.ActiveFrequency.AwaitingControllerResponseTo);
+        Assert.Equal(Callsign, engine.World.DefaultFrequency.AwaitingControllerResponseTo);
     }
 
     [Fact]
@@ -290,17 +290,17 @@ public sealed class SayAgainTests
         AircraftState other = AddAirborne(engine, "N456CD");
         Assert.True(engine.SendCommand(Callsign, "FH 270").Success);
         Assert.Single(Drain(engine, 10));
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
 
         Assert.True(engine.SendCommand(Callsign, "AGAIN").Success);
 
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
         Assert.Empty(aircraft.PendingPilotTransmissions);
         // The repeated read-back holds nobody: the other pilot's call, queued first, goes out ahead of it.
         QueueProactive(other, "tower, november four five six charlie delta, eight miles east, inbound landing.");
         PilotTransmission next = Assert.Single(Drain(engine, 30));
         Assert.Equal("N456CD", next.Callsign);
-        Assert.Null(engine.World.ActiveFrequency.AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public sealed class SayAgainTests
         Assert.True(engine.SendCommand(Callsign, "FH 270").Success);
         PilotTransmission original = Assert.Single(Drain(engine, 10));
         Assert.True(engine.SendCommand(Callsign, "AGAIN").Success);
-        FrequencyActivityMeter meter = engine.World.ActiveFrequency.ActivityMeter;
+        FrequencyActivityMeter meter = engine.World.DefaultFrequency.ActivityMeter;
         double deadAirBefore = meter.DeadAirShare(35);
 
         PilotTransmission repeat = Assert.Single(Drain(engine, 30));

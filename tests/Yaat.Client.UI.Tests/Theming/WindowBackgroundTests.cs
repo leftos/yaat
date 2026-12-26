@@ -30,12 +30,12 @@ public class WindowBackgroundTests
         window.ShowAndRunLayout();
         try
         {
-            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
+            Assert.Equal(Color.Parse("#1C1D20"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
 
             Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
             HeadlessWindowExtensions.PumpDispatcher();
 
-            Assert.Equal(Color.Parse("#F4F5F7"), Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color);
+            Assert.Equal(Color.Parse("#F4F5F7"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
         }
         finally
         {
