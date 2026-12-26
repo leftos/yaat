@@ -10,7 +10,6 @@
   - [/] YAAT-4111 Controller AI H1: build the soak detectors (stuck aircraft, gridlock, silent despawn, separation anomaly) and calibrate them on a clean run · ships when ready
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
     - [ ] YAAT-4207 YAAT-4204 C: PushbackHeld opens on wait age, not on the third STAND BY · ships when ready
-    - [/] YAAT-4208 YAAT-4204 B: a blocked request reserves its ramp and alley; held taxi requests get a reasoned STAND BY · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [/] YAAT-4206 AI Tower hands a departure to departure control about 1/2 mile past the runway end · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
@@ -24,6 +23,7 @@
   - [ ] YAAT-4223 AI Ground: non-movement-area phraseology and the runway-crossing coordination protocol · ships when ready
   - [ ] YAAT-4245 AI Local keeps a departure on frequency while a conflict alert involves it · ships when ready
   - [ ] YAAT-4246 Extract the controller-AI brains' shared memo pruning and outcome settling · ships when ready
+  - [ ] YAAT-4250 Add rudimentary AI Approach and AI Center brains: vector RV-SID departures to the first fix, climb to cruise after handoff, space arrivals before the Local handoff · ships when ready
 
 ## YAATEdit in YAAT
 
