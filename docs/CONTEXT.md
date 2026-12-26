@@ -340,6 +340,9 @@ _Avoid_: step (a member of the spine)
 **Ground priority order**:
 The one order that decides who holds and who goes between two ground aircraft: relations, then global keys, then pair-local keys, then the callsign (`GroundConflictDetector.PriorityHolder`, docs/conflict-and-visual-detection.md).
 
+**Inactive runway** (AI Ground):
+A runway AI Ground crosses without asking a staffed Local: the room's active runways for the airport are listed (not empty) and name neither end, and no takeoff or landing on it is still ahead (`RunwayCrossingRule`).
+
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
 _Avoid_: check-in (a check-in is the call on a frequency change), initial contact (an airborne check-in still follows a release request)

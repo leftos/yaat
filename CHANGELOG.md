@@ -18,6 +18,7 @@
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
 - AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
 - AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
+- With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.
 
 ### Changed
 

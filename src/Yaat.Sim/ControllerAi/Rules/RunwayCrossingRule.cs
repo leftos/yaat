@@ -1,6 +1,10 @@
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi.Rules;
 
@@ -8,10 +12,13 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// Ground rule 2: each runway a taxi route crosses needs local control's approval (7110.65 §3-1-3.a), one crossing at
 /// a time (§3-7-2.a.3). When nobody — human or AI — holds Local at the airport, Ground works the runway as a combined
 /// position and clears the crossing itself once <see cref="RunwayCrossingGate"/> says the runway is free, naming the
-/// runway end the aircraft is at. When Local is staffed, Ground holds the aircraft short and asks once on the terminal
-/// (the coordination bus that lets an AI Local answer is later work); a crossing still uncleared two minutes after the
-/// request is a <see cref="AiAnomalyKind.CoordinationTimeout"/>. A crossing the AutoCrossRunwayMode setting pre-cleared
-/// never shows an uncleared bar, so standing approval needs no special case.
+/// runway end the aircraft is at. When Local is staffed, Ground asks Local for each crossing of an active runway (listed,
+/// or with a takeoff or landing on it still ahead) and crosses an inactive one itself through the same gate; an empty
+/// active-runway list is unknown and every crossing is asked, and a crossing already asked for stays with Local.
+/// It asks once on the terminal, holding the aircraft short (the coordination bus
+/// that lets an AI Local answer is later work); a crossing still uncleared two minutes after the request is a
+/// <see cref="AiAnomalyKind.CoordinationTimeout"/>. A crossing the AutoCrossRunwayMode setting pre-cleared never shows an
+/// uncleared bar, so standing approval needs no special case.
 /// </summary>
 public sealed class RunwayCrossingRule : IQueueServingRule
 {
@@ -62,7 +69,8 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        if (CabStaffing.LocalIsStaffed(scope, crossing.Airport))
+        bool localStaffed = CabStaffing.LocalIsStaffed(scope, crossing.Airport);
+        if (localStaffed && StaysWithLocal(scope, aircraft, memo, crossing))
         {
             AskLocal(scope, aircraft, memo, crossing.Bar, crossing.End);
             return;
@@ -74,7 +82,7 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        var intent = new AiIntent(Name, CombinedClearWhy(aircraft, crossing.End, blocked));
+        var intent = new AiIntent(Name, CombinedClearWhy(aircraft, crossing.End, blocked, localStaffed));
         if (scope.TryIssue(aircraft, memo, $"CROSS {crossing.End}", intent))
         {
             memo.Intent = GroundIntent.CrossingIssued;
@@ -83,7 +91,78 @@ public sealed class RunwayCrossingRule : IQueueServingRule
     }
 
     /// <summary>
-    /// The crossing a combined-position clearance names: the next uncleared bar, its runway's pavement, the end spoken and the
+    /// True when the crossing is Local's to approve: already asked for (the request stands on Local's terminal, whatever the
+    /// runway reads now), or its runway is not inactive.
+    /// </summary>
+    private static bool StaysWithLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, CrossingAhead crossing)
+    {
+        bool requested = (memo.Intent == GroundIntent.CrossingRequested) && (memo.PendingCrossingNodeId == crossing.Bar.NodeId);
+        return requested || !IsInactive(scope, aircraft, crossing);
+    }
+
+    /// <summary>
+    /// True when the room's active-runway list for the crossing's airport is known (not empty), lists neither end of the
+    /// pavement, and no aircraft but the crosser has a takeoff or landing on the pavement still ahead.
+    /// </summary>
+    private static bool IsInactive(AiRuleScope scope, AircraftState crosser, CrossingAhead crossing)
+    {
+        if (crossing.Airport is not { } airport)
+        {
+            return false;
+        }
+
+        ActiveRunways active = scope.Tick.Scenario.ActiveRunways;
+        return (active.For(airport).Count > 0)
+            && !RunwayCrossingEnd.HasActiveEnd(crossing.Pavement.Id, airport, active)
+            && !scope.Tick.Snapshot.Any(other => (other.Callsign != crosser.Callsign) && UsesPavement(other, crossing.Pavement, airport));
+    }
+
+    /// <summary>
+    /// True when the aircraft has a takeoff or landing on the pavement at the airport still ahead: on the ground, a takeoff
+    /// from its departure or assigned runway; airborne, a landing it is cleared for, approaching or flying. A finished phase
+    /// list names none.
+    /// </summary>
+    private static bool UsesPavement(AircraftState other, RunwayInfo pavement, string airport)
+    {
+        if (other.Phases is not { IsComplete: false } phases)
+        {
+            return false;
+        }
+
+        return other.IsOnGround ? HasTakeoffAhead(phases, pavement, airport) : HasLandingAhead(other, phases, pavement, airport);
+    }
+
+    /// <summary>
+    /// A landed arrival leaving the runway still carries it as its assigned runway but has no takeoff to make; a tail still
+    /// over the pavement is the gate's to see.
+    /// </summary>
+    private static bool HasTakeoffAhead(PhaseList phases, RunwayInfo pavement, string airport) =>
+        (phases.CurrentPhase is not (RunwayExitPhase or HoldingAfterExitPhase or ClearRunwayPhase))
+        && (IsOnPavement(phases.DepartureRunway, pavement, airport) || IsOnPavement(phases.AssignedRunway, pavement, airport));
+
+    private static bool HasLandingAhead(AircraftState other, PhaseList phases, RunwayInfo pavement, string airport)
+    {
+        string? clearedAt = phases.AssignedRunway?.AirportId ?? PilotContactRoster.SurfaceAirportOf(other);
+        return FliesPavementNow(phases, pavement, airport)
+            || NamesPavementEnd(phases.ClearedRunwayId, clearedAt, pavement, airport)
+            || NamesPavementEnd(phases.ActiveApproach?.RunwayId, phases.ActiveApproach?.AirportCode, pavement, airport);
+    }
+
+    /// <summary>
+    /// True when the current phase (pattern, final, landing, the takeoff itself) runs on the pavement. A departure's climb
+    /// still carries its assigned runway but has left it.
+    /// </summary>
+    private static bool FliesPavementNow(PhaseList phases, RunwayInfo pavement, string airport) =>
+        (phases.CurrentPhase is not (InitialClimbPhase or DepartureProcedurePhase)) && IsOnPavement(phases.CurrentPhaseRunway, pavement, airport);
+
+    private static bool IsOnPavement(RunwayInfo? own, RunwayInfo pavement, string airport) =>
+        (own is not null) && NavigationDatabase.AirportIdsMatch(own.AirportId, airport) && own.Id.Overlaps(pavement.Id);
+
+    private static bool NamesPavementEnd(string? end, string? endAirport, RunwayInfo pavement, string airport) =>
+        (end is not null) && NavigationDatabase.AirportIdsMatch(endAirport, airport) && pavement.Id.Contains(end);
+
+    /// <summary>
+    /// The crossing a clearance names: the next uncleared bar, its runway's pavement, the end spoken and the
     /// airport.
     /// </summary>
     private sealed record CrossingAhead(HoldShortPoint Bar, RunwayInfo Pavement, string End, string? Airport);
@@ -110,10 +189,11 @@ public sealed class RunwayCrossingRule : IQueueServingRule
         return new CrossingAhead(pending.Point, pavement, end, airport);
     }
 
-    private static string CombinedClearWhy(AircraftState aircraft, string end, string blocked)
+    private static string CombinedClearWhy(AircraftState aircraft, string end, string blocked, bool localStaffed)
     {
         string traffic = blocked.Length == 0 ? "no traffic" : blocked;
-        return $"combined position, runway {end} clear ({traffic}); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
+        string reason = localStaffed ? $"runway {end} inactive, Local not asked; clear" : $"combined position, runway {end} clear";
+        return $"{reason} ({traffic}); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
     }
 
     public void EndPass(AiRuleScope scope) => scope.CloseVanished(AiAnomalyKind.CoordinationTimeout, _timedOut);

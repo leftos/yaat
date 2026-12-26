@@ -3641,6 +3641,8 @@ public class GroundRulesTests
         var probe = new RuleProbe(engine, ground, tower);
         var rule = new RunwayCrossingRule();
         double now = engine.Scenario!.ElapsedSeconds;
+        // No list is named: unknown, so Local is asked.
+        Assert.Empty(engine.Scenario.ActiveRunways.For("OAK"));
 
         // The request is a transmission: it waits for the think time like any other.
         rule.Evaluate(probe.Scope([aircraft], now));
@@ -3667,6 +3669,285 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([aircraft], engine.Scenario.ElapsedSeconds));
         IReadOnlyList<AiAnomalyEvent> closed = engine.Scenario.AiAnomalies.Drain();
         Assert.Contains(closed, e => e.Kind == AiAnomalyKind.CoordinationTimeout && e.Event == AiAnomalyEventKind.Closed);
+    }
+
+    [Fact]
+    public void RunwayCrossing_InactiveRunway_LocalStaffed_CrossesWithoutAsking()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, []);
+        EvaluateThinking(stage);
+
+        AiCommandRequest request = Assert.Single(stage.Probe.Sink.Issued);
+        Assert.Equal("CROSS 28R", request.Canonical);
+        Assert.Equal("runway 28R inactive, Local not asked; clear (no traffic); cross at B", request.Intent.Rationale);
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+        stage.Rule.Evaluate(
+            stage.Probe.Scope([stage.Aircraft], stage.Now + AiPacing.ThinkMaxSeconds + RunwayCrossingRule.CoordinationTimeoutSeconds)
+        );
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+        Assert.DoesNotContain(stage.Engine.Scenario!.AiAnomalies.Drain(), e => e.Kind == AiAnomalyKind.CoordinationTimeout);
+    }
+
+    [Fact]
+    public void RunwayCrossing_ListedRunway_LocalStaffed_StillAsks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, []);
+        ListActiveRunways(stage.Engine, stage.Layout, "30", CrossedEnd(stage));
+        EvaluateThinking(stage);
+
+        AssertAskedLocal(stage);
+    }
+
+    [Fact]
+    public void RunwayCrossing_UnlistedRunwayInUseForDeparture_LocalStaffed_StillAsks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        AircraftState departure = other.FindAircraft("N2FL")!;
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [departure]);
+        EvaluateThinking(stage);
+
+        AssertAskedLocal(stage);
+    }
+
+    [Fact]
+    public void RunwayCrossing_UnlistedRunwayInUseForLanding_LocalStaffed_StillAsks()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "6.0"), _zoa, 7, [ground]);
+        AircraftState arrival = other.FindAircraft("N2FL")!;
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [arrival]);
+        EvaluateThinking(stage);
+
+        AssertAskedLocal(stage);
+    }
+
+    [Fact]
+    public void RunwayCrossing_InactiveRunwayButOccupied_HoldsWithoutAsking()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, []);
+        AircraftState occupant = OccupantOnCenterline(stage);
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
+        Assert.False(
+            RunwayCrossingGate.IsClear(stage.Aircraft, pavement, [stage.Aircraft, occupant], new CrossingSite(stage.Layout, null, null), out _)
+        );
+        stage.Others.Add(occupant);
+        EvaluateThinking(stage);
+
+        Assert.Empty(stage.Probe.Sink.Issued);
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+    }
+
+    [Fact]
+    public void RunwayCrossing_UnlistedRunwayUsedByADepartureNowClimbingAway_CrossesWithoutAsking()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(OnRunwayDepartureScenario("B738", "28R"), _zoa, 7, [ground]);
+        Assert.True(other.SendCommand("N2FL", "CTO").Success);
+        AircraftState departure = AiTestFixture.TickUntil(other, "N2FL", ac => ac.Phases?.CurrentPhase is InitialClimbPhase, 200);
+        Assert.False(departure.IsOnGround);
+        Assert.True(departure.Phases!.AssignedRunway!.Id.Contains("28R"));
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [departure]);
+        EvaluateThinking(stage);
+
+        AiCommandRequest request = Assert.Single(stage.Probe.Sink.Issued);
+        Assert.Equal("CROSS 28R", request.Canonical);
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+    }
+
+    [Fact]
+    public void RunwayCrossing_UnlistedRunwayWithALandedArrivalHoldingAfterExit_CrossesWithoutAsking()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "1.5"), _zoa, 7, [ground]);
+        Assert.True(other.SendCommand("N2FL", "CLAND").Success);
+        AircraftState arrival = AiTestFixture.TickUntil(other, "N2FL", ac => ac.Phases?.CurrentPhase is HoldingAfterExitPhase, 500);
+        Assert.True(arrival.Phases!.AssignedRunway!.Id.Contains("28R"));
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [arrival]);
+        EvaluateThinking(stage);
+
+        AiCommandRequest request = Assert.Single(stage.Probe.Sink.Issued);
+        Assert.Equal("CROSS 28R", request.Canonical);
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RunwayCrossing_UnlistedRunwayNamedOnlyByAnArrivalsClearance_StillAsks(bool approachOnly)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "6.0"), _zoa, 7, [ground]);
+        AircraftState arrival = other.FindAircraft("N2FL")!;
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [arrival]);
+        TrueHeading course = arrival.Phases!.AssignedRunway!.TrueHeading;
+        arrival.Phases.AssignedRunway = null;
+        arrival.Phases.DepartureRunway = null;
+        arrival.Phases.ClearedRunwayId = approachOnly ? null : CrossedEnd(stage);
+        arrival.Phases.ActiveApproach = approachOnly
+            ? new ApproachClearance
+            {
+                ApproachId = "R28R",
+                AirportCode = "OAK",
+                RunwayId = CrossedEnd(stage),
+                FinalApproachCourse = course,
+                TransitionName = null,
+            }
+            : null;
+        EvaluateThinking(stage);
+
+        AssertAskedLocal(stage);
+    }
+
+    [Fact]
+    public void RunwayCrossing_RequestedCrossing_StaysWithLocalWhenTheRunwayTurnsInactive()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine other = AiTestFixture.Load(TwoAircraftOnFinalTemplate.Replace("DISTANCE", "6.0"), _zoa, 7, [ground]);
+        InactiveCrossingStage stage = StageInactiveCrossing(_zoa, [other.FindAircraft("N2FL")!]);
+        EvaluateThinking(stage);
+        AssertAskedLocal(stage);
+
+        stage.Others.Clear();
+        double asked = stage.Now + AiPacing.ThinkMaxSeconds;
+        stage.Rule.Evaluate(stage.Probe.Scope([stage.Aircraft], asked + 30));
+        stage.Rule.Evaluate(stage.Probe.Scope([stage.Aircraft], asked + 30 + AiPacing.ThinkMaxSeconds));
+        Assert.Empty(stage.Probe.Sink.Issued);
+        Assert.Single(stage.Aircraft.PendingWarnings);
+
+        stage.Rule.Evaluate(stage.Probe.Scope([stage.Aircraft], asked + RunwayCrossingRule.CoordinationTimeoutSeconds));
+        Assert.Empty(stage.Probe.Sink.Issued);
+        Assert.Equal(2, stage.Aircraft.PendingWarnings.Count);
+        Assert.Contains(stage.Engine.Scenario!.AiAnomalies.Drain(), e => e.Kind == AiAnomalyKind.CoordinationTimeout);
+    }
+
+    /// <summary>
+    /// A C172 held short of the first runway on its way to 30, with Ground and Local staffed and runway 30 the only active
+    /// runway listed.
+    /// </summary>
+    private sealed record InactiveCrossingStage(
+        SimulationEngine Engine,
+        AircraftState Aircraft,
+        AirportGroundLayout Layout,
+        HoldShortPoint Bar,
+        RuleProbe Probe,
+        List<AircraftState> Others
+    )
+    {
+        public RunwayCrossingRule Rule { get; } = new();
+
+        public double Now { get; } = Engine.Scenario!.ElapsedSeconds;
+    }
+
+    /// <summary>The first crossed runway's end nearest the aircraft's bar.</summary>
+    private static string CrossedEnd(InactiveCrossingStage stage) =>
+        RunwayCrossingEnd.SpokenFrom(stage.Layout.Nodes[stage.Bar.NodeId].Position, stage.Bar.TargetName!, stage.Layout, ActiveRunways.Empty);
+
+    private static void EvaluateThinking(InactiveCrossingStage stage)
+    {
+        stage.Rule.Evaluate(stage.Probe.Scope([stage.Aircraft, .. stage.Others], stage.Now));
+        stage.Rule.Evaluate(stage.Probe.Scope([stage.Aircraft, .. stage.Others], stage.Now + AiPacing.ThinkMaxSeconds));
+    }
+
+    private static InactiveCrossingStage StageInactiveCrossing(ArtccConfigRoot zoa, List<AircraftState> others)
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        AiPositionConfig tower = TestAiPositions.OakTower(zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, zoa, 7, [ground, tower]);
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState aircraft = AiTestFixture.TickUntil(
+            engine,
+            AiTestFixture.Callsign,
+            ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.RunwayCrossing },
+            400
+        );
+        aircraft.PendingWarnings.Clear();
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        HoldShortPoint bar = aircraft.Ground.AssignedTaxiRoute!.HoldShortPoints.First(h => h.Reason == HoldShortReason.RunwayCrossing);
+        ListActiveRunways(engine, layout, "30");
+        return new InactiveCrossingStage(engine, aircraft, layout, bar, new RuleProbe(engine, ground, tower), others);
+    }
+
+    private static void ListActiveRunways(SimulationEngine engine, AirportGroundLayout layout, params string[] ends) =>
+        engine.Scenario!.ActiveRunways = ActiveRunways.Empty.With(
+            layout.AirportId,
+            [.. ends.Select(end => new ActiveRunway(end, ActiveRunwayUse.Both))]
+        );
+
+    private static void AssertAskedLocal(InactiveCrossingStage stage)
+    {
+        Assert.Empty(stage.Probe.Sink.Issued);
+        string line = Assert.Single(stage.Aircraft.PendingWarnings);
+        Assert.StartsWith("[AI-COORD] OAK_GND requests cross runway ", line);
+        Assert.EndsWith($" for {AiTestFixture.Callsign}", line);
+    }
+
+    /// <summary>A held C172 standing on the crossed runway's centreline abeam the bar, with no runway of its own.</summary>
+    private static AircraftState OccupantOnCenterline(InactiveCrossingStage stage)
+    {
+        RunwayInfo runway = FollowTestHelpers.Oak(CrossedEnd(stage));
+        LatLon bar = stage.Layout.Nodes[stage.Bar.NodeId].Position;
+        var occupant = new AircraftState
+        {
+            Callsign = "N9OC",
+            AircraftType = "C172",
+            Position = GeoMath.FootOfPerpendicular(bar, new LatLon(runway.Lat1, runway.Lon1), new LatLon(runway.Lat2, runway.Lon2)).Foot,
+            TrueHeading = runway.TrueHeading,
+            Altitude = runway.ElevationFt,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        occupant.Ground.Layout = stage.Layout;
+        occupant.Ground.Hold = HoldDirective.HoldPosition;
+        occupant.Phases.Add(new TaxiingPhase());
+        occupant.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+        return occupant;
     }
 
     [Fact]

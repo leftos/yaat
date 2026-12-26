@@ -26,7 +26,8 @@ The numbers label the rules; they are not the serving order. Rules 0, 1, 2, 4 an
    before the first is crossed; v1 does not implement the ≤ 1,300 ft multiple-crossing exception
    (facility-approval-gated). The crosser stays under Ground's jurisdiction throughout
    ([02](02-positions-and-handoffs.md)). With a human Local: hold short + one paced terminal
-   request line.
+   request line. An inactive runway is
+   the exception: Ground crosses it itself without asking (see Rule 2 in the CA1 implementation notes).
 3. **Reactive sequencing only.** v1 leans on the existing ground-movement give-way physics; Ground
    intervenes only reactively. A detected mutual deadlock is an **anomaly first** — that is a sim
    bug to find, not something the brain should paper over. Active `HS`/give-way resolution is
@@ -139,14 +140,20 @@ would obscure v1 signal.
 - **Rule 2** — `RunwayCrossingRule`: `TaxiRouteProgress.NextUnclearedCrossing` finds the first uncleared runway-crossing bar ahead (an
   uncleared taxiway hold or the departure bar coming first means "not yet"); the rule acts when the aircraft is holding at it or within
   `PreClearDistanceFt` = 500 ft of it. **Nobody holds Local** (no active AI Local, no human on a Local position — `IAiStaffing.
-  IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the end nearest the aircraft, `RunwayCrossingEnd.Nearest`)
+  IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the runway's active end, else the end nearest the aircraft, `RunwayCrossingEnd.Spoken`)
   once `RunwayCrossingGate.IsClear` — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
   final gate (3 NM, or 90 s to the threshold within 10 NM, on the approach course and not climbing, below 2,500 ft AGL — an
   overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
-  past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft closes it until it has completed its landing roll and is past the farther crossing bar by the lander margin (its own length, or half its length plus the crosser's half wingspan when that is more), stopped or tracking within 90° of its landing heading, and never while it has reported no exit ahead. **Local staffed**
+  past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft closes it until it has completed its landing roll and is past the farther crossing bar by the lander margin (its own length, or half its length plus the crosser's half wingspan when that is more), stopped or tracking within 90° of its landing heading, and never while it has reported no exit ahead. **Local staffed, runway not inactive**
   ⇒ one `[AI-COORD] OAK_GND requests cross runway 28R at B for N123AB` line on the aircraft's warning lane, then `CoordinationTimeout`
   after 120 s. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
   `AutoCrossRunway` pre-clears every bar at taxi time, so it is standing approval with no special case.
+
+  **Local staffed, inactive runway** ⇒ Ground issues the `CROSS` itself behind the same gate (blocked ⇒ hold and retry), with no request and so no `CoordinationTimeout`; the intent's rationale reads `runway {end} inactive, Local not asked; clear ({traffic}); cross at {taxiway or "the bar"}`.
+
+  A runway is inactive when the room's active-runway list for the airport is non-empty, lists neither end, and no other aircraft has a takeoff or landing on it still ahead: on the ground, its departure or assigned runway (an arrival exiting, holding after its exit or clearing the runway excepted); airborne, a landing clearance, an approach, or the runway of the pattern, final or landing phase it is flying (a departure's climb excepted).
+
+  An empty list is unknown, so every crossing is asked. A crossing already asked for stays with Local.
 - **Rule 3** stays reactive; the E2E surfaced the deadlock class it exists to catch (README findings).
 - **Rule 4** — `AnswerTaxiInRule`: the taxi-in request names the pilot's parking (`ParkingName`); Ground answers `TAXIAUTO @<spot>`, or
   re-picks with the pilot's next choice when the spot has been taken meanwhile (`ArrivalParkingPicker.TakenSpots`: parked on, taxied to,
