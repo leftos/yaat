@@ -186,7 +186,6 @@
 
 ## Controller-AI coaching
 
-- [/] YAAT-4286 AI Ground: a transfer that falls due inside 1,200 ft still waits out its think time behind a ready answer · ships when ready
 - [ ] YAAT-1246 Explore codifying coaching session 1's ground lessons into GroundBrain decisions · ships when ready
 - [ ] YAAT-3022 Work the open rows of the SFO local-technique study
   - [ ] YAAT-3023 Fly or refuse an EXIT given on the runway-exit hand-off tick, never acknowledge and drop it
@@ -718,9 +717,10 @@
 
 ## Approaches and holds
 
-### 1 Defects (50/69 done)
+### 1 Defects (50/70 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-4257 CAPP I30 OAK on a 30-degree intercept 7.5 nm out never intercepts the localizer
+- [ ] YAAT-4298 RTIS naming the aircraft's own callsign is accepted as a traffic call instead of refused · release vNext
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries
@@ -1161,8 +1161,8 @@
 - [ ] YAAT-3824 Recognize CNCLALT and the at-or-above floor on pattern entries and CVA in speech
 - [ ] YAAT-3878 A plain-language line drops a clause it does not understand without saying so
 - [ ] YAAT-4038 Speech maps altitudes under 1,000 ft for CM, DM and CFIX to 100 times too high
-- [ ] YAAT-4274 STT: re-export the int8 model with calibrated quantization and gate it on callsign recall · release vNext
-- [ ] YAAT-4284 STT: fine-tune Parakeet-TDT 0.6B on pseudo-labelled TartanAviation audio and score it against rasr · release vNext
+- [ ] YAAT-4274 STT: re-export the int8 model with calibrated quantization and gate it on callsign recall
+- [ ] YAAT-4284 STT: fine-tune Parakeet-TDT 0.6B on pseudo-labelled TartanAviation audio and score it against rasr
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1368,8 +1368,8 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen
-- [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks
+- [ ] YAAT-4073 vStrips: a palm already resting on the racks when a pen stroke starts still scrolls them under the pen · release vNext
+- [ ] YAAT-4074 vStrips: a palm on the racks' scrollbar thumb during a pen stroke can still drag the racks · release vNext
 
 ## Taxi append
 
@@ -1464,7 +1464,7 @@
 ### 1 Defects (3/7 done)
 - [ ] YAAT-3916 The taxier's predicted swept path fouls parked neighbours on taxi-outs the flown path clears (E3K beside E2, FDX440)
 - [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it
-- [ ] YAAT-4248 A reroute at a ground standoff turns the aircraft about through the other's outline · release vNext
+- [ ] YAAT-4248 A reroute at a ground standoff turns the aircraft about through the other's outline
 
 ### 2 Refinements and rulings (1/3 done)
 - [ ] YAAT-3917 TAXI A after a push at KSFO E3K beside E2 turns within the parked aircraft's floor and is not held
@@ -1569,8 +1569,8 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext
-  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext
+- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection
+  - [ ] YAAT-3942 Stage 7: break priority cycles automatically
   - [ ] YAAT-4175 Same-edge head-on: the path that leaves the shared edge first goes
 - [ ] YAAT-4158 Unstarted repositioning tow waits for a routed taxier instead of the callsign tie-break
 - [ ] YAAT-4247 Investigate PUSH for a taxiing aircraft: a tug arrives and pushes it back along the taxiway · release vNext
@@ -1593,15 +1593,15 @@
 - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
-- [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions · release vNext
-  - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
-    - [/] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies · release vNext
-    - [/] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path · release vNext
-    - [/] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor · release vNext
-    - [/] YAAT-4254 YAAT-4238 A4: restage the rig and replay tests the contact rule exposes · release vNext
-    - [/] YAAT-4265 YAAT-4238 A5: a held aircraft playing a slow turn or fillet stops turning its nose · release vNext
-    - [/] YAAT-4285 YAAT-4238 A6: a held head-on or merge yielder is released on alternate detector passes · release vNext
-  - [ ] YAAT-4239 YAAT-4226 B: remember a ground pair's holder until the pair is clear of each other · release vNext
+- [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions
+  - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO
+    - [/] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies
+    - [/] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path
+    - [/] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor
+    - [/] YAAT-4254 YAAT-4238 A4: restage the rig and replay tests the contact rule exposes
+    - [/] YAAT-4265 YAAT-4238 A5: a held aircraft playing a slow turn or fillet stops turning its nose
+    - [/] YAAT-4285 YAAT-4238 A6: a held head-on or merge yielder is released on alternate detector passes
+  - [ ] YAAT-4239 YAAT-4226 B: remember a ground pair's holder until the pair is clear of each other
 - [ ] YAAT-4240 A Stationary ground pair gets no limit, so a proximity-stopped aircraft creeps into the other at 0.25 kt
 - [ ] YAAT-4241 A runway crosser drives into an aircraft holding short ahead of it with no limit
 - [ ] YAAT-4242 Outside a mutual stop nothing checks outlines on a rerouted taxier's turn-about
@@ -1913,7 +1913,7 @@
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 - [ ] YAAT-3694 Client-driver: read back set_text after virtual and real typing, not only through ValuePattern
 
-### 2 Refinements and rulings (21/46 done)
+### 2 Refinements and rulings (21/47 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
@@ -1929,6 +1929,7 @@
 - [ ] YAAT-394 Annotate every client-driver tool and check the annotations in the smoke test
 - [ ] YAAT-393 Say whether the client is busy or stuck when a pipe request times out
 - [ ] YAAT-392 Give launch_yaat's client its own closed stdin
+- [ ] YAAT-4299 Client driver: an app tool returns an aircraft's screen point and data-block box on a view · release vNext
 - [ ] YAAT-389 Add typed get and set of the client's live state over the automation pipe
 - [ ] YAAT-388 Log a frame-timing line when the radar's frame rate drops below a floor
 - [ ] YAAT-387 Record a drive's input on the client's clock and replay it over the pipe
@@ -2162,9 +2163,11 @@
 
 ## GuideCapture, release and Discord tooling
 
-### 1 Defects (0/0 done)
+### 1 Defects (0/1 done)
+- [ ] YAAT-4297 Make the ERAM radar-bar guide capture reproducible and show the YAAT menu its caption names · release vNext
 
-### 2 Refinements and rulings (0/0 done)
+### 2 Refinements and rulings (0/1 done)
+- [ ] YAAT-4296 prepare-release captures only the scenes the cycle changed · release vNext
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -2230,12 +2233,6 @@
 - [ ] YAAT-4215 Legacy JSON recording load skips the pre-42 departure-grammar rewrite
 - [ ] YAAT-4224 Explore an AI Clearance Delivery position from the instructor-note lessons · ships when ready
 - [ ] YAAT-4225 Some vNAS ground maps author parking headings magnetic; yaat reads them all as true
-
-## No project
-
-- [ ] YAAT-4296 prepare-release captures only the scenes the cycle changed
-- [ ] YAAT-4297 Make the ERAM radar-bar guide capture reproducible and show the YAAT menu its caption names
-- [ ] YAAT-4298 RTIS naming the aircraft's own callsign is accepted as a traffic call instead of refused · release vNext
 
 ## Design files
 
