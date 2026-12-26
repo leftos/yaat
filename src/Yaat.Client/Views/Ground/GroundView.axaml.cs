@@ -219,34 +219,52 @@ public partial class GroundView : UserControl
     {
         base.OnKeyDown(e);
 
-        // Esc cancels only the Ground view's own measurement; an anchor a Scope window holds stays and the key passes on.
-        if ((e.Key == Key.Escape) && (DataContext is GroundViewModel groundVm) && groundVm.CancelMeasure())
+        if ((DataContext is GroundViewModel vm) && HandleGroundKey(vm, e.Key))
         {
             e.Handled = true;
             return;
-        }
-
-        if (DataContext is GroundViewModel vm && vm.IsDrawingRoute)
-        {
-            if (e.Key == Key.Escape)
-            {
-                vm.CancelDrawRoute();
-                e.Handled = true;
-                return;
-            }
-
-            if (e.Key == Key.Back)
-            {
-                vm.UndoDrawWaypoint();
-                e.Handled = true;
-                return;
-            }
         }
 
         if ((e.Key == Key.D) && (e.KeyModifiers == (PlatformHelper.IsMacOS ? KeyModifiers.Meta : KeyModifiers.Control)) && (_canvas is not null))
         {
             _canvas.ShowDebugInfo = !_canvas.ShowDebugInfo;
             e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Esc cancels the view's own measurement first, then a route being drawn, then the armed behind; Backspace undoes the
+    /// last drawn waypoint. True when the key was used.
+    /// </summary>
+    private static bool HandleGroundKey(GroundViewModel vm, Key key)
+    {
+        // Esc cancels only the Ground view's own measurement; an anchor a Scope window holds stays and the key passes on.
+        if ((key == Key.Escape) && vm.CancelMeasure())
+        {
+            return true;
+        }
+
+        if (vm.IsDrawingRoute)
+        {
+            return HandleDrawRouteKey(vm, key);
+        }
+
+        return (key == Key.Escape) && vm.CancelBehind();
+    }
+
+    /// <summary>While a route is drawn: Esc cancels it and Backspace undoes its last waypoint. True when the key was used.</summary>
+    private static bool HandleDrawRouteKey(GroundViewModel vm, Key key)
+    {
+        switch (key)
+        {
+            case Key.Escape:
+                vm.CancelDrawRoute();
+                return true;
+            case Key.Back:
+                vm.UndoDrawWaypoint();
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -535,23 +553,28 @@ public partial class GroundView : UserControl
             return;
         }
 
-        items.Add(
-            CreateMenuItem(
-                "Draw taxi route…",
-                () =>
-                {
-                    vm.StartDrawRoute(aircraft);
-                    vm.AddDrawWaypoint(nodeId);
-                    return Task.CompletedTask;
-                }
-            )
+        MenuItem item = CreateMenuItem(
+            "Draw taxi route…",
+            () =>
+            {
+                vm.StartDrawRoute(aircraft);
+                vm.AddDrawWaypoint(nodeId);
+                return Task.CompletedTask;
+            }
         );
+        item.Name = DrawTaxiRouteItemName;
+        items.Add(item);
     }
+
+    /// <summary>The name of the ground section's Draw taxi route… item, the one item it keeps while a behind is armed.</summary>
+    private const string DrawTaxiRouteItemName = "DrawTaxiRouteFrom";
 
     /// <summary>
     /// The shared point menu for <paramref name="selected"/> at <paramref name="point"/> with the ground's
-    /// <paramref name="section"/>, clearing the Taxi here hover preview on every ground view when it closes. Without a
-    /// main view model it logs and returns the section alone (<see cref="SectionMenu"/>).
+    /// <paramref name="section"/>, clearing the Taxi here hover preview on every ground view when it closes. While this view's
+    /// model has the aircraft armed behind traffic (<see cref="GroundViewModel.BehindTrafficFor"/>), the menu is the armed
+    /// one (<see cref="MenuClick.Behind"/>) and the section keeps Draw taxi route… alone. Without a main view model it logs
+    /// and returns the section alone (<see cref="SectionMenu"/>).
     /// </summary>
     private ContextMenu? BuildPointMenu(AircraftModel selected, MenuPoint point, List<Control> section)
     {
@@ -561,9 +584,12 @@ public partial class GroundView : UserControl
             return SectionMenu(section);
         }
 
-        TrimTrailingSeparators(section);
+        string? behind = (DataContext as GroundViewModel)?.BehindTrafficFor(selected.Callsign);
+        List<Control> shown = (behind is null) ? section : [.. section.Where(item => item is MenuItem { Name: DrawTaxiRouteItemName })];
+        TrimTrailingSeparators(shown);
         var host = new ClientMenuHost(main, selected, Canvas);
-        ContextMenu menu = AircraftMenuBuilder.Build(selected, new MenuClick(selected.Callsign, null, point, []), host, _ => section);
+        var click = new MenuClick(selected.Callsign, null, point, []) { Behind = behind };
+        ContextMenu menu = AircraftMenuBuilder.Build(selected, click, host, _ => shown);
         menu.Closed += (_, _) => host.SetRoutePreview(null);
         return menu;
     }
@@ -1056,7 +1082,10 @@ public partial class GroundView : UserControl
         );
         // The committed command is a dense node-ref path (precise but unreadable); show the
         // controller a readable taxiway summary instead while the Send items carry the dense path.
-        string friendlyHeader = $"TAXI {GroundViewModel.BuildTaxiCommand(route)}{(spot is not null ? $" {spot.Token}" : "")}";
+        string friendlyHeader = vm.WithBehind(
+            callsign,
+            $"TAXI {GroundViewModel.BuildTaxiCommand(route)}{(spot is not null ? $" {spot.Token}" : "")}"
+        );
         if (variants.Count <= 1)
         {
             string command = variants.Count == 1 ? variants[0].Command : "";
@@ -1069,7 +1098,7 @@ public partial class GroundView : UserControl
                     FontWeight = Avalonia.Media.FontWeight.Bold,
                 }
             );
-            MenuItem sendItem = CreateMenuItem("Send", () => vm.SendRawCommandAsync(callsign, initials, command));
+            MenuItem sendItem = CreateMenuItem("Send", () => vm.SendDrawnRouteAsync(callsign, initials, command));
             AttachPreviewHover(sendItem, vm, preview);
             menu.Items.Add(sendItem);
         }
@@ -1086,7 +1115,7 @@ public partial class GroundView : UserControl
             foreach ((string? label, string? command, TaxiRoute? preview) in variants)
             {
                 string cmd = command;
-                MenuItem item = CreateMenuItem(string.IsNullOrEmpty(label) ? cmd : label, () => vm.SendRawCommandAsync(callsign, initials, cmd));
+                MenuItem item = CreateMenuItem(string.IsNullOrEmpty(label) ? cmd : label, () => vm.SendDrawnRouteAsync(callsign, initials, cmd));
                 AttachPreviewHover(item, vm, preview);
                 menu.Items.Add(item);
             }
@@ -1098,7 +1127,7 @@ public partial class GroundView : UserControl
                 "Copy to command input",
                 () =>
                 {
-                    string taxi = GroundViewModel.BuildDrawRouteCopyCommand(route, spot);
+                    string taxi = vm.TakeBehind(callsign, GroundViewModel.BuildDrawRouteCopyCommand(route, spot));
                     ShowTaxiInput(callsign, initials, taxi, taxi.Length);
                     return Task.CompletedTask;
                 }

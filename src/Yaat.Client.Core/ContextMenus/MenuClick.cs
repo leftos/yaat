@@ -16,7 +16,15 @@ namespace Yaat.Client.ContextMenus;
 /// <param name="Selection">
 /// The rows the multi-selection items act on: on the single-select list, the right-clicked row; <c>[]</c> on the canvases.
 /// </param>
-public sealed record MenuClick(string Callsign, IMenuAircraft? PreviousSelection, MenuPoint? Point, IReadOnlyList<IMenuAircraft> Selection);
+public sealed record MenuClick(string Callsign, IMenuAircraft? PreviousSelection, MenuPoint? Point, IReadOnlyList<IMenuAircraft> Selection)
+{
+    /// <summary>
+    /// On a point click while the aircraft is armed behind traffic (<see cref="IMenuHost.ArmBehind"/>), that traffic: the
+    /// point menu is titled <c>Behind {traffic}</c>, offers the taxi items alone, and every command it sends is
+    /// <c>BEHIND {traffic} </c> before the command; null otherwise.
+    /// </summary>
+    public string? Behind { get; init; }
+}
 
 /// <summary>A right-clicked point: a map position on the radar, a taxi node or a runway surface on the ground.</summary>
 /// <param name="Position">Where the click landed: the map position, the taxi node's position, or the clicked spot on a runway surface.</param>

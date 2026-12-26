@@ -1231,6 +1231,9 @@ The command verb a menu row shows beside its label, right-aligned and dimmed, so
 **All Commands**:
 The aircraft menu's submenu holding every command for the aircraft, grouped by task category in one fixed order, each shown by its catalog predicate alone; the quick commands are a filtered pick from it.
 
+**Armed behind**:
+The pending state the For section's Behind {traffic}, then taxi… sets on a Ground view (`GroundViewModel.ArmedBehind`): the aircraft's next taxi from that view's point menu or a drawn route is sent as `BEHIND {traffic} …`, and nothing is sent until then.
+
 **Task category**:
 One of the seven groups All Commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
 
@@ -1335,7 +1338,7 @@ The few canvas-only items a view adds to the shared aircraft menu, which the bui
 The session settings an aircraft menu's predicates read (`MenuSession`): the user's initials, solo training mode and the VFR-commands-for-IFR mode.
 
 **For section**:
-The block at the top of an aircraft's menu, under its header, while another aircraft is selected: `For {selected} (selected)`, a line saying where the clicked aircraft is from the selected one, and the items sent as the selected aircraft (Report in sight and Follow in the air, Follow and Give way to on the ground), then `For {clicked}` over the clicked aircraft's own items (`SharedMenuGroups.AddForSection`).
+The block at the top of an aircraft's menu, under its header, while another aircraft is selected: `For {selected} (selected)`, a line saying where the clicked aircraft is from the selected one, and the items sent as the selected aircraft (Report in sight and Follow in the air; Follow, Give way to and, sending nothing until a destination is picked, Behind, then taxi on the ground), then `For {clicked}` over the clicked aircraft's own items (`SharedMenuGroups.AddForSection`).
 
 **Traffic row**:
 One other aircraft as a menu's traffic list shows it, seen from the aircraft the menu commands: in the air a `MenuAirborneTrafficRow` (a `MenuTrafficRow`: callsign and type, distance, clock position, altitude difference; plus direction of flight and pattern leg), on the ground a `MenuGroundTrafficRow` (callsign, type, distance in feet, state such as `taxiing on W · ahead`).

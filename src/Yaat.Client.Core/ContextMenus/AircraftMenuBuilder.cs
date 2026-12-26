@@ -164,6 +164,8 @@ public static class AircraftMenuBuilder
     /// Push to and Custom taxi…; on a runway surface, Taxi to runway — then Warp here after a separator. With the icons off
     /// (<see cref="MenuContext.ShowQuickCommandIcons"/>) there is no strip, and the radar point's icons become text rows
     /// (<see cref="AddRadarPointRows"/>).
+    /// While the aircraft is armed behind traffic (<see cref="MenuClick.Behind"/>) the header and items are those of
+    /// <see cref="AddBehindPointItems"/> instead, and every command the menu sends waits for that traffic.
     /// No Favorites, command tree, foot or RPO items. The header, the strip and the text items are built over one
     /// <see cref="PointMenuHostCache"/>, so the host answers each point question once.
     /// </summary>
@@ -174,9 +176,31 @@ public static class AircraftMenuBuilder
         Func<MenuContext, IReadOnlyList<Control>> viewSection
     )
     {
-        var host = new PointMenuHostCache(realHost);
+        var host = new PointMenuHostCache(realHost, context.Click.Behind);
         var menu = new ContextMenu();
         MenuPoint point = context.Click.Point ?? throw new ArgumentException("The point menu needs a point click.", nameof(context));
+        if (context.Click.Behind is { } traffic)
+        {
+            AddBehindPointItems(menu, traffic, aircraft, context, host);
+        }
+        else
+        {
+            AddPointItems(menu, aircraft, point, context, host);
+        }
+
+        IReadOnlyList<Control> section = viewSection(context);
+        if (section.Count > 0)
+        {
+            SharedMenuGroups.AddBlockSeparator(menu.Items);
+            SharedMenuGroups.AddRange(menu.Items, section);
+        }
+
+        return menu;
+    }
+
+    /// <summary>The point header, then the radar or the ground point strip and items, as <see cref="BuildPointMenu"/> describes.</summary>
+    private static void AddPointItems(ContextMenu menu, IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)
+    {
         SharedMenuGroups.AddPointHeader(menu.Items, aircraft, point, context, host);
         bool radarIcons = OffersRadarIcons(aircraft, point);
         if (radarIcons && !context.ShowQuickCommandIcons)
@@ -193,15 +217,24 @@ public static class AircraftMenuBuilder
             AddPointStrip(menu, PointStripIds, aircraft, context, host);
             AddGroundPointItems(menu.Items, aircraft, context, host);
         }
+    }
 
-        IReadOnlyList<Control> section = viewSection(context);
-        if (section.Count > 0)
+    /// <summary>The point items the point menu offers while the aircraft is armed behind traffic, in menu order.</summary>
+    private static readonly string[] BehindPointIds = [MenuIds.PointTaxiHere, MenuIds.PointTaxiToRunway];
+
+    /// <summary>
+    /// The point menu while the aircraft is armed behind <paramref name="traffic"/> (<see cref="MenuClick.Behind"/>): the
+    /// title <c>Behind {traffic}</c> (<see cref="SharedMenuGroups.AddBehindPointHeader"/>), then the strip and the text items
+    /// of Taxi here and Taxi to runway alone, each where its predicate allows it.
+    /// </summary>
+    private static void AddBehindPointItems(ContextMenu menu, string traffic, IMenuAircraft aircraft, MenuContext context, IMenuHost host)
+    {
+        SharedMenuGroups.AddBehindPointHeader(menu.Items, traffic);
+        AddPointStrip(menu, BehindPointIds, aircraft, context, host);
+        foreach (string id in BehindPointIds)
         {
-            SharedMenuGroups.AddBlockSeparator(menu.Items);
-            SharedMenuGroups.AddRange(menu.Items, section);
+            SharedMenuGroups.AddIfApplicable(menu.Items, id, aircraft, context, host);
         }
-
-        return menu;
     }
 
     /// <summary>Whether the point menu offers the radar icons: a radar point clicked with an airborne aircraft that can be commanded.</summary>

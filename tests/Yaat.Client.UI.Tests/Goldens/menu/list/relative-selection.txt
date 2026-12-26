@@ -6,6 +6,7 @@ FOR SWA602 (SELECTED) [disabled]
 SWA601 is holding short of 30, 50 ft ahead [disabled]
 Follow SWA601 alias:FOLLOWG
 Give way to SWA601 alias:GIVEWAY
+Behind SWA601, then taxi…
 ---
 FOR SWA601 [disabled]
 QUICK COMMANDS [disabled]

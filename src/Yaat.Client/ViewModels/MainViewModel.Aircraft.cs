@@ -694,6 +694,7 @@ public partial class MainViewModel
         foreach (GroundViewModel ground in AllGroundViews)
         {
             ground.CancelDrawRoute();
+            ground.CancelBehind();
         }
 
         Aircraft.Clear();
@@ -709,6 +710,7 @@ public partial class MainViewModel
             {
                 ground.RemoveShownTaxiRoute(callsign);
                 ground.CancelDrawRouteFor(callsign);
+                ground.CancelBehindFor(callsign);
             }
 
             AircraftModel? ac = FindAircraft(callsign);

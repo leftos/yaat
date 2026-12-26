@@ -79,6 +79,7 @@ public static class MenuCategories
             MenuIds.RelativeFollow,
             MenuIds.GroundRelativeFollow,
             MenuIds.GroundRelativeGiveWay,
+            MenuIds.GroundRelativeBehindTaxi,
         }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

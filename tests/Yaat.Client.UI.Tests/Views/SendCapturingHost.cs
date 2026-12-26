@@ -75,6 +75,10 @@ internal sealed class SendCapturingHost(IMenuHost inner, string sessionInitials)
 
     public void EnterDrawRoute(string callsign) => inner.EnterDrawRoute(callsign);
 
+    public void ArmBehind(string callsign, string traffic) => inner.ArmBehind(callsign, traffic);
+
+    public void DisarmBehind() => inner.DisarmBehind();
+
     public void EnterDrawHeading(string callsign) => inner.EnterDrawHeading(callsign);
 
     public void EnterRadarDrawRoute(string callsign) => inner.EnterRadarDrawRoute(callsign);

@@ -674,6 +674,17 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     public HoldShortMenu GetHoldShortChoices(string callsign) =>
         (FindAircraft(callsign) is { } ac) ? main.Ground.GetHoldShortMenu(ac) : HoldShortMenu.Empty;
 
+    /// <summary>
+    /// Arms the Ground view the menu opened on (the anchor's view model), else the primary one, so a For section on the radar
+    /// or the list arms the docked Ground view.
+    /// </summary>
+    public void ArmBehind(string callsign, string traffic) => MenuGround().ArmBehind(callsign, traffic);
+
+    /// <summary>Ends the armed behind of the Ground view the menu opened on, else the primary one's.</summary>
+    public void DisarmBehind() => _ = MenuGround().CancelBehind();
+
+    private GroundViewModel MenuGround() => (anchor.DataContext as GroundViewModel) ?? main.Ground;
+
     /// <summary>Previews <paramref name="route"/> on every ground view, so it shows on whichever ground window is open.</summary>
     public void SetRoutePreview(TaxiRoute? route)
     {

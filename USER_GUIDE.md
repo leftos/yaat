@@ -322,7 +322,7 @@ Route drawing and the heading vector start from the aircraft right-click menu or
 
 | Key | Action |
 |-----|--------|
-| Esc | Cancel route drawing |
+| Esc | Cancel route drawing; then cancel an armed [behind taxi](#behind-then-taxi) |
 | Backspace | Undo the last waypoint |
 | Click | Place a taxi-route waypoint (while drawing) |
 | Ctrl+D | Toggle the debug-info overlay |
@@ -692,7 +692,7 @@ Drag column headers to rearrange. **Right-click any column header** to open the 
 
 Only the Radar's and the Ground view's own **Display** items and the Radar's own **Draw route** are missing, since the list has nothing to draw them on; **Draw heading…** and the quick command **Draw route…** are there and bring the Radar forward. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
 
-Right-clicking a row other than the selected one keeps your selection and opens that aircraft's menu with a **For** section on top holding the traffic actions the selected aircraft can take (report in sight, follow, give way), if any. A delayed aircraft's menu has only **Spawn now**, **Change spawn delay** and **Delete**.
+Right-clicking a row other than the selected one keeps your selection and opens that aircraft's menu with a **For** section on top holding the traffic actions the selected aircraft can take (report in sight, follow, give way, behind then taxi), if any. A delayed aircraft's menu has only **Spawn now**, **Change spawn delay** and **Delete**.
 
 **Zoom:** Use **Ctrl+Plus** / **Ctrl+Minus** to adjust font size. **Ctrl+0** resets to default (12pt). Also configurable in **Settings › Appearance**. Range: 8-24pt.
 
@@ -801,6 +801,13 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   They run from where you clicked along the runway, not by tag. Each shows its routes, the first in bold, with the variants under them; a hold short with no route is dimmed over "No route found", and a tab where none has a route reads "none". Left and Right change tabs.
 
   Choosing a route sends the taxi, and the route previews on the map while you point at or arrow onto it. "Warp here" warps to the node nearest the click, and "Draw taxi route…" starts from that node.
+- <a id="behind-then-taxi"></a>**Behind traffic, then taxi** — with a ground aircraft selected, right-click the traffic and pick "Behind {traffic}, then taxi…" in the **For** section. It is offered wherever "Give way to {traffic}" is, and sends nothing yet.
+
+  The Ground View (the one you opened the menu on; from the Radar or the Aircraft List, the main Ground View) shows "{selected} behind {traffic}: right-click a destination · Esc cancels" and rings the traffic.
+
+  Right-click a destination. The menu is titled "Behind {traffic}" and offers only "Taxi here", "Taxi to runway" and "Draw taxi route…". Whatever you send from it, or from the finished drawn route (Send, or "Copy to command input"), starts with `BEHIND {traffic}`, so the aircraft waits where it stands for that traffic: `BEHIND UAL881 TAXI B HS 28R, CROSS 28L`.
+
+  One send ends it. So do Esc in the Ground View (after it has cancelled a measurement or a route being drawn), selecting another aircraft or none, either aircraft leaving, and picking "Behind …, then taxi…" again, which replaces it.
 - **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command… and Note…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
 
   Under All Commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All Commands, by phase:
@@ -876,7 +883,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   - *Takeoff*: under **Runway**, "Cancel takeoff clearance"
   - *Final Approach*: under **Runway**, "Cleared to land {rwy}", "Go around {rwy}", "Cancel landing clearance"; for **VFR** aircraft also "Touch and go {rwy}", "Stop and go {rwy}", "Low approach {rwy}", "Cleared for the option {rwy}" (these option clearances are hidden for IFR aircraft) — runway shown in label when assigned
   - *Landing / Runway Exit*: under **Runway**, "Exit left", "Exit right" (fixed-wing only), each opening the named exits ahead on that side with their distances, the planned exit marked, and the pilot's-choice row last; the same two entries appear on final once the aircraft is within 5 nm of the threshold, with the list as a forecast and an "Exit at" box for any exit of the runway on that side. Once a `TAXI` has stored a route on the rollout, "Give way to…" is offered too.
-  - *With a different on-ground aircraft selected*: direct "Follow {clicked}" and "Give way to {clicked}" items, each shown only when the selected aircraft can take it and then replacing the clicked aircraft's own "Follow…" or "Give way to…" submenu, appear under a **For {selected} (selected)** heading at the top of the menu, issued to the **selected** aircraft — pick the traffic by right-clicking it instead of hunting a long submenu; a line under the heading says what the clicked aircraft is doing, how far ahead or behind, and whether it is on the selected aircraft's taxi route
+  - *With a different on-ground aircraft selected*: direct "Follow {clicked}" and "Give way to {clicked}" items, each shown only when the selected aircraft can take it and then replacing the clicked aircraft's own "Follow…" or "Give way to…" submenu, appear under a **For {selected} (selected)** heading at the top of the menu, issued to the **selected** aircraft — pick the traffic by right-clicking it instead of hunting a long submenu; "Behind {clicked}, then taxi…" sits under "Give way to {clicked}" (see [Behind traffic, then taxi](#behind-then-taxi)); a line under the heading says what the clicked aircraft is doing, how far ahead or behind, and whether it is on the selected aircraft's taxi route
 
 **Auto-delete on hold-short.** For busy tower / local scenarios where landing aircraft pile up at the post-runway hold-short, type `ONHS DEL` against the landing aircraft. The auto-delete fires the moment the aircraft transitions into the *Holding After Exit* phase (i.e., it has rolled out, taken the runway exit, and stopped at the next intersecting taxiway).
 
@@ -1756,7 +1763,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   When both are airborne: a dimmed line says where the clicked aircraft is from the selected one ("AAL601 is at its 2 o'clock, 4 nm, 1,500 ft below"; the clock is read from the selected aircraft's heading, and "same altitude" shows within 100 ft), then "Report in sight" (RTIS), and once it has reported that traffic in sight, "Follow".
 
-  When both are on the ground: "Follow {clicked}" (FOLLOWG) shows when the selected aircraft is at parking, taxiing, holding in position, holding after an exit or pushback, or already following; "Give way to {clicked}" (GW) shows when it is taxiing or holding in position, holding after an exit or pushback with an active taxi route, following with a route, or has a route stored by a `TAXI` on the rollout or runway exit. When it can take neither, there is no For section. One airborne and one on the ground gets neither, and a live-traffic shadow you have not assumed or a delayed spawn that has not appeared yet cannot be the selected aircraft. Right-clicking a different aircraft keeps your current selection.
+  When both are on the ground: "Follow {clicked}" (FOLLOWG) shows when the selected aircraft is at parking, taxiing, holding in position, holding after an exit or pushback, or already following; "Give way to {clicked}" (GW) shows when it is taxiing or holding in position, holding after an exit or pushback with an active taxi route, following with a route, or has a route stored by a `TAXI` on the rollout or runway exit. Wherever "Give way to" shows, "Behind {clicked}, then taxi…" shows under it ([Behind traffic, then taxi](#behind-then-taxi)). When it can take neither Follow nor Give way, there is no For section. One airborne and one on the ground gets neither, and a live-traffic shadow you have not assumed or a delayed spawn that has not appeared yet cannot be the selected aircraft. Right-clicking a different aircraft keeps your current selection.
 - **Report traffic in sight…** and **Follow traffic…** (on an airborne aircraft) open one flyout layout. The title (`Report traffic in sight` or `Follow traffic`) has the aircraft's `callsign · altitude · hdg heading` on the right, and Follow adds a **Force** toggle (`FOLLOWF`, RPO only, not shown in solo training).
 
   A **Traffic** box (`Filter or type a callsign`) shows the command Enter sends, and the list below it, `Airborne · nearest first`, holds the 8 nearest airborne aircraft within 10 NM. Typing a callsign or type searches every airborne aircraft at any distance.

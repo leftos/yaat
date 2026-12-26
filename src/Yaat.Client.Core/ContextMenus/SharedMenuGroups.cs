@@ -314,6 +314,16 @@ public static class SharedMenuGroups
         items.Add(new Separator());
     }
 
+    /// <summary>
+    /// The header of the point menu while the aircraft is armed behind <paramref name="traffic"/>: the title
+    /// <c>Behind {traffic}</c> and the separator under it.
+    /// </summary>
+    public static void AddBehindPointHeader(ItemCollection items, string traffic)
+    {
+        items.Add(HeaderTitleRow($"Behind {traffic}"));
+        items.Add(new Separator());
+    }
+
     /// <summary>Whether <paramref name="point"/> is a radar map point: no taxi node and no runway surface under it.</summary>
     public static bool IsRadarPoint(MenuPoint point) => (point.Node is null) && (point.SurfaceRunways.Count == 0);
 
@@ -1083,8 +1093,9 @@ public static class SharedMenuGroups
     /// where, how far ahead or behind and whether it is on the selected one's taxi route
     /// (<see cref="RelativeGeometry.DescribeGround"/>, <see cref="IMenuHost.IsOnTaxiRoute"/>), Follow and Give way to, each
     /// only where the selected aircraft can take it (<see cref="AircraftCommandApplicability.SelectedCanFollowGround"/>,
-    /// <see cref="AircraftCommandApplicability.SelectedCanGiveWayGround"/>).
-    /// Each item sends as the selected aircraft and shows its quick-command glyph. Then a separator and the bold label
+    /// <see cref="AircraftCommandApplicability.SelectedCanGiveWayGround"/>), and under Give way to, wherever it is offered,
+    /// "Behind {clicked}, then taxi…", which arms the selected aircraft behind the clicked one (<see cref="IMenuHost.ArmBehind"/>).
+    /// Each other item sends as the selected aircraft and shows its quick-command glyph. Then a separator and the bold label
     /// <c>For {clicked}</c> over the clicked aircraft's own items. Adds nothing when there is no previous selection,
     /// neither pair applies, or the selected aircraft of a ground pair can take neither item.
     /// </summary>
@@ -1117,6 +1128,7 @@ public static class SharedMenuGroups
             items.Add(DetailRow(RelativeGeometry.DescribeGround(selected, aircraft, host.IsOnTaxiRoute(selected.Callsign, aircraft.Callsign))));
             AddForItem(items, MenuIds.GroundRelativeFollow, aircraft, context, host);
             AddForItem(items, MenuIds.GroundRelativeGiveWay, aircraft, context, host);
+            AddForItem(items, MenuIds.GroundRelativeBehindTaxi, aircraft, context, host);
         }
 
         items.Add(new Separator());
@@ -1124,7 +1136,7 @@ public static class SharedMenuGroups
         items.Add(SubordinateSectionLabel($"For {context.Callsign}"));
     }
 
-    /// <summary>The quick-command glyph each For-section item shows, by its catalog id.</summary>
+    /// <summary>The quick-command glyph each For-section item shows, by its catalog id; "Behind {clicked}, then taxi…" shows none.</summary>
     private static readonly Dictionary<string, string> ForSectionGlyphIds = new(StringComparer.Ordinal)
     {
         [MenuIds.RelativeReportInSight] = MenuIds.ApproachReportTrafficInSight,
@@ -1141,7 +1153,7 @@ public static class SharedMenuGroups
             return;
         }
 
-        if (QuickCommandGlyphs.For(ForSectionGlyphIds[id]) is { } glyph)
+        if ((id != MenuIds.GroundRelativeBehindTaxi) && (QuickCommandGlyphs.For(ForSectionGlyphIds[id]) is { } glyph))
         {
             item.Icon = QuickCommandStrip.GlyphIcon(glyph);
         }
