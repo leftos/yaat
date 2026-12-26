@@ -114,6 +114,13 @@ public sealed class AircraftSnapshotDto
     public RunwayInfoDto? LiftoffRunway { get; init; }
 
     /// <summary>
+    /// How many runway liftoffs the aircraft has made in the sim (<see cref="AircraftState.LiftoffCount"/>). Written only when
+    /// nonzero, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LiftoffCount { get; init; }
+
+    /// <summary>
     /// Whether the instructor was already warned that the airborne check-in is held (<see cref="AircraftState.AirborneCheckInHeldWarned"/>).
     /// Non-required so a pre-V52 snapshot deserializes with the default <see langword="false"/>.
     /// </summary>

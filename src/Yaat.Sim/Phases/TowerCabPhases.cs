@@ -35,4 +35,23 @@ public static class TowerCabPhases
                 or TeardropReentryPhase
                 or VfrFollowPhase
                 or PatternExitPhase;
+
+    /// <summary>
+    /// Whether the aircraft is arriving: in the tower's arrival side (<see cref="IsArrivalSide"/> on the effective phase) and not
+    /// on a leg of a pattern-exit departure (CTO MRC/MRD/MLC/MLD) whose exit has not completed. The upwind, crosswind, downwind
+    /// and exit legs of that departure, and a 360 or S-turns flown on them, are its own: it leaves the pattern on its exit heading
+    /// (AIM 4-3-3). Its later re-entry, and a final, a landing or a go-around at any time, is arriving.
+    /// </summary>
+    public static bool IsArriving(AircraftState aircraft) => IsArrivalSide(aircraft.Phases?.EffectivePhase) && !IsOnAPatternExitLeg(aircraft);
+
+    /// <summary>
+    /// Whether the aircraft flies a pattern-exit departure whose exit has not completed: its circuit's <see cref="PatternExitPhase"/>
+    /// (built only by <see cref="PatternBuilder.BuildPatternExitCircuit"/>) is still pending or active.
+    /// </summary>
+    public static bool IsFlyingAPatternExit(AircraftState aircraft) =>
+        (aircraft.Phases is { } phases) && phases.Phases.Exists(p => p is PatternExitPhase { Status: PhaseStatus.Pending or PhaseStatus.Active });
+
+    private static bool IsOnAPatternExitLeg(AircraftState aircraft) =>
+        (aircraft.Phases?.EffectivePhase is UpwindPhase or CrosswindPhase or DownwindPhase or PatternExitPhase or MakeTurnPhase or STurnPhase)
+        && IsFlyingAPatternExit(aircraft);
 }

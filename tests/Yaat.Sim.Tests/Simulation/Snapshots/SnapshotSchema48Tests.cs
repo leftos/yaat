@@ -152,4 +152,34 @@ public class SnapshotSchema48Tests
         Assert.Equal("30", restored.Designator);
         Assert.True(NavigationDatabase.AirportIdsMatch("OAK", restored.AirportId), restored.AirportId);
     }
+
+    [Fact]
+    public void LiftoffCount_SurvivesASnapshotRoundTrip_AndIsOmittedAtZero()
+    {
+        SimulationEngine engine = Engine();
+        Assert.Equal(0, engine.FindAircraft(AiTestFixture.Callsign)!.LiftoffCount);
+        Assert.DoesNotContain("LiftoffCount", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        engine.FindAircraft(AiTestFixture.Callsign)!.LiftoffCount = 2;
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        Assert.Contains("LiftoffCount", json, StringComparison.Ordinal);
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        Assert.Equal(2, engine.FindAircraft(AiTestFixture.Callsign)!.LiftoffCount);
+    }
+
+    [Fact]
+    public void WasArriving_SurvivesASnapshotRoundTrip_AndIsOmittedWhenFalse()
+    {
+        SimulationEngine engine = Engine();
+        Assert.False(engine.FindAircraft(AiTestFixture.Callsign)!.Situation.WasArriving);
+        Assert.DoesNotContain("WasArriving", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        engine.FindAircraft(AiTestFixture.Callsign)!.Situation.WasArriving = true;
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        Assert.Contains("WasArriving", json, StringComparison.Ordinal);
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        Assert.True(engine.FindAircraft(AiTestFixture.Callsign)!.Situation.WasArriving);
+    }
 }

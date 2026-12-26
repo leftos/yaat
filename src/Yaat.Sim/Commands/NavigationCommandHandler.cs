@@ -204,8 +204,8 @@ internal static class NavigationCommandHandler
     /// <summary>
     /// The DEPART readback and RSP: "depart SUNOL heading 270" for a fix on the route, "proceed direct SUNOL, depart SUNOL
     /// heading 270" for one the aircraft goes direct to, the fix named twice (7110.65 5-6-2.a.1 "DEPART (fix) HEADING
-    /// (degrees)"). The DEPART RSP is the readback sentence-cased, so the two cannot drift. The readback is handler-built because after dispatch the fix is on the route either way, so the readback builder cannot tell
-    /// the two apart.
+    /// (degrees)"). The DEPART RSP is the readback sentence-cased, so the two cannot drift. The readback is handler-built because
+    /// after dispatch the fix is on the route either way, so the readback builder cannot tell the two apart.
     /// </summary>
     private static CommandResult DepartFixResult(DepartFixCommand cmd, bool onRoute)
     {
@@ -2391,6 +2391,7 @@ internal static class NavigationCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
+        aircraft.ClearLiftoffForApproachClearance();
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         aircraft.Phases.Add(interceptPhase);

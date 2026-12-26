@@ -352,14 +352,14 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Ends the aircraft's departure on the second it turns arriving: cleared for an approach (<see cref="PhaseList.ActiveApproach"/>)
-    /// or into the tower's arrival side (<see cref="TowerCabPhases.IsArrivalSide"/> on the effective phase) when the last step saw
+    /// or into the tower's arrival side (<see cref="TowerCabPhases.IsArriving"/>: a pattern-exit departure's own legs are not) when the last step saw
     /// it neither (<see cref="AircraftSituationState.WasArriving"/>), it clears <see cref="AircraftState.LiftoffRunway"/>, so a
     /// fresh AI Tower never takes a returning aircraft for its departure. On the edge rather than the state: an option's liftoff
     /// inside the arrival side (a touch-and-go, a stop-and-go) keeps the runway it records.
     /// </summary>
     private static void ClearLiftoffRunwayOnArrival(AircraftState ac, AircraftSituationState situation)
     {
-        bool arriving = (ac.Phases?.ActiveApproach is not null) || TowerCabPhases.IsArrivalSide(ac.Phases?.EffectivePhase);
+        bool arriving = (ac.Phases?.ActiveApproach is not null) || TowerCabPhases.IsArriving(ac);
         if (arriving && !situation.WasArriving)
         {
             ac.LiftoffRunway = null;

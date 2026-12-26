@@ -7,6 +7,7 @@ using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
@@ -391,6 +392,195 @@ public partial class LocalBrainE2ETests
     }
 
     [Fact]
+    public void TouchAndGoAtOak_RecordsTheOakRunwayAsItsLiftoffRunway()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
+
+        RunwayInfo? liftoff = FlyTouchAndGo(engine).LiftoffRunway;
+
+        Assert.NotNull(liftoff);
+        Assert.Equal("30", liftoff.Designator);
+        Assert.True(NavigationDatabase.AirportIdsMatch("OAK", liftoff.AirportId), liftoff.AirportId);
+    }
+
+    [Fact]
+    public void SecondApproachClearanceAfterATouchAndGo_ClearsTheLiftoffRunway()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
+        ClearForTheIlsOnFinal(engine);
+        FlyTouchAndGo(engine);
+        AircraftState climbedOut = AiTestFixture.TickUntil(
+            engine,
+            LocalRulesTests.Callsign,
+            ac => ac.Phases?.CurrentPhase is not TouchAndGoPhase,
+            120
+        );
+
+        // The case under test: the option's liftoff recorded its runway while the first approach clearance stays.
+        Assert.NotNull(climbedOut.LiftoffRunway);
+        Assert.NotNull(climbedOut.Phases?.ActiveApproach);
+
+        ClearForTheIlsOnFinal(engine);
+
+        Assert.Null(Departure(engine).LiftoffRunway);
+    }
+
+    [Fact]
+    public void OptionClimbOutAfterTheAircraftIsBroughtBack_IsTransferredAgain()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, tower, approach);
+        string towerId = AiConnectionId.Format(tower.PositionId);
+        ClimbOutOfATouchAndGo(engine);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, _ => Transfers(engine, towerId).Any(), 300);
+        Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
+
+        // Brought back for another option: on the tower's frequency again and cleared for the ILS.
+        Departure(engine).TunedPosition = tower.Identity;
+        ClearForTheIlsOnFinal(engine);
+        ClimbOutOfATouchAndGo(engine);
+
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, _ => Transfers(engine, towerId).Count() > 1, 300);
+        Assert.Equal(2, Transfers(engine, towerId).Count());
+        Assert.All(Transfers(engine, towerId), transfer => Assert.Equal($"CT {approach.Callsign}", transfer.Command));
+    }
+
+    [Theory]
+    [InlineData("MRC", "UpwindPhase PatternExitPhase")]
+    [InlineData("MRD", "UpwindPhase CrosswindPhase PatternExitPhase")]
+    public void PatternExitDeparture_KeepsItsLiftoffRunwayOnTheExitLegs_AndIsTransferredOnTheExitHeading(string exit, string legs)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = LoadWithLocal(LocalRulesTests.RvSidDepartureOn30, 7, tower, approach);
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, $"CTO {exit}");
+        Assert.True(cleared.Success, cleared.Message);
+        string towerId = AiConnectionId.Format(tower.PositionId);
+
+        var flown = new List<string>();
+        bool exitCompleted = false;
+        for (int t = 0; (t < 600) && !(exitCompleted && Transfers(engine, towerId).Any()); t++)
+        {
+            AiTestFixture.Tick(engine, 1);
+            exitCompleted = ObservePatternExitSecond(engine, towerId, exit, t, flown);
+        }
+
+        Assert.Equal(legs, string.Join(' ', flown));
+        Assert.True(exitCompleted, "the pattern exit never completed");
+        Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
+        AiTestFixture.Tick(engine, 60);
+        Assert.Single(Transfers(engine, towerId));
+    }
+
+    [Fact]
+    public void PatternExitDepartureMakingA360OnTheUpwind_KeepsItsLiftoffRunway_AndIsTransferredOnTheExitHeading()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        SimulationEngine engine = LoadWithLocal(LocalRulesTests.RvSidDepartureOn30, 7, tower, approach);
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, "CTO MRC");
+        Assert.True(cleared.Success, cleared.Message);
+        string towerId = AiConnectionId.Format(tower.PositionId);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => !ac.IsOnGround && (ac.Phases?.EffectivePhase is UpwindPhase), 300);
+        CommandResult turn = engine.SendCommand(LocalRulesTests.Callsign, "L360");
+        Assert.True(turn.Success, turn.Message);
+
+        var flown = new List<string>();
+        bool exitCompleted = false;
+        for (int t = 0; (t < 600) && !(exitCompleted && Transfers(engine, towerId).Any()); t++)
+        {
+            AiTestFixture.Tick(engine, 1);
+            exitCompleted = ObservePatternExitSecond(engine, towerId, "MRC with a 360", t, flown);
+        }
+
+        Assert.Contains("MakeTurnPhase", flown);
+        Assert.Equal("PatternExitPhase", flown[^1]);
+        Assert.True(exitCompleted, "the pattern exit never completed");
+        Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
+    }
+
+    [Fact]
+    public void PatternExitDepartureOnTheStudentsFrequency_ChecksInOnlyOnceItsPatternExitCompletes()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        // A solo radar session with no AI Tower: the student works OAK_DEP and the pilot is on the student's frequency.
+        SimulationEngine engine = AiTestFixture.Load(LocalRulesTests.RvSidDepartureOn30, _zoa, 7, []);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.SoloTrainingMode = true;
+        scenario.StudentPosition = Position("OAK_DEP");
+        scenario.StudentPositionType = "APP";
+        AircraftState linedUp = Departure(engine);
+        Assert.Null(linedUp.TunedPosition);
+        // The tower's takeoff clearance, scripted so it is not the student's contact (an instructor CTO on the ground would be).
+        engine.DispatchPresetCommands(
+            new LoadedAircraft { State = linedUp, PresetCommands = [new PresetCommand { Command = "CTO MRD", TimeOffset = 0 }] }
+        );
+
+        for (int t = 0; !IsPatternExitCompleted(Departure(engine)); t++)
+        {
+            Assert.True(t < 600, "the pattern exit never completed");
+            AiTestFixture.Tick(engine, 1);
+            AircraftState departure = Departure(engine);
+            if (!IsPatternExitCompleted(departure))
+            {
+                AssertNotCheckedIn(departure, t);
+            }
+        }
+
+        AssertChecksInWithTheStudent(engine);
+    }
+
+    [Fact]
+    public void ClosedTrafficDeparture_ClearsItsLiftoffRunwayOnTheCircuit_AndIsNotTransferred()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        SimulationEngine engine = LoadWithLocal(LocalRulesTests.RvSidDepartureOn30, 7, tower, TestAiPositions.NorCalApproach(_zoa));
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, "CTO MRT");
+        Assert.True(cleared.Success, cleared.Message);
+
+        AircraftState upwind = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is UpwindPhase, 300);
+        Assert.Null(upwind.LiftoffRunway);
+        AircraftState downwind = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.EffectivePhase is DownwindPhase, 300);
+        Assert.Null(downwind.LiftoffRunway);
+        Assert.Empty(Transfers(engine, AiConnectionId.Format(tower.PositionId)));
+    }
+
+    [Fact]
     public void SameSeed_SameActionsAnomaliesAndSnapshot_WithTheLocalBrain()
     {
         if (_zoa is null)
@@ -429,6 +619,92 @@ public partial class LocalBrainE2ETests
             WithoutVirtualNodeIds(JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default))
         );
     }
+
+    /// <summary>Issues TG and ticks to the option's liftoff: on the runway in the touch-and-go, then airborne again.</summary>
+    private static AircraftState FlyTouchAndGo(SimulationEngine engine)
+    {
+        CommandResult option = engine.SendCommand(LocalRulesTests.Callsign, "TG");
+        Assert.True(option.Success, option.Message);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => (ac.Phases?.CurrentPhase is TouchAndGoPhase) && ac.IsOnGround, 600);
+        return AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => !ac.IsOnGround, 300);
+    }
+
+    /// <summary>A touch-and-go, then out of the circuit on a heading once the option's climb is done.</summary>
+    private static void ClimbOutOfATouchAndGo(SimulationEngine engine)
+    {
+        FlyTouchAndGo(engine);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.CurrentPhase is not TouchAndGoPhase, 120);
+        CommandResult heading = engine.SendCommand(LocalRulesTests.Callsign, "FH 330");
+        Assert.True(heading.Success, heading.Message);
+    }
+
+    /// <summary>
+    /// Puts the aircraft on the OAK 30 final approach course 6 nm out, on the glideslope at 1,900 ft and 170 kt, and clears it for
+    /// the ILS.
+    /// </summary>
+    private static void ClearForTheIlsOnFinal(SimulationEngine engine)
+    {
+        AircraftState aircraft = Departure(engine);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        aircraft.Position = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            6
+        );
+        aircraft.TrueHeading = runway.TrueHeading;
+        aircraft.Altitude = 1900;
+        aircraft.VerticalSpeed = 0;
+        aircraft.Targets.TargetAltitude = 1900;
+        aircraft.Targets.AssignedAltitude = 1900;
+        aircraft.IndicatedAirspeed = 170;
+        aircraft.Targets.TargetSpeed = 170;
+        CommandResult cleared = engine.SendCommand(LocalRulesTests.Callsign, "CAPP I30 OAK");
+        Assert.True(cleared.Success, cleared.Message);
+    }
+
+    /// <summary>
+    /// One second of a pattern-exit departure under the AI Tower: records the leg it flies (<paramref name="flown"/>, in order),
+    /// asserts its liftoff runway is still set on that leg and that no CT came before the pattern exit completed. True once the
+    /// exit is complete.
+    /// </summary>
+    private static bool ObservePatternExitSecond(SimulationEngine engine, string towerId, string exit, int t, List<string> flown)
+    {
+        AircraftState departure = Departure(engine);
+        if (PatternExitLegOf(departure) is { } legName)
+        {
+            RecordLeg(flown, legName);
+            Assert.True(departure.LiftoffRunway is not null, $"no liftoff runway on the {legName} at t={t}");
+        }
+
+        bool exitCompleted = IsPatternExitCompleted(departure);
+        string phase = CurrentPhaseName(departure);
+        Assert.True(exitCompleted || !Transfers(engine, towerId).Any(), $"transferred on the {phase} before the pattern exit completed, t={t}");
+        if (exitCompleted && Transfers(engine, towerId).Any())
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"{exit}: CT at t={t} with phase {phase}, heading {departure.TrueHeading.Degrees:F0}");
+        }
+
+        return exitCompleted;
+    }
+
+    /// <summary>The pattern-exit leg the aircraft flies (a 360 on one included), by phase type name; null on any other phase.</summary>
+    private static string? PatternExitLegOf(AircraftState departure) =>
+        (departure.Phases?.EffectivePhase is (UpwindPhase or CrosswindPhase or PatternExitPhase or MakeTurnPhase) and { } leg)
+            ? leg.GetType().Name
+            : null;
+
+    private static void RecordLeg(List<string> flown, string legName)
+    {
+        if (flown.LastOrDefault() != legName)
+        {
+            flown.Add(legName);
+        }
+    }
+
+    private static bool IsPatternExitCompleted(AircraftState departure) =>
+        departure.Phases?.Phases.Exists(p => p is PatternExitPhase { Status: PhaseStatus.Completed }) ?? false;
+
+    private static string CurrentPhaseName(AircraftState departure) => departure.Phases?.CurrentPhase?.Name ?? "none";
 
     private SimulationEngine LoadWithLocal(string scenarioJson, int seed, AiPositionConfig tower, AiPositionConfig approach) =>
         AiTestFixture.LoadWith(

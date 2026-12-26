@@ -48,11 +48,13 @@ public static class GroundFrame
 
     /// <summary>
     /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>, and
-    /// <paramref name="runway"/>, the runway the roll was on, recorded as the aircraft's <see cref="AircraftState.LiftoffRunway"/>.
+    /// <paramref name="runway"/>, the runway the roll was on, recorded as the aircraft's <see cref="AircraftState.LiftoffRunway"/>,
+    /// and one more <see cref="AircraftState.LiftoffCount"/>.
     /// </summary>
     public static void LiftOff(AircraftState aircraft, double iasKts, RunwayInfo? runway)
     {
         LeaveGround(aircraft, iasKts);
         aircraft.LiftoffRunway = runway;
+        aircraft.LiftoffCount++;
     }
 }

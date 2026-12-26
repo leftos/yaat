@@ -645,6 +645,7 @@ public static class ApproachCommandHandler
         ApproachClearance immClearance = BuildClearance(procedure, transition, airport, facResult, approachRunway, cmd.Force);
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = immClearance };
+        aircraft.ClearLiftoffForApproachClearance();
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Clear assigned heading — approach takes over steering
@@ -916,6 +917,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
+        aircraft.ClearLiftoffForApproachClearance();
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // Insert procedure turn (PI) if needed — approach navigation then flies the common route from the first
@@ -1044,6 +1046,7 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
+        aircraft.ClearLiftoffForApproachClearance();
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
 
         // The intercept's threshold is the landing threshold: its distance is scored against the
@@ -1483,6 +1486,7 @@ public static class ApproachCommandHandler
             PatternAltitudeFloorFt = PatternAltitudeFloor.Carry(cmd.AtOrAboveFt, aircraft.Phases),
             PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(cmd.AtOrAboveFt, aircraft.Phases),
         };
+        aircraft.ClearLiftoffForApproachClearance();
         // A new visual clearance starts with no loss of visual reference kept from an earlier one.
         aircraft.Approach.SuppressedVisualLoss = Phases.Tower.AutoGoAroundReasons.None;
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
@@ -3712,6 +3716,7 @@ public static class ApproachCommandHandler
         // handler is not given the dispatch context.
         aircraft.Phases?.Clear(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
         aircraft.Phases = new PhaseList { AssignedRunway = pending.AssignedRunway, ActiveApproach = pending.Clearance };
+        aircraft.ClearLiftoffForApproachClearance();
         aircraft.Phases.Add(new FinalApproachPhase());
         bool isHeli = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
         aircraft.Phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());

@@ -43,7 +43,7 @@ public class AircraftSituationState
     /// <summary>
     /// Whether the aircraft was arriving at the last <c>Situation</c> step: cleared for an approach
     /// (<see cref="Yaat.Sim.Phases.PhaseList.ActiveApproach"/>) or in the tower's arrival side
-    /// (<see cref="Yaat.Sim.Phases.TowerCabPhases.IsArrivalSide"/> on the effective phase). The step clears
+    /// (<see cref="Yaat.Sim.Phases.TowerCabPhases.IsArriving"/>: a pattern-exit departure's own legs are not). The step clears
     /// <see cref="AircraftState.LiftoffRunway"/> on the second this turns true, so an option's liftoff inside the arrival side
     /// keeps the runway it records. False until the step first sees the aircraft arriving.
     /// </summary>

@@ -11,16 +11,19 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// (<c>CT &lt;callsign&gt;</c>, <see cref="DeparturePosition"/>) about half a mile past the runway end (7110.65 §3-9-3.b.1).
 /// The rule watches an aircraft that lifted off one of the airport's runways (<see cref="AircraftState.LiftoffRunway"/>,
 /// recorded at liftoff), whatever its phase and even with its phase chain cleared, from when it is first seen airborne
-/// within <see cref="WatchRadiusNm"/> of that runway until it is transferred or that far from the runway. The transfer
+/// within <see cref="WatchRadiusNm"/> of that runway until it is transferred or that far from the runway; each new liftoff
+/// (<see cref="AircraftState.LiftoffCount"/>) re-arms the watch, so every option's climb-out is transferred (§4-8-12). The transfer
 /// becomes due at <see cref="HandoffClearOfRunwayNm"/> from the runway (its threshold-to-end segment: along the course once
 /// past the end, abeam it for a turn before the end); think time and pacing then apply as for every rule. A military
 /// turboprop or turbojet other than a transport or cargo type (<see cref="IsMilitaryTurbojetOrTurboprop"/>) is not
-/// transferred below <see cref="MilitaryMinAglFt"/> above the runway (§3-9-3.b.2). It scans the whole snapshot, since a SID
-/// departure leaves Local's jurisdiction once its departure procedure starts. VFR, closed-traffic and helicopter departures
-/// are left alone, as is an aircraft in the tower's arrival side (a circuit, a final, a landing, a go-around), and so is a
-/// pilot already tuned to a radar position (the student's included), or tuned to nothing (on the student's frequency) when
-/// the student's own position is its departure position. With no departure position found nothing is said, and the miss
-/// is logged once per aircraft.
+/// transferred below <see cref="MilitaryMinAglFt"/> above the runway (§3-9-3.b.2), and a pattern-exit departure (CTO MRC/MRD/MLC/MLD)
+/// not before its exit is complete, on its exit heading (AIM 4-3-3, <see cref="TowerCabPhases.IsFlyingAPatternExit"/>). It
+/// scans the whole snapshot, since a SID departure leaves Local's jurisdiction once its departure procedure starts. VFR,
+/// closed-traffic and helicopter departures are left alone, as is an aircraft arriving in the tower's arrival side (a
+/// circuit, a final, a landing, a go-around: <see cref="TowerCabPhases.IsArriving"/>, which leaves out a pattern-exit departure's own
+/// legs), and so is a pilot already tuned to a radar position (the student's included), or tuned to nothing (on the student's
+/// frequency) when the student's own position is its departure position. With no departure position found nothing is said,
+/// and the miss is logged once per aircraft.
 /// </summary>
 public sealed class HandToDepartureRule : IDecisionRule
 {
@@ -146,6 +149,7 @@ public sealed class HandToDepartureRule : IDecisionRule
         (watched.Memo.Intent != GroundIntent.HandedToDeparture)
         && !IsTunedToRadar(aircraft)
         && (watched.ClearNm >= HandoffClearOfRunwayNm)
+        && !TowerCabPhases.IsFlyingAPatternExit(aircraft)
         && (!IsMilitaryTurbojetOrTurboprop(aircraft) || (aircraft.Altitude - watched.Runway.ElevationFt >= MilitaryMinAglFt));
 
     /// <summary>
@@ -183,6 +187,7 @@ public sealed class HandToDepartureRule : IDecisionRule
     private static AiAircraftMemo? WatchingMemo(AiRuleScope scope, AircraftState aircraft)
     {
         scope.Memos.TryGetValue(aircraft.Callsign, out AiAircraftMemo? memo);
+        RearmForANewLiftoff(memo, aircraft);
         if (
             ((memo?.DepartureWatch ?? LocalDepartureWatch.None) == LocalDepartureWatch.None)
             && (WatchableDepartureRunway(aircraft, scope.Position.AirportIds) is not null)
@@ -190,9 +195,30 @@ public sealed class HandToDepartureRule : IDecisionRule
         {
             memo = scope.MemoFor(aircraft);
             memo.DepartureWatch = LocalDepartureWatch.Watching;
+            memo.WatchedLiftoff = aircraft.LiftoffCount;
         }
 
         return (memo?.DepartureWatch == LocalDepartureWatch.Watching) ? memo : null;
+    }
+
+    /// <summary>
+    /// Re-arms the watch for a liftoff after the one it watched (an option's climb-out once the aircraft was brought back): a
+    /// memo whose <see cref="AiAircraftMemo.WatchedLiftoff"/> is not the aircraft's <see cref="AircraftState.LiftoffCount"/>
+    /// forgets its transfer and its watch, so the new climb-out is watched and transferred as a new departure (7110.65 §4-8-12).
+    /// </summary>
+    private static void RearmForANewLiftoff(AiAircraftMemo? memo, AircraftState aircraft)
+    {
+        if ((memo is null) || (memo.WatchedLiftoff == aircraft.LiftoffCount))
+        {
+            return;
+        }
+
+        if (memo.Intent == GroundIntent.HandedToDeparture)
+        {
+            memo.Intent = GroundIntent.None;
+        }
+
+        memo.DepartureWatch = LocalDepartureWatch.None;
     }
 
     /// <summary>
@@ -222,15 +248,16 @@ public sealed class HandToDepartureRule : IDecisionRule
         && IsTransferredDepartureType(aircraft);
 
     /// <summary>
-    /// A departure the rule transfers: IFR, fixed-wing, not flying closed traffic and not in the tower's arrival side (a
-    /// circuit, a final, a landing or a go-around, <see cref="TowerCabPhases.IsArrivalSide"/>), which the tower keeps. The
-    /// pilot's airborne check-in reads it too, to wait for this rule's transfer instead of calling the student at liftoff.
+    /// A departure the rule transfers: IFR, fixed-wing, not flying closed traffic and not arriving in the tower's arrival side
+    /// (a circuit, a final, a landing or a go-around, <see cref="TowerCabPhases.IsArriving"/>: a pattern-exit departure's own
+    /// legs are its departure), which the tower keeps. The pilot's airborne check-in reads it too, to wait for this rule's
+    /// transfer instead of calling the student at liftoff.
     /// </summary>
     internal static bool IsTransferredDepartureType(AircraftState aircraft) =>
         string.Equals(aircraft.FlightPlan.FlightRules, "IFR", StringComparison.OrdinalIgnoreCase)
         && (AircraftCategorization.Categorize(aircraft.AircraftType) != AircraftCategory.Helicopter)
         && !IsClosedTraffic(aircraft)
-        && !TowerCabPhases.IsArrivalSide(aircraft.Phases?.EffectivePhase);
+        && !TowerCabPhases.IsArriving(aircraft);
 
     private static bool IsClosedTraffic(AircraftState aircraft) =>
         aircraft.Phases?.CurrentPhase

@@ -405,12 +405,27 @@ public class AircraftState
     /// <summary>
     /// The runway the aircraft last lifted off, recorded at every runway liftoff (<see cref="GroundFrame.LiftOff"/>: a takeoff,
     /// a runway spawn's included, a touch-and-go or a stop-and-go) and cleared on the second the aircraft turns arriving, cleared
-    /// for an approach or into the tower's arrival side (<see cref="Simulation.SimulationEngine.TickSituation"/>). Null for an
-    /// aircraft that has not taken off in the sim (an airborne spawn), and from the second it turns arriving until its next
-    /// liftoff. The AI Tower's departure transfer (<see cref="ControllerAi.Rules.HandToDepartureRule"/>) and the
-    /// pilot's wait for it read it, whatever the aircraft's phase. Snapshot-serialized.
+    /// for an approach or into the tower's arrival side (<see cref="Simulation.SimulationEngine.TickSituation"/>), and on every
+    /// new approach clearance (<see cref="ClearLiftoffForApproachClearance"/>). Null for an aircraft that has not taken off in the
+    /// sim (an airborne spawn), and from the second it turns arriving or is cleared for an approach until its next liftoff.
+    /// The AI Tower's departure transfer (<see cref="ControllerAi.Rules.HandToDepartureRule"/>) and the pilot's wait for it read
+    /// it, whatever the aircraft's phase. Snapshot-serialized.
     /// </summary>
     public RunwayInfo? LiftoffRunway { get; set; }
+
+    /// <summary>
+    /// Ends the aircraft's departure on a new approach clearance, at every command that assigns
+    /// <see cref="PhaseList.ActiveApproach"/>: clears <see cref="LiftoffRunway"/>, so an aircraft cleared for its next approach
+    /// after an option's liftoff is no departure the AI Tower watches.
+    /// </summary>
+    public void ClearLiftoffForApproachClearance() => LiftoffRunway = null;
+
+    /// <summary>
+    /// How many runway liftoffs the aircraft has made in the sim (<see cref="GroundFrame.LiftOff"/>: a takeoff, a touch-and-go or
+    /// a stop-and-go). The AI Tower's departure watch (<see cref="ControllerAi.Rules.HandToDepartureRule"/>) re-arms on a new
+    /// count, so every option's climb-out is transferred. Snapshot-serialized.
+    /// </summary>
+    public int LiftoffCount { get; set; }
 
     /// <summary>
     /// The instructor has been warned once that this aircraft's airborne check-in is held because the pilot is tuned to another
@@ -1012,6 +1027,7 @@ public class AircraftState
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
             TunedByAiTransfer = dto.TunedByAiTransfer,
             LiftoffRunway = dto.LiftoffRunway is null ? null : RunwayInfo.FromSnapshot(dto.LiftoffRunway),
+            LiftoffCount = dto.LiftoffCount,
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             ClearedDestination = dto.ClearedDestination ?? "",
             FiledCruiseAltitudeFt = dto.FiledCruiseAltitudeFt,
@@ -1159,6 +1175,7 @@ public class AircraftState
             TunedPosition = TunedPosition?.ToSnapshot(),
             TunedByAiTransfer = TunedByAiTransfer,
             LiftoffRunway = LiftoffRunway?.ToSnapshot(),
+            LiftoffCount = LiftoffCount,
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             ClearedDestination = ClearedDestination,
             FiledCruiseAltitudeFt = FiledCruiseAltitudeFt,

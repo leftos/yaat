@@ -324,6 +324,8 @@ public class LocalRulesTests
     [Theory]
     [InlineData("downwind")]
     [InlineData("go-around")]
+    [InlineData("final")]
+    [InlineData("landing")]
     public void WatchedDeparture_InTheTowersArrivalSide_IsNotTransferred(string phase)
     {
         if (_zoa is null)
@@ -338,14 +340,26 @@ public class LocalRulesTests
 
         RunwayInfo runway = departure.LiftoffRunway!;
         departure.Phases = new PhaseList { AssignedRunway = runway };
-        departure.Phases.Add(phase == "downwind" ? new DownwindPhase() : new GoAroundPhase());
+        departure.Phases.Add(ArrivalSidePhase(phase));
         departure.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
         Assert.True(TowerCabPhases.IsArrivalSide(departure.Phases.EffectivePhase));
+        // Kept airborne (the rule alone runs, no physics), so only the arrival side keeps it from the transfer.
+        Assert.False(departure.IsOnGround);
 
         harness.RunUntil(departure, 1001, 1020);
 
         Assert.Empty(harness.Sink.Issued);
     }
+
+    private static Phase ArrivalSidePhase(string phase) =>
+        phase switch
+        {
+            "downwind" => new DownwindPhase(),
+            "go-around" => new GoAroundPhase(),
+            "final" => new FinalApproachPhase(),
+            "landing" => new LandingPhase(),
+            _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "not an arrival-side phase of this test"),
+        };
 
     [Fact]
     public void DepartureTurningBeforeTheRunwayEnd_IsTransferredHalfAMileClearOfTheRunway()

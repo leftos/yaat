@@ -291,6 +291,7 @@ public static partial class CommandDispatcher
         }
 
         phases.ActiveApproach = clearance;
+        aircraft.ClearLiftoffForApproachClearance();
         return ClearApproachInPlace(compound, aircraft, clearance, ctx);
     }
 

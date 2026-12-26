@@ -155,7 +155,8 @@ public static class PilotProactive
 
     /// <summary>
     /// The airborne check-in's gates before the line is built: solo mode, airborne, no initial contact yet, outside the tower's
-    /// arrival side, a non-GND student position, and the facility SOP allowing the call (<see cref="PilotInitialContactEligibility"/>).
+    /// arrival side and past any pattern exit, a non-GND student position, and the facility SOP allowing the call
+    /// (<see cref="PilotInitialContactEligibility"/>).
     /// </summary>
     private static bool IsAirborneCheckInDue(AircraftState aircraft, SimScenarioState scenario)
     {
@@ -176,8 +177,9 @@ public static class PilotProactive
 
         // Inside the tower's arrival-side jurisdiction (final, landing, pattern, go-around) the pilot is the tower's:
         // an aircraft on a three-mile final never makes an initial call to approach, even when a tower staffed by the
-        // AI answered its on-final call and the human student is the radar position (AIM 5-4-3.a).
-        if (Phases.TowerCabPhases.IsArrivalSide(aircraft.Phases?.EffectivePhase))
+        // AI answered its on-final call and the human student is the radar position (AIM 5-4-3.a). A pattern-exit departure is
+        // the tower's until its exit is complete: it calls departure only once on its exit heading (TowerCabPhases).
+        if (Phases.TowerCabPhases.IsArriving(aircraft) || Phases.TowerCabPhases.IsFlyingAPatternExit(aircraft))
         {
             return false;
         }

@@ -838,6 +838,7 @@ internal static class PatternCommandHandler
             PatternAltitudeFloorFt = PatternAltitudeFloor.Carry(request.AtOrAboveFt, aircraft.Phases),
             PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(request.AtOrAboveFt, aircraft.Phases),
         };
+        aircraft.ClearLiftoffForApproachClearance();
         NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
         phases.LandingClearance = standingClearance;
         phases.ClearedRunwayId = standingClearedRunwayId;
@@ -4892,6 +4893,7 @@ internal static class PatternCommandHandler
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         PhaseList phases = aircraft.Phases!;
         phases.ActiveApproach = BuildVisualClearanceForIfr(aircraft, newRunway);
+        aircraft.ClearLiftoffForApproachClearance();
         if (phases.ClearedRunwayId is not null)
         {
             phases.ClearedRunwayId = newRunway.Designator;

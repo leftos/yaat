@@ -48,6 +48,12 @@ public sealed class AiAircraftMemo
     /// <summary>The Local brain's departure watch on the aircraft (<see cref="Rules.HandToDepartureRule"/>).</summary>
     public LocalDepartureWatch DepartureWatch { get; set; }
 
+    /// <summary>
+    /// The aircraft's <see cref="AircraftState.LiftoffCount"/> when the departure watch latched: a later liftoff re-arms the
+    /// watch (<see cref="Rules.HandToDepartureRule"/>).
+    /// </summary>
+    public int WatchedLiftoff { get; set; }
+
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
     public AiCommandRequest? InFlight { get; private set; }
 
@@ -101,7 +107,10 @@ public sealed class AiAircraftMemo
         EffectDeadlineSeconds = now + effectWindowSeconds;
     }
 
-    /// <summary>Records the host's verdict on the in-flight command: a success clears the ledger, a rejection backs off and eventually gives up.</summary>
+    /// <summary>
+    /// Records the host's verdict on the in-flight command: a success clears the ledger, a rejection backs off and eventually
+    /// gives up.
+    /// </summary>
     public void Complete(bool success, double now)
     {
         InFlight = null;
