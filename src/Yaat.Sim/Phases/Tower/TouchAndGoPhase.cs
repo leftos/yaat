@@ -163,7 +163,7 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
             if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
             {
                 _airborne = true;
-                GroundFrame.LeaveGround(ctx.Aircraft, vr);
+                GroundFrame.LiftOff(ctx.Aircraft, vr, ctx.Runway);
                 LogAirborne(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
@@ -41,6 +42,10 @@ public static class PilotProactive
     /// student's frequency (<see cref="AircraftState.TunedPosition"/> null). A pilot tuned to a position that is neither the
     /// student's, an AI-staffed one, nor its own track owner, with no handoff to the student pending, holds the call instead:
     /// the instructor is warned once (<see cref="AircraftState.AirborneCheckInHeldWarned"/>) and the check-in stays owed.
+    /// A pilot working an AI-staffed position waits with no warning (<see cref="IsWaitingOnAnAiPosition"/>): a departure the
+    /// AI Tower will transfer, until that transfer about half a mile past the runway end (7110.65 §3-9-3.b.1), and a pilot on
+    /// an AI-staffed radar position an AI controller's CT moved it to, until that position's own transfer puts it on the
+    /// student's frequency or the aircraft is too far from the runway it lifted off for that position to still work it.
     /// A VFR check-in is recorded as a pending request (<see cref="RecordVfrCheckIn"/>): the Class B request it carries, else
     /// an initial-contact request the pilot re-calls once if the controller never answers. <paramref name="airspace"/>
     /// places the Class B ahead.
@@ -52,7 +57,7 @@ public static class PilotProactive
         Func<string, LatLon?> airportLookup
     )
     {
-        if (!IsAirborneCheckInDue(aircraft, scenario))
+        if (!IsAirborneCheckInDue(aircraft, scenario) || IsWaitingOnAnAiPosition(aircraft, scenario))
         {
             return;
         }
@@ -63,13 +68,7 @@ public static class PilotProactive
             return;
         }
 
-        if (PrimaryAirportPosition(scenario, airportLookup) is not { } airportPos)
-        {
-            return;
-        }
-
-        PilotSpeechText? line = PilotResponder.BuildAirborneCheckIn(aircraft, scenario, airportPos, airspace, airportLookup);
-        if (line is null)
+        if (BuildAirborneCheckInLine(aircraft, scenario, airspace, airportLookup) is not { } line)
         {
             return;
         }
@@ -82,7 +81,29 @@ public static class PilotProactive
             return;
         }
 
-        // The check-in is the pilot's initial call to the student: it is now on the student's frequency.
+        CheckInWithTheStudent(aircraft, scenario, airspace, airportLookup, line);
+    }
+
+    /// <summary>The airborne check-in line, or null when the scenario has no primary airport position or there is nothing to say.</summary>
+    private static PilotSpeechText? BuildAirborneCheckInLine(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup
+    ) =>
+        (PrimaryAirportPosition(scenario, airportLookup) is { } airportPos)
+            ? PilotResponder.BuildAirborneCheckIn(aircraft, scenario, airportPos, airspace, airportLookup)
+            : null;
+
+    /// <summary>Makes the check-in: the pilot's initial call to the student, which puts it on the student's frequency.</summary>
+    private static void CheckInWithTheStudent(
+        AircraftState aircraft,
+        SimScenarioState scenario,
+        AirspaceDatabase airspace,
+        Func<string, LatLon?> airportLookup,
+        PilotSpeechText line
+    )
+    {
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: true);
         aircraft.HasMadeInitialContact = true;
         aircraft.TunedPosition = null;
@@ -185,6 +206,63 @@ public static class PilotProactive
     {
         string? primaryAirport = scenario.PrimaryAirportId;
         return string.IsNullOrEmpty(primaryAirport) ? null : airportLookup(primaryAirport);
+    }
+
+    /// <summary>
+    /// Whether the pilot is working an AI-staffed position and the check-in waits, with no warning: the expected handoff, not a
+    /// fault. Either the AI Tower will transfer it (<see cref="IsAwaitingTheAiTowersTransfer"/>), or an AI controller's CT moved
+    /// it to an AI-staffed radar position that could still work it (<see cref="IsAwaitingTheAiRadarTransfer"/>). A pilot
+    /// auto-tracked to an AI-owned track was moved by no CT and keeps the SOP-gated check-in.
+    /// </summary>
+    private static bool IsWaitingOnAnAiPosition(AircraftState aircraft, SimScenarioState scenario) =>
+        (TunedAiPosition(aircraft, scenario.PilotContacts) is { } tuned)
+        && (IsAwaitingTheAiRadarTransfer(aircraft, tuned.Owner) || IsAwaitingTheAiTowersTransfer(aircraft, tuned.Owner, tuned.AirportIds));
+
+    /// <summary>
+    /// Whether the pilot, moved by an AI controller's CT (<see cref="AircraftState.TunedByAiTransfer"/>) to the AI-staffed
+    /// radar position <paramref name="owner"/>, waits for that position's own transfer to the student: only while the position
+    /// could still work it, within <see cref="HandToDepartureRule.WatchRadiusNm"/> of the runway it lifted off
+    /// (<see cref="AircraftState.LiftoffRunway"/>), since no position's airspace is known here. Past that, or with no liftoff
+    /// runway, the pilot checks in with the student.
+    /// </summary>
+    private static bool IsAwaitingTheAiRadarTransfer(AircraftState aircraft, TrackOwner owner) =>
+        aircraft.TunedByAiTransfer
+        && DeparturePosition.IsRadar(owner.Callsign)
+        && (aircraft.LiftoffRunway is { } runway)
+        && (HandToDepartureRule.ClearOfRunwayNm(aircraft, runway) < HandToDepartureRule.WatchRadiusNm);
+
+    /// <summary>
+    /// Whether the pilot, tuned to the AI-staffed tower <paramref name="tower"/> answering for <paramref name="airportIds"/>,
+    /// waits for its transfer of communications to the student about half a mile past the runway end (7110.65 §3-9-3.b.1): a
+    /// departure that tower transfers (<see cref="HandToDepartureRule.IsTransferredDepartureType"/>), lifted off one of its
+    /// airports' runways and still inside its watch radius, whatever its phase (<see cref="HandToDepartureRule.WatchableDepartureRunway"/>).
+    /// An airborne spawn, or a departure past the watch radius with no transfer, checks in as before.
+    /// </summary>
+    private static bool IsAwaitingTheAiTowersTransfer(AircraftState aircraft, TrackOwner tower, IReadOnlyList<string> airportIds) =>
+        (AtcPositionTypeClassifier.Classify(tower.Callsign) is "TWR")
+        && HandToDepartureRule.IsTransferredDepartureType(aircraft)
+        && (HandToDepartureRule.WatchableDepartureRunway(aircraft, airportIds) is not null);
+
+    /// <summary>
+    /// The AI-staffed roster entry the pilot is tuned to, matched by callsign: its owner and the airports it answers for; null
+    /// when the pilot is tuned elsewhere or to the student.
+    /// </summary>
+    private static (TrackOwner Owner, IReadOnlyList<string> AirportIds)? TunedAiPosition(AircraftState aircraft, PilotContactRoster contacts)
+    {
+        if (aircraft.TunedPosition is not { } tuned)
+        {
+            return null;
+        }
+
+        foreach (PilotAnsweringPosition position in contacts.Positions)
+        {
+            if ((position.Agent != PilotAnsweringAgent.Student) && (position.Owner is { } owner) && tuned.IsSamePositionByCallsign(owner))
+            {
+                return (owner, position.AirportIds);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

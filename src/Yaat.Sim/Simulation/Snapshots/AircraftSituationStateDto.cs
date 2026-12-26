@@ -22,6 +22,13 @@ public sealed class AircraftSituationStateDto
     /// <summary>Whether the last <c>Situation</c> step saw the aircraft on the ground; false when absent.</summary>
     public bool WasOnGround { get; init; }
 
+    /// <summary>
+    /// Whether the last <c>Situation</c> step saw the aircraft arriving (<see cref="Yaat.Sim.Situation.AircraftSituationState.WasArriving"/>);
+    /// written only when set, so a snapshot without it deserializes with the default <see langword="false"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WasArriving { get; init; }
+
     /// <summary>The stored <see cref="Yaat.Sim.Situation.SituationFlags"/> as their fixed bits; 0 (none) when absent.</summary>
     public int Flags { get; init; }
 

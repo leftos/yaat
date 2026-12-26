@@ -370,9 +370,47 @@ public class AircraftState
     /// in solo training, cleared back to the student when the student accepts a handoff from another position. A student
     /// instruction never retunes it: one given to a pilot tuned elsewhere is not heard. A scripted or AI-controller command
     /// never tunes it. Snapshot-serialized so replays / rewinds restore post-transfer state without re-firing dependent
-    /// behavior (solo evaluator's advisory scoring; InitialClimbPhase's radar-vectors SID release).
+    /// behavior (solo evaluator's advisory scoring; InitialClimbPhase's radar-vectors SID release). Every write clears
+    /// <see cref="TunedByAiTransfer"/>: a retune ends the move an AI controller's CT recorded.
     /// </summary>
-    public TrackOwner? TunedPosition { get; set; }
+    public TrackOwner? TunedPosition
+    {
+        get => _tunedPosition;
+        set
+        {
+            _tunedPosition = value;
+            TunedByAiTransfer = false;
+        }
+    }
+
+    private TrackOwner? _tunedPosition;
+
+    /// <summary>
+    /// The pilot is on <see cref="TunedPosition"/> because an AI controller's CT moved it there (<see cref="TuneByAiTransfer"/>);
+    /// cleared by the next retune. A pilot moved to an AI-staffed radar position this way waits for that position's own
+    /// transfer before checking in with the student. Snapshot-serialized.
+    /// </summary>
+    public bool TunedByAiTransfer { get; private set; }
+
+    /// <summary>
+    /// Retunes the pilot to <paramref name="position"/> on an AI controller's CT and records that move
+    /// (<see cref="TunedByAiTransfer"/>).
+    /// </summary>
+    public void TuneByAiTransfer(TrackOwner position)
+    {
+        TunedPosition = position;
+        TunedByAiTransfer = true;
+    }
+
+    /// <summary>
+    /// The runway the aircraft last lifted off, recorded at every runway liftoff (<see cref="GroundFrame.LiftOff"/>: a takeoff,
+    /// a runway spawn's included, a touch-and-go or a stop-and-go) and cleared on the second the aircraft turns arriving, cleared
+    /// for an approach or into the tower's arrival side (<see cref="Simulation.SimulationEngine.TickSituation"/>). Null for an
+    /// aircraft that has not taken off in the sim (an airborne spawn), and from the second it turns arriving until its next
+    /// liftoff. The AI Tower's departure transfer (<see cref="ControllerAi.Rules.HandToDepartureRule"/>) and the
+    /// pilot's wait for it read it, whatever the aircraft's phase. Snapshot-serialized.
+    /// </summary>
+    public RunwayInfo? LiftoffRunway { get; set; }
 
     /// <summary>
     /// The instructor has been warned once that this aircraft's airborne check-in is held because the pilot is tuned to another
@@ -972,6 +1010,8 @@ public class AircraftState
             AiInitialContactPositionIds = new SortedSet<string>(dto.AiInitialContactPositionIds ?? [], StringComparer.Ordinal),
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
+            TunedByAiTransfer = dto.TunedByAiTransfer,
+            LiftoffRunway = dto.LiftoffRunway is null ? null : RunwayInfo.FromSnapshot(dto.LiftoffRunway),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             ClearedDestination = dto.ClearedDestination ?? "",
             FiledCruiseAltitudeFt = dto.FiledCruiseAltitudeFt,
@@ -1117,6 +1157,8 @@ public class AircraftState
             AiInitialContactPositionIds = AiInitialContactPositionIds.Count == 0 ? null : [.. AiInitialContactPositionIds],
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
             TunedPosition = TunedPosition?.ToSnapshot(),
+            TunedByAiTransfer = TunedByAiTransfer,
+            LiftoffRunway = LiftoffRunway?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             ClearedDestination = ClearedDestination,
             FiledCruiseAltitudeFt = FiledCruiseAltitudeFt,

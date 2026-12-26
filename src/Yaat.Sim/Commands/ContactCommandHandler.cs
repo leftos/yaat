@@ -156,7 +156,11 @@ public static class ContactCommandHandler
         {
             aircraft.TunedPosition = null;
         }
-        else if (!ctx.IsScenarioScripted || ctx.IsControllerAi)
+        else if (ctx.IsControllerAi)
+        {
+            aircraft.TuneByAiTransfer(tunedTo);
+        }
+        else if (!ctx.IsScenarioScripted)
         {
             aircraft.TunedPosition = tunedTo;
         }

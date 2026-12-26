@@ -296,7 +296,8 @@ public sealed partial class SimulationEngine
     /// <see cref="AircraftSituationState.Current"/> with the classifier's previous one (<see cref="PreviousSituation"/>),
     /// which its hysteresis bands read. First it stamps <see cref="AircraftSituationState.AirborneAtSeconds"/> when an aircraft the
     /// last step saw on the ground is now airborne, so every liftoff counts, including one begun inside command dispatch
-    /// and a second departure. Then it computes <see cref="AircraftSituationState.Flags"/>
+    /// and a second departure, and clears <see cref="AircraftState.LiftoffRunway"/> on the second the aircraft turns arriving
+    /// (<see cref="ClearLiftoffRunwayOnArrival"/>). Then it computes <see cref="AircraftSituationState.Flags"/>
     /// (<see cref="SituationFlagCalculator"/>) against the new situation, the stored flags, the aircraft's ground
     /// layout (resolved only while holding short or in the taxiing, holding-on-ground and rollout/exit situations: taxi
     /// and hold-short flags) and its assigned runway's own airport layout (inside-FAF), and beside them
@@ -324,6 +325,7 @@ public sealed partial class SimulationEngine
             }
 
             situation.WasOnGround = ac.IsOnGround;
+            ClearLiftoffRunwayOnArrival(ac, situation);
             situation.Current = SituationClassifier.Classify(ac, scenario.ElapsedSeconds, PreviousSituation(situation));
             RecordFlightRulesSituation(situation, ac.IsOnGround);
             // Layouts are resolved only for the phases that read them: a resolve can fetch and pin an airport's map.
@@ -346,6 +348,24 @@ public sealed partial class SimulationEngine
         {
             own.Aircraft.Situation.MeetPoints = GroundConflictDetector.MeetPointsOf(own, candidates);
         }
+    }
+
+    /// <summary>
+    /// Ends the aircraft's departure on the second it turns arriving: cleared for an approach (<see cref="PhaseList.ActiveApproach"/>)
+    /// or into the tower's arrival side (<see cref="TowerCabPhases.IsArrivalSide"/> on the effective phase) when the last step saw
+    /// it neither (<see cref="AircraftSituationState.WasArriving"/>), it clears <see cref="AircraftState.LiftoffRunway"/>, so a
+    /// fresh AI Tower never takes a returning aircraft for its departure. On the edge rather than the state: an option's liftoff
+    /// inside the arrival side (a touch-and-go, a stop-and-go) keeps the runway it records.
+    /// </summary>
+    private static void ClearLiftoffRunwayOnArrival(AircraftState ac, AircraftSituationState situation)
+    {
+        bool arriving = (ac.Phases?.ActiveApproach is not null) || TowerCabPhases.IsArrivalSide(ac.Phases?.EffectivePhase);
+        if (arriving && !situation.WasArriving)
+        {
+            ac.LiftoffRunway = null;
+        }
+
+        situation.WasArriving = arriving;
     }
 
     /// <summary>

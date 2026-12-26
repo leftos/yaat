@@ -41,6 +41,15 @@ public class AircraftSituationState
     public bool WasOnGround { get; set; }
 
     /// <summary>
+    /// Whether the aircraft was arriving at the last <c>Situation</c> step: cleared for an approach
+    /// (<see cref="Yaat.Sim.Phases.PhaseList.ActiveApproach"/>) or in the tower's arrival side
+    /// (<see cref="Yaat.Sim.Phases.TowerCabPhases.IsArrivalSide"/> on the effective phase). The step clears
+    /// <see cref="AircraftState.LiftoffRunway"/> on the second this turns true, so an option's liftoff inside the arrival side
+    /// keeps the runway it records. False until the step first sees the aircraft arriving.
+    /// </summary>
+    public bool WasArriving { get; set; }
+
+    /// <summary>
     /// The flags the last <c>Situation</c> step computed (<see cref="SituationFlagCalculator"/>); the next step reads
     /// them back as the previous second's, which the latched flags hold on. <see cref="SituationFlags.None"/> until it
     /// first runs.
@@ -75,6 +84,7 @@ public class AircraftSituationState
             LastFlightRules = (int)LastFlightRules,
             AirborneAtSeconds = AirborneAtSeconds,
             WasOnGround = WasOnGround,
+            WasArriving = WasArriving,
             Flags = (int)Flags,
             NextCrossingRunway = NextCrossingRunway,
             ExitsAhead = ExitsAhead is { } exits ? [.. exits] : null,
@@ -88,6 +98,7 @@ public class AircraftSituationState
             LastFlightRules = (AircraftSituation)dto.LastFlightRules,
             AirborneAtSeconds = dto.AirborneAtSeconds,
             WasOnGround = dto.WasOnGround,
+            WasArriving = dto.WasArriving,
             Flags = (SituationFlags)dto.Flags,
             NextCrossingRunway = dto.NextCrossingRunway,
             ExitsAhead = dto.ExitsAhead,

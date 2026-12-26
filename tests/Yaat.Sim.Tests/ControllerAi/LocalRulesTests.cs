@@ -1,10 +1,13 @@
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
@@ -208,13 +211,140 @@ public class LocalRulesTests
         }
 
         (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.6);
-        MakeStudent(engine, "OAK_DEP");
-        departure.TunedPosition = TestAiPositions.OakTower(_zoa).Identity;
-        var harness = new RuleHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
+        MakeStudent(engine, "OAK_DEP", "APP");
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        // Staffed as the host staffs it, so the pilot-contact roster holds the AI approach ahead of the student.
+        engine.Scenario!.SetAiStaffedPositions([tower, approach]);
+        Assert.Contains(engine.Scenario.PilotContacts.Positions, p => p.Owner?.Callsign == approach.Callsign);
+        departure.TunedPosition = tower.Identity;
+        var harness = new RuleHarness(engine, tower, [approach]);
 
         harness.RunUntil(departure, 1000, 1020);
 
         Assert.Equal("CT OAK_DEP", Assert.Single(harness.Sink.Issued).Canonical);
+    }
+
+    [Theory]
+    [InlineData("OAK_14_CTR", "CTR", "NCT_APP", "CT NCT_APP")]
+    [InlineData("OAK_DEP", "APP", "OAK_DEP", null)]
+    public void PilotTunedToNothing_IsTransferredUnlessTheStudentIsItsDeparturePosition(
+        string student,
+        string studentType,
+        string trackOwner,
+        string? expected
+    )
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.6);
+        MakeStudent(engine, student, studentType);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
+        engine.Scenario!.SetAiStaffedPositions([tower, approach]);
+        departure.Track.Owner = Identity(trackOwner);
+        Assert.Null(departure.TunedPosition);
+        var harness = new RuleHarness(engine, tower, [approach]);
+
+        harness.RunUntil(departure, 1000, 1020);
+
+        if (expected is null)
+        {
+            Assert.Empty(harness.Sink.Issued);
+        }
+        else
+        {
+            Assert.Equal(expected, Assert.Single(harness.Sink.Issued).Canonical);
+        }
+    }
+
+    [Fact]
+    public void LatchedDeparture_WhosePhaseChainIsCleared_IsStillTransferredHalfAMileClearOfTheRunway()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.05);
+        var harness = new RuleHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
+        harness.RunUntil(departure, 1000, 1000);
+        Assert.Empty(harness.Sink.Issued);
+
+        RunwayInfo runway = departure.Phases?.DepartureRunway ?? departure.Phases!.AssignedRunway!;
+        // What a phase-clearing command (a CFIX on a heading departure with no pending route, a hold) does to the chain.
+        CommandDispatcher.ClearPhaseChain(departure, "CFIX");
+        Assert.Null(departure.Phases);
+        departure.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
+
+        harness.RunUntil(departure, 1001, 1020);
+
+        Assert.Equal("CT NCT_APP", Assert.Single(harness.Sink.Issued).Canonical);
+    }
+
+    [Fact]
+    public void DepartureBackOnAnApproachWithinEightMiles_GetsNoTransferFromAFreshBrain()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.6);
+        RunwayInfo runway = departure.LiftoffRunway ?? throw new InvalidOperationException("no liftoff runway recorded");
+        // Back on a vector to join the OAK 30 localizer 7.5 nm out, 1.5 nm right of it, cleared for the ILS.
+        LatLon onFinal = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            7.5
+        );
+        departure.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(runway.TrueHeading.Degrees + 90), 1.5);
+        departure.TrueHeading = new TrueHeading(runway.TrueHeading.Degrees - 30);
+        departure.Altitude = 2500;
+        CommandResult cleared = engine.SendCommand(Callsign, "CAPP I30 OAK");
+        Assert.True(cleared.Success, cleared.Message);
+        AiTestFixture.Tick(engine, 2);
+
+        // The case under test: on the approach, short of the tower's arrival side, inside the tower's watch radius.
+        Assert.False(TowerCabPhases.IsArrivalSide(departure.Phases?.EffectivePhase), departure.Phases?.CurrentPhase?.Name);
+        Assert.InRange(HandToDepartureRule.ClearOfRunwayNm(departure, runway), HandToDepartureRule.HandoffClearOfRunwayNm, 8);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        departure.TunedPosition = tower.Identity;
+        // A fresh brain, as after a rewind: it never saw the aircraft depart.
+        var harness = new RuleHarness(engine, tower, [TestAiPositions.NorCalApproach(_zoa)]);
+
+        harness.RunUntil(departure, 1000, 1020);
+
+        Assert.Empty(harness.Sink.Issued);
+    }
+
+    [Theory]
+    [InlineData("downwind")]
+    [InlineData("go-around")]
+    public void WatchedDeparture_InTheTowersArrivalSide_IsNotTransferred(string phase)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.05);
+        var harness = new RuleHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
+        harness.RunUntil(departure, 1000, 1000);
+        Assert.Equal(LocalDepartureWatch.Watching, harness.Memos[Callsign].DepartureWatch);
+
+        RunwayInfo runway = departure.LiftoffRunway!;
+        departure.Phases = new PhaseList { AssignedRunway = runway };
+        departure.Phases.Add(phase == "downwind" ? new DownwindPhase() : new GoAroundPhase());
+        departure.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
+        Assert.True(TowerCabPhases.IsArrivalSide(departure.Phases.EffectivePhase));
+
+        harness.RunUntil(departure, 1001, 1020);
+
+        Assert.Empty(harness.Sink.Issued);
     }
 
     [Fact]
@@ -240,26 +370,31 @@ public class LocalRulesTests
         Assert.Equal("CT NCT_APP", Assert.Single(harness.Sink.Issued).Canonical);
     }
 
-    [Fact]
-    public void MilitaryFastJet_IsNotTransferredBelow2500FeetAboveTheRunway()
+    [Theory]
+    [InlineData("TEX2")]
+    [InlineData("T38")]
+    [InlineData("F35")]
+    [InlineData("F16")]
+    [InlineData("f18h")]
+    [InlineData("HAR")]
+    [InlineData("HAWK")]
+    public void MilitaryTurbojetOrTurboprop_IsNotTransferredBelow2500FeetAboveTheRunway(string aircraftType)
     {
         if (_zoa is null)
         {
             return;
         }
 
-        Yaat.Sim.Testing.TestVnasData.EnsureAircraftDataInitialized();
         (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.6);
-        departure.AircraftType = "F16";
-        Assert.NotNull(AircraftProfileDatabase.Get("F16")?.StaticRunUpSeconds);
+        departure.AircraftType = aircraftType;
         RunwayInfo runway = departure.Phases?.DepartureRunway ?? departure.Phases!.AssignedRunway!;
-        Assert.True(departure.Altitude - runway.ElevationFt < HandToDepartureRule.MilitaryFastJetMinAglFt);
+        Assert.True(departure.Altitude - runway.ElevationFt < HandToDepartureRule.MilitaryMinAglFt);
         var harness = new RuleHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
 
         harness.RunUntil(departure, 1000, 1020);
         Assert.Empty(harness.Sink.Issued);
 
-        departure.Altitude = runway.ElevationFt + HandToDepartureRule.MilitaryFastJetMinAglFt + 100;
+        departure.Altitude = runway.ElevationFt + HandToDepartureRule.MilitaryMinAglFt;
         harness.RunUntil(departure, 1021, 1040);
         Assert.Equal("CT NCT_APP", Assert.Single(harness.Sink.Issued).Canonical);
     }
@@ -273,7 +408,7 @@ public class LocalRulesTests
         }
 
         (SimulationEngine engine, AircraftState departure) = Departed("CTO", 0.6);
-        MakeStudent(engine, "OAK_DEP");
+        MakeStudent(engine, "OAK_DEP", "APP");
         Assert.Null(departure.TunedPosition);
         var harness = new BrainHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
 
@@ -376,12 +511,12 @@ public class LocalRulesTests
         return (engine, departure);
     }
 
-    private void MakeStudent(SimulationEngine engine, string callsign)
+    private void MakeStudent(SimulationEngine engine, string callsign, string positionType)
     {
         SimScenarioState scenario = engine.Scenario!;
         scenario.SoloTrainingMode = true;
         scenario.StudentPosition = Identity(callsign);
-        scenario.StudentPositionType = "APP";
+        scenario.StudentPositionType = positionType;
     }
 
     private TrackOwner Identity(string callsign) =>

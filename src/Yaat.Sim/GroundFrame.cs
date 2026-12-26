@@ -1,3 +1,5 @@
+using Yaat.Sim.Phases;
+
 namespace Yaat.Sim;
 
 /// <summary>
@@ -42,5 +44,15 @@ public static class GroundFrame
     {
         aircraft.IsOnGround = false;
         aircraft.IndicatedAirspeed = iasKts;
+    }
+
+    /// <summary>
+    /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>, and
+    /// <paramref name="runway"/>, the runway the roll was on, recorded as the aircraft's <see cref="AircraftState.LiftoffRunway"/>.
+    /// </summary>
+    public static void LiftOff(AircraftState aircraft, double iasKts, RunwayInfo? runway)
+    {
+        LeaveGround(aircraft, iasKts);
+        aircraft.LiftoffRunway = runway;
     }
 }

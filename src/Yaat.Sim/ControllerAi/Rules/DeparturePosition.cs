@@ -11,7 +11,8 @@ public sealed record DepartureTarget(string Callsign, string Source);
 /// <summary>
 /// The departure-control position a departure off a tower-cab airport is transferred to, AI, student or unstaffed alike.
 /// No config says which position works a runway's departures, so the first found of: the aircraft's radar track owner;
-/// the scenario's auto-track position for the airport; the student's radar position; an active AI Approach position
+/// the scenario's auto-track position for the airport; the solo student's radar position when the student works approach
+/// at the airport (whatever AI positions the pilot-contact roster also holds); an active AI Approach position
 /// covering it; the ARTCC catalog's first Approach position covering it by callsign. Tower-cab positions (TWR, GND, DEL)
 /// never count. Null when none is found.
 /// </summary>
@@ -31,7 +32,7 @@ public sealed class DeparturePosition
             return new DepartureTarget(autoTrack, "scenario auto-track position");
         }
 
-        if (StudentRadarPosition(scope, aircraft, airport) is { } student)
+        if (StudentRadarPosition(scope, airport) is { } student)
         {
             return new DepartureTarget(student, "student's radar position");
         }
@@ -63,18 +64,21 @@ public sealed class DeparturePosition
     private static string? ActiveAiApproach(AiRuleScope scope, string airport) =>
         scope.Tick.Staffing.ActivePositions.FirstOrDefault(p => (p.Role == ControlRole.Approach) && Covers(p, airport))?.Callsign;
 
-    private static string? StudentRadarPosition(AiRuleScope scope, AircraftState aircraft, string airport)
+    /// <summary>
+    /// The solo student's position when it is a radar position that works approach at the airport: with no worked range the
+    /// student works every type, as the pilot-contact roster's student step reads it.
+    /// </summary>
+    private static string? StudentRadarPosition(AiRuleScope scope, string airport)
     {
         Simulation.SimScenarioState scenario = scope.Tick.Scenario;
-        var eligibility = new InitialContactEligibilityContext(
-            scenario.StudentPosition,
-            scenario.StudentPositionType,
-            scenario.ArtccId,
-            scenario.PrimaryAirportId,
-            scenario.InitialContactTransfers
-        );
-        PilotAnsweringPosition? answering = scenario.PilotContacts.ResolveFor(aircraft, "APP", airport, eligibility, checkEligibility: false);
-        return ((answering is { Agent: PilotAnsweringAgent.Student, Owner: { } owner }) && IsRadar(owner.Callsign)) ? owner.Callsign : null;
+        if (!scenario.SoloTrainingMode || (scenario.StudentPosition is not { } student) || !IsRadar(student.Callsign))
+        {
+            return null;
+        }
+
+        StudentWorkedRange? range = scenario.PilotContacts.StudentRange;
+        bool worksApproach = (range is null) || ((AtcPositionLevels.LevelOfType("APP") is { } level) && range.Works(level, airport));
+        return worksApproach ? student.Callsign : null;
     }
 
     private string? CatalogApproach(AiRuleScope scope, string airport)

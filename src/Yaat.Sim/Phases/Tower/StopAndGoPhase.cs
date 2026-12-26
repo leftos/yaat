@@ -174,7 +174,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
             {
                 _airborne = true;
-                GroundFrame.LeaveGround(ctx.Aircraft, vr);
+                GroundFrame.LiftOff(ctx.Aircraft, vr, ctx.Runway);
                 Log.StopAndGoAirborneAtVrKts(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);

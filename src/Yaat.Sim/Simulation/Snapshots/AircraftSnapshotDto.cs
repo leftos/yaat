@@ -100,6 +100,20 @@ public sealed class AircraftSnapshotDto
     public TrackOwnerDto? TunedPosition { get; set; }
 
     /// <summary>
+    /// Whether an AI controller's CT moved the pilot to <see cref="TunedPosition"/> (<see cref="AircraftState.TunedByAiTransfer"/>).
+    /// Written only when set, so a snapshot without it deserializes with the default <see langword="false"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TunedByAiTransfer { get; init; }
+
+    /// <summary>
+    /// The runway the aircraft last lifted off (<see cref="AircraftState.LiftoffRunway"/>); null for one that has not taken off
+    /// in the sim, and then left out of the JSON, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayInfoDto? LiftoffRunway { get; init; }
+
+    /// <summary>
     /// Whether the instructor was already warned that the airborne check-in is held (<see cref="AircraftState.AirborneCheckInHeldWarned"/>).
     /// Non-required so a pre-V52 snapshot deserializes with the default <see langword="false"/>.
     /// </summary>
