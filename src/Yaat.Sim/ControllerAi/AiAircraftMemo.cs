@@ -36,6 +36,9 @@ public sealed class AiAircraftMemo
 
     public GroundIntent Intent { get; set; }
 
+    /// <summary>A pass of the transfer-to-Local rule has seen the aircraft.</summary>
+    public bool SeenByHandToLocal { get; set; }
+
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
     public AiCommandRequest? InFlight { get; private set; }
 

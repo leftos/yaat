@@ -1787,6 +1787,52 @@ public class GroundRulesTests
         Assert.True(TaxiRouteProgress.DistanceToDestinationBarFt(staged.Departure, layout) <= HandToLocalRule.HandoffDistanceFt);
     }
 
+    /// <summary>
+    /// Local signs on with the departure already inside the hand-off distance and a taxi request ready to answer: the transfer
+    /// is still said first, its think time not starting over.
+    /// </summary>
+    [Fact]
+    public void GroundBrain_TransferDueWhenLocalSignsOn_IsSaidBeforeAReadyTaxiAnswer()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TransferStaging staged = DepartureTaxiingForTransfer(_zoa, "MTN1", "C172", "100");
+        AirportGroundLayout layout = staged.Engine.ResolveGroundLayout(staged.Departure)!;
+        var brain = new GroundBrain(staged.Ground);
+        var sink = new RecordingAiCommandSink();
+        double now = staged.Now;
+        while (!(TaxiRouteProgress.DistanceToDestinationBarFt(staged.Departure, layout) <= 1000) && (now < staged.Now + 400))
+        {
+            staged.Engine.TickOneSecond();
+            now = staged.Engine.Scenario!.ElapsedSeconds;
+            staged.Other.PendingPilotRequest = null;
+            brain.Tick(AiTestFixture.Context(staged.Engine, [staged.Departure, staged.Other], [staged.Ground], now, [], sink));
+        }
+
+        Assert.True(TaxiRouteProgress.DistanceToDestinationBarFt(staged.Departure, layout) <= 1000);
+        Assert.Empty(sink.Issued);
+
+        // The last tick before Local signs on: Ground notices the taxi request, so its answer is ready on the sign-on tick.
+        staged.Engine.TickOneSecond();
+        now = staged.Engine.Scenario!.ElapsedSeconds;
+        double askedAt = now - 100;
+        AskedAt(staged.Other, PilotPendingRequestKind.Taxi, askedAt);
+        brain.Tick(AiTestFixture.Context(staged.Engine, [staged.Departure, staged.Other], [staged.Ground], now, [], sink));
+        Assert.Empty(sink.Issued);
+
+        staged.Engine.TickOneSecond();
+        now = staged.Engine.Scenario!.ElapsedSeconds;
+        AskedAt(staged.Other, PilotPendingRequestKind.Taxi, askedAt);
+        brain.Tick(AiTestFixture.Context(staged.Engine, [staged.Departure, staged.Other], [staged.Ground, staged.Tower], now, [], sink));
+
+        AiCommandRequest said = Assert.Single(sink.Issued);
+        Assert.Equal(staged.Departure.Callsign, said.Callsign);
+        Assert.Equal("CT OAK_TWR", said.Canonical);
+    }
+
     private sealed record TransferStaging(
         SimulationEngine Engine,
         AiPositionConfig Ground,

@@ -22,36 +22,43 @@ public sealed class HandToLocalRule : IQueueServingRule
 
     private readonly Dictionary<string, string?> _localByAirport = new(StringComparer.OrdinalIgnoreCase);
 
-    public string Name => "hand-to-local";
+    private const string RuleName = "hand-to-local";
+
+    public string Name => RuleName;
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
 
     public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.Transfer;
 
     /// <summary>
-    /// For every aircraft in the jurisdiction with no transfer entry: starts its think time when it is within
-    /// <see cref="TransferNoticeLeadFt"/> of coming due, and forgets it otherwise.
+    /// For every aircraft in the jurisdiction: starts its think time when it is within
+    /// <see cref="TransferNoticeLeadFt"/> of coming due, and forgets it otherwise. A transfer already due, with no think
+    /// time running for it, of an aircraft an earlier pass has seen is ready at once.
     /// </summary>
     public void BeginPass(AiRuleScope scope)
     {
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Transfer))
-            {
-                continue;
-            }
-
             AiAircraftMemo memo = scope.MemoFor(aircraft);
-            if (TransferDistanceFt(scope, aircraft, HandoffDistanceFt + TransferNoticeLeadFt) is null)
+            bool seenBefore = memo.SeenByHandToLocal;
+            memo.SeenByHandToLocal = true;
+            if (TransferDistanceFt(scope, aircraft, HandoffDistanceFt + TransferNoticeLeadFt) is { } distanceFt)
             {
-                memo.ForgetObservation(Name);
+                memo.Observe(RuleName, ObservedAt(scope.Now, aircraft.Callsign, seenBefore && (distanceFt <= HandoffDistanceFt)));
             }
             else
             {
-                memo.Observe(Name, scope.Now);
+                memo.ForgetObservation(Name);
             }
         }
     }
+
+    /// <summary>
+    /// When the think time counts from: backdated by the think time for a transfer already due to an aircraft an earlier pass saw,
+    /// so it is ready at once; otherwise now.
+    /// </summary>
+    private static double ObservedAt(double now, string callsign, bool dueAndKnown) =>
+        dueAndKnown ? now - AiPacing.ThinkTimeSeconds(callsign, RuleName) : now;
 
     /// <summary>
     /// The along-route distance to the departure-runway bar of an aircraft owed a transfer to Local once it is that close: not

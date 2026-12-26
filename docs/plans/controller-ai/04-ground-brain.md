@@ -163,6 +163,8 @@ would obscure v1 signal.
   (`HoldingShortPhase.OnStart`, roster-resolved) goes to Local, and the destination-runway hold stays Local's jurisdiction as CA0b left it.
 
   The transfer is a request-queue entry. Its think time starts `TransferNoticeLeadFt` = 400 ft before the transfer comes due, so the `CT` is ready by then.
+
+  A transfer that comes due with no think time running for it (Local signs on, or the last crossing ahead is cleared, with the aircraft already within 1,200 ft) is ready at once; on the rule's first pass over an aircraft it waits its think time. Either way the position's transmission pacing applies.
 - **The pilot side** (`Pilot/TaxiInRequest.cs`): `RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; the idle
   phase the exit ends in (`HoldingAfterExitPhase`, or `HoldingInPositionPhase` after a pull-up crossing) makes the call three seconds
   later to whoever answers ground calls (`PilotContactRoster.ResolveFor(… "GND" …)` without the airborne transfer-SOP check — a landed
