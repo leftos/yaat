@@ -5764,10 +5764,10 @@ public class GroundConflictDetectorTests
     [Fact]
     public void Crossing_MutualCollisionCourse_OneHoldsOneProceeds()
     {
-        // AAA heading 030, ZZZ 50ft due north heading 150 — both closing, heading
-        // difference 120° (not head-on), within stop distance.
+        // AAA heading 030, ZZZ 130ft due north heading 150 — both closing, heading
+        // difference 120° (not head-on), within stop distance, outlines apart where they stand.
         AircraftState aaa = MakeAircraft("AAA", new LatLon(BaseLat, BaseLon), heading: 30, gs: 10);
-        AircraftState zzz = MakeAircraft("ZZZ", new LatLon(BaseLat + 0.5 * OffsetLatPer100Ft, BaseLon), heading: 150, gs: 10);
+        AircraftState zzz = MakeAircraft("ZZZ", new LatLon(BaseLat + 1.3 * OffsetLatPer100Ft, BaseLon), heading: 150, gs: 10);
 
         var aircraft = new List<AircraftState> { aaa, zzz };
         GroundConflictDetector.ApplySpeedLimits(aircraft, null);
@@ -6098,7 +6098,7 @@ public class GroundConflictDetectorTests
     public void MutualStop_NosesDisagreeWithRoutes_RightHandRuleOnTheRoutesHolds()
     {
         var aPos = new LatLon(BaseLat, BaseLon);
-        LatLon bPos = GeoMath.ProjectPoint(aPos, new TrueHeading(45.0), 90.0 / FtPerNm);
+        LatLon bPos = GeoMath.ProjectPoint(aPos, new TrueHeading(45.0), 120.0 / FtPerNm);
 
         var layout = new AirportGroundLayout { AirportId = "TEST" };
         GroundNode aFrom = new()

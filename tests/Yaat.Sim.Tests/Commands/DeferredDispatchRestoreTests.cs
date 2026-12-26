@@ -3,6 +3,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Simulation;
 
 namespace Yaat.Sim.Tests.Commands;
 
@@ -134,7 +135,7 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         using (archive)
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            engine.Replay(archive.ToBaseSessionRecording(), 2080);
+            SfoGiveWayPrefixFixture.ReplayThroughTheWedge(engine, archive.ToBaseSessionRecording(), 2080);
             engine.TickOneSecond();
             engine.TickOneSecond();
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft("UAL2237"));
@@ -181,7 +182,7 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
         using (archive)
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-            engine.Replay(archive.ToBaseSessionRecording(), 2080);
+            SfoGiveWayPrefixFixture.ReplayThroughTheWedge(engine, archive.ToBaseSessionRecording(), 2080);
             engine.TickOneSecond();
             engine.TickOneSecond();
             CommandResult result = engine.SendCommand("UAL2237", "TAXI GL L LF F 28L HS F@LF; GIVEWAY UAL926 RWY 28L");

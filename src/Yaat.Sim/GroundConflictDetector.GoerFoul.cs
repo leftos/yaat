@@ -71,13 +71,20 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The release of <paramref name="stop"/>, with how far ahead the goer stops when both are held: the pick as chosen when the
-    /// goer has no swept path, when its path never comes into contact with the holder's outline, when it already touches it (the
-    /// first foul at its own pose), or when it is a runway crosser past its near marking; else swapped when the holder may go
-    /// (<see cref="HolderMayGo"/>); else both held, the goer stopped at its last clear sample, no later than its near marking.
+    /// goer has no swept path, when its path never comes into contact with the holder's outline, when it already touches it where
+    /// it stands (the first foul at its own pose) and its path from the next sample on leads clear
+    /// (<see cref="TouchingGoerLeadsClear"/>), or when it is a runway crosser past its near marking; else swapped when the holder
+    /// may go (<see cref="HolderMayGo"/>); else both held, the goer stopped at its last clear sample, no later than its near
+    /// marking, or where it stands when it already touches.
     /// </summary>
     private static (GoerFoulOutcome Outcome, double HoldFt) GoerFoulOutcomeOf(MutualStop stop)
     {
-        if ((FirstFoulOnto(stop.Goer, stop.Holder, PathCrossFloor.Contact) is not { Index: > 0 } foul) || IsCrosserPastNearMarking(stop.Goer))
+        if ((FirstFoulOnto(stop.Goer, stop.Holder, PathCrossFloor.Contact) is not { Index: { } index } foul) || IsCrosserPastNearMarking(stop.Goer))
+        {
+            return (GoerFoulOutcome.AsChosen, 0.0);
+        }
+
+        if ((index == 0) && TouchingGoerLeadsClear(stop, foul.Path))
         {
             return (GoerFoulOutcome.AsChosen, 0.0);
         }
@@ -87,8 +94,20 @@ public static partial class GroundConflictDetector
             return (GoerFoulOutcome.Swap, 0.0);
         }
 
-        double holdFt = Math.Min(foul.Path[foul.Index.Value - 1].AlongFt, NearMarkingRoomFt(stop.Goer));
+        double holdFt = (index == 0) ? 0.0 : Math.Min(foul.Path[index - 1].AlongFt, NearMarkingRoomFt(stop.Goer));
         return (GoerFoulOutcome.BothStop, Math.Max(holdFt, 0.0));
+    }
+
+    /// <summary>
+    /// Whether a goer whose outline already touches the holder's where it stands (under <see cref="PathCrossFloor.Contact"/>) moves
+    /// only away from it: its swept path, from the first sample that has moved off the goer's own position (the in-place
+    /// samples at no distance along are where it stands), never comes under that floor of the holder's outline. A path with no
+    /// such sample leads nowhere and so clear.
+    /// </summary>
+    private static bool TouchingGoerLeadsClear(MutualStop stop, IReadOnlyList<(PushbackPose Pose, double AlongFt)> path)
+    {
+        List<(PushbackPose Pose, double AlongFt)> moved = [.. path.SkipWhile(sample => sample.AlongFt <= 0.0)];
+        return (moved.Count == 0) || (FirstFoulAlong(stop.Goer, moved, stop.Holder, PathCrossFloor.Contact) is null);
     }
 
     /// <summary>
@@ -118,9 +137,20 @@ public static partial class GroundConflictDetector
             return null;
         }
 
-        RemainingSweep otherPose = RestingSweep(new PushbackPose(other.Position, other.TrueHeading.Degrees));
-        return new PathFoul(sweep.Path, FirstTaxierFoul(mover, sweep.Path, other, otherPose, floor));
+        return new PathFoul(sweep.Path, FirstFoulAlong(mover, sweep.Path, other, floor));
     }
+
+    /// <summary>
+    /// The index of the first sample of <paramref name="path"/> where <paramref name="mover"/>'s outline comes under
+    /// <paramref name="floor"/> of <paramref name="other"/>'s outline where it stands now (<see cref="FirstTaxierFoul"/>); null when
+    /// the whole path keeps it.
+    /// </summary>
+    private static int? FirstFoulAlong(
+        AircraftState mover,
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        AircraftState other,
+        PathCrossFloor floor
+    ) => FirstTaxierFoul(mover, path, other, RestingSweep(new PushbackPose(other.Position, other.TrueHeading.Degrees)), floor);
 
     /// <summary>Whether <paramref name="ac"/> is crossing a runway with its nose past the near holding-position marking.</summary>
     private static bool IsCrosserPastNearMarking(AircraftState ac) =>

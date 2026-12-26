@@ -1,12 +1,17 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -353,6 +358,384 @@ public partial class Yaat4226ConvergingTaxiersKeepTheirFloorTests(ITestOutputHel
             stopFt <= -nosePastFt + StopPointToleranceFt,
             $"the crosser's outline stop lets its nose run {stopFt:F1} ft, past the near marking {-nosePastFt:F1} ft ahead"
         );
+    }
+
+    /// <summary>
+    /// Two C172s nose to nose on one straight SFO taxiway edge, each routed along it through the other: the same-edge head-on
+    /// holds one, and the one it releases, whose path runs into the held one, is stopped short of it too (both held, an
+    /// outline stop on the mover that brings it to rest before its nose reaches the held one's).
+    /// </summary>
+    [Fact]
+    public void SameEdgeHeadOn_MoverPathTouchesTheHolder_BothStopShortOfContact()
+    {
+        if (BuildStraightEdge() is not { } edge)
+        {
+            return;
+        }
+
+        AircraftState a = PlaceOnEdge(edge, ("AAA1", 0.3 * edge.LengthFt, 0.0), towardTo: true);
+        AircraftState b = PlaceOnEdge(edge, ("BBB2", 0.7 * edge.LengthFt, 0.0), towardTo: false);
+        (AircraftState holder, AircraftState mover) = SameEdgeRoles(a, b);
+        double gapFt = GroundOutline.ClearanceBetween(mover, false, holder);
+
+        List<string> log = OnePass(edge.Layout, a, b);
+
+        Assert.Contains(log, line => line.Contains($"[GoerFoul] {mover.Callsign} fouls {holder.Callsign}: both held", StringComparison.Ordinal));
+        Assert.True(holder.Ground.SpeedLimit is 0.0, $"the holder is not held: limit {Kts(holder.Ground.SpeedLimit)}");
+        Assert.True(log.Any(line => IsOutlineStopOn(line, mover.Callsign)), "the mover was given no outline stop");
+        double stopFt = StopDistanceFt(mover);
+        output.WriteLine($"mover stops in {stopFt:F1} ft against a {gapFt:F1} ft gap");
+        Assert.True(stopFt < gapFt, $"the mover's stop runs {stopFt:F1} ft, into the holder {gapFt:F1} ft ahead");
+    }
+
+    /// <summary>
+    /// The same edge, the released aircraft 40 ft off the centreline and routed to the far node, so its path closes onto the
+    /// centreline and the held one; the held one, on the centreline, passes the mover's outline clear: the roles swap.
+    /// </summary>
+    [Fact]
+    public void SameEdgeHeadOn_MoverPathTouchesAHolderWhosePathIsClear_Swaps()
+    {
+        if (BuildStraightEdge() is not { } edge)
+        {
+            return;
+        }
+
+        AircraftState a = PlaceOnEdge(edge, ("AAA1", 0.2 * edge.LengthFt, SameEdgeOffsetFt), towardTo: true);
+        AircraftState b = PlaceOnEdge(edge, ("BBB2", 0.6 * edge.LengthFt, 0.0), towardTo: false);
+        (AircraftState holder, AircraftState mover) = SameEdgeRoles(a, b);
+        Assert.True(ReferenceEquals(mover, a), $"staging: the order releases {mover.Callsign}, not the offset {a.Callsign}");
+
+        List<string> log = OnePass(edge.Layout, a, b);
+
+        Assert.Contains(log, line => SwapOf(line) is { } s && string.Equals(s.Goer, mover.Callsign, StringComparison.Ordinal));
+        Assert.True(mover.Ground.SpeedLimit is 0.0, $"the swapped mover is not held: limit {Kts(mover.Ground.SpeedLimit)}");
+        Assert.DoesNotContain(log, line => IsSameEdgeHoldOn(line, holder.Callsign));
+    }
+
+    /// <summary>
+    /// Nose to nose on the edge, outlines already under the contact floor, each routed through the other: the released one's
+    /// path from its next sample still touches the held one, so it is held as well (both held, at 0 kt), never driven further in.
+    /// </summary>
+    [Fact]
+    public void SameEdgeHeadOn_ReleasedOneAlreadyTouchingAndPathTouches_IsHeld()
+    {
+        if (BuildStraightEdge() is not { } edge)
+        {
+            return;
+        }
+
+        AircraftState a = PlaceOnEdge(edge, ("AAA1", 0.4 * edge.LengthFt, 0.0), towardTo: true);
+        AircraftState b = PlaceOnEdge(edge, ("BBB2", 0.6 * edge.LengthFt, 0.0), towardTo: false);
+        CloseTo(edge, b, a, TouchingGapFt);
+        (AircraftState holder, AircraftState mover) = SameEdgeRoles(a, b);
+
+        List<string> log = OnePass(edge.Layout, a, b);
+
+        Assert.Contains(log, line => line.Contains($"[GoerFoul] {mover.Callsign} fouls {holder.Callsign}: both held", StringComparison.Ordinal));
+        Assert.True(mover.Ground.SpeedLimit is 0.0, $"the touching mover is let go: limit {Kts(mover.Ground.SpeedLimit)}");
+        Assert.True(holder.Ground.SpeedLimit is 0.0, $"the holder is not held: limit {Kts(holder.Ground.SpeedLimit)}");
+    }
+
+    /// <summary>
+    /// Tail to tail on the edge, outlines under the contact floor, each routed away from the other: the released one's path from
+    /// its next sample leads clear of the held one, so it goes (no goer-foul hold on it).
+    /// </summary>
+    [Fact]
+    public void SameEdgeHeadOn_ReleasedOneAlreadyTouchingAndPathLeadsAway_Goes()
+    {
+        if (BuildStraightEdge() is not { } edge)
+        {
+            return;
+        }
+
+        AircraftState a = PlaceOnEdge(edge, ("AAA1", 0.4 * edge.LengthFt, 0.0), towardTo: false);
+        AircraftState b = PlaceOnEdge(edge, ("BBB2", 0.6 * edge.LengthFt, 0.0), towardTo: true);
+        CloseTo(edge, b, a, TouchingGapFt);
+        (AircraftState holder, AircraftState mover) = SameEdgeRoles(a, b);
+
+        List<string> log = OnePass(edge.Layout, a, b);
+
+        Assert.True(log.Any(line => IsSameEdgeHoldOn(line, holder.Callsign)), "staging: the same-edge head-on held no one");
+        Assert.DoesNotContain(log, line => line.Contains($"[GoerFoul] {mover.Callsign} fouls", StringComparison.Ordinal));
+        Assert.DoesNotContain(log, line => IsOutlineStopOn(line, mover.Callsign));
+    }
+
+    /// <summary>How far off the edge's centreline (ft) the swap test's mover stands.</summary>
+    private const double SameEdgeOffsetFt = 40.0;
+
+    /// <summary>The clearance (ft) the touching pairs are staged at: under the 0.5 ft contact floor.</summary>
+    private const double TouchingGapFt = 0.2;
+
+    /// <summary>The shortest and longest edge (ft) the same-edge stage takes.</summary>
+    private const double SameEdgeMinFt = 250.0;
+
+    private const double SameEdgeMaxFt = 600.0;
+
+    /// <summary>A straight SFO taxiway edge: the layout, the edge's two nodes, its taxiway and its length, feet.</summary>
+    private sealed record StraightEdge(AirportGroundLayout Layout, GroundEdge Edge, GroundNode From, GroundNode To, double LengthFt);
+
+    /// <summary>The first straight taxiway edge of the SFO layout between <see cref="SameEdgeMinFt"/> and <see cref="SameEdgeMaxFt"/> long.</summary>
+    private StraightEdge? BuildStraightEdge()
+    {
+        if (SfoGroundHarness.Build(output, AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return null;
+        }
+
+        foreach (GroundEdge edge in ground.Layout.Edges.Where(e => !e.IsRunwayCenterline && !e.IsRunwayCrossingLink && !e.IsRamp))
+        {
+            double lengthFt = FeetBetween(edge.Nodes[0].Position, edge.Nodes[1].Position);
+            var seg = new TaxiRouteSegment { TaxiwayName = edge.TaxiwayName, Edge = edge.Directed(edge.Nodes[0], edge.Nodes[1]) };
+            if ((lengthFt >= SameEdgeMinFt) && (lengthFt <= SameEdgeMaxFt) && (PathPrimitiveBuilder.FromSegment(seg) is PathPrimitiveStraight))
+            {
+                output.WriteLine($"same-edge stage: {edge.TaxiwayName} {edge.Nodes[0].Id}-{edge.Nodes[1].Id}, {lengthFt:F0} ft");
+                return new StraightEdge(ground.Layout, edge, edge.Nodes[0], edge.Nodes[1], lengthFt);
+            }
+        }
+
+        Assert.Fail("staging: SFO has no straight taxiway edge for the same-edge stage");
+        return null;
+    }
+
+    /// <summary>
+    /// A C172 taxiing at 5 kt on the edge <paramref name="at"/>'s distance from its from node and lateral offset (ft, to the
+    /// right of the from→to line), nose and route along the edge toward its to node or its from node.
+    /// </summary>
+    private static AircraftState PlaceOnEdge(StraightEdge edge, (string Callsign, double AlongFt, double OffsetFt) at, bool towardTo)
+    {
+        double bearing = GeoMath.BearingTo(edge.From.Position, edge.To.Position);
+        LatLon onLine = GeoMath.ProjectPoint(edge.From.Position, new TrueHeading(bearing), at.AlongFt / GeoMath.FeetPerNm);
+        LatLon position = GeoMath.ProjectPoint(onLine, new TrueHeading(bearing + 90.0), at.OffsetFt / GeoMath.FeetPerNm);
+        (GroundNode from, GroundNode to) = towardTo ? (edge.From, edge.To) : (edge.To, edge.From);
+        var route = new TaxiRoute
+        {
+            Segments = [new TaxiRouteSegment { TaxiwayName = edge.Edge.TaxiwayName, Edge = edge.Edge.Directed(from, to) }],
+            HoldShortPoints = [],
+        };
+        AircraftState taxier = Placed(
+            edge.Layout,
+            (at.Callsign, "C172"),
+            (position, new TrueHeading(GeoMath.BearingTo(position, to.Position))),
+            route
+        );
+        taxier.IndicatedAirspeed = 5.0;
+        taxier.Phases = new PhaseList();
+        taxier.Phases.Add(new TaxiingPhase());
+        taxier.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+        return taxier;
+    }
+
+    /// <summary>Slides <paramref name="mover"/> along the edge until its outline is <paramref name="gapFt"/> from <paramref
+    /// name="fixedAc"/>'s.</summary>
+    private static void CloseTo(StraightEdge edge, AircraftState mover, AircraftState fixedAc, double gapFt)
+    {
+        double bearing = GeoMath.BearingTo(fixedAc.Position, mover.Position);
+        for (int pass = 0; pass < 4; pass++)
+        {
+            double shortFt = GroundOutline.ClearanceBetween(mover, false, fixedAc) - gapFt;
+            mover.Position = GeoMath.ProjectPoint(mover.Position, new TrueHeading(bearing + 180.0), shortFt / GeoMath.FeetPerNm);
+        }
+
+        double clearanceFt = GroundOutline.ClearanceBetween(mover, false, fixedAc);
+        Assert.True(
+            Math.Abs(clearanceFt - gapFt) < 0.05,
+            $"staging: {mover.Callsign} on {edge.Edge.TaxiwayName} closed to {clearanceFt:F2} ft of {fixedAc.Callsign}, not {gapFt:F2} ft"
+        );
+    }
+
+    /// <summary>The same-edge head-on's holder of the pair and the aircraft it releases.</summary>
+    private static (AircraftState Holder, AircraftState Mover) SameEdgeRoles(AircraftState a, AircraftState b)
+    {
+        AircraftState holder = GroundConflictDetector.SameEdgeHeadOnHolder(a, b).Holder;
+        return (holder, ReferenceEquals(holder, a) ? b : a);
+    }
+
+    /// <summary>How far <paramref name="ac"/>'s speed limit lets it roll before it stops, feet, at its braking rate.</summary>
+    private static double StopDistanceFt(AircraftState ac)
+    {
+        double limitKts = ac.Ground.SpeedLimit ?? double.PositiveInfinity;
+        double rateKtsPerSec = ac.Targets.DesiredDecelRate ?? CategoryPerformance.TaxiDecelRate(AircraftCategorization.Categorize(ac.AircraftType));
+        return limitKts * (limitKts / rateKtsPerSec) / 2.0 * (GeoMath.FeetPerNm / 3600.0);
+    }
+
+    /// <summary>Whether a detector line holds <paramref name="callsign"/> by the same-edge head-on hold.</summary>
+    private static bool IsSameEdgeHoldOn(string line, string callsign)
+    {
+        Match match = LimitLine().Match(line);
+        return match.Success
+            && string.Equals(match.Groups["ac"].Value, callsign, StringComparison.Ordinal)
+            && string.Equals(match.Groups["reason"].Value, "same-edge head-on hold", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Issue395 SFO recording at t=269: FFT756 taxies into the corner near nodes 88/87 ahead of its standoff with SKW6887, the
+    /// corner the first turn ahead of it (so the swept head, which ends on the first straight run, flies through it). Its swept path (the
+    /// goer-foul rule's, <see cref="GroundConflictDetector.TaxierTurnAboutSweep"/>) is sampled there, then the
+    /// engine ticks on sub-tick by sub-tick: every sampled pose's heading is within <see cref="SweepHeadToleranceDeg"/> of the
+    /// heading FFT756 really flew at the same distance along its track, through the corner.
+    /// </summary>
+    [Fact]
+    public void Issue395Fft756_SweptPathThroughTheCorner_FollowsTheTrackFlown()
+    {
+        if (Issue395EngineAt(Issue395SweepSecond) is not { } engine)
+        {
+            return;
+        }
+
+        AircraftState fft = engine.FindAircraft(Issue395Goer) ?? throw new InvalidOperationException($"no {Issue395Goer} at t={Issue395SweepSecond}");
+        TaxiingPhase phase = Assert.IsType<TaxiingPhase>(fft.Phases?.CurrentPhase);
+        TaxiRoute route = fft.Ground.AssignedTaxiRoute ?? throw new InvalidOperationException($"{Issue395Goer} has no route");
+        List<(PushbackPose Pose, double AlongFt)> sweep = [.. GroundConflictDetector.TaxierTurnAboutSweep(fft, phase, route).Path];
+        LogHeadSteps(fft, route);
+        List<(double AlongFt, double HeadingDeg)> flown = FlownTrack(engine, fft, Issue395TrackSeconds);
+        double flownFt = flown[^1].AlongFt;
+        output.WriteLine($"{Issue395Goer}: {sweep.Count} samples to {sweep[^1].AlongFt:F0} ft; flew {flownFt:F0} ft in {Issue395TrackSeconds} s");
+
+        (double AlongFt, double OffDeg) worst = sweep
+            .Where(s => s.AlongFt <= flownFt)
+            .Select(s => (s.AlongFt, OffDeg: Math.Abs(GeoMath.SignedBearingDifference(FlownHeadingAt(flown, s.AlongFt), s.Pose.NoseTrueDeg))))
+            .MaxBy(s => s.OffDeg);
+        output.WriteLine($"worst sweep heading off the track flown: {worst.OffDeg:F2}° at {worst.AlongFt:F1} ft along");
+        Assert.True(
+            worst.OffDeg <= SweepHeadToleranceDeg,
+            $"the sweep's pose {worst.AlongFt:F1} ft along is {worst.OffDeg:F1}° off the heading flown there"
+        );
+    }
+
+    /// <summary>Writes how many sub-ticks the pursuit head takes from <paramref name="ac"/>'s pose at its speed and held at rest.</summary>
+    private void LogHeadSteps(AircraftState ac, TaxiRoute route)
+    {
+        var start = new FirstTurnStart(
+            ac.Position,
+            ac.TrueHeading.Degrees,
+            ac.AircraftType,
+            AircraftCategorization.Categorize(ac.AircraftType),
+            ac.Ground.Layout!
+        );
+        GroundNavigator navigator = Assert.IsType<TaxiingPhase>(ac.Phases?.CurrentPhase).Navigator;
+        PursuitHead rolling = navigator.PursuitHeadFrom(route, start, ac.GroundSpeed, 800.0);
+        PursuitHead resting = navigator.PursuitHeadFrom(route, start, 0.0, 800.0);
+        output.WriteLine(
+            $"pursuit head: {rolling.Poses.Count} sub-ticks at {ac.GroundSpeed:F1} kt to {rolling.Poses[^1].AlongFt:F0} ft; "
+                + $"{resting.Poses.Count} at rest to {resting.Poses[^1].AlongFt:F0} ft"
+        );
+    }
+
+    private const string Issue395RecordingPath = "TestData/issue395-sfo-hs-taxiway-en-route-recording.zip";
+    private const string Issue395Goer = "FFT756";
+    private const int Issue395SweepSecond = 269;
+    private const int Issue395TrackSeconds = 8;
+
+    /// <summary>How far (deg) a swept pose's heading may sit off the heading flown at the same distance along.</summary>
+    private const double SweepHeadToleranceDeg = 2.5;
+
+    /// <summary>The Issue395 recording replayed to <paramref name="second"/>; null when its data is missing.</summary>
+    private SimulationEngine? Issue395EngineAt(int second)
+    {
+        TestVnasData.EnsureInitialized();
+        if ((TestVnasData.NavigationDb is null) || (RecordingLoader.Load(Issue395RecordingPath) is not { } recording))
+        {
+            return null;
+        }
+
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        var engine = new SimulationEngine(RecordingGroundData.Evergreen("the goer's swept head"), PushPlanStore.CreateShipped());
+        engine.Replay(recording, second);
+        return engine;
+    }
+
+    /// <summary>
+    /// Ticks the engine <paramref name="seconds"/> on, sub-tick by sub-tick, recording how far along its track
+    /// <paramref name="ac"/> has rolled and its heading after each sub-tick, from where it stands now.
+    /// </summary>
+    private static List<(double AlongFt, double HeadingDeg)> FlownTrack(SimulationEngine engine, AircraftState ac, int seconds)
+    {
+        var track = new List<(double AlongFt, double HeadingDeg)> { (0.0, ac.TrueHeading.Degrees) };
+        LatLon last = ac.Position;
+        RunSeconds(
+            engine,
+            (1, seconds),
+            (_, _) =>
+            {
+                double alongFt = track[^1].AlongFt + FeetBetween(last, ac.Position);
+                last = ac.Position;
+                track.Add((alongFt, ac.TrueHeading.Degrees));
+            }
+        );
+        return track;
+    }
+
+    /// <summary>The heading flown at <paramref name="alongFt"/> along the track, read between the two sub-ticks around it.</summary>
+    private static double FlownHeadingAt(List<(double AlongFt, double HeadingDeg)> track, double alongFt)
+    {
+        int after = track.FindIndex(t => t.AlongFt >= alongFt);
+        if (after <= 0)
+        {
+            return track[Math.Max(after, 0)].HeadingDeg;
+        }
+
+        (double fromFt, double fromDeg) = track[after - 1];
+        (double toFt, double toDeg) = track[after];
+        double fraction = (toFt > fromFt) ? (alongFt - fromFt) / (toFt - fromFt) : 1.0;
+        return fromDeg + (GeoMath.SignedBearingDifference(fromDeg, toDeg) * fraction);
+    }
+
+    /// <summary>
+    /// OAK's departure ground scenario under the AI ground controller: every <see cref="SideEffectSampleSeconds"/> s over its first
+    /// <see cref="SideEffectRunSeconds"/> s, both swept paths the detector builds for each taxier (its path ahead and its turn-about
+    /// path, the pursuit head included) are built, and the engine's snapshot is byte-identical before and after; a teleport or
+    /// orbit the head's throwaway flies throws in a test run, so none is reported either.
+    /// </summary>
+    [Fact]
+    public void OakDepartures_BuildingEveryTaxiersSweeps_LeavesTheEngineUntouched()
+    {
+        string scenarioPath = Path.Combine(TickRecorder.FindRepoRoot(), "docs", "atctrainer-scenario-examples", OakDeparturesScenarioFile);
+        if ((TestArtccConfig.LoadZoa() is not { } zoa) || !File.Exists(scenarioPath))
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.LoadWith(File.ReadAllText(scenarioPath), zoa, 42, [ground], "30", p => new GroundBrain(p));
+        engine.Scenario!.AutoClearedToLand = true;
+        int built = 0;
+        for (int second = 1; second <= SideEffectRunSeconds; second++)
+        {
+            AiTestFixture.Tick(engine, 1);
+            if (second % SideEffectSampleSeconds != 0)
+            {
+                continue;
+            }
+
+            string before = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+            built += BuildEveryTaxiersSweeps(engine);
+            string after = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+            Assert.True(string.Equals(before, after, StringComparison.Ordinal), $"building the taxiers' sweeps at t={second} changed the engine");
+        }
+
+        output.WriteLine($"{built} taxier sweeps built");
+        Assert.True(built > 0, "staging: no taxier was swept");
+    }
+
+    private const string OakDeparturesScenarioFile = "01H08FSWF5NCDXTQMQ3BWB0BND.json";
+    private const int SideEffectRunSeconds = 1200;
+    private const int SideEffectSampleSeconds = 10;
+
+    /// <summary>Builds both swept paths of every aircraft taxiing a route; returns how many aircraft it swept.</summary>
+    private static int BuildEveryTaxiersSweeps(SimulationEngine engine)
+    {
+        int built = 0;
+        foreach (AircraftState ac in engine.World.GetSnapshot())
+        {
+            if ((ac.Phases?.CurrentPhase is TaxiingPhase phase) && (ac.Ground.AssignedTaxiRoute is { } route))
+            {
+                GroundConflictDetector.TaxierAheadSweep(ac, phase, route);
+                GroundConflictDetector.TaxierTurnAboutSweep(ac, phase, route);
+                built++;
+            }
+        }
+
+        return built;
     }
 
     /// <summary>How far past the near marking (ft) the crosser's stop point may read, for the speed's rounding.</summary>

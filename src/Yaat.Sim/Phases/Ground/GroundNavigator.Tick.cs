@@ -212,7 +212,7 @@ public sealed partial class GroundNavigator
                 _ => NavigatorResult.ArrivedAtNode,
             };
 
-        if (OrbitLimitReached(ctx, headingBeforeDeg))
+        if (!_isDryRun && OrbitLimitReached(ctx, headingBeforeDeg))
         {
             return NavigatorResult.ArrivedAtNode;
         }
@@ -737,7 +737,10 @@ public sealed partial class GroundNavigator
         double remainingNm = BezierRemainingNm(prim);
         double remainingArcSeconds = (_bezierT >= 1.0 - 1e-9) ? 0.0 : (remainingNm * GeoMath.FeetPerNm / vFtPerSec);
         RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
-        CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        if (!_isDryRun)
+        {
+            CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        }
 
         // Mirror into targets so physics does not fight the closed-form state.
         ctx.Targets.TargetTrueHeading = new TrueHeading(tangentDeg);
@@ -889,7 +892,10 @@ public sealed partial class GroundNavigator
         ctx.Aircraft.TrueHeading = new TrueHeading(tangentDeg);
         double remainingArcSeconds = _arcRemainingSweepDeg * (Math.PI / 180.0) * prim.RadiusFt / vFtPerSec;
         RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
-        CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        if (!_isDryRun)
+        {
+            CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        }
 
         // Speed policy: cap to the primitive's own MaxSpeedKts — no
         // ComputeTargetSpeed braking-curve logic because SlowTurn primitives

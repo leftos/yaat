@@ -136,8 +136,8 @@ internal readonly record struct PathCrossFloor
     public double? RowClearanceFt { get; }
 
     /// <summary>
-    /// Whether the floor is contact alone (<see cref="GroundOutlineSweep.ContactFloorFt"/>): only outlines that touch or
-    /// overlap foul, whatever the pair's buffer.
+    /// Whether the floor is contact alone (<see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>, the path prediction's noise
+    /// margin): only outlines that come within it of touching foul, whatever the pair's buffer.
     /// </summary>
     public bool IsContact { get; }
 
@@ -148,8 +148,9 @@ internal readonly record struct PathCrossFloor
     public static PathCrossFloor PairBuffer => default;
 
     /// <summary>
-    /// Contact alone, unanchored: <see cref="GroundOutlineSweep.ContactFloorFt"/>, so a path fouls only where the two outlines
-    /// touch or overlap; the goer-foul rule's floor.
+    /// Contact alone, unanchored: <see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>, so a path fouls where the two
+    /// outlines come within the path prediction's noise of touching, and the mover stops before its outline can touch; the
+    /// goer-foul rule's floor.
     /// </summary>
     public static PathCrossFloor Contact => new(startPose: null, rowClearanceFt: null, isContact: true);
 
@@ -250,15 +251,10 @@ internal static class GroundOutlineSweep
     /// feet: sampling and rounding noise between the live outline and the path's samples, not room. It is also the floor's
     /// own lower bound, so the floor never goes to zero or below and a mover whose outline already touches a neighbour's is
     /// held rather than released. The command-time refusal of a tug move that starts inside a neighbour reads contact by the
-    /// same slack.
+    /// same slack, and so does the goer-foul rule's contact floor (<see cref="PathCrossFloor.Contact"/>): a released goer stops
+    /// before its outline can touch.
     /// </summary>
     public const double OutlineClearanceSlackFt = 0.5;
-
-    /// <summary>
-    /// The contact floor, feet: an outline clearance is 0 for touching or overlapping outlines, so this is the smallest floor
-    /// that fouls only when the outlines touch (<see cref="PathCrossFloor.Contact"/>).
-    /// </summary>
-    public const double ContactFloorFt = 0.001;
 
     /// <summary>
     /// The least row clearance the row anchor of <see cref="FloorFt"/> counts, feet [J]: about ICAO Annex 14's smallest
@@ -643,7 +639,7 @@ internal static class GroundOutlineSweep
             ReachFt = mover.Size.ReachFt + obstacleSize.ReachFt,
             MoverReachFt = mover.Size.ReachFt,
             FloorFt = mover.Floor.IsContact
-                ? ContactFloorFt
+                ? OutlineClearanceSlackFt
                 : AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
             StartClearanceFt = startFt,
             RowClearanceFt = rowFt,

@@ -19,6 +19,30 @@ public sealed class SfoGiveWayPrefixFixture
 
     public const int BeforeTaxiClearance = 2080;
 
+    /// <summary>
+    /// A second shortly before DAL935 and SKW305 come nose to nose on their taxiway (about t=1980): from here the replay runs on
+    /// until their standoff's amber line is said, the instructor deletes DAL935, and the replay goes on.
+    /// </summary>
+    public const int BeforeTheWedge = 1970;
+
+    /// <summary>How long after <see cref="BeforeTheWedge"/> the DAL935/SKW305 standoff's line must come, seconds.</summary>
+    private const int WedgeWithinSeconds = 60;
+
+    /// <summary>
+    /// Replays <paramref name="recording"/> on <paramref name="engine"/> to <paramref name="second"/>, breaking the DAL935/SKW305
+    /// standoff on the way as the RPO would (<see cref="StandoffBreak.AssertAmberThenDelete"/>): their amber wait-cycle line, then
+    /// DAL935 deleted.
+    /// </summary>
+    public static void ReplayThroughTheWedge(SimulationEngine engine, SessionRecording recording, int second)
+    {
+        engine.Replay(recording, BeforeTheWedge);
+        int stepped = StandoffBreak.AssertAmberThenDelete(engine, ("SKW305", "DAL935"), engine.ReplayOneSecond, WedgeWithinSeconds);
+        for (int t = BeforeTheWedge + stepped; t < second; t++)
+        {
+            engine.ReplayOneSecond();
+        }
+    }
+
     /// <summary>The first second after <see cref="BeforeTaxiClearance"/> the pair is 60-120 degrees apart.</summary>
     public const int FirstBandSecond = 2082;
 
@@ -71,7 +95,7 @@ public sealed class SfoGiveWayPrefixFixture
     {
         SessionRecording recording = Recording ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording archive.");
         var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, BeforeTaxiClearance);
+        ReplayThroughTheWedge(engine, recording, BeforeTaxiClearance);
         for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
         {
             engine.TickOneSecond();

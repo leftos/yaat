@@ -1409,10 +1409,8 @@ public static partial class GroundConflictDetector
 
         diagnosticLog?.Invoke($"  [SameEdgeHeadOn] dist={distFt:F0}ft, by={call.Reason}, holder={holder.Callsign}, mover={mover.Callsign}");
 
-        ApplyMinLimit(holder, 0, new LimitCause("same-edge head-on hold", mover, distFt, RoomFt: null, StopClosure.None), EdgeKind.Priority);
-        // mover gets no limit from this layer; closing-proximity (if it fires
-        // next tick when the geometry shifts) is the safety net for actual
-        // overlap, but the holder being stopped should resolve the standoff.
+        // The mover is released as every mutual stop releases its goer: it never drives its outline into the holder's.
+        HoldOneReleaseOther(new MutualStop(holder, mover, call.Reason, "same-edge head-on hold", distFt), diagnosticLog);
     }
 
     /// <summary>
