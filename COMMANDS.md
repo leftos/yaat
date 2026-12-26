@@ -2951,7 +2951,7 @@ Make an aircraft broadcast information. Output uses spoken pilot phraseology per
 ```
 AT WAITZ SALT
 AT MENLO SHDG
-AT RHV SAY position report
+AT KRHV SAY position report
 ```
 
 Triggered SAY transmissions fire when the aircraft passes within 0.5 NM of the fix (same threshold as any other `AT FIX` condition). They appear in the terminal as a `Say`-typed entry tagged to the aircraft's callsign.

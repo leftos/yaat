@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.22.2-beta [2026/12/26]
+
+### Highlights
+
+- EXIT {runway} turns a landing aircraft off onto a crossing runway, and CROSS then takes it across the next hold bar.
+- Ground aircraft stuck waiting for each other get one amber RPO line naming them, with a command to free them.
+- The ERAM Radar matches CRC far more closely: data blocks, menus, NEXRAD precipitation and ERAM-worded refusals.
+- Fix arguments name an airport by its ICAO id, such as KPAO; a bare PAO is refused unless a fix of that name is within 1 NM.
 
 ### Added
 
