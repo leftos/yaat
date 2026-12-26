@@ -6,6 +6,11 @@
 
 - A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
 
+### Fixed
+
+- RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
+- In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
+
 ## v0.22.2-beta [2026/12/26]
 
 ### Highlights
