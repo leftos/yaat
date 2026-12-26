@@ -503,6 +503,8 @@ When `RunwayExitPhase` has no committed exit and the aircraft is at or below 1 k
 - **A forced rollout** (`Phases.ForcedRollout`) backtracks on its own to the nearest free exit behind it (`TryCommitExitBehind`). `FindExitBehind` runs the same centerline walk on the reciprocal heading, under the reciprocal end's designator first so that end's no-turnoff list applies, and the end-of-runway turnoff counts.
 
   The rollout heading flips to the reciprocal only once the route to that exit is built (`BacktrackPending`, snapshotted), so a failed route build leaves the aircraft facing its rollout direction.
+
+  From the commit until the exit is cleared the phase reports `IsBacktracking` (snapshotted), and until it has vacated `RunwayOccupancy` classifies the aircraft as on the runway's surface ([runway-fouling.md](runway-fouling.md)), so the AI crossing gate stays closed (`ForcedRolloutBacktrackCrossingGateTests`).
 - **Any other aircraft** stays stopped, because reversing on the runway needs ATC approval (AIM 4-3-21.a). An exit ahead that is occupied or full is waited for.
 
   When there is no exit ahead at all, or every one ahead is occupied, the pilot reports once (`PhaseList.ReportedNoExitAhead`, snapshotted; already made if the stop began the call) with `PilotResponder.BuildUnableToExitRequestBackTaxi`: "unable to exit, request back-taxi to {twy}." naming the nearest free exit behind, or "unable to exit the runway." when there is none. The instructor terminal shows "{CS} stopped on RWY {rwy} with no exit ahead, awaiting TAXI or EXIT" ("exits ahead occupied" in place of "no exit ahead" when they are).

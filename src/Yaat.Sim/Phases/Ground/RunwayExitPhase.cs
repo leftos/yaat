@@ -152,6 +152,10 @@ public sealed class RunwayExitPhase : Phase
     // reciprocal heading once the route to it is built, and stays put if the build fails.
     private bool _backtrackPending;
 
+    // A back-taxi exit committed behind the stop, latched from the commit until the exit is cleared: the aircraft uses the
+    // runway as surface, not as a crossing. Snapshotted so a restored back-taxi keeps that classification.
+    private bool _backtracking;
+
     // The last exit's turn-entry point (ft along from the landing threshold) the no-exit stop plans against, walked on the stop's
     // first tick (NoExitStopPlan.LastExitTurnEntryAlongFt). Derived from the layout and the runway, so it stays out of the snapshot.
     private double? _noExitLastTurnEntryAlongFt;
@@ -233,6 +237,13 @@ public sealed class RunwayExitPhase : Phase
     /// centerline, then to ground.
     /// </summary>
     public bool IsOnCenterline => _state == ExitState.RollingOnCenterline;
+
+    /// <summary>
+    /// True from the commit to an exit behind the stop (a forced rollout's back-taxi, <see cref="TryCommitExitBehind"/>) until
+    /// that exit is cleared: the aircraft uses the runway as surface, not as a crossing (P/CG BACK-TAXI, 7110.65 §3-1-3.d).
+    /// <see cref="Simulation.RunwayOccupancy"/> classifies it as on the runway's surface while it has not vacated.
+    /// </summary>
+    public bool IsBacktracking => _backtrackPending || _backtracking;
 
     /// <summary>
     /// True once the turn-off is physically under way and a late exit change can no longer be honored:
@@ -546,6 +557,7 @@ public sealed class RunwayExitPhase : Phase
         _exitTaxiway = null;
         _exitPath = null;
         _backtrackPending = false;
+        _backtracking = false;
         _restorePathRejectedReason = null;
         _turnOffDecelRate = null;
     }
@@ -1361,6 +1373,7 @@ public sealed class RunwayExitPhase : Phase
             Log.ExitStoppedOnRunwayWithNo(ctx.Aircraft.Callsign, _runwayId, behind.Taxiway);
             CommitFoundExit(ctx, behind.HoldShort, behind.Taxiway, behind.Path, behind.ExitAngle, _lastResolvedPreference);
             _backtrackPending = true;
+            _backtracking = true;
             return true;
         }
 
@@ -3127,6 +3140,7 @@ public sealed class RunwayExitPhase : Phase
             TurnStarted = _turnStarted,
             TurnOffDecelRate = _turnOffDecelRate,
             BacktrackPending = _backtrackPending,
+            Backtracking = _backtracking,
             VoidedLahsoCrossingRunwayId = _voidedLahsoCrossingRunwayId,
             Vacated = _vacated,
             PullUpReachKts = _pullUpReachKts,
@@ -3181,6 +3195,7 @@ public sealed class RunwayExitPhase : Phase
             _turnStarted = dto.TurnStarted,
             _turnOffDecelRate = dto.TurnOffDecelRate,
             _backtrackPending = dto.BacktrackPending,
+            _backtracking = dto.Backtracking,
             _voidedLahsoCrossingRunwayId = dto.VoidedLahsoCrossingRunwayId,
             _vacated = dto.Vacated,
             _pullUpReachKts = dto.PullUpReachKts,

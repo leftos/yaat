@@ -921,6 +921,7 @@ public static class RunwayOccupancy
             RejectedTakeoffPhase => RunwayUseKind.OnSurface,
             RunwayExitPhase { IsOnCenterline: true } => RunwayUseKind.OnSurface,
             RunwayExitPhase { StopsTailInsideRunwayLine: true } => RunwayUseKind.OnSurface,
+            RunwayExitPhase { IsBacktracking: true, Vacated: false } => RunwayUseKind.OnSurface,
             HoldingAfterExitPhase { StoppedInsideHoldingDistance: true } => RunwayUseKind.OnSurface,
             HoldingInPositionPhase { TailInsideRunway: { } inside } when (runway is null) || RunwayIdentifier.Parse(inside).Overlaps(runway.Id) =>
                 RunwayUseKind.OnSurface,

@@ -95,6 +95,8 @@ The table lists only the steps with a data *transform*; the authoritative full c
 
 No schema bump: nothing is given up in snapshot 0, whose hash yaat-server pins. The same additive, no-bump pattern covers `LandingPhaseDto.UnableBroadcast` and `OriginalPreferenceIsRequestedExit` (false when absent) and `RunwayExitPhaseDto.TurnOffDecelRate` (null when absent: the taxi rate older builds turned off at) and `RunwayExitPhaseDto.InferredSideValue` (the default exit side `ArrivalExitSide` resolved; null when absent, which restores no side).
 
+It also covers `RunwayExitPhaseDto.Backtracking` (false when absent, and not written while false).
+
 `ControlTargetsDto.SpeedLimitsLifted` (`bool`, `WhenWritingDefault`) carries `ControlTargets.SpeedLimitsLifted`, the SPDN lift of 91.117 and Vmo/Mmo ([flight-physics.md](flight-physics.md)). It is written only when true, so every older snapshot and its hash are unchanged and restore false; no schema bump.
 
 `NavigationTargetDto.RevertMach` (double?) and `RevertMachExplicit` (bool?) carry `NavigationTarget.RevertMach` / `RevertMachExplicit`, the Mach hold a crossing speed replaced and the fix past which it is held again ([flight-physics.md](flight-physics.md)). Both are nullable and written only when set, so every older snapshot and its hash are unchanged; no schema bump. A snapshot with `RevertMach` and no `RevertMachExplicit` restores the Mach as explicit.

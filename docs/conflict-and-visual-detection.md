@@ -857,7 +857,7 @@ here and have `aviation-sim-expert` review against the local FAA references.
   `IsOnRunwayByPhase` (the phase floor of the runway rank read by `ResolveCrossing`/`ComputeClosingLimit`) no longer string-matches: it is
   `RunwayOccupancy.OccupiesSurface(RunwayOccupancy.ClassifyByPhase(ac, runway: null))`
   (`src/Yaat.Sim/Simulation/RunwayOccupancy.cs`) — phase *types* (takeoff, landing, line-up family, runway exit on the
-  centerline). That floor consults no geometry; `ComputeRank` adds the layout geometry on top (a line-up not yet over its
+  centerline, stopped with its tail inside the runway line, or back-taxiing and not yet vacated). That floor consults no geometry; `ComputeRank` adds the layout geometry on top (a line-up not yet over its
   pavement drops below runway user, and a holding-in-position aircraft over the pavement, or any aircraft still vacating, ranks
   as vacating: see Runway rank). Live-traffic shadows are the exception: they classify as `MovementState.External`
   (an obstacle, never a subject), rank by the floor alone, and `IsOnRunwayByPhase` reads `Ground.ExternalOnRunway`, a per-tick flag the detector fills from

@@ -51,6 +51,10 @@ An exit onto another runway (`EXIT 1L` off 28R) is the exception in `ClassifyByP
 
 The simulated tower's crossing-runway check (`SimulatedTowerRunwayGuard`) does not count that occupancy, so a 28L departure is not held for a lander holding on 1L short of 28L, while a lander rolling out on 1L itself still holds it. A caller that asks with no runway is unaffected.
 
+**A runway-exit aircraft still on the runway.** `ClassifyByPhase` returns `OnSurface` for a `RunwayExitPhase` while it rolls on the centreline (`IsOnCenterline`), when it stops with its tail inside the runway line (`StopsTailInsideRunwayLine`), and while it back-taxis to a forced rollout's exit behind it (`IsBacktracking`) and has not vacated (`Vacated`: the tail past the holding position marking).
+
+A back-taxi is the exception to the edge-line rule for a leaving aircraft: it uses the runway as surface, not as a crossing (P/CG BACK-TAXI, 7110.65 3-1-3), so it stays `OnSurface` past the runway edge until its tail passes the marking.
+
 ## Touch-and-go, stop-and-go and low approach (`ClassifyByPhase`)
 
 7110.65 3-8-2 makes a touch-and-go an arrival until touchdown and a departure after, and a stop-and-go an arrival until its complete stop and a departure after. `ClassifyByPhase` flips both at liftoff as a simplification; its consumers judge the ground interval before it by 3-10-3.a.2 (`SameRunwaySeparation.IsOptionCountedAsDeparting`, `IsOptionOnTheGround`).
