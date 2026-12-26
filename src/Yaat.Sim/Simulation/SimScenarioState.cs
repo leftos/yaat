@@ -327,6 +327,14 @@ public sealed class SimScenarioState
     public bool FinalApproachSpeedVarietyEnabled { get; set; }
 
     /// <summary>
+    /// When true, two pilot calls waiting on a frequency that goes quiet may key together and garble, and each pilot calls
+    /// again after a seeded wait (<see cref="Pilot.FrequencyState.DequeueReady"/>). Defaults false here, so tests and
+    /// recordings made without it replay with no collision; the server leaves it off for a fresh live session until the
+    /// display shows collisions, a restart or rewind keeps the session's own, and the snapshots and recordings carry it.
+    /// </summary>
+    public bool RadioCollisions { get; set; }
+
+    /// <summary>
     /// How airborne aircraft roll into and out of turns (<see cref="Sim.TurnModel"/>). Defaults to
     /// <see cref="TurnModel.Instant"/> here so recordings and checkpoints made before the ramp replay faithfully; the server
     /// sets <see cref="TurnModel.Ramp"/> for a fresh live load, every rebuild of a session keeps the session's own value, and
@@ -710,6 +718,7 @@ public sealed class SimScenarioState
             SoloArrivalGeneratorRatePercent = SoloArrivalGeneratorRatePercent,
             SoloGoAroundProbabilityPercent = SoloGoAroundProbabilityPercent,
             FinalApproachSpeedVarietyEnabled = FinalApproachSpeedVarietyEnabled,
+            RadioCollisions = RadioCollisions,
             TurnModel = TurnModel,
             HasSoloParkingInitialCallupSource = HasSoloParkingInitialCallupSource,
             HasSoloArrivalGeneratorSource = HasSoloArrivalGeneratorSource,

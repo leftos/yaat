@@ -448,12 +448,15 @@ public sealed partial class SimulationEngine
             // An accepted EAPP tells the pilot what approach to expect, so it does not ask for an approach assignment.
             PilotRequestTracker.StampExpectedApproach(aircraft, compound, elapsedSeconds);
 
+            var requestBefore = RequestBeforeAnswer.Of(aircraft);
             PilotRequestTracker.ApplyControllerResponse(aircraft, compound, elapsedSeconds);
             // The controller has just spoken to this aircraft, so the
             // awaiting-controller-response gate (if it was set after this pilot's
             // last proactive call) clears. Commands that produce a readback also
             // arm the readback gate in ApplyPostDispatch; both gates are independent.
             World.AcknowledgeControllerResponse(aircraft.Callsign);
+            // A pilot whose call was blocked waits for the controller before calling again; this answer ends the wait.
+            World.CancelPilotRecalls(aircraft, requestBefore.AnsweredLine());
         }
 
         // One controller transmission per successful dispatch, however many commands it chained, recorded
@@ -465,6 +468,38 @@ public sealed partial class SimulationEngine
             ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty, Scenario?.SimTimeUtc)
         );
         QueueAppliedReadback(aircraft, compound, result, flags, bravo);
+    }
+
+    /// <summary>
+    /// The aircraft's pending request as it stood before a controller command's answer applied: the request itself while it
+    /// was open, and its response state then.
+    /// </summary>
+    private readonly record struct RequestBeforeAnswer(PilotPendingRequest? OpenRequest, PilotPendingRequestResponseState StateBefore)
+    {
+        public static RequestBeforeAnswer Of(AircraftState aircraft) =>
+            aircraft.PendingPilotRequest is { IsOpen: true } open ? new(open, open.ResponseState) : new(null, PilotPendingRequestResponseState.None);
+
+        /// <summary>
+        /// The line of the request the command answered (closed it, or put a fresh request on standby), or null: a blocked
+        /// re-call of that line no longer needs to be said. A request already answered before, or left as it was, answers
+        /// nothing.
+        /// </summary>
+        public string? AnsweredLine()
+        {
+            if (OpenRequest is not { } request)
+            {
+                return null;
+            }
+
+            bool closed =
+                request.ResponseState
+                is PilotPendingRequestResponseState.Satisfied
+                    or PilotPendingRequestResponseState.Superseded
+                    or PilotPendingRequestResponseState.Denied;
+            bool newlyOnStandby =
+                (request.ResponseState == PilotPendingRequestResponseState.Standby) && (StateBefore != PilotPendingRequestResponseState.Standby);
+            return (closed || newlyOnStandby) ? request.LastPilotLine : null;
+        }
     }
 
     /// <summary>

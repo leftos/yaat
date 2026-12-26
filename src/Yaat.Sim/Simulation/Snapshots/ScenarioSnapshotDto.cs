@@ -95,6 +95,11 @@ public sealed class ScenarioSnapshotDto
     // original uniform final-approach-speed reduction.
     public bool FinalApproachSpeedVarietyEnabled { get; init; }
 
+    // Optional and left out while false, so a snapshot or recording without it restores with radio collisions off and a
+    // snapshot of a session without them stays byte-identical; no migrator step.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RadioCollisions { get; init; }
+
     // Optional — absent reads Instant, so older snapshots and pre-ramp recordings replay with instant-rate turns.
     public TurnModel TurnModel { get; init; }
 

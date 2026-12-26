@@ -31,6 +31,12 @@ public sealed class FrequencyState
     private readonly List<ExchangeState> _exchanges = [];
     private double _nextAvailableAtSeconds;
 
+    /// <summary>
+    /// After a garble, the second the first re-call comes due: until then, or until a controller transmission, every other
+    /// pilot's own call waits too, having heard the squeal (AIM 4-2-2.a, listen before calling). Null with no garble held.
+    /// </summary>
+    private double? _garbleHoldUntilSeconds;
+
     public FrequencyActivityMeter ActivityMeter { get; } = new();
     public int PendingCount => _pending.Count;
 
@@ -147,13 +153,59 @@ public sealed class FrequencyState
     /// Drops the say-again repeats (<see cref="PilotTransmission.IsRepeat"/>) <paramref name="callsign"/> still has waiting
     /// on the frequency, leaving every other line queued in order: an aircraft that has left the frequency no longer owes them.
     /// </summary>
-    public void RemoveRepeatsFrom(string callsign)
+    public void RemoveRepeatsFrom(string callsign) => RemoveWhere(t => t.IsRepeat && IsFrom(t, callsign));
+
+    /// <summary>
+    /// Drops the re-calls (<see cref="PilotTransmission.IsRecall"/>) <paramref name="drop"/> matches: the controller spoke
+    /// to a blocked check-in, or the pilot left the frequency or the world, before it called again. Allocates nothing
+    /// while no re-call is waiting.
+    /// </summary>
+    public void RemoveRecallsWhere(Func<PilotTransmission, bool> drop)
     {
-        PilotTransmission[] keep = [.. _pending.Where(t => !(t.IsRepeat && string.Equals(t.Callsign, callsign, StringComparison.OrdinalIgnoreCase)))];
-        if (keep.Length == _pending.Count)
+        if (HasRecalls)
+        {
+            RemoveWhere(t => t.IsRecall && drop(t));
+        }
+    }
+
+    /// <summary>Whether any re-call (<see cref="PilotTransmission.IsRecall"/>) is waiting on this frequency.</summary>
+    public bool HasRecalls
+    {
+        get
+        {
+            foreach (PilotTransmission transmission in _pending)
+            {
+                if (transmission.IsRecall)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>The callsigns with a re-call waiting on this frequency, in queue order.</summary>
+    internal IEnumerable<string> RecallCallsigns => _pending.Where(t => t.IsRecall).Select(t => t.Callsign);
+
+    /// <summary>
+    /// Ends the hold a garble put on the other pilots' calls: the controller has spoken on this frequency, so the pilots
+    /// no longer wait for the blocked ones to call again.
+    /// </summary>
+    public void ReleaseGarbleHold() => _garbleHoldUntilSeconds = null;
+
+    private static bool IsFrom(PilotTransmission transmission, string callsign) =>
+        string.Equals(transmission.Callsign, callsign, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Drops every queued line <paramref name="drop"/> matches, keeping the rest in order.</summary>
+    private void RemoveWhere(Func<PilotTransmission, bool> drop)
+    {
+        if (!_pending.Any(drop))
         {
             return;
         }
+
+        PilotTransmission[] keep = [.. _pending.Where(t => !drop(t))];
 
         _pending.Clear();
         foreach (PilotTransmission transmission in keep)
@@ -172,18 +224,47 @@ public sealed class FrequencyState
     /// </summary>
     public PilotTransmission? TryDequeueReady(double elapsedSeconds, int rngSeed)
     {
+        IReadOnlyList<PilotTransmission> lines = DequeueReady(elapsedSeconds, rngSeed, RadioCollisionSettings.Off);
+        return (lines.Count == 0) ? null : lines[0];
+    }
+
+    /// <summary>
+    /// The lines that go on the air at <paramref name="elapsedSeconds"/>: none while the frequency is busy or every
+    /// waiting line is held, one line keyed cleanly, or, with <paramref name="collisions"/> on, two lines that keyed
+    /// together and garbled (<see cref="PilotTransmission.IsGarbled"/>). A garbled pair arms no gate, holds the frequency
+    /// for the longer airtime, and goes back on the queue as two re-calls, each keying no earlier than its own seeded
+    /// second (<see cref="PilotTransmission.EarliestKeySeconds"/>).
+    /// </summary>
+    public IReadOnlyList<PilotTransmission> DequeueReady(double elapsedSeconds, int rngSeed, RadioCollisionSettings collisions)
+    {
         ActivityMeter.Trim(elapsedSeconds);
+        if ((_garbleHoldUntilSeconds is { } holdUntil) && (elapsedSeconds >= holdUntil))
+        {
+            _garbleHoldUntilSeconds = null;
+        }
+
         if ((_pending.Count == 0) || (elapsedSeconds < _nextAvailableAtSeconds))
         {
-            return null;
+            return [];
         }
 
-        int index = SelectReadyIndex(elapsedSeconds, rngSeed);
-        if (index < 0)
+        ReadySelection selection = SelectReady(elapsedSeconds, rngSeed, collisions);
+        if (selection.First < 0)
         {
-            return null;
+            return [];
         }
 
+        if (selection.Second >= 0)
+        {
+            return Garble(selection, elapsedSeconds, rngSeed, collisions.FrequencyKey);
+        }
+
+        return [AirClean(selection.First, elapsedSeconds)];
+    }
+
+    /// <summary>Dequeues the line at <paramref name="index"/> and keys it cleanly: it satisfies or arms its gate.</summary>
+    private PilotTransmission AirClean(int index, double elapsedSeconds)
+    {
         PilotTransmission transmission = DequeueAt(index);
         ConsumeAwaitedReadback(transmission);
 
@@ -197,6 +278,54 @@ public sealed class FrequencyState
         // minute's airtime up to the second the transmission goes on air.
         ActivityMeter.Record(elapsedSeconds, transmission.CanonicalAirtimeSeconds);
         return transmission with { LoadBand = ActivityMeter.PeekLoadBand(elapsedSeconds) };
+    }
+
+    /// <summary>
+    /// Keys the selected pair together: both leave the queue garbled, neither consumes or arms a gate, the frequency is
+    /// busy for the longer airtime (one interval on the meter), and each is re-queued at the head, in queue order, as a
+    /// re-call that keys no earlier than the end of that airtime plus its pilot's seeded wait.
+    /// </summary>
+    private IReadOnlyList<PilotTransmission> Garble(ReadySelection selection, double elapsedSeconds, int rngSeed, string frequencyKey)
+    {
+        PilotTransmission second = DequeueAt(selection.Second);
+        PilotTransmission first = DequeueAt(selection.First);
+        double busySeconds = Math.Max(EstimateAirtimeSeconds(first.SpeechText), EstimateAirtimeSeconds(second.SpeechText));
+        _nextAvailableAtSeconds = elapsedSeconds + busySeconds;
+        ActivityMeter.Record(elapsedSeconds, Math.Max(first.CanonicalAirtimeSeconds, second.CanonicalAirtimeSeconds));
+        FrequencyLoadBand band = ActivityMeter.PeekLoadBand(elapsedSeconds);
+
+        int garbleSecond = (int)Math.Floor(elapsedSeconds);
+        (PilotTransmission firstRecall, double firstRecallAt) = Recall(first, garbleSecond, rngSeed);
+        (PilotTransmission secondRecall, double secondRecallAt) = Recall(second, garbleSecond, rngSeed);
+        RequeueAtHead(firstRecall, secondRecall);
+        _garbleHoldUntilSeconds = Math.Min(firstRecallAt, secondRecallAt);
+        Log.CallBlocked(first.Callsign, first.Kind, second.Callsign, frequencyKey, firstRecallAt);
+        Log.CallBlocked(second.Callsign, second.Kind, first.Callsign, frequencyKey, secondRecallAt);
+
+        return [first with { LoadBand = band, IsGarbled = true }, second with { LoadBand = band, IsGarbled = true }];
+    }
+
+    /// <summary>
+    /// The same words, re-queued to key no earlier than the garbled airtime's end plus the pilot's seeded wait, and that
+    /// second.
+    /// </summary>
+    private (PilotTransmission Recall, double At) Recall(PilotTransmission garbled, int garbleSecond, int rngSeed)
+    {
+        double at = _nextAvailableAtSeconds + SpokenFormDraws.DrawRecallDelaySeconds(garbled.Callsign, garbleSecond, rngSeed);
+        return (garbled with { EarliestKeySeconds = at }, at);
+    }
+
+    /// <summary>Puts <paramref name="first"/> then <paramref name="second"/> ahead of every line still queued.</summary>
+    private void RequeueAtHead(PilotTransmission first, PilotTransmission second)
+    {
+        PilotTransmission[] rest = [.. _pending];
+        _pending.Clear();
+        _pending.Enqueue(first);
+        _pending.Enqueue(second);
+        foreach (PilotTransmission transmission in rest)
+        {
+            _pending.Enqueue(transmission);
+        }
     }
 
     /// <summary>Drops the awaited read-back the dequeued line satisfied, matched by reference.</summary>
@@ -259,6 +388,7 @@ public sealed class FrequencyState
         _pending.Clear();
         _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
+        _garbleHoldUntilSeconds = null;
         ActivityMeter.Restore([]);
     }
 
@@ -310,13 +440,14 @@ public sealed class FrequencyState
             AwaitingControllerResponseTo = awaitingTo,
             AwaitingControllerResponseIsCheckIn = awaitingIsCheckIn,
             AwaitingControllerResponseSinceSeconds = awaitingSince,
+            GarbleHoldUntilSeconds = _garbleHoldUntilSeconds,
         };
     }
 
     /// <summary>Whether no queue line, queued awaited read-back, next-free second or exchange field is worth writing.</summary>
     private bool HasNoPersistedState(int awaitedCount)
     {
-        if ((_pending.Count > 0) || (awaitedCount > 0) || (_nextAvailableAtSeconds != 0))
+        if ((_pending.Count > 0) || (awaitedCount > 0) || (_nextAvailableAtSeconds != 0) || (_garbleHoldUntilSeconds is not null))
         {
             return false;
         }
@@ -341,6 +472,7 @@ public sealed class FrequencyState
         _pending.Clear();
         _exchanges.Clear();
         _nextAvailableAtSeconds = 0;
+        _garbleHoldUntilSeconds = null;
 
         if (dto is null)
         {
@@ -365,6 +497,7 @@ public sealed class FrequencyState
         }
 
         _nextAvailableAtSeconds = dto.NextAvailableAtSeconds;
+        _garbleHoldUntilSeconds = dto.GarbleHoldUntilSeconds;
         AddRestoredControllerResponse(dto);
     }
 
@@ -389,20 +522,144 @@ public sealed class FrequencyState
         );
     }
 
-    private int SelectReadyIndex(double elapsedSeconds, int rngSeed)
+    private ReadySelection SelectReady(double elapsedSeconds, int rngSeed, RadioCollisionSettings collisions)
     {
         if (AwaitedReadbackIndex(elapsedSeconds) is int awaitedIndex)
         {
-            return awaitedIndex;
+            return ReadySelection.Single(awaitedIndex);
         }
 
         int responseIndex = ResponseIndex();
         if ((responseIndex >= 0) && (_exchanges[responseIndex].HeldByCallsign is { Length: > 0 } awaitingCallsign))
         {
-            return ControllerResponseGateIndex(responseIndex, awaitingCallsign, elapsedSeconds, rngSeed);
+            return ControllerResponseGateSelection(responseIndex, awaitingCallsign, elapsedSeconds, rngSeed, collisions);
         }
 
-        return 0;
+        return FreeFrequencySelection(elapsedSeconds, rngSeed, collisions);
+    }
+
+    /// <summary>
+    /// The selection on a frequency no exchange holds: the first line due to key, or, with collisions on and that line an
+    /// eligible call, it and the next eligible due call from another pilot when the seeded draw says both keyed.
+    /// </summary>
+    private ReadySelection FreeFrequencySelection(double elapsedSeconds, int rngSeed, RadioCollisionSettings collisions)
+    {
+        int first = FirstDueIndex(elapsedSeconds);
+        if ((first < 0) || !collisions.Enabled)
+        {
+            return ReadySelection.Single(first);
+        }
+
+        PilotTransmission head = _pending.ElementAt(first);
+        if (!IsCollisionEligible(head))
+        {
+            return ReadySelection.Single(first);
+        }
+
+        (int second, int waitingCalls) = SecondEligibleCaller(head, first, elapsedSeconds);
+        if (second < 0)
+        {
+            return ReadySelection.Single(first);
+        }
+
+        PilotTransmission other = _pending.ElementAt(second);
+        int freeSecond = (int)Math.Floor(_nextAvailableAtSeconds);
+        string pairKey = $"{collisions.FrequencyKey}|{head.Callsign}|{other.Callsign}";
+        bool collide = SpokenFormDraws.DrawCollision(pairKey, freeSecond, rngSeed, waitingCalls);
+        return collide ? new ReadySelection(first, second) : ReadySelection.Single(first);
+    }
+
+    /// <summary>
+    /// The queue index of the first eligible due call after <paramref name="firstIndex"/> from a pilot other than
+    /// <paramref name="head"/>'s, or -1, and the number of eligible due calls on the frequency, one per pilot.
+    /// </summary>
+    private (int Index, int WaitingCalls) SecondEligibleCaller(PilotTransmission head, int firstIndex, double elapsedSeconds)
+    {
+        HashSet<string> callers = new(StringComparer.OrdinalIgnoreCase) { head.Callsign };
+        int second = -1;
+        int index = 0;
+        foreach (PilotTransmission transmission in _pending)
+        {
+            if (
+                (index > firstIndex)
+                && IsCollisionEligible(transmission)
+                && CanKey(transmission, elapsedSeconds)
+                && callers.Add(transmission.Callsign)
+            )
+            {
+                second = (second < 0) ? index : second;
+            }
+
+            index++;
+        }
+
+        return (second, callers.Count);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="transmission"/> is a pilot's own call that can collide: a call-up, check-in, request,
+    /// report or ready call. A read-back, a say-again repeat and a SAY read-back never do.
+    /// </summary>
+    private static bool IsCollisionEligible(PilotTransmission transmission) =>
+        (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report) && !transmission.IsRepeat;
+
+    /// <summary>
+    /// Whether <paramref name="transmission"/> may key at <paramref name="elapsedSeconds"/>: it is due, no garble hold
+    /// keeps it back, and its pilot has no earlier re-call still waiting.
+    /// </summary>
+    private bool CanKey(PilotTransmission transmission, double elapsedSeconds) =>
+        IsDue(transmission, elapsedSeconds) && !IsHeldByGarble(transmission) && !IsBehindOwnRecall(transmission, elapsedSeconds);
+
+    /// <summary>
+    /// Whether a garble hold keeps <paramref name="transmission"/> back: a pilot's own call (call-up, request, report) that
+    /// is not a re-call. A read-back answers the controller and a re-call keys on its own second.
+    /// </summary>
+    private bool IsHeldByGarble(PilotTransmission transmission) =>
+        (_garbleHoldUntilSeconds is not null)
+        && !transmission.IsRecall
+        && (transmission.Kind is PilotTransmissionKind.Proactive or PilotTransmissionKind.Report);
+
+    /// <summary>
+    /// Whether <paramref name="transmission"/>'s pilot has a re-call still waiting for its second: the pilot's newer call
+    /// waits behind it. A read-back is exempt: it answers the controller, who spoke to the pilot meanwhile.
+    /// </summary>
+    private bool IsBehindOwnRecall(PilotTransmission transmission, double elapsedSeconds)
+    {
+        if (transmission.IsRecall || (transmission.Kind is PilotTransmissionKind.Readback or PilotTransmissionKind.SayReadback))
+        {
+            return false;
+        }
+
+        foreach (PilotTransmission pending in _pending)
+        {
+            if (pending.IsRecall && IsFrom(pending, transmission.Callsign) && !IsDue(pending, elapsedSeconds))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="transmission"/> has reached its earliest key second; a line with none is always due.</summary>
+    private static bool IsDue(PilotTransmission transmission, double elapsedSeconds) =>
+        (transmission.EarliestKeySeconds is not { } earliest) || (elapsedSeconds >= earliest);
+
+    /// <summary>The queue index of the first line due to key, or -1 while every line is a re-call still waiting.</summary>
+    private int FirstDueIndex(double elapsedSeconds)
+    {
+        int index = 0;
+        foreach (PilotTransmission transmission in _pending)
+        {
+            if (CanKey(transmission, elapsedSeconds))
+            {
+                return index;
+            }
+
+            index++;
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -412,14 +669,20 @@ public sealed class FrequencyState
     /// proactive/report transmissions are held back, until the controller answers, a check-in butts in, or
     /// <see cref="AwaitedTimeoutSeconds"/> of silence fall through to FIFO.
     /// </summary>
-    private int ControllerResponseGateIndex(int responseIndex, string awaitingCallsign, double elapsedSeconds, int rngSeed)
+    private ReadySelection ControllerResponseGateSelection(
+        int responseIndex,
+        string awaitingCallsign,
+        double elapsedSeconds,
+        int rngSeed,
+        RadioCollisionSettings collisions
+    )
     {
         int index = 0;
         foreach (PilotTransmission transmission in _pending)
         {
-            if (!IsOtherPilotCall(transmission, awaitingCallsign))
+            if (CanKey(transmission, elapsedSeconds) && !IsOtherPilotCall(transmission, awaitingCallsign))
             {
-                return index;
+                return ReadySelection.Single(index);
             }
 
             index++;
@@ -431,17 +694,17 @@ public sealed class FrequencyState
         {
             Log.AwaitedControllerResponseToTimedOut(awaitingCallsign, waitedSeconds);
             _exchanges[responseIndex] = ExchangeState.Response(null, response.SinceSeconds, false);
-            return 0;
+            return FreeFrequencySelection(elapsedSeconds, rngSeed, collisions);
         }
 
-        int buttInIndex = ButtInIndex(response, awaitingCallsign, elapsedSeconds, rngSeed);
-        if (buttInIndex >= 0)
+        ReadySelection buttIn = ButtInSelection(response, awaitingCallsign, elapsedSeconds, rngSeed, collisions.Enabled);
+        if (buttIn.First >= 0)
         {
-            return buttInIndex;
+            return buttIn;
         }
 
         Log.HoldingFrequencyForControllerResponseTo(awaitingCallsign, waitedSeconds, _pending.Count);
-        return -1;
+        return ReadySelection.Single(-1);
     }
 
     /// <summary>Whether <paramref name="transmission"/> is another pilot's new request, the kind the gate holds back.</summary>
@@ -453,26 +716,54 @@ public sealed class FrequencyState
     /// The queue index of the first other-pilot initial-contact check-in whose seeded draw allows it to butt in behind the
     /// awaited check-in, or <c>-1</c> while the butt-in window is shut. The draws are made in queue order and keyed on the
     /// first call's end second, not the current tick, so a held call gets one answer that repeats until it speaks or the
-    /// gate clears.
+    /// gate clears. With collisions on, a second winner from another pilot in the same window keys with the first, and
+    /// the pair is selected to garble.
     /// </summary>
-    private int ButtInIndex(ExchangeState response, string awaitingCallsign, double elapsedSeconds, int rngSeed)
+    private ReadySelection ButtInSelection(ExchangeState response, string awaitingCallsign, double elapsedSeconds, int rngSeed, bool collisions)
     {
         if (!ButtInWindowOpen(response, elapsedSeconds))
         {
-            return -1;
+            return ReadySelection.Single(-1);
         }
 
         int firstCallEndSecond = (int)Math.Floor(response.SinceSeconds);
+        int first = ButtInWinnerIndex(firstCallEndSecond, elapsedSeconds, rngSeed, after: -1);
+        if (first < 0)
+        {
+            return ReadySelection.Single(-1);
+        }
+
+        int second = collisions ? ButtInWinnerIndex(firstCallEndSecond, elapsedSeconds, rngSeed, after: first) : -1;
+        if (second >= 0)
+        {
+            return new ReadySelection(first, second);
+        }
+
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.ButtsInSAfterSUnanswered(_pending.ElementAt(first).Callsign, elapsedSeconds - LastTransmissionEndSeconds(response), awaitingCallsign);
+        }
+
+        return ReadySelection.Single(first);
+    }
+
+    /// <summary>
+    /// The queue index of the first due check-in after <paramref name="after"/> whose butt-in draw wins, from a pilot other
+    /// than the one at <paramref name="after"/>, or -1.
+    /// </summary>
+    private int ButtInWinnerIndex(int firstCallEndSecond, double elapsedSeconds, int rngSeed, int after)
+    {
+        string? afterCallsign = (after >= 0) ? _pending.ElementAt(after).Callsign : null;
         int index = 0;
         foreach (PilotTransmission transmission in _pending)
         {
-            if (IsButtingIn(transmission, firstCallEndSecond, rngSeed))
+            if (
+                (index > after)
+                && CanKey(transmission, elapsedSeconds)
+                && !((afterCallsign is not null) && IsFrom(transmission, afterCallsign))
+                && IsButtingIn(transmission, firstCallEndSecond, rngSeed)
+            )
             {
-                if (Log.IsEnabled(LogLevel.Information))
-                {
-                    Log.ButtsInSAfterSUnanswered(transmission.Callsign, elapsedSeconds - LastTransmissionEndSeconds(response), awaitingCallsign);
-                }
-
                 return index;
             }
 
@@ -638,6 +929,15 @@ public sealed class FrequencyState
     }
 }
 
+/// <summary>
+/// What a dequeue selected: <see cref="First"/> alone, or with <see cref="Second"/> (non-negative) the pair that keyed together.
+/// A negative <see cref="First"/> selects nothing.
+/// </summary>
+internal readonly record struct ReadySelection(int First, int Second)
+{
+    public static ReadySelection Single(int index) => new(index, -1);
+}
+
 /// <summary>Which gate an exchange holds: a controller instruction's awaited read-back, or the controller's answer to a call.</summary>
 internal enum ExchangePhase
 {
@@ -719,6 +1019,20 @@ internal static partial class FrequencyStateLog
         Message = "Holding frequency for controller response to {Callsign} ({Waited:F1}s waited); {Count} other-pilot transmissions queued"
     )]
     internal static partial void HoldingFrequencyForControllerResponseTo(this ILogger logger, string callsign, double waited, int count);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "BLOCKED: {Callsign}'s {Kind} keyed with {Other}'s on frequency '{FrequencyKey}'; neither received, "
+            + "re-calls no earlier than t={RecallAt:F1}s"
+    )]
+    internal static partial void CallBlocked(
+        this ILogger logger,
+        string callsign,
+        PilotTransmissionKind kind,
+        string other,
+        string frequencyKey,
+        double recallAt
+    );
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{ButtIn} butts in {Waited:F1}s after {Callsign}'s unanswered check-in")]
     internal static partial void ButtsInSAfterSUnanswered(this ILogger logger, string buttIn, double waited, string? callsign);

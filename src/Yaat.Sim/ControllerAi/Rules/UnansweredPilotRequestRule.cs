@@ -21,7 +21,8 @@ public sealed class UnansweredPilotRequestRule : IDecisionRule
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
             PilotPendingRequest? request = aircraft.PendingPilotRequest;
-            if (request is not { IsOpen: true } || !Answers(scope.Position.Role, request.Kind))
+            // A request whose line went out garbled was never heard, so it is not one the controller left unanswered.
+            if (request is not { IsOpen: true, Unheard: false } || !Answers(scope.Position.Role, request.Kind))
             {
                 continue;
             }

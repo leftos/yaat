@@ -856,6 +856,9 @@ An awaited read-back or controller response held on a frequency, one `ExchangeSt
 **Frequency key**:
 Which position's `FrequencyState` a pilot speaks on: the callsign of its tuned position, or the empty default key for the student's side (`SimulationWorld.FrequencyKeyFor`).
 
+**Garble**:
+Two pilot calls keyed together on one frequency, so neither is received; each pilot then makes a re-call. See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 
@@ -879,6 +882,9 @@ How much a pilot says on the frequency regardless of load: terse (25%), normal (
 
 **Readback gate**:
 The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
+
+**Re-call**:
+The same words a pilot says again, unprompted, a few seconds after its call was garbled (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
 
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.

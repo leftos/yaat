@@ -211,6 +211,8 @@ internal sealed class ReplayDriver(SimulationEngine engine)
                     scenario.InitialActiveRunways = initialActiveRunways;
                     // The recording's own turn model, set before any preset dispatched during the load turns an aircraft.
                     scenario.TurnModel = recording.TurnModel;
+                    // The recording's own collision switch, so a session recorded without it replays with no collision.
+                    scenario.RadioCollisions = recording.RadioCollisions;
                     RestorePositionsAndArtccState(recording, scenario);
                 }
             );

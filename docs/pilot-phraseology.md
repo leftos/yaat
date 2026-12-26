@@ -508,7 +508,7 @@ Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM
                                # RouteRpoTransmission(aircraft, soloMode, rpoShowPilotSpeech, PilotSpeechText, warningText) — two-way helper (4-arg overload without warningText)
                                # used by every sim-initiated pilot transmission site to pick the right destination collection; PendingPilotSpeech holds the whole PilotSpeechText.
 Pilot/VariantPick.cs           # Static: Index(callsign, canonicalBody, elapsedSecond, rngSeed, count), the seeded replay-safe choice among a phrase's variants.
-Pilot/SpokenFormDraws.cs       # Static: CanShortenCallsign (N-number, contact acknowledged, still on the student's frequency, no same-last-two callsign) + DrawShortCallsign (terse 80 / normal 50 / chatty 15%) and DrawGroupedContactFrequency (Busy 75 / Normal 15 / Quiet 0%), each a VariantPick draw.
+Pilot/SpokenFormDraws.cs       # Static: CanShortenCallsign (N-number, contact acknowledged, still on the student's frequency, no same-last-two callsign) + DrawShortCallsign (terse 80 / normal 50 / chatty 15%) and DrawGroupedContactFrequency (Busy 75 / Normal 15 / Quiet 0%), each a VariantPick draw; also the radio draws DrawCheckInButtIn, DrawCollision and DrawRecallDelaySeconds (solo-training-pilot-speech.md).
 Pilot/PilotSayBuilder.cs       # Static: pilot-style transmission text for SAY-class verbs (SALT/SHDG/SPOS/SSPD/SMACH/SEAPP).
                                # AIM-compliant spoken phraseology (digit-by-digit, "thousand"/"hundred"/"flight level", "Mach point X").
                                # Used by CommandDispatcher for triggered/sequenced SAY blocks AND by yaat-server's SayCommandHandler

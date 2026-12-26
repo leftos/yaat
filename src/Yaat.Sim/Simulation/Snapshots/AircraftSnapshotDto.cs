@@ -550,6 +550,13 @@ public sealed class PilotPendingRequestDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? BravoWording { get; init; }
+
+    /// <summary>
+    /// The request's line went out garbled and has not yet gone out clean (<c>PilotPendingRequest.Unheard</c>). Optional and
+    /// left out of the JSON while false, so a snapshot without it restores the request as heard; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unheard { get; init; }
 }
 
 public sealed class ApproachScoreDto

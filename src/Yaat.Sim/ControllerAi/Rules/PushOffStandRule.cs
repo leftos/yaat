@@ -105,7 +105,7 @@ public sealed class PushOffStandRule : IDecisionRule
     /// <returns>Whether the rule answers its pushback request.</returns>
     public static bool Applies(AircraftState aircraft, AirportGroundLayout? layout) =>
         aircraft.IsOnGround
-        && (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback })
+        && (aircraft.PendingPilotRequest is { IsOpen: true, Unheard: false, Kind: PilotPendingRequestKind.Pushback })
         && (aircraft.Phases?.CurrentPhase is AtParkingPhase)
         && (ParkedStandDeparture.Of(aircraft, layout) == StandDeparture.PushBack)
         && !PushUnderWay(aircraft);

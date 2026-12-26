@@ -64,7 +64,7 @@ Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransm
 
    The recorded intervals are snapshotted per frequency (`StateSnapshotDto.Frequencies`, restored by `FrequencyActivityMeter.Restore`), so a rewind or restore resumes in the load band the run was in: see [snapshots-and-replay.md](snapshots-and-replay.md). `SimulationEngine.LoadScenario` clears every frequency (`SimulationWorld.ClearFrequencies`: queues, gates and meters), so a reload replayed from zero never keeps lines, gates or intervals from later in the run.
 
-**Last line spoken.** `SimulationWorld.DrainReadyPilotTransmissions` calls `RecordLastPilotTransmission` for every line it dequeues: the speaking aircraft's `LastPilotTransmission` becomes that line (text, spoken text, kind, source kind, canonical airtime, and the dequeue second). A line with `PilotTransmission.IsRepeat` set is a re-queued copy of that content: dequeuing it clears the aircraft's `PendingRepeat` and keeps `LastPilotTransmission` as it was. A line whose aircraft is gone is broadcast but recorded nowhere. `DiscardAllPilotTransmissions` also clears `PendingRepeat`. Both members are snapshot-serialized, unlike the transient queue; see [snapshots-and-replay.md](snapshots-and-replay.md).
+**Last line spoken.** `SimulationWorld.DrainReadyPilotTransmissions` calls `RecordLastPilotTransmission` for every line it dequeues: the speaking aircraft's `LastPilotTransmission` becomes that line (text, spoken text, kind, source kind, canonical airtime, and the dequeue second). A line with `PilotTransmission.IsRepeat` set is a re-queued copy of that content: dequeuing it clears the aircraft's `PendingRepeat` and keeps `LastPilotTransmission` as it was. A line whose aircraft is gone, or that went out garbled (Colliding calls, below), is broadcast but recorded nowhere. `DiscardAllPilotTransmissions` also clears `PendingRepeat`. Both members are snapshot-serialized, unlike the transient queue; see [snapshots-and-replay.md](snapshots-and-replay.md).
 
 ### Say again
 
@@ -102,7 +102,7 @@ If the awaited readback never arrives otherwise — an instruction whose readbac
 
 The mirror-image gate: when a pilot keys up proactively (initial check-in, ready-for-departure, midfield-downwind reminder, etc.), the controller is expected to respond. Other pilots' proactive/report transmissions hold back so they don't step on the unanswered call.
 
-`FrequencyState` arms an `AwaitingResponse` exchange (read as `AwaitingControllerResponseTo`) on every `Proactive` or `Report` dequeue (in `TryDequeueReady`), released by `SimulationEngine.SendCommand` calling `World.AcknowledgeControllerResponse(callsign)` after a successful dispatch, on whichever frequency holds it, and by a transfer to another frequency. The same 8-second `AwaitedTimeoutSeconds` ceiling applies — past that, FIFO resumes so a non-responsive controller never silences the airport.
+`FrequencyState` arms an `AwaitingResponse` exchange (read as `AwaitingControllerResponseTo`) on every `Proactive` or `Report` line that airs cleanly (`AirClean`, from `DequeueReady`), released by `SimulationEngine.SendCommand` calling `World.AcknowledgeControllerResponse(callsign)` after a successful dispatch, on whichever frequency holds it, and by a transfer to another frequency. The same 8-second `AwaitedTimeoutSeconds` ceiling applies — past that, FIFO resumes so a non-responsive controller never silences the airport.
 
 **The timer starts at end-of-airtime, not start** — so the timeout means "8 seconds of silence after the pilot stops talking", not "8 seconds total including the pilot's transmission". Otherwise the airtime (3-5 s) would eat into the controller's response window.
 
@@ -119,7 +119,27 @@ While the gate waits on an airborne or pattern initial-contact check-in (`PilotT
 
 On a win it keys up once 3 s of silence have passed (`CheckInButtInDelaySeconds`), counted from the end of the most recent transmission and never earlier than the end of the first check-in. A butt-in never keys over another transmission and never goes ahead of a pending readback, and it does not happen if the controller answered first. A losing draw, or any other call, waits up to 8 s as before.
 
-After a butt-in the gate waits on the butting pilot, so the next call queues behind that check-in. Ground and departure first calls (ready to taxi, pushback, clearance, taxi-in, release request, ready for departure) are not initial contacts and never butt in. The required `rngSeed` of `FrequencyState.TryDequeueReady` and `SimulationWorld.DrainReadyPilotTransmissions` carries the seed.
+After a butt-in the gate waits on the butting pilot, so the next call queues behind that check-in. Ground and departure first calls (ready to taxi, pushback, clearance, taxi-in, release request, ready for departure) are not initial contacts and never butt in. The required `rngSeed` of `FrequencyState.DequeueReady` and `SimulationWorld.DrainReadyPilotTransmissions` carries the seed.
+
+With collisions on, two check-ins from different pilots that both win in the same window key together and garble (below).
+
+### Colliding calls
+
+`SimScenarioState.RadioCollisions` lets two waiting pilots key together. It is off by default, and the server leaves it off for a fresh live session until the client displays collisions, so a live session behaves as if this section did not exist. Snapshots and recordings carry it ([snapshots-and-replay.md](snapshots-and-replay.md)).
+
+**What can collide.** Only a pilot's own call: a call-up, check-in, request, report or ready call (`Proactive` or `Report`). A read-back, a SAY read-back and a say-again repeat never do, and no collision is drawn while a read-back is awaited.
+
+**When.** On a frequency that goes quiet with no exchange holding it, or whose controller-response wait has just timed out, the first call due to key and the next eligible one from another pilot collide on one draw (`SpokenFormDraws.DrawCollision`). The chance is 5% for each pair of pilots with an eligible call waiting, `1 - 0.95^C(n,2)`, capped at 25%.
+
+The draw is stateless: it is keyed on the frequency, the two callsigns, the second the frequency came free and the scenario seed, so a replay draws the same and a call that keyed cleanly is never drawn again. A butt-in pair takes no second draw.
+
+**The garble.** Both lines are handed back marked `PilotTransmission.IsGarbled` and logged as `BLOCKED`. Neither arms or consumes a gate, neither becomes its pilot's `LastPilotTransmission` (so a say again cannot repeat it), and the frequency stays busy for the longer of the two airtimes.
+
+**The re-call.** Each pilot queues the same words again at the head of the queue, with `PilotTransmission.EarliestKeySeconds` set 3 to 8 s after the garbled airtime ends (`SpokenFormDraws.DrawRecallDelaySeconds`, seeded by callsign and garble second). A pilot's newer call waits behind its own re-call; a read-back does not. The other pilots' calls wait too, until the earliest re-call is due or a controller transmits on that frequency (AIM 4-2-2, listen before calling).
+
+**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain.
+
+**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder. The controller AI does not answer an unheard request, nor count it as unanswered.
 
 ## Activity-aware readback shortening
 
@@ -585,11 +605,11 @@ Paths are relative to `src/Yaat.Sim/`.
 
 ```
 # Pilot/ — solo-training pilot AI (deterministic readbacks). Phraseology/forms reference: docs/pilot-phraseology.mdPilot/FrequencyActivityMeter.cs # Rolling 60-second record of pilot and controller transmissions as `FrequencyTransmission(Start, Duration)` intervals; DeadAirShare(elapsed) is the share of the window nobody occupied (overlaps count once) and gives the `FrequencyLoadBand`: Quiet at 70% or more, Normal from 35%, Busy below; its intervals are snapshotted.
-Pilot/FrequencyState.cs        # One position's frequency queue (SimulationWorld.Frequencies). Serializes solo pilot SAY/audio transmissions and gives awaited command readbacks priority over proactive calls. HasPendingFrom(callsign) and RemoveRepeatsFrom(callsign) serve the say-again drain.
-Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records). Transient typed side queue for solo-training SAY/audio broadcasts.
+Pilot/FrequencyState.cs        # One position's frequency queue (SimulationWorld.Frequencies). Serializes solo pilot SAY/audio transmissions, gives awaited command readbacks priority over proactive calls, and garbles and re-queues two calls keyed together when collisions are on (DequeueReady). HasPendingFrom(callsign) and RemoveRepeatsFrom(callsign) serve the say-again drain.
+Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call) and IsGarbled (set on a dequeued line that collided). Transient typed side queue for solo-training SAY/audio broadcasts.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.
-Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders.
+Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled.
 Pilot/ImplicitBravoClearance.cs # Solo only: decides whether a heading/DCT/pattern entry/approach clearance implies a Class B clearance (waiting pilot, 120/300 s level ray, airport inside a Bravo); CaptureWait runs before dispatch (ActionArms.Aviation), TryGrant in ApplyPostDispatch grants the Class B clearance (per Class B, AircraftState.GrantBravoClearance) and the readback clause; GrantExplicit / ResolveCleared serve CLBRV; ApplyRemainOutside / ResolveRemainOutside / FindRemainOutsideConflict serve RMOB. See docs/airspace-database.md.
 Pilot/BravoCap.cs              # Record: the solo pilot's own cap beneath a Class B shelf while a phase runs (area, shelf volume id, cap ft MSL, prior ceiling and target altitude); `AircraftState.BravoCap` owns it and alone writes the ceiling for it. See docs/airspace-database.md "In-phase Class B cap".
 Pilot/BravoCapScope.cs         # Static: who the cap applies to (airborne VFR, any running phase but a military route, aerial refuelling or the boundary hold; a surface-area departure is treated as cleared), the shelf it sits under (FindCappingVolume, ShelvesAlongTrack), the controller assignment it cannot let the pilot fly (ConflictingAssignment) and why it ends (ReleaseReason).

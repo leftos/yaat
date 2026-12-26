@@ -59,6 +59,12 @@ public sealed class SessionRecording
     /// </summary>
     public TurnModel TurnModel { get; init; }
 
+    /// <summary>
+    /// Whether the recorded session let waiting pilots key together and garble (read from the initial snapshot's scenario
+    /// block). Replay restores it into <c>SimScenarioState.RadioCollisions</c>; false for recordings made before it.
+    /// </summary>
+    public bool RadioCollisions { get; init; }
+
     public required List<RecordedAction> Actions { get; init; }
 
     /// <summary>

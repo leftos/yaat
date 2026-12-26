@@ -98,6 +98,10 @@ public sealed class FrequencyStateDto
     public string? AwaitingControllerResponseTo { get; init; }
     public bool AwaitingControllerResponseIsCheckIn { get; init; }
     public double AwaitingControllerResponseSinceSeconds { get; init; }
+
+    /// <summary>The second a garble's hold on the other pilots' calls ends; left out while no garble is held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? GarbleHoldUntilSeconds { get; init; }
 }
 
 /// <summary>
@@ -115,6 +119,10 @@ public sealed record PilotTransmissionDto
     public bool IsInitialContact { get; init; }
     public bool IsRepeat { get; init; }
 
+    /// <summary>A re-call's earliest key second (<see cref="PilotTransmission.EarliestKeySeconds"/>); left out while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? EarliestKeySeconds { get; init; }
+
     public static PilotTransmissionDto From(PilotTransmission transmission) =>
         new()
         {
@@ -126,10 +134,16 @@ public sealed record PilotTransmissionDto
             CanonicalAirtimeSeconds = transmission.CanonicalAirtimeSeconds,
             IsInitialContact = transmission.IsInitialContact,
             IsRepeat = transmission.IsRepeat,
+            EarliestKeySeconds = transmission.EarliestKeySeconds,
         };
 
     public PilotTransmission ToTransmission() =>
-        new(Callsign, Text, SpeechText, SourceKind, Kind, CanonicalAirtimeSeconds) { IsInitialContact = IsInitialContact, IsRepeat = IsRepeat };
+        new(Callsign, Text, SpeechText, SourceKind, Kind, CanonicalAirtimeSeconds)
+        {
+            IsInitialContact = IsInitialContact,
+            IsRepeat = IsRepeat,
+            EarliestKeySeconds = EarliestKeySeconds,
+        };
 }
 
 /// <summary>

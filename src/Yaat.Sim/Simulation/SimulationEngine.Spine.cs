@@ -105,7 +105,9 @@ public sealed partial class SimulationEngine
     {
         if (Scenario is { } scenario && scenario.PilotContacts.AnyAnswering)
         {
-            host.OnPilotTransmissions(World.DrainReadyPilotTransmissions(scenario.ElapsedSeconds, scenario.RngSeed, scenario.StudentPosition));
+            host.OnPilotTransmissions(
+                World.DrainReadyPilotTransmissions(scenario.ElapsedSeconds, scenario.RngSeed, scenario.StudentPosition, scenario.RadioCollisions)
+            );
         }
         else
         {
