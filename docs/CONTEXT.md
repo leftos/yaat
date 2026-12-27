@@ -857,7 +857,7 @@ An awaited read-back or controller response held on a frequency, one `ExchangeSt
 Which position's `FrequencyState` a pilot speaks on: the callsign of its tuned position, or the empty default key for the student's side (`SimulationWorld.FrequencyKeyFor`).
 
 **Garble**:
-Two pilot calls keyed together on one frequency, so neither is received; each pilot then makes a re-call. See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
+Two pilot calls keyed together on one frequency, so neither is received; each pilot then makes a re-call. The solo student sees `(blocked)`, the instructor and RPO the words marked `(garbled)`. See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
 
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).

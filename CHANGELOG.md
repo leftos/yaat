@@ -4,6 +4,7 @@
 
 ### Added
 
+- In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
 - A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
 

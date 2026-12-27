@@ -125,7 +125,7 @@ With collisions on, two check-ins from different pilots that both win in the sam
 
 ### Colliding calls
 
-`SimScenarioState.RadioCollisions` lets two waiting pilots key together. It is off by default, and the server leaves it off for a fresh live session until the client displays collisions, so a live session behaves as if this section did not exist. Snapshots and recordings carry it ([snapshots-and-replay.md](snapshots-and-replay.md)).
+`SimScenarioState.RadioCollisions` lets two waiting pilots key together. It is off by default in the Sim, and the server turns it on for a fresh live load; a restart, rewind, recording load or checkpoint restore keeps the recorded value. Snapshots and recordings carry it ([snapshots-and-replay.md](snapshots-and-replay.md)).
 
 **What can collide.** Only a pilot's own call: a call-up, check-in, request, report or ready call (`Proactive` or `Report`). A read-back, a SAY read-back and a say-again repeat never do, and no collision is drawn while a read-back is awaited.
 
@@ -135,11 +135,13 @@ The draw is stateless: it is keyed on the frequency, the two callsigns, the seco
 
 **The garble.** Both lines are handed back marked `PilotTransmission.IsGarbled` and logged as `BLOCKED`. Neither arms or consumes a gate, neither becomes its pilot's `LastPilotTransmission` (so a say again cannot repeat it), and the frequency stays busy for the longer of the two airtimes.
 
+**What each viewer sees.** `TickProcessor.BroadcastGarbledLine` sends one terminal line per garbled call, under that aircraft's callsign: the solo student gets `(blocked)` (`PilotTransmissionLines.BlockedStudentLine`), the instructor and RPO get the RPO form, else the pilot form, followed by `(garbled)`, and nothing is voiced. A room with no identifiable student (no CRC session at the student position) sends `(blocked)` to everyone. The recorded terminal log keeps the `(garbled)` form, so a replayed recording shows it, and so do the headless and soak logs.
+
 **The re-call.** Each pilot queues the same words again at the head of the queue, with `PilotTransmission.EarliestKeySeconds` set 3 to 8 s after the garbled airtime ends (`SpokenFormDraws.DrawRecallDelaySeconds`, seeded by callsign and garble second). A pilot's newer call waits behind its own re-call; a read-back does not.
 
 The other pilots' calls wait too, until the earliest re-call is due or a controller transmits on that frequency (AIM 4-2-2, listen before calling); an answered garble holds them longer (below).
 
-**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain.
+**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain. A dropped re-call never airs, so the request it voiced stops counting as unheard.
 
 **Answering a garble.** The controller's say again or stand by moves the waiting re-calls (`FrequencyState.AnswerRecalls`), replacing the second each had. A say again keys each one 1 to 4 s after the answer (`SpokenFormDraws.DrawRecallReleaseSeconds`), a stand by 20 to 30 s after it (`DrawStandByHoldSeconds`), each draw seeded by callsign and answer second. The other pilots' own calls then wait until every re-call has aired, even if the controller transmits again or the re-calls collide again.
 
@@ -154,7 +156,9 @@ A stand by answers a call, so with neither it is refused (`Stand by: no pilot ha
 
 `SimulationEngine.StandByUnaddressedCaller` puts that pilot's open request on standby (an initial contact excepted), releases the response gate and holds the pilot's own calls 20 to 30 s (`FrequencyState.StandByCaller`); read-backs, repeats and re-calls still air, and other pilots may call. It does not establish two-way communications, since the reply names no callsign (AIM 3-2-4).
 
-**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder. The controller AI does not answer an unheard request, nor count it as unanswered.
+**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder, its re-call is dropped, or the room discards pilot transmissions (nobody answering pilots). The controller AI does not answer an unheard request, nor count it as unanswered.
+
+The training DTO hides what the student has not heard: `PendingPilotRequest` is null while the request is unheard, and `HasMadeInitialContact` is false for an unacknowledged contact while `AircraftState.HasQueuedRecall` is set ([training-hub-contract.md](training-hub-contract.md)).
 
 ## Activity-aware readback shortening
 
@@ -622,6 +626,7 @@ Paths are relative to `src/Yaat.Sim/`.
 # Pilot/ — solo-training pilot AI (deterministic readbacks). Phraseology/forms reference: docs/pilot-phraseology.mdPilot/FrequencyActivityMeter.cs # Rolling 60-second record of pilot and controller transmissions as `FrequencyTransmission(Start, Duration)` intervals; DeadAirShare(elapsed) is the share of the window nobody occupied (overlaps count once) and gives the `FrequencyLoadBand`: Quiet at 70% or more, Normal from 35%, Busy below; its intervals are snapshotted.
 Pilot/FrequencyState.cs        # One position's frequency queue (SimulationWorld.Frequencies). Serializes solo pilot SAY/audio transmissions, gives awaited command readbacks priority over proactive calls, and garbles and re-queues two calls keyed together when collisions are on (DequeueReady). AnswerRecalls applies the controller's say again or stand by to blocked calls, StandByCaller holds one stood-by pilot. HasPendingFrom(callsign) and RemoveRepeatsFrom(callsign) serve the say-again drain.
 Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call) and IsGarbled (set on a dequeued line that collided). Transient typed side queue for solo-training SAY/audio broadcasts.
+Pilot/PilotTransmissionLines.cs # The terminal forms of a garbled line, shared by every host: BlockedStudentLine ("(blocked)"), MarkGarbled and GarbledRpoLine.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.
 Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled.

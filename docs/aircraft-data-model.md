@@ -45,7 +45,7 @@ These live directly on the record, not in a satellite:
 | `Phases` | `PhaseList?` | Active phase state machine; `null` = free-flying. See [phases.md](phases.md). |
 
 A handful of cross-phase one-shot booleans and debrief timestamps also live at top level and **are** snapshot-serialized:
-`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `TunedPosition`, `MonitoringUntilAddressed`, `MonitorWithheldCallAtSeconds`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
+`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `HasQueuedRecall`, `TunedPosition`, `MonitoringUntilAddressed`, `MonitorWithheldCallAtSeconds`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
 `NoLandingClearanceWarningActive`, `SpawnedAtSeconds`, `CompletedAtSeconds`, `CompletionReason`, `CompletionDetail`, `PendingPilotRequest`, `LastPilotTransmission`, `PendingRepeat`, `PendingRepeatCallsignOnly`.
 
 `TunedPosition` (a `TrackOwner?`; null reads as the student's side) is written by the student's or an AI controller's CT/MON/FCA, the airborne or ground spawn stamp, the student's handoff accept and `**` convert, the ERAM `QT` convert, the pilot's initial call (to the student or an AI-staffed position) and any contact naming the student.

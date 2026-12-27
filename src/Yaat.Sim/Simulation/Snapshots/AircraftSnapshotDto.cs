@@ -92,6 +92,13 @@ public sealed class AircraftSnapshotDto
     public bool HasControllerAcknowledgedInitialContact { get; init; }
 
     /// <summary>
+    /// <see cref="AircraftState.HasQueuedRecall"/>: left out of the JSON while false, so an older snapshot restores the
+    /// aircraft with no re-call waiting; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasQueuedRecall { get; init; }
+
+    /// <summary>
     /// The position the pilot is tuned to (<see cref="AircraftState.TunedPosition"/>); null when none is recorded, and then
     /// left out of the JSON. Settable for <see cref="SnapshotSchemaMigrator"/>, which fills it from a pre-V48
     /// <see cref="LegacyHasLeftStudentFrequency"/>.

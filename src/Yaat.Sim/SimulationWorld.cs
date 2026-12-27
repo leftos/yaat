@@ -697,6 +697,8 @@ public sealed class SimulationWorld
                     }
                 }
             }
+
+            SyncQueuedRecallLatches();
         }
 
         return result;
@@ -733,15 +735,58 @@ public sealed class SimulationWorld
     {
         foreach (FrequencyState frequency in _frequencies.Values)
         {
-            frequency.RemoveRecallsWhere(recall =>
+            IReadOnlyList<PilotTransmission> dropped = frequency.RemoveRecallsWhere(recall =>
                 string.Equals(recall.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase)
                 && (
                     recall.IsInitialContact
                     || ((answeredRequestLine is not null) && string.Equals(recall.Text, answeredRequestLine, StringComparison.Ordinal))
                 )
             );
+            foreach (PilotTransmission recall in dropped)
+            {
+                MarkAnsweredRequestHeard(aircraft, recall, answeredRequestLine);
+            }
+        }
+
+        SyncQueuedRecallLatches();
+    }
+
+    /// <summary>
+    /// The controller's command answered the very request <paramref name="droppedRecall"/> voiced: its words were heard in
+    /// effect, so the request stops waiting to be heard. A re-call dropped for any other reason (an unrelated command
+    /// answering a check-in, a pilot retuned away) leaves the request unheard until the pilot's re-ask airs clean.
+    /// </summary>
+    private static void MarkAnsweredRequestHeard(AircraftState aircraft, PilotTransmission droppedRecall, string? answeredRequestLine)
+    {
+        if (
+            (answeredRequestLine is not null)
+            && string.Equals(droppedRecall.Text, answeredRequestLine, StringComparison.Ordinal)
+            && (aircraft.PendingPilotRequest is { Unheard: true } request)
+            && string.Equals(droppedRecall.Text, request.LastPilotLine, StringComparison.Ordinal)
+        )
+        {
+            request.Unheard = false;
         }
     }
+
+    /// <summary>
+    /// Sets each aircraft's <see cref="AircraftState.HasQueuedRecall"/> from the queues: true exactly while a re-call of
+    /// its own waits on the frequency it is tuned to. Runs after every step that queues, airs or drops a re-call (the
+    /// drain's collisions, clean airings and stranded drops, and a controller command's cancel), so it changes on the
+    /// same second in a replay. Reads no queue while none holds a re-call.
+    /// </summary>
+    private void SyncQueuedRecallLatches()
+    {
+        bool anyRecall = _frequencies.Values.Any(frequency => frequency.HasRecalls);
+        foreach (AircraftState ac in _aircraft)
+        {
+            ac.HasQueuedRecall = anyRecall && HasRecallOnItsFrequency(ac);
+        }
+    }
+
+    private bool HasRecallOnItsFrequency(AircraftState ac) =>
+        _frequencies.TryGetValue(FrequencyKeyFor(ac.TunedPosition), out FrequencyState? frequency)
+        && frequency.RecallCallsigns.Contains(ac.Callsign, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Turns each pending say again into one queued line, behind the pilot's own: an aircraft with a line of its own
@@ -836,9 +881,16 @@ public sealed class SimulationWorld
                 ac.PendingPilotTransmissions.Clear();
                 ac.PendingRepeat = false;
                 ac.PendingRepeatCallsignOnly = false;
+
+                // Nothing will re-air a garbled call now, so its request stops waiting to be heard.
+                if (ac.PendingPilotRequest is { } request)
+                {
+                    request.Unheard = false;
+                }
             }
 
             ClearFrequencies();
+            SyncQueuedRecallLatches();
         }
     }
 

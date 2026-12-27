@@ -329,8 +329,8 @@ public sealed class SimScenarioState
     /// <summary>
     /// When true, two pilot calls waiting on a frequency that goes quiet may key together and garble, and each pilot calls
     /// again after a seeded wait (<see cref="Pilot.FrequencyState.DequeueReady"/>). Defaults false here, so tests and
-    /// recordings made without it replay with no collision; the server leaves it off for a fresh live session until the
-    /// display shows collisions, a restart or rewind keeps the session's own, and the snapshots and recordings carry it.
+    /// recordings made without it replay with no collision; the server turns it on for a fresh live load, a restart, rewind,
+    /// recording load or checkpoint restore keeps the recorded value, and the snapshots and recordings carry it.
     /// </summary>
     public bool RadioCollisions { get; set; }
 

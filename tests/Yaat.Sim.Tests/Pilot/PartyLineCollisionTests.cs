@@ -714,6 +714,7 @@ public sealed class PartyLineCollisionTests
         };
         string heard = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         aircraft.PendingPilotRequest.Unheard = true;
+        aircraft.HasQueuedRecall = true;
 
         string unheard = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         SimulationEngine fresh = LoadedEngine();
@@ -722,6 +723,182 @@ public sealed class PartyLineCollisionTests
         Assert.DoesNotContain($"\"{nameof(PilotPendingRequestDto.Unheard)}\"", heard, StringComparison.Ordinal);
         Assert.Contains($"\"{nameof(PilotPendingRequestDto.Unheard)}\":true", unheard, StringComparison.Ordinal);
         Assert.True(fresh.FindAircraft(aircraft.Callsign)!.PendingPilotRequest!.Unheard);
+        Assert.DoesNotContain($"\"{nameof(AircraftSnapshotDto.HasQueuedRecall)}\"", heard, StringComparison.Ordinal);
+        Assert.Contains($"\"{nameof(AircraftSnapshotDto.HasQueuedRecall)}\":true", unheard, StringComparison.Ordinal);
+        Assert.True(fresh.FindAircraft(aircraft.Callsign)!.HasQueuedRecall);
+    }
+
+    [Fact]
+    public void Garble_LatchesBothPilotsQueuedRecall()
+    {
+        (_, AircraftState first, AircraftState second, _) = BlockedPairInTheWorld();
+
+        Assert.True(first.HasQueuedRecall);
+        Assert.True(second.HasQueuedRecall);
+    }
+
+    [Fact]
+    public void EachAiredLine_LeavesTheLatchSetWhileGarbled_AndClearsItOnceTheRecallAirsClean()
+    {
+        (SimulationWorld world, AircraftState first, AircraftState second, int seed) = BlockedPairInTheWorld();
+        int cleanRecalls = 0;
+
+        for (int tenth = 1; (tenth <= 1200) && (first.HasQueuedRecall || second.HasQueuedRecall); tenth++)
+        {
+            foreach (PilotTransmission line in world.DrainReadyPilotTransmissions(tenth / 10.0, seed, studentPosition: null, radioCollisions: true))
+            {
+                AircraftState speaker = line.Callsign == FirstCaller ? first : second;
+                Assert.Equal(line.IsGarbled, speaker.HasQueuedRecall);
+                cleanRecalls += line.IsGarbled ? 0 : 1;
+            }
+        }
+
+        Assert.Equal(2, cleanRecalls);
+        Assert.False(first.HasQueuedRecall);
+        Assert.False(second.HasQueuedRecall);
+    }
+
+    [Fact]
+    public void RecallsBlockedAgain_KeepTheLatch()
+    {
+        string pairKey = $"{SimulationWorld.DefaultFrequencyKey}|{FirstCaller}|{SecondCaller}";
+        (SimulationEngine engine, int seed) = BlockedPairThroughTheEngine(
+            BlockedCheckIn(),
+            s => SpokenFormDraws.DrawCollision(pairKey, (int)AnswerSecond, s, 2),
+            99_999
+        );
+        Assert.True(engine.SendCommand("", "AGAINU").Success);
+        int garbled = 0;
+
+        for (int tenth = (EngineGarbleSecond * 10) + 1; (tenth <= 600) && (garbled < 2); tenth++)
+        {
+            garbled += engine
+                .World.DrainReadyPilotTransmissions(tenth / 10.0, seed, engine.Scenario?.StudentPosition, radioCollisions: true)
+                .Count(t => t.IsGarbled);
+        }
+
+        Assert.Equal(2, garbled);
+        Assert.All(Blocked, cs => Assert.True(engine.FindAircraft(cs)!.HasQueuedRecall));
+    }
+
+    [Fact]
+    public void BlockedCallAnswer_MovesTheRecalls_AndKeepsTheLatch()
+    {
+        (SimulationEngine engine, _) = BlockedPairThroughTheEngine();
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+
+        Assert.True(engine.SendCommand("", "BLOCKED").Success);
+
+        Assert.All(Blocked, cs => Assert.True(engine.FindAircraft(cs)!.HasQueuedRecall));
+    }
+
+    [Fact]
+    public void ControllerCommand_ToTheBlockedCheckIn_CancelsItsRecall_AndClearsOnlyItsLatch()
+    {
+        (SimulationEngine engine, _) = BlockedPairThroughTheEngine();
+        PilotPendingRequest firstRequest = UnheardRequest(engine.FindAircraft(FirstCaller)!, ShortCall);
+        PilotPendingRequest secondRequest = UnheardRequest(engine.FindAircraft(SecondCaller)!, LongCall);
+        engine.Scenario!.ElapsedSeconds = AnswerSecond;
+
+        Assert.True(engine.SendCommand(FirstCaller, "FH 270").Success);
+
+        Assert.False(engine.FindAircraft(FirstCaller)!.HasQueuedRecall);
+        Assert.True(engine.FindAircraft(SecondCaller)!.HasQueuedRecall);
+        // The heading answered the check-in, not the request: the controller never heard its words.
+        Assert.True(firstRequest.Unheard);
+        Assert.True(secondRequest.Unheard);
+    }
+
+    [Fact]
+    public void ControllerAnswer_ToTheBlockedRequestItself_DropsItsRecall_AndMarksItHeard()
+    {
+        (SimulationWorld world, _, AircraftState second, _) = BlockedPairInTheWorld();
+        PilotPendingRequest request = UnheardRequest(second, LongCall);
+
+        world.CancelPilotRecalls(second, answeredRequestLine: LongCall);
+
+        Assert.False(second.HasQueuedRecall);
+        Assert.False(request.Unheard);
+    }
+
+    [Fact]
+    public void AnsweredRecall_WhoseLineIsNotTheRequests_LeavesTheRequestUnheard()
+    {
+        (SimulationWorld world, _, AircraftState second, _) = BlockedPairInTheWorld();
+        PilotPendingRequest request = UnheardRequest(second, "tower, november two zero zero bravo bravo, request taxi.");
+
+        world.CancelPilotRecalls(second, answeredRequestLine: LongCall);
+
+        Assert.False(second.HasQueuedRecall);
+        Assert.True(request.Unheard);
+    }
+
+    /// <summary>Gives <paramref name="pilot"/> the open request its garbled <paramref name="line"/> voiced, still unheard.</summary>
+    private static PilotPendingRequest UnheardRequest(AircraftState pilot, string line)
+    {
+        pilot.PendingPilotRequest = new PilotPendingRequest
+        {
+            Kind = PilotPendingRequestKind.Taxi,
+            FirstRequestedAtSeconds = EngineGarbleSecond,
+            LastPilotLine = line,
+            LastPilotLineTts = line,
+            Unheard = true,
+        };
+        return pilot.PendingPilotRequest;
+    }
+
+    [Fact]
+    public void DiscardAllPilotTransmissions_ClearsTheLatches_AndMarksTheBlockedRequestsHeard()
+    {
+        int seed = FindCollisionSeed(SimulationWorld.DefaultFrequencyKey);
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        AircraftState first = NewAircraft(FirstCaller);
+        AircraftState second = NewAircraft(SecondCaller);
+        world.AddAircraft(first);
+        world.AddAircraft(second);
+        foreach ((AircraftState pilot, string call) in new[] { (first, ShortCall), (second, LongCall) })
+        {
+            pilot.PendingPilotRequest = new PilotPendingRequest
+            {
+                Kind = PilotPendingRequestKind.Taxi,
+                FirstRequestedAtSeconds = 0,
+                LastPilotLine = call,
+                LastPilotLineTts = call,
+            };
+            pilot.PendingPilotTransmissions.Add(Line(pilot.Callsign, PilotTransmissionKind.Proactive, call));
+        }
+
+        Assert.Equal(2, world.DrainReadyPilotTransmissions(0, seed, studentPosition: null, radioCollisions: true).Count(t => t.IsGarbled));
+        AircraftState[] pilots = [first, second];
+        Assert.All(pilots, pilot => Assert.True(pilot.HasQueuedRecall && pilot.PendingPilotRequest!.Unheard));
+
+        world.DiscardAllPilotTransmissions();
+
+        Assert.All(
+            pilots,
+            pilot =>
+            {
+                Assert.False(pilot.HasQueuedRecall);
+                Assert.False(pilot.PendingPilotRequest!.Unheard);
+            }
+        );
+    }
+
+    [Fact]
+    public void PilotRetunedAway_DropsItsStrandedRecall_AndClearsItsLatch()
+    {
+        (SimulationWorld world, AircraftState first, AircraftState second, int seed) = BlockedPairInTheWorld();
+        PilotPendingRequest firstRequest = UnheardRequest(first, ShortCall);
+        PilotPendingRequest secondRequest = UnheardRequest(second, LongCall);
+        first.TunedPosition = TrackOwner.CreateNonNas("OAK_APP");
+
+        world.DrainReadyPilotTransmissions(0.1, seed, studentPosition: null, radioCollisions: true);
+
+        Assert.False(first.HasQueuedRecall);
+        Assert.True(second.HasQueuedRecall);
+        // Nobody answered it: the pilot's own re-ask marks it heard when that airs clean.
+        Assert.True(firstRequest.Unheard);
+        Assert.True(secondRequest.Unheard);
     }
 
     private const string FinalReport = "tower, november one zero zero alpha alpha, five mile final.";

@@ -364,6 +364,13 @@ public class AircraftState
     public bool HasControllerAcknowledgedInitialContact { get; set; }
 
     /// <summary>
+    /// Whether a re-call of this pilot's garbled line (<see cref="Pilot.PilotTransmission.IsRecall"/>) waits on the frequency
+    /// it is tuned to: true from the collision that queued it until it airs clean or is dropped. Set only by
+    /// <see cref="SimulationWorld"/>'s pilot-transmission drain and its re-call cancel, so a replay sets it on the same second.
+    /// </summary>
+    public bool HasQueuedRecall { get; set; }
+
+    /// <summary>
     /// The position the pilot is tuned to, or null when nothing has recorded one (the pilot is on the student's side). Set
     /// by a human CT (to the target, <see cref="TrackOwner.Elsewhere"/> when the target resolves to no position) and a human
     /// FCA (to <see cref="TrackOwner.Elsewhere"/>), in both solo training and RPO modes; by the airborne spawn stamp; and,
@@ -998,6 +1005,7 @@ public class AircraftState
             HasMadeInitialContact = dto.HasMadeInitialContact,
             AiInitialContactPositionIds = new SortedSet<string>(dto.AiInitialContactPositionIds ?? [], StringComparer.Ordinal),
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
+            HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
@@ -1145,6 +1153,7 @@ public class AircraftState
             HasMadeInitialContact = HasMadeInitialContact,
             AiInitialContactPositionIds = AiInitialContactPositionIds.Count == 0 ? null : [.. AiInitialContactPositionIds],
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
+            HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = MonitoringUntilAddressed?.ToSnapshot(),

@@ -170,15 +170,24 @@ public sealed class FrequencyState
 
     /// <summary>
     /// Drops the re-calls (<see cref="PilotTransmission.IsRecall"/>) <paramref name="drop"/> matches: the controller spoke
-    /// to a blocked check-in, or the pilot left the frequency or the world, before it called again. Allocates nothing
-    /// while no re-call is waiting.
+    /// to a blocked check-in, or the pilot left the frequency or the world, before it called again. Returns the dropped
+    /// re-calls in queue order; <paramref name="drop"/> runs once per waiting re-call. Allocates nothing while no re-call is
+    /// waiting.
     /// </summary>
-    public void RemoveRecallsWhere(Func<PilotTransmission, bool> drop)
+    public IReadOnlyList<PilotTransmission> RemoveRecallsWhere(Func<PilotTransmission, bool> drop)
     {
-        if (HasRecalls)
+        if (!HasRecalls)
         {
-            RemoveWhere(t => t.IsRecall && drop(t));
+            return [];
         }
+
+        PilotTransmission[] removed = [.. _pending.Where(t => t.IsRecall && drop(t))];
+        if (removed.Length > 0)
+        {
+            RemoveWhere(t => removed.Any(r => ReferenceEquals(r, t)));
+        }
+
+        return removed;
     }
 
     /// <summary>Whether any re-call (<see cref="PilotTransmission.IsRecall"/>) is waiting on this frequency.</summary>
