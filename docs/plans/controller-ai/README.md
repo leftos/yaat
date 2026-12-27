@@ -108,6 +108,7 @@ code paths is soak coverage, and it is what lets a human take over any single po
 | [10-facility-knowledge.md](10-facility-knowledge.md) | Codified facility SOP/LOA knowledge (schema, extraction tool, overlay contract) |
 | [11-radio-model.md](11-radio-model.md) | Per-frequency radio: per-position `FrequencyState`, exchange lock, party line, collisions, `TunedPosition` persistence |
 | [12-milestone-v1-scope.md](12-milestone-v1-scope.md) | The ordered v1 slice — 7 phases, 29 requirements, cross-cutting failure modes |
+| [13-plan-layer.md](13-plan-layer.md) | Scan, plan, act, monitor: one plan per position (Local's runway schedule first), reflexes outside it |
 
 ## Milestones
 
