@@ -1446,6 +1446,29 @@ A short sound the terminal plays for a live SAY or WRN entry (Settings › Termi
 **Training staff**:
 A controller holding a VATUSA mentor (MTR), facility engineer (FE), training administrator (TA), air traffic manager (ATM) or deputy air traffic manager (DATM) role at their home facility; with instructor-rated controllers, they can run training sessions (docs/vatsim-auth.md).
 
+## Controller AI
+
+**Commitment**:
+How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
+
+**Developer**:
+The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
+
+**Guard**:
+A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
+
+**Picture**:
+The traffic picture an AI position rebuilds from world state to plan from: arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts; derived, never stored.
+
+**Plan record**:
+The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.
+
+**Reflex**:
+An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
+
+**RunwaySchedule**:
+The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
+
 ## Tooling
 
 **Accurate mode**:
