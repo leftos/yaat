@@ -6284,23 +6284,10 @@ public static partial class GroundCommandHandler
             return new CommandResult(false, resolved.Refusal);
         }
 
-        PushbackPose start = PoseOf(aircraft);
-        bool atStand = StartsOnOwnStand(aircraft);
+        TugRequest request = PushRequestFor(aircraft, push, target, groundLayout, listAircraft);
+        PushbackPose start = request.Start;
+        bool atStand = request.StartsAtStand;
         PushbackPhase? heldTow = HeldTowToReplan(aircraft, atStand);
-        var request = new TugRequest
-        {
-            Start = start,
-            StartsAtStand = atStand,
-            StandName = atStand ? aircraft.Ground.ParkingSpot : null,
-            Footprint = AircraftFootprint.FromType(aircraft.AircraftType),
-            MovementArea = groundLayout is null ? null : MovementAreaClassification.For(groundLayout),
-            Goals = [target.Goal],
-            ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
-            DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
-            FinalFacingTrueDeg = target.FinalFacingTrueDeg,
-            PreviousKind = LastTugMotionKind(heldTow),
-            Forced = push.Forced,
-        };
         TugPlan? plan = TugMovePlanner.Plan(groundLayout, request, out string refusal);
         if (plan is null)
         {
@@ -6320,6 +6307,36 @@ public static partial class GroundCommandHandler
         InstallTugMove(aircraft, groundLayout, plan, new TugTow(target.Terminus, amendment, KeptPlanOf([target.Goal]), push.Forced), activeRunways);
         SetParkingSpotOnReplan(aircraft, heldTow, target.Terminus);
         return PushAccepted(CanonicalCommandType.Pushback, WithRpoNote(target.Readback(plan), standNote), plan, atStand);
+    }
+
+    /// <summary>
+    /// The tug request a <c>PUSH</c> to <paramref name="target"/> plans: from where the aircraft stands, off its own stand when it
+    /// is still on it (<see cref="StartsOnOwnStand"/>), round the parked aircraft near it and beyond, after the last motion of a
+    /// held tow it re-plans (<see cref="HeldTowToReplan"/>).
+    /// </summary>
+    private static TugRequest PushRequestFor(
+        AircraftState aircraft,
+        PushbackCommand push,
+        PushTarget target,
+        AirportGroundLayout? groundLayout,
+        Func<IReadOnlyList<AircraftState>>? listAircraft
+    )
+    {
+        bool atStand = StartsOnOwnStand(aircraft);
+        return new TugRequest
+        {
+            Start = PoseOf(aircraft),
+            StartsAtStand = atStand,
+            StandName = atStand ? aircraft.Ground.ParkingSpot : null,
+            Footprint = AircraftFootprint.FromType(aircraft.AircraftType),
+            MovementArea = groundLayout is null ? null : MovementAreaClassification.For(groundLayout),
+            Goals = [target.Goal],
+            ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
+            DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
+            FinalFacingTrueDeg = target.FinalFacingTrueDeg,
+            PreviousKind = LastTugMotionKind(HeldTowToReplan(aircraft, atStand)),
+            Forced = push.Forced,
+        };
     }
 
     /// <summary>

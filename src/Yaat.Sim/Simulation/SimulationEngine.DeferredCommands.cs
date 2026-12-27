@@ -559,8 +559,10 @@ public sealed partial class SimulationEngine
     /// Whether a deferred <c>GIVEWAY {target} ...</c> may fire. A TAXI anywhere in the payload's first block, with the crossings
     /// chained behind it (<see cref="CommandDispatcher.FoldCrossingsIntoTaxi"/>), decides by the route it would build, whatever the
     /// geometry says (<see cref="IsDeferredTaxiClearOf"/>). The bearing/heading geometry decides when that route decides nothing,
-    /// and for any other payload, a TAXI with no ground layout or one whose route does not build. A TAXI whose route builds waits
-    /// while the target drives no route, whatever the geometry.
+    /// and for a TAXI with no ground layout or one whose route does not build. A TAXI whose route builds waits while the target
+    /// drives no route, whatever the geometry. A PUSH, PUSHF, PUSHP or FOLLOWG in that block decides by the path it would drive
+    /// (<see cref="IsDeferredPathClearOf"/>), never by the heading test while that path builds. Any other payload is left to the
+    /// geometry.
     /// </summary>
     private bool IsGiveWayDeferredMet(AircraftState aircraft, DeferredDispatch deferral, string targetCallsign)
     {
@@ -579,8 +581,160 @@ public sealed partial class SimulationEngine
             return clear;
         }
 
+        if (fired.FirstOrDefault()?.Commands.FirstOrDefault(IsPathJudged) is { } pathed)
+        {
+            // Judged once a second, on the first physics sub-tick: a path preview plans a route or a tow. Replays run the same
+            // sub-ticks, so they judge on the same ones.
+            return (_physicsSubTick == 0) && IsDeferredPathClearOf(aircraft, target, pathed, deferral);
+        }
+
+        return IsGiveWayGeometryMet(aircraft, targetCallsign);
+    }
+
+    /// <summary>
+    /// The bearing/heading pass geometry of <see cref="FlightPhysics.IsGiveWayMet"/> for a give-way to
+    /// <paramref name="targetCallsign"/>.
+    /// </summary>
+    private bool IsGiveWayGeometryMet(AircraftState aircraft, string targetCallsign)
+    {
         var trigger = new BlockTrigger { Type = BlockTriggerType.GiveWay, TargetCallsign = targetCallsign };
         return FlightPhysics.IsGiveWayMet(aircraft, trigger, FindAircraft);
+    }
+
+    /// <summary>A deferred command judged by the path it would drive (<see cref="IsDeferredPathClearOf"/>): a push of any form, or FOLLOWG.</summary>
+    private static bool IsPathJudged(ParsedCommand command) => command is PushbackCommand or PushbackPastCommand or FollowGroundCommand;
+
+    /// <summary>
+    /// What the path <paramref name="command"/> would drive says of the deferral (<see cref="PreviewDeferredHeldPath"/>), by the rule a
+    /// deferred TAXI's route is judged by (<see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState, TaxiRoute)"/>):
+    /// held while the target has still to clear a node where its remaining route meets the path, released once its tail has. A
+    /// target whose route never meets the path is nothing to wait for; one driving no route (parked, holding, pushing) shows
+    /// nothing passing, so the deferral waits.
+    ///
+    /// <para>
+    /// A FOLLOWG whose lead has no path to join yet (parked, pushing, rounding an arc the follower may not drive) or that stands
+    /// ahead of its lead keeps waiting. The heading test decides only where no path builds otherwise (no ground layout, a push the
+    /// fire path would refuse, a FOLLOWG with no taxi path to its lead's path or no lead), and then only while the target drives a
+    /// route; a target driving none still holds it there.
+    /// </para>
+    /// </summary>
+    private bool IsDeferredPathClearOf(AircraftState aircraft, AircraftState target, ParsedCommand command, DeferredDispatch deferral)
+    {
+        bool drivesRoute = FlightPhysics.DrivesGiveWayTrafficRoute(target);
+        HeldPathPreview preview = PreviewHeldPath(aircraft, command);
+        if (preview.Path is not { } path)
+        {
+            LogHeldPathNotBuilt(aircraft, target, command, deferral, preview.KeepsHolding);
+            return !preview.KeepsHolding && drivesRoute && IsGiveWayGeometryMet(aircraft, target.Callsign);
+        }
+
+        GroundConflictDetector.GiveWayRouteVerdict? verdict = GroundConflictDetector.GiveWayRouteVerdictOf(aircraft, target, path);
+        bool clear = verdict?.Clear ?? drivesRoute;
+        if (FlightPhysics.LatchGiveWayJudgement(deferral, clear, verdict?.Junction.NodeId) && _logger.IsEnabled(LogLevel.Debug))
+        {
+            _logger.DeferredGIVEWAYForBehindClearDeciding(
+                aircraft.Callsign,
+                target.Callsign,
+                clear,
+                verdict?.Junction.NodeId,
+                verdict?.Junction.TailPastFt,
+                verdict?.Junction.RequiredPastFt
+            );
+        }
+
+        return clear;
+    }
+
+    /// <summary>
+    /// The path a deferred push or FOLLOWG would drive <paramref name="aircraft"/> along, as a route on the ground graph, with nothing
+    /// installed: the tow's (<see cref="GroundCommandHandler.PreviewPushPath"/>), or the route FOLLOWG builds to join its lead's path
+    /// (<see cref="FollowRoutePlanner.PlanForCommand"/>'s <see cref="FollowRoutePlan.Joinable.PathToMerge"/>). Null with no ground
+    /// layout, or when no such path builds.
+    /// </summary>
+    internal TaxiRoute? PreviewDeferredHeldPath(AircraftState aircraft, ParsedCommand command) => PreviewHeldPath(aircraft, command).Path;
+
+    /// <summary>
+    /// <see cref="PreviewDeferredHeldPath"/>, and whether a path that does not build keeps the deferral waiting rather than leaving
+    /// it to the heading test (<see cref="PreviewFollowPath"/>).
+    /// </summary>
+    private HeldPathPreview PreviewHeldPath(AircraftState aircraft, ParsedCommand command)
+    {
+        if ((aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft)) is not { } groundLayout)
+        {
+            return new HeldPathPreview(null, KeepsHolding: false);
+        }
+
+        return (command is FollowGroundCommand follow)
+            ? PreviewFollowPath(aircraft, follow, groundLayout)
+            : new HeldPathPreview(
+                GroundCommandHandler.PreviewPushPath(aircraft, command, groundLayout, () => World.GetSnapshot()),
+                KeepsHolding: false
+            );
+    }
+
+    /// <summary>
+    /// The route <paramref name="follow"/> would build to join its lead's path (<see cref="FollowRoutePlan.Joinable.PathToMerge"/>). With
+    /// none, the deferral keeps waiting while the lead has no path to join yet (<see cref="FollowRoutePlan.WaitForLead"/>) or the
+    /// follower stands ahead of it (<see cref="FollowRoutePlan.FollowerAhead"/>), and is left to the heading test when no taxi path
+    /// reaches the lead's path (<see cref="FollowRoutePlan.NoPath"/>) or there is no lead on the ground.
+    /// </summary>
+    private HeldPathPreview PreviewFollowPath(AircraftState aircraft, FollowGroundCommand follow, AirportGroundLayout groundLayout)
+    {
+        if (FindAircraft(follow.TargetCallsign) is not { IsOnGround: true } lead)
+        {
+            return new HeldPathPreview(null, KeepsHolding: false);
+        }
+
+        FollowRoutePlan plan = FollowRoutePlanner.PlanForCommand(
+            groundLayout,
+            aircraft,
+            lead,
+            () => NeighbourCandidate.OnGround(World.GetSnapshot())
+        );
+        return plan switch
+        {
+            FollowRoutePlan.Joinable joinable => new HeldPathPreview(joinable.PathToMerge, KeepsHolding: false),
+            FollowRoutePlan.NoPath => new HeldPathPreview(null, KeepsHolding: false),
+            _ => new HeldPathPreview(null, KeepsHolding: true),
+        };
+    }
+
+    /// <summary>
+    /// The path a deferred push or FOLLOWG would drive (<see cref="PreviewDeferredHeldPath"/>), or none, and whether having none keeps
+    /// the deferral waiting.
+    /// </summary>
+    private readonly record struct HeldPathPreview(TaxiRoute? Path, bool KeepsHolding);
+
+    /// <summary>
+    /// The physics sub-tick of the second running (0-based; <see cref="RunPhysicsSubTick"/>), 0 outside one. A deferred push or
+    /// FOLLOWG is judged on sub-tick 0 only.
+    /// </summary>
+    private int _physicsSubTick;
+
+    /// <summary>Logs, once per change of judgement, that a deferral's path does not build: it waits, or is left to the geometry.</summary>
+    private void LogHeldPathNotBuilt(
+        AircraftState aircraft,
+        AircraftState target,
+        ParsedCommand command,
+        DeferredDispatch deferral,
+        bool keepsHolding
+    )
+    {
+        bool? verdict = keepsHolding ? false : null;
+        if (!FlightPhysics.LatchGiveWayJudgement(deferral, verdict, nodeId: null) || !_logger.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        string described = CommandDescriber.DescribeCommand(command);
+        if (keepsHolding)
+        {
+            _logger.DeferredGIVEWAYForBehindPathWaits(aircraft.Callsign, target.Callsign, described);
+        }
+        else
+        {
+            _logger.DeferredGIVEWAYForBehindPathLeftTo(aircraft.Callsign, target.Callsign, described);
+        }
     }
 
     /// <summary>
@@ -668,6 +822,18 @@ internal static partial class SimulationEngineDeferredCommandsLog
         Message = "Deferred GIVEWAY for {Callsign} behind {Target}: left to the geometry, its taxi route does not build"
     )]
     internal static partial void DeferredGIVEWAYForBehindLeftTo(this ILogger logger, string callsign, string target);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Deferred GIVEWAY for {Callsign} behind {Target}: left to the geometry, the path of {Command} does not build"
+    )]
+    internal static partial void DeferredGIVEWAYForBehindPathLeftTo(this ILogger logger, string callsign, string target, string command);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Deferred GIVEWAY for {Callsign} behind {Target}: waits, {Command} has no path to join its lead yet"
+    )]
+    internal static partial void DeferredGIVEWAYForBehindPathWaits(this ILogger logger, string callsign, string target, string command);
 
     [LoggerMessage(
         Level = LogLevel.Debug,

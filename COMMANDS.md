@@ -268,6 +268,12 @@ Use `LV` (level at altitude) and `AT` (at fix) to trigger blocks on specific con
   ```
   BEHIND DAL423; TAXI S T U W
   ```
+  A `BEHIND SWA5456 PUSH …` (also `PUSHF`, `PUSHP`) or `BEHIND SWA5456 FOLLOWG …` is judged the same way, on the path the aircraft would drive (the tow's, or the route `FOLLOWG` would take to join its lead's path). It releases once SWA5456 has passed that path along its own route, whatever the headings, or at once when its route never meets the path.
+
+  It keeps waiting while SWA5456 drives no route (parked, holding or pushing) and the path gives no verdict. `FOLLOWG` also keeps waiting while its lead has no path to join yet, or while the follower stands ahead of the lead. These are judged once a second.
+
+  A heading test decides instead, and only while SWA5456 drives a route, when there is no ground layout, the push would be refused, or `FOLLOWG` has no taxi path to its lead or no lead on the ground.
+
   On its own — `GIVEWAY SWA123` — it is instead an immediate instruction to give way to (yield to) that traffic on the current taxi route until it passes (see the Ground command table). You can also append it to a taxi clearance: `TAXI A A1 1R GIVEWAY KLM605` (comma optional) taxis via A, A1 to runway 1R while giving way to KLM605.
 
 These work within compound chains:
@@ -1045,7 +1051,7 @@ The `PUSHP` readback carries RPO notes: `(nose 173 ft past G)` (the nose's perpe
 
 The others: `(past point projected onto A)` when the point was projected onto the push taxiway; `(tows 700 ft; long push)` for a whole tow over 500 ft, in case the point was mistyped; and `(stops in taxiway B's clearance)` when the stop leaves the aircraft inside another taxiway's object-free area.
 
-`GIVEWAY X PUSHP …` waits for X as any ground command in a taxi condition does, a `PUSHP` preset on a scenario aircraft makes the after-push initial call-up as `PUSH` does, and a `PUSHP` answers a pending pushback request.
+`GIVEWAY X PUSHP …` waits until X has passed the path the tow would take (see [Conditional Blocks](#conditional-blocks)), a `PUSHP` preset on a scenario aircraft makes the after-push initial call-up as `PUSH` does, and a `PUSHP` answers a pending pushback request.
 
 While the stand push-off of a `PUSH` is still running — the short straight push before any turn — a **heading-only** `PUSH FACE C` / `PUSH TAIL C` / `PUSH >C` / `PUSH <C` amends the facing: the same push is re-planned on the new facing from the stand it started at, and the push-off carries on without a restart.
 

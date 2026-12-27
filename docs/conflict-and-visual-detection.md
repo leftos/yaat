@@ -354,9 +354,21 @@ Only when both routes exist and neither cross nor run head-on is the release the
 
 The once-only latch, `AircraftGroundOps.GiveWayStoppedTrafficReported`, belongs to the GIVEWAY directive: a new GIVEWAY, a TAXI or any other clearing of the hold drops it, and a snapshot carries it.
 
-**Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference. A TAXI anywhere in the first block counts (`RWY 28L, TAXI …`). The payload is read as it will fire (`CommandDispatcher.DeferredPayloadAsFired`), so a chained `; CROSS 28R` is judged folded into the TAXI. The geometry decides only when the route decides nothing, the payload has no TAXI, or the route does not build.
+**Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference.
+
+A TAXI anywhere in the first block counts (`RWY 28L, TAXI …`). The payload is read as it will fire (`CommandDispatcher.DeferredPayloadAsFired`), so a chained `; CROSS 28R` is judged folded into the TAXI. For a TAXI the geometry decides only when the route decides nothing or does not build.
 
 A `GiveWay` block queued behind a TAXI is judged on the route being driven. These forms have no safety timeout, so stopped traffic keeps the deferral until a fresh TAXI clears it. Once released the TAXI fires and the aircraft moves up; the direct appended form `TAXI … GIVEWAY X` installs the route at once and taxis up to the give-way point under the hold.
+
+A deferred `PUSH`, `PUSHF`, `PUSHP` or `FOLLOWG` in the first block, with no TAXI route deciding, is judged on the path it would drive (`IsDeferredPathClearOf`), by the same `GiveWayRouteVerdictOf` rule: it releases once the traffic has passed that path along its own route, and the heading test does not release it while the path builds.
+
+The path (`PreviewDeferredHeldPath`, nothing installed) is the ground-graph route from the tow's start node to where the push would end (`GroundCommandHandler.PreviewPushPath`), or for `FOLLOWG` the route to join its lead's path (`FollowRoutePlanner.PlanForCommand`, `Joinable.PathToMerge`). These are judged once a second, on the first physics sub-tick.
+
+Traffic whose route never meets the path releases at once. Traffic driving no route (parked, holding, pushing) that the path gives no verdict on keeps the deferral waiting. `FOLLOWG` also waits while its lead has no path to join yet (`WaitForLead`) or the follower stands ahead of the lead (`FollowerAhead`).
+
+The heading test (the bearing/heading geometry) decides, and only while the traffic drives a route, when there is no ground layout, the push would be refused, or `FOLLOWG` has no taxi path to its lead's path (`NoPath`) or no lead on the ground. Any other payload (`PUSHM` included) is left to the geometry.
+
+A path that does not build is logged at Debug: left to the geometry, or waiting on the lead.
 
 The centre is too close within `RequiredLateralClearanceFt` (both half-spans plus `GroundOutlineSweep.WingtipBufferFt`, category spans from `AircraftFootprint.ResolveWingspanFt` when the FAA database has no wingspan). The nose (half a fuselage ahead, `AircraftLength.ResolveFt`) is too close within the traffic's half-span plus `WingtipBufferFt`. The nose rule is what holds a long type back: on the centre rule alone a B753's nose ends inside the crossing wingtip path.
 

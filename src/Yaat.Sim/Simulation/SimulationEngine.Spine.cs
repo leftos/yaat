@@ -66,7 +66,9 @@ public sealed partial class SimulationEngine
     {
         StepTrace.Record(StepId.Physics, subTick);
         long start = TimingStart();
+        _physicsSubTick = subTick;
         TickPhysics(delta);
+        _physicsSubTick = 0;
         TimingStop("Physics", start);
     }
 
