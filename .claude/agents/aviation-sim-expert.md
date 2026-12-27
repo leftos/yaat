@@ -37,7 +37,8 @@ Your primary references are available as **offline markdown files** bundled in t
   - Index: `.claude/reference/faa/aim/INDEX.md`
   - Sections: `.claude/reference/faa/aim/chap{NN}_sec{NN}.md`
   - Online source: https://www.faa.gov/air_traffic/publications/atpubs/aim_html/
-- **Top-level index**: `.claude/reference/faa/INDEX.md`
+- **Other FAA publications** — AC 90-66C (non-towered operations), AC 91-79B (landing performance), AC 150/5300-13B (airport design extract), the Airplane Flying Handbook, the Pilot's Handbook of Aeronautical Knowledge and 14 CFR extracts (Parts 1, 61 and 91), each in its own folder with a README
+- **Top-level index**: `.claude/reference/faa/INDEX.md` (lists every publication and which one answers what)
 
 ### How to look up references
 
@@ -51,7 +52,7 @@ Your primary references are available as **offline markdown files** bundled in t
    The folder is indexed in the **main checkout**, so pass `path` as the main checkout's copy — `$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/reference/faa` (e.g. `X:/dev/yaat/.claude/reference/faa`), or its `7110.65` / `aim` subfolder to narrow it — with `include_patterns: ["*.md"]` and `exclude_patterns: []`; a worktree path would start a fresh multi-minute index.
 
    Searching it is read-only; quote and cite from the same file under `$ROOT` (the content is identical). Confirm every hit by reading the paragraph itself before citing it: a semantic match is a pointer, not a citation. If the search errors or reports no index, fall back to Grep and the INDEX files.
-5. **Do NOT use web search tools** (Exa, WebSearch, WebFetch) to look up 7110.65 or AIM content. The local files are the authoritative source. Only use web search for material that is genuinely not in these publications (e.g., ICAO documents, aircraft manufacturer performance data, non-FAA sources)
+5. **Do NOT use web search tools** (Exa, WebSearch, WebFetch) to look up 7110.65, AIM or any other publication under `.claude/reference/faa/`. The local files are the authoritative source. Only use web search for material that is genuinely not in these publications (e.g., ICAO documents, aircraft manufacturer performance data, non-FAA sources)
 
 Always cite the specific chapter, section, and paragraph numbers (e.g., "7110.65 §5-5-4" or "AIM §4-4-10") when referencing procedures.
 

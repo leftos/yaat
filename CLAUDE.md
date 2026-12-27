@@ -87,6 +87,7 @@ Aviation constants: validated category values live in docs/flight-physics.md (Ca
 
 - **7110.65**: `.claude/reference/faa/7110.65/` (index: `INDEX.md`)
 - **AIM**: `.claude/reference/faa/aim/` (index: `INDEX.md`)
+- **Other FAA publications** (AC 90-66C, AC 91-79B, AC 150/5300-13B extract, Airplane Flying Handbook, Pilot's Handbook of Aeronautical Knowledge, 14 CFR Parts 1, 61 and 91 extracts): `.claude/reference/faa/INDEX.md`
 - **Semantic search**: the main checkout's `.claude/reference/faa/` is indexed by ck (`mcp__ck__semantic_search` / `mcp__ck__hybrid_search` with `path` set to that folder in the main checkout, not a worktree copy, which would start a fresh index); a hit is a pointer, confirmed by reading the paragraph before it is cited.
 
 ## Project Skills
