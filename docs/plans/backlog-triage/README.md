@@ -1,6 +1,6 @@
 # Backlog triage: open defects grouped by cause (YAAT-4278)
 
-Read-only analysis of every open Bug-kind issue, by five explorer passes over the projects in plan order. The full per-project reports (evidence, quotes, path:line) are in [reports/](reports/). Nothing below has been applied to Linear yet.
+Read-only analysis of every open Bug-kind issue, by five explorer passes over the projects in plan order. The full per-project reports (evidence, quotes, path:line) are in [reports/](reports/). All of it has been applied in Linear: the 15 duplicates are merged into their keepers; 5 of the 6 likely-fixed issues are closed and YAAT-1051 stays open, narrowed; every decide item carries an orchestrator decision (from the explorer's reading, or an aviation-sim-expert ruling) or an owner ruling; groups of three or more eligible members are parents named "Cause: …"; groups with fewer stay listed here only. The "test red before the fix, or a rerun of the original steps or recording" rule each fix carries is the repo's TDD rule (CLAUDE.md).
 
 ## Owner rulings
 
