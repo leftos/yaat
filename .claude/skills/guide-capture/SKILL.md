@@ -7,7 +7,7 @@ description: Use when adding, changing or debugging a screenshot scene of GuideC
 
 The facts (CLI, scene contract, determinism, `ADD` forms, menu builders) are in `docs/guide-capture.md`. Read it before writing or changing a scene. This skill is the decisions.
 
-The tool lives in the yaat-server repo: scene code is edited under `../yaat-server/tools/Yaat.GuideCapture` and run from that checkout (`dotnet run --project tools/Yaat.GuideCapture -- --scene <name>`, gated, or `--local`), with yaat beside it as `../yaat`; the PNGs land in the yaat checkout. A scene change is a yaat-server commit, a picture change a yaat commit.
+The tool lives in the yaat-server repo: scene code is edited under `../yaat-server/tools/Yaat.GuideCapture` and run from that checkout (`dotnet run --project tools/Yaat.GuideCapture -- --scene <name>[,<name>...]`, gated, or `--local`), with yaat beside it as `../yaat`; the PNGs land in the yaat checkout. A scene change is a yaat-server commit, a picture change a yaat commit.
 
 ## Decide before writing the scene
 
@@ -27,7 +27,7 @@ The tool lives in the yaat-server repo: scene code is edited under `../yaat-serv
 - A run that shows the wrong state is a staging error: go back to the state the entry needs (the doc's five steps), never try another position, runway or command to see what sticks. Run captures one at a time; two GuideCapture builds at once collide on file locks.
 - The active-runways prompt covers the views after a scenario load in an RPO room: handle it first when a shot comes out with a dialog over it.
 - Switching solo training on in a scene opens the session-setup "Positions you work" question, an in-window dialog the active-runways helper does not close; the palette surfaces draw it opaque, so close it before the shot.
-- When a picture is wrong, check it in a full run as well as with `--scene`: a full-catalogue run shares state across scenes, so a fault can appear only there.
+- When a picture is wrong, check it in a full run as well as with its scene named alone: a full-catalogue run shares state across scenes, so a fault can appear only there.
 - Done means you opened the PNG and it shows the state the scene names. Exit code 0 is not evidence.
 
 ## When the tool is the obstacle

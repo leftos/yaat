@@ -27,7 +27,7 @@ pwsh tools/test-all.ps1 -Full                           # ...including the heavy
 qodana scan --results-dir .tmp/qodana-results           # Static analysis (local only)
 ```
 
-**GuideCapture lives in yaat-server.** Regenerate the `USER_GUIDE.md` screenshots from the yaat-server checkout, with yaat beside it as `../yaat`: `dotnet run --project tools/Yaat.GuideCapture` (`-- --scene <name>`, `--out <dir>`); the PNGs land in this repo's `docs/user-guide/img/`. `yaat.slnx` does not list it, so a yaat build does not compile yaat-server (the `guide-capture` skill has the details).
+**GuideCapture lives in yaat-server.** Regenerate the `USER_GUIDE.md` screenshots from the yaat-server checkout, with yaat beside it as `../yaat`: `dotnet run --project tools/Yaat.GuideCapture` (`-- --scene <name>[,<name>...]`, `--out <dir>`); the PNGs land in this repo's `docs/user-guide/img/`. `yaat.slnx` does not list it, so a yaat build does not compile yaat-server (the `guide-capture` skill has the details).
 
 .NET 10 SDK required. Solution uses `.slnx` format (`yaat.slnx`). Close Yaat.Client before builds to avoid DLL lock warnings.
 
