@@ -117,7 +117,9 @@ right one for a new test project.
 - Installs `OfflineStartupLoads` as `MainViewModel.StartupLoads` through the `InstallStartupLoads` partial method, implemented only in `ModuleInit.StartupLoads.cs`, so `Yaat.Client.UI.Render.Tests` and yaat-server's `Yaat.ClientDriver.Mcp.Tests`, which also link `ModuleInit.cs`, compile the call away. Each view model then re-sets the committed test navdata (`TestVnasData.EnsureInitialized()`, off the constructor via `Task.Run`), sends no vNAS config request and runs no update check; a test that replaced the navdata singleton cannot leak it into the next view model.
 - Cleanup is PID-aware: a startup sweep deletes sibling dirs whose owning process has exited, and dirs with no readable marker only once nothing has written them for an hour (`MarkerlessGraceAge`).
 
-  The file is linked into four test assemblies that `dotnet test` starts concurrently, and each creates its dir a moment before writing the marker, so a younger markerless dir may belong to a live sibling. The logger holds files open at exit, so in-process delete often leaves the dir behind for the next run's sweep to reap.
+  The file is linked into four test assemblies that `dotnet test` starts concurrently, and each creates its dir a moment before writing the marker, so a younger markerless dir may belong to a live sibling. A run leaves its dir behind for the next run's sweep to reap (`tests/Yaat.Client.Tests/ModuleInit.cs` does the same).
+
+  xunit v3's Microsoft.Testing.Platform runner fails a run with "Foreground threads were left running" whenever the process outlives `Main` by 11 s, `ProcessExit` handlers included, so nothing a module initializer or fixture registers may do work at exit.
 
 **Any test project that touches `UserPreferences`, `AppLog`, `MainViewModel`, or a per-user cache MUST install the `YAAT_APPDATA_DIR`
 ModuleInitializer** (copy the Client.UI pattern) or it corrupts the developer's real app state. See [logging.md](logging.md) for the

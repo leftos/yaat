@@ -17,9 +17,8 @@ namespace Yaat.Client.UI.Tests;
 // sweep at startup deletes any sibling dir whose owning process has exited, and
 // any dir that has sat without a usable marker for MarkerlessGraceAge: a run
 // creates its dir a moment before the marker, so concurrent test runs are safe.
-// ProcessExit also makes a best-effort cleanup pass — but YAAT's logger holds
-// files open at exit so the in-process recursive delete sometimes leaves the
-// dir behind; the next run's PID-aware sweep then reaps it.
+// A run leaves its dir behind and the next run's startup sweep reaps it, because
+// xUnit's exit watchdog fails a run whose process outlives Main by 11 s.
 internal static partial class ModuleInit
 {
     private const string RootName = "yaat-ui-tests";
@@ -55,8 +54,6 @@ internal static partial class ModuleInit
         // A view model a test builds reads that committed navdata and sends nothing to vNAS or the update feed. Only this
         // project implements the hook; an assembly that links this file alone builds no MainViewModel.
         InstallStartupLoads();
-
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => TryDeleteDir(testDir);
     }
 
     /// <summary>
@@ -183,10 +180,7 @@ internal static partial class ModuleInit
 
     private static void TryDeleteDir(string path)
     {
-        // Best-effort delete. YAAT's logger sometimes holds files open at process
-        // exit; that's fine — the next run's PID-aware sweep cleans up after
-        // we're gone. A concurrently-running test process holds a live PID, so
-        // its dir is skipped before reaching this method.
+        // Best-effort delete: a dir that cannot go now is tried again by a later sweep.
         try
         {
             if (Directory.Exists(path))

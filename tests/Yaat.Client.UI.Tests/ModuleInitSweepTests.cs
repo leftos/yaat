@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Xunit;
+using Yaat.Client.UI.Tests.Helpers;
 
 namespace Yaat.Client.UI.Tests;
 
@@ -9,6 +10,8 @@ namespace Yaat.Client.UI.Tests;
 public sealed class ModuleInitSweepTests : IDisposable
 {
     private const string PidMarker = ".yaat-pid";
+
+    private static readonly string[] TempVariables = ["TMP", "TEMP", "TMPDIR"];
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-sweep-tests", Guid.NewGuid().ToString("N"));
 
@@ -81,6 +84,80 @@ public sealed class ModuleInitSweepTests : IDisposable
         ModuleInit.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a live process owns {subdir}, but the sweep reaped it");
+    }
+
+    // xUnit's exit watchdog fails the run when the process outlives Main by 11 s, so nothing ModuleInit sets up may work at
+    // exit: a run leaves its folder behind and the next run's sweep reaps it.
+    [Fact]
+    public async Task ProcessExit_LeavesTheRunsFolderForTheNextSweep()
+    {
+        string tempRoot = Path.Combine(_root, "temp");
+        Directory.CreateDirectory(tempRoot);
+        using Process child = StartTestHostHelp(tempRoot);
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+        Task<string> outputTask = child.StandardOutput.ReadToEndAsync(cancel);
+        Task<string> errorsTask = child.StandardError.ReadToEndAsync(cancel);
+        try
+        {
+            await HangGuard.AwaitOrHangAsync(child.WaitForExitAsync(cancel), "the child test host's --help run");
+            await HangGuard.AwaitOrHangAsync(Task.WhenAll(outputTask, errorsTask), "the child test host's output");
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                child.Kill(entireProcessTree: true);
+            }
+        }
+        string output = (await outputTask).Trim();
+        string errors = (await errorsTask).Trim();
+
+        string runsRoot = Path.Combine(tempRoot, "yaat-ui-tests");
+        Assert.True(
+            Directory.Exists(runsRoot),
+            $"the child test host never ran ModuleInit under {tempRoot}; exit {child.ExitCode}; stdout: {output}; stderr: {errors}"
+        );
+        Assert.True(child.ExitCode == 0, $"the child test host's --help run failed; exit {child.ExitCode}; stdout: {output}; stderr: {errors}");
+        string? childDir = Directory
+            .EnumerateDirectories(runsRoot)
+            .SingleOrDefault(dir => ReadMarker(dir) == child.Id.ToString(CultureInfo.InvariantCulture));
+        Assert.True(
+            childDir is not null,
+            $"the child's run folder under {runsRoot} was gone after it exited: ModuleInit deleted it at process exit, work that runs "
+                + $"inside xUnit's 11 s exit watchdog; exit {child.ExitCode}; stderr: {errors}"
+        );
+
+        ModuleInit.SweepStaleDirs(runsRoot);
+
+        Assert.False(Directory.Exists(childDir), $"the child has exited, but the next run's sweep kept {childDir}");
+    }
+
+    private static Process StartTestHostHelp(string tempRoot)
+    {
+        string host = Environment.ProcessPath ?? throw new InvalidOperationException("the test host has no process path to start a child from");
+        var start = new ProcessStartInfo(host)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        if (string.Equals(Path.GetFileNameWithoutExtension(host), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            start.ArgumentList.Add(typeof(ModuleInit).Assembly.Location);
+        }
+        start.ArgumentList.Add("--help");
+        foreach (string name in TempVariables)
+        {
+            start.Environment[name] = tempRoot;
+        }
+
+        return Process.Start(start) ?? throw new InvalidOperationException($"could not start the child test host {host}");
+    }
+
+    private static string? ReadMarker(string dir)
+    {
+        string marker = Path.Combine(dir, PidMarker);
+        return File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
     }
 
     private string NewSubfolder()

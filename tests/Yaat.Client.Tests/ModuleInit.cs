@@ -15,10 +15,9 @@ namespace Yaat.Client.Tests;
 //
 // Cleanup: a .yaat-pid file inside each dir records the owning process. The
 // sweep at startup deletes any sibling dir whose owning process has exited;
-// concurrent test runs are safe because their PIDs are still live. ProcessExit
-// also makes a best-effort cleanup pass — but YAAT's logger holds files open
-// at exit so the in-process recursive delete sometimes leaves the dir behind;
-// the next run's PID-aware sweep then reaps it.
+// concurrent test runs are safe because their PIDs are still live. A run leaves
+// its dir behind and the next run's startup sweep reaps it, because xUnit's exit
+// watchdog fails a run whose process outlives Main by 11 s.
 internal static class ModuleInit
 {
     private const string RootName = "yaat-client-tests";
@@ -38,8 +37,6 @@ internal static class ModuleInit
         // CIFP, so point TestVnasData at the checkout's pins; a missing one fails here, naming the committed path,
         // rather than as a null database in the first navdata-dependent test.
         TestVnasData.PinCommittedData(Path.Combine(FindYaatCheckout(), "tests", "Yaat.Sim.Tests", "TestData"));
-
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => TryDeleteDir(testDir);
     }
 
     /// <summary>The yaat checkout above this assembly's output, the first folder holding <c>yaat.slnx</c>.</summary>
@@ -122,10 +119,7 @@ internal static class ModuleInit
 
     private static void TryDeleteDir(string path)
     {
-        // Best-effort delete. YAAT's logger sometimes holds files open at process
-        // exit; that's fine — the next run's PID-aware sweep cleans up after
-        // we're gone. A concurrently-running test process holds a live PID, so
-        // its dir is skipped before reaching this method.
+        // Best-effort delete: a dir that cannot go now is tried again by a later sweep.
         try
         {
             if (Directory.Exists(path))
