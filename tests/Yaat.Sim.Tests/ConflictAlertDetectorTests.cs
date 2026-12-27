@@ -410,22 +410,60 @@ public class ConflictAlertDetectorTests
     public void ApproachCorridor_OneInsideOneOutside_Suppressed()
     {
         // Either-track-in-corridor rule: track A on final at 5 NM (inside), track B
-        // 31 NM out (outside the corridor) — A's presence in the volume suppresses CA
-        // for the pair regardless of B's position. STARS does not consult phase or
-        // approach state; the volume protects every track inside it.
+        // 2.5 NM north of it, beyond the 2 NM half width (outside) — A's presence in the
+        // volume suppresses CA for the pair regardless of B's position. STARS does not
+        // consult phase or approach state; the volume protects every track inside it.
         using IDisposable _navDb = SetupKoakNavDb();
 
         var outboundCourse = new TrueHeading(Koak10LHeading);
         (double acLat, double acLon) = GeoMath.ProjectPoint(Koak28RThreshLat, Koak28RThreshLon, outboundCourse, 5.0);
         AircraftState insider = MakeAircraft("AAL100", acLat, acLon, altitude: 2500, heading: Koak28RHeading, groundSpeed: 150);
 
-        // Place outsider close enough horizontally and vertically to trigger CA absent suppression.
-        (double otherLat, double otherLon) = GeoMath.ProjectPoint(acLat, acLon, new TrueHeading(0), 1.0);
-        AircraftState outsider = MakeAircraft("UAL200", otherLat, otherLon, altitude: 2500, heading: Koak28RHeading, groundSpeed: 150);
+        // Place outsider close enough horizontally and vertically to trigger CA absent suppression,
+        // closing vertically so the divergence check cannot drop the pair.
+        (double otherLat, double otherLon) = GeoMath.ProjectPoint(acLat, acLon, new TrueHeading(0), 2.5);
+        AircraftState outsider = MakeAircraft(
+            "UAL200",
+            otherLat,
+            otherLon,
+            altitude: 2900,
+            heading: Koak28RHeading,
+            groundSpeed: 150,
+            verticalSpeed: -500
+        );
 
         List<ConflictAlertDetector.ConflictPair> result = ConflictAlertDetector.Detect([insider, outsider], CtxWithAirports(KoakIcao));
 
         Assert.Empty(result);
+    }
+
+    [Fact]
+    public void ApproachCorridor_ExistingConflict_OneInsideOneOutside_Suppressed()
+    {
+        // An alert already held by hysteresis is suppressed once either track is inside a corridor.
+        // Track A is on the KOAK 28R final at 5 NM; track B is 2.5 NM north of it, beyond the 2 NM half width.
+        using IDisposable _navDb = SetupKoakNavDb();
+
+        var outboundCourse = new TrueHeading(Koak10LHeading);
+        (double acLat, double acLon) = GeoMath.ProjectPoint(Koak28RThreshLat, Koak28RThreshLon, outboundCourse, 5.0);
+        AircraftState insider = MakeAircraft("AAL100", acLat, acLon, altitude: 2500, heading: Koak28RHeading, groundSpeed: 150);
+
+        (double otherLat, double otherLon) = GeoMath.ProjectPoint(acLat, acLon, new TrueHeading(0), 2.5);
+        AircraftState outsider = MakeAircraft(
+            "UAL200",
+            otherLat,
+            otherLon,
+            altitude: 2900,
+            heading: Koak28RHeading,
+            groundSpeed: 150,
+            verticalSpeed: -500
+        );
+
+        string id = ConflictAlertDetector.MakeConflictId("AAL100", "UAL200");
+        var withCorridors = new ConflictAlertContext([id], ConflictAlertDetector.BuildCorridors([KoakIcao], NavigationDatabase.Instance));
+
+        Assert.Single(ConflictAlertDetector.Detect([insider, outsider], Ctx([id])));
+        Assert.Empty(ConflictAlertDetector.Detect([insider, outsider], withCorridors));
     }
 
     [Fact]

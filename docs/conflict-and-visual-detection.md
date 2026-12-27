@@ -62,7 +62,7 @@ threshold and the pair is not diverging and neither track is in an approach-corr
 
 ### Eligibility — `FilterEligible`
 
-A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116`):
+A track must pass all four gates to be considered (`IsEligible`):
 
 1. **Airborne** — `!ac.IsOnGround`.
 2. **Mode C** — `ac.Transponder.Mode == "C"` (case-insensitive). Mode-A / standby tracks are not associated.
@@ -71,21 +71,22 @@ A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116
 
 ### Prediction & the in-conflict test — `Predict` / `IsInConflict`
 
-- **`Predict`** (`:147`) projects position along `TrueTrack` by `GroundSpeed × 5 s` and altitude by
+- **`Predict`** projects position along `TrueTrack` by `GroundSpeed × 5 s` and altitude by
   `VerticalSpeed × 5 s`. Linear; no turn or level-off modeling.
-- **Divergence suppression first** (`:178`) — if `IsDiverging`, return no-alert immediately. See the footgun below:
+- **Divergence suppression first** — if `IsDiverging`, return no-alert immediately. See the footgun below:
   **parallel is not diverging**.
-- **Approach-corridor suppression second** (`:186`) — if **either** track is inside **any** corridor volume, suppress.
+- **Separation second** — `ViolatesSeparation`; if it answers false, return no-alert.
+  - **Hysteresis latch** — if the pair `Id` is already in `context.ExistingConflictIds`, it stays alerted only while
+    current separation is inside both **clear** thresholds (3.3 nm **and** 1100 ft). This prevents an alert from
+    flickering at the threshold boundary.
+  - **New alert** — for a fresh pair, alert if **current OR predicted** separation is below 3.0 nm **and**
+    1000 ft.
+- **Approach-corridor suppression last** — if **either** track is inside **any** corridor volume, suppress.
   Purely geometric; ignores phase and active approach (footgun below).
-- **Hysteresis latch** (`:191`) — if the pair `Id` is already in `context.ExistingConflictIds`, it stays alerted until
-  separation exceeds the **clear** thresholds (3.3 nm **and** 1100 ft). This prevents an alert from flickering at the
-  threshold boundary.
-- **New alert** (`:196`) — for a fresh pair, alert if **current OR predicted** separation is below 3.0 nm **and**
-  1000 ft.
 
 ### Pair identity & consumption
 
-- `MakeConflictId(a, b)` (`:238`) builds `"CA_{first}_{second}"` with the two callsigns ordinally sorted, so the same
+- `MakeConflictId(a, b)` builds `"CA_{first}_{second}"` with the two callsigns ordinally sorted, so the same
   pair yields the same `Id` regardless of iteration order — this is what makes the hysteresis latch stable.
 - The server consumer (`TickProcessor.ProcessConflictAlerts`) diffs `detected` against
   `room.ActiveSim.ConflictAlerts.Conflicts`: new pairs become `ActiveConflict` rows and are broadcast via
@@ -111,7 +112,7 @@ A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116
 ### Approach-corridor suppression volumes — `BuildCorridors`
 
 CA is suppressed for traffic established on final at an internal airport (where 3 nm/1000 ft is expected and would fire
-constantly). `BuildCorridors(internalAirports, navDb)` (`:84`) builds **two corridors per physical runway** (one per
+constantly). `BuildCorridors(internalAirports, navDb)` builds **two corridors per physical runway** (one per
 runway end), each anchored at that end's threshold and extending out along the **reciprocal** of runway heading. Airport
 lookup tries the id as given, then the airport's navdata canonical id (`HNL` → `PHNL`), then a `"K"`-prefixed fallback (mirrors `ApproachGateDatabase`). Each corridor's threshold, heading and elevation come from `RunwayInfo.EndFor` (an `OrientedRunwayEnd`, no per-end `RunwayInfo` copy), and the finished read-only list is cached per `NavigationDatabase` instance and airport set (a `ConditionalWeakTable`), so a tick reuses it. The internal-
 airport list comes from `starsConfig.InternalAirports`, resolved by `SimulationEngine.ResolveInternalAirports` from
@@ -119,7 +120,7 @@ airport list comes from `starsConfig.InternalAirports`, resolved by `SimulationE
 `TickConflictAlerts` argument, which meant only the live server supplied one and every other run kind suppressed
 nothing and over-alerted; resolving it inside the sim is what makes the classification identical on every path.
 
-`IsInsideCorridor` (`:219`) is a centerline box test:
+`IsInsideCorridor` is a centerline box test:
 
 - **Cross-track** ≤ 2.0 nm half-width (so a 4 nm-wide corridor).
 - **Along-track** between 0 (threshold) and 30 nm.
@@ -809,12 +810,12 @@ here and have `aviation-sim-expert` review against the local FAA references.
   and changes taxi motion; ATPA = advisory cone in the CRC broadcast; visual acquisition = pilot "in sight" reports.
   They share no code and run at four different tick stages. Treating a change to one as applying to another is a trap.
 
-- **Parallel is *not* diverging.** `ConflictAlertDetector.IsDiverging` (`:160`) returns false when separation is constant
+- **Parallel is *not* diverging.** `ConflictAlertDetector.IsDiverging` returns false when separation is constant
   in both dimensions (`atLeastOneGrows` is false). So a same-track pair holding a steady 2 nm in trail **fires** an
   alert. Tightening this to also suppress constant-separation pairs is the classic false-positive over-correction — it
   would also suppress genuine same-altitude converging-to-parallel geometry.
 
-- **Approach-corridor suppression is purely geometric.** `IsInAnyApproachCorridor` (`:202`) consults neither phase, nor
+- **Approach-corridor suppression is purely geometric.** `IsInAnyApproachCorridor` consults neither phase, nor
   active approach, nor destination. Any track merely flying through *any* internal airport's 4 nm × 30 nm × glideslope
   box suppresses CA — even an overflight not landing there.
 
