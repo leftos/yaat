@@ -1433,6 +1433,9 @@ public sealed partial class SimulationEngine
                 scenario.AsdexSafetyLogicConfigs,
                 scenario.PilotContacts.TowerIsSimulatedAt
             )
+            {
+                PilotContacts = scenario.PilotContacts,
+            }
         );
     }
 

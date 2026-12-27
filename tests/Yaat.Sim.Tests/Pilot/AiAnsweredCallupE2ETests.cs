@@ -194,7 +194,7 @@ public class AiAnsweredCallupE2ETests
             SpeechContextFor = _ => PilotSpeechContext.Canonical,
             ScriptedArm = null,
         };
-        var capture = PreDispatchCapture.BeforeDispatch(ac);
+        var capture = PreDispatchCapture.BeforeDispatch(ac, issuedByStudent: null);
         CommandResult result = CommandDispatcher.DispatchCompound(compound, ac, aiCtx);
         engine.ApplyPostDispatch(ac, compound, result, DispatchOrigin.ControllerAi, capture);
 

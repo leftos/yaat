@@ -329,13 +329,19 @@ Open **Scenario > Session Report** during a room session. In Solo Training Mode,
 
 The main window's rewind timeline bar also shows color-coded markers for findings (red Safety, amber Warning, blue Coach) and grey ticks for each dispatched command. Click a marker to rewind to that moment; hover for details.
 
+**You are scored on your own traffic.** Separation, runway, rejected-takeoff and approach findings count only for an aircraft whose track a position you work owns, or one that has checked in and is tuned to such a position. You work your own position and those in **Positions you work** that no AI controller staffs.
+
+A separation or runway finding counts when any aircraft it names is yours. An approach is judged when the aircraft is first established on it: one that is not yours then costs no points, though it is still listed with the approach outcomes.
+
 The Session Report is not the same as CRC conflict alerts. CRC alerts remain controller-facing alerts. Session Report rows are coaching and debrief material generated from YAAT's scoring model.
 
 Current scoring covers IFR radar separation, Class B/C VFR-related separation where applicable, Class C outer-area IFR/VFR advisory service using YAAT's 20 NM training approximation, same-runway, reciprocal, intersecting-runway, converging-runway, and wake events, runway-not-clear findings (an aircraft on, crossing or past the hold line of the runway when another takes off or crosses the landing threshold; a line-up or hold in position behind the threshold counts only at airports without full safety logic, and a crossing beyond a LAHSO arrival's hold-short point does not count), structured traffic-advisory proof, safety-alert proof, wake-advisory proof, field-in-sight proof, visual-follow states, and related runway/approach outcomes.
 
 VFR/VFR and other no-minima proximity cases can appear as Advisory / Visual findings rather than Separation findings. A VFR-on-top (OTP) aircraft is scored as a VFR party for separation and never receives an IFR-separation finding. ARTCC `WakeDirectives` custom data can adjust wake scoring for documented local waivers and facility wake-advisory directives without adding new student commands.
 
-The report uses accepted solo-mode commands as evidence, which is why structured `RTIS`, `SAFAL`, and `RFIS` matter for scored advisory, safety-alert, and visual-approach proof. Advisory proof is only required for aircraft still in the student's service: they have made initial contact, have not been transferred away with `CT` or `FCA`, and are not owned by another student position when position ownership is available.
+The report uses your accepted solo-mode commands as evidence, not an instructor's. YAAT tells them apart by the VATSIM account of the CRC session at your position; when it cannot tell (no CRC session there, for instance), every command counts.
+
+That is why structured `RTIS`, `SAFAL`, and `RFIS` matter for scored advisory, safety-alert, and visual-approach proof. Advisory proof is only required for aircraft still in the student's service: they have made initial contact, have not been transferred away with `CT` or `FCA`, and are not owned by another student position when position ownership is available.
 
 ## Scenario Author Notes
 

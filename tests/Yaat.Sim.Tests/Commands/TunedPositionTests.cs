@@ -354,7 +354,7 @@ public class TunedPositionTests
     {
         (SimulationEngine engine, AircraftState aircraft, TrackOwner? student) = Engine(StudentCallsign);
         CompoundCommand compound = CommandParser.ParseCompound("SQ 4321", aircraft.FlightPlan.Route).Value!;
-        var capture = PreDispatchCapture.BeforeDispatch(aircraft);
+        var capture = PreDispatchCapture.BeforeDispatch(aircraft, issuedByStudent: null);
         CommandResult result = CommandDispatcher.DispatchCompound(
             compound,
             aircraft,

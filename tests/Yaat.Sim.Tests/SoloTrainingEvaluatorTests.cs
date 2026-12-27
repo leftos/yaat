@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -9,6 +10,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Training;
 
 namespace Yaat.Sim.Tests;
@@ -964,7 +966,10 @@ public sealed class SoloTrainingEvaluatorTests
             null,
             AsdexSafetyLogicSeed.Empty,
             SoloTrainingServiceContext.NoSimulatedTower
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
 
         List<SoloTrainingEvent> notices = evaluator.Evaluate([a, b], scenarioElapsedSeconds: 10, AirspaceDatabase.Default, serviceContext);
 
@@ -1146,7 +1151,10 @@ public sealed class SoloTrainingEvaluatorTests
             null,
             AsdexSafetyLogicSeed.Empty,
             airportId => string.Equals(airportId, runway.AirportId, StringComparison.OrdinalIgnoreCase)
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
 
     [Fact]
     public void Evaluate_ArrivalBehindLandedAircraft_AppliesCategoryOneDistanceException()
@@ -2227,7 +2235,10 @@ public sealed class SoloTrainingEvaluatorTests
             null,
             AsdexSafetyLogicSeed.Empty,
             SoloTrainingServiceContext.NoSimulatedTower
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
 
         var evaluator = new SoloTrainingEvaluator();
         evaluator.Evaluate([lead, follower], scenarioElapsedSeconds: 300, AirspaceDatabase.Default, serviceContext);
@@ -2317,6 +2328,300 @@ public sealed class SoloTrainingEvaluatorTests
         Assert.Same(first.AircraftDebriefs, second.AircraftDebriefs);
     }
 
+    [Fact]
+    public void Evaluate_GroundStudent_PairOwnedAndTunedToApproach_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+
+        Assert.False(ScoresSeparation(a, b, StudentContext(SfoGround, "GND", lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_GroundStudent_PairWithOneTunedToTheStudent_IsScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.TunedPosition = null;
+
+        Assert.True(ScoresSeparation(a, b, StudentContext(SfoGround, "GND", lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_TowerStudent_PairWithOneTrackTheStudentOwns_IsScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.Track.Owner = SfoTower;
+        a.HasMadeInitialContact = false;
+
+        Assert.True(ScoresSeparation(a, b, StudentContext(SfoTower, "TWR", lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_TowerStudent_TrafficTunedToTheGroundTheyWork_IsScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.TunedPosition = SfoGround;
+
+        Assert.True(ScoresSeparation(a, b, StudentContext(SfoTower, "TWR", lowestWorked: AtcPositionLevel.Ground)));
+    }
+
+    [Fact]
+    public void Evaluate_TowerStudent_TrafficTunedToAGroundTheyDoNotWork_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.TunedPosition = SfoGround;
+
+        Assert.False(ScoresSeparation(a, b, StudentContext(SfoTower, "TWR", lowestWorked: AtcPositionLevel.Tower)));
+        Assert.False(ScoresSeparation(a, b, StudentContext(SfoTower, "TWR", lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_PairBeforeFirstContact_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.TunedPosition = null;
+        a.Track.Owner = null;
+        a.HasMadeInitialContact = false;
+
+        Assert.False(ScoresSeparation(a, b, StudentContext(SfoGround, "GND", lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_PairTransferredAwayBeforeTheLoss_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        SoloTrainingServiceContext context = StudentContext(SfoGround, "GND", lowestWorked: null);
+        a.TunedPosition = null;
+        LatLon conflictingPosition = b.Position;
+        b.Position = GeoMath.ProjectPoint(a.Position, new TrueHeading(90), 20.0);
+        var evaluator = new SoloTrainingEvaluator();
+        evaluator.Evaluate([a, b], scenarioElapsedSeconds: 10, AirspaceDatabase.Default, context);
+
+        a.TunedPosition = NctApproach;
+        b.Position = conflictingPosition;
+        List<SoloTrainingEvent> notices = evaluator.Evaluate([a, b], scenarioElapsedSeconds: 11, AirspaceDatabase.Default, context);
+
+        Assert.DoesNotContain(notices, e => e.Category == SoloTrainingEventCategory.Separation);
+    }
+
+    [Fact]
+    public void Evaluate_StudentTransfersAwayDuringTheLoss_FindingStopsBeingActive()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        SoloTrainingServiceContext context = StudentContext(SfoGround, "GND", lowestWorked: null);
+        a.TunedPosition = null;
+        var evaluator = new SoloTrainingEvaluator();
+        List<SoloTrainingEvent> first = evaluator.Evaluate([a, b], scenarioElapsedSeconds: 10, AirspaceDatabase.Default, context);
+
+        a.TunedPosition = NctApproach;
+        evaluator.Evaluate([a, b], scenarioElapsedSeconds: 11, AirspaceDatabase.Default, context);
+        SoloTrainingReportData report = evaluator.BuildReport(true, 11, new ApproachReportData([], [], 11, "N/A"), AircraftDebriefContext.Empty);
+
+        Assert.Contains(first, e => e.Category == SoloTrainingEventCategory.Separation);
+        Assert.DoesNotContain(report.ActiveEvents, e => e.Category == SoloTrainingEventCategory.Separation);
+    }
+
+    [Fact]
+    public void Evaluate_NoStudentPosition_PairTunedToNamedPositions_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+
+        Assert.False(ScoresSeparation(a, b, StudentContext(student: null, positionType: null, lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_NoStudentPosition_PairOnNoNamedFrequencyAfterContact_IsScored()
+    {
+        (AircraftState a, AircraftState b) = CreateConflictingIfrPair();
+
+        Assert.True(ScoresSeparation(a, b, StudentContext(student: null, positionType: null, lowestWorked: null)));
+    }
+
+    [Fact]
+    public void Evaluate_GroundStudent_DepartureBehindDepartureOnTheTowersFrequency_IsNotScored() =>
+        Assert.DoesNotContain(DepartureBehindDeparture(OakTower), e => e.Category == SoloTrainingEventCategory.RunwayWake);
+
+    [Fact]
+    public void Evaluate_GroundStudent_DepartureBehindDepartureOnTheStudentsFrequency_IsScored() =>
+        Assert.Contains(DepartureBehindDeparture(tunedTo: null), e => e.Category == SoloTrainingEventCategory.RunwayWake);
+
+    [Fact]
+    public void Evaluate_GroundStudent_RejectedTakeoffOnTheTowersFrequency_IsNotScored() =>
+        Assert.DoesNotContain(AutoRejectedTakeoff(OakTower), e => e.Title == "Departure rejected its takeoff for a runway occupant");
+
+    [Fact]
+    public void Evaluate_GroundStudent_RejectedTakeoffOnTheStudentsFrequency_IsScored() =>
+        Assert.Contains(AutoRejectedTakeoff(tunedTo: null), e => e.Title == "Departure rejected its takeoff for a runway occupant");
+
+    [Fact]
+    public void BuildReport_TowerStudent_ApproachEstablishedOnTheApproachFrequency_LosesNoApproachPoints() =>
+        Assert.Equal(0, FailedApproachPointsLost(NctApproach, NctApproach));
+
+    [Fact]
+    public void BuildReport_TowerStudent_ApproachEstablishedOnTheStudentsFrequencyThenRetunedAway_StillLosesApproachPoints() =>
+        Assert.Equal(8, FailedApproachPointsLost(tunedAtEstablishment: null, tunedAfter: NctApproach));
+
+    [Fact]
+    public void BuildReport_TowerStudent_ApproachEstablishedElsewhereThenRetunedToTheStudent_LosesNoApproachPoints() =>
+        Assert.Equal(0, FailedApproachPointsLost(tunedAtEstablishment: NctApproach, tunedAfter: null));
+
+    [Fact]
+    public void Evaluate_TowerStudent_TrafficTunedToAnAiStaffedGroundInTheirRange_IsNotScored()
+    {
+        (AircraftState a, AircraftState b) = ApproachControllersConflictingPair();
+        a.TunedPosition = SfoGround;
+        b.TunedPosition = SfoGround;
+        var aiGround = new AiPositionConfig(ControlRole.Ground, SfoGround, null, "sfo-gnd", SfoGround.Callsign, "SFO Ground", "SFO", ["KSFO"]);
+        var range = new StudentWorkedRange(AtcPositionLevel.Tower, AtcPositionLevel.Ground, []);
+        SoloTrainingServiceContext context = StudentContext(SfoTower, "TWR", lowestWorked: AtcPositionLevel.Ground) with
+        {
+            PilotContacts = PilotContactRoster.Build(soloTrainingMode: true, SfoTower, "TWR", range, [aiGround], artccConfig: null),
+        };
+
+        Assert.False(ScoresSeparation(a, b, context));
+    }
+
+    [Fact]
+    public void BuildReport_TowerStudent_ApproachEstablishedOnTheStudentsFrequency_LosesApproachPoints() =>
+        Assert.Equal(8, FailedApproachPointsLost(tunedAtEstablishment: null, tunedAfter: null));
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public void Issue_RtisRecordsProofOnlyForACommandNotJudgedSomeoneElses(bool? issuedByStudent, int advisoriesNeeded)
+    {
+        (AircraftState a, AircraftState b) = CreateClosingIfrPair();
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = NewScenario(soloTrainingMode: true, elapsedSeconds: 5),
+        };
+        engine.World.AddAircraft(a);
+        engine.World.AddAircraft(b);
+        var input = new ActionInput(a.Callsign, $"RTIS 12 5 W {b.AircraftType} 050", SimulationEngine.LocalConnectionId, Initials: "", Baked: null)
+        {
+            IssuedByStudent = issuedByStudent,
+        };
+
+        CommandResult result = engine.Actions.Issue(input).Result;
+        List<SoloTrainingEvent> notices = engine.SoloTrainingEvaluator.Evaluate([a, b], scenarioElapsedSeconds: 10, AirspaceDatabase.Default);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(
+            advisoriesNeeded,
+            notices.Count(e => e.Category == SoloTrainingEventCategory.AdvisoryVisual && e.Title == "Traffic advisory needed")
+        );
+    }
+
+    private static readonly TrackOwner SfoGround = TrackOwner.CreateNonNas("SFO_GND");
+    private static readonly TrackOwner SfoTower = TrackOwner.CreateStars("SFO_TWR", "SFO", 3, "T");
+    private static readonly TrackOwner OakGround = TrackOwner.CreateNonNas("OAK_GND");
+    private static readonly TrackOwner OakTower = TrackOwner.CreateStars("OAK_TWR", "NCT", 3, "O");
+    private static readonly TrackOwner NctApproach = TrackOwner.CreateStars("NCT_APP", "NCT", 4, "A");
+
+    /// <summary>The conflicting IFR pair, both the approach controller's: its tracks, tuned to its frequency.</summary>
+    private static (AircraftState A, AircraftState B) ApproachControllersConflictingPair()
+    {
+        (AircraftState a, AircraftState b) = CreateConflictingIfrPair();
+        foreach (AircraftState aircraft in new[] { a, b })
+        {
+            aircraft.Track.Owner = NctApproach;
+            aircraft.TunedPosition = NctApproach;
+        }
+
+        return (a, b);
+    }
+
+    /// <summary>A solo context for <paramref name="student"/>, working down to <paramref name="lowestWorked"/> when one is given.</summary>
+    private static SoloTrainingServiceContext StudentContext(TrackOwner? student, string? positionType, AtcPositionLevel? lowestWorked)
+    {
+        StudentWorkedRange? range =
+            (student is not null) && (lowestWorked is { } lowest)
+                ? new StudentWorkedRange(AtcPositionLevels.LevelOf(student.Callsign)!.Value, lowest, [])
+                : null;
+        return new SoloTrainingServiceContext(
+            new InitialContactEligibilityContext(student, positionType, "ZOA", "KSFO", InitialContactTransferCatalog.Empty),
+            WakeDirectiveCatalog.Empty,
+            null,
+            AsdexSafetyLogicSeed.Empty,
+            SoloTrainingServiceContext.NoSimulatedTower
+        )
+        {
+            PilotContacts = PilotContactRoster.Build(soloTrainingMode: true, student, positionType, range, [], artccConfig: null),
+        };
+    }
+
+    private static bool ScoresSeparation(AircraftState a, AircraftState b, SoloTrainingServiceContext context) =>
+        new SoloTrainingEvaluator()
+            .Evaluate([a, b], scenarioElapsedSeconds: 100, AirspaceDatabase.Default, context)
+            .Any(e => e.Category == SoloTrainingEventCategory.Separation);
+
+    /// <summary>
+    /// A departure rolls behind one still short of the departure end, both tuned to <paramref name="tunedTo"/>, under a Ground student.
+    /// </summary>
+    private static List<SoloTrainingEvent> DepartureBehindDeparture(TrackOwner? tunedTo)
+    {
+        SoloTrainingServiceContext context = StudentContext(OakGround, "GND", lowestWorked: null);
+        RunwayInfo runway = CreateRunway();
+        AircraftState lead = CreateAircraft("AAL1", "B738", flightRules: "IFR", PositionOnRunway(runway, 1000), altitude: 10, isOnGround: true);
+        SetPhase(lead, runway, new TakeoffPhase());
+        AircraftState follower = CreateAircraft("UAL2", "B738", flightRules: "IFR", PositionOnRunway(runway, 0), altitude: 10, isOnGround: true);
+        SetPhase(follower, runway, new LinedUpAndWaitingPhase());
+        lead.TunedPosition = tunedTo;
+        follower.TunedPosition = tunedTo;
+        var evaluator = new SoloTrainingEvaluator();
+        evaluator.Evaluate([lead, follower], scenarioElapsedSeconds: 10, AirspaceDatabase.Default, context);
+
+        lead.Position = PositionOnRunway(runway, 2500);
+        lead.IsOnGround = false;
+        SetPhase(lead, runway, new InitialClimbPhase());
+        SetPhase(follower, runway, new TakeoffPhase());
+        return evaluator.Evaluate([lead, follower], scenarioElapsedSeconds: 11, AirspaceDatabase.Default, context);
+    }
+
+    /// <summary>A departure tuned to <paramref name="tunedTo"/> rejects its takeoff for a runway occupant, under a Ground student.</summary>
+    private static List<SoloTrainingEvent> AutoRejectedTakeoff(TrackOwner? tunedTo)
+    {
+        RunwayInfo runway = CreateRunway();
+        AircraftState departure = CreateAircraft("AAL1", "B738", flightRules: "IFR", PositionOnRunway(runway, 1500), altitude: 10, isOnGround: true);
+        SetPhase(departure, runway, new RejectedTakeoffPhase(rollElapsedSeconds: 10) { AutoTriggered = true });
+        departure.TunedPosition = tunedTo;
+        return new SoloTrainingEvaluator().Evaluate(
+            [departure],
+            scenarioElapsedSeconds: 10,
+            AirspaceDatabase.Default,
+            StudentContext(OakGround, "GND", lowestWorked: null)
+        );
+    }
+
+    /// <summary>
+    /// The Approaches points a tower student loses for an F approach established while tuned to
+    /// <paramref name="tunedAtEstablishment"/>, then tuned to <paramref name="tunedAfter"/> for one more evaluation.
+    /// </summary>
+    private static int FailedApproachPointsLost(TrackOwner? tunedAtEstablishment, TrackOwner? tunedAfter)
+    {
+        AircraftState arrival = CreateAircraft("AAL1", "B738", flightRules: "IFR", new LatLon(37.70, -122.10), altitude: 3000, isOnGround: false);
+        arrival.TunedPosition = tunedAtEstablishment;
+        var score = new ApproachScore
+        {
+            Callsign = arrival.Callsign,
+            AircraftType = arrival.AircraftType,
+            ApproachId = "I28R",
+            RunwayId = "28R",
+            AirportCode = "KOAK",
+            EstablishedAtSeconds = 50,
+        };
+        arrival.ActiveApproachScore = score;
+        var evaluator = new SoloTrainingEvaluator();
+        SoloTrainingServiceContext context = StudentContext(OakTower, "TWR", lowestWorked: null);
+        evaluator.Evaluate([arrival], scenarioElapsedSeconds: 50, AirspaceDatabase.Default, context);
+        arrival.TunedPosition = tunedAfter;
+        evaluator.Evaluate([arrival], scenarioElapsedSeconds: 51, AirspaceDatabase.Default, context);
+
+        var approaches = new ApproachReportData([new ScoredApproach(score, "F", null)], [], 60, "F");
+        SoloTrainingReportData report = evaluator.BuildReport(true, 60, approaches, AircraftDebriefContext.Empty);
+        return report.ScoreBuckets.Single(bucket => bucket.Name == "Approaches").PointsLost;
+    }
+
     private static AircraftState CreateAircraft(
         string callsign,
         string type,
@@ -2391,7 +2696,10 @@ public sealed class SoloTrainingEvaluatorTests
             null,
             AsdexSafetyLogicSeed.Empty,
             SoloTrainingServiceContext.NoSimulatedTower
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
 
     private static WakeDirectiveRule SuppressWakeIntervalRule() =>
         WakeDirectiveRule("test-suppress-wake-interval", WakeDirectiveEffect.SuppressWakeInterval, WakeDirectiveEffect.RequireWakeAdvisory);

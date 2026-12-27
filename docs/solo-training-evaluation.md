@@ -27,7 +27,7 @@ state-mutators:
 |---|---|---|---|
 | `Evaluate(aircraft, elapsed, airspace, serviceContext)` | `SimulationEngine.TickSoloTrainingEvaluation` (spine step `StepId.SoloTrainingEvaluation`, `Spine/SpineOrder.cs`) | every sim-second, on every run kind | Samples every airborne pair + runway op, upserts findings, deactivates stale ones, returns newly-raised notices. |
 | `BuildReport(soloMode, elapsed, approachReport, debriefContext)` | `TrainingHub.GetSessionReport` | on demand (poll) | Tallies the five score buckets, grades, builds coaching notes and per-aircraft debriefs. |
-| `RecordControllerCommand(aircraft, command, elapsed, knownAircraft)` | `SimulationEngine.RecordStudentCommand` (after a successful dispatch) | per accepted command | Captures **proofs** (RTIS / SAFAL / CWT / field-in-sight) that clear findings. |
+| `RecordControllerCommand(aircraft, command, elapsed, knownAircraft)` | `SimulationEngine.RecordStudentCommand` (after a successful dispatch) | per accepted command not judged someone else's than the student's | Captures **proofs** (RTIS / SAFAL / CWT / field-in-sight) that clear findings. |
 | `Reset()` | `RecordingManager`, `ScenarioLifecycleService` | scenario load / rewind / restore | Clears all events, proofs, the tracker, and the debrief cache. |
 
 `Evaluate` and `RecordControllerCommand` write to the evaluator's mutable state (`_events`, the proof collections,
@@ -36,12 +36,12 @@ the runway tracker); `BuildReport` is a read of that state plus the externally-s
 ### Per-tick `Evaluate`
 
 For each sim-second the server passes the world snapshot, elapsed seconds, the airspace database, and a
-`SoloTrainingServiceContext`:
+`SoloTrainingServiceContext`. Every finding goes through `Record` / `RecordAll`, which upserts it and notes its Id as observed this tick; which findings are filtered to the student's traffic is in [Whose traffic is scored](#whose-traffic-is-scored).
 
 1. Filter to `IsEligibleAirborneTarget`: not on ground, Mode-C transponder, not an unsupported track.
 2. **Pairwise loop** over eligible aircraft. For each pair, skip if covered by an accepted visual follow
    (`IsCoveredByVisualFollow`), else:
-   - `SamplePair` resolves a separation requirement and a severity; `Upsert` records it.
+   - `SamplePair` resolves a separation requirement and a severity; `EvaluatePair` records it only when either aircraft is the student's traffic.
    - `SampleAdvisoryPair` emits a traffic-advisory / safety-alert finding when no matching proof exists.
    - If the pair has no separation requirement, `SampleNoMinimaAdvisoryPair` still flags a missing
      traffic-advisory-service finding when the two are proximate (≤3 NM and ≤1000 ft).
@@ -49,9 +49,10 @@ For each sim-second the server passes the world snapshot, elapsed seconds, the a
    "Visual approach field proof missing" finding (`SampleVisualApproach`).
 4. **Safety-alert overuse**: a SAFAL proof that never matched a real safety-severity pair becomes a
    "Safety alert overused" finding (`SampleSafetyAlertOveruse`).
-5. **Runway / wake**: `_sameRunwayTracker.Evaluate` returns runway-separation and wake findings plus the
-   live wake contexts; both feed `Upsert`.
-6. **Deactivation pass**: any tracked event whose `Id` was *not* re-observed this tick is marked
+5. **Rejected takeoffs and runway / wake**: `SampleRejectedTakeoffEvents`, then `_sameRunwayTracker.Evaluate`, which returns runway-separation and wake findings plus the
+   live wake contexts. Both feed `Upsert`; rejected-takeoff and runway findings only when one of their callsigns is the student's traffic.
+6. **Approach judging** (`JudgeApproaches`): each `AircraftState.ActiveApproachScore` not seen before is marked as the student's or not.
+7. **Deactivation pass** (`DeactivateUnobserved`): any tracked event whose `Id` was *not* re-observed this tick is marked
    `IsActive = false`. This is the lifecycle linchpin — see [Footguns](#footguns--pitfalls).
 
 `Evaluate` returns only the **newly-raised** notices (a finding seen for the first time, or one whose severity just
@@ -69,10 +70,21 @@ primary airport, then calls `SoloTrainingEvaluator.BuildReport`. That method:
 - clamps `score = 100 − Σ bucketLost` to `[0, 100]` and grades it (`GradeFor`);
 - builds the top-4 coaching notes (`BuildCoachingNotes`) and the per-aircraft debriefs.
 
+### Whose traffic is scored
+
+`IsStudentTraffic`: the aircraft's track is owned by a position the student works, or it has made initial contact and is tuned to one (a null `TunedPosition` is the student's own frequency).
+
+`IsWorkedByStudent`: the student's own position, or a position whose level is in the "Positions you work" range at its airport (`PilotContactRoster.StudentRange`, the airport read from the callsign prefix) and that no AI position staffs. With no range set, only the student's own.
+
+- A pair's separation finding needs either aircraft to be the student's traffic; runway, runway-wake and rejected-takeoff findings need one of the sample's callsigns to be.
+- A finding that stops meeting this is no longer observed, so it deactivates.
+- Advisory, safety-alert, visual and wake-advisory findings are judged per recipient by `IsStudentServiceRecipient` instead.
+- An approach is judged once, at the first evaluation that sees it established; only one judged the student's then costs Approaches points.
+
 ## Data flow & cross-repo wiring
 
 ```
-SimulationEngine.RecordStudentCommand (accepted command, solo mode)
+SimulationEngine.RecordStudentCommand (accepted human command, solo mode, issuer verdict not false)
         └─ SoloTrainingEvaluator.RecordControllerCommand  → proofs
 
 SimulationEngine.TickSoloTrainingEvaluation (spine step, every tick, solo mode)
@@ -86,13 +98,14 @@ TrainingHub.GetSessionReport (poll)                                  │   ← R
 
 `AirspaceDatabase.Default` supplies the Class B/C volumes that gate the airspace-specific separation rules.
 
-`SoloTrainingServiceContext` bundles two inputs:
+`SoloTrainingServiceContext`'s inputs include:
 
 - `InitialContactEligibilityContext` — student TCP, position type,
   ARTCC, primary airport, and the initial-contact transfer catalog. Drives `IsStudentServiceRecipient`:
   advisory/visual/wake findings only fire for aircraft that have made initial contact, are not tuned away from the student's position (`AircraftState.IsTunedAwayFrom` against `StudentPosition`), and are eligible to be the student's traffic.
 
   Track ownership and comms stay distinct when judging the student: who owns the track says whose traffic an aircraft is, `TunedPosition` says whose frequency it is on, and neither stands in for the other. An aircraft spawns tuned to its track owner when airborne and to the student's position on the ground, so a spawn the student owns starts on the student's frequency, and a handoff away from the student moves the owner without retuning the pilot until the frequency change is made. The student accepting a handoff from another position, the pilot's initial call to the student and any contact naming the student retune it to the student (CONTEXT.md "Tuned position").
+- `PilotContacts` (required) — the room's `PilotContactRoster`, whose worked range and AI-staffed positions `IsWorkedByStudent` reads.
 - `WakeDirectiveCatalog` (`Data/WakeDirectiveCatalog.cs`) — per-ARTCC overrides that can *require* or *suppress* a
   wake advisory / interval (`SampleWakeAdvisoryProofs`).
 
@@ -198,7 +211,9 @@ issued the matching command. The constructors set the category to `AdvisoryVisua
 | Safety alert overused (`SampleSafetyAlertOveruse`) | `7110.65 §2-1-6` | a SAFAL proof never matched a live safety-severity pair | n/a (it *is* the misuse finding) |
 | Traffic advisory imprecise (`SampleImpreciseAdvisories`) | `7110.65 §2-1-21` | an accepted structured RTIS resolved its target but graded `Imprecise` (within tolerance, beyond the "spot-on" bands) | n/a — `Coach` severity, it *is* the accuracy note (the recipient→target advisory itself is still proven) |
 
-`RecordControllerCommand` is the proof capture. It walks the immediately-applied commands of an accepted
+`RecordControllerCommand` is the proof capture, and only the student's commands reach it. The host decides the issuer once, when the command is issued (`ActionInput.IssuedByStudent`, recorded on `RecordedCommand.IssuedByStudent` so a replay reads it back): false is left out; true, and null (the room cannot tell, a CRC wire command, the standalone engine, an older recording), count.
+
+It walks the immediately-applied commands of an accepted
 compound and:
 
 - `ContactCommand` / `MonitorCommand` / `FrequencyChangeApprovedCommand` → no proof: `ContactCommandHandler` tunes the pilot (`AircraftState.TunedPosition`), which stops the aircraft being a student-service recipient.
@@ -341,8 +356,8 @@ or `RecordEstablishment`. It grades each approach A–F by demerits (`ComputeGra
 and produces an `ApproachReportData`.
 
 `SoloTrainingEvaluator.BuildReport` takes that `ApproachReportData` as a parameter and turns per-approach grades into a
-loss via `ComputeApproachLoss`: `F → 8`, `D → 5`, `C → 2`, else `0` (an approach that never reached the final approach fix is graded "n/a" and costs nothing, unless its intercept was above the glideslope or below the minimum, which grades it D). The evaluator never grades approaches
-itself. Where `ApproachScore` originates (intercept geometry, glide-slope) is owned by
+loss via `ComputeApproachLoss`, for the approaches `JudgeApproaches` marked as the student's: `F → 8`, `D → 5`, `C → 2`, else `0` (an approach that never reached the final approach fix is graded "n/a" and costs nothing, unless its intercept was above the glideslope or below the minimum, which grades it D). The evaluator never grades approaches
+itself. The report's approach outcomes and the weak-approach coaching note (`BuildCoachingNotes`) still read every approach. Where `ApproachScore` originates (intercept geometry, glide-slope) is owned by
 [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md).
 
 ## Scoring & grading — the five buckets
@@ -395,7 +410,7 @@ debrief.
 
 ## Reset semantics
 
-`Reset()` clears `_events`, all four proof collections, the same-runway tracker (`Reset`), and the
+`Reset()` clears `_events`, the proof collections, the same-runway tracker (`Reset`), the judged and student approaches, and the
 debrief cache. The server calls it on scenario load, rewind, and snapshot restore from `RecordingManager` and
 `ScenarioLifecycleService`. The tracker carries the most per-tick state, so any new tracker field that isn't cleared
 in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
@@ -405,7 +420,7 @@ in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
 1. Pick a `SoloTrainingEventCategory` (decides the bucket) and decide the severity logic.
 2. Emit a `TrainingEventSample` from a new `Sample*` helper with a **stable `Id`** (reuse a `Make*EventId` builder so
    the same situation collapses to one finding).
-3. Register the Id in `observedThisTick` in `Evaluate` every tick the finding is valid, or the end-of-`Evaluate`
+3. Pass the sample to `Record` / `RecordAll` every tick the finding is valid, filtered to the student's traffic, or the end-of-`Evaluate`
    deactivation pass will flicker it active→inactive.
 4. If the finding clears on a controller action rather than on geometry, add the proof side to
    `RecordControllerCommand` and a `Has*Proof` check.
@@ -421,8 +436,8 @@ in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
   recovered — they clear because the controller issued the matching command (RTIS / SAFAL / CWT / field-in-sight),
   captured by `RecordControllerCommand` into `_advisoryProofs` / `_safetyAlertProofs` / `_wakeAdvisoryProofs` /
   `_fieldAdvisoryProofs`. Edit one side without the other and a finding either never fires or never clears.
-- **Stable-Id + `observedThisTick` lifecycle.** An event must be re-sampled (its Id re-added to `observedThisTick`)
-  every tick it remains valid. A new criterion that forgets to register its Id flickers active→inactive every tick.
+- **Stable-Id + `observedThisTick` lifecycle.** An event must be re-sampled and recorded (`Record` adds its Id to the observed set)
+  every tick it remains valid. A new criterion that skips this flickers active→inactive every tick.
 - **`Upsert` is severity-monotonic.** `TrackedEvent.Update` only raises severity, and `ExposureSeconds` keeps growing
   while the finding is active. Because the loss is exposure-weighted, a once-`Safety` finding keeps bleeding points
   until it deactivates.

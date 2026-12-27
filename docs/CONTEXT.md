@@ -890,7 +890,11 @@ The same words a pilot says again a few seconds after its call was garbled, unpr
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.
 
 **Student**:
-In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). With no CRC session at the student position there is no student; the standalone engine has none. Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
+In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
+The verdict is null when the room cannot tell (no CRC session at the student position, or a connection with no CID) and in the standalone engine: a null verdict counts for solo scoring, and only true makes the not-heard rule act.
+
+**Student's traffic**:
+In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
 
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.

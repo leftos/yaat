@@ -56,7 +56,7 @@ internal static class ActionArms
         // Before the dispatch: a pattern entry or approach clearance replaces the boundary hold this reads, and the
         // read-backs the aircraft already has pending are what the post-dispatch step compares against to arm the
         // frequency's read-back gate for this instruction's read-back alone.
-        var capture = PreDispatchCapture.BeforeDispatch(aircraft);
+        var capture = PreDispatchCapture.BeforeDispatch(aircraft, ctx.IssuedByStudent);
         CommandResult result;
         if (delay is double seconds)
         {
@@ -708,7 +708,7 @@ internal static class ActionArms
         bool alreadyRequested = target.PendingRepeat || target.PendingRepeatCallsignOnly;
         DispatchOrigin origin = ctx.Origin;
         bool aiOrigin = origin == DispatchOrigin.ControllerAi;
-        var capture = PreDispatchCapture.BeforeDispatch(target);
+        var capture = PreDispatchCapture.BeforeDispatch(target, ctx.IssuedByStudent);
         CommandResult result = CommandDispatcher.DispatchCompound(
             compound,
             target,

@@ -2363,7 +2363,7 @@ If the aircraft the editor shows is deleted while it is open (auto-delete on par
 
 ### Session Report
 
-**Scenario > Session Report** opens the Session Report in its own window, which stays open while you keep working the radar. It scores separation, wake and advisory handling and lists coaching notes, an event timeline, approach outcomes, runway statistics and a per-aircraft debrief.
+**Scenario > Session Report** opens the Session Report in its own window, which stays open while you keep working the radar. It scores separation, wake and advisory handling and lists coaching notes, an event timeline, approach outcomes, runway statistics and a per-aircraft debrief. In Solo Training the student is scored only for the traffic they work, and only their own commands count as evidence.
 
 See [Session Report](SOLO_TRAINING.md#session-report) in the Solo Training guide for what each part shows and how it is scored. If the window cannot open, the status bar shows "Session report error" and the cause is written to the client log.
 

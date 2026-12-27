@@ -463,7 +463,11 @@ In solo training, `ActionArms.TryRefuseNotOnFrequency` refuses a student instruc
 
 The refusal covers a compound holding any command `CompoundPolicy.IsRadioInstruction` accepts: every instruction whose registry definition `ProducesPilotUnable`, plus CT/MON/FCA, ROGER/STBY, the SAY* queries, squawk and ident, CLBRV, RFIS, RTIS, SAFAL, CWT and CIFR. Exempt (`IsNeverARadioInstruction`): the verbatim `SAY`, RFISF/RTISF, `APT`, scope, track and strip entries, and sim controls. A student instruction never retunes the pilot; only the events in CONTEXT.md "Tuned position" do.
 
-Who the student is, is the host's call, not the sim's: yaat-server decides it once per issued command (`StudentIssuer`, CONTEXT.md "Student"), carries it on `ActionInput.IssuedByStudent` and records it on `RecordedCommand.IssuedByStudent`. A replay reads the verdict back through `BakedDraws.IssuedByStudent` (`ArmContext.IssuedByStudent`) instead of deciding again, because the CRC sessions are gone; null (older recordings, the standalone engine, AI and scripted dispatch) is heard. With no CRC session at the student position nothing is refused.
+Who the student is, is the host's call, not the sim's: yaat-server decides it once per issued command (`StudentIssuer`, CONTEXT.md "Student"), carries it on `ActionInput.IssuedByStudent` and records it on `RecordedCommand.IssuedByStudent`.
+
+A replay reads the verdict back through `BakedDraws.IssuedByStudent` (`ArmContext.IssuedByStudent`) instead of deciding again, because the CRC sessions are gone; null (the room cannot tell, older recordings, the standalone engine, AI and scripted dispatch) is heard. With no CRC session at the student position nothing is refused.
+
+Solo scoring reads the same verdict: a successful human command is recorded for the evaluator unless the verdict is false (solo-training-evaluation.md).
 
 ## "Unable" routing on rejected commands
 
@@ -542,7 +546,7 @@ Each maps controller commands to terminal states (e.g. `ClearedForTakeoffCommand
 (`Commands/DispatchOrigin.cs`; hosts derive it from the connection id — `AiConnectionId.Format(positionId)` =
 `"AI:{positionId}"` — so recorded AI commands replay with the same origin). The pilot-voice side (request resolution,
 frequency-gate release, read-back, "unable") runs whenever `PilotContacts.AnyAnswering`; two-way-comms registration
-(`RegisterControllerContact`) and solo-evaluator scoring run only for a `Human` origin. The `ActionRouter`'s aviation arm
+(`RegisterControllerContact`) and solo-evaluator scoring run only for a `Human` origin (the evaluator record also needs an issuer verdict other than false). The `ActionRouter`'s aviation arm
 derives the origin from the connection id on every run kind — fresh or recorded — and passes `IsScenarioScripted` for an AI
 origin; the server's reconstruction and tape playback go through the same router, so they apply the same split.
 

@@ -28,17 +28,31 @@ namespace Yaat.Sim.Simulation;
 /// <see cref="DispatchOrigin.Human"/> instruction is spoken on the student's frequency instead
 /// (<see cref="SimulationEngine.ApplyPostDispatch"/>).
 /// </param>
-public sealed record PreDispatchCapture(BravoClearanceWait? BravoWait, IReadOnlySet<PilotTransmission> Readbacks, string FrequencyKey)
+/// <param name="IssuedByStudent">
+/// The host's issue-time verdict that the issuer is the solo-training student (<see cref="ArmContext.IssuedByStudent"/>): only
+/// a command not judged someone else's (true, or null when no host decided it: an older recording, a bare-engine send)
+/// is recorded as the student's for scoring.
+/// </param>
+public sealed record PreDispatchCapture(
+    BravoClearanceWait? BravoWait,
+    IReadOnlySet<PilotTransmission> Readbacks,
+    string FrequencyKey,
+    bool? IssuedByStudent
+)
 {
     /// <summary>Takes the captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
-    public static PreDispatchCapture BeforeDispatch(AircraftState aircraft) =>
+    /// <param name="aircraft">The aircraft about to be dispatched to.</param>
+    /// <param name="issuedByStudent">The issuer verdict of the action (<see cref="ArmContext.IssuedByStudent"/>).</param>
+    /// <returns>The captures.</returns>
+    public static PreDispatchCapture BeforeDispatch(AircraftState aircraft, bool? issuedByStudent) =>
         new(
             ImplicitBravoClearance.CaptureWait(aircraft),
             new HashSet<PilotTransmission>(
                 aircraft.PendingPilotTransmissions.Where(t => t.Kind == PilotTransmissionKind.Readback),
                 ReferenceEqualityComparer.Instance
             ),
-            SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition)
+            SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition),
+            issuedByStudent
         );
 }
 
@@ -256,7 +270,7 @@ public sealed partial class SimulationEngine
                 compound,
                 result,
                 capture,
-                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore, frequencyKey)
+                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore, frequencyKey, capture.IssuedByStudent)
             );
         }
         else if (answering)
@@ -287,7 +301,8 @@ public sealed partial class SimulationEngine
         bool SoloTrainingMode,
         double ElapsedSeconds,
         bool AcknowledgedBefore,
-        string FrequencyKey
+        string FrequencyKey,
+        bool? IssuedByStudent
     );
 
     /// <summary>
@@ -324,7 +339,7 @@ public sealed partial class SimulationEngine
         if (flags.Human)
         {
             TuneOnHumanInstruction(aircraft, instruction);
-            RecordStudentCommand(aircraft, instruction.Applied, flags.ElapsedSeconds, flags.SoloTrainingMode);
+            RecordStudentCommand(aircraft, instruction.Applied, flags);
         }
 
         if (flags.Answering)
@@ -630,9 +645,11 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// The student-only bookkeeping of a successful human dispatch: two-way-comms registration and, in solo training, the
-    /// evaluator's record of the command. A say-again-only compound is neither.
+    /// evaluator's record of the command, which only a command not judged someone else's gets
+    /// (<see cref="PreDispatchCapture.IssuedByStudent"/>: true, or null on an older recording or a bare-engine send). A
+    /// say-again-only compound is neither.
     /// </summary>
-    private void RecordStudentCommand(AircraftState aircraft, CompoundCommand compound, double elapsedSeconds, bool soloTrainingMode)
+    private void RecordStudentCommand(AircraftState aircraft, CompoundCommand compound, DispatchFlags flags)
     {
         // A say again answers nothing, so it neither establishes two-way comms nor counts for scoring.
         if (PilotRepeat.IsSayAgainOnly(compound))
@@ -641,9 +658,9 @@ public sealed partial class SimulationEngine
         }
 
         Pilot.PilotInitialContactEligibility.RegisterControllerContact(aircraft, Scenario, compound);
-        if (soloTrainingMode)
+        if ((flags.SoloTrainingMode) && (flags.IssuedByStudent != false))
         {
-            SoloTrainingEvaluator.RecordControllerCommand(aircraft, compound, elapsedSeconds, World.GetSnapshot());
+            SoloTrainingEvaluator.RecordControllerCommand(aircraft, compound, flags.ElapsedSeconds, World.GetSnapshot());
         }
     }
 
