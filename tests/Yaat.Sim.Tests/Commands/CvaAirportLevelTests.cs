@@ -127,7 +127,7 @@ public class CvaAirportLevelTests
 
     /// <summary>
     /// At an untowered field the pilot still chooses: an expected instrument approach names no visual runway there, so the
-    /// wind's end wins (AC 90-66B 11.6) — 12 kt of tailwind puts runway 29 past the limit, and the pilot lands on 11 even
+    /// wind's end wins (AC 90-66C 11.5) — 12 kt of tailwind puts runway 29 past the limit, and the pilot lands on 11 even
     /// though O69's own runway-29 RNAV approach is expected.
     /// </summary>
     [Fact]
@@ -157,7 +157,7 @@ public class CvaAirportLevelTests
     }
 
     /// <summary>
-    /// Both ends of Petaluma's runway active, a 12 kt wind down one of them: the pilot lands into the wind (AC 90-66B 11.6),
+    /// Both ends of Petaluma's runway active, a 12 kt wind down one of them: the pilot lands into the wind (AC 90-66C 11.5),
     /// whichever end suits the track; the other end's 12 kt tailwind is past the 10 kt dry limit.
     /// </summary>
     [Theory]

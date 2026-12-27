@@ -1705,8 +1705,8 @@ public static class ApproachCommandHandler
     /// <summary>
     /// The runway end the pilot takes for "cleared visual approach to (airport)" at an untowered field, first that applies:
     /// the runway the controller already named (<see cref="ControllerNamedVisualRunway"/>); the room's active arrival ends at
-    /// the airport (a departure-only one skipped), as on CTAF (AC 90-66B 9.4, 11.2); every end of the airport, by the wind
-    /// (AC 90-66B 11.6). Each set is ranked by <see cref="RankLandingEnds"/>, and judged per end: only an end the type can
+    /// the airport (a departure-only one skipped), as on CTAF (AC 90-66C 9.11, 11.2); every end of the airport, by the wind
+    /// (AC 90-66C 11.5). Each set is ranked by <see cref="RankLandingEnds"/>, and judged per end: only an end the type can
     /// land on is a candidate. When the wind leaves no end of the airport inside the tailwind limit, the straight-in end
     /// stands. Null when the type can land on no end.
     /// </summary>
@@ -1746,8 +1746,8 @@ public static class ApproachCommandHandler
     /// <paramref name="ends"/> as the pilot would choose among them, best first. An end whose worst-case tailwind is past
     /// <see cref="RunwayUsabilityGate"/>'s limit (10 kt dry, 5 kt wet) is dropped. In a steady wind of
     /// <see cref="RunwayInUseResolver.CalmWindBelowKt"/> or more, the end with the most headwind (to the knot) comes first,
-    /// most nearly into the wind (AC 90-66B 11.6), and the aircraft's track only breaks ties; in calm or variable wind, or
-    /// with no wind reported, the end most nearly aligned with the track comes first (a straight-in, AC 90-66B 9.5), then
+    /// most nearly into the wind (AC 90-66C 11.5), and the aircraft's track only breaks ties; in calm or variable wind, or
+    /// with no wind reported, the end most nearly aligned with the track comes first (a straight-in, AC 90-66C 9.11.1), then
     /// the longest.
     /// </summary>
     private static List<RunwayInfo> RankLandingEnds(IEnumerable<RunwayInfo> ends, AircraftState aircraft, DispatchContext ctx)

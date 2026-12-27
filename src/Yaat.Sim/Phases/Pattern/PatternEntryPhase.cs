@@ -17,7 +17,7 @@ public enum PatternEntryKind
     Direct,
 
     /// <summary>
-    /// Classic 45° intercept to downwind (AIM 4-3-3 / AC 90-66B): 20°–60° angular
+    /// Classic 45° intercept to downwind (AIM 4-3-3 / AC 90-66C §11.3): 20°–60° angular
     /// delta from the pattern side of the runway.
     /// </summary>
     FortyFive,

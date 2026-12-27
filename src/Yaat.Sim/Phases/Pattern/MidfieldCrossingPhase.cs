@@ -6,7 +6,7 @@ namespace Yaat.Sim.Phases.Pattern;
 
 /// <summary>
 /// Crosses midfield from the wrong side to the correct pattern side. Pistons and helicopters cross at
-/// pattern altitude (AC 90-66B §11.3-§11.4). A jet or turboprop <em>entering from outside the pattern</em>
+/// pattern altitude (AC 90-66C §11.3 and Appendix A). A jet or turboprop <em>entering from outside the pattern</em>
 /// crosses at the AIM 4-3-3.a.2 entry height — the higher of its own pattern altitude and the field
 /// elevation plus 1,500 ft. At an unauthored field those are the same number (the turbine TPA is itself
 /// 1,500 ft AGL), so the entry crossing is usually flown at TPA; a lower authored pattern (OAK 28L's
@@ -94,7 +94,7 @@ public sealed class MidfieldCrossingPhase : Phase
         ctx.Targets.NavigationRoute.Clear();
 
         // A jet/turboprop entering from outside the pattern crosses at or above 1,500 ft AGL
-        // (AIM 4-3-3.a.2); pistons/helicopters cross at pattern altitude (AC 90-66B §11.3-§11.4).
+        // (AIM 4-3-3.a.2); pistons/helicopters cross at pattern altitude (AC 90-66C §11.3 and Appendix A).
         // An aircraft already in the pattern crosses at pattern altitude whatever its category —
         // the entry height belongs to an entry from outside the pattern.
         double crossingAlt = ResolveCrossingAltitude(ctx, Waypoints.PatternAltitude);

@@ -14,7 +14,7 @@ using Yaat.Sim.Simulation.Snapshots;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// The downwind altitude profile at KOAK 28R, right traffic, C172 (AIM FIG 4-3-2 key 2; AC 90-66B §11.5 and Appendix A
+/// The downwind altitude profile at KOAK 28R, right traffic, C172 (AIM FIG 4-3-2 key 2; AC 90-66C §11.4 and Appendix A
 /// key 2): pattern altitude is held to abeam the approach end, a held or extended downwind keeps its altitude until the
 /// base turn, and a normal downwind splits the descent to the base-to-final rollout with the base leg along one constant
 /// ground gradient. Every assertion measures the flown altitude, not the phase's own target.
@@ -291,7 +291,7 @@ public class ExtendedDownwindAltitudeTests
             Assert.True(
                 ac.Altitude >= tpa - 10,
                 $"t={t}: descended to {ac.Altitude:F0} ft MSL {-fromAbeam:F2} nm before abeam (TPA {tpa:F0}, target "
-                    + $"{ac.Targets.TargetAltitude:F0}) — pattern altitude is held to abeam the approach end (AC 90-66B §11.5)."
+                    + $"{ac.Targets.TargetAltitude:F0}) — pattern altitude is held to abeam the approach end (AC 90-66C §11.4)."
             );
         }
 
