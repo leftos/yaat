@@ -1457,44 +1457,47 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// The replay's staffing over the configuration it was resolved from; rebuilt when the scenario, the configuration or the ARTCC
+    /// The published staffing over the configuration it was resolved from; rebuilt when the scenario, the configuration or the ARTCC
     /// config changes.
     /// </summary>
-    private (SimScenarioState Scenario, ControllerAiConfig Config, ArtccConfigRoot? Artcc, HeadlessAiStaffing Staffing)? _replayAiStaffing;
+    private (SimScenarioState Scenario, ControllerAiConfig Config, ArtccConfigRoot? Artcc, HeadlessAiStaffing Staffing)? _publishedAiStaffing;
 
     /// <summary>
-    /// A replay's stand-in for the AI tick's staffing step: no brain runs, but the positions the live session's AI staffed are
-    /// published from the scenario's controller-AI configuration (<see cref="SimScenarioState.ControllerAi"/>), as
-    /// <see cref="HeadlessAiStaffing"/> derives them, at the spine step the live AI published them, so pilots call, and tune to, the
-    /// positions they did live. A configuration the ARTCC config cannot resolve is logged and publishes nobody.
-    /// <para>
-    /// The limit: the replay staffs every configured AI position except a solo student's (<see cref="HeadlessAiStaffing"/>). It cannot
-    /// see which humans held positions live, so a live room that let a human hold a configured AI position would replay with the AI
-    /// there. Today only headless rooms host the AI.
-    /// </para>
+    /// Publishes the positions the AI staffs without asking a brain: those of the scenario's controller-AI configuration
+    /// (<see cref="SimScenarioState.ControllerAi"/>) that neither the solo student (<see cref="HeadlessAiStaffing"/>) nor a person
+    /// (<see cref="Attendance"/>) holds, so pilots call, and tune to, the same positions on every run kind. It stands in for the AI
+    /// tick's staffing in a replay, and it comes before the first second of a run that starts, live, replayed or from a snapshot:
+    /// a second that finds nobody answering throws the pilots' queued calls away. A configuration the ARTCC config cannot resolve
+    /// is logged and publishes nobody; a scenario with no configuration is left as it is.
     /// </summary>
-    private void PublishReplayAiStaffing(SimScenarioState scenario, ControllerAiConfig config)
+    public void PublishAiStaffing()
     {
+        if (Scenario is not { ControllerAi: { } config } scenario)
+        {
+            return;
+        }
+
         if (
-            _replayAiStaffing is not { } cached
+            _publishedAiStaffing is not { } cached
             || !ReferenceEquals(cached.Scenario, scenario)
             || !ReferenceEquals(cached.Config, config)
             || !ReferenceEquals(cached.Artcc, scenario.ArtccConfig)
         )
         {
-            cached = (scenario, config, scenario.ArtccConfig, new HeadlessAiStaffing(ResolveReplayAiPositions(scenario, config), scenario));
-            _replayAiStaffing = cached;
+            cached = (scenario, config, scenario.ArtccConfig, new HeadlessAiStaffing(ResolvePublishedAiPositions(scenario, config), scenario));
+            _publishedAiStaffing = cached;
         }
 
         cached.Staffing.Refresh();
-        scenario.SetAiStaffedPositions(cached.Staffing.ActivePositions);
+        IReadOnlyList<string> attended = Attendance.PositionIds;
+        scenario.SetAiStaffedPositions([.. cached.Staffing.ActivePositions.Where(p => !attended.Contains(p.PositionId, StringComparer.Ordinal))]);
     }
 
-    private List<AiPositionConfig> ResolveReplayAiPositions(SimScenarioState scenario, ControllerAiConfig config)
+    private List<AiPositionConfig> ResolvePublishedAiPositions(SimScenarioState scenario, ControllerAiConfig config)
     {
         if ((scenario.ArtccConfig is not { } artcc) || string.IsNullOrWhiteSpace(scenario.PrimaryAirportId))
         {
-            Logger.ReplayPublishesNoControllerAIPositions();
+            Logger.NoControllerAiPositionsToPublish();
             return [];
         }
 
@@ -1504,7 +1507,7 @@ public sealed partial class SimulationEngine
         }
         catch (InvalidOperationException ex)
         {
-            Logger.ReplayPublishesNoControllerAIPositions2(ex, scenario.PrimaryAirportId);
+            Logger.ControllerAiPositionsToPublishDidNotResolve(ex, scenario.PrimaryAirportId);
             return [];
         }
     }
@@ -1516,7 +1519,7 @@ public sealed partial class SimulationEngine
     /// One AI tick over the completed second — the last spine step (<see cref="Spine.StepId.ControllerAi"/>), so it
     /// runs on every run kind that is allowed to: never in a replay (<see cref="RunProfile.RunsControllerAi"/>),
     /// because an AI-driven recording carries the AI's commands as recorded actions and re-running the brains would
-    /// double them. A replay publishes the positions the AI staffed instead (<see cref="PublishReplayAiStaffing"/>).
+    /// double them. A replay publishes the positions the AI staffed instead (<see cref="PublishAiStaffing"/>).
     /// </summary>
     public void TickControllerAi()
     {
@@ -1527,7 +1530,7 @@ public sealed partial class SimulationEngine
 
         if (!RunProfile.RunsControllerAi)
         {
-            PublishReplayAiStaffing(scenario, scenario.ControllerAi);
+            PublishAiStaffing();
             return;
         }
 
@@ -2110,12 +2113,12 @@ internal static partial class SimulationEngineTickLog
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Replay publishes no controller-AI positions: the scenario has no ARTCC config or no primary airport"
+        Message = "Pilots find no controller-AI positions: the scenario has no ARTCC config or no primary airport"
     )]
-    internal static partial void ReplayPublishesNoControllerAIPositions(this ILogger logger);
+    internal static partial void NoControllerAiPositionsToPublish(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Replay publishes no controller-AI positions: they do not resolve at {Airport}")]
-    internal static partial void ReplayPublishesNoControllerAIPositions2(this ILogger logger, Exception ex, string airport);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Pilots find no controller-AI positions: they do not resolve at {Airport}")]
+    internal static partial void ControllerAiPositionsToPublishDidNotResolve(this ILogger logger, Exception ex, string airport);
 
     [LoggerMessage(
         Level = LogLevel.Debug,

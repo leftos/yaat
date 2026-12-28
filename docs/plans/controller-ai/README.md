@@ -133,8 +133,8 @@ stays the whole-feature map.
 | [ ] | CA2 | Tower brain v1 + coordination + precedence | **v1 slice phases 4–5** ([12](12-milestone-v1-scope.md)). Built: the crossing request and approval between AI Ground and AI Local ([02](02-positions-and-handoffs.md)). [05](05-tower-brain.md), coordination bus, auto-accept/pointout skips, auto-CTO suppression, `IAiStaffing`. First full gate-to-gate loop |
 | [ ] | H1 | Smallest useful soak | **v1 slice phases 6–7** ([12](12-milestone-v1-scope.md)); after CA2. Detector framework (TDD) + Tier A + stuck-aircraft + ai-rejection + gridlock + separation, findings.jsonl + summary, per-finding snapshots + bookmarks. Target: GC+LC, one scenario, one seed |
 | [ ] | H2 | Scale | Generator traffic source, episode loop, seed matrices, `--parallel`, `report` aggregation, disk budget |
-| [ ] | CA3 | Live-room hosting | `RoomAiCommandSink`, `ProcessControllerAi`, `RoomAiStaffing`, human-takeover verified end-to-end (cross-repo) |
-| [ ] | H4 | Live attach | Config gate, `AIPOS` wiring, `RoomSoakMonitor` in the live tick, terminal surfacing |
+| [ ] | CA3 | Live-room hosting | Built: the room hosts the AI (`RoomEngine.EnsureControllerAi` and `DispatchPendingAiCommandsAsync`, `HeadlessAiCommandSink`, `RoomAiStaffing`), and a person taking a position and leaving it is covered by yaat-server `RoomAiHostingTests`. Open: per-position TTS voices |
+| [ ] | H4 | Live attach | Built: the config gate, which staffs Ground on every fresh load ([09](09-live-attach.md)). Open: `AIPOS` wiring, `RoomSoakMonitor` in the live tick, terminal surfacing |
 | [ ] | H3 | Full detector set | Tier B and Tier C remainder (gridlock and separation are in H1), threshold config + per-scenario overrides, false-positive burn-down |
 | [ ] | K2 | Extraction tool + SFO knowledge | [10](10-facility-knowledge.md): `tools/facility_ops_extract.py` (LLM-assisted offline, human-reviewed); `KSFO.json` proves the schema on the harder tower |
 | [ ] | H5 | Determinism + triage | `verify` subcommand (snapshot-restore → replay-to-finding → assert recurrence), `bug_bundle.py soak-triage`, `docs/soak-testing.md` |

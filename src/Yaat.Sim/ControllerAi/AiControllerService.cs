@@ -12,7 +12,8 @@ namespace Yaat.Sim.ControllerAi;
 /// brains issue are held until every brain has run, then passed to the sink in issue order, so no brain decides on what
 /// another did in the same tick. The AI's variability is drawn from its seed by address, never from the pilot or physics
 /// streams. <see cref="Reset"/> forgets what the brains remember rather than restoring it from a snapshot (a rewind is not
-/// bit-identical for the AI, by design); only the numbering of instructions goes on.
+/// bit-identical for the AI, by design); only the numbering of instructions goes on. A position a person held and left is
+/// reset the same way, on its own.
 /// </summary>
 public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IAiStaffing staffing, IAiCommandSink sink, ControllerAiConfig config)
 {
@@ -39,15 +40,20 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
 
     public int TickCount { get; private set; }
 
+    /// <summary>The positions a person held on the last tick; the brain of one the AI gets back is reset first.</summary>
+    private readonly HashSet<string> _heldByPerson = new(StringComparer.Ordinal);
+
     public void Tick(AiTickInputs inputs)
     {
         Staffing.Refresh();
         IReadOnlyList<AiPositionConfig> active = Staffing.ActivePositions;
         SimScenarioState scenario = inputs.Scenario;
         scenario.SetAiStaffedPositions(active);
+        ResetReturnedPositions(active);
 
         double now = scenario.ElapsedSeconds;
-        IReadOnlyList<AiCommandOutcome> outcomes = Sink.DrainOutcomes();
+        // The outcome of a command to a position a person has since taken is nobody's: its brain is reset before it plays again.
+        List<AiCommandOutcome> outcomes = [.. Sink.DrainOutcomes().Where(outcome => !_heldByPerson.Contains(outcome.Request.From.PositionId))];
         foreach (AiCommandOutcome outcome in outcomes)
         {
             if (!outcome.Success)
@@ -111,6 +117,26 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         }
 
         TickCount++;
+    }
+
+    /// <summary>
+    /// Resets the brain of each position that goes back from a person to the AI: what it remembers of the traffic is from before
+    /// the person worked it. The other brains, and the numbering of instructions, go on.
+    /// </summary>
+    private void ResetReturnedPositions(IReadOnlyList<AiPositionConfig> active)
+    {
+        foreach (IPositionBrain brain in Brains)
+        {
+            string positionId = brain.Position.PositionId;
+            if (!active.Any(p => p.PositionId == positionId))
+            {
+                _heldByPerson.Add(positionId);
+            }
+            else if (_heldByPerson.Remove(positionId))
+            {
+                brain.Reset();
+            }
+        }
     }
 
     private void TickBrains(IReadOnlyList<AiPositionConfig> active, AiTickContext context)

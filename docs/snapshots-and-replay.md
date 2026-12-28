@@ -531,6 +531,8 @@ The entry is not tracked in the manifest, so it is absent in older recordings �
 
   Replay handlers in both repos apply these. **Pattern: any new sim-control toggle should produce one of these so replays stay faithful, and `RecordSeededSessionSettings` must list it too.**
 
+  The controller AI's configuration is one of them: `ControllerAi`, whose value is the `ControllerAiConfigDto` JSON, recorded at t=0 by the load that staffs a scenario and carried onto a restart's fresh log. A null value turns the AI off and clears the positions published for it; a live room that may not run the AI records one. A value that does not read is logged and leaves the configuration as it is.
+
   A development flag that only a headless tool sets is a recorded setting change too, never an environment variable. `SoloRpoCommandsAllowed` is the example: yaat-server's SoakRunner `--solo-rpo-commands` sets it so a solo recording can use the RPO-only commands.
 
   A replay or rewind restores it from the archive, so it holds before the recorded commands that need it run. It lives on the scenario only, never in `RoomSessionSettings`: room state would leak a rewound recording's flag into the next scenario.
@@ -740,9 +742,9 @@ Tests: `RoomLogStoreTests`, `FileLoggerRoomScopeTests`, `SessionLogAnonymizerTes
   Without it `TickDeferredAutoTrack` runs over an empty roster and a departure crossing the display floor replays unowned. A snapshot **without** the field (written before it existed) restores nothing and leaves the loader's roster in place — unlike the other nullable server-side fields, which restore empty — because on the server a rewind reloads through `PopulateRoom` and clearing it would strip the live room's positions; a pre-feature recording therefore still replays unowned on the client.
   **The controller-AI configuration rides it too**: `SessionRecording.InitialControllerAi` (`ControllerAiConfigDto`, nullable, read from snapshot 0; the archive format is unchanged) is restored by `ReplayDriver.To`.
   The server export fills it from its first regenerated snapshot, and `RoomEngine.CreateTempReplayEngine` copies the live scenario's `ControllerAi` into the reconstruction room, so every exported snapshot carries it.
-  A replay runs no AI brain, but `SimulationEngine.TickControllerAi` publishes the AI-staffed positions resolved from it (`AiPositionResolver.Resolve`, filtered by `HeadlessAiStaffing`), so pilots call and tune to the positions they did live.
+  A replay runs no AI brain, but `SimulationEngine.PublishAiStaffing` publishes the AI-staffed positions resolved from it (`AiPositionResolver.Resolve`), so pilots call and tune to the positions they did live. It runs after the t=0 actions, in every replayed second, and on a snapshot restore once the configuration and attendance are back.
 
-  It publishes every configured position except a solo student's, because it cannot see which humans held positions live. A recording without the field, or a configuration that does not resolve, publishes nobody.
+  It publishes every configured position except a solo student's and one the recorded attendance holds. A recording without the field, or a configuration that does not resolve, publishes nobody.
 - **The session clock is one pinned instant, not "now".** `SimScenarioState.SessionStartUtc` is set once at load (the room's `TimeProvider` clock for a live load or restart, `RecordingManifest.ResolveSessionStartUtc()` for a loaded archive — the recorded value, else the `RecordedAtUtc` day for pre-feature archives, the process day for headless/soak/oracle rooms), carried in every `ScenarioSnapshotDto`, the manifest, `SessionRecording`, and the room checkpoint.
 
   `SimTimeUtc` (start + `ElapsedSeconds`) is the session's time of day on every run kind, and `MagneticModelDateUtc` (the start's UTC day) is fed to every sim-state use of `MagneticDeclination` (aircraft declination via `PhysicsTickOptions`, scenario/spawn magnetic→true headings).

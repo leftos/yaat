@@ -90,7 +90,7 @@ EndOfSecond    SpineOrder.EndOfSecond
                ├─ sim SamplePositionHistory                          every 5 s, 10 deep — the history trails
                ├─ sim AdvanceWeatherTimeline → host                  ungated; the live host mirrors Room.Weather
                ├─ host IssueMetars, ApplyRecordedActions
-               ├─ sim TickControllerAi                                gated by RunProfile.RunsControllerAi (a replay publishes the AI-staffed positions instead)
+               ├─ sim TickControllerAi                                gated by RunProfile.RunsControllerAi (a replay calls PublishAiStaffing instead)
                └─ TickCompleted event
 ```
 
@@ -209,7 +209,9 @@ Two detectors. Both are server-only (clients see results in broadcast snapshots)
 
 ## Broadcast cadence
 
-`RoomTickLoopService.RunTickLoop` fires on a one-second wall-clock `PeriodicTimer`. Each wall second `ProcessRoomSecond` advances every tickable room by `max(1, SimRate)` sim-seconds (a loop of `AdvanceLiveSecond`), then `DetectChangesAsync` and `BroadcastUpdates` run **once per wall second**, after those sim-seconds, not once per sim-second (at 4x, four sim-seconds of motion arrive in one delta). `BroadcastUpdates` calls `BroadcastTrainingUpdates`, `BroadcastAdminUpdates` and `CrcBroadcastService.BroadcastUpdatesAsync`; `BroadcastTrainingUpdates`:
+`RoomTickLoopService.RunTickLoop` fires on a one-second wall-clock `PeriodicTimer`. Each wall second `ProcessRoomSecond` advances every tickable room by `max(1, SimRate)` sim-seconds (a loop of `AdvanceLiveSecond`, each followed by `DispatchPendingAiCommandsAsync`, which sends what the controller AI issued in that second), then `DetectChangesAsync` and `BroadcastUpdates` run **once per wall second**, after those sim-seconds, not once per sim-second (at 4x, four sim-seconds of motion arrive in one delta).
+
+`BroadcastUpdates` calls `BroadcastTrainingUpdates`, `BroadcastAdminUpdates` and `CrcBroadcastService.BroadcastUpdatesAsync`; `BroadcastTrainingUpdates`:
 
 1. `DetectChanges` walks each aircraft and computes a delta.
 2. Changed aircraft → `AircraftSnapshot` DTOs go out via SignalR (JSON to YAAT clients).

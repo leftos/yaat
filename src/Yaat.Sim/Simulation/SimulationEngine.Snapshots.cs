@@ -450,6 +450,8 @@ public sealed partial class SimulationEngine
         // is what the engine held before the selections were snapshotted.
         PositionSelections.Restore(snapshot.Server?.PositionSelections);
         Attendance.Replace(snapshot.Server?.AttendedPositionIds ?? [], Scenario?.ArtccConfig);
+        // Needs the restored configuration and attendance, and must precede the first second, which drops queued calls nobody answers.
+        PublishAiStaffing();
 
         // ClearSession, not Reset: the load that ran before this restore re-derived the bay rack skeleton from the
         // ARTCC, and the snapshot never carried it. A real section is authoritative and replaces the racks too.

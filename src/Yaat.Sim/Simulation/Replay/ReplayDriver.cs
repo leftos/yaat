@@ -114,6 +114,7 @@ internal sealed class ReplayDriver(SimulationEngine engine)
                 // Actions at t=0 land before the first second: spawns first, then settings and immediate commands.
                 host.ApplyPreTickRecordedActions(0);
                 host.ApplyRecordedActionsThrough(0);
+                _engine.PublishAiStaffing();
             }
             else
             {

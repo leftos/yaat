@@ -190,6 +190,81 @@ public class ControllerAiServiceTests
     }
 
     [Fact]
+    public void RecordedSetting_SetsTheConfig_AndAnEmptyValueClearsIt()
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        engine.LoadScenario(AiTestFixture.ParkedAtOak, 7, MagneticDeclination.EvaluationDateUtc);
+        SimScenarioState scenario = engine.Scenario!;
+        var config = new ControllerAiConfig
+        {
+            Seed = 99,
+            EnabledPositionIds = ["ground-id", "delivery-id"],
+            RoleOverrides = new Dictionary<string, ControlRole>(StringComparer.Ordinal) { ["delivery-id"] = ControlRole.Ground },
+            RunwayInUse = "28R",
+            RunwayConfigurations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["KSFO"] = "SFOE" },
+        };
+        string json = JsonSerializer.Serialize(config.ToSnapshot());
+
+        engine.ApplySettingChange(new RecordedSettingChange(0, "ControllerAi", json));
+
+        Assert.NotNull(scenario.ControllerAi);
+        Assert.Equal(json, JsonSerializer.Serialize(scenario.ControllerAi.ToSnapshot()));
+
+        engine.ApplySettingChange(new RecordedSettingChange(5, "ControllerAi", "{ not json"));
+        Assert.Equal(99, scenario.ControllerAi?.Seed);
+
+        engine.ApplySettingChange(new RecordedSettingChange(6, "ControllerAi", null));
+        Assert.Null(scenario.ControllerAi);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("null")]
+    public void RecordedSettingTurnedOff_ClearsThePublishedPositionsAtOnce(string? value)
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [TestAiPositions.OakGround(_zoa!)]);
+        SimScenarioState scenario = engine.Scenario!;
+        AiTestFixture.Tick(engine, 1);
+        Assert.Single(scenario.AiStaffedPositions);
+
+        engine.ApplySettingChange(new RecordedSettingChange(1, "ControllerAi", value));
+
+        Assert.Null(scenario.ControllerAi);
+        Assert.Empty(scenario.AiStaffedPositions);
+    }
+
+    [Fact]
+    public void PersonLeavesAPosition_ItsBrainAloneIsReset_AndWhatArrivedMeanwhileIsNotCountedAsRefused()
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa!);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground, tower]);
+        SimScenarioState scenario = engine.Scenario!;
+        var groundBrain = new ResetCountingBrain(ground);
+        var towerBrain = new ResetCountingBrain(tower);
+        var staffing = new SwitchedStaffing([ground, tower]);
+        var sink = new EngineAiCommandSink(engine);
+        engine.ControllerAi = new AiControllerService([groundBrain, towerBrain], staffing, sink, scenario.ControllerAi!);
+        AiTestFixture.Tick(engine, 1);
+        long before = engine.ControllerAi.Numbers.Next();
+
+        staffing.Held = ground.PositionId;
+        sink.Issue(new AiCommandRequest(before, ground, AiTestFixture.Callsign, "CTO", new AiIntent("probe", "")));
+        AiTestFixture.Tick(engine, 2);
+        Assert.Equal(0, groundBrain.Resets);
+
+        staffing.Held = null;
+        AiTestFixture.Tick(engine, 2);
+
+        Assert.Equal(1, groundBrain.Resets);
+        Assert.Equal(0, towerBrain.Resets);
+        Assert.Equal(before + 1, engine.ControllerAi.Numbers.Next());
+        Assert.DoesNotContain(scenario.AiAnomalies.Drain(), a => a.Kind == AiAnomalyKind.CommandRejected);
+    }
+
+    [Fact]
     public void Tick_LaterBrainDecidesOnTheWorldBeforeAnEarlierBrainsCommand()
     {
         if (_zoa is null)
@@ -314,6 +389,33 @@ public class ControllerAiServiceTests
         public void Tick(AiTickContext context) => tick(context);
 
         public void Reset() { }
+    }
+
+    private sealed class ResetCountingBrain(AiPositionConfig position) : IPositionBrain
+    {
+        public AiPositionConfig Position => position;
+
+        public int Resets { get; private set; }
+
+        public void Tick(AiTickContext context) { }
+
+        public void Reset() => Resets++;
+    }
+
+    /// <summary>Every position is the AI's but the one a person holds now.</summary>
+    private sealed class SwitchedStaffing(IReadOnlyList<AiPositionConfig> configured) : IAiStaffing
+    {
+        public string? Held { get; set; }
+
+        public IReadOnlyList<AiPositionConfig> ActivePositions => [.. configured.Where(p => p.PositionId != Held)];
+
+        public void Refresh() { }
+
+        public bool IsHumanHeld(TrackOwner owner) => false;
+
+        public bool IsHumanHeld(AiPositionConfig position) => position.PositionId == Held;
+
+        public bool IsAssignedToHuman(string callsign) => false;
     }
 
     private sealed class ProbeBrain(AiPositionConfig position, List<string> order) : IPositionBrain
