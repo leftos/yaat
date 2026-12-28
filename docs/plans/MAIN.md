@@ -15,13 +15,9 @@
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
-    - [/] YAAT-4480 AI Ground works any scenario loaded on a local server that has the setting on
     - [ ] YAAT-4481 Terminal shows the AI's reason under each command it gives
-    - [ ] YAAT-4483 Right-click Flag on a terminal line and on an aircraft
     - [ ] YAAT-4484 Every problem the AI notices itself becomes a timeline bookmark in its room
     - [ ] YAAT-4490 The AI's reasons say in one short line what it weighed
-    - [ ] YAAT-4491 AI controllers' commands also in the words a controller says, one text for the terminal and the voice
-    - [ ] YAAT-4492 A stand can be marked in the airport sidecar as pushback at the pilot's discretion
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
   - [ ] YAAT-4218 AI Local: releases through the rundown list, VFR departure handling and hand-off once turned · ships when ready
@@ -58,23 +54,27 @@
   - [ ] YAAT-4428 An AI controller briefs the human who takes over its position · ships when ready
   - [ ] YAAT-4429 AI Ground and Local handle helicopters: air-taxi, ramp departures and landings at the ramp or a taxiway · ships when ready
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
-  - [ ] YAAT-4461 Shared AI core step 4: places, field routes and the hand-off to Local move
   - [ ] YAAT-4462 Shared AI core step 5: the wait graph and taxi route conflicts move
   - [ ] YAAT-4463 Shared AI core step 6: the route service and the taxi choice move
   - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
   - [ ] YAAT-4465 Shared AI core step 8: the push service and the choice among push targets move
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4469 Shared AI core step 11: crossing requests, approvals and claims move, then the Local brain
-  - [ ] YAAT-4470 Shared AI core step 12: the takeoff gate, arrivals and landers move
-  - [ ] YAAT-4471 Shared AI core step 13: departure spacing, wake and opposite direction move, with their tables
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
   - [ ] YAAT-4466 AI Tower crossings: a waiting departure can be passed over for ever by newer crossing requests
-  - [/] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
+  - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
   - [ ] YAAT-4488 AI Tower's takeoff gate charges the intersection wake interval to a departure at full length
   - [ ] YAAT-4489 AI Tower's gate holds a light aircraft behind an opposite-direction 757 on a parallel even when paths do not cross
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
   - [ ] YAAT-4494 Two departures at two bars of one runway can be cleared in the same second by the simulated tower
   - [ ] YAAT-4495 An aircraft warped to the ground after flying can hold a solo departure for ever
+  - [ ] YAAT-4496 A controller-AI rule that throws leaves its commands queued and stops every room's tick
+  - [ ] YAAT-4498 A pilot still leaving the runway reads back a crossing of it that the controller never said
+  - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
+    - [ ] YAAT-4503 Shared words 1: design of the shared phraseology library
+    - [ ] YAAT-4504 Shared words 2: controllers' instructions, written and spoken
+    - [ ] YAAT-4505 Shared words 3: pilots' read-backs
+    - [ ] YAAT-4506 Shared words 4: pilots' own calls
 
 ## Bug reports and feature requests
 
@@ -1616,6 +1616,7 @@
 - [ ] YAAT-3630 Plan-less TAIS records move a STARS view and address to the track number's previous holder
 - [ ] YAAT-3631 Bring SwimTrackCorrelator.Entry's ApplyTaisFlightPlan, AbsorbFrom and FillFromFlightPlan under the complexity limit
 - [ ] YAAT-3654 Dim a coasting unlinked live shadow on the Scope like other coasting shadows
+- [ ] YAAT-4497 Live traffic: a partial ASDE-X report puts a climbing departure back on the ground at 0 kt
 
 ## Weather and winds
 
@@ -1818,6 +1819,7 @@
 - [ ] YAAT-4264 A garbled emergency call re-calls after about 3 s once emergency transmissions exist · ships when ready
 - [ ] YAAT-4455 A scenario preset's queued contact fired inside a student's command holds the student's frequency for its read-back
 - [ ] YAAT-4476 After a go-around, a queued OTG climb-out lowers the missed approach altitude, and its heading is announced but not flown
+- [ ] YAAT-4501 Solo evaluation reads the wake intervals from the shared core's table
 
 ## Solo training: simulated controllers and call-ups
 
@@ -2039,6 +2041,7 @@
 - [ ] YAAT-2349 Carry the recording's student position in RewindResultDto so a recording load replaces the old position
 - [ ] YAAT-4035 Replay bubbles: another member's forward seek flashes bubbles for every skipped command
 - [ ] YAAT-4143 A split queued block takes the superseding command's scripted flag, not its own
+- [ ] YAAT-4499 Rewinding after taking control of a recording can bring back the future that was left
 
 ## Client-driver MCP and automation pipe
 
@@ -2322,6 +2325,7 @@
 - [ ] YAAT-4115 Call refresh_odps.py and SoakRunner the routed way in docs, skills and briefs
 - [ ] YAAT-4118 Reject NaN and Infinity in GuideCapture's render scaling option
 - [ ] YAAT-4301 Docs: conflict-alert line references and the solo evaluation rule catalog are stale
+- [ ] YAAT-4500 GuideCapture skill and CLAUDE.md give the routed capture command, and prepare-release step 2.4 is decided
 
 ## GuideCapture, release and Discord tooling
 
@@ -2421,12 +2425,11 @@
 - [controller-ai/README.md](controller-ai/README.md) — YAAT-514, YAAT-704, YAAT-4111, YAAT-4113, YAAT-4114
 - [controller-ai/coaching/README.md](controller-ai/coaching/README.md) — Controller-AI coaching
 - [controller-ai/coaching/ground-lessons.md](controller-ai/coaching/ground-lessons.md) — YAAT-1246, YAAT-4493
-- [controller-ai/coaching/instructor-notes-lessons.md](controller-ai/coaching/instructor-notes-lessons.md) — YAAT-4216, YAAT-4217, YAAT-4218, YAAT-4219, YAAT-4220, YAAT-4222, YAAT-4223, YAAT-4224, YAAT-4424, YAAT-4430, YAAT-4491
+- [controller-ai/coaching/instructor-notes-lessons.md](controller-ai/coaching/instructor-notes-lessons.md) — YAAT-4216, YAAT-4217, YAAT-4218, YAAT-4219, YAAT-4220, YAAT-4222, YAAT-4223, YAAT-4224, YAAT-4424, YAAT-4430
 - [controller-ai/coaching/sessions/001-2026-10-25-s1-oak-2-3-4.md](controller-ai/coaching/sessions/001-2026-10-25-s1-oak-2-3-4.md) — YAAT-1240, YAAT-1242, YAAT-1243, YAAT-1246
 - [controller-ai/coaching/sfo-local-video-lessons.md](controller-ai/coaching/sfo-local-video-lessons.md) — YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3028, YAAT-3031, YAAT-3032, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3057, YAAT-3058, YAAT-3059, YAAT-3060, YAAT-3061, YAAT-3062, YAAT-3063, YAAT-3064,
 
   YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080
-- [controller-ai/coaching/sfo-video-lessons.md](controller-ai/coaching/sfo-video-lessons.md) — YAAT-4492
 - [controller-ai/coaching/training-notes-lessons.md](controller-ai/coaching/training-notes-lessons.md) — YAAT-4419, YAAT-4420, YAAT-4421, YAAT-4422, YAAT-4423, YAAT-4424, YAAT-4425, YAAT-4426, YAAT-4427, YAAT-4428, YAAT-4429, YAAT-4430
 - [controller-ai/zoa-atct-sop-learnings.md](controller-ai/zoa-atct-sop-learnings.md) — YAAT-4216, YAAT-4218, YAAT-4220, YAAT-4223
 - [first-use-tutorial.md](first-use-tutorial.md) — YAAT-1253
