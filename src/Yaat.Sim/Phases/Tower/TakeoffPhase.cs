@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -148,11 +149,25 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         }
         else
         {
-            GroundFrame.RecordRunwayUse(ctx.Aircraft, rwy, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, rwy));
+            if (!IsOpenRollOn(ctx.Aircraft, rwy))
+            {
+                GroundFrame.RecordRunwayUse(ctx.Aircraft, rwy, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, rwy));
+            }
         }
 
         Log.TakeoffStartedRwyHdgFieldElevFt(ctx.Aircraft.Callsign, _runwayHeading.Degrees, _fieldElevation, _runUpRemainingSeconds);
     }
+
+    /// <summary>
+    /// A takeoff taken over already rolling keeps the open roll on its runway end, begun where and when it was first seen.
+    /// One starting from a standstill never does, so no stale use survives it.
+    /// </summary>
+    internal static bool IsOpenRollOn(AircraftState aircraft, RunwayInfo? runway) =>
+        (runway is not null)
+        && (aircraft.IndicatedAirspeed >= RejectedTakeoff.RollUnderwayMinKts)
+        && (aircraft.LastRunwayUse is { RollStartedAtSeconds: not null, AirborneAtSeconds: null } open)
+        && NavigationDatabase.AirportIdsMatch(open.AirportId, runway.AirportId)
+        && (open.Designator == runway.Designator);
 
     public override bool OnTick(PhaseContext ctx)
     {

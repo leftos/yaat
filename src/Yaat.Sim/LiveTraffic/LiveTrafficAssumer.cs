@@ -437,8 +437,7 @@ public static class LiveTrafficAssumer
         {
             ac.Phases = new PhaseList { AssignedRunway = runway, DepartureRunway = runway };
             ac.Phases.Add(new TakeoffPhase());
-            // Assumed already rolling: where its roll began was not seen.
-            GroundFrame.RecordRunwayUse(ac, runway, ctx.ScenarioElapsedSeconds, null, null);
+            KeepOrStartRoll(ac, runway, ctx.ScenarioElapsedSeconds);
             ac.Procedure.DepartureRunway = runway.Designator;
             // The plan the takeoff clearance it rolls on states, as a CTO with the default departure (7110.65 3-9-3.b.1).
             TowerPlanWriter.Apply(ac, new ClearedForTakeoffCommand(new DefaultDeparture()));
@@ -458,6 +457,18 @@ public static class LiveTrafficAssumer
         }
 
         return kind is null ? "on the surface" : $"on runway {RunwayIdentifier.ToDisplayDesignator(runway!.Designator)}";
+    }
+
+    /// <summary>
+    /// Assumed already rolling: the roll the runway-use observer saw begin on this runway stands; else it starts now, its place
+    /// on the runway unseen.
+    /// </summary>
+    private static void KeepOrStartRoll(AircraftState ac, RunwayInfo runway, double nowSeconds)
+    {
+        if (!TakeoffPhase.IsOpenRollOn(ac, runway))
+        {
+            GroundFrame.RecordRunwayUse(ac, runway, nowSeconds, null, null);
+        }
     }
 
     // --- speed ---

@@ -224,6 +224,11 @@ Nothing is transmitted at assume. The `CommandResult` message summarises the see
   `DepartedOnRunway` (cleared on the ground or > 1 nm past the departure end). `LatchedRunwayAirport/Designator` remember
   which runway. All are serialized so a restored room keeps the edge state; the later feed removal records a
   `CompletedAircraftRecord` for the debrief.
+- **Last runway use** (`RecordShadowRunwayUse`, part of the observer): the observer writes a shadow's `AircraftState.LastRunwayUse`, which departure wake intervals run from. A surface roll opens a use with its start time (place unknown), and liftoff closes it. A touch-and-go records the liftoff with no roll. A full-stop landing or a rejected takeoff (stopped, or off its runway) clears it.
+
+  A departure first seen climbing out over a runway, within 1 nm past its far end, is recorded with its roll start estimated from the type's time to airborne. One that has already descended (a go-around) or a rotorcraft gets no roll. A recent use of the same runway end is left alone.
+
+  Nothing is written, so no wake is owed, for a departure first seen beyond that window. While the track coasts or is silent too long (`GroundAccelerationMaxSilenceSeconds`), no use is created or changed; only a landing clears one. No runway operation is counted and the pose is not touched.
 - **Conflict alerts** (`ConflictAlertDetector.IsPairEligible`, shared by `EramConflictDetector`): never shadow↔shadow
   (real pairs are separated by things the sim cannot see — visual, dependent approaches, MARSA — and inter-source
   offsets would manufacture continuous alerts); shadow↔simulated only when the shadow is IFR (filed, not VFR), not

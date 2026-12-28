@@ -1338,4 +1338,75 @@ public class LiveTrafficAssumeTests
         Assert.Equal(pose, ac.Position);
         Assert.Contains(ac.PendingWarnings, w => w.Contains("coasting", StringComparison.Ordinal));
     }
+
+    /// <summary>A rolling KOAK departure on 28R whose roll the runway-use observer saw begin on <paramref name="designator"/>.</summary>
+    private static AircraftState ObservedRollingShadow(RunwayInfo runway, string designator)
+    {
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        LatLon pos = GeoMath.ProjectPoint(threshold, runway.TrueHeading, 0.3);
+        var plan = new AircraftFlightPlan
+        {
+            HasFlightPlan = true,
+            Departure = "KOAK",
+            Destination = "KLAX",
+        };
+        AircraftState ac = Shadow(Sample(0, pos, runway.ElevationFt, 80, runway.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex), plan);
+        ac.LastRunwayUse = new LastRunwayUse("OAK", designator, -8, null, null);
+        return ac;
+    }
+
+    [Fact]
+    public void AssumeWhileRolling_KeepsTheObservedRollStart()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "28R")!;
+        AircraftState ac = ObservedRollingShadow(runway, "28R");
+
+        CommandResult result = Assume(ac);
+        TickPhases(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new LastRunwayUse("OAK", "28R", -8, null, null), ac.LastRunwayUse);
+    }
+
+    [Fact]
+    public void AssumeWhileRolling_OnAnotherRunway_StartsAnew()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "28R")!;
+        AircraftState ac = ObservedRollingShadow(runway, "30");
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new LastRunwayUse("OAK", "28R", 0, null, null), ac.LastRunwayUse);
+    }
+
+    [Fact]
+    public void TakeoffFromAStandstill_RecordsANewRoll()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "28R")!;
+        var ac = new AircraftState
+        {
+            Callsign = Callsign,
+            AircraftType = "B738",
+            Position = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            TrueHeading = runway.TrueHeading,
+            TrueTrack = runway.TrueHeading,
+            Altitude = runway.ElevationFt,
+            IsOnGround = true,
+            Phases = new PhaseList { AssignedRunway = runway, DepartureRunway = runway },
+            LastRunwayUse = new LastRunwayUse("OAK", "28R", -8, null, null),
+        };
+        ac.Phases.Add(new TakeoffPhase());
+
+        TickPhases(ac);
+
+        Assert.Equal(0, ac.LastRunwayUse!.RollStartedAtSeconds);
+    }
+
+    /// <summary>The first sub-tick of the seeded phases, which starts the takeoff phase.</summary>
+    private static void TickPhases(AircraftState ac)
+    {
+        PhaseContext context = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
+        PhaseRunner.Tick(ac, context);
+    }
 }

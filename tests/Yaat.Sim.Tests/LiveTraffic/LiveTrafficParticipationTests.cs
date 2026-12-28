@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -642,5 +643,194 @@ public class LiveTrafficParticipationTests
         Assert.Equal("28R", spawn.LiveTraffic.LatchedRunwayDesignator);
         Assert.True(engine.RemoveLiveTraffic("LIVE1", LiveTrafficRemovalReason.Dropped));
         Assert.Contains(engine.World.GetCompletedAircraft(), r => r.Callsign == "LIVE1");
+    }
+
+    // --- runway-use record ---
+
+    private static SimulationEngine RecordEngine(AircraftState shadow)
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "test",
+                ScenarioName = "Test",
+                RngSeed = 1,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "KOAK",
+            },
+        };
+        engine.World.AddAircraft(shadow);
+        return engine;
+    }
+
+    /// <summary>A shadow of `LIVE1` as its first sample shows it, its first second ticked.</summary>
+    private static (SimulationEngine Engine, AircraftState Shadow) Observed(
+        LatLon pos,
+        double aboveFieldFt,
+        double gs,
+        double vs,
+        LiveTrafficSource source
+    )
+    {
+        AircraftState shadow = Shadow("LIVE1", pos, Runway28R.ElevationFt + aboveFieldFt, gs, Runway28R.TrueHeading.Degrees, vs, source);
+        SimulationEngine engine = RecordEngine(shadow);
+        engine.TickOneSecond();
+        return (engine, shadow);
+    }
+
+    /// <summary>One more sample, delivered now, and the second that observes it.</summary>
+    private static void Feed(SimulationEngine engine, LatLon pos, double aboveFieldFt, double gs, double vs, LiveTrafficSource source)
+    {
+        var sample = new LiveTrafficSample(
+            engine.Scenario!.ElapsedSeconds,
+            pos.Lat,
+            pos.Lon,
+            Runway28R.ElevationFt + aboveFieldFt,
+            gs,
+            Runway28R.TrueHeading.Degrees,
+            vs,
+            source,
+            4521
+        );
+        Assert.True(engine.ApplyLiveTrafficSample("LIVE1", sample, null));
+        engine.TickOneSecond();
+    }
+
+    private static LatLon PastTheEnd(double nm) =>
+        GeoMath.ProjectPoint(new LatLon(Runway28R.EndLatitude, Runway28R.EndLongitude), Runway28R.TrueHeading, nm);
+
+    /// <summary>The wake a B738 lined up at the full length of 28R owes behind <paramref name="lead"/> now.</summary>
+    private static double? WakeOpensAt(SimulationEngine engine, AircraftState lead)
+    {
+        AircraftState departure = Simulated("DEP1", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, new LinedUpAndWaitingPhase());
+        var inputs = new GateInputs
+        {
+            Runway = Runway28R,
+            Layout = null,
+            Aircraft = [lead, departure],
+            AirportRunways = RunwayOccupancy.AirportRunways("OAK"),
+            NowSeconds = engine.Scenario!.ElapsedSeconds,
+            LagSeconds = 5,
+            Wind = null,
+        };
+        var start = RollStart.Of(departure, inputs);
+        return DepartureWake.BlockBehind(lead, departure, start, OppositeDirection.PavementsOf(inputs), inputs)?.OpensAtSeconds;
+    }
+
+    [Fact]
+    public void ShadowDeparture_IsRecordedAndOwesWake()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnRunway(500), 0, 10, 0, LiveTrafficSource.Asdex);
+        shadow.AircraftType = "B77W";
+        Assert.Null(shadow.LastRunwayUse);
+
+        Feed(engine, OnRunway(900), 0, 80, 0, LiveTrafficSource.Asdex);
+        double rollStart = engine.Scenario!.ElapsedSeconds;
+        Assert.Equal(new LastRunwayUse("OAK", "28R", rollStart, null, null), shadow.LastRunwayUse);
+
+        Feed(engine, OnRunway(3000), 0, 140, 0, LiveTrafficSource.Asdex);
+        Feed(engine, PastTheEnd(0.3), 800, 170, 2_000, LiveTrafficSource.Stars);
+
+        Assert.Equal(new LastRunwayUse("OAK", "28R", rollStart, engine.Scenario.ElapsedSeconds, null), shadow.LastRunwayUse);
+        Assert.Equal(rollStart + 120, WakeOpensAt(engine, shadow));
+    }
+
+    [Fact]
+    public void ShadowRejectedTakeoff_ClearsTheRecord()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnRunway(500), 0, 10, 0, LiveTrafficSource.Asdex);
+        Feed(engine, OnRunway(900), 0, 80, 0, LiveTrafficSource.Asdex);
+        Assert.NotNull(shadow.LastRunwayUse);
+
+        Feed(engine, OnRunway(2000), 0, 0, 0, LiveTrafficSource.Asdex);
+
+        Assert.Null(shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ShadowFullStopLanding_ClearsTheRecord()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnRunway(200), 30, 130, -300, LiveTrafficSource.Stars);
+        shadow.LastRunwayUse = new LastRunwayUse("OAK", "28R", null, 0, null);
+
+        Feed(engine, OnRunway(1500), 0, 80, 0, LiveTrafficSource.Asdex);
+
+        Assert.Null(shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ShadowTouchAndGo_RecordsAirborneOnly()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnRunway(200), 30, 130, -300, LiveTrafficSource.Stars);
+        Feed(engine, OnRunway(1500), 0, 110, 0, LiveTrafficSource.Asdex);
+        Assert.Null(shadow.LastRunwayUse);
+
+        Feed(engine, OnRunway(3500), 100, 140, 800, LiveTrafficSource.Stars);
+
+        Assert.Equal(new LastRunwayUse("OAK", "28R", null, engine.Scenario!.ElapsedSeconds, null), shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void CoastingShadow_WritesNoRecord()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnRunway(500), 0, 10, 0, LiveTrafficSource.Asdex);
+
+        LatLon rolling = OnRunway(900);
+        var coast = new LiveTrafficSample(
+            engine.Scenario!.ElapsedSeconds,
+            rolling.Lat,
+            rolling.Lon,
+            Runway28R.ElevationFt,
+            80,
+            Runway28R.TrueHeading.Degrees,
+            0,
+            LiveTrafficSource.Asdex,
+            4521
+        )
+        {
+            SourceCoasting = true,
+        };
+        Assert.True(engine.ApplyLiveTrafficSample("LIVE1", coast, null));
+        engine.TickOneSecond();
+
+        Assert.Null(shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ShadowFirstSeenAirborneOffTheRunway_IsRecordedWithAnEstimatedRoll()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(PastTheEnd(0.3), 600, 160, 2_000, LiveTrafficSource.Stars);
+
+        double now = engine.Scenario!.ElapsedSeconds;
+        double rollStart = now - GateTiming.SecondsToAirborne("B738", headwindKts: 0);
+        Assert.Equal(new LastRunwayUse("OAK", "28R", rollStart, now, null), shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ShadowGoingAround_RecordsAirborneOnly()
+    {
+        (SimulationEngine engine, AircraftState shadow) = Observed(OnFinal(0.6), 500, 140, -700, LiveTrafficSource.Stars);
+        Assert.Null(shadow.LastRunwayUse);
+
+        Feed(engine, OnRunway(3000), 200, 150, 1_000, LiveTrafficSource.Stars);
+
+        Assert.Equal(new LastRunwayUse("OAK", "28R", null, engine.Scenario!.ElapsedSeconds, null), shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ShadowFirstSeenBeyondTheWindow_WritesNoRecord()
+    {
+        (_, AircraftState shadow) = Observed(PastTheEnd(2), 1_200, 180, 2_000, LiveTrafficSource.Stars);
+
+        Assert.Null(shadow.LastRunwayUse);
+    }
+
+    [Fact]
+    public void ArrivalOverTheThreshold_WritesNoRecord()
+    {
+        (_, AircraftState shadow) = Observed(OnRunway(200), 30, 130, -300, LiveTrafficSource.Stars);
+
+        Assert.Null(shadow.LastRunwayUse);
     }
 }
