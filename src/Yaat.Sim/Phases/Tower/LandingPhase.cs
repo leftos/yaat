@@ -978,6 +978,7 @@ public sealed class LandingPhase : Phase
         ctx.Aircraft.IsOnGround = true;
         // A full-stop landing's touchdown is its runway operation (7110.65 3-8-2).
         ctx.Aircraft.RunwayOperationCount++;
+        ctx.Aircraft.LastRunwayUse = null;
         TowerPlanWriter.ApplyFullStopTouchdown(ctx.Aircraft);
         // A loss of visual reference kept from going around ends with the landing.
         ctx.Aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;

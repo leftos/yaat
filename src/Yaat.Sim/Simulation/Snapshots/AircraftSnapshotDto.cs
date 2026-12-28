@@ -128,6 +128,13 @@ public sealed class AircraftSnapshotDto
     public TowerPlanDto? TowerPlan { get; init; }
 
     /// <summary>
+    /// What the aircraft last did as a departure on a runway (<see cref="AircraftState.LastRunwayUse"/>); left out of the JSON
+    /// while null, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LastRunwayUseDto? LastRunwayUse { get; init; }
+
+    /// <summary>
     /// Whether the instructor was already warned that the airborne check-in is held (<see cref="AircraftState.AirborneCheckInHeldWarned"/>).
     /// Non-required so a pre-V52 snapshot deserializes with the default <see langword="false"/>.
     /// </summary>
@@ -454,6 +461,19 @@ public sealed class TowerPlanDto
     public required RunwayInfoDto Runway { get; init; }
     public required int OperationCount { get; init; }
     public required bool Immediate { get; init; }
+}
+
+/// <summary>A <see cref="Yaat.Sim.LastRunwayUse"/>.</summary>
+public sealed class LastRunwayUseDto
+{
+    public required string AirportId { get; init; }
+    public required string Designator { get; init; }
+    public double? RollStartedAtSeconds { get; init; }
+    public double? AirborneAtSeconds { get; init; }
+
+    /// <summary>Feet from the pavement end in use to where the takeoff roll began; left out of the JSON while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RollStartedAlongFt { get; init; }
 }
 
 public sealed class TrackOwnerDto

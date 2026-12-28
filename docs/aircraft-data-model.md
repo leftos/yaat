@@ -56,6 +56,8 @@ The full rules are CONTEXT.md "Tuned position", and a student instruction to a p
 
 `RunwayOperationCount` (an `int`, never cleared) counts the aircraft's runway operations (CONTEXT.md "Runway operation"), and `TowerPlan` (a `TowerPlan?`, `Situation/TowerTrafficRole.cs`) holds the controller's stated intent for after the runway, null when none is stated. Both are snapshot-serialized, and `TowerTrafficRoles.RoleOf` computes the tower traffic role from them.
 
+`LastRunwayUse` (a `LastRunwayUse?`, `LastRunwayUse.cs`) is what the aircraft last did as a departure on a runway: airport, runway end, roll start time and place, and liftoff or landing-threshold time. The wake intervals of the AI Tower's takeoff gate run from it. It is snapshot-serialized (`AircraftSnapshotDto.LastRunwayUse`).
+
 `TowerPlanWriter` (`Situation/TowerPlanWriter.cs`) writes `TowerPlan` from every command that applied (`Apply`, an exhaustive switch over `CanonicalCommandType`), approach clearances, go-arounds, full-stop touchdowns (which clear it), pattern-exit completions, on-final spawns and live-traffic `ASSUME`. With no runway known, a write that would state a plan leaves the standing one.
 
 ### The satellites + `ControlTargets`
@@ -143,6 +145,7 @@ write the kinematics.** Phases own `ControlTargets` while active; free-flight co
 | `SpawnedAtSeconds` | `SimulationEngine` at every production spawn path | Tests that call `AddAircraft` directly leave it 0. |
 | `CompletedAtSeconds` / `CompletionReason` / `CompletionDetail` | `LandingPhase` (touchdown → `Landed`), `ContactCommandHandler` (CT/MON/FCA → `HandedOff`), `SimulationEngine.DeleteAircraft` (`DEL` → `Dropped`), `SimulationEngine.TickAutoDelete` (an overflight past its exit radius → `Transited`; a departure past the session's `DepartureAutoDeleteDistanceNm` → `Departed`) | Set together; `RemoveAircraft` keys completion off `CompletionReason != Active`, so an aircraft removed unstamped (e.g. a removed live-traffic shadow) is **not** added to the completed-aircraft list. |
 | `RunwayOperationCount` | `GroundFrame.LiftOff`; `HelicopterTakeoffPhase` and `HelicopterLandingPhase` (on a runway only); `TouchAndGoPhase`, `LandingPhase` (touchdown); `StopAndGoPhase` (complete stop); `LowApproachPhase` (threshold crossing) | One per runway operation. `LowApproachPhase` counts once per phase, at the threshold of the runway it started over, which a runway change to a diverging runway does not move. |
+| `LastRunwayUse` | `GroundFrame.RecordRunwayUse` / `LiftOff`, from `TakeoffPhase`, `HelicopterTakeoffPhase`, `TouchAndGoPhase`, `StopAndGoPhase`, `LowApproachPhase`, `GoAroundPhase` and `LiveTrafficAssumer` (assumed while rolling) | A new use replaces the last. A full-stop landing (`LandingPhase`, `HelicopterLandingPhase`) or a rejected takeoff at rest (`RejectedTakeoffPhase`, `RejectedTakeoff`) clears it, as does a touch-and-go or stop-and-go that ends without a liftoff. |
 | `TowerPlan` | `TowerPlanWriter` (its call sites are the command dispatch, `GoAroundHelper`, `LandingPhase`, `HelicopterLandingPhase`, `PatternExitPhase`, `ScenarioLoader`, `AircraftGenerator` and `LiveTrafficAssumer`) | The controller's stated intent; `LiveTrafficAssumer.Rollback` restores the prior value. |
 | `Cid` | `SimulationWorld.AddAircraft` if empty (`SimulationWorld.cs`) | Auto-generates a unique 3-digit CID. |
 

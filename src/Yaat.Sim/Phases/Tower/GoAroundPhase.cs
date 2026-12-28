@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
@@ -36,7 +37,22 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     private TrueHeading _runwayTrueHeading;
     private bool _headingAssigned;
 
+    /// <summary>The largest angle between the track and the runway heading at which a go-around still flies along its runway, in degrees.</summary>
+    private const double AlongRunwayMaxDeg = 30.0;
+
+    /// <summary>The runway gone around from, kept from the start so that a clearance for another one does not move its threshold.</summary>
+    private RunwayInfo? _runway;
+
+    /// <summary>This go-around has written its <see cref="AircraftState.LastRunwayUse"/>.</summary>
+    private bool _runwayUseWritten;
+
+    /// <summary>Scenario seconds of the latest tick; null before the first. A command ends the phase with a context that has no clock.</summary>
+    private double? _tickedAtSeconds;
+
     public override string Name => "GoAround";
+
+    /// <summary>The runway gone around from, whatever runway the aircraft has been cleared to since; null before the phase starts.</summary>
+    public RunwayInfo? OverRunway => _runway;
 
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
@@ -65,6 +81,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             MapInboundCourseDeg = _mapInboundCourse?.Degrees,
             LegTrueCourseDeg = _legTrueCourse?.Degrees,
             LegIsCourse = _legIsCourse ? true : null,
+            Runway = _runway?.ToSnapshot(),
+            RunwayUseWritten = _runwayUseWritten ? true : null,
+            TickedAtSeconds = _tickedAtSeconds,
         };
 
     public static GoAroundPhase FromSnapshot(GoAroundPhaseDto dto)
@@ -91,6 +110,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         phase._mapFromThreshold = (phase._mapInboundCourse is not null) && (phase._mapFix is null);
         phase._legTrueCourse = dto.LegTrueCourseDeg is { } leg ? TrueHeading.FromSnapshot(leg) : null;
         phase._legIsCourse = dto.LegIsCourse == true;
+        phase._runway = dto.Runway is null ? null : RunwayInfo.FromSnapshot(dto.Runway);
+        phase._runwayUseWritten = dto.RunwayUseWritten == true;
+        phase._tickedAtSeconds = dto.TickedAtSeconds;
         return phase;
     }
 
@@ -176,6 +198,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     public override void OnStart(PhaseContext ctx)
     {
         _fieldElevation = ctx.FieldElevation;
+        _runway = ctx.Runway;
         _runwayTrueHeading = ctx.Runway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
 
         ctx.Aircraft.IsOnGround = false;
@@ -240,6 +263,12 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
     public override bool OnTick(PhaseContext ctx)
     {
+        _tickedAtSeconds = ctx.ScenarioElapsedSeconds;
+        if (PastThresholdNm(ctx) > 0)
+        {
+            WriteRunwayUse(ctx, ctx.ScenarioElapsedSeconds);
+        }
+
         // A go-around told to follow keeps climbing; the lifecycle ends only the follow (a lead landed, despawned or lost from
         // sight), with the pattern legs' texts. A cancel can replace the phase list mid-tick, so this tick ends.
         if (AirborneFollowHelper.CheckLeadLifecycle(ctx))
@@ -269,6 +298,40 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         }
 
         return complete;
+    }
+
+    /// <summary>
+    /// A go-around ended short of its landing threshold and still flying along the runway writes its use for when it gets there at
+    /// its present ground speed; one that turned away never uses the runway.
+    /// </summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if ((PastThresholdNm(ctx) is { } pastNm) && (_tickedAtSeconds is { } now) && (ctx.Aircraft.GroundSpeed > 0))
+        {
+            WriteRunwayUse(ctx, now + (Math.Max(0, -pastNm) / ctx.Aircraft.GroundSpeed * 3600.0));
+        }
+    }
+
+    /// <summary>
+    /// How far (nm) past its runway's landing threshold the aircraft is, negative before it; null with no runway or with the track
+    /// more than <see cref="AlongRunwayMaxDeg"/> off the runway heading.
+    /// </summary>
+    private double? PastThresholdNm(PhaseContext ctx) =>
+        ((_runway is { } runway) && (ctx.Aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) <= AlongRunwayMaxDeg))
+            ? GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(runway, ctx.GroundLayout), runway.TrueHeading)
+            : null;
+
+    /// <summary>
+    /// Writes the go-around as the aircraft's last runway use, once: a departure from the landing threshold on (7110.65 3-8-2),
+    /// with no takeoff roll. It is not counted as a runway operation.
+    /// </summary>
+    private void WriteRunwayUse(PhaseContext ctx, double airborneAtSeconds)
+    {
+        if (!_runwayUseWritten)
+        {
+            _runwayUseWritten = true;
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, _runway, null, airborneAtSeconds, null);
+        }
     }
 
     /// <summary>

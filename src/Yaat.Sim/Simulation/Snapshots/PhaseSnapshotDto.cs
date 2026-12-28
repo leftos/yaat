@@ -1613,6 +1613,19 @@ public sealed class GoAroundPhaseDto : PhaseDto
     /// and absent reads as a heading flown as it is, as a snapshot taken before it existed flew it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegIsCourse { get; init; }
+
+    /// <summary>The runway gone around from; null with none, and in a snapshot taken before it existed, which then writes no
+    /// last runway use for the go-around.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayInfoDto? Runway { get; init; }
+
+    /// <summary>The go-around has written its last runway use; written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RunwayUseWritten { get; init; }
+
+    /// <summary>Scenario seconds of the go-around's latest tick; null before the first.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TickedAtSeconds { get; init; }
 }
 
 public sealed class HelicopterTakeoffPhaseDto : PhaseDto

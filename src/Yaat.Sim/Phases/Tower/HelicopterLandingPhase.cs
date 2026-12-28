@@ -82,6 +82,7 @@ public sealed class HelicopterLandingPhase : Phase
             if (ctx.Runway is not null)
             {
                 ctx.Aircraft.RunwayOperationCount++;
+                ctx.Aircraft.LastRunwayUse = null;
                 TowerPlanWriter.ApplyFullStopTouchdown(ctx.Aircraft);
             }
             // A loss of visual reference kept from going around ends with the landing.

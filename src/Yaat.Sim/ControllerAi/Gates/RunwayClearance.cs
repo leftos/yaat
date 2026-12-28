@@ -1,0 +1,148 @@
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
+
+namespace Yaat.Sim.ControllerAi.Gates;
+
+/// <summary>
+/// The line-up and takeoff clearances an aircraft on the ground holds, and the runway each is for. A clearance counts from the
+/// moment it is issued, before the pilot reacts to it. A bare one is for the assigned runway, or with none assigned for the runway of
+/// the hold short the aircraft stands at.
+/// </summary>
+internal static class RunwayClearance
+{
+    /// <summary>
+    /// Whether the aircraft is lined up on <paramref name="runway"/>'s end and not rolling, or cleared to line up or take off there:
+    /// lining up, lined up, holding a clearance stored while it taxis, or inside the reaction delay of one just issued.
+    /// </summary>
+    public static bool IsLiningUp(AircraftState aircraft, RunwayInfo runway)
+    {
+        if (!aircraft.IsOnGround)
+        {
+            return false;
+        }
+
+        return aircraft.Phases?.CurrentPhase switch
+        {
+            LineUpPhase or LinedUpAndWaitingPhase => IsBareClearanceFor(aircraft, runway),
+            TakeoffPhase => false,
+            _ => HoldsStored(aircraft, runway, takeoffOnly: false) || HasPending(aircraft, runway, takeoffOnly: false),
+        };
+    }
+
+    /// <summary>
+    /// Whether the aircraft is cleared for takeoff on <paramref name="runway"/>'s end and not rolling yet: at the hold short, taxiing,
+    /// lining up, lined up, or running up its engines on the centreline.
+    /// </summary>
+    public static bool IsClearedForTakeoff(AircraftState aircraft, RunwayInfo runway)
+    {
+        if (!aircraft.IsOnGround)
+        {
+            return false;
+        }
+
+        return aircraft.Phases?.CurrentPhase switch
+        {
+            LineUpPhase or LinedUpAndWaitingPhase when IsClearedInPosition(aircraft.Phases) => IsBareClearanceFor(aircraft, runway),
+            TakeoffPhase takeoff => (takeoff.RunUpRemainingSeconds > 0) && IsBareClearanceFor(aircraft, runway),
+            _ => HoldsStored(aircraft, runway, takeoffOnly: true) || HasPending(aircraft, runway, takeoffOnly: true),
+        };
+    }
+
+    /// <summary>
+    /// The end of <paramref name="pavement"/> the aircraft lines up on or is cleared onto, the end it is oriented to first; null when it
+    /// is neither.
+    /// </summary>
+    public static RunwayInfo? ClearedEnd(AircraftState aircraft, RunwayInfo pavement)
+    {
+        if (IsLiningUp(aircraft, pavement))
+        {
+            return pavement;
+        }
+
+        RunwayInfo otherEnd = pavement.ForApproach(pavement.IsActiveEnd(pavement.Id.End1) ? pavement.Id.End2 : pavement.Id.End1);
+        return IsLiningUp(aircraft, otherEnd) ? otherEnd : null;
+    }
+
+    /// <summary>
+    /// Whether an aircraft lining up or lined up has its takeoff clearance: the wait in position ahead of it is satisfied, or, for a
+    /// rolling takeoff, there is no wait between the line-up and the takeoff.
+    /// </summary>
+    private static bool IsClearedInPosition(PhaseList phases)
+    {
+        if (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff })
+        {
+            return true;
+        }
+
+        IEnumerable<Phase> ahead = phases.Phases.Skip(phases.CurrentIndex);
+        return (ahead.FirstOrDefault(phase => phase is LinedUpAndWaitingPhase or TakeoffPhase or HelicopterTakeoffPhase)) switch
+        {
+            LinedUpAndWaitingPhase waiting => waiting.HasTakeoffClearance,
+            null => false,
+            _ => true,
+        };
+    }
+
+    /// <summary>A clearance stored while the aircraft taxis, holds short or crosses, for the taxi to act on at the runway.</summary>
+    private static bool HoldsStored(AircraftState aircraft, RunwayInfo runway, bool takeoffOnly) =>
+        (aircraft.Phases is { CurrentPhase: TaxiingPhase or HoldingShortPhase or CrossingRunwayPhase, DepartureClearance: { } stored })
+        && ((stored.Type == ClearanceType.ClearedForTakeoff) || (!takeoffOnly && (stored.Type == ClearanceType.LineUpAndWait)))
+        && IsBareClearanceFor(aircraft, runway);
+
+    /// <summary>
+    /// A clearance for <paramref name="runway"/> already issued, whose pilot has not reacted yet. A WAIT or a condition in front of it
+    /// means it is not a clearance yet.
+    /// </summary>
+    private static bool HasPending(AircraftState aircraft, RunwayInfo runway, bool takeoffOnly) =>
+        aircraft
+            .DeferredDispatches.Where(deferred => deferred.IsReactionDelay)
+            .Select(deferred => deferred.Payload.Blocks.FirstOrDefault())
+            .Any(block =>
+                (block is { Condition: null })
+                && !block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand)
+                && block.Commands.Exists(command =>
+                    command switch
+                    {
+                        LineUpAndWaitCommand luaw => !takeoffOnly && ClearsOnto(luaw.Runway, aircraft, runway),
+                        ClearedForTakeoffCommand cto => ClearsOnto(cto.Runway, aircraft, runway),
+                        _ => false,
+                    }
+                )
+            );
+
+    private static bool ClearsOnto(string? named, AircraftState aircraft, RunwayInfo runway) =>
+        named is null ? IsBareClearanceFor(aircraft, runway) : IsAtAirportOf(aircraft, runway) && runway.IsActiveEnd(named);
+
+    /// <summary>Whether a clearance that names no runway puts the aircraft on <paramref name="runway"/>'s end.</summary>
+    private static bool IsBareClearanceFor(AircraftState aircraft, RunwayInfo runway) =>
+        (RunwaySpawnCall.RunwayOf(aircraft) is { } assigned) ? GateTraffic.IsSameEnd(assigned, runway) : HoldsShortOf(aircraft, runway);
+
+    /// <summary>
+    /// Whether the aircraft stands at a hold short of <paramref name="runway"/>. A bar that names both ends says nothing of the end to be
+    /// used, so it counts for either.
+    /// </summary>
+    private static bool HoldsShortOf(AircraftState aircraft, RunwayInfo runway)
+    {
+        if (
+            (aircraft.Phases?.CurrentPhase is not HoldingShortPhase { ProtectsARunway: true, HoldShort.TargetName: { } target })
+            || !IsAtAirportOf(aircraft, runway)
+        )
+        {
+            return false;
+        }
+
+        return target.Contains('/') ? RunwayIdentifier.Parse(target).Overlaps(runway.Id) : runway.IsActiveEnd(target);
+    }
+
+    // Runway designators repeat across airports.
+    private static bool IsAtAirportOf(AircraftState aircraft, RunwayInfo runway) =>
+        NavigationDatabase.AirportIdsMatch(
+            RunwaySpawnCall.RunwayOf(aircraft)?.AirportId ?? aircraft.Ground.LayoutAirportId ?? aircraft.AirportId,
+            runway.AirportId
+        );
+}

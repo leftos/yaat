@@ -419,6 +419,12 @@ public class AircraftState
     public int RunwayOperationCount { get; set; }
 
     /// <summary>
+    /// What the aircraft last did as a departure on a runway, and when; null before the first and after a full-stop landing. It is
+    /// no count: a go-around writes it and still makes no <see cref="RunwayOperationCount"/>. Snapshot-serialized.
+    /// </summary>
+    public LastRunwayUse? LastRunwayUse { get; set; }
+
+    /// <summary>
     /// The controller's plan for the aircraft after the runway, written only where the controller states intent; null when
     /// none is stated. The tower traffic role is computed from it (<see cref="TowerTrafficRoles.RoleOf"/>).
     /// Snapshot-serialized.
@@ -1061,6 +1067,7 @@ public class AircraftState
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
             TunedByAiTransfer = dto.TunedByAiTransfer,
             RunwayOperationCount = dto.RunwayOperationCount,
+            LastRunwayUse = dto.LastRunwayUse is null ? null : LastRunwayUse.FromSnapshot(dto.LastRunwayUse),
             TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
@@ -1212,6 +1219,7 @@ public class AircraftState
             TunedPosition = TunedPosition?.ToSnapshot(),
             TunedByAiTransfer = TunedByAiTransfer,
             RunwayOperationCount = RunwayOperationCount,
+            LastRunwayUse = LastRunwayUse?.ToSnapshot(),
             TowerPlan = TowerPlan?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = MonitoringUntilAddressed?.ToSnapshot(),

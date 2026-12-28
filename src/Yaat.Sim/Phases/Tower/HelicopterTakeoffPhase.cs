@@ -87,6 +87,9 @@ public sealed class HelicopterTakeoffPhase : Phase
         if (ctx.Runway is not null)
         {
             ctx.Aircraft.RunwayOperationCount++;
+            RunwayInfo departureRunway = ctx.Aircraft.Phases?.DepartureRunway ?? ctx.Runway;
+            double now = ctx.ScenarioElapsedSeconds;
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, departureRunway, now, now, GroundFrame.RollStartFt(ctx.Aircraft, departureRunway));
         }
 
         double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);

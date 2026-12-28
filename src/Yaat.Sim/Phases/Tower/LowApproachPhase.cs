@@ -56,6 +56,9 @@ public sealed class LowApproachPhase : Phase
 
     public override string Name => "LowApproach";
 
+    /// <summary>The runway this low approach is flown over, whatever runway the aircraft has been cleared to since; null before it starts.</summary>
+    public RunwayInfo? OverRunway => _runway;
+
     /// <summary>
     /// Marks this low approach as the lead-in to a landing on a DIFFERENT, diverging runway
     /// (7110.65 §3-10-5 "change to runway", issue #292). Instead of the straight climb-out to
@@ -306,6 +309,7 @@ public sealed class LowApproachPhase : Phase
 
         _thresholdCrossed = true;
         ctx.Aircraft.RunwayOperationCount++;
+        GroundFrame.RecordRunwayUse(ctx.Aircraft, _runway, null, ctx.ScenarioElapsedSeconds, null);
         Log.LowApproachCrossedThreshold(ctx.Aircraft.Callsign, pastThresholdNm ?? 0);
     }
 

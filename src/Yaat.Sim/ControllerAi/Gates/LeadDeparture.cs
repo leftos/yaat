@@ -1,0 +1,60 @@
+using Yaat.Sim.Phases;
+using Yaat.Sim.Simulation;
+
+namespace Yaat.Sim.ControllerAi.Gates;
+
+/// <summary>An aircraft's departure that wake turbulence is judged behind: the runway it used and the times its interval runs from.</summary>
+/// <param name="Runway">The runway, oriented to the end it departed from.</param>
+/// <param name="RollStartedAtSeconds">
+/// Scenario seconds its takeoff roll began; null for a touch-and-go, stop-and-go, low approach or go-around, and when unknown.
+/// </param>
+/// <param name="AirborneAtSeconds">Scenario seconds it lifted off or crossed the landing threshold; null while it has not, and when unknown.</param>
+/// <param name="RollStartedAlongFt">
+/// Feet from the pavement end in use to where its roll began, or will begin while it awaits it; the full length, 0, when unknown.
+/// </param>
+/// <param name="AwaitsRoll">It is cleared for takeoff and has not begun its roll.</param>
+internal sealed record LeadDeparture(
+    RunwayInfo Runway,
+    double? RollStartedAtSeconds,
+    double? AirborneAtSeconds,
+    double RollStartedAlongFt,
+    bool AwaitsRoll
+)
+{
+    /// <summary>
+    /// The departure of <paramref name="lead"/>, or null when it makes none. The runway and times are those of its
+    /// <see cref="AircraftState.LastRunwayUse"/>, wherever it flies now. An aircraft with no recorded use counts only while it
+    /// rolls for takeoff or climbs over a runway, with no times.
+    /// </summary>
+    /// <param name="lead">The aircraft ahead.</param>
+    /// <param name="pavements">The runway in use and its close parallels (<see cref="OppositeDirection.PavementsOf"/>).</param>
+    /// <param name="inputs">The gate's inputs.</param>
+    public static LeadDeparture? Of(AircraftState lead, IReadOnlyList<RunwayInfo> pavements, GateInputs inputs)
+    {
+        // One cleared onto the runway in use itself closes the gate as a line-up operation, not by its wake. On a parallel a line-up
+        // alone owes none: it is no departure until it is cleared for takeoff.
+        RunwayInfo? cleared = pavements.FirstOrDefault(pavement =>
+            !GateTraffic.IsSamePavement(pavement, inputs.Runway) && RunwayClearance.IsClearedForTakeoff(lead, pavement)
+        );
+        if (cleared is not null)
+        {
+            return new LeadDeparture(cleared, null, null, RollStart.Of(lead, inputs with { Runway = cleared }).AlongFt, AwaitsRoll: true);
+        }
+
+        if (lead.LastRunwayUse is { } use)
+        {
+            return (GateTraffic.RecordedRunway(use, inputs) is { } runway)
+                ? new LeadDeparture(runway, use.RollStartedAtSeconds, use.AirborneAtSeconds, use.RollStartedAlongFt ?? 0, AwaitsRoll: false)
+                : null;
+        }
+
+        RunwayInfo? departing = inputs
+            .AirportRunways.Select(pavement => GateTraffic.EndInUse(lead, pavement, inputs))
+            .FirstOrDefault(end => (end is not null) && IsDeparting(lead, end, inputs));
+        return departing is null ? null : new LeadDeparture(departing, null, null, 0, AwaitsRoll: false);
+    }
+
+    private static bool IsDeparting(AircraftState aircraft, RunwayInfo end, GateInputs inputs) =>
+        (RunwayOccupancy.Classify(aircraft, end, inputs.Layout)?.Kind == RunwayUseKind.Departing)
+        || GateTraffic.IsDepartingOver(aircraft, end, inputs);
+}

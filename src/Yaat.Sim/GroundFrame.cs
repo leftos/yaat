@@ -1,3 +1,5 @@
+using Yaat.Sim.Phases;
+
 namespace Yaat.Sim;
 
 /// <summary>
@@ -56,12 +58,62 @@ public static class GroundFrame
     }
 
     /// <summary>
-    /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>, and
-    /// one more <see cref="AircraftState.RunwayOperationCount"/>.
+    /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>,
+    /// one more <see cref="AircraftState.RunwayOperationCount"/>, and the liftoff time on
+    /// <see cref="AircraftState.LastRunwayUse"/>. A use still on the ground is the roll that ends now and is completed as it is
+    /// (its runway, roll start time and place), whatever <paramref name="runway"/> is passed; with none, a new use of
+    /// <paramref name="runway"/> is written with no roll start.
     /// </summary>
-    public static void LiftOff(AircraftState aircraft, double iasKts)
+    public static void LiftOff(AircraftState aircraft, double iasKts, RunwayInfo? runway, double nowSeconds)
     {
         LeaveGround(aircraft, iasKts);
         aircraft.RunwayOperationCount++;
+        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null } use)
+        {
+            aircraft.LastRunwayUse = use with { AirborneAtSeconds = nowSeconds };
+            return;
+        }
+
+        RecordRunwayUse(aircraft, runway, null, nowSeconds, null);
     }
+
+    /// <summary>
+    /// Writes <see cref="AircraftState.LastRunwayUse"/> afresh, replacing the use before it. With no
+    /// <paramref name="runway"/> it is left as it is. It is no runway operation:
+    /// <see cref="AircraftState.RunwayOperationCount"/> does not change.
+    /// </summary>
+    /// <param name="aircraft">The aircraft using the runway.</param>
+    /// <param name="runway">The runway, oriented to the end used.</param>
+    /// <param name="rollStartedAtSeconds">Scenario seconds the takeoff roll began; null for a use without one.</param>
+    /// <param name="airborneAtSeconds">Scenario seconds of the liftoff or threshold crossing; null until then.</param>
+    /// <param name="rollStartedAlongFt">Where the takeoff roll began (<see cref="RollStartFt"/>); null without one and when unknown.</param>
+    public static void RecordRunwayUse(
+        AircraftState aircraft,
+        RunwayInfo? runway,
+        double? rollStartedAtSeconds,
+        double? airborneAtSeconds,
+        double? rollStartedAlongFt
+    )
+    {
+        if (runway is not null)
+        {
+            aircraft.LastRunwayUse = new LastRunwayUse(
+                runway.AirportId,
+                runway.Designator,
+                rollStartedAtSeconds,
+                airborneAtSeconds,
+                rollStartedAlongFt
+            );
+        }
+    }
+
+    /// <summary>
+    /// Where <paramref name="aircraft"/> stands on <paramref name="runway"/> as its takeoff roll begins: feet from the pavement end in
+    /// use. Null with no runway.
+    /// </summary>
+    public static double? RollStartFt(AircraftState aircraft, RunwayInfo? runway) =>
+        runway is null
+            ? null
+            : GeoMath.AlongTrackDistanceNm(aircraft.Position, new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude), runway.TrueHeading)
+                * GeoMath.FeetPerNm;
 }

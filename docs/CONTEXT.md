@@ -1507,6 +1507,9 @@ The person flagging an AI controller's decisions in watch mode or a coaching ses
 **Guard**:
 A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
 
+**Last runway use**:
+What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
+
 **Picture**:
 The traffic picture an AI position rebuilds from world state to plan from: arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts; derived, never stored.
 
@@ -1518,6 +1521,9 @@ An AI action outside the plan that runs first each tick on its own path (a safet
 
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
+
+**Takeoff gate**:
+The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
 
 ## Tooling
 

@@ -38,6 +38,9 @@ public readonly record struct AssumeUndo
     /// <summary>The tower plan before the assume, which the seed writes over (a cleared landing, a rolling takeoff).</summary>
     public required TowerPlan? TowerPlan { get; init; }
 
+    /// <summary>The last runway use before the assume, which seeding a rolling takeoff writes over; a shadow has none.</summary>
+    public required LastRunwayUse? LastRunwayUse { get; init; }
+
     /// <summary>The aircraft's field before the seed; a shadow carries none.</summary>
     public required string AirportId { get; init; }
 
@@ -183,6 +186,7 @@ public static class LiveTrafficAssumer
             LiveTraffic = lt,
             Phases = aircraft.Phases,
             TowerPlan = aircraft.TowerPlan,
+            LastRunwayUse = aircraft.LastRunwayUse,
             AirportId = aircraft.AirportId,
             Targets = aircraft.Targets.ToSnapshot(),
             Procedure = aircraft.Procedure.ToSnapshot(),
@@ -268,6 +272,7 @@ public static class LiveTrafficAssumer
         aircraft.LiveTraffic = undo.LiveTraffic;
         aircraft.Phases = undo.Phases;
         aircraft.TowerPlan = undo.TowerPlan;
+        aircraft.LastRunwayUse = undo.LastRunwayUse;
         aircraft.AirportId = undo.AirportId;
         ControlTargets.RestoreFrom(undo.Targets, aircraft.Targets);
         aircraft.Procedure = AircraftProcedure.FromSnapshot(undo.Procedure);
@@ -432,6 +437,8 @@ public static class LiveTrafficAssumer
         {
             ac.Phases = new PhaseList { AssignedRunway = runway, DepartureRunway = runway };
             ac.Phases.Add(new TakeoffPhase());
+            // Assumed already rolling: where its roll began was not seen.
+            GroundFrame.RecordRunwayUse(ac, runway, ctx.ScenarioElapsedSeconds, null, null);
             ac.Procedure.DepartureRunway = runway.Designator;
             // The plan the takeoff clearance it rolls on states, as a CTO with the default departure (7110.65 3-9-3.b.1).
             TowerPlanWriter.Apply(ac, new ClearedForTakeoffCommand(new DefaultDeparture()));

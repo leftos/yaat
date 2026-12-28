@@ -1,6 +1,6 @@
 # Controller AI
 
-The controller AI (`src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, and the Local brain with its departure transfer.
+The controller AI (`src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, the Local brain with its departure transfer, and the Tower's takeoff gate.
 
 Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md). This doc maps its files; the Task Index and the layers are in [architecture.md](architecture.md).
 
@@ -54,4 +54,17 @@ ControllerAi/Rules/HandToDepartureRule.cs  # Local rule: CT <departure position>
 ControllerAi/Rules/DeparturePosition.cs  # Which radar position a departure goes to: radar track owner → scenario auto-track → student's radar position → active AI approach → catalog approach; IsRadar (not TWR or GND)
 ControllerAi/Rules/CabStaffing.cs  # Whether a Local position is held at an airport, by an AI position or a human; LocalCatalog
 ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance, distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
+ControllerAi/Gates/GateInputs.cs  # What a tower gate reads besides the judged aircraft: the runway in use, ground layout, aircraft, airport runways, the time and the readback-and-reaction lag
+ControllerAi/Gates/GateResult.cs  # GateResult (every block, ordered by kind then callsign; IsOpen, OpensAtSeconds, ClosesAtSeconds), GateBlock (kind, callsign, 7110.65 paragraph, opening time) and GateBlockKind
+ControllerAi/Gates/GateTiming.cs  # The times the gates predict with: earliest and latest roll start, the spare behind preceding traffic, time to airborne and to a distance down the runway
+ControllerAi/Gates/GateTraffic.cs  # What the gates read off one aircraft: the runway it uses and from which end, whether it is still departing over it or has turned away, distance along the runway
+ControllerAi/Gates/TakeoffGate.cs  # Whether a departure may be cleared for takeoff now: held for release, super or heavy in motion, a crossing left to make, the runway surface, departures ahead and their wake, opposite-direction traffic (not arrivals to its own end or crossing runways; nothing calls it yet)
+ControllerAi/Gates/RollStart.cs  # Where a departure's takeoff roll starts and the earliest it can; starts more than 500 ft apart, and a start from an intersection
+ControllerAi/Gates/RunwaySurface.cs  # What the takeoff gate reads of the runway surface beside RunwayOccupancy.Classify (crossing until the crossing ends, any part over the pavement), and whether the departure has a crossing left to make
+ControllerAi/Gates/RunwayClearance.cs  # The line-up and takeoff clearances an aircraft on the ground holds, stored or still in the reaction delay, and the runway each is for
+ControllerAi/Gates/DepartureSpacing.cs  # 3-9-6.a same-runway separation behind a preceding departure, projected to the follower's earliest roll start
+ControllerAi/Gates/DepartureWake.cs  # Wake intervals behind an earlier departure on the same runway or a parallel in the same direction, from its roll start or its liftoff (3-9-6.f to .h, 3-9-7)
+ControllerAi/Gates/LeadDeparture.cs  # The departure wake is judged behind: its runway and times from AircraftState.LastRunwayUse, or a takeoff clearance on a parallel not yet rolled
+ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether the flight paths off two parallels cross
+ControllerAi/Gates/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals
 ```

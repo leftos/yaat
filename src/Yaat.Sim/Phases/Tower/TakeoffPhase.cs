@@ -113,7 +113,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
 
         // Cross-runway closed traffic takes off on the DEPARTURE runway, not the
         // pattern runway carried in AssignedRunway/ctx.Runway.
-        RunwayInfo? rwy = ctx.Aircraft.Phases?.DepartureRunway ?? ctx.Runway;
+        RunwayInfo? rwy = RunwayOf(ctx);
         _fieldElevation = ctx.FieldElevation;
         _runwayHeading = rwy?.TrueHeading ?? ctx.Aircraft.TrueHeading;
         _thresholdLat = rwy?.ThresholdLatitude ?? ctx.Aircraft.Position.Lat;
@@ -149,6 +149,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         else
         {
             ctx.Aircraft.Ground.TakeoffRollStartedAtSeconds ??= ctx.ScenarioElapsedSeconds;
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, rwy, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, rwy));
         }
 
         Log.TakeoffStartedRwyHdgFieldElevFt(ctx.Aircraft.Callsign, _runwayHeading.Degrees, _fieldElevation, _runUpRemainingSeconds);
@@ -202,10 +203,9 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             return false;
         }
 
-        // A static start's roll begins here, at brake release: OnStart left its stamp for this first roll sub-tick.
         if (_rollElapsedSeconds <= 0)
         {
-            ctx.Aircraft.Ground.TakeoffRollStartedAtSeconds ??= ctx.ScenarioElapsedSeconds;
+            StampRollFromStandstill(ctx);
         }
 
         // Steer toward runway centerline
@@ -255,13 +255,30 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
     }
 
     /// <summary>
+    /// The first roll sub-tick from a standstill. A static start's roll begins here, at brake release: OnStart left its stamps for
+    /// it. Any other start was stamped in OnStart, and keeps those.
+    /// </summary>
+    private static void StampRollFromStandstill(PhaseContext ctx)
+    {
+        ctx.Aircraft.Ground.TakeoffRollStartedAtSeconds ??= ctx.ScenarioElapsedSeconds;
+        if (ctx.Aircraft.LastRunwayUse is not { RollStartedAtSeconds: not null, AirborneAtSeconds: null })
+        {
+            RunwayInfo? runway = RunwayOf(ctx);
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, runway, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, runway));
+        }
+    }
+
+    /// <summary>The departure runway, not the pattern runway of cross-runway closed traffic.</summary>
+    private static RunwayInfo? RunwayOf(PhaseContext ctx) => ctx.Aircraft.Phases?.DepartureRunway ?? ctx.Runway;
+
+    /// <summary>
     /// Lifts off at <paramref name="vr"/> (<see cref="GroundFrame.LiftOff"/>): leaves the ground and sets the initial climb
     /// targets.
     /// </summary>
     private void Liftoff(PhaseContext ctx, double vr)
     {
         _airborne = true;
-        GroundFrame.LiftOff(ctx.Aircraft, vr);
+        GroundFrame.LiftOff(ctx.Aircraft, vr, RunwayOf(ctx), ctx.ScenarioElapsedSeconds);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.TakeoffAirborneAtVrKtsGs(ctx.Aircraft.Callsign, vr, ctx.Aircraft.GroundSpeed);
