@@ -39,6 +39,27 @@ pwsh -NoProfile -File tools/gate.ps1 run --cd <yaat-server root> --log .tmp/soak
 
 The gate carries `.tmp/scenarios` to the builder, and the outputs under `.tmp/soak/` come back on passing and failing runs. Exit 2 is not by itself a failed calibration: read the findings.
 
+## Ground throughput report
+
+`--ground-throughput` measures what AI Ground moves. `GroundThroughputSampler` reads the world each sim-second, and the runner writes `episodes/ep00/ground-throughput.json` and `.txt`, neither with a wall-clock field.
+
+With no AI Local staffed (no `LC` in `--positions`), the runner counts each departure when it first holds short of its departure runway and then removes it with a recorded `DEL` (connection `SOAK-RUNNER`), so a replay removes it too. With a Local staffed nothing is removed.
+
+The report holds:
+
+- **Movements**, as counts and per sim-hour: departures reaching the departure bar, touchdowns and gate-ins. An arrival that the Parked auto-delete mode removes as it parks still counts as a gate-in.
+- **Stops**: stopped seconds by cause (`GroundStopCause`, judged by `GroundStopClassifier`), the median and longest of each aircraft's longest stop, and the longest stops listed one per aircraft.
+- **Gate delay**, from the first second on the stand to leaving it, apart for departures whose scenario presets push or taxi them (`GroundThroughputPresets`) and for all others, which the AI drives; and the number still at the gate.
+- **The clean-run verdict** and its reasons (`GroundThroughputCleanRun`). It does not change the runner's exit code.
+
+A stop is an aircraft on the ground, off its stand, below the held-aircraft speed. It does not include landing, takeoff or line-up pauses, a push or tug release that nothing holds up, or anything after the aircraft leaves the world.
+
+`--command-delay <min>-<max>` sets the room's command run delay in whole seconds (at most `SimControlService.MaxCommandRunDelaySeconds`), recorded as a setting change so a replay draws the same delays. It works with or without the report. `WAIT` and `BEHIND` lines, pure communication lines, instructor verbs and scenario presets are not delayed.
+
+`pwsh tools/soak-ground-throughput.ps1`, from the yaat-server root, runs S1-OAK-2/3/4 and S1-SFO-P (2) (runway 1R) with Ground alone staffed, over fixed seeds, with the delay off and at 0-15 s. Cases run side by side, and the roll-up is `.tmp/soak-ground/<stamp>/rollup.txt`. It gates itself.
+
+Compare results only between runs on the same machine, since each reads its own navdata cache, and only between runs of equal length: OAK's scenario runs out of traffic after about half an hour, so its per-hour rates fall as a run gets longer.
+
 ## HeadlessRoom
 
 `src/Yaat.Server/Simulation/Headless/HeadlessRoom.cs` — a production-grade sibling of
@@ -66,6 +87,8 @@ Yaat.SoakRunner run
   --script <file>            scripted commands (not with --positions)
   --solo / --solo-rpo-commands
   --spacing-report <nm>      arrival-spacing report
+  --ground-throughput        ground throughput report
+  --command-delay <min>-<max>  command run delay in whole seconds
   --out <dir>                default .tmp/soak/<runId>
   --snapshot-interval 60     sim-seconds between streamed snapshots
   --sim-rate-limit R         optional wall-clock throttle for debugging (default unthrottled)
@@ -141,7 +164,9 @@ yaat-server/src/Yaat.Server/Soak/
   RoomSoakMonitor.cs         owns the detectors and aggregator; builds contexts; writes findings.jsonl (to be shared with live attach)
   SoakRecordingSink.cs  SoakReportWriter.cs  SoakSummaryWriter.cs  SoakVerdict.cs
   SoakDetectorListing.cs  SpacingReportWriter.cs
+  CommandDelayRange.cs  GroundThroughputCleanRun.cs  GroundThroughputPresets.cs  GroundThroughputReportWriter.cs
 yaat-server/tools/Yaat.SoakRunner/
-  Yaat.SoakRunner.csproj  Program.cs  SpacingReportRun.cs  ProgressReporter.cs
+  Yaat.SoakRunner.csproj  Program.cs  SpacingReportRun.cs  GroundThroughputRun.cs  ProgressReporter.cs
+yaat-server/tools/soak-ground-throughput.ps1
 yaat-server/tests/Yaat.Server.Tests/Soak/   episode, options, report and recording tests
 ```

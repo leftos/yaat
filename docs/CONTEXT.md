@@ -329,6 +329,9 @@ The point at which a departing, landing or back-taxiing aircraft stops closing t
 **Deferred request** (AI Ground):
 A taxi request whose think time had run when the position could not transmit; if it still cannot be answered when next reached, it gets a plain `STBY`, once per asking (`TaxiDeferrals`).
 
+**Departure bar**:
+The hold-short bar where a departure's taxi route ends at its departure runway.
+
 **Edge kind**:
 What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
 
@@ -1876,12 +1879,22 @@ A kind of scenario part the vNAS format has no place for, which YAAT keeps in th
 **Baseline (soak)**:
 A run of a scenario with no known pathology, whose findings are each checked to measure the detectors' false-positive rate.
 
+**Clean run** (ground throughput):
+A run with no tick exception, script failure, HardFailure or Progress finding, and no `WARP`, `WARPG`, `DEL`, `BREAK` or push sent by anyone but the controller AI or the soak runner (`GroundThroughputCleanRun`).
+_Avoid_: Verdict (the soak's pass or fail)
+
 **False-positive rate**:
 Detector findings that report no sim or AI defect, divided by all HardFailure and Progress findings.
 
 **Finding**:
 One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
 _Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
+
+**Gate delay** (ground throughput):
+The seconds a departure spends on its stand, from the first second it is seen there until it leaves.
+
+**Gate-in**:
+An arrival that has touched down and reached a stand, one removed by auto-delete as it parks included.
 
 **Gridlock**:
 Aircraft on the ground each yielding to the next in a closed cycle, all stopped, for long enough that the soak harness reports it.

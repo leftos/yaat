@@ -59,7 +59,7 @@ while it persists, and close it when it resolves. One condition = **one finding*
 
 **`stuck-aircraft`, the stall.** An aircraft in a movement phase (`StuckAircraftRule.IsMovementPhase`) with no ordered stop (`StuckAircraftRule.IsOrderedStop`) moves less than 50 ft net for 180 s, or 600 s when it had an `AutoYieldTarget` at any point of the stall. The message is `<phase>: no net movement for <n>s`, with ` while yielding to <callsign>` when it is yielding as the finding opens.
 
-**Departure-queue exemption.** A stalled aircraft in `TaxiingPhase` or `FollowingPhase` is exempt when its yield chain (`AutoYieldTarget`, else the `FollowingPhase` lead) ends at an aircraft holding short at the `DestinationRunway` bar of its own departure runway. That runway is `RunwaySpawnCall.RunwayOf`, else a follower's lead departure runway; a follower whose flight plan does not depart its airport (`FollowingPhase.DepartsFromThisAirport`) has none, so is not exempt.
+**Departure-queue exemption.** A stalled aircraft in `TaxiingPhase` or `FollowingPhase` is exempt when its wait chain (`AutoYieldTarget`, else the `FollowingPhase` lead, else every wait-for blocker, each a departure for the same runway or the holder) ends at an aircraft holding short at the `DestinationRunway` bar of its own departure runway (`GroundWaitChain.IsQueuedForDeparture`). That runway is `RunwaySpawnCall.RunwayOf`, else a follower's lead departure runway; a follower whose flight plan does not depart its airport (`FollowingPhase.DepartsFromThisAirport`) has none, so is not exempt.
 
 An aircraft with no yield target or lead steps to the aircraft the ground conflict detector stopped it for on the last pass (`AircraftGroundOps.WaitBlockersLastPass`), and every such blocker must itself be the bar holder or a departure for the same runway that leads on to it. The walk ends exempt at the first bar holder; a chain that loops, or runs past 64 steps, is never exempt.
 
@@ -160,7 +160,7 @@ The AI anomaly ledger also opened 29 `StuckAircraft` anomalies per seed for the 
 ```
 src/Yaat.Sim/Soak/
   SoakTier.cs  SoakFinding.cs  SoakCondition.cs  ISoakDetector.cs
-  SoakTickContext.cs  SoakSnapshot.cs  FindingAggregator.cs
+  SoakTickContext.cs  SoakSnapshot.cs  FindingAggregator.cs  GroundWaitChain.cs
   CapturedLogRecord.cs  CapturingSimLogProvider.cs
   Detectors/  (the built detectors)
 tests/Yaat.Sim.Tests/Soak/   one test class per detector (TDD; real data via TestVnasData)
