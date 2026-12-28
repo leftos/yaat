@@ -359,7 +359,7 @@ public sealed partial class SimulationEngine
 
         if (flags.Answering)
         {
-            AnswerAcceptedCommand(aircraft, instruction.Applied, result, flags, bravo);
+            AnswerAcceptedCommand(aircraft, instruction, result, flags, bravo);
         }
 
         if (scenario is { } room)
@@ -455,20 +455,24 @@ public sealed partial class SimulationEngine
     /// The pilot-voice side of a successful dispatch while someone answers pilots: the pending request's resolution, the
     /// controller-response gate, the controller's airtime and the applied read-back. A compound of nothing but say-again
     /// requests answers nothing, so the pilot's call stays unanswered: it resolves no pending request and keeps the
-    /// response gate armed, though the controller's transmission still counts on the frequency.
+    /// response gate armed, though the controller's transmission still counts on the frequency. A request answered by a command
+    /// its reaction delay still holds back is kept on that deferral, whose refusal reopens it
+    /// (<see cref="PilotRequestTracker.HoldAnswerOnDelay"/>).
     /// </summary>
     private void AnswerAcceptedCommand(
         AircraftState aircraft,
-        CompoundCommand compound,
+        AcceptedCompounds instruction,
         CommandResult result,
         DispatchFlags flags,
         BravoReadback bravo
     )
     {
+        CompoundCommand compound = instruction.Applied;
         double elapsedSeconds = flags.ElapsedSeconds;
         bool sayAgainOnly = PilotRepeat.IsSayAgainOnly(compound);
         if (!sayAgainOnly)
         {
+            ClosedPilotRequest? reopensTo = PilotRequestTracker.RequestBeforeAnswer(aircraft);
             // The student's or a controller AI's accepted descent, once the aircraft has made its initial contact, starts the
             // wait before the pilot asks for lower again; scripted presets never come through here.
             if (aircraft.HasMadeInitialContact)
@@ -481,6 +485,7 @@ public sealed partial class SimulationEngine
 
             var requestBefore = RequestBeforeAnswer.Of(aircraft);
             PilotRequestTracker.ApplyControllerResponse(aircraft, compound, elapsedSeconds);
+            PilotRequestTracker.HoldAnswerOnDelay(aircraft, instruction.Typed, reopensTo);
             // The controller has just spoken to this aircraft, so the
             // awaiting-controller-response gate (if it was set after this pilot's
             // last proactive call) clears. Commands that produce a readback also

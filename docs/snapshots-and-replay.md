@@ -377,6 +377,8 @@ Older snapshots read them as `TaxiTurnAboutShape.None` and null.
 
 `DeferredDispatchDto.FacilityHint` (additive, no schema bump, omitted when null) is the creating dispatch's resolved facility; it restores onto `DeferredDispatch.FacilityHint`, and absent, the deferral fires under the student position's facility.
 
+`DeferredDispatchDto.ClosedRequest` (a `ClosedPilotRequestDto`, additive, no schema bump, omitted when null) is the pilot request a reaction-delayed command answered, with what the aircraft remembered before it; it restores onto `DeferredDispatch.ClosedRequest`, and absent, a refusal reopens nothing.
+
 `GroundNavigator` round-trips the primitive it is playing: `GroundNavigatorDto.Playback` carries the primitive (straight, Bézier or slow turn), its playback progress, the arc-entry blend, the entry-alignment bookkeeping and the from-node of the segment it was captured on.
 
 `FromSnapshot` holds the playback back, and the owning phase's first `SetupSegment` after the restore resumes it (`TryResumeRestoredPlayback`) when that segment's from- and to-nodes match the saved ones, so a restore mid-curve goes on along the same curve, position for position (`GroundNavigatorArcRestoreTests`, `CrossingRunwayRestoreTests`). For a snapshot without saved curve progress, the setup's alignment check reads the bearing at the aircraft's closest point on the curve, on any route segment, so the restore continues along the curve instead of turning toward its start bearing.

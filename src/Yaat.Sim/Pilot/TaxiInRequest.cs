@@ -7,13 +7,14 @@ namespace Yaat.Sim.Pilot;
 /// <summary>
 /// The arrival's call to ground once it is clear of the landing runway (AIM 4-3-21.c: change to ground control and
 /// obtain a taxi clearance): "clear of runway 28R at W, taxi to gate 29", or "…, taxi to parking." with no spot named
-/// when the layout has parking but none fits the arrival (the instructor assigns one). Made from whichever idle phase the exit ends
-/// in — holding after the exit, or holding in position past a parallel it had to cross first — to whichever position
-/// answers ground calls at the airport (an AI Ground, the solo student, or an AI tower working the cab alone). While a
-/// separately staffed Local answers at the airport, the pilot stays on the tower's frequency until sent to ground (AIM
-/// 4-3-14.c, 4-3-21.c: a <c>CT</c> to ground or a frequency change approved); a combined cab needs no release. Nobody
-/// answering means the call waits, exactly like the parked aircraft's ready-to-taxi call. After a MON to ground the pilot withholds
-/// the call, and makes it once if left unaddressed (<see cref="MonitoringCall"/>).
+/// when the layout has parking but none fits the arrival, or no taxi route reaches what it draws (the instructor
+/// assigns one). Made from whichever idle phase the exit ends in — holding after the exit, or holding in position past a
+/// parallel it had to cross first — to whichever position answers ground calls at the airport (an AI Ground, the solo
+/// student, or an AI tower working the cab alone). While a separately staffed Local answers at the airport, the pilot stays
+/// on the tower's frequency until sent to ground (AIM 4-3-14.c, 4-3-21.c: a <c>CT</c> to ground or a frequency change
+/// approved); a combined cab needs no release. Nobody answering means the call waits, exactly like the parked aircraft's
+/// ready-to-taxi call. After a MON to ground the pilot withholds the call, and makes it once if left unaddressed
+/// (<see cref="MonitoringCall"/>).
 /// </summary>
 public static class TaxiInRequest
 {

@@ -6125,6 +6125,38 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
+    /// Whether <c>TAXIAUTO @{stand}</c> would find a route from where <paramref name="aircraft"/> would start its taxi, with no
+    /// other aircraft considered. True with nothing to judge from: an aircraft still flying or on its landing roll
+    /// (<see cref="RunwayTaxiStart"/>), or a layout with no node. False for a stand the layout does not have.
+    /// </summary>
+    /// <param name="aircraft">The aircraft that would taxi.</param>
+    /// <param name="layout">The airport's ground layout.</param>
+    /// <param name="stand">The stand's name.</param>
+    internal static bool TaxiReachesStand(AircraftState aircraft, AirportGroundLayout layout, string stand)
+    {
+        var startRule = RunwayTaxiStart.Of(aircraft);
+        if (!aircraft.IsOnGround || !startRule.FromCenterline)
+        {
+            return true;
+        }
+
+        var alone = TaxiStartTraffic.Of(aircraft, []);
+        if (layout.PickTaxiStart(aircraft.Position, aircraft.TrueHeading, alone, startRule) is not { } start)
+        {
+            return true;
+        }
+
+        if ((layout.FindHelipadByName(stand) ?? layout.FindParkingByName(stand)) is not { } destination)
+        {
+            return false;
+        }
+
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        WakeTurbulenceData.WakeClass wakeClass = WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category);
+        return TaxiPathfinder.FindRoute(layout, start.Node.Id, destination.Id, category, wakeClass) is not null;
+    }
+
+    /// <summary>
     /// The failure of an explicit parking path that names the spot via the destination cannot be reached from, in place of
     /// <paramref name="failure"/>; <paramref name="failure"/> itself otherwise.
     /// </summary>

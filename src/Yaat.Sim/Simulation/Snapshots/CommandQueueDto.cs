@@ -245,6 +245,29 @@ public sealed class DeferredDispatchDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? FacilityHint { get; init; }
+
+    /// <summary>
+    /// The pilot request a reaction-delayed command answered (<see cref="DeferredDispatch.ClosedRequest"/>). Additive, no schema
+    /// bump: null (omitted) when it answered none and in older snapshots, whose refusal then reopens nothing.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ClosedPilotRequestDto? ClosedRequest { get; init; }
+}
+
+/// <summary>
+/// A pilot request closed by a command inside its reaction delay (<see cref="Pilot.ClosedPilotRequest"/>), and what the aircraft
+/// remembered before the command (<see cref="Pilot.PilotAnswerMemory"/>).
+/// </summary>
+public sealed class ClosedPilotRequestDto
+{
+    public required int Kind { get; init; }
+    public required double LastRequestedAtSeconds { get; init; }
+    public required int StateBefore { get; init; }
+    public double? ClearanceObtainedAtSeconds { get; init; }
+    public double? ExpectedApproachAdvisedAtSeconds { get; init; }
+    public double? DescentClearedAtSeconds { get; init; }
+    public int DescentRequestCap { get; init; }
+    public double? DescentRequestCappedAtSeconds { get; init; }
 }
 
 /// <summary>A command that overtakes one still inside its reaction delay (<see cref="Commands.Overtake"/>).</summary>
