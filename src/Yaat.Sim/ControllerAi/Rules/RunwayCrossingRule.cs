@@ -14,7 +14,10 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// position and clears the crossing itself once <see cref="RunwayCrossingGate"/> says the runway is free, naming the
 /// runway end the aircraft is at. When Local is staffed, Ground asks Local for each crossing of an active runway (listed,
 /// or with a takeoff or landing on it still ahead) and crosses an inactive one itself through the same gate; an empty
-/// active-runway list is unknown and every crossing is asked, and a crossing already asked for stays with Local.
+/// active-runway list is unknown and every crossing is asked, and a crossing already asked for stays with Local. A crossing it
+/// clears itself also waits while another aircraft holds a takeoff clearance for the runway that it can use
+/// (<see cref="ApproveCrossingRule.AnotherMayTakeOffFromIt"/>), and while it would free the crosser's own takeoff clearance onto a
+/// runway another aircraft's crossing claims (<see cref="ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway"/>).
 /// It asks on the terminal and on the coordination bus (<see cref="AiCoordinationBus"/>), holding the aircraft short, and crosses
 /// it once an AI Local has approved and the crossing is still safe (<see cref="ApproveCrossingRule.IsSafe"/>); a human Local answers
 /// by clearing the crossing. One still not approved two minutes after the request is a
@@ -90,7 +93,12 @@ public sealed class RunwayCrossingRule : IQueueServingRule
         }
 
         CrossingSite site = CrossingSiteFor(aircraft, crossing.Bar, layout);
-        if (!RunwayCrossingGate.IsClear(aircraft, crossing.Pavement, scope.Tick.Snapshot, site, out string? blocked))
+        var asked = new ApproveCrossingRule.CrossingAsked(aircraft, crossing.Bar.NodeId, crossing.Pavement);
+        if (
+            !RunwayCrossingGate.IsClear(aircraft, crossing.Pavement, scope.Tick.Snapshot, site, out string? blocked)
+            || ApproveCrossingRule.AnotherMayTakeOffFromIt(scope.Tick, asked)
+            || ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway(scope.Tick, asked)
+        )
         {
             return;
         }

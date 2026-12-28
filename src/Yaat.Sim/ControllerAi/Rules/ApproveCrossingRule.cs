@@ -1,4 +1,5 @@
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -12,7 +13,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// Local's answer to Ground's runway-crossing requests (7110.65 §3-1-3): each open request at the position's airports, earliest
 /// first, is approved once the think time from the request is over and the crossing is safe now (<see cref="IsSafe"/>), and
 /// otherwise left open without a word. An approval Ground has not used is withdrawn when its crossing is no longer safe, and
-/// its request is judged again with no new think time. It is said on the interphone, so it takes no transmission slot.
+/// its request is judged again with no new think time; that is looked at again after the approvals, since one can make an older
+/// one unsafe. It is said on the interphone, so it takes no transmission slot.
 /// </summary>
 public sealed class ApproveCrossingRule : IDecisionRule
 {
@@ -21,15 +23,7 @@ public sealed class ApproveCrossingRule : IDecisionRule
     public void Evaluate(AiRuleScope scope)
     {
         AiCoordinationBus bus = scope.Tick.Coordination;
-        foreach (CoordinatedCrossing approved in bus.UnusedApprovalsBy(scope.Position.PositionId))
-        {
-            if (Crosser(scope.Tick, approved) is { } aircraft && !IsSafe(scope.Tick, aircraft, approved.BarNodeId))
-            {
-                bus.WithdrawApproval(approved);
-                Say(scope, aircraft, approved, "withdraws the crossing of");
-            }
-        }
-
+        WithdrawUnsafe(scope, bus);
         foreach (CoordinatedCrossing open in scope.Position.AirportIds.SelectMany(bus.OpenRequests))
         {
             bool thought = scope.Now >= open.RequestedAtSeconds + AiPacing.ThinkTimeSeconds(open.Callsign, Name);
@@ -39,11 +33,26 @@ public sealed class ApproveCrossingRule : IDecisionRule
                 Say(scope, aircraft, open, "approves crossing");
             }
         }
+
+        WithdrawUnsafe(scope, bus);
+    }
+
+    private static void WithdrawUnsafe(AiRuleScope scope, AiCoordinationBus bus)
+    {
+        foreach (CoordinatedCrossing approved in bus.UnusedApprovalsBy(scope.Position.PositionId))
+        {
+            if (Crosser(scope.Tick, approved) is { } aircraft && !IsSafe(scope.Tick, aircraft, approved.BarNodeId))
+            {
+                bus.WithdrawApproval(approved);
+                Say(scope, aircraft, approved, "withdraws the crossing of");
+            }
+        }
     }
 
     /// <summary>
-    /// Whether the aircraft may cross at the bar now: <see cref="RunwayCrossingGate"/> is clear, and no other aircraft holds a
-    /// takeoff clearance for the runway that it can use (<see cref="CannotUseYet"/>). A landing clearance or a line-up-and-wait
+    /// Whether the aircraft may cross at the bar now: <see cref="RunwayCrossingGate"/> is clear, no other aircraft holds a
+    /// takeoff clearance for the runway that it can use (<see cref="CannotUseYet"/>), and the crossing does not free the crosser's own
+    /// takeoff clearance onto a claimed runway (<see cref="FreesATakeoffOntoAClaimedRunway"/>). A landing clearance or a line-up-and-wait
     /// counts only through the gate: once the arrival is inside the final gate, or the aircraft is on the runway. False when the bar
     /// is no longer uncleared ahead of it.
     /// </summary>
@@ -57,17 +66,101 @@ public sealed class ApproveCrossingRule : IDecisionRule
             return false;
         }
 
+        var asked = new CrossingAsked(crosser, barNodeId, pavement);
         CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, bar, tick.LayoutFor(crosser));
         return RunwayCrossingGate.IsClear(crosser, pavement, tick.Snapshot, site, out _)
-            && !tick.Snapshot.Any(other =>
-                (other.Callsign != crosser.Callsign)
-                && HoldsATakeoffClearance(other, pavement)
-                && !CannotUseYet(other, new CrossingAsked(crosser, barNodeId, pavement), tick.Snapshot)
-            );
+            && !AnotherMayTakeOffFromIt(tick, asked)
+            && !FreesATakeoffOntoAClaimedRunway(tick, asked);
     }
 
     /// <summary>The crossing being judged: who crosses, the bar it crosses from and the runway it crosses.</summary>
-    private sealed record CrossingAsked(AircraftState Crosser, int BarNodeId, RunwayInfo Pavement);
+    internal sealed record CrossingAsked(AircraftState Crosser, int BarNodeId, RunwayInfo Pavement);
+
+    /// <summary>
+    /// Whether an aircraft other than the crosser holds a takeoff clearance for the crossed runway that it can use
+    /// (<see cref="CannotUseYet"/>).
+    /// </summary>
+    internal static bool AnotherMayTakeOffFromIt(AiTickContext tick, CrossingAsked asked) =>
+        tick.Snapshot.Any(other =>
+            (other.Callsign != asked.Crosser.Callsign) && HoldsATakeoffClearance(other, asked.Pavement) && !CannotUseYet(other, asked, tick.Snapshot)
+        );
+
+    /// <summary>
+    /// Whether the crosser, once across, could take off with no further clearance onto a runway another aircraft's crossing claims
+    /// (<see cref="RunwayClaims.Of"/>): it holds a takeoff clearance for a runway other than the crossed one, and no uncleared crossing
+    /// of a third runway is left on its way there.
+    /// </summary>
+    internal static bool FreesATakeoffOntoAClaimedRunway(AiTickContext tick, CrossingAsked asked) =>
+        tick.RunwaysFor(PilotContactRoster.SurfaceAirportOf(asked.Crosser))
+            .Any(runway =>
+                !runway.Id.Overlaps(asked.Pavement.Id)
+                && HoldsATakeoffClearance(asked.Crosser, runway)
+                && !UnclearedCrossingsAhead(asked.Crosser, runway).Any(bar => !Names(bar, asked.Pavement))
+                && IsClaimedAgainstTheCrosser(tick, asked, runway)
+            );
+
+    /// <summary>
+    /// Whether an aircraft other than the crosser claims the runway. One that waits on the crosser or is queued behind it does not
+    /// count: each would wait for the other for ever. Nor does one stuck behind another at its own bar
+    /// (<see cref="IsStuckBehindAnotherAtItsBar"/>), or two opposing queues would lock each other the same way.
+    /// </summary>
+    private static bool IsClaimedAgainstTheCrosser(AiTickContext tick, CrossingAsked asked, RunwayInfo runway)
+    {
+        string crosser = asked.Crosser.Callsign;
+        var byCallsign = tick.Snapshot.ToDictionary(aircraft => aircraft.Callsign, StringComparer.OrdinalIgnoreCase);
+        return RunwayClaims
+            .Of(tick, runway.AirportId, runway)
+            .Where(callsign => callsign != crosser)
+            .Select(callsign => byCallsign[callsign])
+            .Any(claimant =>
+                !GroundWaitChain.WaitsOn(claimant, crosser, byCallsign)
+                && !IsQueuedBehindTheCrosser(claimant, asked, runway)
+                && !IsStuckBehindAnotherAtItsBar(claimant, runway, tick.Snapshot)
+            );
+    }
+
+    /// <summary>
+    /// The claimant is behind the crosser and passes the crosser's bar before its own bar of the runway. One that comes to the
+    /// crosser's bar from the other side, across the runway first, is not queued behind it.
+    /// </summary>
+    private static bool IsQueuedBehindTheCrosser(AircraftState claimant, CrossingAsked asked, RunwayInfo runway) =>
+        IsBehindTheCrosser(claimant, asked)
+        && (DistanceToBarFt(claimant, asked.BarNodeId) is { } crossersBarFt)
+        && (RunwayClaims.BarDistanceFt(claimant, runway) is { } ownBarFt)
+        && (crossersBarFt < ownBarFt);
+
+    /// <summary>
+    /// The claimant has not come to its own bar of the runway yet, and another aircraft holds there uncleared ahead of it: it cannot
+    /// reach the runway before that one goes. One at its bar, or past it, is stuck behind nobody.
+    /// </summary>
+    private static bool IsStuckBehindAnotherAtItsBar(AircraftState claimant, RunwayInfo runway, IReadOnlyList<AircraftState> snapshot) =>
+        (RunwayClaims.NextBarNode(claimant, runway) is { } bar)
+        && IsOutside(claimant, bar, runway)
+        && snapshot.Any(front =>
+            (front.Callsign != claimant.Callsign) && HoldsUnclearedAt(front, bar.Id, runway) && IsBehind(claimant, front, bar.Id)
+        );
+
+    /// <summary>
+    /// On the bar's side of the runway and further from its centreline than the bar: the bar is not one it comes off the runway at.
+    /// </summary>
+    private static bool IsOutside(AircraftState aircraft, GroundNode bar, RunwayInfo runway)
+    {
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        double barNm = GeoMath.SignedCrossTrackDistanceNm(bar.Position, threshold, runway.TrueHeading);
+        double aircraftNm = GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, threshold, runway.TrueHeading);
+        return (aircraftNm * Math.Sign(barNm)) > Math.Abs(barNm);
+    }
+
+    /// <summary>
+    /// The aircraft holds short at the bar, its hold not released, with no line-up or takeoff clearance for the runway, the pilot's
+    /// reaction delay included. A crossing still in that delay is not looked for: its holder claims the runway itself
+    /// (<see cref="RunwayClaims.Of"/>), whatever is made of the aircraft behind it.
+    /// </summary>
+    private static bool HoldsUnclearedAt(AircraftState aircraft, int barNodeId, RunwayInfo runway) =>
+        (aircraft.Phases?.CurrentPhase is HoldingShortPhase hold)
+        && (hold.HoldShort.NodeId == barNodeId)
+        && !RunwayClaims.IsReleased(hold)
+        && (RunwayClearance.ClearedEnd(aircraft, runway) is null);
 
     /// <summary>
     /// On the ground, not rolling yet, with a takeoff clearance for the pavement: turned into its takeoff phases, stored for the
@@ -130,7 +223,8 @@ public sealed class ApproveCrossingRule : IDecisionRule
             return true;
         }
 
-        return !GoesStraightOnto(holder, asked.Pavement) && (HasUnclearedCrossingAhead(holder, asked.Pavement) || IsBehindTheCrosser(holder, asked));
+        return !GoesStraightOnto(holder, asked.Pavement)
+            && (UnclearedCrossingsAhead(holder, asked.Pavement).Any() || IsBehindTheCrosser(holder, asked));
     }
 
     /// <summary>A hold for release stops the clearance from becoming takeoff phases; once it has, the hold no longer stops the takeoff.</summary>
@@ -150,33 +244,33 @@ public sealed class ApproveCrossingRule : IDecisionRule
         };
 
     /// <summary>
-    /// Whether the holder must still be cleared across another runway: at the bar it holds at, or at one ahead on the route it
+    /// The bars at which the holder must still be cleared across another runway: the one it holds at, and those ahead on the route it
     /// drives. A bar is passed from the moment its crossing is issued: it is cleared, its hold is released, or the crossing waits out
     /// the pilot's reaction delay. A bar of the pavement itself never counts, since the takeoff clearance clears it.
     /// </summary>
-    private static bool HasUnclearedCrossingAhead(AircraftState holder, RunwayInfo pavement)
+    private static IEnumerable<HoldShortPoint> UnclearedCrossingsAhead(AircraftState holder, RunwayInfo pavement)
     {
         List<string> issued = [.. ReactionDelayed.RunwaysToCross(holder)];
         bool Stops(HoldShortPoint bar) =>
             RunwayClaims.IsCrossingBar(bar) && !bar.IsCleared && !Names(bar, pavement) && !issued.Exists(runway => IsOfRunway(bar, runway));
 
         var hold = holder.Phases?.CurrentPhase as HoldingShortPhase;
-        if ((hold is not null) && !RunwayClaims.IsReleased(hold) && Stops(hold.HoldShort))
-        {
-            return true;
-        }
-
-        return (FollowingPhase.DrivenRouteOf(holder) is { } route)
-            && route.HoldShortPoints.Exists(bar =>
+        IEnumerable<HoldShortPoint> held = (hold is not null) && !RunwayClaims.IsReleased(hold) && Stops(hold.HoldShort) ? [hold.HoldShort] : [];
+        TaxiRoute? route = FollowingPhase.DrivenRouteOf(holder);
+        IEnumerable<HoldShortPoint> ahead =
+            route?.HoldShortPoints.Where(bar =>
                 (bar.NodeId != hold?.HoldShort.NodeId) && (route.SegmentIndexAhead(bar.NodeId) != int.MaxValue) && Stops(bar)
-            );
+            )
+            ?? [];
+        return held.Concat(ahead);
     }
 
     /// <summary>The crosser's bar is ahead of both, and the holder has further to go to it; level with the crosser is not behind it.</summary>
-    private static bool IsBehindTheCrosser(AircraftState holder, CrossingAsked asked) =>
-        (DistanceToBarFt(holder, asked.BarNodeId) is { } holderFt)
-        && (DistanceToBarFt(asked.Crosser, asked.BarNodeId) is { } crosserFt)
-        && (holderFt > crosserFt);
+    private static bool IsBehindTheCrosser(AircraftState holder, CrossingAsked asked) => IsBehind(holder, asked.Crosser, asked.BarNodeId);
+
+    /// <summary>The bar is ahead of both, and the aircraft has further to go to it than the one in front.</summary>
+    private static bool IsBehind(AircraftState aircraft, AircraftState front, int barNodeId) =>
+        (DistanceToBarFt(aircraft, barNodeId) is { } aircraftFt) && (DistanceToBarFt(front, barNodeId) is { } frontFt) && (aircraftFt > frontFt);
 
     /// <summary>How far the aircraft has to go to the bar along the route it drives: 0 holding at it, null when it is not ahead.</summary>
     private static double? DistanceToBarFt(AircraftState aircraft, int barNodeId)

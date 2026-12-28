@@ -7,10 +7,10 @@ using Yaat.Sim.Pilot;
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
-/// Which runway crossings claim a runway before anyone is on it: the takeoff, line-up and landing decisions keep off a runway a
-/// crossing claims. A crossing claims it by an approval between the AI positions, or by the aircraft's own state, so a human's
-/// <c>CROSS</c> counts too, from the moment it is issued and to a <c>FOLLOWG</c> follower included. An aircraft on the pavement
-/// for any other reason is <see cref="RunwayCrossingGate"/>'s to see.
+/// Which runway crossings claim a runway before anyone is on it. The crossing rules read it: no crossing is given that would free
+/// the crosser's own takeoff clearance onto a claimed runway. A crossing claims it by an approval between the AI positions, or by
+/// the aircraft's own state, so a human's <c>CROSS</c> counts too, from the moment it is issued and to a <c>FOLLOWG</c> follower
+/// included. An aircraft on the pavement for any other reason is <see cref="RunwayCrossingGate"/>'s to see.
 /// </summary>
 public static class RunwayClaims
 {
@@ -76,7 +76,16 @@ public static class RunwayClaims
     /// How far along the route it drives the aircraft has to go to the next hold-short node of the pavement; null when it drives
     /// none or none is ahead. A follow route lists no hold-short points, so the nodes themselves are read.
     /// </summary>
-    private static double? BarDistanceFt(AircraftState aircraft, RunwayInfo pavement)
+    internal static double? BarDistanceFt(AircraftState aircraft, RunwayInfo pavement) =>
+        NextBar(aircraft, pavement) is { } next ? next.Route.RemainingDistanceFt(aircraft.Position, next.Index + 1) : null;
+
+    /// <summary>
+    /// The next hold-short node of the pavement along the route the aircraft drives, on either side of it; null when none is ahead.
+    /// </summary>
+    internal static GroundNode? NextBarNode(AircraftState aircraft, RunwayInfo pavement) =>
+        NextBar(aircraft, pavement) is { } next ? next.Route.Segments[next.Index].Edge.ToNode : null;
+
+    private static (TaxiRoute Route, int Index)? NextBar(AircraftState aircraft, RunwayInfo pavement)
     {
         if (FollowingPhase.DrivenRouteOf(aircraft) is not { IsComplete: false } route)
         {
@@ -84,7 +93,7 @@ public static class RunwayClaims
         }
 
         int index = route.Segments.FindIndex(Math.Max(0, route.CurrentSegmentIndex), segment => IsBarNodeOf(segment.Edge.ToNode, pavement));
-        return (index < 0) ? null : route.RemainingDistanceFt(aircraft.Position, index + 1);
+        return (index < 0) ? null : (route, index);
     }
 
     private static bool IsBarNodeOf(GroundNode node, RunwayInfo pavement) =>
