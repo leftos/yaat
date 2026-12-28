@@ -659,6 +659,7 @@ public sealed class RecordingArchive : IDisposable
                 InitialControllerAi = ReadInitialControllerAi(),
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
+                RadioCollisions = ReadInitialRadioCollisions(),
                 WindGridPins = windGridPins,
             };
         }
@@ -735,6 +736,21 @@ public sealed class RecordingArchive : IDisposable
     }
 
     /// <summary>
+    /// Whether the recorded session had radio collisions on, from the first snapshot's scenario block, as
+    /// <see cref="ReadInitialTurnModel"/> reads its model. False when the recording has no snapshots or its first snapshot
+    /// predates the field, so such a recording replays with no collision.
+    /// </summary>
+    public bool ReadInitialRadioCollisions()
+    {
+        if (Manifest.Snapshots.Count == 0)
+        {
+            return false;
+        }
+
+        return FirstSnapshot.State.Scenario.RadioCollisions;
+    }
+
+    /// <summary>
     /// Snapshot 0, decoded once per archive. The student position, the FAS-variety flag, and spawn
     /// synthesis all read it; each decode is a full Brotli + JSON pass over every aircraft.
     /// </summary>
@@ -794,6 +810,7 @@ public sealed class RecordingArchive : IDisposable
                 InitialControllerAi = ReadInitialControllerAi(),
                 FinalApproachSpeedVarietyEnabled = ReadInitialFinalApproachSpeedVariety(),
                 TurnModel = ReadInitialTurnModel(),
+                RadioCollisions = ReadInitialRadioCollisions(),
                 WindGridPins = windGridPins,
             };
         }

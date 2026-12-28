@@ -884,6 +884,9 @@ An awaited read-back or controller response held on a frequency, one `ExchangeSt
 **Frequency key**:
 Which position's `FrequencyState` a pilot speaks on: the callsign of its tuned position, or the empty default key for the student's side (`SimulationWorld.FrequencyKeyFor`).
 
+**Garble**:
+Two pilot calls keyed together on one frequency, so neither is received; each pilot then makes a re-call. The solo student sees `(blocked)`, the instructor and RPO the words marked `(garbled)`. See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 
@@ -908,23 +911,33 @@ How much a pilot says on the frequency regardless of load: terse (25%), normal (
 **Readback gate**:
 The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
 
+**Re-call**:
+The same words a pilot says again a few seconds after its call was garbled, unprompted or when the controller's answer times it (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
+
 **Simulated tower**:
 The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.
 
 **Student**:
-In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). With no CRC session at the student position there is no student; the standalone engine has none. Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
+In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
+The verdict is null when the room cannot tell (no CRC session at the student position, or a connection with no CID) and in the standalone engine: a null verdict counts for solo scoring, and only true makes the not-heard rule act.
+
+**Student's traffic**:
+In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
 
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
 
-The student's or an AI controller's `CT` sets it to the target (the track owner for a bare `CT`), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
+The student's or an AI controller's `CT` or `MON` sets it to the target (the track owner when no target is given), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
 
-It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`FCA` retunes it.
+It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`MON`/`FCA` retunes it.
 
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 
 **Unaddressed say again**:
-The controller's say again sent with no callsign (`AGAINU` / `AGAINU CS`, a Global verb the client sends for a typed `AGAIN CS` and for a bare `AGAIN` with nothing selected): the pilot still on the frequency whose call awaits a controller response repeats, else the one that transmitted last (`PilotRepeat.PickUnaddressedTarget`, docs/solo-training-pilot-speech.md).
+The controller's say again sent with no callsign (`AGAINU` / `AGAINU CS`, a Global verb the client sends for a typed `AGAIN CS`, for a bare `AGAIN` with nothing selected and for "BLOCKED, SAY AGAIN"): with calls blocked, every blocked pilot calls again; otherwise the pilot still on the frequency whose call awaits a controller response repeats, else the one that transmitted last (`PilotRepeat.PickUnaddressedTarget`, docs/solo-training-pilot-speech.md).
+
+**Unaddressed stand by**:
+The controller's stand by sent with no callsign (`STBYU`, a Global verb the client sends for a bare `STBY` with nothing selected): with calls blocked, every blocked pilot waits; otherwise the pilot who called does. It establishes no communications (docs/solo-training-pilot-speech.md).
 
 **Value floor**:
 The aviation floor for a rule's variant rows, checked by value rather than by rendered text: a row must carry the rule pattern's captures in the same order and the same ordered keyword classes, and only a busy row may drop climb/descend or the word runway on a runway clearance (`AviationFloor.HoldsTemplate`, enforced at test time over every row, docs/solo-training-pilot-speech.md).
@@ -1116,6 +1129,9 @@ ERAM's boxed text entry area at the bottom left of the display; in Radar on ERAM
 **Mixed (Radar template)**:
 The Mixed profile's datablock look, which draws each track in its owner's block: an ERAM sector's owner gets the ERAM block, a STARS position's the STARS block, an owner with no sector code the ERAM block, an unowned track the look its zoom band's `unowned` field names (STARS up to 120 NM, ERAM beyond, as shipped); a routing id resolved per track (`ScopeOwnerKind.Resolve`), not a template of its own.
 
+**Monitor (`MON`)**:
+The ground hand-off with no check-in (7110.65 §2-1-17.e): `CT`'s transfer, after which the pilot listens on the position and withholds its ground calls until addressed. The mark is `AircraftState.MonitoringUntilAddressed` (`Pilot/MonitoringCall.cs`, docs/solo-training-pilot-speech.md "Monitoring pilots"). Not the ATPA Monitor state below.
+
 **Monitor cones (Radar)**:
 The DB menu's MONITOR CONES toggle (`.scope db monitorcones`): whether an ATPA pair in the Monitor state draws its cone on the Scope; on at open. The Warning and Alert states have their own toggle, **Alert cones**.
 
@@ -1247,6 +1263,9 @@ The command verb a menu row shows beside its label, right-aligned and dimmed, so
 **All Commands**:
 The aircraft menu's submenu holding every command for the aircraft, grouped by task category in one fixed order, each shown by its catalog predicate alone; the quick commands are a filtered pick from it.
 
+**Armed behind**:
+The pending state the For section's Behind {traffic}, then taxi… sets on a Ground view (`GroundViewModel.ArmedBehind`): the aircraft's next taxi from that view's point menu or a drawn route is sent as `BEHIND {traffic} …`, and nothing is sent until then.
+
 **Task category**:
 One of the seven groups All Commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
 
@@ -1351,7 +1370,7 @@ The few canvas-only items a view adds to the shared aircraft menu, which the bui
 The session settings an aircraft menu's predicates read (`MenuSession`): the user's initials, solo training mode and the VFR-commands-for-IFR mode.
 
 **For section**:
-The block at the top of an aircraft's menu, under its header, while another aircraft is selected: `For {selected} (selected)`, a line saying where the clicked aircraft is from the selected one, and the items sent as the selected aircraft (Report in sight and Follow in the air, Follow and Give way to on the ground), then `For {clicked}` over the clicked aircraft's own items (`SharedMenuGroups.AddForSection`).
+The block at the top of an aircraft's menu, under its header, while another aircraft is selected: `For {selected} (selected)`, a line saying where the clicked aircraft is from the selected one, and the items sent as the selected aircraft (Report in sight and Follow in the air; Follow, Give way to and, sending nothing until a destination is picked, Behind, then taxi on the ground), then `For {clicked}` over the clicked aircraft's own items (`SharedMenuGroups.AddForSection`).
 
 **Traffic row**:
 One other aircraft as a menu's traffic list shows it, seen from the aircraft the menu commands: in the air a `MenuAirborneTrafficRow` (a `MenuTrafficRow`: callsign and type, distance, clock position, altitude difference; plus direction of flight and pattern leg), on the ground a `MenuGroundTrafficRow` (callsign, type, distance in feet, state such as `taxiing on W · ahead`).
@@ -1454,6 +1473,29 @@ A short sound the terminal plays for a live SAY or WRN entry (Settings › Termi
 
 **Training staff**:
 A controller holding a VATUSA mentor (MTR), facility engineer (FE), training administrator (TA), air traffic manager (ATM) or deputy air traffic manager (DATM) role at their home facility; with instructor-rated controllers, they can run training sessions (docs/vatsim-auth.md).
+
+## Controller AI
+
+**Commitment**:
+How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
+
+**Developer**:
+The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
+
+**Guard**:
+A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
+
+**Picture**:
+The traffic picture an AI position rebuilds from world state to plan from: arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts; derived, never stored.
+
+**Plan record**:
+The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.
+
+**Reflex**:
+An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
+
+**RunwaySchedule**:
+The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
 
 ## Tooling
 

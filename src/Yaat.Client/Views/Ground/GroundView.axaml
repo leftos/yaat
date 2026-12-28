@@ -162,7 +162,7 @@
         SelectedAircraft="{Binding SelectedAircraft}"
         HoverTaxiRoute="{Binding HoverTaxiRoute}"
         PreviewRoute="{Binding PreviewRoute}"
-        ScopePreview="{Binding ScopePreview}"
+        ScopePreview="{Binding ShownScopePreview}"
         DrawnRoutePreview="{Binding DrawnRoutePreview}"
         DrawHoverPreview="{Binding DrawHoverPreview}"
         PushRoutePreview="{Binding PushRoutePreview}"
@@ -229,22 +229,29 @@
         IsVisible="{Binding Layout, Converter={x:Static ObjectConverters.IsNull}}"
       />
 
-      <!-- Draw route status overlay -->
-      <Border
-        IsVisible="{Binding IsDrawingRoute}"
-        Background="#CC000000"
-        Padding="8,4"
-        HorizontalAlignment="Center"
-        VerticalAlignment="Top"
-        CornerRadius="4"
-        Margin="0,8"
-      >
-        <TextBlock
-          Text="Click nodes to add waypoints. Right-click node to finish. Backspace to undo. Esc to cancel."
-          Foreground="White"
-          FontSize="12"
-        />
-      </Border>
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8" Spacing="4">
+        <!-- Armed behind: the next point menu's taxi waits for the ringed traffic -->
+        <Border
+          x:Name="BehindBanner"
+          IsVisible="{Binding IsBehindArmed}"
+          IsHitTestVisible="False"
+          Background="#CC000000"
+          Padding="8,4"
+          HorizontalAlignment="Center"
+          CornerRadius="4"
+        >
+          <TextBlock Text="{Binding BehindBanner}" Foreground="White" FontSize="12" />
+        </Border>
+
+        <!-- Draw route status overlay -->
+        <Border IsVisible="{Binding IsDrawingRoute}" Background="#CC000000" Padding="8,4" HorizontalAlignment="Center" CornerRadius="4">
+          <TextBlock
+            Text="Click nodes to add waypoints. Right-click node to finish. Backspace to undo. Esc to cancel."
+            Foreground="White"
+            FontSize="12"
+          />
+        </Border>
+      </StackPanel>
 
       <!-- Why the drawn tug move cannot be planned; nothing is sent while this is up -->
       <Border

@@ -1314,6 +1314,7 @@ public class QueuedCommandDimensionTests
             { "SayMachCommand", CommandDimension.None },
             { "SayPositionCommand", CommandDimension.None },
             { "SaySpeedCommand", CommandDimension.None },
+            { "SayStandByUnaddressedCommand", CommandDimension.None },
             { "Scratchpad1Command", CommandDimension.None },
             { "Scratchpad2Command", CommandDimension.None },
             { "SeparatorCreateCommand", CommandDimension.None },

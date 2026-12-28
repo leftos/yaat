@@ -80,8 +80,9 @@ public sealed class HelicopterTakeoffPhase : Phase
         _runwayHeading = ctx.Runway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
         _departure = Departure;
 
-        // Immediate liftoff — no ground roll
+        // Immediate liftoff — no ground roll. A MON is a ground hand-off: airborne, the pilot calls as usual again.
         ctx.Aircraft.IsOnGround = false;
+        ctx.Aircraft.EndGroundMonitoring();
 
         double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
 

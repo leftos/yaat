@@ -6,7 +6,7 @@ two AI positions on the air at once.
 **Owns:** requirements `RADIO-01` … `RADIO-10`.
 **Status:** partly built. The `ExchangeState` fold and one `FrequencyState` per tuned position are in (`RADIO-02`, `04`, `06`, `08`), keyed by position callsign, with the student's side on an empty default key.
 
-A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. An AI `CT`/`FCA` and a pilot's call to an AI-staffed position retune the pilot (the `CT` half of `RADIO-07`). Party line, garble, client filtering and `MON` are not built.
+A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. An AI `CT`/`FCA` and a pilot's call to an AI-staffed position retune the pilot (the `CT` half of `RADIO-07`). `MON` / `MONITOR` is built (`RADIO-10`, and the `MON` half of `RADIO-07`; no AI rule issues it). Part A of party line and garble (`RADIO-03`, `05`) is built: waiting pilots can collide, garble and re-call, and a fresh live load starts with the switch (`SimScenarioState.RadioCollisions`) on, the student seeing `(blocked)` and the instructor and RPO the words marked `(garbled)`. Client filtering is not built.
 
 Every other controller-AI subsystem had a subdesign file before it was built. The radio model did
 not — it existed only as a shipped single-frequency implementation plus a steer paragraph in the
@@ -277,11 +277,11 @@ this change is the case it was written for.
 
 - [ ] **RADIO-01** — Each aircraft records the controller position it is tuned to, and that value survives snapshot, restore and replay
 - [ ] **RADIO-02** — Each staffed position has its own frequency state; one position's exchange never clears a gate held on another's frequency
-- [ ] **RADIO-03** — A transmission is heard by every aircraft and controller tuned to that frequency (party line), not only by its addressee
+- [ ] **RADIO-03** — A transmission is heard by every aircraft and controller tuned to that frequency (party line), not only by its addressee (built; on for a fresh live load)
 - [ ] **RADIO-04** — An exchange owns its frequency until it completes or times out; other transmissions queue behind it rather than interleaving
-- [ ] **RADIO-05** — Two transmissions keyed simultaneously on one frequency garble — neither is received cleanly, and each speaker must re-request
+- [ ] **RADIO-05** — Two transmissions keyed simultaneously on one frequency garble — neither is received cleanly, and each speaker must re-request (built; on for a fresh live load)
 - [ ] **RADIO-06** — A readback that never arrives releases the frequency through a sim-tick-timed timeout, never wall-clock, through one shared code path; a communications transfer releases it through that same path, and the pilot re-prompts the receiving position
-- [ ] **RADIO-07** — An AI-issued `CT` or `MON` moves the aircraft to the receiving position's frequency, and RV-SID heading hold releases correctly on that transfer; `MON` additionally suppresses the pilot's check-in call (the `CT` half is built; `MON` is not)
+- [ ] **RADIO-07** — An AI-issued `CT` or `MON` moves the aircraft to the receiving position's frequency, and RV-SID heading hold releases correctly on that transfer; `MON` additionally suppresses the pilot's check-in call (both built; no AI rule issues `MON`)
 - [ ] **RADIO-08** — Every existing `ActiveFrequency` call site is migrated; no code path reads a single global frequency
 - [ ] **RADIO-09** — The client plays only the frequencies the human is monitoring — own position for a student, a selectable monitor set for an instructor that **defaults to every staffed frequency** and persists in `UserPreferences`
 - [ ] **RADIO-10** — `MON` exists as a canonical command with a `MONITOR` alias, is ground-only, and moves the aircraft to the receiving position's frequency without triggering a check-in call

@@ -92,6 +92,13 @@ public sealed class AircraftSnapshotDto
     public bool HasControllerAcknowledgedInitialContact { get; init; }
 
     /// <summary>
+    /// <see cref="AircraftState.HasQueuedRecall"/>: left out of the JSON while false, so an older snapshot restores the
+    /// aircraft with no re-call waiting; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasQueuedRecall { get; init; }
+
+    /// <summary>
     /// The position the pilot is tuned to (<see cref="AircraftState.TunedPosition"/>); null when none is recorded, and then
     /// left out of the JSON. Settable for <see cref="SnapshotSchemaMigrator"/>, which fills it from a pre-V48
     /// <see cref="LegacyHasLeftStudentFrequency"/>.
@@ -104,6 +111,20 @@ public sealed class AircraftSnapshotDto
     /// Non-required so a pre-V52 snapshot deserializes with the default <see langword="false"/>.
     /// </summary>
     public bool AirborneCheckInHeldWarned { get; init; }
+
+    /// <summary>
+    /// The position a MON left the pilot monitoring (<see cref="AircraftState.MonitoringUntilAddressed"/>); null, and left out
+    /// of the JSON, when the pilot is not monitoring, so an older snapshot restores with no mark.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TrackOwnerDto? MonitoringUntilAddressed { get; init; }
+
+    /// <summary>
+    /// When the first call withheld under the mark would have been made (<see cref="AircraftState.MonitorWithheldCallAtSeconds"/>);
+    /// null until one is.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MonitorWithheldCallAtSeconds { get; init; }
 
     /// <summary>
     /// The airport the pilot was cleared to (<see cref="AircraftState.ClearedDestination"/>). Null in a pre-V53 snapshot,
@@ -536,6 +557,13 @@ public sealed class PilotPendingRequestDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? BravoWording { get; init; }
+
+    /// <summary>
+    /// The request's line went out garbled and has not yet gone out clean (<c>PilotPendingRequest.Unheard</c>). Optional and
+    /// left out of the JSON while false, so a snapshot without it restores the request as heard; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unheard { get; init; }
 }
 
 public sealed class ApproachScoreDto

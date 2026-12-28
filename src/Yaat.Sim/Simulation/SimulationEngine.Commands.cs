@@ -28,17 +28,31 @@ namespace Yaat.Sim.Simulation;
 /// <see cref="DispatchOrigin.Human"/> instruction is spoken on the student's frequency instead
 /// (<see cref="SimulationEngine.ApplyPostDispatch"/>).
 /// </param>
-public sealed record PreDispatchCapture(BravoClearanceWait? BravoWait, IReadOnlySet<PilotTransmission> Readbacks, string FrequencyKey)
+/// <param name="IssuedByStudent">
+/// The host's issue-time verdict that the issuer is the solo-training student (<see cref="ArmContext.IssuedByStudent"/>): only
+/// a command not judged someone else's (true, or null when no host decided it: an older recording, a bare-engine send)
+/// is recorded as the student's for scoring.
+/// </param>
+public sealed record PreDispatchCapture(
+    BravoClearanceWait? BravoWait,
+    IReadOnlySet<PilotTransmission> Readbacks,
+    string FrequencyKey,
+    bool? IssuedByStudent
+)
 {
     /// <summary>Takes the captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
-    public static PreDispatchCapture BeforeDispatch(AircraftState aircraft) =>
+    /// <param name="aircraft">The aircraft about to be dispatched to.</param>
+    /// <param name="issuedByStudent">The issuer verdict of the action (<see cref="ArmContext.IssuedByStudent"/>).</param>
+    /// <returns>The captures.</returns>
+    public static PreDispatchCapture BeforeDispatch(AircraftState aircraft, bool? issuedByStudent) =>
         new(
             ImplicitBravoClearance.CaptureWait(aircraft),
             new HashSet<PilotTransmission>(
                 aircraft.PendingPilotTransmissions.Where(t => t.Kind == PilotTransmissionKind.Readback),
                 ReferenceEqualityComparer.Instance
             ),
-            SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition)
+            SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition),
+            issuedByStudent
         );
 }
 
@@ -258,7 +272,7 @@ public sealed partial class SimulationEngine
                 compound,
                 result,
                 capture,
-                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore, frequencyKey)
+                new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore, frequencyKey, capture.IssuedByStudent)
             );
         }
         else if (answering)
@@ -289,7 +303,8 @@ public sealed partial class SimulationEngine
         bool SoloTrainingMode,
         double ElapsedSeconds,
         bool AcknowledgedBefore,
-        string FrequencyKey
+        string FrequencyKey,
+        bool? IssuedByStudent
     );
 
     /// <summary>
@@ -326,7 +341,7 @@ public sealed partial class SimulationEngine
         if (flags.Human)
         {
             TuneOnHumanInstruction(aircraft, instruction);
-            RecordStudentCommand(aircraft, instruction.Applied, flags.ElapsedSeconds, flags.SoloTrainingMode);
+            RecordStudentCommand(aircraft, instruction.Applied, flags);
         }
 
         if (flags.Answering)
@@ -438,7 +453,8 @@ public sealed partial class SimulationEngine
     )
     {
         double elapsedSeconds = flags.ElapsedSeconds;
-        if (!PilotRepeat.IsSayAgainOnly(compound))
+        bool sayAgainOnly = PilotRepeat.IsSayAgainOnly(compound);
+        if (!sayAgainOnly)
         {
             // The student's or a controller AI's accepted descent, once the aircraft has made its initial contact, starts the
             // wait before the pilot asks for lower again; scripted presets never come through here.
@@ -450,12 +466,16 @@ public sealed partial class SimulationEngine
             // An accepted EAPP tells the pilot what approach to expect, so it does not ask for an approach assignment.
             PilotRequestTracker.StampExpectedApproach(aircraft, compound, elapsedSeconds);
 
+            var requestBefore = RequestBeforeAnswer.Of(aircraft);
             PilotRequestTracker.ApplyControllerResponse(aircraft, compound, elapsedSeconds);
             // The controller has just spoken to this aircraft, so the
             // awaiting-controller-response gate (if it was set after this pilot's
             // last proactive call) clears. Commands that produce a readback also
             // arm the readback gate in ApplyPostDispatch; both gates are independent.
             World.AcknowledgeControllerResponse(aircraft.Callsign);
+            // A pilot whose call was blocked waits for the controller before calling again; this answer ends the wait.
+            World.CancelPilotRecalls(aircraft, requestBefore.AnsweredLine());
+            KeepGarbledLineOnce(aircraft, compound, flags.FrequencyKey);
         }
 
         // One controller transmission per successful dispatch, however many commands it chained, recorded
@@ -466,7 +486,125 @@ public sealed partial class SimulationEngine
             elapsedSeconds,
             ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty, Scenario?.SimTimeUtc)
         );
+        if (sayAgainOnly)
+        {
+            // After the transmission is recorded, which ends only an unanswered garble's hold: a say again to a blocked
+            // pilot calls it again 1-4 s on, and the others wait for every re-call.
+            AnswerBlockedCalls(flags.FrequencyKey, aircraft.Callsign, BlockedCallAnswer.SayAgain, elapsedSeconds);
+        }
+
         QueueAppliedReadback(aircraft, compound, result, flags, bravo);
+    }
+
+    /// <summary>
+    /// The controller's answer to the blocked calls on the frequency of <paramref name="frequencyKey"/>:
+    /// <paramref name="callsign"/>'s re-call alone, or every waiting re-call when it is null, moves to the answer's seeded
+    /// second (<see cref="FrequencyState.AnswerRecalls"/>). Each answered pilot's pending say again is dropped, since its
+    /// re-call already says the garbled line once more.
+    /// </summary>
+    /// <param name="frequencyKey">The frequency the controller answered on.</param>
+    /// <param name="callsign">The blocked pilot answered, or null for every blocked pilot.</param>
+    /// <param name="answer">The controller's answer.</param>
+    /// <param name="elapsedSeconds">The second the controller's answer ended.</param>
+    /// <returns>The callsigns answered, in queue order; empty with no scenario or nothing blocked.</returns>
+    internal IReadOnlyList<string> AnswerBlockedCalls(string frequencyKey, string? callsign, BlockedCallAnswer answer, double elapsedSeconds)
+    {
+        if (Scenario is not { } scenario)
+        {
+            return [];
+        }
+
+        IReadOnlyList<string> answered = World.Frequency(frequencyKey).AnswerRecalls(callsign, answer, elapsedSeconds, scenario.RngSeed);
+        foreach (string blocked in answered)
+        {
+            if (World.FindAircraft(blocked) is { } pilot)
+            {
+                pilot.PendingRepeat = false;
+                pilot.PendingRepeatCallsignOnly = false;
+            }
+        }
+
+        return answered;
+    }
+
+    /// <summary>
+    /// A say again inside a compound to a pilot whose blocked call is still queued after the compound's answer: its
+    /// re-call already says the garbled line once more, so the pending say again is dropped rather than repeat it twice.
+    /// The re-call keeps its second; only a compound of nothing but say agains moves it.
+    /// </summary>
+    private void KeepGarbledLineOnce(AircraftState aircraft, CompoundCommand compound, string frequencyKey)
+    {
+        if (
+            compound.Blocks.SelectMany(block => block.Commands).Any(command => command is SayAgainCommand)
+            && World.Frequency(frequencyKey).RecallCallsigns.Contains(aircraft.Callsign, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            aircraft.PendingRepeat = false;
+            aircraft.PendingRepeatCallsignOnly = false;
+        }
+    }
+
+    /// <summary>
+    /// The unaddressed stand by to <paramref name="target"/> with nothing blocked: its open request, unless an initial
+    /// contact, goes on standby; its frequency's response gate is released, the controller having answered; the controller's
+    /// words count on the frequency; and the pilot's own calls there wait 20-30 s (<see cref="FrequencyState.StandByCaller"/>).
+    /// Communications are not established (AIM 3-2-4), so <see cref="AircraftState.HasControllerAcknowledgedInitialContact"/>
+    /// and the contact roster are left alone.
+    /// </summary>
+    /// <param name="target">The pilot an unaddressed say again would pick.</param>
+    /// <param name="scenario">The running scenario, whose clock and seed the hold is drawn on.</param>
+    internal CommandResult StandByUnaddressedCaller(AircraftState target, SimScenarioState scenario)
+    {
+        double now = scenario.ElapsedSeconds;
+        if (target.PendingPilotRequest is { IsOpen: true, Kind: not PilotPendingRequestKind.InitialContact })
+        {
+            PilotRequestTracker.ApplyControllerResponse(
+                target,
+                new CompoundCommand([new ParsedBlock(null, [new AcknowledgePilotContactCommand()])]),
+                now
+            );
+        }
+
+        World.AcknowledgeControllerResponse(target.Callsign);
+        World.RecordControllerTransmission(
+            SimulationWorld.FrequencyKeyFor(target.TunedPosition),
+            now,
+            FrequencyState.EstimateAirtimeSeconds("aircraft calling, stand by")
+        );
+        World.FrequencyFor(target).StandByCaller(target.Callsign, now, scenario.RngSeed);
+        return CommandDispatcher.Ok($"Stand by → {target.Callsign}");
+    }
+
+    /// <summary>
+    /// The aircraft's pending request as it stood before a controller command's answer applied: the request itself while it
+    /// was open, and its response state then.
+    /// </summary>
+    private readonly record struct RequestBeforeAnswer(PilotPendingRequest? OpenRequest, PilotPendingRequestResponseState StateBefore)
+    {
+        public static RequestBeforeAnswer Of(AircraftState aircraft) =>
+            aircraft.PendingPilotRequest is { IsOpen: true } open ? new(open, open.ResponseState) : new(null, PilotPendingRequestResponseState.None);
+
+        /// <summary>
+        /// The line of the request the command answered (closed it, or put a fresh request on standby), or null: a blocked
+        /// re-call of that line no longer needs to be said. A request already answered before, or left as it was, answers
+        /// nothing.
+        /// </summary>
+        public string? AnsweredLine()
+        {
+            if (OpenRequest is not { } request)
+            {
+                return null;
+            }
+
+            bool closed =
+                request.ResponseState
+                is PilotPendingRequestResponseState.Satisfied
+                    or PilotPendingRequestResponseState.Superseded
+                    or PilotPendingRequestResponseState.Denied;
+            bool newlyOnStandby =
+                (request.ResponseState == PilotPendingRequestResponseState.Standby) && (StateBefore != PilotPendingRequestResponseState.Standby);
+            return (closed || newlyOnStandby) ? request.LastPilotLine : null;
+        }
     }
 
     /// <summary>
@@ -496,7 +634,7 @@ public sealed partial class SimulationEngine
         if (
             SoloTrainingEvaluator
                 .EnumerateImmediatelyAppliedCommands(instruction.Applied)
-                .Any(c => c is ContactCommand or FrequencyChangeApprovedCommand)
+                .Any(c => c is ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand)
         )
         {
             bool heldByReactionDelay = IsHeldByReactionDelay(aircraft, instruction.Typed);
@@ -509,9 +647,11 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// The student-only bookkeeping of a successful human dispatch: two-way-comms registration and, in solo training, the
-    /// evaluator's record of the command. A say-again-only compound is neither.
+    /// evaluator's record of the command, which only a command not judged someone else's gets
+    /// (<see cref="PreDispatchCapture.IssuedByStudent"/>: true, or null on an older recording or a bare-engine send). A
+    /// say-again-only compound is neither.
     /// </summary>
-    private void RecordStudentCommand(AircraftState aircraft, CompoundCommand compound, double elapsedSeconds, bool soloTrainingMode)
+    private void RecordStudentCommand(AircraftState aircraft, CompoundCommand compound, DispatchFlags flags)
     {
         // A say again answers nothing, so it neither establishes two-way comms nor counts for scoring.
         if (PilotRepeat.IsSayAgainOnly(compound))
@@ -520,9 +660,9 @@ public sealed partial class SimulationEngine
         }
 
         Pilot.PilotInitialContactEligibility.RegisterControllerContact(aircraft, Scenario, compound);
-        if (soloTrainingMode)
+        if ((flags.SoloTrainingMode) && (flags.IssuedByStudent != false))
         {
-            SoloTrainingEvaluator.RecordControllerCommand(aircraft, compound, elapsedSeconds, World.GetSnapshot());
+            SoloTrainingEvaluator.RecordControllerCommand(aircraft, compound, flags.ElapsedSeconds, World.GetSnapshot());
         }
     }
 

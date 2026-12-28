@@ -329,14 +329,21 @@ public static class MenuCatalog
             MenuIds.GroundRelativeGiveWay,
             "Selected aircraft: give way to",
             "GW",
-            RelativeTraffic.OffersGroundRelative,
+            AircraftCommandApplicability.SelectedCanGiveWayGround,
             clicked => $"Give way to {clicked}"
+        ),
+        new(
+            MenuIds.GroundRelativeBehindTaxi,
+            "Selected aircraft: behind, then taxi",
+            MenuFlightRules.Both,
+            AircraftCommandApplicability.SelectedCanGiveWayGround,
+            (_, context, host) => BuildArmBehind(context, host)
         ),
         Relative(
             MenuIds.GroundRelativeFollow,
             "Selected aircraft: follow",
             "FOLLOWG",
-            RelativeTraffic.OffersGroundRelative,
+            AircraftCommandApplicability.SelectedCanFollowGround,
             clicked => $"Follow {clicked}"
         ),
         Leaf(MenuIds.SpawnNow, "Spawn now", "SPAWN", Always),
@@ -739,6 +746,30 @@ public static class MenuCatalog
         item.Click += async (_, _) => await host.SendAsync(sender, $"{verb} {context.Callsign}", context.Initials);
         return item;
     }
+
+    /// <summary>
+    /// "Behind {clicked}, then taxi…": arms the previous selection behind the right-clicked aircraft
+    /// (<see cref="IMenuHost.ArmBehind"/>) and sends nothing; null when there is no previous selection.
+    /// </summary>
+    private static MenuItem? BuildArmBehind(MenuContext context, IMenuHost host)
+    {
+        if (context.PreviousSelection is not { } selected)
+        {
+            return null;
+        }
+
+        string callsign = selected.Callsign;
+        string traffic = context.Callsign;
+        var item = new MenuItem { Header = $"Behind {traffic}, then taxi…" };
+        item.Click += (_, _) => host.ArmBehind(callsign, traffic);
+        return item;
+    }
+
+    /// <summary>
+    /// <paramref name="command"/> made to wait where the aircraft stands until <paramref name="traffic"/> has passed:
+    /// <c>BEHIND {traffic} {command}</c>, the condition before the whole command.
+    /// </summary>
+    public static string BehindCommand(string traffic, string command) => $"BEHIND {traffic} {command}";
 
     /// <summary>
     /// The pushback-face entry's companion, which the ground group places right after Push back: one flat item per

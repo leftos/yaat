@@ -174,7 +174,8 @@ public static class MenuAliases
 
     /// <summary>
     /// The ids with no verb of their own, whose rows show no alias: the command and note boxes, the flight-plan editor,
-    /// Favorites, and the host actions that send nothing themselves (drawing a heading, a taxi route or a push route).
+    /// Favorites, and the host actions that send nothing themselves (drawing a heading, a taxi route or a push route, arming
+    /// a behind).
     /// </summary>
     public static IReadOnlySet<string> NoVerb { get; } =
         new HashSet<string>(StringComparer.Ordinal)
@@ -187,6 +188,7 @@ public static class MenuAliases
             MenuIds.RouteDraw,
             MenuIds.GroundDrawTaxiRoute,
             MenuIds.GroundPushRoute,
+            MenuIds.GroundRelativeBehindTaxi,
         };
 
     /// <summary>

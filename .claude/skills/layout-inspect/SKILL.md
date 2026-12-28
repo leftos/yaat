@@ -19,6 +19,8 @@ In every command below `<geojson>` is either a positional path (e.g. `tests/Yaat
 
 Gate each inspector call as its own command, as below. Never bundle several calls (with `echo` labels) into one `pwsh -Command` under a single gate: the gate cannot see the commands inside, so the run cannot route to a builder and holds this PC.
 
+In another worktree, run from the main checkout with `--cd <worktree root>` before the `--` and every path relative to that worktree (`pwsh tools/gate.ps1 run --cd X:/dev/yaat.wt/<name>/yaat --log .tmp/li-<name>.log --timeout 120 --slot heavy -- dotnet run --project tools/Yaat.LayoutInspector -- tests/Yaat.Sim.Tests/TestData/<file>.geojson ...`): with absolute paths into the worktree the gate keeps the run on this PC. A file the tool writes comes back only from a folder the repo's gate outputs name; its printed text always comes back in the log.
+
 ### Common Queries
 
 **Find all exits from a runway:**

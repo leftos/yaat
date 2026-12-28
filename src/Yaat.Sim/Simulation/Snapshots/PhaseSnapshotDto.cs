@@ -553,6 +553,13 @@ public sealed class HoldingShortPhaseDto : PhaseDto
     public bool HasAnnouncedReady { get; init; }
 
     /// <summary>
+    /// True while the ready-for-departure call is withheld under a MON's monitoring mark (made once the mark clears). Null
+    /// otherwise, and in snapshots written before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ReadyCallWithheld { get; init; }
+
+    /// <summary>
     /// True while the phase, cleared across, holds for the lead of the follow armed behind it to be ahead on their shared route.
     /// Null otherwise, and in snapshots written before the field existed.
     /// </summary>
@@ -1492,9 +1499,16 @@ public sealed class RunwayExitPhaseDto : PhaseDto
     // A backtrack exit committed whose route is not yet built: the heading flips to the reciprocal when it is.
     public bool BacktrackPending { get; init; }
 
-    // The backtrack route is built and the rollout datum has flipped to the reciprocal (V65). Not `required` and written
+    // The backtrack route is built and the rollout datum has flipped to the reciprocal (V67). Not `required` and written
     // only when set (null otherwise): an older snapshot's absent value restores false.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BacktrackStarted { get; init; }
+
+    // A backtrack exit is committed behind the stop (RunwayExitPhase.IsBacktracking): the aircraft uses the runway as surface,
+    // not as a crossing. Not `required`: absent on older snapshots, which restore false; and not written while false, so a
+    // snapshot of an aircraft that is not backtracking serializes exactly as it did before the field existed.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Backtracking { get; init; }
 
     // The crossing runway of a LAHSO clearance voided by the predicted-overrun call (V49): the rollout must not come to rest between
     // its pavement edges. Not `required`: absent on older snapshots, where null (no voided clearance) is what those builds knew.

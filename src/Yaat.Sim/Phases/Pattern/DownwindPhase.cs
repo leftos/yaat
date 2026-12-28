@@ -436,7 +436,7 @@ public sealed class DownwindPhase : Phase
 
     /// <summary>
     /// Abeam the approach end: pattern altitude (or a CVA-built leg's <see cref="HoldAltitudeUntilAbeamFt"/>) is held to
-    /// here (AC 90-66B §11.5), so the test has no along-track slop. Returns true on the tick the threshold is first reached.
+    /// here (AC 90-66C §11.4), so the test has no along-track slop. Returns true on the tick the threshold is first reached.
     /// </summary>
     private bool HandleAbeam(PhaseContext ctx, double aircraftAlongTrack)
     {
@@ -983,8 +983,8 @@ public sealed class DownwindPhase : Phase
 
     /// <summary>
     /// Plans the downwind's share of the descent to the base-to-final rollout. Pattern altitude is held to abeam the
-    /// approach end (AIM FIG 4-3-2 key 2; AC 90-66B §11.5), and AC 90-66B Appendix A key 2 begins the descent there and
-    /// turns base at approximately 45 degrees from the intended landing point; AIM FIG 4-3-2 key 3 and AC 90-66B
+    /// approach end (AIM FIG 4-3-2 key 2; AC 90-66C §11.4), and AC 90-66C Appendix A key 2 begins the descent there and
+    /// turns base at approximately 45 degrees from the intended landing point; AIM FIG 4-3-2 key 3 and AC 90-66C
     /// Appendix A key 3 only require the turn to final to be complete at least 1/4 mile out. Two simulation modelling
     /// choices, not FAA text, fill the rest. The downwind and the base descend at one ground gradient, along one straight
     /// line from the aircraft's present altitude and position to the 3° glidepath altitude at the rollout point

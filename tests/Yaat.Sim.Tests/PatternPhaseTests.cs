@@ -607,7 +607,7 @@ public class PatternPhaseTests
         Assert.NotEqual(rwy.AirportElevationFt + 1500, ac.Targets.TargetAltitude);
     }
 
-    /// <summary>A piston entry crosses at pattern altitude (AC 90-66B §11.3-§11.4).</summary>
+    /// <summary>A piston entry crosses at pattern altitude (AC 90-66C §11.3 and Appendix A).</summary>
     [Fact]
     public void MidfieldCrossing_OnStart_PistonEntry_CrossesAtPatternAltitude()
     {

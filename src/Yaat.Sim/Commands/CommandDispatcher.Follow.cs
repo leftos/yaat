@@ -16,17 +16,9 @@ public static partial class CommandDispatcher
             return new CommandResult(false, "FOLLOW requires the aircraft to be airborne");
         }
 
-        if (follow.Force && (ForcedFollowRefusal(ctx) is { } forcedRefusal))
+        if (FollowGateRefusal(aircraft, follow, ctx) is { } gateRefusal)
         {
-            return forcedRefusal;
-        }
-
-        // RTIS gate: a pilot cannot follow traffic they haven't visually acquired.
-        // Matches CVA FOLLOW behavior — controllers can force this with RTISF (or FOLLOWF), which folds the
-        // traffic-in-sight report into the clearance.
-        if (!follow.Force && !aircraft.Approach.HasReportedTrafficInSight)
-        {
-            return OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
+            return gateRefusal;
         }
 
         // Message mirrors the "Unable, no traffic specified" wording used by RTIS.
@@ -34,6 +26,11 @@ public static partial class CommandDispatcher
         if (string.IsNullOrEmpty(target))
         {
             return new CommandResult(false, "Unable, say traffic callsign");
+        }
+
+        if (NamesItself(aircraft, target))
+        {
+            return new CommandResult(false, "Aircraft cannot follow itself");
         }
 
         AircraftState? leadAircraft = ctx.FindAircraft?.Invoke(target);
@@ -48,6 +45,21 @@ public static partial class CommandDispatcher
         }
         return result;
     }
+
+    /// <summary>True when a traffic callsign names <paramref name="aircraft"/> itself, ignoring case.</summary>
+    internal static bool NamesItself(AircraftState aircraft, string? callsign) =>
+        string.Equals(callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// RTIS gate: a pilot cannot follow traffic they haven't visually acquired. Matches CVA FOLLOW behavior —
+    /// controllers can force this with RTISF (or FOLLOWF), which folds the traffic-in-sight report into the
+    /// clearance. A forced follow is checked by <see cref="ForcedFollowRefusal"/> instead.
+    /// The refusal, or null when the command may proceed.
+    /// </summary>
+    private static CommandResult? FollowGateRefusal(AircraftState aircraft, FollowCommand follow, DispatchContext ctx) =>
+        follow.Force ? ForcedFollowRefusal(ctx)
+        : aircraft.Approach.HasReportedTrafficInSight ? null
+        : OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
 
     /// <summary>
     /// Forced FOLLOW (FOLLOWF): the RPO folds the RTISF into the follow clearance so traffic-in-sight need not be

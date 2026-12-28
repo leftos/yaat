@@ -62,7 +62,7 @@ threshold and the pair is not diverging and neither track is in an approach-corr
 
 ### Eligibility — `FilterEligible`
 
-A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116`):
+A track must pass all four gates to be considered (`IsEligible`):
 
 1. **Airborne** — `!ac.IsOnGround`.
 2. **Mode C** — `ac.Transponder.Mode == "C"` (case-insensitive). Mode-A / standby tracks are not associated.
@@ -71,21 +71,22 @@ A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116
 
 ### Prediction & the in-conflict test — `Predict` / `IsInConflict`
 
-- **`Predict`** (`:147`) projects position along `TrueTrack` by `GroundSpeed × 5 s` and altitude by
+- **`Predict`** projects position along `TrueTrack` by `GroundSpeed × 5 s` and altitude by
   `VerticalSpeed × 5 s`. Linear; no turn or level-off modeling.
-- **Divergence suppression first** (`:178`) — if `IsDiverging`, return no-alert immediately. See the footgun below:
+- **Divergence suppression first** — if `IsDiverging`, return no-alert immediately. See the footgun below:
   **parallel is not diverging**.
-- **Approach-corridor suppression second** (`:186`) — if **either** track is inside **any** corridor volume, suppress.
+- **Separation second** — `ViolatesSeparation`; if it answers false, return no-alert.
+  - **Hysteresis latch** — if the pair `Id` is already in `context.ExistingConflictIds`, it stays alerted only while
+    current separation is inside both **clear** thresholds (3.3 nm **and** 1100 ft). This prevents an alert from
+    flickering at the threshold boundary.
+  - **New alert** — for a fresh pair, alert if **current OR predicted** separation is below 3.0 nm **and**
+    1000 ft.
+- **Approach-corridor suppression last** — if **either** track is inside **any** corridor volume, suppress.
   Purely geometric; ignores phase and active approach (footgun below).
-- **Hysteresis latch** (`:191`) — if the pair `Id` is already in `context.ExistingConflictIds`, it stays alerted until
-  separation exceeds the **clear** thresholds (3.3 nm **and** 1100 ft). This prevents an alert from flickering at the
-  threshold boundary.
-- **New alert** (`:196`) — for a fresh pair, alert if **current OR predicted** separation is below 3.0 nm **and**
-  1000 ft.
 
 ### Pair identity & consumption
 
-- `MakeConflictId(a, b)` (`:238`) builds `"CA_{first}_{second}"` with the two callsigns ordinally sorted, so the same
+- `MakeConflictId(a, b)` builds `"CA_{first}_{second}"` with the two callsigns ordinally sorted, so the same
   pair yields the same `Id` regardless of iteration order — this is what makes the hysteresis latch stable.
 - The server consumer (`TickProcessor.ProcessConflictAlerts`) diffs `detected` against
   `room.ActiveSim.ConflictAlerts.Conflicts`: new pairs become `ActiveConflict` rows and are broadcast via
@@ -111,7 +112,7 @@ A track must pass all four gates to be considered (`ConflictAlertDetector.cs:116
 ### Approach-corridor suppression volumes — `BuildCorridors`
 
 CA is suppressed for traffic established on final at an internal airport (where 3 nm/1000 ft is expected and would fire
-constantly). `BuildCorridors(internalAirports, navDb)` (`:84`) builds **two corridors per physical runway** (one per
+constantly). `BuildCorridors(internalAirports, navDb)` builds **two corridors per physical runway** (one per
 runway end), each anchored at that end's threshold and extending out along the **reciprocal** of runway heading. Airport
 lookup tries the id as given, then the airport's navdata canonical id (`HNL` → `PHNL`), then a `"K"`-prefixed fallback (mirrors `ApproachGateDatabase`). Each corridor's threshold, heading and elevation come from `RunwayInfo.EndFor` (an `OrientedRunwayEnd`, no per-end `RunwayInfo` copy), and the finished read-only list is cached per `NavigationDatabase` instance and airport set (a `ConditionalWeakTable`), so a tick reuses it. The internal-
 airport list comes from `starsConfig.InternalAirports`, resolved by `SimulationEngine.ResolveInternalAirports` from
@@ -119,7 +120,7 @@ airport list comes from `starsConfig.InternalAirports`, resolved by `SimulationE
 `TickConflictAlerts` argument, which meant only the live server supplied one and every other run kind suppressed
 nothing and over-alerted; resolving it inside the sim is what makes the classification identical on every path.
 
-`IsInsideCorridor` (`:219`) is a centerline box test:
+`IsInsideCorridor` is a centerline box test:
 
 - **Cross-track** ≤ 2.0 nm half-width (so a 4 nm-wide corridor).
 - **Along-track** between 0 (threshold) and 30 nm.
@@ -228,7 +229,7 @@ Every close-range conflict resolves **one-holds-one-goes** (deterministic holder
 | `SameEdgeTrailing` | Same edge, same direction (`ToNodeId` matches) — trailing aircraft caps to follow. The trailer is the one with less signed progress from the edge's from-node along the chord to its to-node (`AlongEdgeNm`; on a fillet arc under 180° that progress still grows steadily, where the departure tangent would stop at 90°), not the one farther from the end node: during a runway crossing the route stays on the crossing's entry segment, so a leader already past its end node would read as the trailer by distance (#958, the SFO F across 01L/19R pile-up) |
 | `SameEdgeHeadOn` | Same edge, opposite direction — the holder is picked by the ground priority order (below), without the pair-local keys or the follower key |
 | `Converging` | Routes share an upcoming node from different edges — the yielder is picked by the ground priority order (below) and the other proceeds through first |
-| `Crossing` | Paths cross. A pull leg against a mover with a swept path is first judged by the two swept paths (A push against a routed taxier, below); the rest of this row is every other crossing pair, and that one when the swept call hands it back. `ComputeClosingLimit` clears a mover laterally in two ways: the room along its current direction, and — against a **parked/held** obstacle only — the room along its remaining taxi route (`RouteLateralClearanceFt`: min point-to-segment distance over the next `distFt` + obstacle length of route, arcs read as chords). The route test exists because a mover braked mid-turn points between two alley lanes; without it an aircraft stopped inside a parked neighbour's stop ring (SFO alley lanes ~140 ft apart, B738 beside E75L needs ~131 ft) could never leave. Against a **moving** obstacle the current-direction lateral test runs only when the two are on near-parallel tracks with room to pass — `HasParallelTrackLateralRoom`: tracks within `ParallelTrackToleranceDeg` (20°) of parallel or anti-parallel and each aircraft's offset from the other's track above `RequiredLateralClearanceFt`; the same helper makes `ResolveHeadOn` (the 300 ft, ≥150° head-on hold, which has no lateral test of its own) stand down. 7110.65 has no taxiway-separation paragraph (its §3-1-1 NOTE, AIM 4-3-18.b and AIM 2-3-4.b.1 put wingtip avoidance on the pilot), so `WingtipBufferFt` and the 20° tolerance are detector-frame judgement calls; the helper also looks ahead: each aircraft is projected along the bearing of its current taxi-route segment (its travel direction when it has no route, or when the segment runs more than the tolerance off it — a tow, a finished route), so nose wander inside a lane does not spend the margin (a lane that curves within the horizon is still read as its current segment's chord, and just past a node that chord can be a short fillet piece up to the tolerance off the lane — both err towards losing the bypass, never granting it wrongly), for the longer of the pair's stopping times (ground speed ÷ `CategoryPerformance.TaxiDecelRate`, capped at `ParallelTrackLookAheadCapSeconds` = 12 s), and the bypass holds only while both signed offsets clear the requirement at both ends and neither changes sign — so two tracks converging inside the tolerance, or crossing each other's line within the horizon, lose it while there is still room to brake (an instantaneous test would let two pistons on twin lanes close through a 61 ft requirement with ~95 ft needed to stop). Without it SFO's parallel taxiways A and B (~160 ft apart, passes bottoming out at 238 ft inside the ~255 ft trail ring and the 300 ft head-on ring) crawled and stopped opposite-direction traffic (GC 28/01 bundle). A crossing more than 20° off parallel keeps the straight-line stop/trail rule. A crossing pair's closing direction is the path the aircraft will drive, not its nose (`ClosingDirectionDeg`): the bearing to the point max(half its length, `ClosingLookAheadFloorFt` = 50 ft) ahead along its route (a FOLLOWG follower's follow route, `FollowingPhase.DrivenRouteOf`), clamped to the route's last node, so a nose turned across the taxiway it is leaving does not count as closing. A push leg reads the reverse heading, a pull the heading; a parked or held aircraft has none; a routeless mover keeps its heading; and a degenerate current leg, or one whose far node lies behind the aircraft, falls back to the heading. Against a parked or held obstacle the mover's closing check reads its heading (`ClosingLimitFor`; the route's lateral clearance is checked separately), and the head-on fallback compares current headings. A taxier this check holds while it turns about past an aircraft parked or held at rest, not a tow (the aircraft under 90° off its nose but 90° or more off its route's closing direction), is released when its outline swept along the turn the navigator will fly keeps the pair's floor from that aircraft (`TaxierTurnAboutClearsParked`, `GroundConflictDetector.TaxierPastTow.cs`; the path is the brake leg, the current slow turn, the pending reversal arc, then the route); a turn that fouls anywhere keeps the hold, and every pair the closing check does not hold is unchanged |
+| `Crossing` | Paths cross. A pull leg against a mover with a swept path is first judged by the two swept paths (A push against a routed taxier, below); the rest of this row is every other crossing pair, and that one when the swept call hands it back. `ComputeClosingLimit` clears a mover laterally in two ways: the room along its current direction, and — against a **parked/held** obstacle only — the room along its remaining taxi route (`RouteLateralClearanceFt`: min point-to-segment distance over the next `distFt` + obstacle length of route, arcs read as chords). The route test exists because a mover braked mid-turn points between two alley lanes; without it an aircraft stopped inside a parked neighbour's stop ring (SFO alley lanes ~140 ft apart, B738 beside E75L needs ~131 ft) could never leave. Against a **moving** obstacle the current-direction lateral test runs only when the two are on near-parallel tracks with room to pass — `HasParallelTrackLateralRoom`: tracks within `ParallelTrackToleranceDeg` (20°) of parallel or anti-parallel and each aircraft's offset from the other's track above `RequiredLateralClearanceFt`; the same helper makes `ResolveHeadOn` (the 300 ft, ≥150° head-on hold, which has no lateral test of its own) stand down. 7110.65 has no taxiway-separation paragraph (its §3-1-1 NOTE, AIM 4-3-18.b and AIM 2-3-4.b.1 put wingtip avoidance on the pilot), so `WingtipBufferFt` and the 20° tolerance are detector-frame judgement calls; the helper also looks ahead: each aircraft is projected along the bearing of its current taxi-route segment (its travel direction when it has no route, or when the segment runs more than the tolerance off it — a tow, a finished route), so nose wander inside a lane does not spend the margin (a lane that curves within the horizon is still read as its current segment's chord, and just past a node that chord can be a short fillet piece up to the tolerance off the lane — both err towards losing the bypass, never granting it wrongly), for the longer of the pair's stopping times (ground speed ÷ `CategoryPerformance.TaxiDecelRate`, capped at `ParallelTrackLookAheadCapSeconds` = 12 s), and the bypass holds only while both signed offsets clear the requirement at both ends and neither changes sign — so two tracks converging inside the tolerance, or crossing each other's line within the horizon, lose it while there is still room to brake (an instantaneous test would let two pistons on twin lanes close through a 61 ft requirement with ~95 ft needed to stop). Without it SFO's parallel taxiways A and B (~160 ft apart, passes bottoming out at 238 ft inside the ~255 ft trail ring and the 300 ft head-on ring) crawled and stopped opposite-direction traffic (GC 28/01 bundle). A crossing more than 20° off parallel keeps the straight-line stop/trail rule. A crossing pair's closing direction is the path the aircraft will drive, not its nose (`ClosingDirectionDeg`): the bearing to the point max(half its length, `ClosingLookAheadFloorFt` = 50 ft) ahead along its route (a FOLLOWG follower's follow route, `FollowingPhase.DrivenRouteOf`), clamped to the route's last node, so a nose turned across the taxiway it is leaving does not count as closing. A push leg reads the reverse heading, a pull the heading; a parked or held aircraft has none; a routeless mover keeps its heading; and a degenerate current leg, or one whose far node lies behind the aircraft, falls back to the heading. Against a parked or held obstacle the mover's closing check reads its heading (`ClosingLimitFor`; the route's lateral clearance is checked separately), and the head-on fallback compares current headings. A taxier this check holds while it turns about past an aircraft parked or held at rest, not a tow (the aircraft under 90° off its nose but 90° or more off its route's closing direction), is released when its outline swept along the turn the navigator will fly keeps the pair's floor from that aircraft (`TaxierTurnAboutClearsParked`, `GroundConflictDetector.TaxierPastTow.cs`; the path is the brake leg, the current slow turn, the pending reversal arc, then the route); a turn that fouls anywhere does not release it this way. The same check also releases a taxier on a route that starts inside the pair's floor of an aircraft at rest that is no tow, when that same path keeps the floor anchored to where the taxier stands now and is back at the pair's floor, staying there, from one mover length or wingspan along it, whichever is greater (from its last sample when the path is shorter; `TaxierInsideFloorPathOpens`, logged `[InsideFloor]`). Contact, a path that fouls or does not leave the floor by then, tug moves, moving obstacles and pairs starting outside the floor get no such release. A hold neither release lifts is logged `[Parked]`, and every pair the closing check does not hold is unchanged |
 
 **A push against a routed taxier** (`ResolveSweptTugPair`, for a pull leg too): one side a running tug move (an active `PushbackPhase` not at rest, moving or in its reversal dwell), the other a mover on no tow with a swept path (`MoverSweepOf`, below), the two within `PushbackBufferFt`, and a taxier's hold for a tow taking precedence.
 
@@ -327,7 +328,7 @@ It reports only: no limit, hold or release changes. A one-way wait is no cycle, 
 
 Each sweep also carries its `SweepKind` (which adapter built it; a follower's and a crosser's route sweeps are `Taxi`, like a taxier's path), `Started` (whether a tug move has progressed; false for every other mover, a resting pose or a turn off a stand) and `Frozen` (a controller hold is in force, `AircraftGroundOps.IsImmobile`).
 
-Every outline-against-path judgement goes through one query, `GroundOutlineSweep.PathCrossPoses`: a mover's outline swept along its path against one or more obstacle poses, chord-split between samples that could straddle a dip under the floor. Each caller picks its floor rule. The tug move under way (`TugMoveSweep`), the tug planner (`TugMovePlanner.NeighbourRefusal`) and every run of `TugNeighbourSweep.FirstFoulAlongFt` (the push-stand wait, its route and tow checks, and the push-target live check) use `PathCrossFloor.Anchored`: the clearance where the move or run began and the tow's row. The taxier rule (`FirstTaxierFoul`, for a taxier past a tow and a taxier turning about past a parked aircraft) uses `PathCrossFloor.PairBuffer`, the pair's floor alone, in a frame on each of the tow's poses.
+Every outline-against-path judgement goes through one query, `GroundOutlineSweep.PathCrossPoses`: a mover's outline swept along its path against one or more obstacle poses, chord-split between samples that could straddle a dip under the floor. Each caller picks its floor rule. The tug move under way (`TugMoveSweep`), the tug planner (`TugMovePlanner.NeighbourRefusal`) and every run of `TugNeighbourSweep.FirstFoulAlongFt` (the push-stand wait, its route and tow checks, and the push-target live check) use `PathCrossFloor.Anchored`: the clearance where the move or run began and the tow's row. The taxier rule (`FirstTaxierFoul`, in a frame on each of the obstacle's poses) uses `PathCrossFloor.PairBuffer`, the pair's floor alone, for a taxier past a tow and a taxier turning about past a parked aircraft. The inside-floor release (`TaxierInsideFloorPathOpens`) uses `PathCrossFloor.Anchored` at the taxier's live pose, with no row, then `PairBuffer` from the exit distance on.
 
 Beside it, `GroundOutlineSweep.PathCrossPath` crosses one sweep's path with another's and returns the first shared zone under the pair's floor (`PathCrossFloor.PairBuffer`), as entry and exit along each path and the last clear sample before the zone on each; the push or pull against a mover with a swept path calls it. It throws for a sweep with no path (a resting pose, a push waiting on its stand).
 
@@ -353,9 +354,21 @@ Only when both routes exist and neither cross nor run head-on is the release the
 
 The once-only latch, `AircraftGroundOps.GiveWayStoppedTrafficReported`, belongs to the GIVEWAY directive: a new GIVEWAY, a TAXI or any other clearing of the hold drops it, and a snapshot carries it.
 
-**Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference. A TAXI anywhere in the first block counts (`RWY 28L, TAXI …`). The payload is read as it will fire (`CommandDispatcher.DeferredPayloadAsFired`), so a chained `; CROSS 28R` is judged folded into the TAXI. The geometry decides only when the route decides nothing, the payload has no TAXI, or the route does not build.
+**Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference.
+
+A TAXI anywhere in the first block counts (`RWY 28L, TAXI …`). The payload is read as it will fire (`CommandDispatcher.DeferredPayloadAsFired`), so a chained `; CROSS 28R` is judged folded into the TAXI. For a TAXI the geometry decides only when the route decides nothing or does not build.
 
 A `GiveWay` block queued behind a TAXI is judged on the route being driven. These forms have no safety timeout, so stopped traffic keeps the deferral until a fresh TAXI clears it. Once released the TAXI fires and the aircraft moves up; the direct appended form `TAXI … GIVEWAY X` installs the route at once and taxis up to the give-way point under the hold.
+
+A deferred `PUSH`, `PUSHF`, `PUSHP` or `FOLLOWG` in the first block, with no TAXI route deciding, is judged on the path it would drive (`IsDeferredPathClearOf`), by the same `GiveWayRouteVerdictOf` rule: it releases once the traffic has passed that path along its own route, and the heading test does not release it while the path builds.
+
+The path (`PreviewDeferredHeldPath`, nothing installed) is the ground-graph route from the tow's start node to where the push would end (`GroundCommandHandler.PreviewPushPath`), or for `FOLLOWG` the route to join its lead's path (`FollowRoutePlanner.PlanForCommand`, `Joinable.PathToMerge`). These are judged once a second, on the first physics sub-tick.
+
+Traffic whose route never meets the path releases at once. Traffic driving no route (parked, holding, pushing) that the path gives no verdict on keeps the deferral waiting. `FOLLOWG` also waits while its lead has no path to join yet (`WaitForLead`) or the follower stands ahead of the lead (`FollowerAhead`).
+
+The heading test (the bearing/heading geometry) decides, and only while the traffic drives a route, when there is no ground layout, the push would be refused, or `FOLLOWG` has no taxi path to its lead's path (`NoPath`) or no lead on the ground. Any other payload (`PUSHM` included) is left to the geometry.
+
+A path that does not build is logged at Debug: left to the geometry, or waiting on the lead.
 
 The centre is too close within `RequiredLateralClearanceFt` (both half-spans plus `GroundOutlineSweep.WingtipBufferFt`, category spans from `AircraftFootprint.ResolveWingspanFt` when the FAA database has no wingspan). The nose (half a fuselage ahead, `AircraftLength.ResolveFt`) is too close within the traffic's half-span plus `WingtipBufferFt`. The nose rule is what holds a long type back: on the centre rule alone a B753's nose ends inside the crossing wingtip path.
 
@@ -809,12 +822,12 @@ here and have `aviation-sim-expert` review against the local FAA references.
   and changes taxi motion; ATPA = advisory cone in the CRC broadcast; visual acquisition = pilot "in sight" reports.
   They share no code and run at four different tick stages. Treating a change to one as applying to another is a trap.
 
-- **Parallel is *not* diverging.** `ConflictAlertDetector.IsDiverging` (`:160`) returns false when separation is constant
+- **Parallel is *not* diverging.** `ConflictAlertDetector.IsDiverging` returns false when separation is constant
   in both dimensions (`atLeastOneGrows` is false). So a same-track pair holding a steady 2 nm in trail **fires** an
   alert. Tightening this to also suppress constant-separation pairs is the classic false-positive over-correction — it
   would also suppress genuine same-altitude converging-to-parallel geometry.
 
-- **Approach-corridor suppression is purely geometric.** `IsInAnyApproachCorridor` (`:202`) consults neither phase, nor
+- **Approach-corridor suppression is purely geometric.** `IsInAnyApproachCorridor` consults neither phase, nor
   active approach, nor destination. Any track merely flying through *any* internal airport's 4 nm × 30 nm × glideslope
   box suppresses CA — even an overflight not landing there.
 
@@ -857,7 +870,7 @@ here and have `aviation-sim-expert` review against the local FAA references.
   `IsOnRunwayByPhase` (the phase floor of the runway rank read by `ResolveCrossing`/`ComputeClosingLimit`) no longer string-matches: it is
   `RunwayOccupancy.OccupiesSurface(RunwayOccupancy.ClassifyByPhase(ac, runway: null))`
   (`src/Yaat.Sim/Simulation/RunwayOccupancy.cs`) — phase *types* (takeoff, landing, line-up family, runway exit on the
-  centerline). That floor consults no geometry; `ComputeRank` adds the layout geometry on top (a line-up not yet over its
+  centerline, stopped with its tail inside the runway line, or back-taxiing and not yet vacated). That floor consults no geometry; `ComputeRank` adds the layout geometry on top (a line-up not yet over its
   pavement drops below runway user, and a holding-in-position aircraft over the pavement, or any aircraft still vacating, ranks
   as vacating: see Runway rank). Live-traffic shadows are the exception: they classify as `MovementState.External`
   (an obstacle, never a subject), rank by the floor alone, and `IsOnRunwayByPhase` reads `Ground.ExternalOnRunway`, a per-tick flag the detector fills from

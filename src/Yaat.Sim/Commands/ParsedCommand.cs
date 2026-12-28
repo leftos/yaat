@@ -1129,6 +1129,13 @@ public record CancelHandoffCommand : ParsedCommand;
 public record ContactCommand(string? Target) : ParsedCommand;
 
 /// <summary>
+/// MON — the ground hand-off a pilot makes without a check-in ("monitor tower", FAA 7110.65 §2-1-17.e): the pilot changes to
+/// the position and listens, calling it only when addressed. <see cref="Target"/> takes the forms <see cref="ContactCommand"/>
+/// does, and a null one auto-resolves the same way. Refused airborne.
+/// </summary>
+public record MonitorCommand(string? Target) : ParsedCommand;
+
+/// <summary>
 /// FCA — frequency change approved (FAA 7110.65 §7-6-11). Used for VFR transit aircraft leaving
 /// the area without a next sector to contact. No state mutation — pure pilot speech.
 /// </summary>
@@ -1172,6 +1179,13 @@ public record SayAgainCommand(bool CallsignOnly) : ParsedCommand;
 /// (<see cref="Pilot.PilotRepeat.PickUnaddressedTarget"/>), so the recorded text names no callsign.
 /// </summary>
 public record SayAgainUnaddressedCommand(bool CallsignOnly) : ParsedCommand;
+
+/// <summary>
+/// STBYU — the unaddressed stand by ("aircraft calling, stand by"), sent with no callsign: the client sends it for a bare
+/// <c>STBY</c> typed with nothing selected. With blocked calls waiting it holds every blocked pilot; otherwise the pilot an
+/// unaddressed say again would pick waits. A reply without a callsign never establishes communications (AIM 3-2-4).
+/// </summary>
+public record SayStandByUnaddressedCommand : ParsedCommand;
 
 public record AcceptAllHandoffsCommand : ParsedCommand;
 

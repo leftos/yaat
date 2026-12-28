@@ -27,7 +27,7 @@ pwsh tools/test-all.ps1 -Full                           # ...including the heavy
 qodana scan --results-dir .tmp/qodana-results           # Static analysis (local only)
 ```
 
-**GuideCapture lives in yaat-server.** Regenerate the `USER_GUIDE.md` screenshots from the yaat-server checkout, with yaat beside it as `../yaat`: `dotnet run --project tools/Yaat.GuideCapture` (`-- --scene <name>`, `--out <dir>`); the PNGs land in this repo's `docs/user-guide/img/`. `yaat.slnx` does not list it, so a yaat build does not compile yaat-server (the `guide-capture` skill has the details).
+**GuideCapture lives in yaat-server.** Regenerate the `USER_GUIDE.md` screenshots from the yaat-server checkout, with yaat beside it as `../yaat`: `dotnet run --project tools/Yaat.GuideCapture` (`-- --scene <name>[,<name>...]`, `--out <dir>`); the PNGs land in this repo's `docs/user-guide/img/`. `yaat.slnx` does not list it, so a yaat build does not compile yaat-server (the `guide-capture` skill has the details).
 
 .NET 10 SDK required. Solution uses `.slnx` format (`yaat.slnx`). Close Yaat.Client before builds to avoid DLL lock warnings.
 
@@ -87,6 +87,7 @@ Aviation constants: validated category values live in docs/flight-physics.md (Ca
 
 - **7110.65**: `.claude/reference/faa/7110.65/` (index: `INDEX.md`)
 - **AIM**: `.claude/reference/faa/aim/` (index: `INDEX.md`)
+- **Other FAA publications** (AC 90-66C, AC 91-79B, AC 150/5300-13B extract, Airplane Flying Handbook, Pilot's Handbook of Aeronautical Knowledge, 14 CFR Parts 1, 61 and 91 extracts): `.claude/reference/faa/INDEX.md`
 - **Semantic search**: the main checkout's `.claude/reference/faa/` is indexed by ck (`mcp__ck__semantic_search` / `mcp__ck__hybrid_search` with `path` set to that folder in the main checkout, not a worktree copy, which would start a fresh index); a hit is a pointer, confirmed by reading the paragraph before it is cited.
 
 ## Project Skills

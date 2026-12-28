@@ -138,7 +138,10 @@ public sealed class LinedUpAndWaitingPhase : Phase
         }
     }
 
-    /// <summary>The call at the lined-up call point, by the runway-spawn rules (<see cref="RunwaySpawnCall"/>).</summary>
+    /// <summary>
+    /// The call at the lined-up call point, by the runway-spawn rules (<see cref="RunwaySpawnCall"/>); withheld while the pilot
+    /// monitors the tower after a MON (<see cref="MonitoringCall"/>).
+    /// </summary>
     private static void MakeLinedUpCall(PhaseContext ctx, RunwayInfo rwy, RunwaySpawnCallKind kind)
     {
         switch (kind)
@@ -154,19 +157,25 @@ public sealed class LinedUpAndWaitingPhase : Phase
 
         if (ctx.PilotContacts.ResolveFor(ctx.Aircraft, "TWR", rwy.AirportId, ctx.ToEligibilityContext(), false) is { } answering)
         {
-            string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
-            PilotSpeechText line = PilotResponder.BuildLinedUpReady(ctx.Aircraft, rwy.Designator, facilityCallName);
-            PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
-            PilotRequestTracker.RecordRequest(
-                ctx.Aircraft,
-                PilotPendingRequestKind.Takeoff,
-                ctx.ScenarioElapsedSeconds,
-                line,
-                PilotRequestContext.Runway(rwy.Designator, facilityCallName)
-            );
-            ctx.Aircraft.HasAnnouncedLinedUpReady = true;
-            answering.MarkInitialContact(ctx.Aircraft);
+            MonitoringCall.Make(ctx, answering, makesUnpromptedCall: false, () => AnnounceLinedUp(ctx, rwy, answering));
         }
+    }
+
+    private static bool AnnounceLinedUp(PhaseContext ctx, RunwayInfo rwy, PilotAnsweringPosition answering)
+    {
+        string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
+        PilotSpeechText line = PilotResponder.BuildLinedUpReady(ctx.Aircraft, rwy.Designator, facilityCallName);
+        PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        PilotRequestTracker.RecordRequest(
+            ctx.Aircraft,
+            PilotPendingRequestKind.Takeoff,
+            ctx.ScenarioElapsedSeconds,
+            line,
+            PilotRequestContext.Runway(rwy.Designator, facilityCallName)
+        );
+        ctx.Aircraft.HasAnnouncedLinedUpReady = true;
+        answering.MarkInitialContact(ctx.Aircraft);
+        return true;
     }
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)

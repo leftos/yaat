@@ -12,7 +12,8 @@ namespace Yaat.Sim.Pilot;
 /// answers ground calls at the airport (an AI Ground, the solo student, or an AI tower working the cab alone). While a
 /// separately staffed Local answers at the airport, the pilot stays on the tower's frequency until sent to ground (AIM
 /// 4-3-14.c, 4-3-21.c: a <c>CT</c> to ground or a frequency change approved); a combined cab needs no release. Nobody
-/// answering means the call waits, exactly like the parked aircraft's ready-to-taxi call.
+/// answering means the call waits, exactly like the parked aircraft's ready-to-taxi call. After a MON to ground the pilot withholds
+/// the call, and makes it once if left unaddressed (<see cref="MonitoringCall"/>).
 /// </summary>
 public static class TaxiInRequest
 {
@@ -45,6 +46,13 @@ public static class TaxiInRequest
             return false;
         }
 
+        return MonitoringCall.Make(ctx, answering, makesUnpromptedCall: true, () => AskForTaxi(ctx, answering, runwayId, taxiway));
+    }
+
+    /// <summary>The call itself, to <paramref name="answering"/>, naming the parking the arrival picked; none when the layout has none.</summary>
+    private static bool AskForTaxi(PhaseContext ctx, PilotAnsweringPosition answering, string? runwayId, string? taxiway)
+    {
+        AircraftState aircraft = ctx.Aircraft;
         string? parking = PickParking(ctx);
         if (LayoutHasNoParking(ctx, parking))
         {

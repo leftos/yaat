@@ -54,4 +54,31 @@ public sealed record PilotTransmission(
     /// equals <see cref="Text"/>.
     /// </summary>
     public string? RpoText { get; init; }
+
+    /// <summary>
+    /// The earliest second this line may key: set only on a re-call a collision re-queued (<see cref="FrequencyState"/>),
+    /// so the pilot listens for a few seconds before calling again (AIM 4-2-2). Null on every other line, which may key
+    /// as soon as the frequency lets it.
+    /// </summary>
+    public double? EarliestKeySeconds { get; init; }
+
+    /// <summary>
+    /// Whether this dequeued line went out on the air garbled: another pilot keyed at the same instant, so neither was
+    /// received. Set only on the lines <see cref="FrequencyState.DequeueReady"/> hands back from a collision; a queued line
+    /// is never garbled.
+    /// </summary>
+    public bool IsGarbled { get; init; }
+
+    /// <summary>Whether this line is a re-call a collision re-queued (<see cref="EarliestKeySeconds"/> is set).</summary>
+    public bool IsRecall => EarliestKeySeconds is not null;
+}
+
+/// <summary>
+/// Whether a frequency's dequeue may decide that two waiting pilots keyed together, and the frequency's key, which the
+/// seeded draw is keyed on. <see cref="Off"/> is the behaviour of every session that did not record collisions as on.
+/// </summary>
+public readonly record struct RadioCollisionSettings(bool Enabled, string FrequencyKey)
+{
+    /// <summary>No collision is ever drawn.</summary>
+    public static RadioCollisionSettings Off { get; } = new(false, "");
 }

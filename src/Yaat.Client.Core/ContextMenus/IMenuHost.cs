@@ -153,6 +153,15 @@ public interface IMenuHost
     /// <summary>The field elevation in feet of <paramref name="destination"/>, or of the surface's primary airport when it has none.</summary>
     double GetFieldElevation(string? destination);
 
+    /// <summary>
+    /// Arms <paramref name="callsign"/> behind <paramref name="traffic"/> on the surface's ground view: its next point menu for
+    /// the aircraft is titled <c>Behind {traffic}</c> and what it sends waits for that traffic (<see cref="MenuClick.Behind"/>).
+    /// </summary>
+    void ArmBehind(string callsign, string traffic);
+
+    /// <summary>Ends the armed behind once the point menu built for it has sent its command.</summary>
+    void DisarmBehind();
+
     /// <summary>Puts the surface into drawing a route for <paramref name="callsign"/>.</summary>
     void EnterDrawRoute(string callsign);
 

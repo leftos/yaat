@@ -145,6 +145,7 @@ public partial class GroundViewModel : ObservableObject
 
     /// <summary>The scope preview a pointed or focused menu row shows (<see cref="IMenuHost.SetScopePreview"/>); null for none.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownScopePreview))]
     private ScopePreview? _scopePreview;
 
     [ObservableProperty]
@@ -541,6 +542,7 @@ public partial class GroundViewModel : ObservableObject
     partial void OnSelectedAircraftChanged(AircraftModel? value)
     {
         _onSelectionChanged?.Invoke(value);
+        CancelBehindUnlessSelected(value);
 
         if (IsDrawingRoute && value != _drawAircraft)
         {

@@ -97,6 +97,7 @@ log and the router ignores it from a record.
 | `Compound` | every dispatcher-owned verb or chain (`IsAviationCommand`; also an unparseable multi-verb chain or malformed aircraft verb) | Aircraft | Sim: `CommandDispatcher.DispatchCompound` + `ApplyPostDispatch` | Text |
 | `Say` | `SAY*` | Aircraft | Sim: the aviation arm | Text |
 | `SayAgainUnaddressed` | `AGAINU` | Global | Sim: `ActionArms.SayAgainUnaddressed` | Text |
+| `SayStandByUnaddressed` | `STBYU` | Global | Sim: `ActionArms.SayStandByUnaddressed` | Text |
 | `ShowQueued` | `SHOWAT` / `SHOWCOND` | Aircraft | Sim: `ConditionalList.ToLines` → `OnQueuedCommandsShown` | Never |
 | `FlightPlan` | `FP` / `VP` / `DA` / `REMARKS` | Callsign | Sim: `SimulationEngine.AmendFlightPlan` fresh, recording a `RecordedAmendFlightPlan` that carries the state; from a record only the creator tag (the amendment record replays the plan) | Text |
 | `Delete` | `DEL` | Callsign | Sim: `SimulationEngine.DeleteAircraft` | Text |
@@ -138,7 +139,7 @@ through their Sim applier; see [snapshots-and-replay.md](snapshots-and-replay.md
 
 `CommandScopes.SendsWithoutSelection(CanonicalCommandType)` (`Yaat.Sim`) names the typed verbs the desktop client sends with an empty callsign whatever is selected: every verb whose recorded kind has `Global` or `Position` scope (read off `RecordedCommandClassifier.ScopeOf`, so the client and the router cannot disagree), plus `GHOST` (its callsign rides in the argument) and `TIMER` (an empty callsign is the room timer). `CFR` and the other aircraft-scoped verbs are not in it.
 
-`AGAINU` (the unaddressed say again) is one such Global verb that students never type: `MainViewModel.AsUnaddressedSayAgain` rewrites a typed `AGAIN CS` (always) and a bare `AGAIN` (only with nothing selected) to it before the global check. Its arm picks the pilot when it applies, from snapshotted state, so the callsign-free record replays onto the same pilot.
+`AGAINU` (the unaddressed say again) and `STBYU` (the unaddressed stand by) are Global verbs students need not type: `MainViewModel.AsUnaddressedAnswer` rewrites to `AGAINU` a typed `AGAIN CS` (always), a bare `AGAIN` (only with nothing selected) and a whole-line "BLOCKED, SAY AGAIN" (always), and to `STBYU` a bare `STBY` / `STANDBY` with nothing selected, before the global check. Each arm picks its pilots from snapshotted state, so the callsign-free record replays onto the same ones.
 
 The client routes them through `MainViewModel.GlobalCommandHandlerFor`, its one table of handlers; a test holds the table and `SendsWithoutSelection` to the same set. [client-mainviewmodel.md](client-mainviewmodel.md) has the client's step order.
 
@@ -276,10 +277,10 @@ Threaded through `DispatchCompound` and every handler. Holds:
 | `SoloTrainingMode`, `SoloRpoCommandsAllowed`, `RpoShowPilotSpeech` | scenario flags |
 | `ScriptedArm` | required, nullable: the engine's scripted route (`ApplyScriptedArm`) for a room-wide squawk a chain carries; null in a test harness, where such a chain is refused; the dry run swaps in one that answers success without running the body |
 | `IsScenarioScripted` | the dispatch is a scenario preset, the automated tower or an AI controller, never the student establishing contact (see `DispatchOrigin`) |
-| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
-| `FacilityHint` | the issuing position's facility, else the student position's, which `CT` uses to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
+| `IsControllerAi` | an AI controller issued the dispatch (`IsScenarioScripted` is then true too), so its `CT`/`MON`/`FCA` retunes the pilot where a preset's does not; kept on the queued `CommandBlock` or `DeferredDispatch` |
+| `FacilityHint` | the issuing position's facility, else the student position's, which `CT` and `MON` use to resolve a callsign listed under more than one facility; kept on the queued `CommandBlock` or `DeferredDispatch` so it applies when that fires |
 | `TerminalEmitter` | broadcasts SAY-class verbs to the terminal log; **null in dry-run / tests**, otherwise SAYs would fire twice |
-| `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
+| `SpeechContextFor` | aircraft → `PilotSpeechContext` for the CT/MON/FCA readbacks a handler builds: the engine's `PilotSpeechContextFor` on its sites, `PilotSpeechContext.Canonical` on non-answering paths and in tests |
 | `PreserveConditionals` | true when a deferred dispatch fires its payload (`SimulationEngine.ProcessDeferredDispatches`), and on the context a snapshot restore rebuilds queued-block closures with (`CommandDispatcher.RehydrateRestoredBlock`); makes a fired payload preserve pending triggered conditionals + sibling deferrals instead of superseding them. Every other call site passes false |
 
 Adding a new contextual flag to handlers? Add it to `DispatchContext`, set it at the call sites in `SimulationEngine` / `RoomEngine`, and read from `ctx`. Don't pass it as a parameter — the bundle exists to avoid signature creep.
@@ -386,7 +387,9 @@ Three things create a deferred dispatch:
 
 Blocks sequenced after it with `;` (a trailing `RNS`) are held behind the counting-down wait by `ApplyReadyConditionalBlocks`/`NotifyFixSequenced` so they run once it completes, honoring `;` sequencing even when a perpetual CFIX `Navigation` block keeps the queue pinned at index 0.
 
-`ProcessDeferredDispatches` (a per-tick step) ticks every aircraft's `DeferredDispatches` each 0.25 s sub-tick — decrementing seconds, accumulating distance, or evaluating the give-way condition — and re-dispatches the payload through `DispatchCompound` on expiry. WAIT/BEHIND/distance expiries emit a `[Deferred] … →` terminal line; reaction delays fire silently (the controller already saw the acknowledgement at issue time). A deferral whose fire-time dispatch is refused anyway (state changed during the delay, or the issue-time check was skipped) still emits `[Deferred] could not apply: …`; that backstop stays.
+`ProcessDeferredDispatches` (a per-tick step) ticks every aircraft's `DeferredDispatches` each 0.25 s sub-tick — decrementing seconds, accumulating distance, or evaluating the give-way condition — and re-dispatches the payload through `DispatchCompound` on expiry. A give-way judged by the path a push or `FOLLOWG` would drive is evaluated only on the first sub-tick of each second ([conflict-and-visual-detection.md](conflict-and-visual-detection.md), Deferred form).
+
+WAIT/BEHIND/distance expiries emit a `[Deferred] … →` terminal line; reaction delays fire silently (the controller already saw the acknowledgement at issue time). A deferral whose fire-time dispatch is refused anyway (state changed during the delay, or the issue-time check was skipped) still emits `[Deferred] could not apply: …`; that backstop stays.
 
 **Dispatch order and the pushback hold.** Ready deferrals dispatch in the order their timers expired, with insertion order breaking ties. A countdown keeps running below zero while its command is held, so ascending `RemainingSeconds` is expiry order, and the snapshot carries it across a restore; `PendingCommandText` clamps it to zero for display, and a command still listed with no time left shows `after pushback` under a `PushbackPhase`, else `next`.
 
@@ -624,7 +627,7 @@ ActionOutcome.cs               # ActionOutcome (result, the record produced, tra
 ActionRefusals.cs              # HostOnly (no arm in the track table for the verb) / NoScenario / AircraftNotFound — the results for an action no body on this run can apply
 ReactionDelayPolicy.cs         # Decide(scenario, world, aircraft, compound, baked): baked wins; else null when no range is active, the compound carries
                                # an unsupported verb (refused at once by DispatchCompound rather than delayed), explicit leading timing
-                               # (WAIT/WAITD/BEHIND), is purely comm (CON/FCA/ACK/AGAIN), or contains any "Sim Control" instructor verb
+                               # (WAIT/WAITD/BEHIND), is purely comm (CON/MON/FCA/ACK/AGAIN), or contains any "Sim Control" instructor verb
                                # (FHN/CMN/SPDN/WARP/WARPG/TRATE/DEL — WAIT/WAITD skipped); else sample ReactionDelayRng and clamp to the latest
                                # pending reaction deferral so issue order is preserved
 ActionScope.cs                 # Global / Callsign / Aircraft / Position — what the action router resolves before an arm runs (a property of the RecordedCommandKind)

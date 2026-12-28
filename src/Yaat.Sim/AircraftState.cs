@@ -364,6 +364,13 @@ public class AircraftState
     public bool HasControllerAcknowledgedInitialContact { get; set; }
 
     /// <summary>
+    /// Whether a re-call of this pilot's garbled line (<see cref="Pilot.PilotTransmission.IsRecall"/>) waits on the frequency
+    /// it is tuned to: true from the collision that queued it until it airs clean or is dropped. Set only by
+    /// <see cref="SimulationWorld"/>'s pilot-transmission drain and its re-call cancel, so a replay sets it on the same second.
+    /// </summary>
+    public bool HasQueuedRecall { get; set; }
+
+    /// <summary>
     /// The position the pilot is tuned to, or null when nothing has recorded one (the pilot is on the student's side). Set
     /// by a human CT (to the target, <see cref="TrackOwner.Elsewhere"/> when the target resolves to no position) and a human
     /// FCA (to <see cref="TrackOwner.Elsewhere"/>), in both solo training and RPO modes; by the airborne spawn stamp; and,
@@ -379,6 +386,41 @@ public class AircraftState
     /// position. Snapshot-serialized so a restored session does not warn again.
     /// </summary>
     public bool AirborneCheckInHeldWarned { get; set; }
+
+    /// <summary>
+    /// The position a <c>MON</c> sent the pilot to monitor (the target it tuned to, the student's own position included), or
+    /// null when the pilot is not monitoring. While set, the pilot makes none of the calls it would otherwise make to that
+    /// position unprompted (<see cref="Pilot.MonitoringCall"/>); its read-backs are never withheld. Cleared by the next
+    /// <c>CT</c>, <c>FCA</c> or <c>MON</c>, and by any instruction accepted from the monitored position. Snapshot-serialized.
+    /// </summary>
+    public TrackOwner? MonitoringUntilAddressed { get; private set; }
+
+    /// <summary>
+    /// The scenario time the first call withheld under the monitoring mark would have been made: the clock of
+    /// <see cref="Pilot.MonitoringCall.UnpromptedCallDelaySeconds"/>. Null until a call is withheld; kept when the mark clears, so
+    /// the withheld call waits out a pending reaction delay, and cleared once it is made.
+    /// </summary>
+    public double? MonitorWithheldCallAtSeconds { get; set; }
+
+    /// <summary>Sets the monitoring mark to <paramref name="position"/>, restarting the withheld call's clock.</summary>
+    public void StartMonitoring(TrackOwner position)
+    {
+        MonitoringUntilAddressed = position;
+        MonitorWithheldCallAtSeconds = null;
+    }
+
+    /// <summary>Clears the monitoring mark: the pilot calls as usual again, a withheld call first.</summary>
+    public void StopMonitoring() => MonitoringUntilAddressed = null;
+
+    /// <summary>
+    /// Ends ground monitoring as the aircraft leaves the ground: the mark and the withheld call's time both go, since no ground
+    /// call is owed airborne.
+    /// </summary>
+    public void EndGroundMonitoring()
+    {
+        MonitoringUntilAddressed = null;
+        MonitorWithheldCallAtSeconds = null;
+    }
 
     /// <summary>
     /// The airport the pilot was cleared to: its filed destination at spawn, or the RPO's <c>APT</c>. The pilot flies
@@ -971,8 +1013,11 @@ public class AircraftState
             HasMadeInitialContact = dto.HasMadeInitialContact,
             AiInitialContactPositionIds = new SortedSet<string>(dto.AiInitialContactPositionIds ?? [], StringComparer.Ordinal),
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
+            HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
+            MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
+            MonitorWithheldCallAtSeconds = dto.MonitorWithheldCallAtSeconds,
             ClearedDestination = dto.ClearedDestination ?? "",
             FiledCruiseAltitudeFt = dto.FiledCruiseAltitudeFt,
             ClimbViaCruiseCapFt = dto.ClimbViaCruiseCapFt,
@@ -1116,8 +1161,11 @@ public class AircraftState
             HasMadeInitialContact = HasMadeInitialContact,
             AiInitialContactPositionIds = AiInitialContactPositionIds.Count == 0 ? null : [.. AiInitialContactPositionIds],
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
+            HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
+            MonitoringUntilAddressed = MonitoringUntilAddressed?.ToSnapshot(),
+            MonitorWithheldCallAtSeconds = MonitorWithheldCallAtSeconds,
             ClearedDestination = ClearedDestination,
             FiledCruiseAltitudeFt = FiledCruiseAltitudeFt,
             ClimbViaCruiseCapFt = ClimbViaCruiseCapFt,

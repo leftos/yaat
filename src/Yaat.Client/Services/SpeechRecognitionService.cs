@@ -1014,9 +1014,9 @@ public sealed class SpeechRecognitionService(
     }
 
     /// <summary>
-    /// True when <paramref name="canonical"/> addresses no aircraft — the unaddressed say again <c>AGAINU</c> and its
-    /// callsign-only form <c>AGAINU CS</c> — so an accurate press whose decode named no callsign still keeps and dispatches
-    /// it instead of withholding the command and reporting a callsign-unclear status.
+    /// True when <paramref name="canonical"/> addresses no aircraft — the unaddressed say again <c>AGAINU</c>, its
+    /// callsign-only form <c>AGAINU CS</c>, and the unaddressed stand by <c>STBYU</c> — so an accurate press whose decode named
+    /// no callsign still keeps and dispatches it instead of withholding the command and reporting a callsign-unclear status.
     /// </summary>
     private static bool CommandNeedsNoCallsign(string? canonical)
     {
@@ -1027,7 +1027,7 @@ public sealed class SpeechRecognitionService(
 
         string verb = canonical.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].ToUpperInvariant();
         return CommandRegistry.AliasToCanonicType.TryGetValue(verb, out CanonicalCommandType type)
-            && (type == CanonicalCommandType.SayAgainUnaddressed);
+            && (type is CanonicalCommandType.SayAgainUnaddressed or CanonicalCommandType.SayStandByUnaddressed);
     }
 
     /// <summary>

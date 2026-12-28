@@ -302,6 +302,16 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
 
     public void HighlightAircraft(string? callsign) => Highlights.Add(callsign);
 
+    /// <summary>Every behind armed (<see cref="IMenuHost.ArmBehind"/>), in order: the aircraft instructed and the traffic.</summary>
+    public List<(string Callsign, string Traffic)> BehindArms { get; } = [];
+
+    public void ArmBehind(string callsign, string traffic) => BehindArms.Add((callsign, traffic));
+
+    /// <summary>How many times the armed behind was ended after a send (<see cref="IMenuHost.DisarmBehind"/>).</summary>
+    public int BehindDisarms { get; private set; }
+
+    public void DisarmBehind() => BehindDisarms++;
+
     /// <summary>A parked B738 ground traffic row for <paramref name="callsign"/>, which the follow and give-way submenus list.</summary>
     public static MenuGroundTrafficRow ParkedRow(string callsign) =>
         new(callsign, "B738", 600, "at parking · gate 1")

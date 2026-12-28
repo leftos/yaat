@@ -4,21 +4,26 @@ How to build a screenshot scene in `tools/Yaat.GuideCapture` that renders the sa
 
 ## What a run does
 
-`dotnet run --project tools/Yaat.GuideCapture -- --scene <name> [--out <dir>] [--scale <n>]`, from the yaat-server checkout's root (never from yaat), with yaat checked out beside it as `../yaat`, through `tools/gate.ps1` (`-Slot heavy`; every run is routed: write `--out .tmp/<dir>` inside the yaat-server checkout, never `--local`, and copy a PNG meant for the yaat checkout there after the run). It boots yaat-server in-process (Development, `RequireVatsimAuth=false`, `LiveTraffic:Enabled`, `Yaat:Udp:Enabled=false`), opens the scene's window headless with real Skia pixels, and writes `<out>/<scene.Name>.png`.
+`dotnet run --project tools/Yaat.GuideCapture -- [--scene <name>[,<name>...]] [--out <dir>] [--scale <n>]`, from the yaat-server checkout's root (never from yaat), with yaat checked out beside it as `../yaat`, through `tools/gate.ps1` (`-Slot heavy`; every run is routed: write `--out .tmp/<dir>` inside the yaat-server checkout, never `--local`, and copy a PNG meant for the yaat checkout there after the run).
 
-- `--out` defaults to the scene's own folder (`Scene.DefaultOutDir`) in the yaat checkout: `docs/user-guide/img/`, or `docs/releases/img/` for a showcase scene, one named `whats-new-<topic>`. Without `--out` a PNG goes under the yaat checkout (`CaptureContext.RepoRoot`, from the `YaatRoot` assembly metadata) whatever the current directory; an explicit `--out` is relative to the current directory. The run fails fast when `YaatRoot` is missing, is not a yaat checkout (no `yaat.slnx`), or is the `extern/yaat` submodule (no `../yaat` beside the server checkout). A showcase scene runs only when named with `--scene`; a plain run skips every `whats-new-*` scene (`SceneCatalog.Select`).
+It boots yaat-server in-process (Development, `RequireVatsimAuth=false`, `LiveTraffic:Enabled`, `Yaat:Udp:Enabled=false`, `Nexrad:Enabled=false`, an empty temp folder as content root), opens each scene's window headless with real Skia pixels, and writes `<out>/<scene.Name>.png`.
+
+`--scene` takes one comma-separated list, captured with one server boot in catalog order. A name that matches no scene exits 1 before the boot, naming the unknown ones and listing the available scenes; a repeated `--scene` or an empty entry exits 2.
+
+- `--out` defaults to the scene's own folder (`Scene.DefaultOutDir`) in the yaat checkout: `docs/user-guide/img/`, or `docs/releases/img/` for a showcase scene, one named `whats-new-<topic>`. Without `--out` a PNG goes under the yaat checkout (`CaptureContext.RepoRoot`, from the `YaatRoot` assembly metadata) whatever the current directory; an explicit `--out` is relative to the current directory. The run fails fast when `YaatRoot` is missing, is not a yaat checkout (no `yaat.slnx`), or is the `extern/yaat` submodule (no `../yaat` beside the server checkout). A showcase scene runs only when named in `--scene`; a plain run skips every `whats-new-*` scene (`SceneCatalog.Select`).
 - Re-running a guide scene with no `--out` rewrites its tracked PNG byte-identically, so it is a safe check that a change did not move the picture.
 - A fresh worktree's first capture downloads CIFP, which adds to that run's time.
-- Output is deterministic, from four pins set in `Program.cs` and `Capture/Runner.cs`:
+- Output is deterministic, from the pins set in `Program.cs`, `Capture/Runner.cs` and `Server/InProcessServer.cs`:
   - The clocks: `FixedTimeProvider.CaptureInstant` (2026-01-15 18:30Z) for the server's terminal stamps, the terminal and every wall-clock view; the live-traffic sync reads `SimLockedClock` (that instant plus the bound room's elapsed sim seconds, through yaat-server's `LiveTrafficClock`), which is also the clock `LiveTrafficScene` stamps its samples with; and the Radar's blinking tokens are pinned on (`MapBlink.Clock`), so they are always drawn.
   - The scenario seed (`CaptureRngSeed`).
   - The navigation data, loaded once before any window opens (`CaptureStartupLoads`), so no window's radar races its own load against the scenario bootstrap.
   - A full redraw before each capture (`Runner.ForceFullRedraw`): the retained frame is redrawn with the background swapped, so no pixel depends on the redraw history.
+  - The server's configuration: no appsettings file is read (the content root is a fresh empty folder), NEXRAD and UDP are off, and the run stops if `Nexrad:Enabled` or `Yaat:Udp:Enabled` is not off. No capture fetches or draws NEXRAD.
 
   A scene that reads `DateTime.Now`, `Random.Shared`, `Environment.TickCount64` or real time breaks this.
 - GuideCapture keeps no Radar state between scenes (`Program.cs` sets `MainViewModel.ScopeStoreFactory` to a factory that returns no stores), so every scene opens the Radar with its default range, maps and template.
-- A full-catalogue run shares process state across scenes (the server, its rooms, static clocks and preferences a scene did not put back), so a picture fault can appear only in the full run and not with `--scene`. GuideCapture writes no client log; debug a scene with its own console lines.
-- Each run pays the server boot, the room, the scenario load and whatever sim time the scene advances. A scenario-based scene that advances 480 s costs about 1.5 to 2.5 minutes before its own step runs, so every retry pays it again.
+- A full-catalogue run shares process state across scenes (the server, its rooms, static clocks and preferences a scene did not put back), so a picture fault can appear only in a full run or a longer `--scene` list and not with its scene named alone. GuideCapture writes no client log; debug a scene with its own console lines.
+- Each run pays the server boot once, and each scene its room, scenario load and whatever sim time it advances. A scenario-based scene that advances 480 s costs about 1.5 to 2.5 minutes before its own step runs, so every retry pays it again.
 
 ## The scene contract
 

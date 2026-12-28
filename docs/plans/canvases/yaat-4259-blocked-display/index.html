@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-4259 · showing a blocked call</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 40px;background:#1C1D20;color:#ECEDEF;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 6px}
+h2{font-size:16px;margin:34px 0 4px;color:#ECEDEF}
+.q{color:#9DA3AD;margin:0 0 12px;max-width:1300px}
+.intro{color:#C9CDD3;max-width:1300px;margin:0 0 6px}
+.legend{color:#9DA3AD;font-size:12px;margin:8px 0 0}
+.legend .sw{display:inline-block;width:26px;height:12px;border:1.5px dashed #E6B422;vertical-align:-2px;margin-right:4px;border-radius:2px}
+.lanes{display:grid;gap:12px;align-items:start}
+.lanes.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lanes.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lane{background:#252629;border:1px solid #3A3C41;border-radius:8px;padding:10px 8px 12px}
+.lane.ref{background:#202124;border-style:dashed}
+.lane h3{margin:0;font-size:14px;color:#ECEDEF}
+.lane.ref h3{color:#9DA3AD}
+.cap{margin:2px 0 10px;color:#9DA3AD;font-size:12px}
+.note{margin:8px 0 0;color:#9DA3AD;font-size:12px}
+/* Terminal: TerminalPanelView.axaml + Palette.axaml (Dark) + TerminalColorScheme defaults */
+.term{border:1px solid #3A3C41;border-radius:6px;overflow:hidden;background:#16171A}
+.term-hdr{display:flex;align-items:center;flex-wrap:wrap;gap:2px;background:#2D2F33;border-bottom:1px solid #34363B;padding:6px 8px}
+.t-title{font-weight:700;font-size:12px;color:#9DA3AD;margin-right:6px}
+.t-spacer{flex:1}
+.t-ts{font-size:11px;color:#9DA3AD;padding:1px 4px;margin-right:2px;border:1px solid #3A3C41;border-radius:3px;background:#2D2F33}
+.chip{font-size:11px;padding:1px 4px;border-radius:10px;background:#101114;border:1px solid #8EB8FF;line-height:1.3}
+.term-body{padding:4px;font-family:"JetBrains Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:12px;line-height:1.35}
+.ln{white-space:pre-wrap;word-break:break-word;padding:0 2px}
+.ln.ann{outline:1.5px dashed #E6B422;outline-offset:0;border-radius:2px}
+.ln.ann + .ln.ann{outline-offset:0}
+/* Scope + dock card: ScopeRenderer (LensColor magenta, STARS owned white / unowned 50,205,50) + ScopeViewCard */
+.frame{margin-top:8px}
+.flabel{font-size:12px;color:#C9CDD3;margin:0 0 4px}
+.frow{display:flex;gap:10px;align-items:flex-start}
+.scope{display:block;border:1px solid #3A3C41;flex:none}
+.scope text{font-family:"JetBrains Mono",Consolas,monospace;font-size:12px}
+.scope .owned{fill:#fff}.scope .unowned{fill:#32CD32}.scope .lens{fill:#FF00FF}.scope .map{fill:#8c8c8c;font-size:11px}
+.card{border:1px solid #22313b;background:#0a1015;font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;min-width:300px;flex:1}
+.card-hdr{display:flex;justify-content:space-between;background:#10181e;color:#c9d4dc;padding:2px 8px}
+.card-btn{padding:0 6px}
+.card-body{padding:6px 8px}
+.qrow{color:#32CD32;white-space:pre}
+.replaybar{font-size:12px;color:#ECEDEF;background:#2D2F33;border:1px solid #3A3C41;border-radius:6px;padding:4px 8px;margin-bottom:6px}
+.foot{margin-top:36px;color:#7D838B;font-size:12px;max-width:1300px}
+</style></head><body>
+<h1>YAAT-4259 · showing a blocked call</h1>
+<p class="intro">Solo session at KOAK; the student works Oakland Tower on one frequency. At 09:42:06 two simulated pilots key together: <b>N123AB</b> calling for taxi from KAISER RAMP and <b>SWA1234</b> checking in on a 6 mile final. Neither call gets through. The instructor/RPO terminal shows both full lines marked garbled; the student sees a "(blocked)" line. Each pilot re-calls a few seconds later (N123AB 09:42:11, SWA1234 09:42:14).</p>
+<p class="legend"><span class="sw"></span>mock annotation only (the client draws no box): the lines the blocked call produces.</p>
+
+<h2>1 · The student's terminal line for a blocked call</h2>
+<p class="q">Which line does the student's terminal show while two calls block each other? The left panel is the instructor's terminal for reference.</p>
+<div class="lanes c4">
+<div class="lane ref" id="q1-ref"><h3>Reference: instructor / RPO terminal</h3><p class="cap">Both full lines, each marked (garbled); not a choice.</p><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   N123AB  Oakland Tower, at KAISER RAMP, with information Charlie, ready to taxi. (garbled)</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   SWA1234  Oakland Tower, 6 mile final runway 30. (garbled)</div></div></div></div>
+<div class="lane" id="q1-a"><h3>(a) One line, callsign blank</h3><p class="cap">One "(blocked)" line; the callsign column is left out.</p><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   (blocked)</div></div></div></div>
+<div class="lane" id="q1-b"><h3>(b) One line naming both</h3><p class="cap">One "(blocked)" line whose callsign column names both pilots.</p><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   N123AB, SWA1234  (blocked)</div></div></div></div>
+<div class="lane" id="q1-c"><h3>(c) One line per call</h3><p class="cap">One "(blocked)" line for each call, each with its callsign.</p><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   N123AB  (blocked)</div><div class="ln ann" style="color:#32CD32">09:42:06  SAY   SWA1234  (blocked)</div></div></div></div>
+</div>
+
+<h2>2 · The student's check-in tag and RPO queue while the call is unheard</h2>
+<p class="q">The pilot lens's check-in tag (magenta, beside the track) and the PILOT LENS · RPO QUEUE card. SWA1234 is the student's track and has shown NO CALL since its hand-off; N123AB on the ramp is not the student's track.</p>
+<div class="lanes c2">
+<div class="lane" id="q2-a"><h3>(a) Hidden until heard</h3><p class="cap">N123AB's CALL TAXI and SWA1234's check-in wait until each pilot's re-call gets through.</p><div class="frame"><div class="flabel">09:42:06 · both calls blocked, the student heard only a squeal</div><div class="frow"><svg class="scope" viewBox="0 0 440 220" width="440" height="220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="440" height="220" fill="#000"/>
+  <g stroke="#8c8c8c" stroke-width="1.5" fill="none" opacity="0.75">
+    <line x1="90" y1="70" x2="210" y2="118"/>
+    <line x1="40" y1="34" x2="128" y2="56"/>
+    <line x1="44" y1="48" x2="132" y2="70"/>
+  </g>
+  <line x1="210" y1="118" x2="440" y2="210" stroke="#8c8c8c" stroke-width="1" stroke-dasharray="4 6" opacity="0.5"/>
+  <text x="104" y="108" class="map">KOAK</text>
+  <text x="146" y="56" class="unowned">*</text>
+  <line x1="155" y1="47" x2="168" y2="34" stroke="#32CD32" stroke-width="1"/>
+  <text x="170" y="31" class="unowned">N123AB</text>
+
+  <text x="346" y="178" class="owned">T</text>
+  <line x1="355" y1="169" x2="368" y2="156" stroke="#fff" stroke-width="1"/>
+  <text x="370" y="139" class="owned">SWA1234</text>
+  <text x="370" y="153" class="owned">020 140</text>
+  <text x="356" y="192" class="lens">NO CALL</text>
+</svg><div class="card"><div class="card-hdr"><span>PILOT LENS · RPO QUEUE 1</span><span class="card-btn">–</span></div><div class="card-body"><div class="qrow">SWA1234 not checked in (no VCI) !</div></div></div></div></div><div class="frame"><div class="flabel">09:42:11 · N123AB re-calls and is heard clean (SWA1234 re-calls at 09:42:14)</div><div class="frow"><svg class="scope" viewBox="0 0 440 220" width="440" height="220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="440" height="220" fill="#000"/>
+  <g stroke="#8c8c8c" stroke-width="1.5" fill="none" opacity="0.75">
+    <line x1="90" y1="70" x2="210" y2="118"/>
+    <line x1="40" y1="34" x2="128" y2="56"/>
+    <line x1="44" y1="48" x2="132" y2="70"/>
+  </g>
+  <line x1="210" y1="118" x2="440" y2="210" stroke="#8c8c8c" stroke-width="1" stroke-dasharray="4 6" opacity="0.5"/>
+  <text x="104" y="108" class="map">KOAK</text>
+  <text x="146" y="56" class="unowned">*</text>
+  <line x1="155" y1="47" x2="168" y2="34" stroke="#32CD32" stroke-width="1"/>
+  <text x="170" y="31" class="unowned">N123AB</text>
+  <text x="156" y="70" class="lens">CALL TAXI</text>
+  <text x="346" y="178" class="owned">T</text>
+  <line x1="355" y1="169" x2="368" y2="156" stroke="#fff" stroke-width="1"/>
+  <text x="370" y="139" class="owned">SWA1234</text>
+  <text x="370" y="153" class="owned">020 140</text>
+  <text x="356" y="192" class="lens">NO CALL</text>
+</svg><div class="card"><div class="card-hdr"><span>PILOT LENS · RPO QUEUE 2</span><span class="card-btn">–</span></div><div class="card-body"><div class="qrow">N123AB calling TAXI !</div><div class="qrow">SWA1234 not checked in (no VCI) !</div></div></div></div></div></div>
+<div class="lane" id="q2-b"><h3>(b) Shown at once (today)</h3><p class="cap">The blocked calls count at once: CALL TAXI appears and NO CALL clears before the student heard either pilot.</p><div class="frame"><div class="flabel">09:42:06 · both calls blocked, the student heard only a squeal</div><div class="frow"><svg class="scope" viewBox="0 0 440 220" width="440" height="220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="440" height="220" fill="#000"/>
+  <g stroke="#8c8c8c" stroke-width="1.5" fill="none" opacity="0.75">
+    <line x1="90" y1="70" x2="210" y2="118"/>
+    <line x1="40" y1="34" x2="128" y2="56"/>
+    <line x1="44" y1="48" x2="132" y2="70"/>
+  </g>
+  <line x1="210" y1="118" x2="440" y2="210" stroke="#8c8c8c" stroke-width="1" stroke-dasharray="4 6" opacity="0.5"/>
+  <text x="104" y="108" class="map">KOAK</text>
+  <text x="146" y="56" class="unowned">*</text>
+  <line x1="155" y1="47" x2="168" y2="34" stroke="#32CD32" stroke-width="1"/>
+  <text x="170" y="31" class="unowned">N123AB</text>
+  <text x="156" y="70" class="lens">CALL TAXI</text>
+  <text x="346" y="178" class="owned">T</text>
+  <line x1="355" y1="169" x2="368" y2="156" stroke="#fff" stroke-width="1"/>
+  <text x="370" y="139" class="owned">SWA1234</text>
+  <text x="370" y="153" class="owned">020 140</text>
+
+</svg><div class="card"><div class="card-hdr"><span>PILOT LENS · RPO QUEUE 1</span><span class="card-btn">–</span></div><div class="card-body"><div class="qrow">N123AB calling TAXI !</div></div></div></div></div><div class="frame"><div class="flabel">09:42:11 · N123AB re-calls and is heard clean (SWA1234 re-calls at 09:42:14)</div><div class="frow"><svg class="scope" viewBox="0 0 440 220" width="440" height="220" xmlns="http://www.w3.org/2000/svg">
+  <rect width="440" height="220" fill="#000"/>
+  <g stroke="#8c8c8c" stroke-width="1.5" fill="none" opacity="0.75">
+    <line x1="90" y1="70" x2="210" y2="118"/>
+    <line x1="40" y1="34" x2="128" y2="56"/>
+    <line x1="44" y1="48" x2="132" y2="70"/>
+  </g>
+  <line x1="210" y1="118" x2="440" y2="210" stroke="#8c8c8c" stroke-width="1" stroke-dasharray="4 6" opacity="0.5"/>
+  <text x="104" y="108" class="map">KOAK</text>
+  <text x="146" y="56" class="unowned">*</text>
+  <line x1="155" y1="47" x2="168" y2="34" stroke="#32CD32" stroke-width="1"/>
+  <text x="170" y="31" class="unowned">N123AB</text>
+  <text x="156" y="70" class="lens">CALL TAXI</text>
+  <text x="346" y="178" class="owned">T</text>
+  <line x1="355" y1="169" x2="368" y2="156" stroke="#fff" stroke-width="1"/>
+  <text x="370" y="139" class="owned">SWA1234</text>
+  <text x="370" y="153" class="owned">020 140</text>
+
+</svg><div class="card"><div class="card-hdr"><span>PILOT LENS · RPO QUEUE 1</span><span class="card-btn">–</span></div><div class="card-body"><div class="qrow">N123AB calling TAXI !</div></div></div></div></div></div>
+</div>
+
+<h2>3 · A replayed recording shown to the instructor</h2>
+<p class="q">The instructor loads the session's recording and scrubs to the blocked call. Which form does the replayed terminal show?</p>
+<div class="lanes c2">
+<div class="lane" id="q3-a"><h3>(a) The instructor's form</h3><p class="cap">Full lines marked (garbled), as the instructor saw them live.</p><div class="replaybar">▶ Replay · KOAK solo session recording · 12:06 / 41:30</div><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK+SIM</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  [11:44]  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  [11:58]  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  [12:06]  SAY   N123AB  Oakland Tower, at KAISER RAMP, with information Charlie, ready to taxi. (garbled)</div><div class="ln ann" style="color:#32CD32">09:42:06  [12:06]  SAY   SWA1234  Oakland Tower, 6 mile final runway 30. (garbled)</div><div class="ln" style="color:#32CD32">09:42:11  [12:11]  SAY   N123AB  Oakland Tower, at KAISER RAMP, with information Charlie, ready to taxi.</div><div class="ln" style="color:#32CD32">09:42:14  [12:14]  SAY   SWA1234  Oakland Tower, 6 mile final runway 30.</div></div></div><p class="note">The recording stores the full text, so a student who replays it sees the full lines too.</p></div>
+<div class="lane" id="q3-b"><h3>(b) The student's form</h3><p class="cap">"(blocked)", as the student heard it (callsign column as question 1 settles).</p><div class="replaybar">▶ Replay · KOAK solo session recording · 12:06 / 41:30</div><div class="term"><div class="term-hdr"><span class="t-title">Terminal</span><span class="t-spacer"></span><span class="t-ts">CLK+SIM</span><span class="chip" style="color:#FFFFFF">CMD</span><span class="chip" style="color:#D3D3D3">RSP</span><span class="chip" style="color:#808080">SYS</span><span class="chip" style="color:#32CD32">SAY</span><span class="chip" style="color:#FFA500">WRN</span><span class="chip" style="color:#FF0000">ERR</span><span class="chip" style="color:#00FFFF">CHAT</span><span class="chip" style="color:#FFB000">TDLS</span><span class="chip" style="color:#C586C0">STRP</span></div><div class="term-body"><div class="ln" style="color:#32CD32">09:41:44  [11:44]  SAY   AAL789  Runway 30, cleared to land, AAL789.</div><div class="ln" style="color:#32CD32">09:41:58  [11:58]  SAY   N456CD  Taxi to runway 33 via B, N456CD.</div><div class="ln ann" style="color:#32CD32">09:42:06  [12:06]  SAY   (blocked)</div><div class="ln" style="color:#32CD32">09:42:11  [12:11]  SAY   N123AB  Oakland Tower, at KAISER RAMP, with information Charlie, ready to taxi.</div><div class="ln" style="color:#32CD32">09:42:14  [12:14]  SAY   SWA1234  Oakland Tower, 6 mile final runway 30.</div></div></div><p class="note">The recording stores only what the student saw; the instructor cannot read the blocked calls in a replay.</p></div>
+</div>
+
+<p class="foot">Copied from the client: terminal line format (TerminalPanelView.FormatEntry: time, kind tag padded to 4, initials, callsign, message, two spaces apart), header and chips (TerminalPanelView.axaml), dark palette (Yaat.Client.Strips/Theming/Palette.axaml), line colours (TerminalColorScheme defaults; pilot lines are SAY green), mono font (App.axaml MonoFont, 12 px), check-in labels (ScopeCheckIn.LabelOf), queue rows and title (RpoQueueRows, RpoQueueViewModel), card colours (ScopeViewCard). The scope picture, the terminal filter box (left out for width) and the replay bar are approximations.</p>
+</body></html>

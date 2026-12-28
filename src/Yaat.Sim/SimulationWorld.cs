@@ -557,8 +557,13 @@ public sealed class SimulationWorld
     /// <paramref name="elapsedSeconds"/>, the second it was dispatched: one per successful command dispatch, however many
     /// commands it chained.
     /// </summary>
-    public void RecordControllerTransmission(string frequencyKey, double elapsedSeconds, double durationSeconds) =>
-        Frequency(frequencyKey).ActivityMeter.Record(elapsedSeconds - durationSeconds, durationSeconds);
+    public void RecordControllerTransmission(string frequencyKey, double elapsedSeconds, double durationSeconds)
+    {
+        FrequencyState frequency = Frequency(frequencyKey);
+        frequency.ActivityMeter.Record(elapsedSeconds - durationSeconds, durationSeconds);
+        // The controller spoke: the pilots holding off after a garble no longer wait for the blocked ones' re-calls.
+        frequency.ReleaseGarbleHold();
+    }
 
     /// <summary>
     /// The frequency key of a pilot tuned to <paramref name="tunedPosition"/>: the position's callsign, its own key for
@@ -660,27 +665,128 @@ public sealed class SimulationWorld
     /// check-in's butt-in draw, so a replay keys the same pilot at the same second. <paramref name="studentPosition"/> is
     /// the student's position, against which a pilot's tuned position says whether a pending say again is dropped.
     /// </summary>
-    public List<PilotTransmission> DrainReadyPilotTransmissions(double elapsedSeconds, int rngSeed, TrackOwner? studentPosition)
+    public List<PilotTransmission> DrainReadyPilotTransmissions(double elapsedSeconds, int rngSeed, TrackOwner? studentPosition) =>
+        DrainReadyPilotTransmissions(elapsedSeconds, rngSeed, studentPosition, radioCollisions: false);
+
+    /// <summary>
+    /// The drain of <see cref="DrainReadyPilotTransmissions(double, int, TrackOwner?)"/>, where
+    /// <paramref name="radioCollisions"/> (<see cref="Simulation.SimScenarioState.RadioCollisions"/>) lets two waiting
+    /// pilots key together on a frequency that goes quiet. A garbled line is handed back with the rest but recorded as no
+    /// aircraft's last transmission, and a re-call whose pilot has left its frequency or the world is dropped first.
+    /// </summary>
+    public List<PilotTransmission> DrainReadyPilotTransmissions(double elapsedSeconds, int rngSeed, TrackOwner? studentPosition, bool radioCollisions)
     {
         var result = new List<PilotTransmission>();
         lock (_lock)
         {
             EnqueuePendingPilotTransmissions();
             ReleaseRetunedAircraft();
+            DropStrandedRecalls();
             MaterializePendingRepeats(studentPosition);
 
-            foreach (FrequencyState frequency in _frequencies.Values)
+            foreach (KeyValuePair<string, FrequencyState> entry in _frequencies)
             {
-                while (frequency.TryDequeueReady(elapsedSeconds, rngSeed) is { } transmission)
+                var collisions = new RadioCollisionSettings(radioCollisions, entry.Key);
+                while (entry.Value.DequeueReady(elapsedSeconds, rngSeed, collisions) is { Count: > 0 } lines)
                 {
-                    RecordLastPilotTransmission(transmission, elapsedSeconds);
-                    result.Add(transmission);
+                    foreach (PilotTransmission transmission in lines)
+                    {
+                        RecordLastPilotTransmission(transmission, elapsedSeconds);
+                        MarkRequestHeard(transmission);
+                        result.Add(transmission);
+                    }
                 }
             }
+
+            SyncQueuedRecallLatches();
         }
 
         return result;
     }
+
+    /// <summary>
+    /// Drops every re-call whose pilot left the world or is now tuned to another key: it would call again on a frequency it
+    /// no longer listens to. Runs in key order.
+    /// </summary>
+    private void DropStrandedRecalls()
+    {
+        foreach (KeyValuePair<string, FrequencyState> entry in _frequencies)
+        {
+            if (!entry.Value.HasRecalls)
+            {
+                continue;
+            }
+
+            string key = entry.Key;
+            entry.Value.RemoveRecallsWhere(recall =>
+                (FindAircraft(recall.Callsign) is not { } aircraft)
+                || !string.Equals(FrequencyKeyFor(aircraft.TunedPosition), key, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+    }
+
+    /// <summary>
+    /// Drops the re-calls a controller command to <paramref name="aircraft"/> answered: a blocked initial contact (any
+    /// transmission to the pilot answers it), and the re-call voicing <paramref name="answeredRequestLine"/>, the request
+    /// the command closed or put on standby. Every other re-call, a report's or one whose request the command left open,
+    /// keys after the pilot's read-back: the controller has not heard it.
+    /// </summary>
+    public void CancelPilotRecalls(AircraftState aircraft, string? answeredRequestLine)
+    {
+        foreach (FrequencyState frequency in _frequencies.Values)
+        {
+            IReadOnlyList<PilotTransmission> dropped = frequency.RemoveRecallsWhere(recall =>
+                string.Equals(recall.Callsign, aircraft.Callsign, StringComparison.OrdinalIgnoreCase)
+                && (
+                    recall.IsInitialContact
+                    || ((answeredRequestLine is not null) && string.Equals(recall.Text, answeredRequestLine, StringComparison.Ordinal))
+                )
+            );
+            foreach (PilotTransmission recall in dropped)
+            {
+                MarkAnsweredRequestHeard(aircraft, recall, answeredRequestLine);
+            }
+        }
+
+        SyncQueuedRecallLatches();
+    }
+
+    /// <summary>
+    /// The controller's command answered the very request <paramref name="droppedRecall"/> voiced: its words were heard in
+    /// effect, so the request stops waiting to be heard. A re-call dropped for any other reason (an unrelated command
+    /// answering a check-in, a pilot retuned away) leaves the request unheard until the pilot's re-ask airs clean.
+    /// </summary>
+    private static void MarkAnsweredRequestHeard(AircraftState aircraft, PilotTransmission droppedRecall, string? answeredRequestLine)
+    {
+        if (
+            (answeredRequestLine is not null)
+            && string.Equals(droppedRecall.Text, answeredRequestLine, StringComparison.Ordinal)
+            && (aircraft.PendingPilotRequest is { Unheard: true } request)
+            && string.Equals(droppedRecall.Text, request.LastPilotLine, StringComparison.Ordinal)
+        )
+        {
+            request.Unheard = false;
+        }
+    }
+
+    /// <summary>
+    /// Sets each aircraft's <see cref="AircraftState.HasQueuedRecall"/> from the queues: true exactly while a re-call of
+    /// its own waits on the frequency it is tuned to. Runs after every step that queues, airs or drops a re-call (the
+    /// drain's collisions, clean airings and stranded drops, and a controller command's cancel), so it changes on the
+    /// same second in a replay. Reads no queue while none holds a re-call.
+    /// </summary>
+    private void SyncQueuedRecallLatches()
+    {
+        bool anyRecall = _frequencies.Values.Any(frequency => frequency.HasRecalls);
+        foreach (AircraftState ac in _aircraft)
+        {
+            ac.HasQueuedRecall = anyRecall && HasRecallOnItsFrequency(ac);
+        }
+    }
+
+    private bool HasRecallOnItsFrequency(AircraftState ac) =>
+        _frequencies.TryGetValue(FrequencyKeyFor(ac.TunedPosition), out FrequencyState? frequency)
+        && frequency.RecallCallsigns.Contains(ac.Callsign, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Turns each pending say again into one queued line, behind the pilot's own: an aircraft with a line of its own
@@ -720,13 +826,30 @@ public sealed class SimulationWorld
     }
 
     /// <summary>
+    /// Marks the speaking aircraft's pending request unheard when the line that voices it went out garbled, and heard again
+    /// when it goes out clean (its re-call, or a later re-ask of the same words), so a controller AI answers only what it
+    /// heard.
+    /// </summary>
+    private void MarkRequestHeard(PilotTransmission transmission)
+    {
+        if (
+            (FindAircraft(transmission.Callsign)?.PendingPilotRequest is { } request)
+            && string.Equals(transmission.Text, request.LastPilotLine, StringComparison.Ordinal)
+        )
+        {
+            request.Unheard = transmission.IsGarbled;
+        }
+    }
+
+    /// <summary>
     /// Records a dequeued line as the speaking aircraft's last transmission, or clears its pending repeat when the line
-    /// is that repeat itself. A line whose aircraft is gone is broadcast but recorded nowhere.
+    /// is that repeat itself. A line whose aircraft is gone, or that went out garbled, is broadcast but recorded nowhere:
+    /// a garbled line was never heard, so a say again cannot repeat it.
     /// </summary>
     private void RecordLastPilotTransmission(PilotTransmission transmission, double elapsedSeconds)
     {
         AircraftState? aircraft = FindAircraft(transmission.Callsign);
-        if (aircraft is null)
+        if ((aircraft is null) || transmission.IsGarbled)
         {
             return;
         }
@@ -758,9 +881,16 @@ public sealed class SimulationWorld
                 ac.PendingPilotTransmissions.Clear();
                 ac.PendingRepeat = false;
                 ac.PendingRepeatCallsignOnly = false;
+
+                // Nothing will re-air a garbled call now, so its request stops waiting to be heard.
+                if (ac.PendingPilotRequest is { } request)
+                {
+                    request.Unheard = false;
+                }
             }
 
             ClearFrequencies();
+            SyncQueuedRecallLatches();
         }
     }
 

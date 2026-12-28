@@ -12,8 +12,9 @@ public sealed record ActionInput(string Callsign, string Command, string Connect
 {
     /// <summary>
     /// Whether the host decided, when the command was issued, that its issuer is the solo-training student; null when
-    /// no host decided it (the standalone engine, an AI or scripted dispatch, a CRC wire command). Only the not-heard
-    /// rule reads it, and a fresh action's value is recorded so a replay reads the same verdict from
+    /// no host decided it (the standalone engine, an AI or scripted dispatch, a CRC wire command). The not-heard rule reads
+    /// it (only true is the student there), and so does solo scoring, which records a command for the evaluator unless the
+    /// verdict is false (null counts as the student's). A fresh action's value is recorded so a replay reads the same verdict from
     /// <see cref="BakedDraws.IssuedByStudent"/> instead of deciding again.
     /// </summary>
     public bool? IssuedByStudent { get; init; }

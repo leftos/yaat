@@ -243,7 +243,7 @@ public static partial class GroundConflictDetector
         }
 
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierAheadSweep(taxier, taxi.Phase, taxi.Route).Path;
-        if (FirstTaxierFoul(taxier, path, tow, towSweep) is not { } foulIndex)
+        if (FirstTaxierFoul(taxier, path, tow, towSweep, PathCrossFloor.PairBuffer) is not { } foulIndex)
         {
             return null;
         }
@@ -274,7 +274,7 @@ public static partial class GroundConflictDetector
     /// Whether <paramref name="taxier"/>, held by the closing check for <paramref name="parked"/>, an aircraft parked or held at
     /// rest, turns about past it clear of its floor (YAAT-3898): its nose closes on the parked aircraft but its route leads away
     /// (<see cref="IsTurnAboutPastParked"/>), and its outline swept along its path ahead keeps the pair's floor from the parked
-    /// aircraft's pose. Only ever releases: a turn about that fouls the floor anywhere keeps the closing check's hold.
+    /// aircraft's pose. Only ever releases: a turn about that fouls the floor anywhere returns false.
     /// </summary>
     private static bool TaxierTurnAboutClearsParked(AircraftState taxier, AircraftState parked, Action<string>? diagnosticLog)
     {
@@ -288,14 +288,105 @@ public static partial class GroundConflictDetector
         {
             Frozen = parked.Ground.IsImmobile,
         };
-        if (FirstTaxierFoul(taxier, path, parked, parkedPose) is not null)
+        if (FirstTaxierFoul(taxier, path, parked, parkedPose, PathCrossFloor.PairBuffer) is not null)
         {
-            diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn fouls, keeping the closing hold");
+            diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn fouls the pair floor");
             return false;
         }
 
         diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn about keeps the floor, no limit");
         return true;
+    }
+
+    /// <summary>
+    /// Whether a closing hold for <paramref name="mover"/> against <paramref name="obstacle"/>, an aircraft parked or held at rest,
+    /// lifts: the taxier turns about past it clear of its floor (<see cref="TaxierTurnAboutClearsParked"/>), or it starts inside
+    /// the floor and its path ahead opens the gap within one mover length or wingspan (<see cref="TaxierInsideFloorPathOpens"/>).
+    /// Reports the final verdict to <paramref name="diagnosticLog"/>.
+    /// </summary>
+    private static bool ReleasedForParked(AircraftState mover, AircraftState obstacle, Action<string>? diagnosticLog)
+    {
+        if (TaxierTurnAboutClearsParked(mover, obstacle, diagnosticLog))
+        {
+            return true;
+        }
+
+        if (TaxierInsideFloorPathOpens(mover, obstacle) is { } startFt)
+        {
+            diagnosticLog?.Invoke($"    [InsideFloor] {mover.Callsign}→{obstacle.Callsign}: path opens from {startFt:F1}ft, no limit");
+            return true;
+        }
+
+        diagnosticLog?.Invoke($"    [Parked] {mover.Callsign}→{obstacle.Callsign}: keeping the closing hold");
+        return false;
+    }
+
+    /// <summary>
+    /// The starting outline clearance of <paramref name="mover"/> when it starts inside the outline floor of
+    /// <paramref name="obstacle"/>, an aircraft parked or held at rest and no tow the taxier-past-tow rule judges
+    /// (<see cref="TowSweep"/>), and its path ahead — the turn-about sweep <see cref="TaxierTurnAboutClearsParked"/> judges
+    /// (<see cref="TaxierTurnAboutSweep"/>) — keeps the floor anchored to where it stands now (<see cref="PathCrossFloor.Anchored"/>,
+    /// chord dips included) and reaches the pair's floor (<see cref="GroundOutlineSweep.FloorFt"/>) by the sample at
+    /// <see cref="FirstExitSampleIndex"/>, staying out of it the rest of the way (<see cref="PathCrossFloor.PairBuffer"/>). Null
+    /// otherwise. Contact keeps the floor's <see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/> minimum, and a path that
+    /// fouls anywhere or never leaves the floor in that distance keeps the hold.
+    /// </summary>
+    private static double? TaxierInsideFloorPathOpens(AircraftState mover, AircraftState obstacle)
+    {
+        if (!Rests(obstacle) || (TowSweep(obstacle) is not null) || (TaxierRouteOf(mover) is not { } taxi))
+        {
+            return null;
+        }
+
+        double startFt = GroundOutline.ClearanceBetween(mover, aTowedNoseFirst: false, obstacle);
+        double bufferFt = GroundOutlineSweep.PairWingtipBufferFt(
+            GroundOutlineSize.Of(AircraftFootprint.FromType(mover.AircraftType), towedNoseFirst: false).DesignGroup,
+            GroundOutlineSize.Of(AircraftFootprint.FromType(obstacle.AircraftType), towedNoseFirst: false).DesignGroup
+        );
+        if (!(startFt < GroundOutlineSweep.FloorFt(double.MaxValue, bufferFt)))
+        {
+            return null;
+        }
+
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutSweep(mover, taxi.Phase, taxi.Route).Path;
+        RemainingSweep obstaclePose = RestingSweep(new PushbackPose(obstacle.Position, obstacle.TrueHeading.Degrees)) with
+        {
+            Frozen = obstacle.Ground.IsImmobile,
+        };
+        var anchored = PathCrossFloor.Anchored(new PushbackPose(mover.Position, mover.TrueHeading.Degrees), rowClearanceFt: null);
+        if (FirstTaxierFoul(mover, path, obstacle, obstaclePose, anchored) is not null)
+        {
+            return null;
+        }
+
+        int exitIndex = FirstExitSampleIndex(mover, path);
+        List<(PushbackPose Pose, double AlongFt)> exitPath = [.. path.Skip(exitIndex)];
+        if (FirstTaxierFoul(mover, exitPath, obstacle, obstaclePose, PathCrossFloor.PairBuffer) is not null)
+        {
+            return null;
+        }
+
+        return startFt;
+    }
+
+    /// <summary>
+    /// The index of the first sample of <paramref name="path"/> whose along-distance reaches <paramref name="mover"/>'s length or
+    /// wingspan, whichever is greater, feet (<see cref="AircraftFootprint.LengthFt"/>,
+    /// <see cref="AircraftFootprint.WingspanFt"/>); the last sample when the path is shorter than that distance.
+    /// </summary>
+    private static int FirstExitSampleIndex(AircraftState mover, IReadOnlyList<(PushbackPose Pose, double AlongFt)> path)
+    {
+        var footprint = AircraftFootprint.FromType(mover.AircraftType);
+        double exitFt = Math.Max(footprint.LengthFt, footprint.WingspanFt);
+        for (int i = 0; i < path.Count; i++)
+        {
+            if (path[i].AlongFt >= exitFt)
+            {
+                return i;
+            }
+        }
+
+        return path.Count - 1;
     }
 
     /// <summary>
@@ -356,24 +447,25 @@ public static partial class GroundConflictDetector
         taxier.Targets.DesiredDecelRate ?? CategoryPerformance.TaxiDecelRate(AircraftCategorization.Categorize(taxier.AircraftType));
 
     /// <summary>
-    /// The index of the first sample of <paramref name="path"/> where the taxier's outline comes within the pair's floor
-    /// (<see cref="PathCrossFloor.PairBuffer"/>: <see cref="GroundOutlineSweep.FloorFt"/> at the full buffer, not anchored to
-    /// where the taxier stands) of any of the tow's poses, judged by <see cref="GroundOutlineSweep.PathCrossPoses"/> in a frame
-    /// on each tow pose; null when the whole path keeps it. A dip under the floor between two clear samples counts at the
-    /// clear sample that ends its chord, and a clearance that is not a number is a foul.
+    /// The index of the first sample of <paramref name="path"/> where the taxier's outline comes within the floor
+    /// <paramref name="floor"/> rules (<see cref="PathCrossFloor.PairBuffer"/>: <see cref="GroundOutlineSweep.FloorFt"/> at the
+    /// full buffer, not anchored to where the taxier stands; <see cref="PathCrossFloor.Anchored"/>: the floor anchored where a
+    /// move began — for the inside-floor taxier release, deliberately to its live pose) of any of the obstacle's poses, judged by
+    /// <see cref="GroundOutlineSweep.PathCrossPoses"/> in a frame on each obstacle pose; null when the whole path keeps it. A dip
+    /// under the floor between two clear samples counts at the clear sample that ends its chord, and a clearance that is not a
+    /// number is a foul.
     /// </summary>
     private static int? FirstTaxierFoul(
         AircraftState taxier,
         IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
         AircraftState tow,
-        RemainingSweep towSweep
+        RemainingSweep towSweep,
+        PathCrossFloor floor
     )
     {
         var taxierSize = GroundOutlineSize.Of(AircraftFootprint.FromType(taxier.AircraftType), towedNoseFirst: false);
         var towSize = GroundOutlineSize.Of(AircraftFootprint.FromType(tow.AircraftType), towSweep.TowedNoseFirst);
-        return GroundOutlineSweep
-            .PathCrossPoses(new PathCrossMover(path, taxierSize, PathCrossFloor.PairBuffer, Frame: null), towSweep.Poses, towSize)
-            .Foul?.SampleIndex;
+        return GroundOutlineSweep.PathCrossPoses(new PathCrossMover(path, taxierSize, floor, Frame: null), towSweep.Poses, towSize).Foul?.SampleIndex;
     }
 
     /// <summary>

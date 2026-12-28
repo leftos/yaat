@@ -273,12 +273,14 @@ public static class CommandDescriber
             AcceptHandoffCommand => CanonicalCommandType.AcceptHandoff,
             CancelHandoffCommand => CanonicalCommandType.CancelHandoff,
             ContactCommand => CanonicalCommandType.Contact,
+            MonitorCommand => CanonicalCommandType.Monitor,
             FrequencyChangeApprovedCommand => CanonicalCommandType.FrequencyChangeApproved,
             ClearedBravoAirspaceCommand => CanonicalCommandType.ClearedBravoAirspace,
             RemainOutsideBravoCommand => CanonicalCommandType.RemainOutsideBravo,
             AcknowledgePilotContactCommand => CanonicalCommandType.AcknowledgePilotContact,
             SayAgainCommand => CanonicalCommandType.SayAgain,
             SayAgainUnaddressedCommand => CanonicalCommandType.SayAgainUnaddressed,
+            SayStandByUnaddressedCommand => CanonicalCommandType.SayStandByUnaddressed,
             AcceptAllHandoffsCommand => CanonicalCommandType.AcceptAllHandoffs,
             InitiateHandoffAllCommand => CanonicalCommandType.InitiateHandoffAll,
             PointOutCommand => CanonicalCommandType.PointOut,
@@ -808,12 +810,14 @@ public static class CommandDescriber
             SayHeadingCommand => "SHDG",
             SayPositionCommand => "SPOS",
             ContactCommand cmd => cmd.Target is not null ? $"CT {cmd.Target}" : "CT",
+            MonitorCommand cmd => cmd.Target is not null ? $"MON {cmd.Target}" : "MON",
             FrequencyChangeApprovedCommand => "FCA",
             ClearedBravoAirspaceCommand => "CLBRV",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes ? $"RMOB {minutes}" : "RMOB",
             AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "STBY" : $"STBY {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "AGAIN CS" : "AGAIN",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "AGAINU CS" : "AGAINU",
+            SayStandByUnaddressedCommand => "STBYU",
             ClearedApproachCommand cmd => FormatCappCanonical(cmd),
             JoinApproachCommand cmd => $"JAPP {cmd.ApproachId}{(cmd.AirportCode is not null ? $" {cmd.AirportCode}" : "")}",
             ClearedApproachStraightInCommand cmd => $"CAPPSI {cmd.ApproachId}{(cmd.AirportCode is not null ? $" {cmd.AirportCode}" : "")}",
@@ -1353,6 +1357,7 @@ public static class CommandDescriber
             SayHeadingCommand => "Say heading",
             SayPositionCommand => "Say position",
             ContactCommand cmd => cmd.Target is not null ? $"Contact {cmd.Target}" : "Contact next controller",
+            MonitorCommand cmd => cmd.Target is not null ? $"Monitor {cmd.Target}" : "Monitor next controller",
             FrequencyChangeApprovedCommand => "Frequency change approved",
             ClearedBravoAirspaceCommand => "Cleared through Bravo airspace",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
@@ -1361,6 +1366,7 @@ public static class CommandDescriber
             AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "Standby" : $"Standby, {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "Say again callsign" : "Say again",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "Aircraft calling, say again your call sign" : "Aircraft calling, say again",
+            SayStandByUnaddressedCommand => "Aircraft calling, stand by",
             UnsupportedCommand cmd => cmd.RawText,
             ClearedApproachCommand cmd => FormatCappNatural(cmd),
             JoinApproachCommand cmd => DescribeJoinApproachNatural(CanonicalCommandType.JoinApproach, cmd.ApproachId, cmd.AirportCode, cmd.Force),
@@ -1834,6 +1840,7 @@ public static class CommandDescriber
                 or CanonicalCommandType.DeleteQueuedCommands
                 or CanonicalCommandType.CancelAutoDelete
                 or CanonicalCommandType.Contact
+                or CanonicalCommandType.Monitor
                 or CanonicalCommandType.FrequencyChangeApproved
                 or CanonicalCommandType.ClearedBravoAirspace
                 or CanonicalCommandType.RemainOutsideBravo

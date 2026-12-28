@@ -539,6 +539,7 @@ public class LiveTrafficParticipationTests
         AircraftState follower = Simulated("N222BB", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, new LinedUpAndWaitingPhase());
         follower.AircraftType = "C172";
         follower.FlightPlan.FlightRules = "VFR";
+        follower.HasMadeInitialContact = true;
         var evaluator = new SoloTrainingEvaluator();
         evaluator.Evaluate([lead, follower], scenarioElapsedSeconds: 20, AirspaceDatabase.Default);
 
@@ -572,6 +573,7 @@ public class LiveTrafficParticipationTests
         lead.LiveTraffic.LastRunwayUse = RunwayUseKind.Departing;
         AircraftState arrival = Simulated("AAL2", OnFinal(0.6), Runway28R.TrueHeading.Degrees, 130, onGround: false, new FinalApproachPhase());
         arrival.Altitude = Runway28R.ElevationFt + 200;
+        arrival.HasMadeInitialContact = true;
         var evaluator = new SoloTrainingEvaluator();
         evaluator.Evaluate([lead, arrival], scenarioElapsedSeconds: 20, AirspaceDatabase.Default);
 

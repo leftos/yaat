@@ -59,7 +59,7 @@ internal static class ActionArms
         // Before the dispatch: a pattern entry or approach clearance replaces the boundary hold this reads, and the
         // read-backs the aircraft already has pending are what the post-dispatch step compares against to arm the
         // frequency's read-back gate for this instruction's read-back alone.
-        var capture = PreDispatchCapture.BeforeDispatch(aircraft);
+        var capture = PreDispatchCapture.BeforeDispatch(aircraft, ctx.IssuedByStudent);
         List<DeferredDispatch> pendingAiPushes = PendingAiPushesOf(aircraft);
         CommandResult result;
         if (delay is double seconds)
@@ -98,8 +98,9 @@ internal static class ActionArms
 
     /// <summary>
     /// The post-success side of <see cref="Aviation"/>: the layout a landing clearance caches, the strip a destination change
-    /// reprints, the surface membership a warp or set-down moves, the overtakes an instructor verb takes, and the pending AI
-    /// pushbacks a newer pushback replaces or an AI hold position withdraws.
+    /// reprints, the surface membership a warp or set-down moves, the overtakes an instructor verb takes, the monitoring a MON
+    /// left that the monitored position's instruction ends, and the pending AI pushbacks a newer pushback replaces or an AI hold
+    /// position withdraws.
     /// </summary>
     private static void AfterAcceptedCommand(ArmContext ctx, CompoundCommand compound, double? delay, IReadOnlyList<DeferredDispatch> pendingAiPushes)
     {
@@ -126,6 +127,9 @@ internal static class ActionArms
         // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
         engine.EvaluateSurfaceMembership(aircraft);
         OvertakePendingReactions(aircraft, compound, delay);
+        // An accepted instruction from the position the pilot monitors after a MON is that position addressing the pilot.
+        bool isHuman = ctx.Origin != DispatchOrigin.ControllerAi;
+        MonitoringCall.ClearWhenAddressed(aircraft, compound, MonitorAddress.From(engine.Scenario, ctx.Identity, isHuman));
         RemoveSupersededAiPushes(ctx, compound, pendingAiPushes);
     }
 
@@ -779,12 +783,17 @@ internal static class ActionArms
     {
         var command = (SayAgainUnaddressedCommand)ctx.Parsed!;
         SimulationEngine engine = ctx.Engine;
-        if (engine.Scenario?.SoloTrainingMode != true)
+        if (engine.Scenario is not { SoloTrainingMode: true } scenario)
         {
             return PilotRepeat.SoloTrainingOnlyRefusal();
         }
 
-        if (PilotRepeat.PickUnaddressedTarget(engine.World, engine.Scenario?.StudentPosition) is not { } target)
+        if (AnswerBlockedPilots(engine, scenario, BlockedCallAnswer.SayAgain) is { } released)
+        {
+            return released;
+        }
+
+        if (PilotRepeat.PickUnaddressedTarget(engine.World, scenario.StudentPosition) is not { } target)
         {
             return new CommandResult(false, "Say again: no pilot has called");
         }
@@ -797,7 +806,7 @@ internal static class ActionArms
         bool alreadyRequested = target.PendingRepeat || target.PendingRepeatCallsignOnly;
         DispatchOrigin origin = ctx.Origin;
         bool aiOrigin = origin == DispatchOrigin.ControllerAi;
-        var capture = PreDispatchCapture.BeforeDispatch(target);
+        var capture = PreDispatchCapture.BeforeDispatch(target, ctx.IssuedByStudent);
         CommandResult result = CommandDispatcher.DispatchCompound(
             compound,
             target,
@@ -815,6 +824,77 @@ internal static class ActionArms
             : command.CallsignOnly ? $"Say again callsign → {target.Callsign}"
             : $"Say again → {target.Callsign}";
         return result with { Message = message };
+    }
+
+    /// <summary>
+    /// <c>STBYU</c>: the unaddressed stand by. With blocked calls waiting on the student's frequency every blocked pilot is
+    /// held 20-30 s; otherwise the pilot who called (<see cref="PickStandByTarget"/>) is told to stand by
+    /// (<see cref="SimulationEngine.StandByUnaddressedCaller"/>), and with no caller it is refused. It never takes the addressed STBY's
+    /// dispatch, which establishes communications: a reply without a callsign does not (AIM 3-2-4).
+    /// </summary>
+    public static CommandResult SayStandByUnaddressed(ArmContext ctx)
+    {
+        SimulationEngine engine = ctx.Engine;
+        if (engine.Scenario is not { SoloTrainingMode: true } scenario)
+        {
+            return CommandDispatcher.OperatorGuidanceRefusal("STBYU is solo-training only; pilots speak on the frequency only in solo training");
+        }
+
+        if (AnswerBlockedPilots(engine, scenario, BlockedCallAnswer.StandBy) is { } held)
+        {
+            return held;
+        }
+
+        if (PickStandByTarget(engine.World, scenario.StudentPosition) is not { } target)
+        {
+            return new CommandResult(false, "Stand by: no pilot has called");
+        }
+
+        return engine.StandByUnaddressedCaller(target, scenario);
+    }
+
+    /// <summary>
+    /// The pilot an unaddressed stand by answers, among the aircraft still on the student's frequency: the one whose call
+    /// awaits a controller response, else the one whose own call (a call-up, request or report, never a read-back) went
+    /// out latest, ties to the ordinal-lower callsign, else none. A stand by answers a call (P/CG STAND BY, 7110.65
+    /// 2-1-18.d), so a pilot that only read back has not called. Reads snapshotted state only.
+    /// </summary>
+    private static AircraftState? PickStandByTarget(SimulationWorld world, TrackOwner? studentPosition)
+    {
+        List<AircraftState> candidates = [.. world.GetSnapshot().Where(a => !a.IsTunedAwayFrom(studentPosition))];
+        if (
+            (world.DefaultFrequency.AwaitingControllerResponseTo is { } awaited)
+            && (candidates.Find(a => string.Equals(a.Callsign, awaited, StringComparison.Ordinal)) is { } awaitedAircraft)
+        )
+        {
+            return awaitedAircraft;
+        }
+
+        return candidates
+            .Where(a => a.LastPilotTransmission is { Kind: PilotTransmissionKind.Proactive or PilotTransmissionKind.Report })
+            .OrderByDescending(a => a.LastPilotTransmission!.AtSeconds)
+            .ThenBy(a => a.Callsign, StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The unaddressed answer to a garble on the student's frequency: with re-calls waiting there, the controller's words
+    /// count on the frequency, every blocked pilot is answered (<see cref="SimulationEngine.AnswerBlockedCalls"/>) and the
+    /// result names them; null while nothing is blocked. No pilot is asked to repeat: each re-call says its line.
+    /// </summary>
+    private static CommandResult? AnswerBlockedPilots(SimulationEngine engine, SimScenarioState scenario, BlockedCallAnswer answer)
+    {
+        if (!engine.World.DefaultFrequency.HasRecalls)
+        {
+            return null;
+        }
+
+        double now = scenario.ElapsedSeconds;
+        (string spoken, string label) =
+            (answer == BlockedCallAnswer.StandBy) ? ("aircraft calling, stand by", "Stand by") : ("aircraft calling, say again", "Say again");
+        engine.World.RecordControllerTransmission(SimulationWorld.DefaultFrequencyKey, now, FrequencyState.EstimateAirtimeSeconds(spoken));
+        IReadOnlyList<string> answered = engine.AnswerBlockedCalls(SimulationWorld.DefaultFrequencyKey, null, answer, now);
+        return CommandDispatcher.Ok($"{label} → {string.Join(", ", answered)}");
     }
 
     /// <summary>

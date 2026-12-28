@@ -107,7 +107,8 @@ internal sealed class BareHost(SimulationEngine engine) : ISimulationHost
     {
         foreach (PilotTransmission transmission in transmissions)
         {
-            _engine.EmitPilotLineEcho(SimulationEngine.ToSayKind(transmission), transmission.Callsign, transmission.Text);
+            string text = transmission.IsGarbled ? PilotTransmissionLines.MarkGarbled(transmission.Text) : transmission.Text;
+            _engine.EmitPilotLineEcho(SimulationEngine.ToSayKind(transmission), transmission.Callsign, text);
         }
     }
 

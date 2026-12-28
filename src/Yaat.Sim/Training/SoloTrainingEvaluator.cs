@@ -89,8 +89,18 @@ public sealed record SoloTrainingServiceContext(
     /// </summary>
     public TrackOwner? StudentPosition => InitialContactEligibility.StudentPosition;
 
+    /// <summary>
+    /// The room's pilot-contact roster (<see cref="SimScenarioState.PilotContacts"/>): its "Positions you work" range
+    /// (<see cref="PilotContactRoster.StudentRange"/>) and its AI-staffed positions decide which positions besides the student's
+    /// own the student works. <see cref="PilotContactRoster.Empty"/> means the student works only their own.
+    /// </summary>
+    public required PilotContactRoster PilotContacts { get; init; }
+
     public static SoloTrainingServiceContext Empty { get; } =
-        new(InitialContactEligibilityContext.Empty, WakeDirectiveCatalog.Empty, null, AsdexSafetyLogicSeed.Empty, NoSimulatedTower);
+        new(InitialContactEligibilityContext.Empty, WakeDirectiveCatalog.Empty, null, AsdexSafetyLogicSeed.Empty, NoSimulatedTower)
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
 
     /// <summary>A <see cref="TowerIsSimulatedAt"/> for a context with no student roster: no tower is simulated anywhere.</summary>
     public static bool NoSimulatedTower(string? airportId) => false;
@@ -120,6 +130,8 @@ public sealed class SoloTrainingEvaluator
     private readonly List<SafetyAlertProof> _safetyAlertProofs = [];
     private readonly List<ImpreciseAdvisoryProof> _impreciseAdvisories = [];
     private readonly SameRunwaySeparationTracker _sameRunwayTracker = new();
+    private readonly HashSet<string> _judgedApproaches = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _studentApproaches = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Opt-in diagnostic timing for <see cref="Evaluate"/>'s phases; <c>null</c> in production (zero overhead). Scoped to this
@@ -280,6 +292,9 @@ public sealed class SoloTrainingEvaluator
                 AsdexSafetyLogicSeed.Empty,
                 SoloTrainingServiceContext.NoSimulatedTower
             )
+            {
+                PilotContacts = PilotContactRoster.Empty,
+            }
         );
     }
 
@@ -290,151 +305,93 @@ public sealed class SoloTrainingEvaluator
         SoloTrainingServiceContext serviceContext
     )
     {
-        var notices = new List<SoloTrainingEvent>();
-        var observedThisTick = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pass = new EvaluationPass(scenarioElapsedSeconds, serviceContext, aircraft);
         var eligible = aircraft.Where(IsEligibleAirborneTarget).ToList();
 
         Dictionary<string, (int Count, double Ms)>? timings = DiagnosticPhaseTimings;
         Stopwatch? sw = timings is null ? null : Stopwatch.StartNew();
 
+        EvaluatePairs(eligible, airspace, pass);
+        RecordPhase("Solo.Pairwise", sw, timings);
+
+        RecordAll(pass, eligible.Select(ac => SampleVisualApproach(ac, scenarioElapsedSeconds, serviceContext)).OfType<TrainingEventSample>());
+        RecordPhase("Solo.Visual", sw, timings);
+
+        RecordAll(pass, SampleSafetyAlertOveruse(scenarioElapsedSeconds));
+        RecordAll(pass, SampleImpreciseAdvisories(scenarioElapsedSeconds));
+        RecordPhase("Solo.SafetyOveruse", sw, timings);
+
+        RecordAll(pass, SampleRejectedTakeoffEvents(aircraft, scenarioElapsedSeconds).Where(pass.InvolvesStudentTraffic));
+        RunwayEvaluationResult runwayEvaluation = _sameRunwayTracker.Evaluate(aircraft, scenarioElapsedSeconds, serviceContext);
+        RecordAll(
+            pass,
+            SampleWakeAdvisoryProofs(runwayEvaluation.RunwayEvents, runwayEvaluation.WakeContexts, aircraft, scenarioElapsedSeconds, serviceContext)
+        );
+        RecordAll(pass, runwayEvaluation.RunwayEvents.Select(e => e.Sample).Where(pass.InvolvesStudentTraffic));
+        RecordPhase("Solo.RunwayTracker", sw, timings);
+
+        JudgeApproaches(aircraft, serviceContext);
+        DeactivateUnobserved(pass.Observed, scenarioElapsedSeconds);
+        return pass.Notices;
+    }
+
+    private void EvaluatePairs(List<AircraftState> eligible, AirspaceDatabase airspace, EvaluationPass pass)
+    {
         for (int i = 0; i < eligible.Count; i++)
         {
             for (int j = i + 1; j < eligible.Count; j++)
             {
                 AircraftState a = eligible[i];
                 AircraftState b = eligible[j];
-                if (IsCoveredByVisualFollow(a, b))
+                if ((!IsCoveredByVisualFollow(a, b)) && (!PairTooFarToInteract(a, b)))
                 {
-                    continue;
-                }
-
-                if (PairTooFarToInteract(a, b))
-                {
-                    continue;
-                }
-
-                SeparationTrainingSample? separationSample = SamplePair(a, b, airspace, scenarioElapsedSeconds);
-                if (separationSample is not null)
-                {
-                    TrainingEventSample sample = separationSample.Event;
-                    SeparationRequirement requirement = separationSample.Requirement;
-                    observedThisTick.Add(sample.Id);
-                    SoloTrainingEvent? notice = Upsert(sample, scenarioElapsedSeconds);
-                    if (notice is not null)
-                    {
-                        notices.Add(notice);
-                    }
-
-                    foreach (
-                        TrainingEventSample advisorySample in SampleAdvisoryPair(a, b, requirement, sample, scenarioElapsedSeconds, serviceContext)
-                    )
-                    {
-                        observedThisTick.Add(advisorySample.Id);
-                        SoloTrainingEvent? advisoryNotice = Upsert(advisorySample, scenarioElapsedSeconds);
-                        if (advisoryNotice is not null)
-                        {
-                            notices.Add(advisoryNotice);
-                        }
-                    }
-                }
-                else
-                {
-                    foreach (TrainingEventSample advisorySample in SampleNoMinimaAdvisoryPair(a, b, airspace, scenarioElapsedSeconds, serviceContext))
-                    {
-                        observedThisTick.Add(advisorySample.Id);
-                        SoloTrainingEvent? advisoryNotice = Upsert(advisorySample, scenarioElapsedSeconds);
-                        if (advisoryNotice is not null)
-                        {
-                            notices.Add(advisoryNotice);
-                        }
-                    }
+                    EvaluatePair(a, b, airspace, pass);
                 }
             }
         }
+    }
 
-        RecordPhase("Solo.Pairwise", sw, timings);
-
-        foreach (AircraftState? aircraftState in eligible)
+    /// <summary>
+    /// One pair's samples: its separation finding scores only while either aircraft is the student's traffic
+    /// (<see cref="IsStudentTraffic"/>); the advisory and safety-alert samples that follow it are judged per recipient
+    /// (<see cref="IsStudentServiceRecipient"/>).
+    /// </summary>
+    private void EvaluatePair(AircraftState a, AircraftState b, AirspaceDatabase airspace, EvaluationPass pass)
+    {
+        SeparationTrainingSample? separationSample = SamplePair(a, b, airspace, pass.Seconds);
+        if (separationSample is null)
         {
-            TrainingEventSample? visualSample = SampleVisualApproach(aircraftState, scenarioElapsedSeconds, serviceContext);
-            if (visualSample is null)
-            {
-                continue;
-            }
-
-            observedThisTick.Add(visualSample.Id);
-            SoloTrainingEvent? visualNotice = Upsert(visualSample, scenarioElapsedSeconds);
-            if (visualNotice is not null)
-            {
-                notices.Add(visualNotice);
-            }
+            RecordAll(pass, SampleNoMinimaAdvisoryPair(a, b, airspace, pass.Seconds, pass.Context));
+            return;
         }
 
-        RecordPhase("Solo.Visual", sw, timings);
-
-        foreach (TrainingEventSample overuseSample in SampleSafetyAlertOveruse(scenarioElapsedSeconds))
+        if ((IsStudentTraffic(a, pass.Context)) || (IsStudentTraffic(b, pass.Context)))
         {
-            observedThisTick.Add(overuseSample.Id);
-            SoloTrainingEvent? notice = Upsert(overuseSample, scenarioElapsedSeconds);
-            if (notice is not null)
-            {
-                notices.Add(notice);
-            }
+            Record(pass, separationSample.Event);
         }
 
-        foreach (TrainingEventSample impreciseSample in SampleImpreciseAdvisories(scenarioElapsedSeconds))
+        RecordAll(pass, SampleAdvisoryPair(a, b, separationSample.Requirement, separationSample.Event, pass.Seconds, pass.Context));
+    }
+
+    private void Record(EvaluationPass pass, TrainingEventSample sample)
+    {
+        pass.Observed.Add(sample.Id);
+        if (Upsert(sample, pass.Seconds) is { } notice)
         {
-            observedThisTick.Add(impreciseSample.Id);
-            SoloTrainingEvent? notice = Upsert(impreciseSample, scenarioElapsedSeconds);
-            if (notice is not null)
-            {
-                notices.Add(notice);
-            }
+            pass.Notices.Add(notice);
         }
+    }
 
-        RecordPhase("Solo.SafetyOveruse", sw, timings);
-
-        foreach (TrainingEventSample overrunSample in SampleRejectedTakeoffEvents(aircraft, scenarioElapsedSeconds))
+    private void RecordAll(EvaluationPass pass, IEnumerable<TrainingEventSample> samples)
+    {
+        foreach (TrainingEventSample sample in samples)
         {
-            observedThisTick.Add(overrunSample.Id);
-            SoloTrainingEvent? notice = Upsert(overrunSample, scenarioElapsedSeconds);
-            if (notice is not null)
-            {
-                notices.Add(notice);
-            }
+            Record(pass, sample);
         }
+    }
 
-        RunwayEvaluationResult runwayEvaluation = _sameRunwayTracker.Evaluate(aircraft, scenarioElapsedSeconds, serviceContext);
-        foreach (
-            TrainingEventSample wakeAdvisorySample in SampleWakeAdvisoryProofs(
-                runwayEvaluation.RunwayEvents,
-                runwayEvaluation.WakeContexts,
-                aircraft,
-                scenarioElapsedSeconds,
-                serviceContext
-            )
-        )
-        {
-            observedThisTick.Add(wakeAdvisorySample.Id);
-            SoloTrainingEvent? notice = Upsert(wakeAdvisorySample, scenarioElapsedSeconds);
-            if (notice is not null)
-            {
-                notices.Add(notice);
-            }
-        }
-
-        foreach (TrainingEventSample? sample in runwayEvaluation.RunwayEvents.Select(e => e.Sample))
-        {
-            observedThisTick.Add(sample.Id);
-            SoloTrainingEvent? notice = Upsert(sample, scenarioElapsedSeconds);
-            if (notice is not null)
-            {
-                notices.Add(notice);
-            }
-        }
-
-        RecordPhase("Solo.RunwayTracker", sw, timings);
-
+    private void DeactivateUnobserved(HashSet<string> observedThisTick, double scenarioElapsedSeconds)
+    {
         foreach (TrackedEvent tracked in _events.Values)
         {
             if (tracked.IsActive && !observedThisTick.Contains(tracked.Id))
@@ -443,8 +400,105 @@ public sealed class SoloTrainingEvaluator
                 tracked.LastObservedAtSeconds = scenarioElapsedSeconds;
             }
         }
+    }
 
-        return notices;
+    /// <summary>
+    /// Judges each approach once, at the first evaluation that sees it established (<see cref="AircraftState.ActiveApproachScore"/>):
+    /// it counts in the Approaches bucket only when the aircraft is the student's traffic then (<see cref="IsStudentTraffic"/>).
+    /// </summary>
+    private void JudgeApproaches(List<AircraftState> aircraft, SoloTrainingServiceContext serviceContext)
+    {
+        foreach (AircraftState ac in aircraft)
+        {
+            if ((ac.ActiveApproachScore is { } score) && (_judgedApproaches.Add(ApproachKey(score))) && (IsStudentTraffic(ac, serviceContext)))
+            {
+                _studentApproaches.Add(ApproachKey(score));
+            }
+        }
+    }
+
+    private static string ApproachKey(ApproachScore score) =>
+        FormattableString.Invariant($"{NormalizeCallsign(score.Callsign)}|{score.ApproachId}|{score.EstablishedAtSeconds:R}");
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> is the student's traffic now: its track is owned by a position the student works, or,
+    /// after its first contact, it is tuned to one (a null <see cref="AircraftState.TunedPosition"/> is the student's own
+    /// frequency). Every scored separation, runway, rejected-takeoff and approach finding counts only for the student's traffic.
+    /// </summary>
+    private static bool IsStudentTraffic(AircraftState aircraft, SoloTrainingServiceContext serviceContext)
+    {
+        if ((aircraft.Track.Owner is { } owner) && (IsWorkedByStudent(owner, serviceContext)))
+        {
+            return true;
+        }
+
+        if (!aircraft.HasMadeInitialContact)
+        {
+            return false;
+        }
+
+        return (aircraft.TunedPosition is not { } tuned) || (IsWorkedByStudent(tuned, serviceContext));
+    }
+
+    /// <summary>
+    /// Whether the student works <paramref name="position"/>: it is the student's own, or its level is in the "Positions you work"
+    /// range at its airport (<see cref="StudentWorkedRange.Works"/>, the airport read from the callsign's prefix) and no AI
+    /// position staffs it. With no range set, only the student's own position.
+    /// </summary>
+    private static bool IsWorkedByStudent(TrackOwner position, SoloTrainingServiceContext serviceContext)
+    {
+        if ((serviceContext.StudentPosition is { } student) && (position.IsSamePositionByCallsign(student)))
+        {
+            return true;
+        }
+
+        PilotContactRoster roster = serviceContext.PilotContacts;
+        return (roster.StudentRange is { } range)
+            && (AtcPositionLevels.LevelOf(position.Callsign) is { } level)
+            && (range.Works(level, AirportPrefixOf(position.Callsign)))
+            && (!roster.Positions.Any(p => (p.Agent == PilotAnsweringAgent.ControllerAi) && (p.Owner?.IsSamePositionByCallsign(position) == true)));
+    }
+
+    private static string? AirportPrefixOf(string callsign)
+    {
+        int underscore = callsign.IndexOf('_');
+        return underscore > 0 ? callsign[..underscore] : null;
+    }
+
+    /// <summary>
+    /// One <see cref="Evaluate"/> call's progress: the notices to return, the finding ids observed this tick, and the aircraft
+    /// by callsign that say whether a sample involves the student's traffic.
+    /// </summary>
+    private sealed class EvaluationPass(double seconds, SoloTrainingServiceContext context, List<AircraftState> aircraft)
+    {
+        private readonly List<AircraftState> _aircraft = aircraft;
+        private Dictionary<string, AircraftState>? _byCallsign;
+
+        public double Seconds { get; } = seconds;
+
+        public SoloTrainingServiceContext Context { get; } = context;
+
+        public List<SoloTrainingEvent> Notices { get; } = [];
+
+        public HashSet<string> Observed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Whether any aircraft the sample names is the student's traffic (<see cref="IsStudentTraffic"/>).</summary>
+        public bool InvolvesStudentTraffic(TrainingEventSample sample)
+        {
+            _byCallsign ??= IndexByCallsign(_aircraft);
+            return sample.Callsigns.Any(callsign => (_byCallsign.TryGetValue(callsign, out AircraftState? ac)) && (IsStudentTraffic(ac, Context)));
+        }
+
+        private static Dictionary<string, AircraftState> IndexByCallsign(List<AircraftState> aircraft)
+        {
+            var byCallsign = new Dictionary<string, AircraftState>(StringComparer.OrdinalIgnoreCase);
+            foreach (AircraftState ac in aircraft)
+            {
+                byCallsign[ac.Callsign] = ac;
+            }
+
+            return byCallsign;
+        }
     }
 
     public SoloTrainingReportData BuildReport(
@@ -857,6 +911,8 @@ public sealed class SoloTrainingEvaluator
         _safetyAlertProofs.Clear();
         _impreciseAdvisories.Clear();
         _sameRunwayTracker.Reset();
+        _judgedApproaches.Clear();
+        _studentApproaches.Clear();
         _lastDebriefs = null;
         _lastDebriefHash = 0;
     }
@@ -1802,10 +1858,11 @@ public sealed class SoloTrainingEvaluator
         return loss;
     }
 
-    private static int ComputeApproachLoss(ApproachReportData approachReport)
+    /// <summary>The Approaches loss: only approaches judged the student's traffic at establishment (<see cref="JudgeApproaches"/>) count.</summary>
+    private int ComputeApproachLoss(ApproachReportData approachReport)
     {
         int loss = 0;
-        foreach (ScoredApproach approach in approachReport.Approaches)
+        foreach (ScoredApproach approach in approachReport.Approaches.Where(a => _studentApproaches.Contains(ApproachKey(a.Score))))
         {
             loss += approach.Grade switch
             {

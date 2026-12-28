@@ -1559,6 +1559,18 @@ public static class CommandRegistry
                     O("Position", [R("position", "TCP code or position callsign")], "Contact specific position"),
                 ]
             ),
+            Cmd(
+                CanonicalCommandType.Monitor,
+                "Monitor",
+                "Track Operations",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["MON", "MONITOR"],
+                [
+                    O(null, [], "Monitor next controller, no check-in (auto-resolves to handoff target; ground only)"),
+                    O("Position", [R("position", "TCP code, position callsign or frequency")], "Monitor specific position (ground only)"),
+                ]
+            ),
             Bare(
                 FrequencyChangeApproved,
                 "Frequency Change Approved",
@@ -1614,13 +1626,28 @@ public static class CommandRegistry
                 "Track Operations",
                 new QueueDimensions(CommandDimension.None, CommandDimension.None),
                 false,
-                ["AGAINU"],
+                ["AGAINU", "BLOCKED"],
                 [
                     O(null, [], "Aircraft calling, say again: the pilot who called last repeats its transmission (solo training)"),
                     O(
                         "Callsign",
                         [L("CS")],
                         "Aircraft calling, say again your call sign: the pilot who called last says its call sign only (solo training)"
+                    ),
+                ]
+            ),
+            Cmd(
+                SayStandByUnaddressed,
+                "Stand By (Unaddressed)",
+                "Track Operations",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["STBYU"],
+                [
+                    O(
+                        null,
+                        [],
+                        "Aircraft calling, stand by: blocked pilots wait 20-30 s to call again, else the pilot who called last waits (solo training)"
                     ),
                 ]
             ),

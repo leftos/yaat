@@ -54,7 +54,7 @@ public sealed class AirTaxiPhase(double targetLat, double targetLon, string? des
         {
             _liftingOff = true;
             // Ground → air: the ground-frame taxi speed becomes the equivalent indicated airspeed.
-            GroundFrame.LeaveGround(ctx.Aircraft, GroundFrame.IasForGroundSpeed(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed));
+            GroundFrame.LiftIntoAirTaxi(ctx.Aircraft, GroundFrame.IasForGroundSpeed(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed));
             ctx.Targets.TargetAltitude = _targetAltitude;
             ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         }

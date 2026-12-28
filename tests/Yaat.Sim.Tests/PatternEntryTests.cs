@@ -1771,7 +1771,7 @@ public sealed class PatternEntryTests : IDisposable
     }
 
     // ───────────────────────────────────────────────────────────────────────
-    // Wrong-side teardrop re-entry (AIM 4-3-3.a.2, AC 90-66B §11.3-§11.4)
+    // Wrong-side teardrop re-entry (AIM 4-3-3.a.2, AC 90-66C §11.3 and Appendix A)
     //
     // Pistons and helicopters cross midfield at pattern altitude and drop
     // directly into DownwindPhase. A turboprop or jet crosses at the 1,500 ft AGL entry height, and when

@@ -435,6 +435,12 @@ public static class MenuIds
     /// <summary>The selected aircraft gives way to the right-clicked one on the ground (<c>GW</c>).</summary>
     public const string GroundRelativeGiveWay = "ground.relative-give-way";
 
+    /// <summary>
+    /// Arms the selected aircraft behind the right-clicked one on the ground: the next point menu's taxi waits until that traffic
+    /// has passed (<c>BEHIND {traffic} TAXI …</c>). Sends nothing itself.
+    /// </summary>
+    public const string GroundRelativeBehindTaxi = "ground.relative-behind-taxi";
+
     /// <summary>Spawn a delayed aircraft now (<c>SPAWN</c>).</summary>
     public const string SpawnNow = "spawn.now";
 

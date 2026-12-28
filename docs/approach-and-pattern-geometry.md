@@ -108,7 +108,7 @@ the pattern-size flyability floor there is no clamp.
 
 **Past-abeam descent target.** The downwind's past-abeam descent and `BasePhase`'s circuit-entry target both anchor on the **glideslope-intercept altitude at the base-to-final rollout point** — the base extension actually flown plus one turn radius from the threshold (`GlideSlopeGeometry.AltitudeAtDistance`), capped at the current altitude (the aircraft flies base + final, not the base-turn-to-threshold diagonal).
 
-A fixed fraction of TPA would stop tracking the glide path once the flyability floor decouples pattern width from TPA. AIM FIG 4-3-2 key 2 and AC 90-66B §11.5 hold pattern altitude to abeam, and AC 90-66B Appendix A key 2 begins the descent there and turns base at about 45°; AIM FIG 4-3-2 key 3 and AC 90-66B Appendix A key 3 only require the turn to final to be complete at least 1/4 mile out.
+A fixed fraction of TPA would stop tracking the glide path once the flyability floor decouples pattern width from TPA. AIM FIG 4-3-2 key 2 and AC 90-66C §11.4 hold pattern altitude to abeam, and AC 90-66C Appendix A key 2 begins the descent there and turns base at about 45°; AIM FIG 4-3-2 key 3 and AC 90-66C Appendix A key 3 only require the turn to final to be complete at least 1/4 mile out.
 
 Two parts of the profile are this simulation's modelling choices, not FAA text: the downwind and base descend at one gradient along a single straight line to the rollout altitude, and the turn to final is flown level at that altitude. A held or extended downwind stays level instead. The downwind's share and the hold are under "Downwind leg" below.
 
@@ -302,9 +302,9 @@ produces aircraft that overshoot or turn early.
 
 - **Abeam detection** (`DownwindPhase.OnTick`): when `aircraftAlongTrack ≥ _abeamAlongTrack` (abeam exactly), it sets `_pastAbeam` and begins decelerating from `DownwindSpeed` toward `BaseSpeed`. The descent starts on the same tick only if no hold is in force (below).
 - **CVA hold** (`HoldAltitudeUntilAbeamFt`, set by `CvaPatternEntry` on a case C or wrong-side downwind, snapshotted on `DownwindPhaseDto`, omitted when null): the leg targets that altitude (the aircraft's own when cleared) in place of pattern altitude until abeam, so it neither climbs back to pattern altitude nor descends early.
-- **Past-abeam descent** (`ApplyPastAbeamDescentTargets`, `StartLineDescent`, `ReplanLineDescent`): AIM FIG 4-3-2 key 2 and AC 90-66B §11.5 hold pattern altitude to abeam the approach end ("maintained until the aircraft is at least abeam the approach end of the landing runway on the downwind leg"), and AC 90-66B Appendix A key 2 begins the descent there and turns base "at approximately 45 degrees from the intended landing point".
+- **Past-abeam descent** (`ApplyPastAbeamDescentTargets`, `StartLineDescent`, `ReplanLineDescent`): AIM FIG 4-3-2 key 2 and AC 90-66C §11.4 hold pattern altitude to abeam the approach end ("maintained until the aircraft is at least abeam the approach end of the landing runway on the downwind leg"), and AC 90-66C Appendix A key 2 begins the descent there and turns base "at approximately 45 degrees from the intended landing point".
 
-  AIM FIG 4-3-2 key 3 and AC 90-66B Appendix A key 3 only require the turn to final to be complete at least 1/4 mile out.
+  AIM FIG 4-3-2 key 3 and AC 90-66C Appendix A key 3 only require the turn to final to be complete at least 1/4 mile out.
 
   How the altitude is lost between abeam and the rollout is not FAA text; two **simulation modelling choices** fill it.
 

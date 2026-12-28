@@ -268,6 +268,12 @@ Use `LV` (level at altitude) and `AT` (at fix) to trigger blocks on specific con
   ```
   BEHIND DAL423; TAXI S T U W
   ```
+  A `BEHIND SWA5456 PUSH …` (also `PUSHF`, `PUSHP`) or `BEHIND SWA5456 FOLLOWG …` is judged the same way, on the path the aircraft would drive (the tow's, or the route `FOLLOWG` would take to join its lead's path). It releases once SWA5456 has passed that path along its own route, whatever the headings, or at once when its route never meets the path.
+
+  It keeps waiting while SWA5456 drives no route (parked, holding or pushing) and the path gives no verdict. `FOLLOWG` also keeps waiting while its lead has no path to join yet, or while the follower stands ahead of the lead. These are judged once a second.
+
+  A heading test decides instead, and only while SWA5456 drives a route, when there is no ground layout, the push would be refused, or `FOLLOWG` has no taxi path to its lead or no lead on the ground.
+
   On its own — `GIVEWAY SWA123` — it is instead an immediate instruction to give way to (yield to) that traffic on the current taxi route until it passes (see the Ground command table). You can also append it to a taxi clearance: `TAXI A A1 1R GIVEWAY KLM605` (comma optional) taxis via A, A1 to runway 1R while giving way to KLM605.
 
 These work within compound chains:
@@ -676,6 +682,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Suppress conflict alert pair | `CASUP UAL123` | — | STARS only; toggles the pair's active alert |
 | Inhibit duplicate-beacon indication | `DBINH` | — | STARS owner slew on a DB-flagged track |
 | Contact next controller | `CT OAK_TWR` / `CT 121.9` / `CT 3O` / `CT` | `CONT`, `CON`, `CONTACT` | — |
+| Monitor a position (ground only, no check-in) | `MON OAK_TWR` / `MON 121.9` / `MON 3O` / `MON` | `MONITOR` | — |
 | Frequency change approved | `FCA` | — | — |
 | Cleared Bravo airspace | `CLBRV` | `CBRV`, `BRAVO` | — |
 | Remain outside Bravo airspace (solo training) | `RMOB` / `RMOB 5` | — | Optional minutes to expect clearance, 1 to 60 |
@@ -1045,7 +1052,7 @@ The `PUSHP` readback carries RPO notes: `(nose 173 ft past G)` (the nose's perpe
 
 The others: `(past point projected onto A)` when the point was projected onto the push taxiway; `(tows 700 ft; long push)` for a whole tow over 500 ft, in case the point was mistyped; and `(stops in taxiway B's clearance)` when the stop leaves the aircraft inside another taxiway's object-free area.
 
-`GIVEWAY X PUSHP …` waits for X as any ground command in a taxi condition does, a `PUSHP` preset on a scenario aircraft makes the after-push initial call-up as `PUSH` does, and a `PUSHP` answers a pending pushback request.
+`GIVEWAY X PUSHP …` waits until X has passed the path the tow would take (see [Conditional Blocks](#conditional-blocks)), a `PUSHP` preset on a scenario aircraft makes the after-push initial call-up as `PUSH` does, and a `PUSHP` answers a pending pushback request.
 
 While the stand push-off of a `PUSH` is still running — the short straight push before any turn — a **heading-only** `PUSH FACE C` / `PUSH TAIL C` / `PUSH >C` / `PUSH <C` amends the facing: the same push is re-planned on the new facing from the stand it started at, and the push-off carries on without a restart.
 
@@ -2392,12 +2399,15 @@ Changing your active position also updates the radar display:
 | `CT OAK_TWR` / `CT CONT OAK_TWR` | Tell pilot to contact a specific position by callsign (use to disambiguate when two positions share a STARS scope, e.g. OAK_TWR vs OAK_GND on 3O) |
 | `CT 121.9` | Tell pilot to contact a position by frequency in MHz (±5 kHz tolerance covers 25 kHz and 8.33 kHz spacing) |
 | `CT 3O` | Tell pilot to contact a position by TCP code; first match wins on ambiguity, prefer callsign or frequency forms when multiple positions share a TCP |
+| `MON` / `MON OAK_TWR` / `MON 121.9` / `MON 3O` | Tell a pilot on the ground to monitor a position: the transfer of `CT`, with no check-in (FAA 7110.65 §2-1-17.e). Takes `CT`'s targets; `MONITOR` is an alias. An airborne aircraft is refused `Unable, MON is for ground hand-offs; use CT`; a queued or conditional `MON` is judged when it fires |
 | `FCA` | Frequency change approved — VFR dismissal when there is no next controller (FAA 7110.65 §7-6-11) |
 | `CLBRV` / `CBRV` / `BRAVO` | Cleared through/to enter/out of Bravo airspace. In solo training, clears the aircraft into one Class B (the one it waits on, else the one it is laterally inside, else the first it is projected to enter within 120 s; nothing changes when there is none) and satisfies that Class B's entry gate (FAA 7110.65 §7-9-2); a heading, direct, pattern entry or approach clearance into the Bravo also counts as the clearance there, and the pilot reads back "cleared into the bravo". The clearance is per Class B and never carries to another, so a pilot cleared into one asks again for a different one. Before the aircraft first enters it, only a full-stop landing or a new clearance ends it; after entry it ends once the aircraft has been outside it, with no re-entry projected within 120 s, for 120 s in a row. A touch-and-go, a frequency change and a vertical exit under a shelf keep it. |
 | `RMOB [minutes]` | Remain outside Bravo airspace, expect clearance in `minutes` (1 to 60) when given (FAA 7110.65 §7-9-2.a, .c). Solo training only. The Class B is the one the pilot waits on, else one already told to remain outside, else the one `CLBRV` would pick, else the nearest within 30 NM; with none the pilot says "say again, we're not near the bravo". Outside it, the pilot reads back "remain outside the bravo, expect clearance in five minutes", holds at the boundary (a later vector into that Class B is read back as "heading zero niner zero takes us into the bravo, we're not cleared" and the pilot keeps holding), ends any clearance into it, and takes no implicit clearance into it or request of its own for it until an explicit `CLBRV`. An open Class B request is denied. A pilot that was waiting asks once, "any estimate on the bravo?", about five minutes later (the minutes plus one minute when given), and once more if unanswered; `STBY` leaves it holding silently and a second `RMOB` ends the asks. Already inside that Class B (3D), the pilot says "we're inside the bravo, say intentions" and keeps its clearance. A frequency change does not lift it |
 | `STBY [reason]` / `STANDBY [reason]` / `ROGER` / `RGR` | Acknowledge pilot contact without issuing a maneuver. In solo training, satisfies the VFR Class C two-way-comms gate when targeted at that aircraft (AIM 3-2-4; FAA 7110.65 §7-8-4). `STBY` and `STANDBY` take an optional free-text reason (`STBY company B738 pushing off gate S5`), read as `Standby, <reason>`: a `STBY` that starts the line takes all the rest of it, `AND`, `THEN` and commas included (a `;` still starts a new block), so type other commands before it (`FH 270, STBY traffic pushing off gate S5`), where a comma ends the reason. `ROGER` and `RGR` take no text |
-| `AGAIN` / `AGAIN CS` | Say again, solo training only (pilots speak on the frequency only there; elsewhere it is refused with "AGAIN is solo-training only; pilots speak on the frequency only in solo training"). The pilot repeats its whole last transmission (`AGAIN`) or only its call sign (`AGAIN CS`), after its own line if one is still waiting. A pilot that has not spoken says it did not say anything; one that has left your frequency is refused. A second request while one is pending is a no-op (`Say again already requested (N123AB)`). It answers nothing: the pilot's call stays unanswered, though your transmission counts as airtime on the frequency |
-| `AGAIN` / `AGAIN CS` with no aircraft | Unaddressed say again ("Aircraft calling, say again" / "Aircraft calling, say again your call sign"). A typed `AGAIN CS` is always unaddressed, even with an aircraft selected; a bare `AGAIN` is unaddressed only when nothing is selected, and goes to the selected aircraft otherwise. The client sends it as the global verb `AGAINU` / `AGAINU CS`, which students do not type; voice can place it in the command box, where "aircraft calling, say again" or "station calling, say again" (optionally with a facility name and "your call sign") becomes `AGAINU` / `AGAINU CS` even with an aircraft selected. The pilot is the one whose call still awaits a controller response, else the one that transmitted last (ties to the lower call sign), skipping pilots that have left your frequency. The result names the pilot (`Say again → N123AB`, `Say again callsign → N123AB`) or reads `Say again: no pilot has called` |
+| `AGAIN` / `AGAIN CS` | Say again, solo training only (pilots speak on the frequency only there; elsewhere it is refused with "AGAIN is solo-training only; pilots speak on the frequency only in solo training"). The pilot repeats its whole last transmission (`AGAIN`) or only its call sign (`AGAIN CS`), after its own line if one is still waiting. A pilot that has not spoken says it did not say anything; one that has left your frequency is refused. A second request while one is pending is a no-op (`Say again already requested (N123AB)`). It answers nothing: the pilot's call stays unanswered, though your transmission counts as airtime on the frequency. To a pilot whose call was blocked, it instead has that pilot make the blocked call again 1 to 4 s later |
+| `AGAIN` / `AGAIN CS` with no aircraft | Unaddressed say again ("Aircraft calling, say again" / "Aircraft calling, say again your call sign"). A typed `AGAIN CS` is always unaddressed, even with an aircraft selected; a bare `AGAIN` is unaddressed only when nothing is selected, and goes to the selected aircraft otherwise. The client sends it as the global verb `AGAINU` / `AGAINU CS`, which students do not type; voice can place it in the command box, where "aircraft calling, say again" or "station calling, say again" (optionally with a facility name and "your call sign") becomes `AGAINU` / `AGAINU CS` even with an aircraft selected. The pilot is the one whose call still awaits a controller response, else the one that transmitted last (ties to the lower call sign), skipping pilots that have left your frequency. The result names the pilot (`Say again → N123AB`, `Say again callsign → N123AB`) or reads `Say again: no pilot has called`. When calls have blocked each other, every blocked pilot instead calls again 1 to 4 s later, the result names them all, and other pilots wait until those calls are through |
+| `BLOCKED` | "Blocked, say again": the same as the unaddressed say again above, even with an aircraft selected. A typed "BLOCKED, SAY AGAIN", alone or as "AIRCRAFT CALLING (facility), YOU WERE BLOCKED, SAY AGAIN", does the same, and so does saying "blocked, say again" |
+| `STBY` / `STANDBY` with no aircraft | Unaddressed stand by ("Aircraft calling, stand by"), solo training only. Sent as `STBYU`; by voice, "aircraft calling (facility), stand by" does it even with an aircraft selected. With calls blocked, every blocked pilot waits 20 to 30 s to call again. Otherwise the pilot awaiting you, else the last to make its own call, holds its calls 20 to 30 s. The result names them (`Stand by → N123AB`) or reads `Stand by: no pilot has called`. It does not establish two-way communications |
 | `GHOST N12345 28R` | Create ghost track off 28R (auto-stagger, scenario airport) |
 | `GHOST N12345 KOAK 28R` | Create ghost track off 28R at KOAK |
 | `GHOST N12345 37.7 -122.2` | Create ghost track at exact position |
@@ -2426,6 +2436,10 @@ Changing your active position also updates the radar display:
 STARS scratchpads hold at most **3 characters** (4 when the facility enables 4-character scratchpads). A longer entry is rejected with `FORMAT` and the existing value is left unchanged. The ASDE-X (`ASDXSP1`/`ASDXSP2`) and ERAM scratchpads are governed by their own rules and are not bound by this limit.
 
 Scratchpads support **undo/toggle**: entering the same value again restores the previous value, and clearing an already-cleared scratchpad restores the previous value.
+
+**Monitoring (`MON`).** The pilot reads back "Monitor tower, {callsign}" and repeats a frequency only when you gave one (`MON 121.9`). While it monitors it makes no initial call-up, ready-for-departure, lined-up or taxi-in call, and repeats no unanswered request.
+
+Left unaddressed for 3 minutes at the hold line or clear of the runway, it makes that one call and goes quiet again. The next `CT`, `FCA` or `MON`, or an instruction from the monitored position, ends it ([User Guide](USER_GUIDE.md#solo-training)).
 
 #### Note
 
@@ -2946,7 +2960,7 @@ Make an aircraft broadcast information. Output uses spoken pilot phraseology per
 ```
 AT WAITZ SALT
 AT MENLO SHDG
-AT RHV SAY position report
+AT KRHV SAY position report
 ```
 
 Triggered SAY transmissions fire when the aircraft passes within 0.5 NM of the fix (same threshold as any other `AT FIX` condition). They appear in the terminal as a `Say`-typed entry tagged to the aircraft's callsign.

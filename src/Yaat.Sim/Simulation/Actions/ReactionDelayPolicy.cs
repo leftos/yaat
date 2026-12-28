@@ -122,7 +122,7 @@ public static class ReactionDelayPolicy
                     continue;
                 }
 
-                if (CommandRegistry.Get(CommandDescriber.ToCanonicalType(cmd))?.Category == InstructorCategory)
+                if (IsInstructorAction(cmd))
                 {
                     return true;
                 }
@@ -132,6 +132,14 @@ public static class ReactionDelayPolicy
         return false;
     }
 
+    /// <summary>
+    /// Whether <paramref name="cmd"/> is an instructor action (the registry's Sim Control category: WARP, WARPG, DEL, the forced
+    /// heading, altitude and speed, ...) rather than an instruction to the pilot. Not for an unsupported verb, which has no
+    /// canonical type.
+    /// </summary>
+    internal static bool IsInstructorAction(ParsedCommand cmd) =>
+        CommandRegistry.Get(CommandDescriber.ToCanonicalType(cmd))?.Category == InstructorCategory;
+
     private static bool IsPureCommCompound(CompoundCommand compound)
     {
         bool hasAny = false;
@@ -140,7 +148,10 @@ public static class ReactionDelayPolicy
             foreach (ParsedCommand cmd in block.Commands)
             {
                 hasAny = true;
-                if (cmd is not (ContactCommand or FrequencyChangeApprovedCommand or AcknowledgePilotContactCommand or SayAgainCommand))
+                if (
+                    cmd
+                    is not (ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand or AcknowledgePilotContactCommand or SayAgainCommand)
+                )
                 {
                     return false;
                 }

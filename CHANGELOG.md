@@ -4,6 +4,28 @@
 
 ### Added
 
+- In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
+- A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
+- The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
+
+### Fixed
+
+- A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
+- In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
+- RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
+- In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
+
+## v0.22.2-beta [2026/12/26]
+
+### Highlights
+
+- EXIT {runway} turns a landing aircraft off onto a crossing runway, and CROSS then takes it across the next hold bar.
+- Ground aircraft stuck waiting for each other get one amber RPO line naming them, with a command to free them.
+- The ERAM Radar matches CRC far more closely: data blocks, menus, NEXRAD precipitation and ERAM-worded refusals.
+- Fix arguments name an airport by its ICAO id, such as KPAO; a bare PAO is refused unless a fix of that name is within 1 NM.
+
+### Added
+
 - EXIT {runway} turns a landing aircraft off onto a crossing runway on the ramp side, and it holds short of the next runway, as after a taxiway exit.
 - The pilot refuses an EXIT {runway} it cannot fly with the runway reason: behind, does not cross, no room, or too late.
 - EXIT {runway} to a LAHSO lander, stopped or rolling, turns it onto that runway; the hold-short still bars every other exit past it.
@@ -19,6 +41,7 @@
 - AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
 - AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
 - With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.
+- MON {position} tells a ground aircraft to monitor a position: the pilot reads it back, makes no check-in, and waits to be called.
 
 ### Changed
 
@@ -27,8 +50,11 @@
 
 ### Fixed
 
+- With a ground aircraft selected, right-clicking another offers Follow and Give way to it only when the selected aircraft can take them.
 - A radar-vectors SID departure keeps its heading after a CT to tower, ground or delivery, and joins its route 5 s after a CT or FCA to a radar position.
 - A DCT, route or ODP fix naming a navaid the navdata no longer has, such as CCR, is refused instead of flying to the airport.
+- A taxiing aircraft stopped beside a parked or held one now taxis away when its path leads clear, instead of waiting forever.
+- An arrival back-taxiing on the runway after a forced rollout stops short now keeps the AI Tower from clearing a crossing until it has vacated.
 - Load Live Weather now works in Honolulu (ZHN) scenarios, using the scenario's airport, and converts surface wind to magnetic correctly for Hawaii, Guam and Puerto Rico.
 - Deleting an aircraft now removes its vTDLS entry, and TDLSDUMP clears an entry whose aircraft is already gone.
 - Taxiers, followers and runway crossers no longer stop for a push or pull whose path they never meet; where paths meet, the waiting aircraft holds clear.

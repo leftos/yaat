@@ -270,12 +270,7 @@ public static class PilotRequestTracker
             return false;
         }
 
-        if (
-            (nowSeconds < pending.NextFollowUpDueSeconds)
-            || pending.IsCapped
-            || WaitsForTheHoldReport(pending, aircraft)
-            || WaitsForTheStudentsFrequency(pending, aircraft, studentPosition)
-        )
+        if (IsHeldBack(pending, aircraft, nowSeconds, studentPosition))
         {
             return false;
         }
@@ -307,6 +302,17 @@ public static class PilotRequestTracker
         RememberDescentCap(aircraft, pending);
         return true;
     }
+
+    /// <summary>
+    /// Whether the open request's follow-up waits: not yet due, capped, waiting on the hold report or the student's frequency, or
+    /// the pilot monitoring a position after a MON, which hears it out without repeating itself (<see cref="MonitoringCall"/>).
+    /// </summary>
+    private static bool IsHeldBack(PilotPendingRequest pending, AircraftState aircraft, double nowSeconds, TrackOwner? studentPosition) =>
+        (nowSeconds < pending.NextFollowUpDueSeconds)
+        || pending.IsCapped
+        || WaitsForTheHoldReport(pending, aircraft)
+        || WaitsForTheStudentsFrequency(pending, aircraft, studentPosition)
+        || (aircraft.MonitoringUntilAddressed is not null);
 
     /// <summary>
     /// Whether the open <paramref name="request"/> closes without its follow-up: it is moot (<see cref="IsMoot"/>), or it is a
@@ -686,7 +692,8 @@ public static class PilotRequestTracker
             // the implied-clearance set is the one ImplicitBravoClearance grants on.
             PilotPendingRequestKind.AirspaceEntry => command switch
             {
-                ClearedBravoAirspaceCommand or ContactCommand or FrequencyChangeApprovedCommand => PilotPendingRequestResponseState.Satisfied,
+                ClearedBravoAirspaceCommand or ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand =>
+                    PilotPendingRequestResponseState.Satisfied,
                 // "Remain outside Bravo airspace" refuses the entry (7110.65 §7-9-2.a), ending the request's repeats.
                 RemainOutsideBravoCommand => PilotPendingRequestResponseState.Denied,
                 _ when ImplicitBravoClearance.IsImpliedClearanceCommand(command) => PilotPendingRequestResponseState.Satisfied,
@@ -697,7 +704,8 @@ public static class PilotRequestTracker
             // through AcknowledgePilotContactCommand; anything else leaves the request open.
             PilotPendingRequestKind.Descent => command switch
             {
-                ContactCommand or FrequencyChangeApprovedCommand or HoldingPatternCommand => PilotPendingRequestResponseState.Superseded,
+                ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand or HoldingPatternCommand =>
+                    PilotPendingRequestResponseState.Superseded,
                 ExpediteCommand { Altitude: not null } => PilotPendingRequestResponseState.Satisfied,
                 // "Maintain present altitude" levels the aircraft where it is: a refusal of lower, ending the request's repeats
                 // and capping it (RememberDescentDeny).
@@ -720,7 +728,7 @@ public static class PilotRequestTracker
             },
             PilotPendingRequestKind.FurtherClearance => command switch
             {
-                ContactCommand or FrequencyChangeApprovedCommand => PilotPendingRequestResponseState.Superseded,
+                ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand => PilotPendingRequestResponseState.Superseded,
                 _ => PilotPendingRequestResponseState.None,
             },
             // Any controller transmission to the aircraft answers an initial call: the pilot has been heard.

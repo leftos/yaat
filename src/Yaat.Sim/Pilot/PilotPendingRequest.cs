@@ -164,6 +164,12 @@ public sealed class PilotPendingRequest
     /// </summary>
     public BravoClearanceWording? BravoWording { get; set; }
 
+    /// <summary>
+    /// The line that voiced the request went out garbled (another pilot keyed with it) and has not yet gone out clean: the
+    /// controller never heard it, so a controller AI does not answer it.
+    /// </summary>
+    public bool Unheard { get; set; }
+
     public bool IsOpen => ResponseState is PilotPendingRequestResponseState.None or PilotPendingRequestResponseState.Standby;
 
     /// <summary>
@@ -200,6 +206,7 @@ public sealed class PilotPendingRequest
             ReopenedAfterCap = ReopenedAfterCap,
             AskedInStepDownBand = AskedInStepDownBand,
             BravoWording = BravoWording is { } wording ? (int)wording : null,
+            Unheard = Unheard,
         };
 
     public static PilotPendingRequest FromSnapshot(PilotPendingRequestDto dto) =>
@@ -229,5 +236,6 @@ public sealed class PilotPendingRequest
             AskedInStepDownBand = dto.AskedInStepDownBand,
             // Snapshots from before the field restore no wording, which a Class B request reads as "into".
             BravoWording = dto.BravoWording is { } wording ? (BravoClearanceWording)wording : null,
+            Unheard = dto.Unheard,
         };
 }

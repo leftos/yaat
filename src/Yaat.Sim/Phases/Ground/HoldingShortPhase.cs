@@ -26,6 +26,10 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
     public HoldShortArrival Arrival { get; } = arrival;
     private bool _hasAnnouncedReady;
 
+    // Set while the ready-for-departure call is withheld under a MON's monitoring mark; the call is made once the mark clears,
+    // whatever clears it. Snapshotted.
+    private bool _readyCallWithheld;
+
     // Set while the phase holds at its bar, any runway bar the crossing clearance releases, for the lead of the follow armed
     // behind it. Snapshotted.
     private bool _waitingForLead;
@@ -111,12 +115,19 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             ctx.Aircraft.PendingWarnings.Add($"{ctx.Aircraft.Callsign} not clear of RWY {tailName} — tail over the hold-short bars");
         }
 
-        // "Ready for departure" is only correct at the aircraft's assigned departure runway
-        // (DestinationRunway). At an intermediate runway the route merely crosses (RunwayCrossing),
-        // the aircraft holds short and awaits a controller-issued crossing clearance — runway
-        // crossings are controller-initiated (AIM 4-3-18.a.5, 7110.65 3-7-2), so the pilot makes no
-        // "ready" call there. The crossing hold is surfaced on the controller-facing warning lane
-        // above instead (issue #194). A hold taken beyond its point makes its beyond report as its only arrival report.
+        TryAnnounceReady(ctx);
+    }
+
+    /// <summary>
+    /// "Ready for departure" is only correct at the aircraft's assigned departure runway (DestinationRunway). At an intermediate
+    /// runway the route merely crosses (RunwayCrossing), the aircraft holds short and awaits a controller-issued crossing
+    /// clearance — runway crossings are controller-initiated (AIM 4-3-18.a.5, 7110.65 3-7-2), so the pilot makes no "ready" call
+    /// there. The crossing hold is surfaced on the controller-facing warning lane instead (issue #194). A hold taken beyond its
+    /// point makes its beyond report as its only arrival report. A pilot monitoring the tower after a MON withholds the call and
+    /// makes it once if left unaddressed (<see cref="MonitoringCall"/>).
+    /// </summary>
+    private void TryAnnounceReady(PhaseContext ctx)
+    {
         if (
             (Arrival == HoldShortArrival.HeldShort)
             && !_hasAnnouncedReady
@@ -126,19 +137,37 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
                 is { } answering
         )
         {
-            string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
-            PilotSpeechText line = PilotResponder.BuildHoldingShortReady(ctx.Aircraft, runwayId, facilityCallName);
-            PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
-            PilotRequestTracker.RecordRequest(
-                ctx.Aircraft,
-                PilotPendingRequestKind.Takeoff,
-                ctx.ScenarioElapsedSeconds,
-                line,
-                PilotRequestContext.Runway(runwayId, facilityCallName)
-            );
-            _hasAnnouncedReady = true;
-            answering.MarkInitialContact(ctx.Aircraft);
+            _readyCallWithheld = !MonitoringCall.Make(ctx, answering, makesUnpromptedCall: true, () => AnnounceReady(ctx, runwayId, answering));
         }
+    }
+
+    /// <summary>
+    /// The ready-for-departure call withheld at the hold line under the monitoring mark, retried each tick: made once the mark
+    /// clears, or once if the pilot is left unaddressed.
+    /// </summary>
+    private void RetryWithheldReadyCall(PhaseContext ctx)
+    {
+        if (!_hasAnnouncedReady && _readyCallWithheld)
+        {
+            TryAnnounceReady(ctx);
+        }
+    }
+
+    private bool AnnounceReady(PhaseContext ctx, string runwayId, PilotAnsweringPosition answering)
+    {
+        string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
+        PilotSpeechText line = PilotResponder.BuildHoldingShortReady(ctx.Aircraft, runwayId, facilityCallName);
+        PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        PilotRequestTracker.RecordRequest(
+            ctx.Aircraft,
+            PilotPendingRequestKind.Takeoff,
+            ctx.ScenarioElapsedSeconds,
+            line,
+            PilotRequestContext.Runway(runwayId, facilityCallName)
+        );
+        _hasAnnouncedReady = true;
+        answering.MarkInitialContact(ctx.Aircraft);
+        return true;
     }
 
     /// <summary>
@@ -267,6 +296,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             }
         }
 
+        RetryWithheldReadyCall(ctx);
         if (
             (ElapsedSeconds >= InitialCallupCall.AfterTaxiArrivalDelaySeconds(ctx.Aircraft.Callsign)) && (PresetTaxiStopLocation(ctx) is { } location)
         )
@@ -608,6 +638,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             RunwayId = _holdShort.TargetName ?? string.Empty,
             Reason = _holdShort.Reason,
             HasAnnouncedReady = _hasAnnouncedReady,
+            ReadyCallWithheld = _readyCallWithheld ? true : null,
             WaitingForLead = _waitingForLead ? true : null,
             SaidWaitForLead = _saidWaitForLead ? true : null,
             DisplayEnd = _displayEnd,
@@ -626,6 +657,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
         var phase = new HoldingShortPhase(holdShort, dto.Arrival ?? HoldShortArrival.HeldShort)
         {
             _hasAnnouncedReady = dto.HasAnnouncedReady,
+            _readyCallWithheld = dto.ReadyCallWithheld ?? false,
             _waitingForLead = dto.WaitingForLead ?? false,
             _saidWaitForLead = dto.SaidWaitForLead ?? false,
             _displayEnd = dto.DisplayEnd,

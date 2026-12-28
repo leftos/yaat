@@ -1444,7 +1444,10 @@ public class SoloRunwayUserScoringTests
             config,
             (config is null) ? AsdexSafetyLogicSeed.Empty : LoadSeed(config),
             SoloTrainingServiceContext.NoSimulatedTower
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
         var evaluator = new SoloTrainingEvaluator();
         evaluator.Evaluate([other, lowApproach], 10, AirspaceDatabase.Default, context);
         CrossTheThreshold(lowApproach, runway, new LowApproachPhase());
@@ -1519,7 +1522,10 @@ public class SoloRunwayUserScoringTests
             config,
             liveConfigs,
             SoloTrainingServiceContext.NoSimulatedTower
-        );
+        )
+        {
+            PilotContacts = PilotContactRoster.Empty,
+        };
         var evaluator = new SoloTrainingEvaluator();
         evaluator.Evaluate(all, 10, AirspaceDatabase.Default, context);
         CrossTheThreshold(lander, runway, new LandingPhase());

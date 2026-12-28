@@ -1068,7 +1068,7 @@ public class PatternCommandHandlerTests
     /// <summary>
     /// A wrong-side MLT/MRT crosses the field at the jet/turboprop entry height, so at an authored-low
     /// field the aircraft has to lose that height before joining the downwind — the same
-    /// <see cref="TeardropReentryPhase"/> an arrival entry gets (AIM 4-3-3.a.2 + AC 90-66B §11.4). Without
+    /// <see cref="TeardropReentryPhase"/> an arrival entry gets (AIM 4-3-3.a.2 + AC 90-66C Appendix A, Traffic Pattern Altitudes). Without
     /// it the jet joined the downwind hundreds of feet above pattern altitude.
     /// </summary>
     [Fact]

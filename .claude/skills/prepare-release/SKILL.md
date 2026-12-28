@@ -130,13 +130,13 @@ Then write the hotfix's `CHANGELOG.md` section on the yaat branch: the branch, c
 
 ## Phase 2: Launch every independent check
 
-Needs Phase 1. Run 2.0's build first and wait for it. Then launch 2.1 to 2.4 in the background, then 2.5 to 2.11 as subagents, then work 2.12 inline while they run. Phase 3 acts on what they return.
+Needs Phase 1. Run 2.0's build first and wait for it. Then launch 2.1 to 2.3 in the background, then 2.5 to 2.11 as subagents, then work 2.12 inline while they run. 2.4 launches in the background once 2.8 returns, since it captures the scenes 2.8 names. Phase 3 acts on what they return.
 
 **On a hotfix**, 2.2, 2.3, 2.4 and 2.11 are skipped and 2.5 does not apply; 2.0 and 2.1 run with both checkouts on their hotfix branches, and 2.9, 2.10 and 2.12 are scoped to the hotfix bullets.
 
 ### 2.0 Build once
 
-2.1's suite, 2.2's precompute tool and 2.4's captures all run from the same Release build. Launched together, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
+2.1's suite, 2.2's precompute tool and 2.4's captures all run from the same Release build. Left to build for themselves at once, each compiles the same `obj\Release` trees at once, and one of them fails on a file another holds (`error CS2012: Cannot open … for writing`). Build both repos once, before anything else in this phase:
 
 ```bash
 pwsh tools/test-all.ps1 -BuildOnly
@@ -176,21 +176,30 @@ If the dry-run reports zero duplicates, the skill exits without committing and w
 
 ### 2.4 Refresh the screenshots
 
-Captures render the client as the code now stands, so a change this cycle that moved a picture shows up here. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`, which is where the PNGs land), through yaat's gate script (yaat-server has none) and a log under yaat-server's `.tmp/`. Run in the background, one gate call after another (the runs share one build output), on 2.0's build (`test-all.ps1 -BuildOnly` builds yaat-server's solution, GuideCapture included):
+Runs once 2.8 has returned. Captures render the client as the code now stands, and only the scenes 2.8 named are captured, in one `--scene` list: one process, one server boot. GuideCapture is a yaat-server tool, so run these from the sibling `../yaat-server` checkout (with yaat beside it as `../yaat`, which is where the PNGs land), through that repo's `tools/gate.ps1` and a log under its `.tmp/`. Run in the background, one gate call after another (the runs share one build output), on 2.0's build (`test-all.ps1 -BuildOnly` builds yaat-server's solution, GuideCapture included):
 
 A routed 2.0 build brings GuideCapture's binaries back only while the gate's `outputs.yaat-server` lists `tools/Yaat.GuideCapture/bin/Release/**` (`pwsh tools/gate.ps1 remote add outputs yaat-server "tools/Yaat.GuideCapture/bin/Release/**"` adds it). Before the first capture, check that `tools/Yaat.GuideCapture/bin/Release/net10.0/Yaat.GuideCapture.dll` is newer than yaat's HEAD commit.
 
-When it is older, the captures would render a stale client: add the glob and drop `--no-build` from the first run below.
+When it is older, the captures would render a stale client: add the glob and drop `--no-build` from the first capture.
 
 ```bash
 cd ../yaat-server
-pwsh ../yaat/tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture
-for s in $(rg -o --no-filename -r '$1' 'img/(whats-new-[a-z0-9-]+)\.png' ../yaat/docs/releases/whats-new-next.md | sort -u); do
-  pwsh ../yaat/tools/gate.ps1 -Log ".tmp/guide-capture-$s.log" -TimeoutSeconds 600 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$s" || echo "capture failed: $s"
-done
+SCENES="<2.8's scene names, comma-separated, no spaces>"
+pwsh tools/gate.ps1 -Log .tmp/guide-capture.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SCENES"
 ```
 
-The plain run rewrites every user-guide PNG under the yaat checkout's `docs/user-guide/img/`, byte-identical where the picture has not moved, and skips every `whats-new-*` scene. The loop captures the showcase scenes `whats-new-next.md` uses, by name, into `docs/releases/img/`; a release with no showcase (2.11) skips it. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
+When 2.8 returns `full`, run the whole catalogue instead, then every showcase scene `whats-new-next.md` uses, as one list:
+
+```bash
+cd ../yaat-server
+pwsh tools/gate.ps1 -Log .tmp/guide-capture-all.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture
+SHOWCASE=$(rg -o --no-filename -r '$1' 'img/(whats-new-[a-z0-9-]+)\.png' ../yaat/docs/releases/whats-new-next.md | sort -u | paste -sd, -)
+[ -z "$SHOWCASE" ] || pwsh tools/gate.ps1 -Log .tmp/guide-capture-showcase.log -TimeoutSeconds 1800 -Slot heavy -- dotnet run -c Release --no-build --project tools/Yaat.GuideCapture -- --scene "$SHOWCASE"
+```
+
+A listed guide scene writes into the yaat checkout's `docs/user-guide/img/` and a listed `whats-new-*` scene into `docs/releases/img/`; an empty list runs nothing. A showcase scene written for a section 2.11 found missing joins the list once 3.2 has landed it. A user-guide copy of a showcase scene's picture needs its own run with `--out ../yaat/docs/user-guide/img`.
+
+The plain run of `full` rewrites every user-guide PNG, byte-identical where the picture has not moved, and skips every `whats-new-*` scene, which is why the showcase list follows it; a release with no showcase (2.11) skips that second run. Scene mechanics: `docs/guide-capture.md` and the `guide-capture` skill. Step 3.3 reviews what changed.
 
 ### 2.5 Find open user-reported bugs (subagent)
 
@@ -316,6 +325,12 @@ For each match, log a finding: file + section + what's stale, missing, or wrong.
 - Allowed: defer with a tracking note (file an issue or add a TODO bullet to the next cycle's changelog draft) if the doc change is large enough to warrant its own focused commit.
 - Do not auto-edit docs without confirmation.
 
+**Name the scenes to capture.** Also return the GuideCapture scenes whose picture this cycle moved, each with its reason, for step 2.4. The scene names are in yaat-server's `tools/Yaat.GuideCapture/Capture/SceneCatalog.cs`; judge them from the changed views and scene files in both repos, showcase scenes `whats-new-next.md` uses included.
+
+Return `full` instead, with the reason, when shared rendering changed (themes, shared view bases, scope renderers, an Avalonia, Skia or font version bump, or GuideCapture's shared capture code) or when the audit cannot decide which scenes moved. On a hotfix, where 2.4 is skipped, name none.
+
+Shared capture code is what every scene runs through: `Program.cs`, `ModuleInit.cs`, `Server/`, `Capture/Runner.cs`, `Capture/Scene.cs`, the shared scene bases, and an edit to an existing `SceneActions` helper other scenes call. Registering a new scene in `Capture/SceneCatalog.cs`, or adding a `SceneActions` helper only new scenes call, is not: name the new scenes instead.
+
 ### 2.9 Scan for open issues this release fixes (subagent)
 
 `land` already closed a landed issue's GitHub issue when it moved it to Done (`~/.claude/docs/plan-operations.md`, **land**), and step 8.1's `linear release complete` only files those Done issues under the version. That only catches issues someone **land**ed in Linear. Feature work driven by a Discord thread routinely ships without ever naming the issue, leaving a fixed request open — the reporter never learns it landed.
@@ -375,7 +390,7 @@ In one message, report each audit's result and ask for each decision its step de
 - the open user-reported bugs (2.5, one question per bug: fix first or defer)
 - the version-file verdicts, with the `Minimum` caveat when it applies (2.6)
 - the deployment-scope verdict with its evidence (2.7)
-- the doc gaps (2.8)
+- the doc gaps (2.8), and the scenes it named for capture, or why it returned `full`
 - the issue matches to close (2.9)
 - the reach corrections (2.10)
 - the missing showcase sections (2.11)
@@ -388,13 +403,13 @@ Land what 3.1 agreed. The bug fixes and the scenes for missing showcase sections
 A landing invalidates what Phase 2 measured before it, so follow up each one by what it touched:
 
 - **A hashed source** (2.2): the recompute runs after the last such landing, in parallel with that landing's gate.
-- **What a capture shows, or a new showcase scene**: re-run that scene (2.4) after the landing.
+- **What a capture shows, or a new showcase scene**: after the last such landing, capture the scenes it moved and the new ones in one `--scene` list (2.4), or the full catalogue when it changed shared rendering (2.8's list of what counts) or the moved scenes cannot be told.
 - **Any path outside the docs**: re-run 2.7's diff queries and re-check 2.6's breaking-change list against the new HEAD before the draft.
 - **Code or tests**: re-run 2.1 after the last such landing.
 
 ### 3.3 Review the refreshed screenshots
 
-Once 2.4's runs (and any re-runs from 3.2) finish, copy the user-guide images the showcase uses into its folder, so both pages show the same picture (skipped when the release has no showcase):
+Once 2.4's run (and any re-run from 3.2) finishes, copy the user-guide images the showcase uses into its folder, so both pages show the same picture (skipped when the release has no showcase):
 
 ```bash
 for img in $(rg -o --no-filename -r '$1' 'img/([a-z0-9-]+\.png)' docs/releases/whats-new-next.md | rg -v '^whats-new-' | sort -u); do
@@ -425,7 +440,7 @@ Read the unreleased section as 3.2 left it. Count the user-visible bullets first
 - 2.1's suite is green over the tree that ships.
 - The precompute cache is current for the tree that ships and committed (3.4): 2.2's check reported nothing stale, or a recompute ran after the last hashed-source landing.
 - 2.3's consolidation has committed or reported zero duplicates.
-- Every changed screenshot has been reviewed (3.3).
+- Every scene 2.8 named, and every new or moved one from 3.2, was captured (or the full catalogue ran), and every changed screenshot has been reviewed (3.3).
 - Every open user-reported bug is Done (landed) in the open release or deferred by the user (2.5).
 - Every agreed landing from 3.2 is in.
 

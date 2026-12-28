@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
@@ -5,8 +6,8 @@ using Yaat.Sim.Pilot;
 namespace Yaat.Sim.Commands;
 
 /// <summary>
-/// Handles CT (contact next controller) and FCA (frequency change approved). Both are pilot-speech
-/// commands whose only state is the comms bookkeeping (the position the pilot is tuned to,
+/// Handles CT (contact next controller), MON (monitor, the ground hand-off with no check-in) and FCA (frequency change
+/// approved). All three are pilot-speech commands whose only state is the comms bookkeeping (the position the pilot is tuned to,
 /// <see cref="AircraftState.TunedPosition"/>, and the handoff completion stamp, both student-origin only, except that a
 /// scripted or AI contact to the student's position puts the pilot on the student's frequency).
 /// Distinct from HOO/ACCEPT/DROP which are radar-side coordination actions invisible to the pilot (FAA 7110.65 §7-6-11).
@@ -27,61 +28,138 @@ public static class ContactCommandHandler
 {
     public static CommandResult HandleContact(ContactCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
-        string facilityName;
-        string handoffDetail;
-        double? frequencyMhz;
-        TrackOwner tunedTo;
-
-        if (cmd.Target is { Length: > 0 } target)
+        if (!TryResolveTransfer(cmd.Target, aircraft, ctx, out TransferTarget? to, out CommandResult? refusal))
         {
-            ResolvedTarget resolution = ResolveExplicitTarget(target, ctx.ArtccConfig, ctx.FacilityHint);
-            switch (resolution)
-            {
-                case ResolvedTarget.NotFound:
-                    return new CommandResult(false, $"unknown position {target}");
-                case ResolvedTarget.Ambiguous a:
-                    return new CommandResult(
-                        false,
-                        $"ambiguous TCP {target.ToUpperInvariant()} — try {string.Join(" or ", a.Candidates.Select(p => p.Callsign))}"
-                    );
-                case ResolvedTarget.Found found:
-                    facilityName = ResolveFacilityName(found.Position);
-                    frequencyMhz = found.Position.Frequency / 1_000_000.0;
-                    handoffDetail = found.Position.Callsign;
-                    tunedTo = ctx.ArtccConfig?.ResolvePosition(found.Position.Id) ?? TrackOwner.Elsewhere;
-                    break;
-                default:
-                    return new CommandResult(false, $"unknown position {target}");
-            }
-        }
-        else
-        {
-            TrackOwner? owner = aircraft.Track.HandoffPeer ?? (aircraft.Track.HandoffAccepted ? aircraft.Track.Owner : null);
-            if (owner is null)
-            {
-                return new CommandResult(false, "no handoff target — issue HOO first or specify position");
-            }
-            PositionConfig? pos = ctx.ArtccConfig?.FindPositionByCallsign(owner.Callsign, owner.FacilityId);
-            facilityName = pos is not null ? ResolveFacilityName(pos) : FacilityShortname.From(owner.Callsign);
-            frequencyMhz = pos is not null ? pos.Frequency / 1_000_000.0 : null;
-            handoffDetail = owner.Callsign;
-            tunedTo = owner;
+            return refusal;
         }
 
-        string? targetType = AtcPositionTypeClassifier.Classify(handoffDetail);
-        if (string.Equals(targetType, "GND", StringComparison.OrdinalIgnoreCase))
+        aircraft.StopMonitoring();
+        ReleaseToGround(aircraft, to);
+        PilotSpeechText pilotSpeech = BuildContactReadback(aircraft, to.FacilityName, to.FrequencyMhz, ctx.SpeechContextFor(aircraft));
+        PilotSpeechText canonicalSpeech = BuildContactReadback(aircraft, to.FacilityName, to.FrequencyMhz, PilotSpeechContext.Canonical);
+        string warning = $"[Contact] {to.FacilityName}" + (to.FrequencyMhz is double f ? $" {f:0.000}" : "");
+        MarkFrequencyChange(aircraft, ctx, to.IsTower, to.TunedTo);
+        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, warning);
+        StampHandoffCompletion(aircraft, ctx, to.Detail);
+        return new CommandResult(true, "");
+    }
+
+    /// <summary>The refusal of a MON to an airborne aircraft: an airborne transfer keeps CT and its check-in.</summary>
+    public const string MonitorAirborneRefusal = "Unable, MON is for ground hand-offs; use CT";
+
+    /// <summary>
+    /// MON (FAA 7110.65 §2-1-17.e): CT's transfer, on the ground only, with the read-back "monitor tower" and no check-in. The target
+    /// resolves as CT's does; the pilot is retuned, a student's hand-off stamped, the simulated tower's takeoff clock started for a
+    /// tower target and the aircraft released to ground for a ground target, as CT does. The pilot then monitors the target
+    /// (<see cref="AircraftState.StartMonitoring"/>) until it is addressed. A queued MON is judged when it fires.
+    /// </summary>
+    public static CommandResult HandleMonitor(MonitorCommand cmd, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (!aircraft.IsOnGround)
+        {
+            return new CommandResult(false, MonitorAirborneRefusal);
+        }
+
+        if (!TryResolveTransfer(cmd.Target, aircraft, ctx, out TransferTarget? to, out CommandResult? refusal))
+        {
+            return refusal;
+        }
+
+        ReleaseToGround(aircraft, to);
+        double? givenMhz = ((cmd.Target is { } target) && LooksLikeFrequency(target)) ? to.FrequencyMhz : null;
+        string facility = FacilityShortname.From(to.Detail).ToLowerInvariant();
+        PilotSpeechText pilotSpeech = PilotResponder.BuildMonitorReadback(aircraft, facility, givenMhz, ctx.SpeechContextFor(aircraft));
+        PilotSpeechText canonicalSpeech = PilotResponder.BuildMonitorReadback(aircraft, facility, givenMhz, PilotSpeechContext.Canonical);
+        string warning = $"[Monitor] {to.FacilityName}" + (to.FrequencyMhz is double f ? $" {f:0.000}" : "");
+        MarkFrequencyChange(aircraft, ctx, to.IsTower, to.TunedTo);
+        aircraft.StartMonitoring(to.TunedTo);
+        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, warning);
+        StampHandoffCompletion(aircraft, ctx, to.Detail);
+        return new CommandResult(true, "");
+    }
+
+    /// <summary>
+    /// Where a CT or MON sends the pilot: the facility the read-back names, the position's callsign (the hand-off detail), its
+    /// frequency when the config gives one, the position the pilot is tuned to and the position's type (TWR, GND, ...).
+    /// </summary>
+    private sealed record TransferTarget(string FacilityName, string Detail, double? FrequencyMhz, TrackOwner TunedTo)
+    {
+        public string? PositionType { get; } = AtcPositionTypeClassifier.Classify(Detail);
+
+        public bool IsTower => string.Equals(PositionType, "TWR", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsGround => string.Equals(PositionType, "GND", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The transfer's target: the named position, or with no target the handoff peer, else the accepted owner. False, with the
+    /// refusal in <paramref name="refusal"/>, when nothing resolves.
+    /// </summary>
+    private static bool TryResolveTransfer(
+        string? target,
+        AircraftState aircraft,
+        DispatchContext ctx,
+        [NotNullWhen(true)] out TransferTarget? to,
+        [NotNullWhen(false)] out CommandResult? refusal
+    )
+    {
+        to = (target is { Length: > 0 }) ? ResolveNamedTransfer(target, ctx, out CommandResult? why) : ResolveHandoffTransfer(aircraft, ctx, out why);
+        if (to is null)
+        {
+            refusal = why ?? throw new InvalidOperationException("transfer resolution gave neither a target nor a refusal");
+            return false;
+        }
+
+        refusal = null;
+        return true;
+    }
+
+    private static TransferTarget? ResolveHandoffTransfer(AircraftState aircraft, DispatchContext ctx, out CommandResult? refusal)
+    {
+        refusal = null;
+        TrackOwner? owner = aircraft.Track.HandoffPeer ?? (aircraft.Track.HandoffAccepted ? aircraft.Track.Owner : null);
+        if (owner is null)
+        {
+            refusal = new CommandResult(false, "no handoff target — issue HOO first or specify position");
+            return null;
+        }
+
+        PositionConfig? pos = ctx.ArtccConfig?.FindPositionByCallsign(owner.Callsign, owner.FacilityId);
+        string facilityName = pos is not null ? ResolveFacilityName(pos) : FacilityShortname.From(owner.Callsign);
+        return new TransferTarget(facilityName, owner.Callsign, pos is not null ? pos.Frequency / 1_000_000.0 : null, owner);
+    }
+
+    private static TransferTarget? ResolveNamedTransfer(string target, DispatchContext ctx, out CommandResult? refusal)
+    {
+        refusal = null;
+        switch (ResolveExplicitTarget(target, ctx.ArtccConfig, ctx.FacilityHint))
+        {
+            case ResolvedTarget.Ambiguous a:
+                refusal = new CommandResult(
+                    false,
+                    $"ambiguous TCP {target.ToUpperInvariant()} — try {string.Join(" or ", a.Candidates.Select(p => p.Callsign))}"
+                );
+                return null;
+            case ResolvedTarget.Found found:
+                return new TransferTarget(
+                    ResolveFacilityName(found.Position),
+                    found.Position.Callsign,
+                    found.Position.Frequency / 1_000_000.0,
+                    ctx.ArtccConfig?.ResolvePosition(found.Position.Id) ?? TrackOwner.Elsewhere
+                );
+            default:
+                refusal = new CommandResult(false, $"unknown position {target}");
+                return null;
+        }
+    }
+
+    /// <summary>A transfer to a ground position releases an arrival held on the tower's frequency to call ground.</summary>
+    private static void ReleaseToGround(AircraftState aircraft, TransferTarget to)
+    {
+        if (to.IsGround)
         {
             aircraft.Ground.ReleasedToGround = true;
         }
-
-        PilotSpeechText pilotSpeech = BuildContactReadback(aircraft, facilityName, frequencyMhz, ctx.SpeechContextFor(aircraft));
-        PilotSpeechText canonicalSpeech = BuildContactReadback(aircraft, facilityName, frequencyMhz, PilotSpeechContext.Canonical);
-        string warning = $"[Contact] {facilityName}" + (frequencyMhz is double f ? $" {f:0.000}" : "");
-        bool toTowerPosition = string.Equals(targetType, "TWR", StringComparison.OrdinalIgnoreCase);
-        MarkFrequencyChange(aircraft, ctx, toTowerPosition, tunedTo);
-        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, warning);
-        StampHandoffCompletion(aircraft, ctx, handoffDetail);
-        return new CommandResult(true, "");
     }
 
     // Prefer the position's published RadioName ("NorCal Approach", "Oakland Tower") over the
@@ -92,6 +170,7 @@ public static class ContactCommandHandler
 
     public static CommandResult HandleFrequencyChangeApproved(AircraftState aircraft, DispatchContext ctx)
     {
+        aircraft.StopMonitoring();
         aircraft.Ground.ReleasedToGround = true;
         PilotSpeechText pilotSpeech = PilotResponder.BuildFrequencyChangeApproved(aircraft, ctx.SpeechContextFor(aircraft));
         PilotSpeechText canonicalSpeech = PilotResponder.BuildFrequencyChangeApproved(aircraft, PilotSpeechContext.Canonical);

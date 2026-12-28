@@ -334,14 +334,29 @@ public static class ConflictAlertDetector
             return false;
         }
 
-        // Approach corridor suppression: if EITHER track is inside ANY internal-airport
-        // runway approach corridor, suppress the alert. STARS doesn't consult phase of
-        // flight or active approach — the volumes are purely geometric.
-        if (IsInAnyApproachCorridor(a, context.ApproachCorridors) || IsInAnyApproachCorridor(b, context.ApproachCorridors))
+        if (!ViolatesSeparation(alreadyInConflict, currentHorizontal, currentVertical, predictedHorizontal, predictedVertical))
         {
             return false;
         }
 
+        // Approach corridor suppression: if EITHER track is inside ANY internal-airport
+        // runway approach corridor, suppress the alert. STARS doesn't consult phase of
+        // flight or active approach — the volumes are purely geometric.
+        return !IsInAnyApproachCorridor(a, context.ApproachCorridors) && !IsInAnyApproachCorridor(b, context.ApproachCorridors);
+    }
+
+    /// <summary>
+    /// An existing alert holds while the current separation is inside the hysteresis box; a new one needs the current
+    /// or the predicted separation to violate the thresholds.
+    /// </summary>
+    private static bool ViolatesSeparation(
+        bool alreadyInConflict,
+        double currentHorizontal,
+        double currentVertical,
+        double predictedHorizontal,
+        double predictedVertical
+    )
+    {
         if (alreadyInConflict)
         {
             return (currentHorizontal < HysteresisHorizontalNm) && (currentVertical < HysteresisVerticalFt);

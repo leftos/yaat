@@ -11,9 +11,10 @@ namespace Yaat.Client.ContextMenus;
 /// The host one point menu is built over: it answers each Taxi here, Taxi to runway and Custom taxi… question once per
 /// argument set and replays the answer, so the menu's icon strip and its text items, which build those items each in
 /// turn, ask the real host (and its route search) once. Every other member goes straight to the host it wraps. It lives
-/// as long as one menu build.
+/// as long as one menu build. Built for a menu armed behind <paramref name="behind"/> (<see cref="MenuClick.Behind"/>), it sends every
+/// command as <see cref="MenuCatalog.BehindCommand"/> makes it and then ends the arming (<see cref="IMenuHost.DisarmBehind"/>).
 /// </summary>
-internal sealed class PointMenuHostCache(IMenuHost inner) : IMenuHost
+internal sealed class PointMenuHostCache(IMenuHost inner, string? behind) : IMenuHost
 {
     private readonly Dictionary<(string Callsign, int NodeId, string? RunwayEnd), IReadOnlyList<MenuCommandChoice>> _taxiChoices = [];
     private readonly Dictionary<
@@ -79,9 +80,10 @@ internal sealed class PointMenuHostCache(IMenuHost inner) : IMenuHost
         return reaches;
     }
 
-    public Task SendAsync(string callsign, string command, string initials) => inner.SendAsync(callsign, command, initials);
+    public Task SendAsync(string callsign, string command, string initials) => Disarmed(inner.SendAsync(callsign, Behind(command), initials));
 
-    public Task SendGatedAsync(string callsign, string command, string initials) => inner.SendGatedAsync(callsign, command, initials);
+    public Task SendGatedAsync(string callsign, string command, string initials) =>
+        Disarmed(inner.SendGatedAsync(callsign, Behind(command), initials));
 
     public void ShowInputPopup(string placeholder, string initialText, int caretIndex, Func<string, Task> onSubmit) =>
         inner.ShowInputPopup(placeholder, initialText, caretIndex, onSubmit);
@@ -89,7 +91,25 @@ internal sealed class PointMenuHostCache(IMenuHost inner) : IMenuHost
     public string? DescribePoint(LatLon position) => inner.DescribePoint(position);
 
     public Task<CommandResultDto?> SendForResultAsync(string callsign, string command, string initials) =>
-        inner.SendForResultAsync(callsign, command, initials);
+        Disarmed(inner.SendForResultAsync(callsign, Behind(command), initials));
+
+    public void ArmBehind(string callsign, string traffic) => inner.ArmBehind(callsign, traffic);
+
+    public void DisarmBehind() => inner.DisarmBehind();
+
+    /// <summary><paramref name="command"/> as the menu sends it: waiting for the traffic it is armed behind, else as it is.</summary>
+    private string Behind(string command) => (behind is null) ? command : MenuCatalog.BehindCommand(behind, command);
+
+    /// <summary>The send in flight, after ending the arming the menu was built for, if any.</summary>
+    private T Disarmed<T>(T sending)
+    {
+        if (behind is not null)
+        {
+            inner.DisarmBehind();
+        }
+
+        return sending;
+    }
 
     public IReadOnlyList<TrafficAdvisoryCandidate> GetAdvisoryCandidates() => inner.GetAdvisoryCandidates();
 

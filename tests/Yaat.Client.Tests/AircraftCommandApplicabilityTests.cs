@@ -729,6 +729,84 @@ public class AircraftCommandApplicabilityTests
         Assert.True(AircraftCommandApplicability.CanGiveWayTo(ac, Context(Ac("Taxiing", onGround: true))));
     }
 
+    // --- Relative ground items: what the previous selection can take ---
+
+    [Theory]
+    [InlineData("At Parking", false, false)]
+    [InlineData("Taxiing", false, true)]
+    [InlineData("Holding After Pushback", false, false)]
+    [InlineData("Following UAL1", true, true)]
+    [InlineData("Following UAL1", false, false)]
+    public void SelectedCanGiveWayGround_ReadsTheSelectedAircraft(string phase, bool hasActiveTaxiRoute, bool expected)
+    {
+        AircraftModel selected = OtherGroundAircraft();
+        selected.CurrentPhase = phase;
+        selected.HasActiveTaxiRoute = hasActiveTaxiRoute;
+
+        Assert.Equal(expected, AircraftCommandApplicability.SelectedCanGiveWayGround(Ac("At Parking", onGround: true), Context(selected)));
+    }
+
+    [Theory]
+    [InlineData("At Parking", true)]
+    [InlineData("Holding Short 28R", false)]
+    [InlineData("Following UAL1", true)]
+    public void SelectedCanFollowGround_ReadsTheSelectedAircraft(string phase, bool expected)
+    {
+        AircraftModel selected = OtherGroundAircraft();
+        selected.CurrentPhase = phase;
+
+        Assert.Equal(expected, AircraftCommandApplicability.SelectedCanFollowGround(Ac("Holding Short 28R", onGround: true), Context(selected)));
+    }
+
+    [Fact]
+    public void SelectedCanTakeGroundItems_NoPreviousSelection_IsFalse()
+    {
+        AircraftModel rightClicked = Ac("Taxiing", onGround: true);
+
+        Assert.False(AircraftCommandApplicability.SelectedCanGiveWayGround(rightClicked, Context(null)));
+        Assert.False(AircraftCommandApplicability.SelectedCanFollowGround(rightClicked, Context(null)));
+    }
+
+    [Theory]
+    [InlineData("Holding Short 28R", true)]
+    [InlineData("Taxiing", false)]
+    public void CanFollowBehind_GroundPair_HiddenOnlyWhileTheRelativeFollowIsOffered(string selectedPhase, bool expected)
+    {
+        AircraftModel selected = OtherGroundAircraft();
+        selected.CurrentPhase = selectedPhase;
+
+        Assert.Equal(expected, AircraftCommandApplicability.CanFollowBehind(Ac("Taxiing", onGround: true), Context(selected)));
+    }
+
+    [Theory]
+    [InlineData("At Parking", true)]
+    [InlineData("Taxiing", false)]
+    public void CanGiveWayTo_GroundPair_HiddenOnlyWhileTheRelativeGiveWayIsOffered(string selectedPhase, bool expected)
+    {
+        AircraftModel selected = OtherGroundAircraft();
+        selected.CurrentPhase = selectedPhase;
+
+        Assert.Equal(expected, AircraftCommandApplicability.CanGiveWayTo(Ac("Taxiing", onGround: true), Context(selected)));
+    }
+
+    [Theory]
+    [InlineData("At Parking", false, true)]
+    [InlineData("Holding Short 28R", true, false)]
+    public void WidensGiveWayWhileFollowing_HiddenOnlyWhileTheRelativeGiveWayIsOffered(
+        string selectedPhase,
+        bool selectedHasStoredRoute,
+        bool expected
+    )
+    {
+        AircraftModel selected = OtherGroundAircraft();
+        selected.CurrentPhase = selectedPhase;
+        selected.HasStoredTaxiRoute = selectedHasStoredRoute;
+        AircraftModel ac = Ac("Following UAL1", onGround: true);
+        ac.HasActiveTaxiRoute = true;
+
+        Assert.Equal(expected, AircraftCommandApplicability.WidensGiveWayWhileFollowing(ac, Context(selected)));
+    }
+
     // --- Quick-list visibility (situation flags) ---
 
     private static AircraftModel Situated(AircraftSituation situation, SituationFlags flags, string rules)

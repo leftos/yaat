@@ -152,6 +152,7 @@ public class MenuCatalogCommandTests
         MenuIds.RelativeReportInSight,
         MenuIds.RelativeFollow,
         MenuIds.GroundRelativeGiveWay,
+        MenuIds.GroundRelativeBehindTaxi,
         MenuIds.GroundRelativeFollow,
         MenuIds.GroundHoldShort,
         MenuIds.GroundFollow,
@@ -3543,7 +3544,12 @@ public class MenuCatalogCommandTests
     [AvaloniaFact]
     public void GroundRelative_SendsAsTheSelectedAircraft_NamingTheRightClickedOne()
     {
-        var selected = new AircraftModel { Callsign = Selected, IsOnGround = true };
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Taxiing",
+        };
         MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
         var host = new RecordingMenuHost("");
         var menu = new ContextMenu();
@@ -3556,6 +3562,7 @@ public class MenuCatalogCommandTests
                 $"{Callsign} is taxiing, 0 ft ahead",
                 $"Follow {Callsign}",
                 $"Give way to {Callsign}",
+                $"Behind {Callsign}, then taxi…",
                 "---",
                 $"FOR {Callsign}",
             ],
@@ -3567,6 +3574,121 @@ public class MenuCatalogCommandTests
         }
 
         Assert.Equal([(Selected, $"FOLLOWG {Callsign}", Initials), (Selected, $"GW {Callsign}", Initials)], host.Sent);
+        Assert.Equal([(Selected, Callsign)], host.BehindArms);
+    }
+
+    // The row only arms the selected aircraft behind the clicked one; it sends nothing, and it has no quick-command glyph.
+    [AvaloniaFact]
+    public void GroundRelative_BehindThenTaxi_SitsRightUnderGiveWay_AndArmsWithoutSending()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Taxiing",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var host = new RecordingMenuHost("");
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, host);
+
+        List<string> rows = [.. menu.Items.Select(Describe)];
+        int giveWay = rows.IndexOf($"Give way to {Callsign}");
+        Assert.True(giveWay >= 0);
+        Assert.Equal($"Behind {Callsign}, then taxi…", rows[giveWay + 1]);
+        MenuItem behind = menu.Items.OfType<MenuItem>().Single(i => Describe(i) == $"Behind {Callsign}, then taxi…");
+        Assert.Null(behind.Icon);
+
+        Click(behind);
+
+        Assert.Empty(host.Sent);
+        Assert.Equal([(Selected, Callsign)], host.BehindArms);
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_NoGiveWay_NoBehindThenTaxi()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "At Parking",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        List<string> rows = [.. menu.Items.Select(Describe)];
+        Assert.Contains($"Follow {Callsign}", rows);
+        Assert.DoesNotContain($"Give way to {Callsign}", rows);
+        Assert.DoesNotContain($"Behind {Callsign}, then taxi…", rows);
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_ParkedSelectionWithNoRoute_OffersFollowButNotGiveWay()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "At Parking",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Equal(
+            [$"FOR {Selected} (SELECTED)", $"{Callsign} is taxiing, 0 ft ahead", $"Follow {Callsign}", "---", $"FOR {Callsign}"],
+            menu.Items.Select(Describe)
+        );
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_SelectionThatCanTakeNeither_HasNoForSection()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Holding Short 28R/10L",
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Empty(menu.Items);
+    }
+
+    [AvaloniaFact]
+    public void GroundRelative_HoldingShortSelectionWithAStoredRoute_OffersGiveWayButNotFollow()
+    {
+        var selected = new AircraftModel
+        {
+            Callsign = Selected,
+            IsOnGround = true,
+            CurrentPhase = "Holding Short 30",
+            HasStoredTaxiRoute = true,
+        };
+        MenuContext context = TestMenuContext.Create(Callsign, Initials, selected, false, VfrCommandsForIfr.None);
+        var menu = new ContextMenu();
+
+        SharedMenuGroups.AddForSection(menu.Items, OnGround("Taxiing", "IFR", ""), context, new RecordingMenuHost(""));
+
+        Assert.Equal(
+            [
+                $"FOR {Selected} (SELECTED)",
+                $"{Callsign} is taxiing, 0 ft ahead",
+                $"Give way to {Callsign}",
+                $"Behind {Callsign}, then taxi…",
+                "---",
+                $"FOR {Callsign}",
+            ],
+            menu.Items.Select(Describe)
+        );
     }
 
     [AvaloniaFact]
