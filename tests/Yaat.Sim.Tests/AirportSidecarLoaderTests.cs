@@ -906,6 +906,32 @@ public class AirportSidecarLoaderTests
         Assert.Equal(untaggedStands, taggedStands);
     }
 
+    [Fact]
+    public void PushbackAtDiscretionStands_AreRead()
+    {
+        AirportSidecarLoadResult result = LoadOakSidecar(
+            """{ "airportId": "KOAK", "pushbackAtDiscretionStands": [" 29 ", "b5s", "B5S", "29", "41-*"] }"""
+        );
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(["29", "B5S", "41-*"], Assert.Single(result.Airports).PushbackAtDiscretionStands);
+    }
+
+    [Fact]
+    public void PushbackAtDiscretionStands_BlankOrInnerStar_WarnsAndSkips()
+    {
+        AirportSidecarLoadResult result = LoadOakSidecar(
+            """{ "airportId": "KOAK", "pushbackAtDiscretionStands": ["  ", "4*1", "*A", "A**", "29"] }"""
+        );
+
+        Assert.Equal(["29"], Assert.Single(result.Airports).PushbackAtDiscretionStands);
+        Assert.Equal(4, result.Warnings.Count);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.Contains(result.Warnings, w => w.Contains($"pushbackAtDiscretionStands[{i}]", StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>Loads one KMIA sidecar file whose <c>spotEdges</c> section holds the given entries, through <c>LoadFiles</c>.</summary>
     private static (AirportSidecarLoadResult Result, string FilePath) LoadSpotEdges(string entries)
     {

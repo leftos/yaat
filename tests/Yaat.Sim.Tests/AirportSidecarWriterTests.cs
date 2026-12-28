@@ -868,6 +868,22 @@ public sealed class AirportSidecarWriterTests : IDisposable
         Assert.All(read.Target, a => Assert.NotNull(a.Alias));
     }
 
+    [Fact]
+    public void MarkOneTaxiway_ShippedOak_KeepsPushbackAtDiscretionStands()
+    {
+        string path = Copy("oak.json");
+        IReadOnlyList<string> shipped = PushbackStandsOf(path);
+
+        AirportSidecarWriteResult result = Write("OAK", "ZOA", ("TC", MovementAreaMark.MovementArea));
+
+        Assert.True(result.Written, result.Message);
+        Assert.NotEmpty(shipped);
+        Assert.Equal(shipped, PushbackStandsOf(path));
+    }
+
+    private static IReadOnlyList<string> PushbackStandsOf(string path) =>
+        Assert.Single(AirportSidecarLoader.LoadFiles([path]).Airports).PushbackAtDiscretionStands;
+
     private const string SuppressEntry =
         "    { \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true, \"note\": \"Kept.\" }";
 

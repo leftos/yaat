@@ -540,6 +540,12 @@ internal sealed class AirportSidecarFile
     public List<string> NonGateParking { get; set; } = [];
 
     /// <summary>
+    /// Stands whose pushback is at the pilot's discretion: stand names, and prefixes ending in <c>*</c>.
+    /// </summary>
+    [JsonPropertyName("pushbackAtDiscretionStands")]
+    public List<string> PushbackAtDiscretionStands { get; set; } = [];
+
+    /// <summary>
     /// Parking areas a flight-plan remark may name instead of a stand, each with the stands it covers; an area no entry
     /// matches gives no side.
     /// </summary>
@@ -616,6 +622,11 @@ public sealed record AirportSidecar(string AirportId)
 
     /// <summary>Upper-cased parking names an arriving pilot never picks for itself (markers and placeholders).</summary>
     public IReadOnlyList<string> NonGateParking { get; init; } = [];
+
+    /// <summary>
+    /// Upper-cased stand names, and prefixes ending in <c>*</c>, whose pushback is at the pilot's discretion.
+    /// </summary>
+    public IReadOnlyList<string> PushbackAtDiscretionStands { get; init; } = [];
 
     /// <summary>The parking areas a remark may name instead of a stand, in file order.</summary>
     public IReadOnlyList<ParkingAreaAlias> ParkingAreas { get; init; } = [];

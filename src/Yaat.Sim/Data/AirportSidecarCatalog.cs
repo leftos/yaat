@@ -35,6 +35,7 @@ public sealed class AirportSidecarCatalog
     private readonly Dictionary<string, HashSet<string>> _cargoOperatorsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _gaOperatorsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _nonGateParkingByAirport = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HashSet<string>> _pushbackAtDiscretionByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ParkingAreaAlias>> _parkingAreasByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ExitCapacityRule>> _exitCapacityByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ClimbOutInstruction>> _climbOutsByAirport = new(StringComparer.OrdinalIgnoreCase);
@@ -83,6 +84,7 @@ public sealed class AirportSidecarCatalog
             MergeNames(_cargoOperatorsByAirport, key, airport.CargoOperators);
             MergeNames(_gaOperatorsByAirport, key, airport.GaOperators);
             MergeNames(_nonGateParkingByAirport, key, airport.NonGateParking);
+            MergeNames(_pushbackAtDiscretionByAirport, key, airport.PushbackAtDiscretionStands);
             MergeParkingAreas(key, airport.ParkingAreas);
             MergeExitCapacity(key, airport.ExitCapacity);
             MergeClimbOuts(key, airport.ClimbOuts);
@@ -463,6 +465,13 @@ public sealed class AirportSidecarCatalog
     /// (<see cref="Yaat.Sim.Pilot.ArrivalParkingPicker"/>). Never null — returns an empty set when the airport lists none.
     /// </summary>
     public IReadOnlySet<string> GetNonGateParking(string airportId) => NamesFor(_nonGateParkingByAirport, airportId);
+
+    /// <summary>
+    /// Whether the airport's sidecar marks the stand in <c>pushbackAtDiscretionStands</c>, by name or by a pattern ending in
+    /// <c>*</c>, case-insensitive. False for an airport or a stand no sidecar lists.
+    /// </summary>
+    public bool IsPushbackAtDiscretion(string airportId, string standName) =>
+        NamesFor(_pushbackAtDiscretionByAirport, airportId).Any(pattern => StandPattern.Matches(pattern, standName));
 
     /// <summary>
     /// The parking areas a flight-plan remark may name at the airport, in load order, the first match winning. Never null —

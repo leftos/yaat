@@ -456,6 +456,18 @@ Layout stand names that are never arrival parking: runway and terminal markers a
 
 Names are trimmed, upper-cased and de-duplicated; a blank entry warns (`nonGateParking[<i>] is blank, skipping`) and is skipped. The list applies only to an arrival's parking pick from the layout, for airline and general-aviation arrivals alike; a stand named by a `parkingAreas` entry and `TAXI … @GATE` are unaffected. A general-aviation arrival whose pool is then empty picks nothing and does not fall back to an airline gate: it calls clear of the runway and asks for taxi to parking with no spot named. SMF and FLL list their markers.
 
+### `pushbackAtDiscretionStands`
+
+Stands whose pushback is at the pilot's discretion: layout stand names, or prefixes ending in `*`.
+
+```json
+"pushbackAtDiscretionStands": [ "29", "41-*", "B*" ]
+```
+
+Patterns are trimmed, upper-cased and de-duplicated and match stand names case-insensitively; two files for one airport union their lists. A blank entry (`pushbackAtDiscretionStands[<i>] is blank, skipping`) or a `*` anywhere but at the end (`pushbackAtDiscretionStands[<i>] may only have a '*' at its end, skipping`) warns and is skipped.
+
+`PushbackDiscretion.AppliesTo` answers true only for an aircraft still on a marked parking stand of its layout. No command or pilot call asks it, so the list changes nothing a user hears. OAK and SFO carry lists.
+
 ### `parkingAreas`
 
 Parking areas a flight-plan remark may name instead of a stand (`/V/ PARKING SIGNATURE, 28R`), each with the layout stands it covers.

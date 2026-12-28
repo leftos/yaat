@@ -128,6 +128,7 @@ public static class AirportSidecarLoader
                 CargoOperators = ParseOperatorCodes(file.CargoOperators, "cargoOperators", filePath, result),
                 GaOperators = ParseOperatorCodes(file.GaOperators, "gaOperators", filePath, result),
                 NonGateParking = ParseStandNames(file.NonGateParking, "nonGateParking", filePath, result),
+                PushbackAtDiscretionStands = ParsePushbackAtDiscretionStands(file.PushbackAtDiscretionStands, filePath, result),
                 ParkingAreas = ParseParkingAreas(file, filePath, result),
                 ExitCapacity = ParseExitCapacity(file, filePath, result),
                 ClimbOuts = ParseClimbOuts(file, filePath, result),
@@ -803,6 +804,43 @@ public static class AirportSidecarLoader
     }
 
     /// <summary>
+    /// The <c>pushbackAtDiscretionStands</c> section: trimmed, upper-cased, de-duplicated stand patterns in file order. A blank
+    /// entry, or one with a <c>*</c> anywhere but at its end, is warned and skipped.
+    /// </summary>
+    private static List<string> ParsePushbackAtDiscretionStands(List<string> patterns, string filePath, AirportSidecarLoadResult result)
+    {
+        var stands = new List<string>();
+        for (int i = 0; i < patterns.Count; i++)
+        {
+            string pattern = (patterns[i] ?? "").Trim().ToUpperInvariant();
+            if (StandPatternProblem(pattern) is { } problem)
+            {
+                result.Warnings.Add($"{filePath}: pushbackAtDiscretionStands[{i}] {problem}, skipping");
+                continue;
+            }
+
+            if (!stands.Contains(pattern))
+            {
+                stands.Add(pattern);
+            }
+        }
+
+        return stands;
+    }
+
+    private static string? StandPatternProblem(string pattern)
+    {
+        if (pattern.Length == 0)
+        {
+            return "is blank";
+        }
+
+        return HasStarBeforeEnd(pattern) ? "may only have a '*' at its end" : null;
+    }
+
+    private static bool HasStarBeforeEnd(string pattern) => pattern.Contains('*') && (pattern.IndexOf('*') != pattern.Length - 1);
+
+    /// <summary>
     /// The <c>parkingAreas</c> section, in file order: each area upper-cased with its whitespace removed, each stand pattern
     /// trimmed and upper-cased. An entry with a blank area, no stands, a blank stand, a <c>*</c> anywhere but at a stand's end,
     /// or a <c>{n}</c> in a stand its area does not carry is warned and skipped. A <c>maxAdg</c> that is not I to VI is warned
@@ -892,7 +930,7 @@ public static class AirportSidecarLoader
             return "needs at least one stand and no blank stand";
         }
 
-        if (stands.Any(s => (s.Contains('*')) && (s.IndexOf('*') != s.Length - 1)))
+        if (stands.Any(HasStarBeforeEnd))
         {
             return "a '*' may only end a stand pattern";
         }

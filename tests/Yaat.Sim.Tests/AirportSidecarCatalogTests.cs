@@ -26,6 +26,35 @@ public class AirportSidecarCatalogTests
             new AirportSidecar("OAK") { AvoidTaxiways = [new AvoidTaxiwayEntry { Name = "Q3" }] },
         ]);
 
+    [Theory]
+    [InlineData("OAK", "1", true)]
+    [InlineData("koak", "1", true)]
+    [InlineData("OAK", "1A", false)]
+    [InlineData("OAK", "14", false)]
+    [InlineData("OAK", "41-11", true)]
+    [InlineData("KOAK", "b12", true)]
+    [InlineData("OAK", "41", false)]
+    [InlineData("KSFO", "1", false)]
+    [InlineData("", "1", false)]
+    public void IsPushbackAtDiscretion_ExactOrPrefix_ByEitherIdForm(string airportId, string stand, bool expected)
+    {
+        var catalog = new AirportSidecarCatalog([new AirportSidecar("KOAK") { PushbackAtDiscretionStands = ["1", "41-*", "B*"] }]);
+
+        Assert.Equal(expected, catalog.IsPushbackAtDiscretion(airportId, stand));
+    }
+
+    [Fact]
+    public void IsPushbackAtDiscretion_TwoFilesForOneAirport_UnionThem()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK") { PushbackAtDiscretionStands = ["29"] },
+            new AirportSidecar("OAK") { PushbackAtDiscretionStands = ["31"] },
+        ]);
+
+        Assert.True(catalog.IsPushbackAtDiscretion("OAK", "29"));
+        Assert.True(catalog.IsPushbackAtDiscretion("KOAK", "31"));
+    }
+
     private static AirportSidecarCatalog SampleRoutes() =>
         new([
             new AirportSidecar("KOAK")

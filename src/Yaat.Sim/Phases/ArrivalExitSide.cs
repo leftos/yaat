@@ -283,7 +283,7 @@ public static class ArrivalExitSide
     }
 
     /// <summary>
-    /// A stand pattern against a layout stand name as <see cref="MatchStand"/> matches it, with the pattern's first
+    /// A stand pattern against a layout stand name as <see cref="StandPattern.Matches"/> matches it, with the pattern's first
     /// <see cref="ParkingAreaAlias.NumberToken"/> standing for a run of one or more digits: the digits matched, empty for a
     /// pattern without the token, or null for no match.
     /// </summary>
@@ -292,7 +292,7 @@ public static class ArrivalExitSide
         int token = pattern.IndexOf(ParkingAreaAlias.NumberToken, StringComparison.Ordinal);
         if (token < 0)
         {
-            return MatchStand(pattern, name) ? "" : null;
+            return StandPattern.Matches(pattern, name) ? "" : null;
         }
 
         string prefix = pattern[..token];
@@ -304,7 +304,7 @@ public static class ArrivalExitSide
 
         for (int i = prefix.Length; (i < name.Length) && char.IsAsciiDigit(name[i]); i++)
         {
-            if (MatchStand(rest, name[(i + 1)..]))
+            if (StandPattern.Matches(rest, name[(i + 1)..]))
             {
                 return name[prefix.Length..(i + 1)];
             }
@@ -319,7 +319,7 @@ public static class ArrivalExitSide
         var stands = new List<(GroundNode Node, string Name)>();
         foreach (GroundNode node in layout.Nodes.Values)
         {
-            if ((node is { Type: GroundNodeType.Parking, Name: { } name }) && patterns.Any(p => MatchStand(p, name)))
+            if ((node is { Type: GroundNodeType.Parking, Name: { } name }) && patterns.Any(p => StandPattern.Matches(p, name)))
             {
                 stands.Add((node, name));
             }
@@ -354,12 +354,6 @@ public static class ArrivalExitSide
         string number = area[prefix.Length..^suffix.Length];
         return number.All(char.IsAsciiDigit) ? number : null;
     }
-
-    /// <summary>A stand pattern against a layout stand name, case-insensitive: equal, or a prefix when the pattern ends in <c>*</c>.</summary>
-    private static bool MatchStand(string pattern, string name) =>
-        pattern.EndsWith('*')
-            ? name.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase)
-            : string.Equals(pattern, name, StringComparison.OrdinalIgnoreCase);
 }
 
 internal static partial class ArrivalExitSideLog

@@ -196,6 +196,14 @@ Sets the default turn-off side for arrivals on one landing runway end, ahead of 
 "parkingAreas": [ { "area": "Signature", "stands": ["SIG*"] } ]
 ```
 
+### pushbackAtDiscretionStands
+
+Marks the stands whose pushback is at the pilot's discretion, by stand name or by a prefix ending in `*`. YAAT reads the list, but no command or pilot call behaves differently for a marked stand. Details: [`pushbackAtDiscretionStands`](src/Yaat.Sim/Data/ARTCCs/README.md#pushbackatdiscretionstands).
+
+```json
+"pushbackAtDiscretionStands": [ "29", "41-*", "B*" ]
+```
+
 ### exitCapacity
 
 Limits how many aircraft may stand on an exit taxiway between two parallel runways. When the stretch is full, or too short for the arrival's length plus a stop gap behind the aircraft already on it, an arrival treats that exit as occupied and takes the next one. The `crossovers` form names a runway pair and a list of taxiways; each taxiway is one stretch shared by arrivals on both runways, counting aircraft in both directions. The entry must resolve to exactly one hold-short-to-hold-short stretch on the live map, or it is logged as an error and ignored. Details: [`exitCapacity`](src/Yaat.Sim/Data/ARTCCs/README.md#exitcapacity).
