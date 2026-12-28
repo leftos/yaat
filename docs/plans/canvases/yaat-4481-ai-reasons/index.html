@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the AI gave a command: three places to show it (YAAT-4481)</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("fonts/Inter-Regular.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("fonts/Inter-SemiBold.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("fonts/Inter-Bold.woff2"); }
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular.woff2"); }
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-arrow.woff2"); unicode-range: U+21D2; }
+  /* The client's Dark palette: src/Yaat.Client.Strips/Theming/Palette.axaml. */
+  :root {
+    --window: #1C1D20; --surface: #252629; --raised: #2D2F33; --console: #16171A; --border: #3A3C41; --divider: #34363B;
+    --text: #ECEDEF; --subtle: #9DA3AD; --accent: #8EB8FF; --hover: #2F4A6E; --selected: #2D5B86; --alt: rgba(255, 255, 255, .1);
+    --chip-on: #101114; --say: #32CD32; --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 2496px; background: var(--window); color: var(--text); font: 12px/16px "Inter", "Segoe UI", sans-serif; }
+  h1 { font-size: 24px; line-height: 30px; margin: 0 0 4px; }
+  .intro { font-size: 16px; line-height: 23px; color: #C9CDD3; margin: 0 0 20px; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 800px); gap: 24px; align-items: start; }
+  .lane h2 { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; margin: 0 0 14px; min-height: 50px; font-size: 18px; line-height: 25px; font-weight: 600; }
+  .lane h2 b { background: var(--accent); color: #10131A; border-radius: 6px; font-size: 24px; line-height: 38px; text-align: center; }
+  .cap { font-size: 15px; line-height: 21px; color: #C9CDD3; margin: 18px 0 8px; }
+
+  .terminal { position: relative; border: 1px solid var(--border); border-radius: 6px; background: var(--console); }
+  .thead { display: flex; align-items: center; height: 33px; padding: 0 14px 0 8px; background: var(--raised); border-bottom: 1px solid var(--divider); border-radius: 5px 5px 0 0; }
+  .thead .name { font-weight: 700; color: var(--subtle); margin-right: 8px; }
+  .filter { width: 140px; height: 20px; border: 1px solid #9A9B9D; border-radius: 3px; background: #1F2023; color: #8E9094; font-size: 11px; line-height: 18px; padding: 0 4px; }
+  .chips { margin-left: auto; display: flex; gap: 2px; align-items: center; font-size: 11px; }
+  .clk { background: #4B4D51; color: #B4B9C1; border-radius: 3px; padding: 1px 4px; line-height: 16px; }
+  .chip { border: 1px solid var(--border); background: var(--raised); border-radius: 10px; padding: 1px 8px; line-height: 16px; }
+  .chip.on { background: var(--chip-on); border-color: var(--accent); }
+  .log { font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 4px; }
+  .line { white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+  .CMD { color: #FFFFFF; }
+  .SAY { color: var(--say); }
+  .why { color: var(--subtle); padding-left: 20ch; }
+
+  .popup { position: absolute; z-index: 2; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgba(0, 0, 0, .55); }
+  .menu { border-radius: 8px; padding: 4px 0; width: 170px; }
+  .menu div { height: 22px; line-height: 22px; margin: 0 4px; padding: 0 8px; border-radius: 4px; }
+  .menu div.hot { background: var(--hover); }
+  .menu hr { border: 0; height: 1px; background: var(--divider); margin: 4px 0; }
+  .flyout { padding: 8px; width: 440px; }
+  .flyout b { display: block; font-weight: 600; margin-bottom: 2px; }
+  .cursor { position: absolute; z-index: 3; width: 13px; height: 20px; }
+  .below-menu { margin-top: 122px; }
+
+  .list { border: 1px solid var(--border); border-bottom: 0; }
+  .search { height: 24px; margin: 4px 4px 2px; border: 1px solid #9A9B9D; border-radius: 3px; color: #8E9094; line-height: 21px; padding: 0 5px; background: #1F2023; }
+  .grid { display: grid; grid-template-columns: 76px 190px 40px 44px 58px 60px 40px 48px 48px 40px 1fr; }
+  .grid > span { padding: 0 4px; line-height: 22px; white-space: nowrap; }
+  .grid.head { background: #000; color: #C4C7CC; }
+  .grid.head > span { line-height: 30px; border-right: 1px solid #2A2B2E; }
+  .grid.row { border-bottom: 1px solid #2F3034; }
+  .grid.row.alt { background: var(--alt); }
+  .grid.row.sel { background: var(--selected); }
+  .details { background: var(--alt); border: solid var(--divider); border-width: 1px 0; padding: 6px 12px; display: grid; gap: 3px; }
+  .d { display: grid; grid-template-columns: 80px 1fr; }
+  .d > :first-child { color: #B4B9C1; }
+  .d .m { font-family: var(--mono); white-space: pre; }
+  .ai { display: grid; grid-template-columns: 58px 286px 1fr; column-gap: 12px; row-gap: 4px; }
+  .ai .m { white-space: normal; }
+  .ai .t { color: #B4B9C1; font-family: var(--mono); }
+  .hscroll { height: 10px; padding: 4px 200px 4px 16px; background: var(--window); border: solid var(--border); border-width: 0 1px 1px; }
+  .hscroll i { display: block; height: 2px; background: #9A9B9D; }
+  .split { height: 6px; }
+</style>
+</head>
+<body>
+<h1>Where should the terminal say why the AI gave a command?</h1>
+<p class="intro">The same OAK ground sequence in all three. AI = the AI Ground controller, AB = the instructor. The RSP filter is off in every lane, so the sim's reply lines are hidden.</p>
+<div class="lanes">
+  <section class="lane" id="A">
+    <h2><b>A</b><span>Each AI command has its reason on a dimmer line below it, and a Why button in the header hides them all.</span></h2>
+    <div class="terminal" data-term="why-on"></div>
+    <p class="cap">The same terminal with Why off (its last lines):</p>
+    <div class="terminal" data-term="why-off"></div>
+  </section>
+  <section class="lane" id="B">
+    <h2><b>B</b><span>The terminal shows nothing extra; right-click an AI line and pick "Why?" to read its reason in a small flyout.</span></h2>
+    <div class="terminal" data-term="menu"></div>
+    <p class="cap below-menu">Both steps are drawn at once: the menu on SWA919's CT line, and the flyout that "Why?" opened on its TAXI line. In the client only one is open at a time.</p>
+  </section>
+  <section class="lane" id="C">
+    <h2><b>C</b><span>The terminal stays as it is; the selected aircraft's row in the aircraft list shows its last four AI commands with their reasons.</span></h2>
+    <div class="list" id="list"></div>
+    <div class="hscroll"><i></i></div>
+    <div class="split"></div>
+    <div class="terminal" data-term="plain"></div>
+  </section>
+</div>
+<script>
+  const RWY30 = "ready to taxi answered with runway 30 (wind 300 at 12 kt ⇒ SFOW, best headwind 12 kt (OAK ATCT SOP 4-2.a, 4-2.b, 4-2.b.i))";
+  // [time, kind, initials, callsign, message, reason]
+  const LOG = [
+    ["10:31:02", "SAY", "", "SWA919", "Oakland ground, at gate 29, with information A, request pushback."],
+    ["10:31:09", "CMD", "AI", "SWA919", "PUSH", "pushback requested; PUSH"],
+    ["10:31:31", "SAY", "", "SWA2436", "Oakland ground, at gate 27, with information A, request pushback."],
+    ["10:31:38", "CMD", "AI", "SWA2436", "STBY company B738 pushing off gate 29", "pushback requested; standby: SWA919 pushing in the same ramp area"],
+    ["10:32:10", "CMD", "AB", "HAL47", "SQ 4271"],
+    ["10:34:12", "SAY", "", "SWA919", "Oakland ground, pushed back from gate 29, with information A, ready to taxi."],
+    ["10:34:19", "CMD", "AI", "SWA919", "STBY traffic SWA taxiing southeast on W", "taxi requested; standby: SWA12 head-on on the route"],
+    ["10:34:50", "CMD", "AI", "SWA919", "TAXI T U W 30", RWY30],
+    ["10:35:04", "CMD", "AI", "SWA2436", "PUSH", "pushback requested; PUSH"],
+    ["10:35:20", "CMD", "AI", "JSX176", "CROSS 28R", "Local approved, runway 28R clear (no traffic); cross at B"],
+    ["10:35:41", "SAY", "", "UAL1234", "Oakland ground, at gate 9, with information A, request pushback."],
+    ["10:35:48", "CMD", "AI", "UAL1234", "PUSH", "pushback requested; PUSH"],
+    ["10:36:30", "CMD", "AB", "FDX440", "DEL"],
+    ["10:38:57", "CMD", "AI", "SWA919", "CT OAK_TWR", "1187 ft from the departure-runway bar, no crossing ahead: transferred to OAK_TWR"],
+  ];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  // TerminalPanelView.FormatEntry
+  const format = ([time, kind, initials, callsign, message]) => time + "  " + kind.padEnd(4) + (initials ? "  " + initials : "") + "  " + callsign + "  " + message;
+
+  const CHIPS = [["CMD", "#FFFFFF", 1], ["RSP", "#D3D3D3", 0], ["SYS", "#808080", 1], ["SAY", "#32CD32", 1], ["WRN", "#FFA500", 1], ["ERR", "#FF0000", 1],
+    ["CHAT", "#00FFFF", 1], ["TDLS", "#FFB000", 1], ["STRP", "#C586C0", 1]];
+  function header(why) {
+    const head = el("div", "thead");
+    head.append(el("span", "name", "Terminal"), el("span", "filter", "Filter..."));
+    const chips = el("div", "chips");
+    chips.append(el("span", "clk", "CLK"));
+    if (why !== undefined) chips.append(Object.assign(el("span", "chip" + (why ? " on" : ""), "Why"), { style: "color:#ECEDEF" }));
+    for (const [name, color, on] of CHIPS) chips.append(Object.assign(el("span", "chip" + (on ? " on" : ""), name), { style: "color:" + color }));
+    head.append(chips);
+    return head;
+  }
+  function fill(term, entries, showWhy, whyChip) {
+    const log = el("div", "log");
+    for (const entry of entries) {
+      log.append(el("div", "line " + entry[1], format(entry)));
+      if (showWhy && entry[5]) log.append(el("div", "line why", entry[5]));
+    }
+    term.append(header(whyChip), log);
+    return log;
+  }
+  const term = name => document.querySelector('[data-term="' + name + '"]');
+  fill(term("why-on"), LOG, true, true);
+  fill(term("why-off"), LOG.slice(-6), false, false);
+  fill(term("plain"), LOG, false);
+
+  const b = term("menu");
+  const lines = fill(b, LOG, false).children;
+  const at = (node, x, y) => { node.style.left = x + "px"; node.style.top = y + "px"; b.append(node); };
+  const middle = i => lines[i].offsetTop + 10;
+  const cursor = (x, y) => { const c = el("span", "cursor"); c.innerHTML = '<svg viewBox="0 0 13 20" width="13" height="20"><path d="M1 1v15l3.6-3.4 2.3 5.6 2.4-1-2.3-5.4H12z" fill="#fff" stroke="#000"/></svg>'; at(c, x, y); };
+  const flyout = el("div", "popup flyout");
+  flyout.append(el("b", "", "Why — SWA919  TAXI T U W 30"), el("span", "", RWY30));
+  at(flyout, 296, middle(7) + 6);
+  cursor(290, middle(7) - 2);
+  const menu = el("div", "popup menu");
+  menu.append(el("div", "hot", "Why?"), el("div", "", "Rewind to 8:57"), el("hr"), el("div", "", "Clear"), el("hr"), el("div", "", "Settings for this view…"));
+  at(menu, 110, middle(13) + 6);
+  cursor(196, middle(13) + 14);
+
+  const list = document.getElementById("list");
+  list.append(el("div", "search", "Search aircraft (callsign, type, squawk, dep, dest...)"));
+  const row = (cls, cells) => { const r = el("div", "grid " + cls); for (const c of cells) r.append(el("span", "", c)); list.append(r); };
+  row("head", ["Callsign", "Info", "Age", "RPO", "Status", "Owner", "HO", "SP1", "SP2", "TA", "Phase"]);
+  const plane = (callsign, info, sp1, phase) => [callsign, info, "", "", "Active", "", "", sp1, "", "", phase];
+  row("row", plane("HAL47", "At parking 7", "BEB", "At Parking"));
+  row("row alt", plane("JSX176", "Taxi to RWY 30 via B W", "KTI", "Taxiing"));
+  row("row sel", plane("SWA919", "Taxi to RWY 30 via W", "KAY", "Taxiing"));
+  const details = el("div", "details");
+  const detail = (label, value) => { const d = el("div", "d"); d.append(el("span", "", label), value); details.append(d); };
+  detail("Phases", el("span", "m", "[Taxiing] > Holding Short"));
+  detail("FP", el("span", "m", "IFR B738  KOAK-KPHX  FL350"));
+  const ai = el("div", "ai");
+  for (const entry of LOG.filter(e => e[3] === "SWA919" && e[2] === "AI").slice(-4).reverse()) ai.append(el("span", "t", entry[0]), el("span", "m", entry[4]), el("span", "", entry[5]));
+  detail("Last AI decisions", ai);
+  list.append(details);
+  row("row alt", plane("SWA2436", "Holding position", "SEG", "Holding After Pushback"));
+  row("row", plane("UAL1234", "Pushing back", "SSY", "Pushback"));
+</script>
+</body>
+</html>
