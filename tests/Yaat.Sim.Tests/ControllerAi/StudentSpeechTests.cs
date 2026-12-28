@@ -56,6 +56,7 @@ public class StudentSpeechTests
         { CanonicalCommandType.WaitDistance, Verdict.Refused },
         { CanonicalCommandType.Timer, Verdict.Refused },
         { CanonicalCommandType.Bookmark, Verdict.Refused },
+        { CanonicalCommandType.Flag, Verdict.Refused },
         { CanonicalCommandType.LineUpAndWait, Verdict.CanSay },
         { CanonicalCommandType.ClearedForTakeoff, Verdict.CanSay },
         { CanonicalCommandType.CancelTakeoffClearance, Verdict.CanSay },
