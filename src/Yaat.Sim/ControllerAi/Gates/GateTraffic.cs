@@ -128,6 +128,13 @@ internal static class GateTraffic
     public static bool HasTurnedAway(AircraftState aircraft, RunwayInfo runway) =>
         !aircraft.IsOnGround && (aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) >= TurnedAwayDeg);
 
+    /// <summary>
+    /// The steady headwind on the runway in use in knots, negative for a tailwind; none in still air or when the wind's direction is
+    /// variable. The runway's magnetic heading is taken with <paramref name="aircraft"/>'s declination.
+    /// </summary>
+    public static double HeadwindKts(AircraftState aircraft, GateInputs inputs) =>
+        (inputs.Wind is { Variable: false } wind) ? wind.HeadwindOn(inputs.Runway.TrueHeading.ToMagnetic(aircraft.Declination).Degrees) : 0;
+
     /// <summary>Feet from <paramref name="runway"/>'s pavement end in use to <paramref name="position"/>, along the runway.</summary>
     public static double AlongFt(LatLon position, RunwayInfo runway) =>
         GeoMath.AlongTrackDistanceNm(position, new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude), runway.TrueHeading)

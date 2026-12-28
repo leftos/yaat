@@ -18,6 +18,9 @@ internal static class GateTiming
     /// <summary>How long before the follower's earliest roll start the preceding traffic must already meet its separation.</summary>
     public const double PrecedingTrafficSpareSeconds = 5;
 
+    /// <summary>How long before the next arrival reaches the landing threshold the departure must already have its separation from it.</summary>
+    public const double NextArrivalSpareSeconds = 10;
+
     /// <summary>
     /// What the climb-out over the first mile adds to rotation speed. It stands for the acceleration from Vr to the initial climb
     /// speed, which is higher: the times it gives are the later, safer ones.
@@ -77,5 +80,25 @@ internal static class GateTiming
         return climbOutKts <= 0
             ? double.PositiveInfinity
             : SecondsToAirborne(aircraftType, headwindKts) + ((distanceFt - groundRunFt) / (climbOutKts * KtSecondsToFt));
+    }
+
+    /// <summary>
+    /// Feet <paramref name="aircraftType"/> is down the runway <paramref name="seconds"/> after the start of its roll: the inverse of
+    /// <see cref="SecondsToDistance"/>. It gains nothing past its liftoff when the headwind leaves it no ground speed.
+    /// </summary>
+    /// <param name="aircraftType">The type designator.</param>
+    /// <param name="seconds">Seconds from the start of the roll.</param>
+    /// <param name="headwindKts">The headwind along the runway; negative for a tailwind.</param>
+    public static double DistanceFtAfter(string aircraftType, double seconds, double headwindKts)
+    {
+        AircraftCategory category = AircraftCategorization.Categorize(aircraftType);
+        double airborneSeconds = SecondsToAirborne(aircraftType, headwindKts);
+        if (seconds <= airborneSeconds)
+        {
+            return GroundRollProfile.For(aircraftType, category).DistanceKtSecondsAt(seconds) * KtSecondsToFt;
+        }
+
+        double climbOutKts = AircraftPerformance.RotationSpeed(aircraftType, category) + ClimbOutOverRotationKts - headwindKts;
+        return GroundRunFt(aircraftType, headwindKts) + (Math.Max(0, climbOutKts) * (seconds - airborneSeconds) * KtSecondsToFt);
     }
 }

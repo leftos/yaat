@@ -6,8 +6,10 @@ namespace Yaat.Sim.ControllerAi.Gates;
 
 /// <summary>
 /// Whether a departure may be cleared for takeoff now (7110.65 3-9-5, 3-9-6, 3-9-7, 3-9-10), with every reason it may not and
-/// when each ends. It judges the departure's release and taxi, the traffic on its runway, the departures ahead of it with their
-/// wake turbulence, and traffic from the other end. Arrivals to its own end and traffic on crossing runways are not judged.
+/// when each ends. It judges the departure's release and taxi, the traffic on its runway, a lander about to be clear of it, the
+/// departures ahead with their wake turbulence, the next arrivals to its own end, and traffic from the other end. Traffic on crossing
+/// runways is not judged. A command still in the transmit queue is not on the aircraft yet and cannot be seen here: the caller must pass
+/// it in on the aircraft it gives the gate.
 /// </summary>
 internal static class TakeoffGate
 {
@@ -19,6 +21,7 @@ internal static class TakeoffGate
         List<GateBlock> blocks = [.. OwnBlocks(departure, inputs)];
         var start = RollStart.Of(departure, inputs);
         IReadOnlyList<RunwayInfo> pavements = OppositeDirection.PavementsOf(inputs);
+        var blockedWithNoEnd = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState other in inputs.Aircraft.OrderBy(aircraft => aircraft.Callsign, StringComparer.Ordinal))
         {
             if (string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase))
@@ -26,15 +29,31 @@ internal static class TakeoffGate
                 continue;
             }
 
-            GateBlock?[] found =
-            [
-                OppositeDirection.BlockBy(other, departure, start, pavements, inputs) ?? RunwayBlock(other, departure, start, inputs),
-                DepartureWake.BlockBehind(other, departure, start, pavements, inputs),
-            ];
-            blocks.AddRange(found.OfType<GateBlock>());
+            if ((OppositeDirection.BlockBy(other, departure, start, pavements, inputs) ?? RunwayBlock(other, departure, start, inputs)) is { } use)
+            {
+                blocks.Add(use);
+                if (use.OpensAtSeconds is null)
+                {
+                    blockedWithNoEnd.Add(other.Callsign);
+                }
+            }
+
+            if (DepartureWake.BlockBehind(other, departure, start, pavements, inputs) is { } wake)
+            {
+                blocks.Add(wake);
+            }
         }
 
-        return new GateResult(blocks, closesAtSeconds: null);
+        // An aircraft that closes the gate already, with no opening time, is not listed a second time as an arrival.
+        List<(ArrivalEstimate Arrival, double? Spare)> behind =
+        [
+            .. ArrivalTraffic
+                .To(inputs)
+                .Where(arrival => !blockedWithNoEnd.Contains(arrival.Callsign))
+                .Select(arrival => (arrival, ArrivalSpacing.SpareSeconds(arrival, departure, start, inputs))),
+        ];
+        blocks.AddRange(behind.Where(next => next.Spare is not >= 0).Select(next => ArrivalSpacing.Block(next.Arrival)));
+        return new GateResult(blocks, (blocks.Count == 0) ? inputs.NowSeconds + behind.Min(next => next.Spare) : null);
     }
 
     /// <summary>The reasons that lie in the departure itself. All wait on an event, so none has an opening time.</summary>
@@ -71,6 +90,11 @@ internal static class TakeoffGate
         }
 
         RunwayUseKind? kind = RunwaySurface.KindOf(other, inputs);
+        if (LanderClear.IsLander(other, inputs))
+        {
+            return LanderClear.BlockBehind(other, kind, start, inputs);
+        }
+
         if (DepartureSpacing.IsDepartureAhead(other, kind, inputs))
         {
             return DepartureSpacing.BlockBehind(other, departure, start, inputs);

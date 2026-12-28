@@ -142,17 +142,23 @@ In practice 4 leaves a takeoff clearance from the hold short only when the lande
 - The aircraft that arrives **behind** the operation (the next arrival, the follower): present ground speed. It slows down, so the estimate is early, which is safe.
 - The aircraft that must be **gone first** (a leader still airborne, a lander on an intersecting runway): the later of present ground speed and distance at its landing ground speed (final approach speed less headwind).
 
+An aircraft speeding up on a leg reads up to about 2 s late at present ground speed, which the 10 s spare of decision 1 covers (measured: a C172 at 70 kt on the downwind).
+
 **Worked case, SFO 28L.** A leader at 5 NM doing 170 kt reads 106 s. At 140 kt for the whole distance it takes 129 s. With the first figure the follower's landing clearance opens up to 23 s too soon.
 
 ## 6. Arrivals not yet on final
 
-**Ruling.** Count every airborne aircraft assigned or cleared to the runway that is on base, turning final, on a short approach, or on downwind past abeam the numbers, by path distance over ground speed. `AirborneFollowHelper.SequenceRemainingPathNm` already measures that path. Do not limit it to aircraft inside the margin; the time test does that.
+**Ruling.** Count every airborne aircraft assigned or cleared to the runway that is on base, turning final, on a short approach, or on downwind past abeam the numbers, by path distance over ground speed.
+
+The gate measures the pattern path itself (`ArrivalPath`): on the downwind, to where `DownwindPhase` starts the base turn, with both turns as arcs; on the base, or entering it, with the turn onto the final as an arc. `AirborneFollowHelper.SequenceRemainingPathNm` is not used there, since it measures the square-cornered circuit to the planned base turn point, longer than the path flown, so the arrival would read late.
+
+Do not limit it to aircraft inside the margin; the time test does that.
 
 - A downwind aircraft before abeam counts only if it holds a landing or option clearance, or has been told to make a short approach.
 - An unmeasurable path for an aircraft on base blocks, with no opening time.
 - 3-10-3 protects the threshold from any arrival, not only one aligned with final.
 
-**Worked case, OAK 28R.** A C172 on right base, 1.2 NM of path to run at 65 kt, is 66 s out. A C172 at the hold short needs 5 + 26 + 39.3 + 10 = 80.3 s: closed. `IsOnFinal` alone would miss it and launch.
+**Worked case, OAK 28R.** A C172 on right base, 1.11 NM of path to run at 65 kt, is about 62 s out. A C172 at the hold short needs 5 + 26 + 39.3 + 10 = 80.3 s: closed. `IsOnFinal` alone would miss it and launch.
 
 ## 7. Wake between parallels
 

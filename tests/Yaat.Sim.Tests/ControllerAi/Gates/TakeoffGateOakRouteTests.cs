@@ -54,5 +54,6 @@ public class TakeoffGateOakRouteTests(ITestOutputHelper output, OakPrefixFixture
             AirportRunways = RunwayOccupancy.AirportRunways("OAK"),
             NowSeconds = 100,
             LagSeconds = 5,
+            Wind = null,
         };
 }

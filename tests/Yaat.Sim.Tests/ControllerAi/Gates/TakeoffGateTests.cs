@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
@@ -65,19 +66,15 @@ public partial class TakeoffGateTests
         AssertOnly(Evaluate(departure, runway, 100), new GateBlock(GateBlockKind.CrossingUnmade, null, "3-9-10.d", null));
     }
 
-    [Theory]
-    [InlineData(3000, true)]
-    [InlineData(-6000, false)]
-    public void LanderOnTheRunway_Closes(double alongFt, bool closes)
+    [Fact]
+    public void LanderOnTheRunway_Closes()
     {
         RunwayInfo runway = Runway("SFO", "28R");
-        AircraftState lander = Aircraft("UAL1", "B738", runway, Along(runway, alongFt));
-        lander.IndicatedAirspeed = closes ? 80 : 140;
-        lander.IsOnGround = closes;
-        lander.Altitude = closes ? runway.ElevationFt : runway.ElevationFt + 330;
-        lander.Phases = WithPhase(runway, closes ? new LandingPhase() : new FinalApproachPhase());
+        AircraftState lander = Aircraft("UAL1", "B738", runway, Along(runway, 3000));
+        lander.IndicatedAirspeed = 80;
+        lander.Phases = WithPhase(runway, new LandingPhase());
         GateResult result = Evaluate(AtHoldShort(runway, "B738", DepartureCallsign), runway, 100, lander);
-        AssertClosesOnly(closes, result, new GateBlock(GateBlockKind.RunwayOccupied, "UAL1", "3-9-6.b", null));
+        AssertOnly(result, new GateBlock(GateBlockKind.RunwayOccupied, "UAL1", "3-9-6.b", null));
     }
 
     [Theory]
@@ -500,6 +497,15 @@ public partial class TakeoffGateTests
     }
 
     private static GateResult Evaluate(AircraftState departure, RunwayInfo runway, double now, params AircraftState[] others) =>
+        EvaluateInWind(null, departure, runway, now, others);
+
+    private static GateResult EvaluateInWind(
+        SurfaceWind? wind,
+        AircraftState departure,
+        RunwayInfo runway,
+        double now,
+        params AircraftState[] others
+    ) =>
         TakeoffGate.Evaluate(
             departure,
             new GateInputs
@@ -510,6 +516,7 @@ public partial class TakeoffGateTests
                 AirportRunways = RunwayOccupancy.AirportRunways(runway.AirportId),
                 NowSeconds = now,
                 LagSeconds = LagSeconds,
+                Wind = wind,
             }
         );
 

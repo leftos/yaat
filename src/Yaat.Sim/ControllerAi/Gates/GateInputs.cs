@@ -23,4 +23,10 @@ internal sealed record GateInputs
 
     /// <summary>Seconds from a clearance to the pilot acting on it: readback and reaction.</summary>
     public required double LagSeconds { get; init; }
+
+    /// <summary>
+    /// The surface wind, sampled by the caller as <see cref="RunwayInUseResolver.SampleWind"/> does; null for still air. Only its
+    /// steady speed is read, never the gust.
+    /// </summary>
+    public required SurfaceWind? Wind { get; init; }
 }
