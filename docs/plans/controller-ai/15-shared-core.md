@@ -13,7 +13,7 @@ Terms: the **core** is `Yaat.ControllerAi`. The **host** is whatever runs it: Ya
 
 ## 1. What moves and what stays
 
-The dividing question is: would a different game's controller need this decision? If yes, it moves. Reading yaat's world, wording text and watching for sim defects stay.
+The dividing question is: would a different game's controller need this decision? If yes, it moves. Reading yaat's world and watching for sim defects stay. Words go to a project of their own, [16 — Shared words](16-shared-words.md).
 
 | Current file | Goes to | Note |
 |---|---|---|
@@ -381,7 +381,7 @@ A rule that has not moved words its own command. It takes a number from the desk
 
 **Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. YAAT-4432 adds `Behind` and `GiveWayTo` to `Taxi`.
 
-**Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. airport-life turns the same instruction into an ask and a line in its log.
+**Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. The words said on the radio, written and spoken, come from the shared words project ([16](16-shared-words.md)); airport-life takes them from there too.
 
 **Reports.** The host answers each number:
 

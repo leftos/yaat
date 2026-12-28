@@ -1576,6 +1576,9 @@ One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is do
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
 
+**Shared words**:
+The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike; planned, not built (docs/plans/controller-ai/16-shared-words.md).
+
 **Standing instruction**:
 An instruction a core rule gave at the desk and that keeps the rule from acting for the aircraft again, until it is refused, dropped or cleared (`AircraftMemory.MarkStanding`).
 
