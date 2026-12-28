@@ -12,6 +12,12 @@ internal static class PictureCheck
         CheckIds(nameof(TrafficPicture.Positions), picture.Positions.Select(position => position.Id));
     }
 
+    /// <summary>Checks that the runway's users are sorted by aircraft id, ordinal, with no aircraft twice.</summary>
+    /// <param name="runway">The runway.</param>
+    /// <exception cref="ArgumentException">The users are unsorted or repeat an aircraft.</exception>
+    public static void Check(RunwayPicture runway) =>
+        CheckIds($"{nameof(RunwayPicture.Users)} of runway {runway.Id}", runway.Users.Select(user => user.AircraftId));
+
     private static void CheckIds(string list, IEnumerable<string> ids)
     {
         string? before = null;

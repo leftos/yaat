@@ -330,7 +330,9 @@ A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, nam
 A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway`, which leaves some claimants out).
 
 **Crossing release**:
-The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway; an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead (`RunwayCrossingGate`, docs/runway-fouling.md).
+The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway (`CrossingGate`, docs/runway-fouling.md).
+
+It also covers an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead.
 
 **Deferred request** (AI Ground):
 A taxi request whose think time had run when the position could not transmit; if it still cannot be answered when next reached, it gets a plain `STBY`, once per asking (`TaxiDeferrals`).
@@ -1542,13 +1544,16 @@ The host's answer to one instruction number: accepted, carried, refused or dropp
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
 **Picture**:
-The plain record of the traffic at one instant that the core decides from (`TrafficPicture`), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
+The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, and `RunwayPicture` for one runway), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
 
 **Plan record**:
 The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.
 
 **Reflex**:
 An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
+
+**Runway user**:
+One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is doing on or over it and where, from which the crossing gate decides.
 
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.

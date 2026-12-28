@@ -362,7 +362,7 @@ public class RunwayCrossingGateLanderTests
         RunwayInfo runway = lander.Phases!.AssignedRunway!;
         double stopFt = LanderMarginFt(lander, stage.Crosser) + 300.0;
         LatLon stop = OnTheCentreline(stage, GeoMath.ProjectPoint(stage.FartherBar, stage.Heading, stopFt / GeoMath.FeetPerNm));
-        BlockHoldShortsBeyondThePoint(stage);
+        BlockHoldShortsBeyond(stage, pastFartherBarFt: 50.0);
         PutOnGroundAt(stage, stop);
         lander.IndicatedAirspeed = 0;
         lander.Phases = new PhaseList { AssignedRunway = runway, ForcedRollout = true };
@@ -519,6 +519,143 @@ public class RunwayCrossingGateLanderTests
         Assert.Contains("N2FL", reason);
     }
 
+    /// <summary>
+    /// A forced-rollout lander stopped past the J crossing, with J and every exit beyond it occupied, backtracks past J to an exit
+    /// behind it: turning off there, past the point by the lander margin along the reciprocal heading, it releases the crossing.
+    /// </summary>
+    [Fact]
+    public void ForcedLanderTurningOffPastThePointAfterItsBacktrack_ReleasesTheCrossing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        LanderStage stage = StageLander(_zoa, exitTaxiway: null);
+        AircraftState lander = stage.Lander;
+        RunwayInfo runway = lander.Phases!.AssignedRunway!;
+        double stopFt = LanderMarginFt(lander, stage.Crosser) + 300.0;
+        BlockHoldShortsBeyond(stage, pastFartherBarFt: -400.0);
+        PutOnGroundAt(stage, OnTheCentreline(stage, GeoMath.ProjectPoint(stage.FartherBar, stage.Heading, stopFt / GeoMath.FeetPerNm)));
+        lander.IndicatedAirspeed = 0;
+        lander.Phases = new PhaseList { AssignedRunway = runway, ForcedRollout = true };
+        var exit = new RunwayExitPhase();
+        lander.Phases.Add(exit);
+        lander.Phases.Add(new HoldingAfterExitPhase());
+
+        bool Turning() => exit.BacktrackCommitted && !exit.IsOnApproachLeg && !exit.Vacated;
+        for (int t = 0; (t < 400) && !(Turning() && PastThePointHeadingAway(stage, lander)); t++)
+        {
+            if (Turning())
+            {
+                Assert.False(
+                    RunwayCrossingGate.IsClear(stage.Crosser, stage.Pavement, [stage.Crosser, lander], stage.Site, out string? early),
+                    $"t+{t}s: the gate opened before N2FL was past J"
+                );
+                Assert.Equal("N2FL turning off runway 28R", early);
+            }
+
+            stage.Engine.TickOneSecond();
+        }
+
+        Assert.True(Turning(), $"N2FL never turned off onto {exit.ExitTaxiway} after a backtrack");
+        Assert.True(PastThePointHeadingAway(stage, lander), "N2FL is not past J on the reciprocal heading");
+
+        Assert.True(RunwayCrossingGate.IsClear(stage.Crosser, stage.Pavement, [stage.Crosser, lander], stage.Site, out string? reason), reason);
+    }
+
+    /// <summary>
+    /// A forced lander that backtracks from past the J crossing and is told to HOLD in its exit turn, which ends its licence to backtrack
+    /// on its own, still travels the reciprocal heading: stopped in that turn on the far side of J, it has not crossed back past it and
+    /// closes the crossing.
+    /// </summary>
+    [Fact]
+    public void ForcedLanderHeldInItsBacktrackTurnPastThePoint_KeepsTheCrossingClosed()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        LanderStage stage = StageLander(_zoa, exitTaxiway: null);
+        AircraftState lander = stage.Lander;
+        RunwayInfo runway = lander.Phases!.AssignedRunway!;
+        BlockHoldShortsBeyond(stage, pastFartherBarFt: 50.0);
+        double stopFt = LanderMarginFt(lander, stage.Crosser) + 300.0;
+        PutOnGroundAt(stage, OnTheCentreline(stage, GeoMath.ProjectPoint(stage.FartherBar, stage.Heading, stopFt / GeoMath.FeetPerNm)));
+        lander.IndicatedAirspeed = 0;
+        lander.Phases = new PhaseList { AssignedRunway = runway, ForcedRollout = true };
+        var exit = new RunwayExitPhase();
+        lander.Phases.Add(exit);
+        lander.Phases.Add(new HoldingAfterExitPhase());
+
+        bool Turning() => exit.BacktrackCommitted && !exit.IsOnApproachLeg && !exit.IsOnCenterline && !exit.Vacated;
+        for (int t = 0; (t < 400) && !Turning(); t++)
+        {
+            stage.Engine.TickOneSecond();
+        }
+
+        Assert.True(Turning(), $"N2FL never turned off onto {exit.ExitTaxiway} after a backtrack");
+        Assert.True(stage.Engine.SendCommand("N2FL", "HOLD").Success);
+        for (int t = 0; (t < 60) && (lander.GroundSpeed > RunwayOccupancy.StoppedGroundSpeedKts); t++)
+        {
+            stage.Engine.TickOneSecond();
+        }
+
+        Assert.True(lander.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts, $"N2FL still moving at {lander.GroundSpeed:F1} kt");
+        Assert.False(lander.Phases!.ForcedRollout);
+        Assert.Same(exit, lander.Phases.CurrentPhase);
+        Assert.True(Turning(), $"N2FL is not stopped in its turn onto {exit.ExitTaxiway}");
+        PutOnGroundPast(stage, LanderMarginFt(lander, stage.Crosser) + 10.0);
+        Assert.True(Turning(), $"N2FL left its turn onto {exit.ExitTaxiway}");
+
+        Assert.False(RunwayCrossingGate.IsClear(stage.Crosser, stage.Pavement, [stage.Crosser, lander], stage.Site, out string reason));
+        Assert.Equal("N2FL turning off runway 28R", reason);
+    }
+
+    /// <summary>With the far bar unknown nothing says a lander is past the crossing, whatever part of its exit it flies.</summary>
+    [Theory]
+    [InlineData(true, "N2FL rolling out on runway 28R")]
+    [InlineData(false, "N2FL turning off runway 28R")]
+    public void LanderInItsExitWithUnknownFarBar_Holds(bool onTheApproachLeg, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        LanderStage stage = StageLander(_zoa, BeyondJExit);
+        TickIntoExit(stage, (phase, ac) => onTheApproachLeg ? phase.IsOnApproachLeg : InTheTurn(stage, phase, ac));
+        CrossingSite nearOnly = stage.Site with { Far = null };
+
+        Assert.False(RunwayCrossingGate.IsClear(stage.Crosser, stage.Pavement, [stage.Crosser, stage.Lander], nearOnly, out string reason));
+        Assert.Equal(expected, reason);
+    }
+
+    /// <summary>A lander rolling out, and one holding on the runway after its landing, short of the point: each closes the crossing.</summary>
+    [Theory]
+    [InlineData(false, "N2FL OnSurface runway 28R")]
+    [InlineData(true, "N2FL taxiing along runway 28R")]
+    public void LanderOnTheRunwayShortOfThePoint_HoldsAndSaysWhatItDoes(bool holding, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        LanderStage stage = StageLander(_zoa, exitTaxiway: null);
+        AircraftState lander = stage.Lander;
+        lander.IndicatedAirspeed = CoastSpeed(lander);
+        PutOnGroundAt(stage, OnTheCentreline(stage, GeoMath.ProjectPoint(stage.Site.Near!.Value, stage.Heading.ToReciprocal(), 0.1)));
+        if (holding)
+        {
+            StartPhase(stage, lander, new RunwayHoldingPhase("28L"));
+        }
+
+        Assert.False(RunwayCrossingGate.IsClear(stage.Crosser, stage.Pavement, [stage.Crosser, lander], stage.Site, out string reason));
+        Assert.Equal(expected, reason);
+    }
+
     /// <summary>Replaces the lander's phase list with a single <paramref name="phase"/> and starts it on the real layout.</summary>
     private static void StartPhase(LanderStage stage, AircraftState lander, Phase phase)
     {
@@ -554,16 +691,18 @@ public class RunwayCrossingGateLanderTests
         !exit.IsOnCenterline && !exit.IsOnApproachLeg && !exit.Vacated && RunwayOccupancy.IsOnPavement(lander, stage.Pavement);
 
     /// <summary>
-    /// Occupies every runway hold-short more than 50 ft downrange of the farther J bar along 28R (the exits beyond J, whichever
-    /// runway's bar they stop at) with an aircraft held after its exit there, so a lander stopped past J has no free exit ahead.
+    /// Occupies every runway hold-short more than <paramref name="pastFartherBarFt"/> downrange of the farther J bar along 28R (whichever
+    /// runway's bar it is) with an aircraft held after its exit there: from 50 ft, a lander stopped past J has no free exit ahead.
     /// </summary>
-    private static void BlockHoldShortsBeyondThePoint(LanderStage stage)
+    private static void BlockHoldShortsBeyond(LanderStage stage, double pastFartherBarFt)
     {
         AirportGroundLayout layout = stage.Site.Layout!;
         List<GroundNode> beyond =
         [
             .. layout.Nodes.Values.Where(node =>
-                (node.Type == GroundNodeType.RunwayHoldShort) && (node.RunwayId is not null) && (PastTheFartherBarFt(stage, node.Position) > 50.0)
+                (node.Type == GroundNodeType.RunwayHoldShort)
+                && (node.RunwayId is not null)
+                && (PastTheFartherBarFt(stage, node.Position) > pastFartherBarFt)
             ),
         ];
         Assert.NotEmpty(beyond);

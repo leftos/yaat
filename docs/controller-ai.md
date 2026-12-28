@@ -8,9 +8,9 @@ Its design and open work are in [plans/controller-ai/README.md](plans/controller
 
 ## Core and host
 
-The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`) and answers with structured instructions given at a position's desk (`Desk`); it references nothing of `Yaat.Sim`. The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
+The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, and `RunwayPicture` for a runway) and answers with structured instructions given at a position's desk (`Desk`) or, for a crossing, with a `CrossingAnswer`; it references nothing of `Yaat.Sim`. The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
 
-A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule` does; the other rules are still decided in `Yaat.Sim`. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
+A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule` and `RunwayCrossingGate` do; the other rules are still decided in `Yaat.Sim`. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
 
 ## File map
 
@@ -66,7 +66,7 @@ ControllerAi/Rules/ApproveCrossingRule.cs  # Local rule (7110.65 §3-1-3): appro
                                           # The withdrawal pass runs again after the approvals, so two conflicting approvals never both stand after a tick
 ControllerAi/Rules/GroundWaitChain.cs  # Internal: who a ground aircraft waits on through a snapshot (yield target or follow lead, else wait-for blockers; WaitsOn also follows give-way targets), the head of that chain, its own departure bar, and whether it queues for departure; shared by the crossing approvals, the stuck-aircraft detector and the throughput report
 ControllerAi/Rules/RunwayClaims.cs  # RunwayClaims.Of: the aircraft whose crossing claims a runway (approved on the bus, crossing it, or cleared across a bar held at or within 500 ft, so a human's CROSS counts); read by ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway; no takeoff, line-up or landing rule calls it
-ControllerAi/Rules/RunwayCrossingGate.cs  # May AI Ground clear a crossing itself now (combined position, or an inactive runway): no departing/landing/on-surface/short-final occupant, no arrival inside the final gate (3 NM or 90 s within 10 NM, on the course, not climbing, < 2,500 ft AGL), crosser not held; releases a departure past the point by its own length or turned away, and a lander with its roll complete past the farther bar by max(length, half length + crosser half span); holds for a lander turning off until vacated and for a back-taxi until past and leaving (class doc)
+ControllerAi/Rules/RunwayCrossingGate.cs  # May AI Ground clear a crossing itself now (combined position, or an inactive runway): the shell over the core's CrossingGate: refuses a crosser under a hold, builds the question and the runway picture (RunwayUserRows), words the reason; also IsOverTheRunway, PavementFor and the on-final bounds (within 10 NM, below 2,500 ft AGL)
 ControllerAi/Rules/HandToLocalRule.cs  # Ground rule 5: CT <Local callsign> while taxiing, every crossing behind, within 1,200 ft of the departure-runway bar (HandoffDistanceFt), served from the request queue (QueuedRequestKind.Transfer); think time starts TransferNoticeLeadFt before it is due; one that comes due with none running, for an aircraft an earlier pass saw, is ready at once
 ControllerAi/Rules/HandToDepartureRule.cs  # Local rule, the shell over the core's HandToDeparture: builds the picture, logs a due transfer with no next position, CT <departure position> once per departure (a standing instruction at the desk), re-armed when the role changes
 ControllerAi/Rules/DeparturePosition.cs  # Which radar position a departure goes to: radar track owner → scenario auto-track → student's radar position → active AI approach → catalog approach; IsRadar (not TWR or GND)
@@ -92,6 +92,7 @@ ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether 
 ControllerAi/Gates/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals
 ControllerAi/Host/PictureBuilder.cs  # Fills the core's TrafficPicture from a rule scope (aircraft by callsign, active AI tower-cab positions by id), with each aircraft's kind, the military turbine types included
 ControllerAi/Host/DepartureRows.cs  # An aircraft's departure row (null on the ground, for a shadow, one assigned to a human, or any role but Departure) and the transfer-point geometry (the half mile clear of the runway, a missed approach past the threshold)
+ControllerAi/Host/RunwayUserRows.cs  # The core's runway picture and crossing question: each aircraft's RunwayUser row from its phase, geometry and taxi route, and the crossing's bars measured from each runway end
 ControllerAi/Host/InstructionWords.cs  # The core's instructions as the canonical text a student controller would type (Contact → CT)
 ControllerAi/Host/MemoTable.cs  # The core's IAircraftMemories over a position's memos by callsign
 ```
@@ -109,7 +110,9 @@ Instruction.cs           # Instruction (Contact), Reason, IssuedInstruction
 Picture/TrafficPicture.cs  # The picture at one instant: now, aircraft, tower-cab positions
 Picture/AircraftPicture.cs  # AircraftPicture, AircraftKind, DepartureOut
 Picture/PositionPicture.cs  # CabRoles, StaffedBy, PositionPicture
+Picture/RunwayPicture.cs  # RunwayPicture (one runway and the aircraft using it, by id), RunwayUser, RunwayUserKind
 Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id
 Rules/IControllerRule.cs  # One decision rule of a controller; its name feeds the think-time draw
+Runways/CrossingGate.cs  # Judge: whether a crossing is clear (7110.65 3-7-2.a.7), else the blocking aircraft and its cause (CrossingQuestion, CrossingBars per runway end, CrossingAnswer, CrossingBlock); releases for departures, landers, turn-offs and back-taxis; the final gate (3 NM or 90 s)
 Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopter at its transfer point, watched out to 10 NM, not yet with the next position; a military turbine waits for 2,500 ft above the runway (3-9-3.b.2)
 ```

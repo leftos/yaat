@@ -63,7 +63,7 @@ New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of ro
 
 ## 3. The picture
 
-- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`.
+- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`. `RunwayCrossingGate.IsClear` likewise builds a `RunwayPicture` of its one runway for each crossing it asks about.
 - Lists are sorted as noted. Null means unknown or never. There is no infinity and no NaN.
 - `...AtSeconds` is an instant on the host's clock. `...Seconds` is a duration from now.
 - The number in a comment is the migration step that adds the property with its first reader. A property without a reader is not added.
@@ -214,9 +214,20 @@ public enum RunwayUserKind
 public sealed record RunwayUser(
     string AircraftId, RunwayUserKind Kind, string End,
     double AlongFt,                               // from the start of the pavement, in End's direction
-    bool TurnedAway, bool RollComplete, bool MayTurnBack, bool LeavesAhead,
-    double? ExitAlongFt, double? ClearSeconds);   // null = nothing says when
+    double LengthFt, double HalfSpanFt,
+    bool TurnedAway, bool RollComplete,
+    bool MayTurnBack,                             // nothing holds it to End's direction
+    bool LeavesAhead, double? ExitAlongFt,
+    double? ToThresholdNm,                        // on final only
+    double? ToThresholdSeconds);                  // null = nothing says when
 
+```
+
+`MayTurnBack` covers a lander that is coming back or is forced and may backtrack on its own, and an aircraft departing or low over the runway with no end of this runway that it operates from, so nothing says where it goes next. It keeps either from releasing a crossing.
+
+`ClearSeconds` on `RunwayUser` and `InUseEnds` on `RunwayPicture` come with their first reader in a later step.
+
+```csharp
 public enum ArrivalPart { Final, Base, Downwind, Inbound }
 public sealed record ArrivalRow(string AircraftId, string End, ArrivalPart Part,
     double? EarliestSeconds, double? LatestSeconds, double? DistanceNm, bool ClearedToLand);
