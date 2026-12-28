@@ -170,7 +170,7 @@ public static partial class PilotResponder
         AircraftState aircraft,
         PilotSpeechContext speechContext,
         ActiveRunways activeRunways
-    ) => BuildReadbackAsApplied(new AppliedCompound(compound, result, activeRunways), aircraft, speechContext);
+    ) => BuildReadbackAsApplied(new AppliedCompound(compound, result, activeRunways) { FindTraffic = NoTraffic }, aircraft, speechContext);
 
     /// <summary>
     /// A compound as the dispatch applied it, for <see cref="BuildReadbackAsApplied(AppliedCompound, AircraftState, PilotSpeechContext)"/>:
@@ -187,7 +187,13 @@ public static partial class PilotResponder
         /// advisory, every other clause reads back as usual; null for none.
         /// </summary>
         public ParsedCommand? NotClearedIntoBravo { get; init; }
+
+        /// <summary>The aircraft of a callsign, so a give-way is read back naming the traffic; null when there is none.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
     }
+
+    /// <summary>The traffic finder of a read-back built with no world to look in.</summary>
+    private static AircraftState? NoTraffic(string callsign) => null;
 
     /// <summary>
     /// <see cref="BuildReadbackAsApplied(CompoundCommand, CommandResult, AircraftState, PilotSpeechContext, ActiveRunways)"/>,
@@ -198,7 +204,11 @@ public static partial class PilotResponder
     {
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
-        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables) { Remark = result.PilotRemark };
+        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables)
+        {
+            FindTraffic = applied.FindTraffic,
+            Remark = result.PilotRemark,
+        };
         // A CROSS chained behind a TAXI was flown as that TAXI's own crossing, so it is said once, in the route.
         CompoundCommand compound = WithReRouteAsTaxi(CommandDispatcher.FoldCrossingsIntoTaxi(applied.Compound), result.ReRouteAppliedAs);
         if (
@@ -288,7 +298,10 @@ public static partial class PilotResponder
         IReadOnlyList<CrossingUnable>? CrossingUnables
     )
     {
-        public static ClauseSources None { get; } = new([], null, null);
+        public static ClauseSources None { get; } = new([], null, null) { FindTraffic = NoTraffic };
+
+        /// <summary><see cref="AppliedCompound.FindTraffic"/>.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
 
         /// <summary>What the pilot adds after every clause of the transmission (<see cref="CommandResult.PilotRemark"/>); null for none.</summary>
         public PilotSpeechText? Remark { get; init; }
@@ -346,6 +359,7 @@ public static partial class PilotResponder
             IssueBlock = PilotProactive.BlockAnsweredAtIssue(compound),
             NotClearedIntoBravo = sources.NotClearedIntoBravo,
             CrossingUnables = sources.CrossingUnables ?? [],
+            FindTraffic = sources.FindTraffic,
         };
         PilotSpeechContext clauseContext = assembly.Chained ? ChainedClauseContext(speechContext) : speechContext;
         var blocks = new List<BlockClauses>();
@@ -482,6 +496,16 @@ public static partial class PilotResponder
 
         /// <summary>The crossings a kept direct's block was unable to accept, each with its issuing command (matched by reference).</summary>
         public IReadOnlyList<CrossingUnable> CrossingUnables { get; init; } = [];
+
+        /// <summary><see cref="AppliedCompound.FindTraffic"/>.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
+
+        /// <summary>The name of the traffic of <paramref name="callsign"/>; null when it is not found or has no name.</summary>
+        public TrafficName? NameOfTraffic(string callsign) => (FindTraffic(callsign) is { } traffic) ? TrafficName.Of(traffic) : null;
+
+        /// <summary>The name of the traffic <paramref name="condition"/> gives way to; null for any other condition.</summary>
+        public TrafficName? NameOfTraffic(BlockCondition? condition) =>
+            (condition is GiveWayCondition giveWay) ? NameOfTraffic(giveWay.TargetCallsign) : null;
     }
 
     /// <summary>One block's clauses, joined with ", ", in the terminal, spoken and RPO forms.</summary>
@@ -496,8 +520,9 @@ public static partial class PilotResponder
         var termClauses = new List<string>();
         var ttsClauses = new List<string>();
         var rpoClauses = new List<string>();
-        string? termLead = FormatConditionTerminal(block.Condition);
-        string? ttsLead = FormatCondition(block.Condition);
+        TrafficName? behind = assembly.NameOfTraffic(block.Condition);
+        string? termLead = FormatConditionTerminal(block.Condition, behind);
+        string? ttsLead = FormatCondition(block.Condition, behind);
         string? rpoLead = FormatConditionForRpo(block.Condition);
         foreach (ParsedCommand cmd in block.Commands)
         {
@@ -594,13 +619,19 @@ public static partial class PilotResponder
         else
         {
             clause =
-                LevelAssignmentClause(cmd, assembly) ?? VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
+                LevelAssignmentClause(cmd, assembly)
+                ?? GiveWayClause(cmd, assembly)
+                ?? VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
         }
 
         assembly.OfferedQuietRows |= trace.OfferedQuietRows;
         assembly.Chained |= trace.Chained;
         return clause;
     }
+
+    /// <summary>The give-way clause of <paramref name="cmd"/>, naming the traffic; null for any other command.</summary>
+    private static PilotSpeechText? GiveWayClause(ParsedCommand cmd, ReadbackAssembly assembly) =>
+        (cmd is GiveWayCommand giveWay) ? BuildGiveWayClause(giveWay, assembly.NameOfTraffic(giveWay.TargetCallsign)) : null;
 
     /// <summary>
     /// Whether the handler's readback already says <paramref name="cmd"/>, an issued command listed in
@@ -950,7 +981,6 @@ public static partial class PilotResponder
                 armedHold.RunwayEndFacing(aircraft, activeRunways)
             ),
             FollowGroundCommand follow => BuildFollowGroundClause(follow),
-            GiveWayCommand giveWay => BuildGiveWayClause(giveWay),
             HoldPositionCommand when HeldOnRunwayEnd(aircraft, activeRunways) is { } runway => BuildHoldingPositionOnRunwayClause(runway),
             ClearedApproachCommand
             or JoinApproachCommand
@@ -1041,11 +1071,14 @@ public static partial class PilotResponder
 
     /// <summary>
     /// GIVEWAY is §3-7-2.a's "BEHIND (traffic)": yield to the traffic and trail it on the pilot's own
-    /// route. As with the follow calls, the spoken and solo-terminal forms say "the traffic"; the
-    /// target callsign is the RPO diagnostic only.
+    /// route. The spoken and solo-terminal forms name the traffic by airline or manufacturer (<see cref="TrafficName"/>),
+    /// "the traffic" when it cannot be named; the target callsign is the RPO diagnostic only.
     /// </summary>
-    private static PilotSpeechText BuildGiveWayClause(GiveWayCommand giveWay) =>
-        new("behind the traffic", "behind the traffic") { RpoTerminal = $"behind {giveWay.TargetCallsign}" };
+    private static PilotSpeechText BuildGiveWayClause(GiveWayCommand giveWay, TrafficName? traffic) =>
+        new($"behind the {traffic?.Written ?? "traffic"}", $"behind the {traffic?.Spoken ?? "traffic"}")
+        {
+            RpoTerminal = $"behind {giveWay.TargetCallsign}",
+        };
 
     /// <summary>
     /// A FOLLOWG taken at a runway bar arms the follow and leaves the aircraft holding short, so the readback states
@@ -5678,24 +5711,24 @@ public static partial class PilotResponder
             _ => string.Join(' ', prefix.Select(c => NatoPhoneticAlphabet.SpellChar(c))),
         };
 
-    internal static string? FormatCondition(BlockCondition? condition) =>
+    internal static string? FormatCondition(BlockCondition? condition, TrafficName? traffic) =>
         condition switch
         {
             null => null,
             AtFixCondition fix => $"at {PhraseologyVerbalizer.SpellFix(fix.FixName)},",
             LevelCondition level => $"at {PhraseologyVerbalizer.AltitudeWords(level.Altitude)},",
-            GiveWayCondition => "behind the traffic,",
+            GiveWayCondition => $"behind the {traffic?.Spoken ?? "traffic"},",
             _ => null, // other condition kinds have their own dispatch path.
         };
 
     /// <summary>Compact terminal form of the block-condition lead-in ("at SUNOL," / "at 5000,").</summary>
-    internal static string? FormatConditionTerminal(BlockCondition? condition) =>
+    internal static string? FormatConditionTerminal(BlockCondition? condition, TrafficName? traffic) =>
         condition switch
         {
             null => null,
             AtFixCondition fix => $"at {PhraseologyVerbalizer.FixDisplayText(fix.FixName)},",
             LevelCondition level => $"at {PhraseologyVerbalizer.CompactAltitude(level.Altitude)},",
-            GiveWayCondition => "behind the traffic,",
+            GiveWayCondition => $"behind the {traffic?.Written ?? "traffic"},",
             _ => null,
         };
 
@@ -5704,7 +5737,7 @@ public static partial class PilotResponder
     /// diagnostic form names the traffic the pilot must yield to ("behind UAL456,").
     /// </summary>
     internal static string? FormatConditionForRpo(BlockCondition? condition) =>
-        condition is GiveWayCondition giveWay ? $"behind {giveWay.TargetCallsign}," : FormatConditionTerminal(condition);
+        condition is GiveWayCondition giveWay ? $"behind {giveWay.TargetCallsign}," : FormatConditionTerminal(condition, null);
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonAlphanumericRunRegex();

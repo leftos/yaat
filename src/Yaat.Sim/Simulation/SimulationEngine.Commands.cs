@@ -692,6 +692,7 @@ public sealed partial class SimulationEngine
         var applied = new PilotResponder.AppliedCompound(compound, result, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
         {
             NotClearedIntoBravo = bravo.NotCleared,
+            FindTraffic = World.FindAircraft,
         };
         PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(applied, aircraft, speechContext);
         if (readback is null)

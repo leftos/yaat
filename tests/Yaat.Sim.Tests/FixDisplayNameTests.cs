@@ -129,7 +129,7 @@ public class FixDisplayNameTests
     [Fact]
     public void AtFixCondition_Terminal_ShowsFriendlyName()
     {
-        string? lead = PilotResponder.FormatConditionTerminal(new AtFixCondition("VPCBT", 37.7197, -122.1064));
+        string? lead = PilotResponder.FormatConditionTerminal(new AtFixCondition("VPCBT", 37.7197, -122.1064), null);
 
         Assert.Equal("at Lake Chabot (VPCBT),", lead);
     }
@@ -137,7 +137,7 @@ public class FixDisplayNameTests
     [Fact]
     public void AtFixCondition_Spoken_SpeaksFriendlyName()
     {
-        string? lead = PilotResponder.FormatCondition(new AtFixCondition("VPCBT", 37.7197, -122.1064));
+        string? lead = PilotResponder.FormatCondition(new AtFixCondition("VPCBT", 37.7197, -122.1064), null);
 
         Assert.Equal("at Lake Chabot,", lead);
     }

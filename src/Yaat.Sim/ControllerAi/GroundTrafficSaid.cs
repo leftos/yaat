@@ -1,5 +1,5 @@
-using Yaat.Sim.Authoring;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.ControllerAi;
 
@@ -15,25 +15,10 @@ internal static class GroundTrafficSaid
     private static readonly string[] CompassPoints = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 
     /// <summary>
-    /// The aircraft's airline code, or its base type for a non-airline callsign, then "heavy" or "super" by its wake class;
-    /// "traffic" when it has neither an airline nor a type.
+    /// The aircraft's coded <see cref="TrafficName"/>: its airline code, or its base type for a non-airline callsign, then
+    /// "heavy" or "super" by its wake class; "traffic" when it has neither an airline nor a type.
     /// </summary>
-    public static string Name(AircraftState aircraft)
-    {
-        string name = ScenarioFleetRealism.AirlineOf(aircraft.Callsign) ?? ScenarioFleetRealism.BaseType(aircraft.AircraftType);
-        if (name.Length == 0)
-        {
-            return Unnamed;
-        }
-
-        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
-        return WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category) switch
-        {
-            WakeTurbulenceData.WakeClass.Heavy => $"{name} heavy",
-            WakeTurbulenceData.WakeClass.Super => $"{name} super",
-            _ => name,
-        };
-    }
+    public static string Name(AircraftState aircraft) => TrafficName.Of(aircraft)?.Coded ?? Unnamed;
 
     /// <summary>The nearest of the eight compass points to <paramref name="heading"/>, in words.</summary>
     public static string Direction(TrueHeading heading) => CompassPoints[(int)Math.Round(heading.Degrees / 45.0) % CompassPoints.Length];
