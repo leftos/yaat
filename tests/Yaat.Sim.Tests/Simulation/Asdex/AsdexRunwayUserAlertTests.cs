@@ -447,7 +447,7 @@ public class AsdexRunwayUserAlertTests
         foreach ((double seconds, double speedKts) in new[] { (0.0, 92.0), (1.0, 88.0), (2.0, 84.0), (3.0, 80.0) })
         {
             shadow.LiveTraffic.History.Add(
-                new LiveTrafficHistoryPoint(seconds, shadow.Position.Lat, shadow.Position.Lon, shadow.Altitude, 0, speedKts)
+                new LiveTrafficHistoryPoint(seconds, shadow.Position.Lat, shadow.Position.Lon, shadow.Altitude, 0, speedKts, LiveTrafficSource.Asdex)
             );
         }
 
@@ -467,7 +467,7 @@ public class AsdexRunwayUserAlertTests
         foreach ((double seconds, double speedKts) in new[] { (0.0, 68.0), (1.0, 72.0), (2.0, 76.0), (3.0, 80.0) })
         {
             shadow.LiveTraffic.History.Add(
-                new LiveTrafficHistoryPoint(seconds, shadow.Position.Lat, shadow.Position.Lon, shadow.Altitude, 0, speedKts)
+                new LiveTrafficHistoryPoint(seconds, shadow.Position.Lat, shadow.Position.Lon, shadow.Altitude, 0, speedKts, LiveTrafficSource.Asdex)
             );
         }
 

@@ -207,7 +207,8 @@ public static class LiveTrafficKinematics
                 sample.Lon,
                 sample.AltitudeFt,
                 sample.TrueTrackDeg,
-                sample.GroundSpeedKts
+                sample.GroundSpeedKts,
+                sample.Source
             )
         );
         if (lt.History.Count > AircraftLiveTraffic.HistoryCapacity)

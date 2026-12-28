@@ -138,52 +138,188 @@ public sealed partial class SimulationEngine
                 RunwayOccupancy.ClassifyBest(ac, runways, layout)
                 ?? RunwayOccupancy.ClassifyBest(ac, RunwayOccupancy.AirportRunways(ac.FlightPlan.Destination), layout)
                 ?? RunwayOccupancy.ClassifyBest(ac, RunwayOccupancy.AirportRunways(ac.FlightPlan.Departure), layout);
-            RunwayUseKind? kind = use?.Kind;
-            bool hadLanded = lt.LandedOnRunway;
-            if (!ac.IsOnGround || kind is null)
-            {
-                // Airborne again, or off the pavement: the next takeoff roll from this runway is a real one.
-                lt.LandedOnRunway = false;
-            }
-
-            bool touchedDown =
-                lt.LastRunwayUse == RunwayUseKind.Landing && ac.IsOnGround && kind is RunwayUseKind.OnSurface or RunwayUseKind.Departing;
-            if (touchedDown)
-            {
-                lt.LandedOnRunway = true;
-                kind = RunwayUseKind.OnSurface;
-                if (ac.CompletionReason == CompletionReason.Active)
-                {
-                    ac.CompletionReason = CompletionReason.Landed;
-                    ac.CompletedAtSeconds = Scenario?.ElapsedSeconds;
-                    _logger.LiveLandedAt(ac.Callsign, Scenario?.PrimaryAirportId);
-                }
-            }
-
-            RecordShadowRunwayUse(
-                ac,
-                lt,
-                new ShadowRunwaySighting(use, touchedDown, hadLanded, Scenario?.ElapsedSeconds ?? 0, Scenario?.PrimaryAirportId)
-            );
-
-            if (lt.LastRunwayUse == RunwayUseKind.Departing && !ac.IsOnGround)
-            {
-                lt.DepartedOnRunway = true;
-            }
-            else if (lt.DepartedOnRunway && (ac.IsOnGround || !StillInDepartureWindow(ac, lt)))
-            {
-                lt.DepartedOnRunway = false;
-            }
-
-            if (use is not null)
-            {
-                lt.LatchedRunwayAirport = use.Runway.AirportId;
-                lt.LatchedRunwayDesignator = use.Runway.Designator;
-            }
-
-            lt.LastRunwayUse = kind;
+            ObserveShadowRunwayUse(ac, lt, use);
         }
     }
+
+    /// <summary>One second of one shadow: its landing latch, its recorded use, then the latches the next second reads.</summary>
+    private void ObserveShadowRunwayUse(AircraftState ac, AircraftLiveTraffic lt, RunwayUse? use)
+    {
+        double now = Scenario?.ElapsedSeconds ?? 0;
+        bool hadLanded = lt.LandedOnRunway;
+        bool touchedDown = LatchLanding(ac, lt, use?.Kind);
+        SettleLanding(ac, lt, use, now);
+        var seen = new ShadowRunwaySighting(use, touchedDown, hadLanded, now, Scenario?.PrimaryAirportId);
+        RecordShadowRunwayUse(ac, lt, seen);
+        LatchCameFromTheAir(ac, lt, use, now);
+        LatchDeparture(ac, lt);
+        LatchRunwayUse(ac, lt, seen);
+    }
+
+    /// <summary>What this second's runway use leaves for the next: its kind, and the runway the other latches refer to.</summary>
+    private static void LatchRunwayUse(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen)
+    {
+        if (seen.Use is not { } use)
+        {
+            lt.LastRunwayUse = null;
+            return;
+        }
+
+        lt.LastRunwayUse = (lt.LandedOnRunway && (use.Kind == RunwayUseKind.Departing)) ? RunwayUseKind.OnSurface : use.Kind;
+        if (!HoldsAnotherRunway(ac, lt, seen, use.Runway))
+        {
+            lt.LatchedRunwayAirport = use.Runway.AirportId;
+            lt.LatchedRunwayDesignator = use.Runway.Designator;
+        }
+    }
+
+    /// <summary>
+    /// A takeoff roll, or a landing latched before this second, is under way on another runway: this one is only passed over, on
+    /// the way along that runway or beyond its end.
+    /// </summary>
+    private static bool HoldsAnotherRunway(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen, RunwayInfo runway)
+    {
+        if (ac.LastRunwayUse is { AirborneAtSeconds: null } roll)
+        {
+            return !IsUseOf(roll, runway);
+        }
+
+        bool stillLanded = lt.LandedOnRunway && seen.HadLanded && !seen.TouchedDown;
+        return stillLanded && (LiveTrafficLatchedRunway(lt) is { } latched) && !GateTraffic.IsSamePavement(latched, runway);
+    }
+
+    /// <summary>
+    /// The landing edge: on a runway's surface after flying low over it, or after coming from the air
+    /// (<see cref="AircraftLiveTraffic.CameFromTheAir"/>). The first is stamped as landed at once. The second may still be in the
+    /// air, since a surface report says "on the ground" well above the field, so its stamp waits (<see cref="SettleLanding"/>).
+    /// </summary>
+    private bool LatchLanding(AircraftState ac, AircraftLiveTraffic lt, RunwayUseKind? kind)
+    {
+        if (!ac.IsOnGround || (kind is not (RunwayUseKind.OnSurface or RunwayUseKind.Departing)))
+        {
+            return false;
+        }
+
+        bool flewOverTheRunway = lt.LastRunwayUse == RunwayUseKind.Landing;
+        if (!flewOverTheRunway && (!lt.CameFromTheAir || !IsPositionTrusted(lt)))
+        {
+            return false;
+        }
+
+        lt.LandedOnRunway = true;
+        lt.CameFromTheAir = false;
+        if (flewOverTheRunway)
+        {
+            StampLanded(ac);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Ends the landing latch once the shadow is airborne again, or slow and off the pavement (<see cref="SettleSlowShadow"/>).
+    /// Fast and off it, it is on a high-speed exit or past the runway end in a touch-and-go still flagged on the ground.
+    /// </summary>
+    private void SettleLanding(AircraftState ac, AircraftLiveTraffic lt, RunwayUse? use, double nowSeconds)
+    {
+        if (!IsPositionTrusted(lt))
+        {
+            return;
+        }
+
+        if (!ac.IsOnGround)
+        {
+            lt.LandedOnRunway = false;
+        }
+        else if (IsSlowOnGround(ac))
+        {
+            SettleSlowShadow(ac, lt, use, nowSeconds);
+        }
+    }
+
+    /// <summary>
+    /// A landed shadow that has slowed is stamped as landed. So is one that slows just after a recorded liftoff: it never left,
+    /// an airborne sample over the runway only read so, and the use is cleared.
+    /// </summary>
+    private void SettleSlowShadow(AircraftState ac, AircraftLiveTraffic lt, RunwayUse? use, double nowSeconds)
+    {
+        if (RecentLiftoff(ac, nowSeconds) is not null)
+        {
+            ac.LastRunwayUse = null;
+            lt.LandedOnRunway = true;
+        }
+
+        if (!lt.LandedOnRunway)
+        {
+            return;
+        }
+
+        StampLanded(ac);
+        if (use is null)
+        {
+            lt.LandedOnRunway = false;
+        }
+    }
+
+    /// <summary>The roll→airborne edge; dropped back on the ground or past the departure window.</summary>
+    private static void LatchDeparture(AircraftState ac, AircraftLiveTraffic lt)
+    {
+        if ((lt.LastRunwayUse == RunwayUseKind.Departing) && !ac.IsOnGround)
+        {
+            lt.DepartedOnRunway = true;
+        }
+        else if (lt.DepartedOnRunway && (ac.IsOnGround || !StillInDepartureWindow(ac, lt)))
+        {
+            lt.DepartedOnRunway = false;
+        }
+    }
+
+    private void StampLanded(AircraftState ac)
+    {
+        if (ac.CompletionReason == CompletionReason.Active)
+        {
+            ac.CompletionReason = CompletionReason.Landed;
+            ac.CompletedAtSeconds = Scenario?.ElapsedSeconds;
+            _logger.LiveLandedAt(ac.Callsign, Scenario?.PrimaryAirportId);
+        }
+    }
+
+    /// <summary>
+    /// Sets <see cref="AircraftLiveTraffic.CameFromTheAir"/> while the shadow is airborne, or fast and off every runway's
+    /// pavement. A takeoff roll, a landing already latched and a liftoff just recorded each explain the same picture and leave it
+    /// off, as does slowing down on the ground.
+    /// </summary>
+    private static void LatchCameFromTheAir(AircraftState ac, AircraftLiveTraffic lt, RunwayUse? use, double nowSeconds)
+    {
+        if (!IsPositionTrusted(lt))
+        {
+            return;
+        }
+
+        bool rolling = ac.LastRunwayUse is { AirborneAtSeconds: null };
+        if (rolling || lt.LandedOnRunway || IsSlowOnGround(ac) || (RecentLiftoff(ac, nowSeconds) is not null))
+        {
+            lt.CameFromTheAir = false;
+        }
+        else if (!ac.IsOnGround || (use is null))
+        {
+            lt.CameFromTheAir = true;
+        }
+    }
+
+    /// <summary>On the ground by the feed's flag and slower than any takeoff roll or landing rollout is told by.</summary>
+    private static bool IsSlowOnGround(AircraftState ac) => ac.IsOnGround && (ac.GroundSpeed < RunwayOccupancy.DepartingMinGroundSpeedKts);
+
+    /// <summary>The track is not coasting, nor silent too long for its dead-reckoned position to say what the aircraft does.</summary>
+    private static bool IsPositionTrusted(AircraftLiveTraffic lt) =>
+        !lt.IsCoasting && (lt.DeliverySilenceSeconds <= LiveTrafficKinematics.GroundAccelerationMaxSilenceSeconds);
+
+    /// <summary>The recorded use whose liftoff is newer than <see cref="SameDepartureSeconds"/>; null for none.</summary>
+    private static LastRunwayUse? RecentLiftoff(AircraftState ac, double nowSeconds) =>
+        (ac.LastRunwayUse is { AirborneAtSeconds: { } airborneAt } use) && ((nowSeconds - airborneAt) < SameDepartureSeconds) ? use : null;
+
+    private static bool LiftedOffLately(AircraftState ac, string airportId, double nowSeconds) =>
+        (RecentLiftoff(ac, nowSeconds) is { } use) && NavigationDatabase.AirportIdsMatch(use.AirportId, airportId);
 
     /// <summary>What the runway-use observer saw of one shadow this second.</summary>
     /// <param name="Use">The runway use classified now; null for none.</param>
@@ -209,7 +345,7 @@ public sealed partial class SimulationEngine
     /// Writes a shadow's <see cref="AircraftState.LastRunwayUse"/> from what the observer saw: a takeoff roll on the surface, its
     /// liftoff, a touch-and-go's liftoff, a departure or go-around first seen airborne, and nothing for a full-stop landing or a
     /// rejected takeoff, which clear it. A coasting track, or one silent too long to trust its position, neither creates nor
-    /// changes a use; only a landing already latched clears one. No runway operation is counted and the pose is left as the feed gave it.
+    /// changes a use; only the landing edge clears one. No runway operation is counted and the pose is left as the feed gave it.
     /// </summary>
     private static void RecordShadowRunwayUse(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen)
     {
@@ -219,14 +355,14 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (lt.IsCoasting || (lt.DeliverySilenceSeconds > LiveTrafficKinematics.GroundAccelerationMaxSilenceSeconds))
+        if (!IsPositionTrusted(lt))
         {
             return;
         }
 
         if (ac.IsOnGround)
         {
-            RecordShadowOnSurface(ac, seen);
+            RecordShadowOnSurface(ac, lt, seen);
         }
         else
         {
@@ -234,24 +370,68 @@ public sealed partial class SimulationEngine
         }
     }
 
-    /// <summary>A roll starts an open use (no liftoff yet); one that ends stopped, or off its runway, was rejected.</summary>
-    private static void RecordShadowOnSurface(AircraftState ac, ShadowRunwaySighting seen)
+    /// <summary>
+    /// On the ground by the flag. A landed shadow makes no roll, but one flying past the runway end has lifted off again: its
+    /// liftoff is recorded with no roll, and again when the flag turns. Any other opens a roll or goes on with the open one.
+    /// </summary>
+    private static void RecordShadowOnSurface(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen)
     {
-        LastRunwayUse? open = ac.LastRunwayUse is { AirborneAtSeconds: null } use ? use : null;
-        bool onItsRunway = (open is not null) && (seen.Use is { } current) && IsUseOf(open, current.Runway);
-        if (seen.Use is { Kind: RunwayUseKind.Departing } departing)
+        if (lt.LandedOnRunway)
         {
-            if (!onItsRunway)
+            if ((ac.LastRunwayUse is null) && (LiveTrafficLatchedRunway(lt) is { } landedOn) && IsFastPastTheEnd(ac, landedOn))
             {
-                // Where the roll began is unknown: the roll is seen some way down the runway.
-                GroundFrame.RecordRunwayUse(ac, departing.Runway, seen.NowSeconds, null, null);
+                GroundFrame.RecordRunwayUse(ac, landedOn, null, seen.NowSeconds, null);
             }
         }
-        else if ((open is not null) && (!onItsRunway || (ac.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts)))
+        else if (ac.LastRunwayUse is { AirborneAtSeconds: null } open)
         {
-            ac.LastRunwayUse = null;
+            ContinueRoll(ac, open, seen);
+        }
+        else
+        {
+            OpenRoll(ac, seen);
         }
     }
+
+    /// <summary>
+    /// A roll that ends stopped, or slow and off its runway, was rejected. Fast and off its runway it may be past the end and
+    /// climbing, still flagged on the ground, so the use stays open until the flag turns.
+    /// </summary>
+    private static void ContinueRoll(AircraftState ac, LastRunwayUse open, ShadowRunwaySighting seen)
+    {
+        bool onItsRunway = (seen.Use is { } current) && IsUseOf(open, current.Runway);
+        if (onItsRunway)
+        {
+            if (ac.GroundSpeed <= RunwayOccupancy.StoppedGroundSpeedKts)
+            {
+                ac.LastRunwayUse = null;
+            }
+        }
+        else if (IsSlowOnGround(ac))
+        {
+            ac.LastRunwayUse = null;
+            OpenRoll(ac, seen);
+        }
+    }
+
+    /// <summary>
+    /// A roll starts an open use (no liftoff yet). A flag that turns back to the ground just after a liftoff starts none.
+    /// </summary>
+    private static void OpenRoll(AircraftState ac, ShadowRunwaySighting seen)
+    {
+        if ((seen.Use is { Kind: RunwayUseKind.Departing } departing) && !LiftedOffLately(ac, departing.Runway.AirportId, seen.NowSeconds))
+        {
+            // Where the roll began is unknown: the roll is seen some way down the runway.
+            GroundFrame.RecordRunwayUse(ac, departing.Runway, seen.NowSeconds, null, null);
+        }
+    }
+
+    /// <summary>Beyond the runway's far end at a speed no taxi reaches, still on its heading and near its extended centreline.</summary>
+    private static bool IsFastPastTheEnd(AircraftState ac, RunwayInfo runway) =>
+        !IsSlowOnGround(ac)
+        && (GeoMath.AbsBearingDifference(ac.TrueTrack.Degrees, runway.TrueHeading.Degrees) <= RunwayOccupancy.SurfaceAxisToleranceDeg)
+        && (CrossTrackNm(ac, runway) <= RunwayOccupancy.ShortFinalCrossTrackNm)
+        && (GeoMath.AlongTrackDistanceNm(ac.Position, new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading) > 0);
 
     /// <summary>Airborne: an open roll lifts off now; after a landing it is a touch-and-go, with no roll; else see the unseen case.</summary>
     private static void RecordShadowAirborne(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen)
@@ -273,7 +453,9 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// A climb off a runway whose roll was never seen (no surface surveillance, or a go-around): one that has not descended is a
     /// takeoff, its roll start estimated back from now by the type's time to airborne; one that has is a go-around, with no roll.
-    /// A rotorcraft makes no roll. Seen first beyond the departure window it is not recorded, and owes no wake.
+    /// A rotorcraft makes no roll. One that came over the threshold without descending only overflies the runway: it is not
+    /// recorded, nor is one seen first beyond the departure window, and neither owes wake. A liftoff just recorded at the airport
+    /// stands, whichever runway the climb now lies nearest.
     /// </summary>
     private static void RecordUnseenDeparture(AircraftState ac, AircraftLiveTraffic lt, ShadowRunwaySighting seen)
     {
@@ -282,16 +464,18 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (
-            (ac.LastRunwayUse is { AirborneAtSeconds: { } airborneAt } prior)
-            && IsUseOf(prior, runway)
-            && ((seen.NowSeconds - airborneAt) < SameDepartureSeconds)
-        )
+        if (LiftedOffLately(ac, runway.AirportId, seen.NowSeconds))
         {
             return;
         }
 
-        bool madeNoRoll = RunwayOccupancy.IsRotorcraft(ac) || HasDescended(lt);
+        bool descended = HasDescended(lt);
+        if (!descended && CameOverTheThreshold(lt, runway))
+        {
+            return;
+        }
+
+        bool madeNoRoll = descended || RunwayOccupancy.IsRotorcraft(ac);
         double? rollStart = madeNoRoll ? null : seen.NowSeconds - GateTiming.SecondsToAirborne(ac.AircraftType, headwindKts: 0);
         GroundFrame.RecordRunwayUse(ac, runway, rollStart, seen.NowSeconds, null);
     }
@@ -322,10 +506,23 @@ public sealed partial class SimulationEngine
     private static double CrossTrackNm(AircraftState ac, RunwayInfo end) =>
         Math.Abs(GeoMath.SignedCrossTrackDistanceNm(ac.Position, new LatLon(end.ThresholdLatitude, end.ThresholdLongitude), end.TrueHeading));
 
-    private static bool HasDescended(AircraftLiveTraffic lt)
+    /// <summary>A past sample lies short of the runway's threshold, at a speed no taxi reaches.</summary>
+    private static bool CameOverTheThreshold(AircraftLiveTraffic lt, RunwayInfo runway)
+    {
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        return lt.History.Exists(point =>
+            (point.GroundSpeedKts >= RunwayOccupancy.DepartingMinGroundSpeedKts)
+            && (GeoMath.AlongTrackDistanceNm(new LatLon(point.Lat, point.Lon), threshold, runway.TrueHeading) < 0)
+        );
+    }
+
+    /// <summary>Whether one source's own altitudes show a descent. Two sources read the same aircraft at different heights.</summary>
+    private static bool HasDescended(AircraftLiveTraffic lt) => lt.History.GroupBy(point => point.Source).Any(HasDescended);
+
+    private static bool HasDescended(IEnumerable<LiveTrafficHistoryPoint> points)
     {
         double highest = double.NegativeInfinity;
-        foreach (LiveTrafficHistoryPoint point in lt.History)
+        foreach (LiveTrafficHistoryPoint point in points)
         {
             if ((highest - point.AltitudeFt) >= DescentStepFt)
             {

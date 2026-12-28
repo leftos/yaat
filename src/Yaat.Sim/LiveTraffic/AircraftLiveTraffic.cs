@@ -3,14 +3,18 @@ using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.LiveTraffic;
 
-/// <summary>One past observation kept for vertical-speed derivation, level/hold detection at assume.</summary>
+/// <summary>
+/// One past observation, kept for vertical-speed derivation, level/hold detection at assume and the runway-use observer.
+/// Altitudes compare only within one <see cref="Source"/>.
+/// </summary>
 public readonly record struct LiveTrafficHistoryPoint(
     double ObservedAtSimSeconds,
     double Lat,
     double Lon,
     double AltitudeFt,
     double TrueTrackDeg,
-    double GroundSpeedKts
+    double GroundSpeedKts,
+    LiveTrafficSource Source
 );
 
 /// <summary>
@@ -91,13 +95,26 @@ public sealed class AircraftLiveTraffic
     /// <summary>Runway use on the room's primary airport at the last observation tick (the landing→surface edge stamps <c>Landed</c>).</summary>
     public RunwayUseKind? LastRunwayUse { get; set; }
 
-    /// <summary>Set by the observer at the landing→surface edge, cleared once airborne again: the rollout is not a takeoff roll.</summary>
+    /// <summary>
+    /// Set by the observer at the landing edge, cleared once airborne again or slow and off the pavement: the rollout is not a
+    /// takeoff roll.
+    /// </summary>
     public bool LandedOnRunway { get; set; }
+
+    /// <summary>
+    /// Set by the observer while the shadow is airborne, or fast on the ground flag and off every runway; cleared when it slows
+    /// and at the landing edge. A surface report says "on the ground" up to 400 ft above the field, so with this set the next
+    /// runway it is seen on is one it lands on, not one it takes off from.
+    /// </summary>
+    public bool CameFromTheAir { get; set; }
 
     /// <summary>Set by the observer at the roll→airborne edge, cleared past the departure window: the §3-9-6 / §3-10-3.a.2 clock keeps running after liftoff.</summary>
     public bool DepartedOnRunway { get; set; }
 
-    /// <summary>Airport and designator of the runway the latches refer to (the observer's last non-null runway use).</summary>
+    /// <summary>
+    /// Airport and designator of the runway the latches refer to: the observer's last non-null runway use, but a runway only
+    /// passed over during a takeoff roll or after a landing does not replace the one in use.
+    /// </summary>
     public string? LatchedRunwayAirport { get; set; }
     public string? LatchedRunwayDesignator { get; set; }
 
@@ -132,6 +149,7 @@ public sealed class AircraftLiveTraffic
                     AltitudeFt = h.AltitudeFt,
                     GroundSpeedKts = h.GroundSpeedKts,
                     TrueTrackDeg = h.TrueTrackDeg,
+                    Source = (int)h.Source,
                 }),
             ],
             IsCoasting = IsCoasting,
@@ -146,6 +164,7 @@ public sealed class AircraftLiveTraffic
             ExternalId = ExternalId,
             LastRunwayUse = LastRunwayUse is { } use ? (int)use : null,
             LandedOnRunway = LandedOnRunway,
+            CameFromTheAir = CameFromTheAir,
             DepartedOnRunway = DepartedOnRunway,
             LatchedRunwayAirport = LatchedRunwayAirport,
             LatchedRunwayDesignator = LatchedRunwayDesignator,
@@ -179,6 +198,7 @@ public sealed class AircraftLiveTraffic
             ExternalId = dto.ExternalId,
             LastRunwayUse = dto.LastRunwayUse is { } use ? (RunwayUseKind)use : null,
             LandedOnRunway = dto.LandedOnRunway,
+            CameFromTheAir = dto.CameFromTheAir,
             DepartedOnRunway = dto.DepartedOnRunway,
             LatchedRunwayAirport = dto.LatchedRunwayAirport,
             LatchedRunwayDesignator = dto.LatchedRunwayDesignator,
@@ -186,7 +206,17 @@ public sealed class AircraftLiveTraffic
         };
         foreach (LiveTrafficHistoryPointDto h in dto.History ?? [])
         {
-            lt.History.Add(new LiveTrafficHistoryPoint(h.ObservedAtSimSeconds, h.Lat, h.Lon, h.AltitudeFt, h.TrueTrackDeg, h.GroundSpeedKts));
+            lt.History.Add(
+                new LiveTrafficHistoryPoint(
+                    h.ObservedAtSimSeconds,
+                    h.Lat,
+                    h.Lon,
+                    h.AltitudeFt,
+                    h.TrueTrackDeg,
+                    h.GroundSpeedKts,
+                    h.Source is { } source ? (LiveTrafficSource)source : lt.Source
+                )
+            );
         }
 
         return lt;

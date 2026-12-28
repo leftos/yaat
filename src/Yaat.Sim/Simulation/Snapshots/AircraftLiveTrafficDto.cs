@@ -9,6 +9,9 @@ public sealed class LiveTrafficHistoryPointDto
     public double AltitudeFt { get; init; }
     public double TrueTrackDeg { get; init; }
     public double GroundSpeedKts { get; init; }
+
+    /// <summary>Source of the sample; null in snapshots written before the field existed, which read as the shadow's own source.</summary>
+    public int? Source { get; init; }
 }
 
 /// <summary>
@@ -49,6 +52,10 @@ public sealed class AircraftLiveTrafficDto
     public string? ExternalId { get; init; }
     public int? LastRunwayUse { get; init; }
     public bool LandedOnRunway { get; init; }
+
+    /// <summary>The shadow was last seen in the air, by flag or by speed; false in snapshots written before the field existed.</summary>
+    public bool CameFromTheAir { get; init; }
+
     public bool DepartedOnRunway { get; init; }
     public string? LatchedRunwayAirport { get; init; }
     public string? LatchedRunwayDesignator { get; init; }
