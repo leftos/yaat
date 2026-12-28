@@ -1127,6 +1127,13 @@ public sealed class DeferredDispatch
     public bool IsControllerAi { get; init; }
 
     /// <summary>
+    /// True on the reaction delay that marked its pilot as told to leave (<see cref="AircraftState.IsToldToLeave"/>): the student's
+    /// contact it holds set <see cref="AircraftState.TunedPosition"/> to <see cref="TrackOwner.Elsewhere"/> at issue. A fire that
+    /// retunes the pilot nowhere drops that mark. Snapshot-serialized.
+    /// </summary>
+    public bool MarkedToldToLeave { get; set; }
+
+    /// <summary>
     /// The resolved facility hint of the dispatch that created this deferral (<see cref="Commands.DispatchContext.FacilityHint"/>:
     /// the issuing position's facility, else the student position's). Propagated into the re-dispatch context when the
     /// deferral fires, so a deferred <c>CT</c> resolves a callsign in the issuing facility. Defaults null, so an older
@@ -1193,6 +1200,7 @@ public sealed class DeferredDispatch
             IsReactionDelay = IsReactionDelay,
             IsScenarioScripted = IsScenarioScripted,
             IsControllerAi = IsControllerAi,
+            MarkedToldToLeave = MarkedToldToLeave,
             FacilityHint = FacilityHint,
             ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
             OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
@@ -1271,6 +1279,7 @@ public sealed class DeferredDispatch
             IsReactionDelay = dto.IsReactionDelay,
             IsScenarioScripted = dto.IsScenarioScripted,
             IsControllerAi = dto.IsControllerAi,
+            MarkedToldToLeave = dto.MarkedToldToLeave,
             FacilityHint = dto.FacilityHint,
             ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],

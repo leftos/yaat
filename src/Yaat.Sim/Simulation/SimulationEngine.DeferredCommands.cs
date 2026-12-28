@@ -192,7 +192,9 @@ public sealed partial class SimulationEngine
         var before = PendingBeforeFire.Of(aircraft);
         IReadOnlySet<PilotTransmission> readbacksBefore = PreDispatchCapture.PendingReadbacks(aircraft);
         TrackOwner? tunedBefore = aircraft.TunedPosition;
-        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft);
+        bool retuned = false;
+        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft, _ => retuned = true);
+        DropUnusedToldToLeaveMark(d, payload, aircraft, retuned);
         // Whatever the result: a refused payload may have applied a transfer ahead of what was refused, and read it back.
         AwaitFiredReadbacks(d, aircraft, readbacksBefore, tunedBefore);
         if (!applied)
@@ -227,6 +229,20 @@ public sealed partial class SimulationEngine
         if ((d.ClosedRequest is { } closed) && (payload.Blocks.Count > 0))
         {
             PilotRequestTracker.ReopenRefused(aircraft, closed, appliedHead, Scenario?.ElapsedSeconds ?? 0);
+        }
+    }
+
+    /// <summary>
+    /// Puts the pilot back on the student's side when the deferral that marked it told to leave
+    /// (<see cref="DeferredDispatch.MarkedToldToLeave"/>) has fired without retuning it: its contact never happened. A payload
+    /// overtaken whole was refused nothing and keeps the mark.
+    /// </summary>
+    private static void DropUnusedToldToLeaveMark(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, bool retuned)
+    {
+        bool unused = (d.MarkedToldToLeave) && (!retuned) && (payload.Blocks.Count > 0);
+        if (unused && (aircraft.TunedPosition?.IsSamePositionByCallsign(TrackOwner.Elsewhere) == true))
+        {
+            aircraft.TunedPosition = null;
         }
     }
 
@@ -296,7 +312,7 @@ public sealed partial class SimulationEngine
     /// preset path, and everything else through <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could
     /// not apply" warning. Returns false for a refusal.
     /// </summary>
-    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft)
+    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, Action<AircraftState> onRetuned)
     {
         // A pure-track deferred payload (e.g. WAIT 5 SP1 …) has no ApplyCommand arm; route it to
         // the track engine directly, mirroring DispatchSinglePreset. Strip payloads stay on
@@ -309,7 +325,7 @@ public sealed partial class SimulationEngine
         CommandResult deferredResult =
             TryApplyScriptedArms(payload, aircraft, d.ActingAs)
             ?? TryDispatchImmediateCoordinationPreset(payload, aircraft, d.ActingAs)
-            ?? CommandDispatcher.DispatchCompound(payload, aircraft, BuildDeferredContext(d, aircraft));
+            ?? CommandDispatcher.DispatchCompound(payload, aircraft, BuildDeferredContext(d, aircraft, onRetuned));
         if (!deferredResult.Success)
         {
             // A deferred/preset command that fails when it finally fires (e.g. a DVIA whose STAR
@@ -322,7 +338,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>The dispatch context a deferral's payload fires under, acting as <see cref="DeferredDispatch.ActingAs"/>.</summary>
-    private DispatchContext BuildDeferredContext(DeferredDispatch d, AircraftState aircraft)
+    private DispatchContext BuildDeferredContext(DeferredDispatch d, AircraftState aircraft, Action<AircraftState> onRetuned)
     {
         AirportGroundLayout? groundLayout = aircraft.Ground.Layout ?? ResolveGroundLayout(aircraft);
         return new DispatchContext
@@ -339,6 +355,7 @@ public sealed partial class SimulationEngine
             RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
             TerminalEmitter = AddTerminalEntry,
             AwaitReadbacks = AwaitQueuedReadbacks,
+            PilotRetuned = onRetuned,
             ArtccConfig = Scenario?.ArtccConfig,
             AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
             ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,

@@ -170,6 +170,7 @@ public sealed partial class SimulationEngine
                     RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
                     TerminalEmitter = AddTerminalEntry,
                     AwaitReadbacks = AwaitQueuedReadbacks,
+                    PilotRetuned = null,
                     ArtccConfig = Scenario?.ArtccConfig,
                     AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
                     ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,

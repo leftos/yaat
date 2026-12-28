@@ -294,13 +294,15 @@ public static class InitialCallupCall
     /// The solo student when they work clearance delivery at the airport the aircraft is on
     /// (<see cref="PilotContactRoster.StudentWorksDeliveryAt"/>), the aircraft departs from that airport, has no clearance yet
     /// (<see cref="AircraftGroundOps.ClearanceObtainedAtSeconds"/>), makes its stand call and the SOP lets the aircraft call
-    /// them; null otherwise. A delivery student takes the first call even when an AI ground answers at the airport, and an
-    /// aircraft a preset or a controller already pushed or taxied counts as cleared, so delivery gets no call from it.
+    /// them; null otherwise, and null while the pilot is told to leave (<see cref="AircraftState.IsToldToLeave"/>). A delivery
+    /// student takes the first call even when an AI ground answers at the airport, and an aircraft a preset or a controller
+    /// already pushed or taxied counts as cleared, so delivery gets no call from it.
     /// </summary>
     private static PilotAnsweringPosition? DeliveryStudentAt(PhaseContext ctx, string? atAirportId)
     {
         if (
             (ctx.Aircraft.Ground.ClearanceObtainedAtSeconds is not null)
+            || ctx.Aircraft.IsToldToLeave
             || !CallsFromTheStand(ctx.Aircraft)
             || (ctx.PilotContacts.Student is not { } student)
             || string.IsNullOrWhiteSpace(atAirportId)

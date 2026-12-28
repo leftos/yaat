@@ -130,6 +130,22 @@ public class MonitorSilenceTests
     }
 
     [Fact]
+    public void ReactionDelayedContact_AtTheHoldLine_MakesNoReadyCall()
+    {
+        AircraftState ac = MakeAircraft();
+        ac.TunedPosition = TrackOwner.Elsewhere;
+        var contact = new CompoundCommand([new ParsedBlock(null, [new ContactCommand("NCT_4U")])]);
+        SimulationEngine.DeferForReaction(ac, contact, seconds: 5, DispatchOrigin.Human, facilityHint: null);
+        Assert.Single(ac.DeferredDispatches).MarkedToldToLeave = true;
+
+        HoldShortOf28R().OnStart(Ctx(ac));
+
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.Null(ac.PendingPilotRequest);
+        Assert.Same(TrackOwner.Elsewhere, ac.TunedPosition);
+    }
+
+    [Fact]
     public void HoldLine_LeftUnaddressedThreeMinutes_MakesOneReadyCall()
     {
         AircraftState ac = MakeAircraft();

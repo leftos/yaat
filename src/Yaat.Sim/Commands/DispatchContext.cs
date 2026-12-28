@@ -96,6 +96,12 @@ public sealed record DispatchContext
     /// </summary>
     public required Action<AircraftState, IReadOnlySet<PilotTransmission>, string>? AwaitReadbacks { get; init; }
 
+    /// <summary>
+    /// Called when a CT, MON or FCA sets the frequency the aircraft's pilot is tuned to. A fired reaction delay reads it to learn
+    /// whether its contact happened. Null everywhere else, and in a dry run.
+    /// </summary>
+    public required Action<AircraftState>? PilotRetuned { get; init; }
+
     public required ArtccConfigRoot? ArtccConfig { get; init; }
 
     /// <summary>

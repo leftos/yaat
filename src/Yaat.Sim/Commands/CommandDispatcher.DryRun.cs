@@ -235,6 +235,7 @@ public static partial class CommandDispatcher
             AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
             TerminalEmitter = null,
             AwaitReadbacks = null,
+            PilotRetuned = null,
             ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
         };
     }

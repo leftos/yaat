@@ -72,6 +72,30 @@ public class DeliveryClearanceRequestE2ETests
         Assert.False(run.Aircraft.PendingPilotRequest!.IsOpen);
     }
 
+    /// <summary>Told to change frequency before its stand call, the departure does not ask the student for its clearance.</summary>
+    [Fact]
+    public void Ifr_ToldToLeaveBeforeItsStandCall_AsksForNoClearance()
+    {
+        if (Load("N152SP", "IFR", "KLAX", 9000, []) is not { } run)
+        {
+            return;
+        }
+
+        SimScenarioState scenario = run.Engine.Scenario!;
+        scenario.CommandRunDelayMinSeconds = 60;
+        scenario.CommandRunDelayMaxSeconds = 60;
+        CommandResult result = run.Engine.IssueAsStudent("N152SP", "SQ 4321, CT OAK_GND");
+        Assert.True(result.Success, result.Message);
+
+        Tick(run.Engine, 45);
+
+        Assert.DoesNotContain(PilotLines(run), e => e.Message.Contains("IFR to", StringComparison.Ordinal));
+        Assert.Null(run.Aircraft.PendingPilotRequest);
+        CommandResult refused = run.Engine.IssueAsStudent("N152SP", "SQ 1234");
+        Assert.False(refused.Success);
+        Assert.Null(refused.Message);
+    }
+
     [Fact]
     public void Ifr_ClearanceRequest_IsAnsweredByAPdcSentByTdlss_AndDoesNotFollowUp()
     {

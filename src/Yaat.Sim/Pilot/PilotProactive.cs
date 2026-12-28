@@ -41,6 +41,7 @@ public static class PilotProactive
     /// student's frequency (<see cref="AircraftState.TunedPosition"/> null). A pilot tuned to a position that is neither the
     /// student's, an AI-staffed one, nor its own track owner, with no handoff to the student pending, holds the call instead:
     /// the instructor is warned once (<see cref="AircraftState.AirborneCheckInHeldWarned"/>) and the check-in stays owed.
+    /// A pilot told to leave whose contact still waits (<see cref="AircraftState.IsToldToLeave"/>) makes no call and draws no warning.
     /// A VFR check-in is recorded as a pending request (<see cref="RecordVfrCheckIn"/>): the Class B request it carries, else
     /// an initial-contact request the pilot re-calls once if the controller never answers. <paramref name="airspace"/>
     /// places the Class B ahead.
@@ -52,7 +53,8 @@ public static class PilotProactive
         Func<string, LatLon?> airportLookup
     )
     {
-        if (!IsAirborneCheckInDue(aircraft, scenario))
+        // A pilot told to leave opens no call, and is not warned as held: the pending contact retunes it.
+        if (aircraft.IsToldToLeave || !IsAirborneCheckInDue(aircraft, scenario))
         {
             return;
         }

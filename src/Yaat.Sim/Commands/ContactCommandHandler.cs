@@ -237,10 +237,12 @@ public static class ContactCommandHandler
         if ((ctx.StudentPosition is { } student) && string.Equals(tunedTo.Callsign, student.Callsign, StringComparison.OrdinalIgnoreCase))
         {
             aircraft.TunedPosition = null;
+            ctx.PilotRetuned?.Invoke(aircraft);
         }
         else if (!ctx.IsScenarioScripted || ctx.IsControllerAi)
         {
             aircraft.TunedPosition = tunedTo;
+            ctx.PilotRetuned?.Invoke(aircraft);
         }
     }
 

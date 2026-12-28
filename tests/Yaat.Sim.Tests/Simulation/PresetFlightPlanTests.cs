@@ -472,6 +472,7 @@ public class PresetFlightPlanTests
             RpoShowPilotSpeech = engine.Scenario.RpoShowPilotSpeech,
             TerminalEmitter = engine.EmitTerminalEntry,
             AwaitReadbacks = null,
+            PilotRetuned = null,
             ArtccConfig = engine.Scenario.ArtccConfig,
             AsdexSafetyLogicConfigs = engine.Scenario.AsdexSafetyLogicConfigs,
             ToweredAirports = engine.Scenario.ToweredAirports,

@@ -903,13 +903,16 @@ The frequency the solo student talks on: the empty default frequency key (`Simul
 **Student's traffic**:
 In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
 
+**Told to leave**:
+A pilot marked `TrackOwner.Elsewhere` whose `CT`, `MON` or `FCA` still waits out its reaction delay (`AircraftState.IsToldToLeave`, read from the flag on the pending deferral that marked it, `DeferredDispatch.MarkedToldToLeave`, which is snapshotted). It makes no call-up or check-in of its own meanwhile (AIM 4-2-3).
+
 **Tuned position**:
 The position a pilot is tuned to (`AircraftState.TunedPosition`, a `TrackOwner`, snapshotted; null reads as the student's side). In solo training an aircraft spawned airborne starts tuned to its track owner and one spawned on the ground on the student's position.
 
 The student's or an AI controller's `CT` or `MON` sets it to the target (the track owner when no target is given), their `FCA` and a `CT` to no resolvable position set `TrackOwner.Elsewhere`, and a pilot's initial call to an AI-staffed position tunes it to that position.
 
 It returns to the student when the student accepts a handoff from another position (STARS accept and `**` convert, the ERAM `QT` convert), when the pilot makes its initial call or check-in to the student, and when a contact of any origin names the student's callsign. A scenario preset's `CT` elsewhere leaves it alone, and no student instruction other than `CT`/`MON`/`FCA` retunes it.
-In solo training, a human's `CT`, `MON` or `FCA` held by a reaction delay sets `TrackOwner.Elsewhere` at issue on a pilot not already tuned away, and the real target is set when the contact fires.
+In solo training, a human's `CT`, `MON` or `FCA` held by a reaction delay sets `TrackOwner.Elsewhere` at issue on a pilot not already tuned away, and the real target is set when the contact fires. If that deferral fires without retuning the pilot, the mark is dropped and the pilot is back on the student's side, even with another contact still waiting; a frequency change that took effect stands whatever is refused after it.
 
 An instruction to a pilot tuned elsewhere is not heard (docs/solo-training-pilot-speech.md). `IsTunedAwayFrom(student)` is the "left the student's frequency" test, by callsign (a null student counts any tuning as away). Track ownership and tuning are distinct, and judging the student reads each for its own question (whose traffic, whose frequency).
 

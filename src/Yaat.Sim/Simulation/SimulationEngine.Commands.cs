@@ -153,6 +153,7 @@ public sealed partial class SimulationEngine
             RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
             TerminalEmitter = AddTerminalEntry,
             AwaitReadbacks = AwaitQueuedReadbacks,
+            PilotRetuned = null,
             ArtccConfig = Scenario?.ArtccConfig,
             AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
             ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,
@@ -630,20 +631,24 @@ public sealed partial class SimulationEngine
     /// Whether <paramref name="compound"/> is still waiting on a pilot reaction delay: the dispatch has not run, so the
     /// phase list it would build does not exist and there is no cleared path to judge.
     /// </summary>
-    private static bool IsHeldByReactionDelay(AircraftState aircraft, CompoundCommand compound) =>
-        aircraft.DeferredDispatches.Exists(deferred => deferred.IsReactionDelay && ReferenceEquals(deferred.Payload, compound));
+    private static bool IsHeldByReactionDelay(AircraftState aircraft, CompoundCommand compound) => ReactionDeferralOf(aircraft, compound) is not null;
+
+    /// <summary>The pending reaction delay holding <paramref name="compound"/>, or null when it has none.</summary>
+    private static DeferredDispatch? ReactionDeferralOf(AircraftState aircraft, CompoundCommand compound) =>
+        aircraft.DeferredDispatches.Find(deferred => deferred.IsReactionDelay && ReferenceEquals(deferred.Payload, compound));
 
     /// <summary>
     /// The tuning a successful human instruction records at issue time.
     /// <para>
-    /// In solo training, a compound whose immediately-applied commands carry a CT or FCA moves the pilot off the
+    /// In solo training, a compound whose immediately-applied commands carry a CT, MON or FCA moves the pilot off the
     /// student's frequency now, even when a reaction delay holds the handler back: while the compound waits on that
-    /// delay, an aircraft not yet tuned away is tuned to <see cref="TrackOwner.Elsewhere"/>, and the handler sets the real
-    /// target when the contact fires. In RPO the pilot is retuned only when the handler fires. Undelayed, the handler has
+    /// delay, an aircraft not yet tuned away is tuned to <see cref="TrackOwner.Elsewhere"/>, the deferral records that it set
+    /// that mark (<see cref="DeferredDispatch.MarkedToldToLeave"/>), and the handler sets the real target when the contact fires.
+    /// In RPO the pilot is retuned only when the handler fires. Undelayed, the handler has
     /// already tuned the pilot, and its target stands (a CT back to the student's own position reads as not tuned away).
     /// </para>
     /// <para>
-    /// Any other compound carrying a CT or FCA is left to the contact handler (a queued block tunes the pilot when it
+    /// Any other compound carrying a CT, MON or FCA is left to the contact handler (a queued block tunes the pilot when it
     /// fires). No other instruction retunes the pilot: only a handoff the student accepts brings it back to the student.
     /// </para>
     /// </summary>
@@ -656,10 +661,11 @@ public sealed partial class SimulationEngine
                 .Any(c => c is ContactCommand or MonitorCommand or FrequencyChangeApprovedCommand)
         )
         {
-            bool heldByReactionDelay = IsHeldByReactionDelay(aircraft, instruction.Typed);
-            if ((Scenario?.SoloTrainingMode == true) && heldByReactionDelay && !aircraft.IsTunedAwayFrom(student))
+            DeferredDispatch? held = ReactionDeferralOf(aircraft, instruction.Typed);
+            if ((Scenario?.SoloTrainingMode == true) && (held is not null) && !aircraft.IsTunedAwayFrom(student))
             {
                 aircraft.TunedPosition = TrackOwner.Elsewhere;
+                held.MarkedToldToLeave = true;
             }
         }
     }

@@ -394,8 +394,7 @@ public sealed class PerPositionFrequencyTests
 
     /// <summary>
     /// A contact held by the reaction delay, in a compound with another instruction, is read back on the student's frequency and
-    /// not on the unknown one the pilot is marked as tuned to while the delay runs. The pilot makes no call of its own here: one
-    /// would bring it back to the student's side before the contact fires.
+    /// not on the unknown one the pilot is marked as tuned to while the delay runs.
     /// </summary>
     [Fact]
     public void ReactionDelayedContact_IsReadBackOnTheStudentsFrequency()
@@ -419,6 +418,156 @@ public sealed class PerPositionFrequencyTests
         Assert.Empty(unknown.ActivityMeter.Transmissions);
         // The instruction, the heading read-back queued at issue, and the contact read-back queued when the delay ran out.
         Assert.Equal(3, engine.World.DefaultFrequency.ActivityMeter.Transmissions.Count);
+    }
+
+    /// <summary>
+    /// A pilot told to change frequency makes no call of its own while the contact waits out the reaction delay, so the student
+    /// stays unable to command it.
+    /// </summary>
+    [Fact]
+    public void ReactionDelayedContact_PilotsFinalCallInTheDelay_LeavesThePilotToldToLeave()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 5);
+        CommandResult result = engine.IssueAsStudent(AiTestFixture.Callsign, "FH 270, CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+
+        AiTestFixture.Tick(engine, 2);
+
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        TrackOwner student = engine.Scenario!.StudentPosition!;
+        Assert.True(aircraft.IsTunedAwayFrom(student));
+        Assert.False(aircraft.HasMadeInitialContact);
+        CommandResult refused = engine.IssueAsStudent(AiTestFixture.Callsign, "SQ 4321");
+        Assert.False(refused.Success);
+        Assert.Null(refused.Message);
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        Assert.Equal("OAK_G_APP", aircraft.TunedPosition?.Callsign);
+    }
+
+    /// <summary>
+    /// A contact refused when the reaction delay ends never happened, so the pilot is back on the student's side: the student
+    /// hears it and can command it.
+    /// </summary>
+    [Fact]
+    public void ReactionDelayedContact_RefusedWhenTheDelayEnds_LeavesThePilotOnTheStudentsFrequency()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 5);
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        TrackOwner student = engine.Scenario!.StudentPosition!;
+        aircraft.Track.HandoffPeer = ZoaPosition(engine.Scenario.ArtccConfig!, "OAK_G_APP");
+        CommandResult result = engine.IssueAsStudent(AiTestFixture.Callsign, "FH 270, CT");
+        Assert.True(result.Success, result.Message);
+        Assert.True(aircraft.IsTunedAwayFrom(student));
+        // The handoff is gone before the delay ends, so the bare CT has no one to send the pilot to.
+        aircraft.Track.HandoffPeer = null;
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        Assert.False(aircraft.IsTunedAwayFrom(student));
+        CommandResult heard = engine.IssueAsStudent(AiTestFixture.Callsign, "SQ 4321");
+        Assert.True(heard.Success, heard.Message);
+    }
+
+    /// <summary>A contact refused when the delay ends, ahead of an instruction in a later block, never happened.</summary>
+    [Theory]
+    [InlineData("CT; FH 270")]
+    [InlineData("CT OAK_XYZ; FH 270")]
+    public void ReactionDelayedContact_RefusedAheadOfALaterBlock_LeavesThePilotOnTheStudentsFrequency(string command)
+    {
+        (SimulationEngine engine, AircraftState aircraft, List<string> warnings) = DelayedContactRun();
+        CommandResult result = engine.IssueAsStudent(aircraft.Callsign, command);
+        Assert.True(result.Success, result.Message);
+        Assert.NotEmpty(aircraft.DeferredDispatches);
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        Assert.NotEmpty(warnings);
+        Assert.False(aircraft.IsTunedAwayFrom(engine.Scenario!.StudentPosition));
+        CommandResult heard = engine.IssueAsStudent(aircraft.Callsign, "SQ 4321");
+        Assert.True(heard.Success, heard.Message);
+    }
+
+    /// <summary>A frequency change that took effect stands, whatever was refused after it.</summary>
+    [Fact]
+    public void ReactionDelayedFrequencyChange_WithALaterRefusal_LeavesThePilotAway()
+    {
+        (SimulationEngine engine, AircraftState aircraft, List<string> warnings) = DelayedContactRun();
+        CommandResult result = engine.IssueAsStudent(aircraft.Callsign, "FCA, EXP 050");
+        Assert.True(result.Success, result.Message);
+        Assert.NotEmpty(aircraft.DeferredDispatches);
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        Assert.NotEmpty(warnings);
+        Assert.True(aircraft.IsTunedAwayFrom(engine.Scenario!.StudentPosition));
+    }
+
+    /// <summary>A refused contact brings back only a pilot that contact marked: one already gone stays gone.</summary>
+    [Fact]
+    public void ReactionDelayedContact_RefusedForAPilotAlreadyGone_LeavesThePilotAway()
+    {
+        (SimulationEngine engine, AircraftState aircraft, List<string> warnings) = DelayedContactRun();
+        engine.Scenario!.CommandRunDelayMinSeconds = 0;
+        engine.Scenario.CommandRunDelayMaxSeconds = 0;
+        Assert.True(engine.SendCommand(aircraft.Callsign, "FCA").Success);
+        engine.Scenario.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        aircraft.Track.HandoffPeer = ZoaPosition(engine.Scenario.ArtccConfig!, "OAK_G_APP");
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "FH 270, CT");
+        Assert.True(result.Success, result.Message);
+        Assert.NotEmpty(aircraft.DeferredDispatches);
+        // The handoff is gone before the delay ends, so the bare CT has no one to send the pilot to.
+        aircraft.Track.HandoffPeer = null;
+
+        AiTestFixture.Tick(engine, 10);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        Assert.NotEmpty(warnings);
+        Assert.True(aircraft.IsTunedAwayFrom(engine.Scenario.StudentPosition));
+    }
+
+    /// <summary>The pending contact travels in the snapshot, so a restore inside the delay keeps the pilot told to leave.</summary>
+    [Fact]
+    public void ReactionDelayedContact_RestoredInTheDelay_KeepsThePilotToldToLeave()
+    {
+        SimulationEngine live = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 5);
+        CommandResult result = live.IssueAsStudent(AiTestFixture.Callsign, "FH 270, CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.Tick(live, 2);
+
+        SimulationEngine restored = Restore(live, AiTestFixture.OnFinalAtOak);
+
+        AircraftState aircraft = restored.FindAircraft(AiTestFixture.Callsign)!;
+        Assert.True(Assert.Single(aircraft.DeferredDispatches).MarkedToldToLeave);
+        Assert.True(aircraft.IsToldToLeave);
+        CommandResult refused = restored.IssueAsStudent(AiTestFixture.Callsign, "SQ 4321");
+        Assert.False(refused.Success);
+        Assert.Null(refused.Message);
+    }
+
+    /// <summary>A snapshot written without the deferral's mark loads, its pilot not counted as told to leave.</summary>
+    [Fact]
+    public void ReactionDelayedContact_RestoredFromASnapshotWithoutTheMark_Loads()
+    {
+        SimulationEngine live = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 5);
+        CommandResult result = live.IssueAsStudent(AiTestFixture.Callsign, "FH 270, CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        string json = JsonSerializer.Serialize(live.CaptureSnapshot(), RecordingJsonOptions.Default);
+        string older = json.Replace(",\"MarkedToldToLeave\":true", "", StringComparison.OrdinalIgnoreCase);
+        Assert.NotEqual(json, older);
+
+        SimulationEngine restored = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        restored.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(older, RecordingJsonOptions.Default)!);
+
+        AircraftState aircraft = restored.FindAircraft(AiTestFixture.Callsign)!;
+        Assert.False(Assert.Single(aircraft.DeferredDispatches).MarkedToldToLeave);
+        Assert.False(aircraft.IsToldToLeave);
     }
 
     /// <summary>
@@ -650,6 +799,32 @@ public sealed class PerPositionFrequencyTests
         engine.Scenario.CommandRunDelayMinSeconds = delaySeconds;
         engine.Scenario.CommandRunDelayMaxSeconds = delaySeconds;
         return engine;
+    }
+
+    /// <summary>
+    /// A solo engine with a 5 s reaction delay, the student working OAK_TWR, one aircraft level at 5,000 ft, and the warnings
+    /// it emits.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft, List<string> Warnings) DelayedContactRun()
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("ZOA snapshot missing");
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped()) { Scenario = NewScenario(elapsedSeconds: 10) };
+        engine.Scenario!.ArtccConfig = zoa;
+        engine.Scenario.StudentPosition = ZoaPosition(zoa, PositionB);
+        engine.Scenario.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        AircraftState aircraft = NewAircraft("N100AA", tunedTo: null);
+        aircraft.Altitude = 5000;
+        engine.World.AddAircraft(aircraft);
+        var warnings = new List<string>();
+        engine.TerminalEntryEmitted += e =>
+        {
+            if (e.Kind == "Warning")
+            {
+                warnings.Add(e.Message);
+            }
+        };
+        return (engine, aircraft, warnings);
     }
 
     /// <summary>Puts another pilot's long line on the frequency of <paramref name="key"/>, so nothing behind it airs.</summary>
