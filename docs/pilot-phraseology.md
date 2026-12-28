@@ -8,7 +8,7 @@ GA colloquialisms here are deliberate, see [Conventions](#conventions)).
 This doc owns the **phraseology** (wording, AIM/7110.65 grounding, output forms). The delivery
 **plumbing** — the per-frequency airtime queue, awaited-readback gating, request reminders, and
 client TTS — lives in [`solo-training-pilot-speech.md`](solo-training-pilot-speech.md). The
-controller-side STT (PTT → canonical command) is [`speech-recognition-pipeline.md`](speech-recognition-pipeline.md).
+controller-side STT (PTT → canonical command) is [`speech-recognition-pipeline.md`](speech-recognition-pipeline.md). The words an AI controller says for its own commands are under [The controller's words](#the-controllers-words).
 
 ## Output forms: `PilotSpeechText`
 
@@ -358,7 +358,7 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   `FOLLOWG` reads back `follow the traffic` (`BuildFollowGroundClause`). `GIVEWAY` names the traffic: `behind the Hawaiian heavy`, `behind the Cessna` (`BuildGiveWayClause`; 7110.65 §3-7-2.a FOLLOW / BEHIND (traffic)). Their `RpoTerminal` gives the callsign (`follow N2468K`, `behind UAL456`).
 
-  The name comes from `TrafficName`: the airline's telephony, else the type's manufacturer (7110.65 §2-4-21), else the type designator (spelled when spoken), with `heavy` or `super` by wake class. Traffic that is gone or cannot be named stays `the traffic`. AI Ground's standby text uses the coded form of the same name (`HAL heavy`).
+  The name comes from `TrafficName`: the airline's telephony, else the type's manufacturer (7110.65 §2-4-21), else the type designator (spelled when spoken), with `heavy` or `super` by wake class. Traffic that is gone or cannot be named stays `the traffic`. AI Ground's standby command text uses the coded form of the same name (`HAL heavy`); its words are under [The controller's words](#the-controllers-words).
 
   An airborne `FOLLOW` reads back `follow the traffic` too (7110.65 §7-6-7.a "FOLLOW (description)"; also tower sequencing, §3-8-1), built directly as `BuildFollowAirborneClause`; its `RpoTerminal` is `follow N2468K`, or plain `follow the traffic` for a bare `FOLLOW` that names no traffic.
 
@@ -456,6 +456,40 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   The others are "Unable, on {upwind|crosswind|downwind|base|final|approach} for runway {rwy}, {T} is not ahead of us, request vectors"; "Unable, {T} has landed" (traffic in its landing rollout, runway exit, touch-and-go, stop-and-go or helicopter landing) or "Unable, {T} is on the ground" (any other ground traffic); "Unable, {T} is inbound to {APT}, request vectors". Grounding is in `docs/approach-and-pattern-geometry.md`.
 
+## The controller's words
+
+`ControllerSpeech.Say(ParsedCommand, ControllerSpeechContext)` gives the words an AI controller says for a command it issued, as a `PilotSpeechText` (written and spoken), in 7110.65 phraseology. Nothing is said that the command does not hold, apart from what the context supplies. Nothing in the sim calls it: the AI positions issue the canonical command alone.
+
+Every transmission starts with the callsign (an airline's telephony and flight number, else the registration), with `heavy` or `super` by wake class (§2-4-14, §2-4-20). The position's radio name follows on its first transmission to the aircraft (§2-4-8, `FirstTransmission`) and not on later ones. A U.S. registration is cut to its last three characters only when `ShortenRegistration` is set (§2-4-9); an airline callsign has no short form.
+
+| Command | Words | From the context |
+|---------|-------|------------------|
+| `TAXI` to a runway | `runway 30, taxi via T, U, W` (§3-7-2.b), then the runways on the route | `TaxiRoute` |
+| `TAXI` to a stand | `taxi to gate 29 via W, U, TE` (§3-7-2.a), then the runways on the route | `TaxiRoute` |
+| `CROSS` of one runway | `cross runway 28R at B`, then `, hold short of runway 28L` | `CrossingTaxiway`, `CrossingHoldShortRunway` (each clause left out when null) |
+| `HP` | `hold position` | |
+| `CT` naming a position | `contact Tower, 127.2` (§2-1-17.b): the function alone within the facility, else the radio name | `ContactTarget` |
+| `PUSH` onto a taxiway or spot | `pushback onto T approved, face south`, or `pushback onto T at your discretion, face south, call for taxi` | `PushAtYourDiscretion`, set by the caller |
+| `STBY` | `stand by`, then the command's reason | `StandbyReason`; without it the reason is said as typed |
+
+The facing clause is left out of a push that gives none. A stand takes the noun the pilot reads it back with (`gate 29`, `parking RON9`, or a name that reads as a word, alone). A runway taxied along is said `on runway 28R`.
+
+The runways on a taxi route are said in route order, each once: `cross runway 28L` for each cleared bar, then `hold short of runway 28R` for the first that is not, and nothing beyond it. The departure runway's own bar is left out, and so are the context's `UnsaidBars`: the ones the pilot's readback passes in silence, and a carried crossing where the route only leaves that runway.
+
+The caller settles the route first with `GroundCommandHandler.SettleRunwayCrossings`, so a bar the dispatch clears is said as a crossing.
+
+`Say` returns null for a command, or a form of one, that no AI position issues:
+
+- A `TAXI` without exactly one destination runway or stand, or with a spot destination, hold shorts, `CROSS` keywords, turn hints, `#` or `~` path tokens, expedite or `NODEL`.
+- A `CROSS` of anything but one runway, or with hold shorts or expedite.
+- A bare `CT`.
+- A `PUSH` that forces the tug's motion, faces a taxiway, or names neither a taxiway nor a spot.
+- Every other command.
+
+It throws `ArgumentException` for a `TAXI` it would word when the context has no `TaxiRoute`, and for a `CT` naming a position when the context has no `ContactTarget` or one with another callsign.
+
+A standby's reason is made as a `SaidReason` in its coded, written and spoken forms ([controller-ai.md](controller-ai.md)). In words, traffic is its airline's telephony, else its model or manufacturer (`AirlinerModelNames.TypeWords`: `737`, "seven thirty-seven", §2-4-21.b), with `heavy` or `super`; a pushback reason says `company` or the airline before the type. Traffic nothing names is just `traffic`.
+
 ## Number & identifier spelling
 
 | Helper | Output | Used for |
@@ -503,9 +537,12 @@ Pilot/PhraseologyVerbalizer.cs # Static: inverts a PhraseologyRule for a given a
                                # Picks the first-declared rule per CanonicalCommandType by default; a Varied pilot speaks one row of the rule's PilotVariants for its load band (BandRows, PickVariant), chosen by a seeded VariantPick draw.
 Pilot/ClauseVerbalization.cs # Record struct: one readback clause as VerbalizeClause spoke it (Text, null when no rule speaks the command; OfferedQuietRows, whether a Quiet-band pick left Quiet rows beside the canonical, so the readback skips the quiet flavour)
 Pilot/ApproachReadbackName.cs  # Static: an approach's readback name, type and variant before the runway ("ILS runway two eight right", "RNAV Zulu runway 28R"); from a typed id (ForShorthand), a resolved CifpApproachProcedure (ForProcedure), an id's type-and-runway (TypeAndRunway, the on-final check-in) or a circling id (ForCirclingId, "VOR Alpha"; also `PhraseologyVerbalizer.SpellApproach`). Shared by the CAPP/JAPP/PTAC readbacks, EAPP and PilotResponder.SpokenApproachName.
+Pilot/ControllerSpeech.cs      # Static: Say(ParsedCommand, ControllerSpeechContext) → PilotSpeechText?, an AI controller's words for a command it issued (The controller's words)
+Pilot/ControllerSpeechContext.cs # Record: what Say needs beyond the command; ControllerTaxiRoute (settled route, UnsaidBars, unnamed runway end) and ControllerContactTarget
+Pilot/AirlinerModelNames.cs    # Static: the model a controller names an airliner by, by ICAO type designator, else the manufacturer (TypeWords)
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
-Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby text (GroundTrafficSaid)
-Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push.
+Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule). Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
+Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push. ControllerSpeech builds its instructions from PushWords too.
                                # Uses PhraseologyVerbalizer for rule-backed commands; ground spawn / "going around" / airborne-spawn / VFR closed-traffic check-ins live here directly
                                # Adds light seeded Quiet-frequency flavor (ApplyQuietFlavor, picked by VariantPick over the canonical Terminal body, never added to safety-critical wording) to the spoken form only; the Terminal stays canonical.
                                # Also: BuildTrafficInSight / BuildFieldInSight / BuildHoldingShortTaxi (requestFurtherTaxi appends "request further taxi" at a route-incomplete hold, issue #461) / BuildHoldingShortCrossing / BuildClearOfRunway / BuildGoingAround / BuildApproachingMinimumsNoLandingClearance / BuildUnable / BuildUnablePatternSize / BuildLostSightOf*

@@ -501,7 +501,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
     /// <see cref="GroundNodeType.RunwayHoldShort"/> node is the real ground truth, but
     /// <see cref="CanAcceptCommand"/> is handed no context to reach the layout through.</para>
     /// </summary>
-    private static bool IsRunwayTargetName(string? targetName)
+    internal static bool IsRunwayTargetName(string? targetName)
     {
         if (string.IsNullOrWhiteSpace(targetName) || HoldShortTarget.IsSpotTargetName(targetName))
         {

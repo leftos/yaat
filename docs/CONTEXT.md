@@ -1519,6 +1519,9 @@ A controller holding a VATUSA mentor (MTR), facility engineer (FE), training adm
 **Bar (controller AI)**:
 A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
 
+**Coded form**:
+The text of an AI standby's reason as the command carries it after `STBY`, with airlines and types as codes (`traffic SWA on W`), beside its written and spoken words (`SaidReason`).
+
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
 

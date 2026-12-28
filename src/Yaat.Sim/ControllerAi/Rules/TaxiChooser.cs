@@ -16,11 +16,11 @@ internal abstract record TaxiDecision
     internal sealed record Clear(string Canonical, TaxiRoute Route, string Why) : TaxiDecision;
 
     /// <summary>Stand by: every route within the cost bound meets other traffic, or no route can be put into words.</summary>
-    /// <param name="Said">The reason the crew hears.</param>
+    /// <param name="Said">The reason the crew hears, whose coded form the command carries.</param>
     /// <param name="Logged">The reason in the rationale, by callsign.</param>
     /// <param name="WaitsOn">The callsigns waited for; empty when it waits for no traffic.</param>
     /// <param name="NeverEnds">Why nothing the AI does ends the wait, the anomaly's detail; null for a wait that ends.</param>
-    internal sealed record Hold(string Said, string Logged, IReadOnlySet<string> WaitsOn, string? NeverEnds) : TaxiDecision;
+    internal sealed record Hold(SaidReason Said, string Logged, IReadOnlySet<string> WaitsOn, string? NeverEnds) : TaxiDecision;
 
     /// <summary>
     /// Stand by for a held push whose reserved alley the first choice enters, as <see cref="ReservedTaxiHold"/> holds one the router's
@@ -159,7 +159,7 @@ internal static class TaxiChooser
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
         {
             var standby = new AiIntent(ask.Rule, $"taxi requested; standby: {hold.Logged}");
-            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {hold.Said}", standby, ask.Request);
+            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {hold.Said.Coded}", standby, ask.Request);
         }
     }
 
@@ -255,7 +255,7 @@ internal static class TaxiChooser
     {
         string logged = $"no taxi route in words to {to.Token}";
         return new TaxiDecision.Hold(
-            "working on your route",
+            WorkingOnRoute,
             logged,
             new HashSet<string>(StringComparer.Ordinal),
             NeverEnds: $"{ask.Request.Kind} request has {logged}"
@@ -418,10 +418,16 @@ internal static class TaxiChooser
         return TaxiRouteConflicts.TaxiSeconds(aircraft, route) <= maxSeconds;
     }
 
-    private static string Said(RouteCheck check, List<TaxiConflict> blockers) =>
+    /// <summary>The standby's reason when several aircraft block the route.</summary>
+    internal static readonly SaidReason MultipleAircraft = SaidReason.Plain("multiple aircraft on your route");
+
+    /// <summary>The standby's reason when no route can be put into words.</summary>
+    internal static readonly SaidReason WorkingOnRoute = SaidReason.Plain("working on your route");
+
+    private static SaidReason Said(RouteCheck check, List<TaxiConflict> blockers) =>
         (blockers.Count == 1)
             ? GroundTrafficSaid.Traffic(blockers[0].Traffic, check.Layout, check.RoutesOf(blockers[0].Traffic).Any())
-            : "multiple aircraft on your route";
+            : MultipleAircraft;
 
     private static string Logged(List<TaxiConflict> blockers) =>
         string.Join(

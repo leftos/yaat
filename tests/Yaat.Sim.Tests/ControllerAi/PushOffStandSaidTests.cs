@@ -28,7 +28,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft(askerCallsign, askerType);
         AircraftState pusher = Aircraft(pusherCallsign, pusherType, stand);
 
-        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     [Theory]
@@ -40,7 +40,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("N152SP", "B738");
         AircraftState pusher = Aircraft("N8PSH", "B738", stand);
 
-        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("N152SP", "B738");
         AircraftState pusher = Parked("N8PSH", "B738", parkingSpot: "S9", pushedBackFrom: "S5");
 
-        Assert.Equal("B738 pushing off gate S9", PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal("B738 pushing off gate S9", PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("N152SP", "B738");
         AircraftState pusher = Aircraft("N8PSH", "B738");
 
-        Assert.Equal("B738 pushing in your area", PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal("B738 pushing in your area", PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class PushOffStandSaidTests
         AircraftState first = Aircraft("N8PSH", "B738", "S5");
         AircraftState second = Aircraft("N9PSH", "A321", "S6");
 
-        Assert.Equal("traffic pushing off gates S5 and S6", PushOffStandRule.PushersSaid(asker, [first, second]));
+        Assert.Equal("traffic pushing off gates S5 and S6", PushOffStandRule.PushersSaid(asker, [first, second])?.Coded);
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public sealed class PushOffStandSaidTests
         AircraftState first = Aircraft("N8PSH", "B738", firstStand);
         AircraftState second = Aircraft("N9PSH", "A321", secondStand);
 
-        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [first, second]));
+        Assert.Equal(expected, PushOffStandRule.PushersSaid(asker, [first, second])?.Coded);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class PushOffStandSaidTests
         AircraftState first = Aircraft("N8PSH", "B738", "S5");
         AircraftState second = Aircraft("N9PSH", "A321");
 
-        Assert.Equal("traffic pushing in your area", PushOffStandRule.PushersSaid(asker, [first, second]));
+        Assert.Equal("traffic pushing in your area", PushOffStandRule.PushersSaid(asker, [first, second])?.Coded);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class PushOffStandSaidTests
         AircraftState second = Aircraft("N9PSH", "A321", "S6");
         AircraftState third = Aircraft("N7PSH", "B738", "S7");
 
-        Assert.Equal("multiple aircraft pushing in your area", PushOffStandRule.PushersSaid(asker, [first, second, third]));
+        Assert.Equal("multiple aircraft pushing in your area", PushOffStandRule.PushersSaid(asker, [first, second, third])?.Coded);
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft(askerCallsign, askerType);
         AircraftState taxier = Aircraft(taxierCallsign, taxierType);
 
-        Assert.Equal(expected, PushOffStandRule.InboundSaid(asker, [taxier]));
+        Assert.Equal(expected, PushOffStandRule.InboundSaid(asker, [taxier])?.Coded);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class PushOffStandSaidTests
         AircraftState first = Aircraft("N8PSH", "B738");
         AircraftState second = Aircraft("N9PSH", "A321");
 
-        Assert.Equal("traffic taxiing into the alley behind you", PushOffStandRule.InboundSaid(asker, [first, second]));
+        Assert.Equal("traffic taxiing into the alley behind you", PushOffStandRule.InboundSaid(asker, [first, second])?.Coded);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("AAL123", "B738");
         AircraftState pusher = Aircraft("AAL456", "", "S5");
 
-        Assert.Equal("traffic pushing off gate S5", PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal("traffic pushing off gate S5", PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class PushOffStandSaidTests
         AircraftState asker = Aircraft("N152SP", "B738");
         AircraftState pusher = Pushing("N8PSH", "B738", parkingSpot: "S5");
 
-        Assert.Equal("B738 pushing in your area", PushOffStandRule.PushersSaid(asker, [pusher]));
+        Assert.Equal("B738 pushing in your area", PushOffStandRule.PushersSaid(asker, [pusher])?.Coded);
     }
 
     private static AircraftState Aircraft(string callsign, string type, string? stand = null)

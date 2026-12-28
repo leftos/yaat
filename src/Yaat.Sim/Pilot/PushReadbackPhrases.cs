@@ -5,8 +5,9 @@ using Yaat.Sim.Data.Airport;
 namespace Yaat.Sim.Pilot;
 
 /// <summary>
-/// A piece of a push readback in the pilot's two forms: the terminal text, identifiers as the RPO typed them, and the
-/// spoken text, identifiers spelled the way <see cref="PhraseologyVerbalizer"/> speaks taxiways, gates and spots.
+/// A piece of a radio transmission in its two forms: the terminal text, identifiers as typed, and the spoken text, identifiers
+/// spelled the way <see cref="PhraseologyVerbalizer"/> speaks taxiways, gates and spots. A pilot's push readback
+/// (<see cref="PushReadbackPhrases"/>) and a controller's instruction (<see cref="ControllerSpeech"/>) are built from it.
 /// </summary>
 /// <param name="Terminal">The terminal text.</param>
 /// <param name="Tts">The spoken text.</param>

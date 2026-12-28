@@ -863,7 +863,7 @@ public static partial class PilotResponder
     /// "heavy" for the Heavy weight class, "super" for the Super class, or <see langword="null"/>
     /// for Large/Small aircraft that carry no suffix.
     /// </summary>
-    private static string? WakeClassSuffix(AircraftState aircraft) =>
+    internal static string? WakeClassSuffix(AircraftState aircraft) =>
         WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, AircraftCategorization.Categorize(aircraft.AircraftType)) switch
         {
             WakeTurbulenceData.WakeClass.Heavy => "heavy",
@@ -5658,7 +5658,7 @@ public static partial class PilotResponder
     /// TTS-only spelling fixups inappropriate for terminal display: "x-ray" → "xray" and
     /// de-hyphenating word-joined hyphens ("three-mile" → "three mile").
     /// </summary>
-    private static string NormalizeForTts(string text)
+    internal static string NormalizeForTts(string text)
     {
         string speech = XRayWordRegex().Replace(text, "xray");
         return InnerHyphenRegex().Replace(speech, " ");

@@ -39,9 +39,9 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
     /// </summary>
     private static (string Written, string Spoken) Words(string? airline, string type)
     {
-        if ((airline is not null) && AirlineTelephony.TryGetTelephony(airline, out string telephony))
+        if ((airline is not null) && (AirlineWords(airline) is { } telephony))
         {
-            return Named(telephony, string.Equals(telephony, airline, StringComparison.OrdinalIgnoreCase));
+            return telephony;
         }
 
         if (type.Length == 0)
@@ -49,10 +49,20 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
             return (Unnamed, Unnamed);
         }
 
-        return (AircraftTypeNames.TryGetManufacturer(type, out string manufacturer) && IsSaid(manufacturer))
-            ? Named(manufacturer, manufacturer.Length <= FragmentMaxLetters)
-            : (type, string.Join(' ', type.Select(NatoPhoneticAlphabet.SpellChar)));
+        return ManufacturerWords(type) ?? (type, string.Join(' ', type.Select(NatoPhoneticAlphabet.SpellChar)));
     }
+
+    /// <summary>The airline's telephony, written in capitals when it is the airline's own code; null when it has none.</summary>
+    internal static (string Written, string Spoken)? AirlineWords(string airline) =>
+        AirlineTelephony.TryGetTelephony(airline, out string telephony)
+            ? Named(telephony, string.Equals(telephony, airline, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    /// <summary>The type's manufacturer; null when the type data has none that is said.</summary>
+    internal static (string Written, string Spoken)? ManufacturerWords(string type) =>
+        (AircraftTypeNames.TryGetManufacturer(type, out string manufacturer) && IsSaid(manufacturer))
+            ? Named(manufacturer, manufacturer.Length <= FragmentMaxLetters)
+            : null;
 
     /// <summary>
     /// Whether crews say the manufacturer's word. The type data cuts some names to their first word or their initials ("air" for
@@ -68,7 +78,8 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
         return (written, spoken);
     }
 
-    private static string WakeSuffix(string aircraftType)
+    /// <summary>" heavy" or " super" by the type's wake class, else nothing.</summary>
+    internal static string WakeSuffix(string aircraftType)
     {
         AircraftCategory category = AircraftCategorization.Categorize(aircraftType);
         return WakeTurbulenceData.WakeClassForType(aircraftType, category) switch

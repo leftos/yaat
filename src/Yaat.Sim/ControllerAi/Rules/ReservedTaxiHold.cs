@@ -50,9 +50,9 @@ public static class ReservedTaxiHold
         scope.Waits.Set(ask.Rule, ask.Aircraft.Callsign, held.Holder.Callsign);
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
         {
-            string said = PushOffStandRule.PushingAheadSaid(ask.Aircraft, held.Holder, held.Stand);
+            SaidReason said = PushOffStandRule.PushingAheadSaid(ask.Aircraft, held.Holder, held.Stand);
             string why = $"taxi requested; standby: {held.Holder.Callsign} pushing off {held.Stand} ahead of you (it holds the alley)";
-            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {said}", new AiIntent(ask.Rule, why), ask.Request);
+            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {said.Coded}", new AiIntent(ask.Rule, why), ask.Request);
         }
     }
 

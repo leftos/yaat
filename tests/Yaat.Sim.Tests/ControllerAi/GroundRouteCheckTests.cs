@@ -243,7 +243,7 @@ public class GroundRouteCheckTests
         var ask = new TaxiAsk(asker, new AiAircraftMemo(), asker.PendingPilotRequest!, "answer-taxi-in");
         TaxiDecision decision = TaxiChooser.Choose(stage.Probe.Scope([asker], stage.Now), ask, TaxiDestination.ToParking("2-2B"));
         TaxiDecision.Hold hold = Assert.IsType<TaxiDecision.Hold>(decision);
-        Assert.Equal(NoRouteSaid, $"STBY {hold.Said}");
+        Assert.Equal(NoRouteSaid, $"STBY {hold.Said.Coded}");
     }
 
     /// <summary>
