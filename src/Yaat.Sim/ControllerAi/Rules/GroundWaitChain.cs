@@ -2,7 +2,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 
-namespace Yaat.Sim.Soak;
+namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Who a stopped ground aircraft waits on, followed aircraft to aircraft through a snapshot: its yield target (or follow lead),
@@ -42,6 +42,42 @@ internal static class GroundWaitChain
 
         return at;
     }
+
+    /// <summary>
+    /// Whether the aircraft waits on <paramref name="callsign"/>, directly or through others that wait in turn: each step goes to
+    /// every aircraft the one it is at gives way to (a GIVEWAY's target), stands still for (<see cref="ChainNext"/>), or was
+    /// stopped for (<see cref="AircraftGroundOps.WaitBlockersLastPass"/>). One that rolls along behind another trails it and does
+    /// not wait on it.
+    /// </summary>
+    public static bool WaitsOn(AircraftState aircraft, string callsign, IReadOnlyDictionary<string, AircraftState> byCallsign)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { aircraft.Callsign };
+        var open = new Queue<AircraftState>([aircraft]);
+        while (open.TryDequeue(out AircraftState? at))
+        {
+            foreach (string name in WaitedOnBy(at).Where(seen.Add))
+            {
+                if (string.Equals(name, callsign, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (byCallsign.TryGetValue(name, out AircraftState? next))
+                {
+                    open.Enqueue(next);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<string> WaitedOnBy(AircraftState aircraft) =>
+        new[] { aircraft.Ground.Hold?.YieldTarget, StandsStill(aircraft) ? ChainNext(aircraft) : null }
+            .OfType<string>()
+            .Concat(aircraft.Ground.WaitBlockersLastPass ?? []);
+
+    private static bool StandsStill(AircraftState aircraft) => aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts;
 
     /// <summary>
     /// The aircraft holds short at the bar its taxi route ends at (<see cref="HoldShortReason.DestinationRunway"/>), and that bar's

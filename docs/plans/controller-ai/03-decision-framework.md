@@ -107,7 +107,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
   rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
   think-time observation, and the crossing bookkeeping. `GroundBrain.SettleOutcomes` matches the host's outcomes to the in-flight
   memos before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
-- **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the bar is
-  still uncleared 120 s later; closes when the crossing is cleared or the aircraft leaves.
+- **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the request
+  still has no approval and the bar is uncleared 120 s later; closes when the crossing is cleared or the aircraft leaves.
 - **Stuck watchdog refinement:** the yield state is sticky for the stall (`AiAircraftMemo.YieldedDuringStall`) — the ground-conflict
   detector lifts its limit a moment before the aircraft rolls, and a five-minute queue wait must not read as a 180 s non-yield stall.

@@ -125,7 +125,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **X4** (Ground): **covered (planned Phase 4)**
   - SOP: Crossings are coordinated by voice and reported clear: OAK 3-2.a "Intra-facility direct voice coordination may include, but not limited to; active runway crossings"; SFO 3-2.a "Coordinate with LC for the use and/or crossing of an active runway and the West End. Report when runway/West End is clear."
-  - YAAT: With Local staffed, one paced `[AI-COORD]` terminal line and `CoordinationTimeout` after 120 s; the coordination bus is Phase 4 of [12](12-milestone-v1-scope.md); the §3-1-3.c completion report is a README open follow-up.
+  - YAAT: With Local staffed, one paced `[AI-COORD]` request line, an approval from an AI Local over the coordination bus, and `CoordinationTimeout` after 120 s without one; the §3-1-3.c completion report is a README open follow-up.
 
 - **X5** (Ground): **covered (priority); gap (the notice)**
   - SOP: Hold the exits clear: OAK 3-1.d.i "GC will yield or hold traffic for aircraft exiting the runway(s)"; OAK 3-1.d.ii "Avoid blocking runway exits and advise LC when ground traffic will hold short of runway exits." Same in SJC, SMF and RNO 3-1.d.

@@ -22,7 +22,7 @@ The numbers label the rules; they are not the serving order. Rules 0, 1, 2, 4 an
 2. **Runway crossings.** For **each** runway the assigned route crosses, in route order: request
    Local's approval via the coordination bus (§3-1-3.a — approval must name the runway and the
    point/intersection), issue `CROSS <rwy>` at that point on approval, and report completion
-   (§3-1-3.c) before requesting the next. §3-7-2.a.3 forbids issuing a second crossing clearance
+   (§3-1-3.c, the report not built) before requesting the next. §3-7-2.a.3 forbids issuing a second crossing clearance
    before the first is crossed; v1 does not implement the ≤ 1,300 ft multiple-crossing exception
    (facility-approval-gated). The crosser stays under Ground's jurisdiction throughout
    ([02](02-positions-and-handoffs.md)). With a human Local: hold short + one paced terminal
@@ -161,7 +161,8 @@ would obscure v1 signal.
   overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
   past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft closes it until it has completed its landing roll and is past the farther crossing bar by the lander margin (its own length, or half its length plus the crosser's half wingspan when that is more), stopped or tracking within 90° of its landing heading, and never while it has reported no exit ahead. **Local staffed, runway not inactive**
   ⇒ one `[AI-COORD] OAK_GND requests cross runway 28R at B for N123AB` line on the aircraft's warning lane, then `CoordinationTimeout`
-  after 120 s. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
+  after 120 s with no approval. The request is also posted on the coordination bus, and an AI Local answers it (`ApproveCrossingRule`, [02](02-positions-and-handoffs.md)).
+  Ground issues `CROSS` on the approval while the crossing is still safe: the gate clear, and no other aircraft holding a usable takeoff clearance for the runway without having started its roll, from the moment that clearance is issued ([02-positions-and-handoffs.md](02-positions-and-handoffs.md) says what makes it usable). A human Local answers by clearing the crossing. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
   `AutoCrossRunway` pre-clears every bar at taxi time, so it is standing approval with no special case.
 
   **Local staffed, inactive runway** ⇒ Ground issues the `CROSS` itself behind the same gate (blocked ⇒ hold and retry), with no request and so no `CoordinationTimeout`; the intent's rationale reads `runway {end} inactive, Local not asked; clear ({traffic}); cross at {taxiway or "the bar"}`.

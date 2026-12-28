@@ -167,7 +167,6 @@ GroundThroughputSampler.cs     # Fed a world snapshot per sim-second: departures
 GroundThroughputReport.cs      # The report records: movement counts and rates, stopped seconds by cause, longest stops, gate delay stats, still-at-gate
 GroundThroughputReportText.cs  # Internal: the fixed-width ground-throughput.txt form (MOVEMENTS, STOPS, LONGEST STOPS, GATE DELAY)
 GroundStopCause.cs             # GroundStopCause and GroundStopClassifier: why a stopped aircraft stands still (own runway bar or hold-short, cause at the head of its wait chain, ordered stop, no clearance, else ground conflict)
-GroundWaitChain.cs             # Internal: who a ground aircraft waits on through a snapshot (yield target or follow lead, else wait-for blockers), the head of that chain, its own departure bar, and whether it queues for departure
 SoakTier.cs                    # SoakTier (HardFailure / Progress / Advisory): a finding's tier, which fixes its severity; only HardFailure skips the grace period
 SoakFinding.cs                 # One finding per condition (times, duration, peak, aircraft, occurrences); ToJsonLine writes the versioned findings.jsonl line
 ISoakDetector.cs               # Detector contract: Observe each SoakTickContext, Finish at the end; detectors report into a FindingAggregator

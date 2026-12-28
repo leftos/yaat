@@ -160,7 +160,7 @@ The AI anomaly ledger also opened 29 `StuckAircraft` anomalies per seed for the 
 ```
 src/Yaat.Sim/Soak/
   SoakTier.cs  SoakFinding.cs  SoakCondition.cs  ISoakDetector.cs
-  SoakTickContext.cs  SoakSnapshot.cs  FindingAggregator.cs  GroundWaitChain.cs
+  SoakTickContext.cs  SoakSnapshot.cs  FindingAggregator.cs
   CapturedLogRecord.cs  CapturingSimLogProvider.cs
   Detectors/  (the built detectors)
 tests/Yaat.Sim.Tests/Soak/   one test class per detector (TDD; real data via TestVnasData)

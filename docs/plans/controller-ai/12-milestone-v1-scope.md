@@ -144,7 +144,7 @@ Radio requirements (`RADIO-01` … `RADIO-10`) live in [`11-radio-model.md`](./1
 
 - [ ] **TOWER-01** — An AI Local position issues takeoff clearances sequenced first-come-first-served with wake-turbulence separation, consuming the existing wake and runway-occupancy data rather than re-deriving separation
 - [ ] **TOWER-02** — AI Local issues landing clearances and line-up-and-wait
-- [ ] **TOWER-03** — AI Ground and AI Local coordinate off-frequency over a coordination bus, not over a pilot frequency
+- [x] **TOWER-03** — AI Ground and AI Local coordinate off-frequency over a coordination bus, not over a pilot frequency
 - [ ] **TOWER-04** — Precedence is explicit for every shared resource — runway crossings, hold-short lines, LUAW slots — as an enumerated table, not an implicit tick order
 - [ ] **TOWER-05** — A coordination request that goes unanswered times out and takes an escape path rather than deadlocking
 - [ ] **TOWER-06** — With Ground and Local both staffed, an aircraft completes a full gate-to-gate loop

@@ -27,6 +27,9 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
     /// <summary>Per-airport runway-in-use decisions shared by every brain; re-resolved after a reset.</summary>
     public RunwayInUseState RunwayInUse { get; } = new(FacilityOpsDatabase.For);
 
+    /// <summary>The runway crossings the AI positions have asked of and approved for each other; forgotten on a reset.</summary>
+    public AiCoordinationBus Coordination { get; } = new();
+
     public int TickCount { get; private set; }
 
     public void Tick(AiTickInputs inputs)
@@ -84,7 +87,9 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             LayoutFor = inputs.LayoutFor,
             RunwaysFor = inputs.RunwaysFor,
             RunwayInUse = RunwayInUse,
+            Coordination = Coordination,
         };
+        Coordination.Prune(view.Snapshot, active);
 
         foreach (IPositionBrain brain in Brains)
         {
@@ -101,6 +106,7 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
     {
         AiRng = new SerializableRandom(Config.Seed);
         RunwayInUse.Clear();
+        Coordination.Clear();
         foreach (IPositionBrain brain in Brains)
         {
             brain.Reset();

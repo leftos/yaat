@@ -15,8 +15,9 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// runway end the aircraft is at. When Local is staffed, Ground asks Local for each crossing of an active runway (listed,
 /// or with a takeoff or landing on it still ahead) and crosses an inactive one itself through the same gate; an empty
 /// active-runway list is unknown and every crossing is asked, and a crossing already asked for stays with Local.
-/// It asks once on the terminal, holding the aircraft short (the coordination bus
-/// that lets an AI Local answer is later work); a crossing still uncleared two minutes after the request is a
+/// It asks on the terminal and on the coordination bus (<see cref="AiCoordinationBus"/>), holding the aircraft short, and crosses
+/// it once an AI Local has approved and the crossing is still safe (<see cref="ApproveCrossingRule.IsSafe"/>); a human Local answers
+/// by clearing the crossing. One still not approved two minutes after the request is a
 /// <see cref="AiAnomalyKind.CoordinationTimeout"/>. A crossing the AutoCrossRunwayMode setting pre-cleared never shows an
 /// uncleared bar, so standing approval needs no special case.
 /// </summary>
@@ -33,6 +34,9 @@ public sealed class RunwayCrossingRule : IQueueServingRule
     /// <summary>The aircraft whose crossing request timed out on this pass.</summary>
     private readonly HashSet<string> _timedOut = new(StringComparer.Ordinal);
 
+    /// <summary>The aircraft whose crossing request or clearance still stands on this pass.</summary>
+    private readonly HashSet<string> _stillAsking = new(StringComparer.Ordinal);
+
     public string Name => "runway-crossing";
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
@@ -42,21 +46,30 @@ public sealed class RunwayCrossingRule : IQueueServingRule
     public void BeginPass(AiRuleScope scope)
     {
         _timedOut.Clear();
+        _stillAsking.Clear();
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
+            AiAircraftMemo memo = scope.MemoFor(aircraft);
+            bool coordinating = memo.Intent is GroundIntent.CrossingRequested or GroundIntent.CrossingIssued;
             if (scope.GroundQueue.Holds(aircraft, QueuedRequestKind.Crossing))
             {
+                if (coordinating)
+                {
+                    _stillAsking.Add(aircraft.Callsign);
+                }
+
                 continue;
             }
 
-            AiAircraftMemo memo = scope.MemoFor(aircraft);
             memo.ForgetObservation(Name);
-            if (memo.Intent is GroundIntent.CrossingRequested or GroundIntent.CrossingIssued)
+            if (coordinating)
             {
                 memo.Intent = GroundIntent.None;
                 memo.PendingCrossingNodeId = null;
             }
         }
+
+        scope.Tick.Coordination.KeepRequests(scope.Position.PositionId, _stillAsking);
     }
 
     public void Serve(AiRuleScope scope, QueuedRequest entry)
@@ -72,7 +85,7 @@ public sealed class RunwayCrossingRule : IQueueServingRule
         bool localStaffed = CabStaffing.LocalIsStaffed(scope, crossing.Airport);
         if (localStaffed && StaysWithLocal(scope, aircraft, memo, crossing))
         {
-            AskLocal(scope, aircraft, memo, crossing.Bar, crossing.End);
+            ServeThroughLocal(scope, aircraft, memo, crossing);
             return;
         }
 
@@ -82,11 +95,45 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        var intent = new AiIntent(Name, CombinedClearWhy(aircraft, crossing.End, blocked, localStaffed));
-        if (scope.TryIssue(aircraft, memo, $"CROSS {crossing.End}", intent))
+        TryCross(scope, aircraft, memo, crossing, CombinedClearWhy(aircraft, crossing.End, blocked, localStaffed));
+    }
+
+    /// <summary>Issues the crossing clearance once the think time and the pacing allow; false when it must wait.</summary>
+    private bool TryCross(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, CrossingAhead crossing, string why)
+    {
+        if (!scope.TryIssue(aircraft, memo, $"CROSS {crossing.End}", new AiIntent(Name, why)))
         {
-            memo.Intent = GroundIntent.CrossingIssued;
-            memo.PendingCrossingNodeId = crossing.Bar.NodeId;
+            return false;
+        }
+
+        memo.Intent = GroundIntent.CrossingIssued;
+        memo.PendingCrossingNodeId = crossing.Bar.NodeId;
+        return true;
+    }
+
+    /// <summary>
+    /// A crossing that is Local's to approve: with an approval and the crossing still safe, Ground clears it and the approval is used
+    /// up; with an approval and the crossing no longer safe it waits; with none it asks. A clearance on its approval is given until
+    /// its effect deadline to show on the bar before anything is asked again.
+    /// </summary>
+    private void ServeThroughLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, CrossingAhead crossing)
+    {
+        bool issued = (memo.Intent == GroundIntent.CrossingIssued) && (memo.PendingCrossingNodeId == crossing.Bar.NodeId);
+        if (issued && (scope.Now <= memo.EffectDeadlineSeconds))
+        {
+            return;
+        }
+
+        if (scope.Tick.Coordination.ApprovalFor(aircraft.Callsign, crossing.Bar.NodeId) is not { } approval)
+        {
+            AskLocal(scope, aircraft, memo, crossing);
+            return;
+        }
+
+        string why = $"Local approved, runway {crossing.End} clear (no traffic); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
+        if (ApproveCrossingRule.IsSafe(scope.Tick, aircraft, crossing.Bar.NodeId) && TryCross(scope, aircraft, memo, crossing, why))
+        {
+            scope.Tick.Coordination.Use(approval);
         }
     }
 
@@ -200,25 +247,12 @@ public sealed class RunwayCrossingRule : IQueueServingRule
 
     /// <summary>
     /// One paced terminal request per bar (the think time and the position's gap apply as to any transmission); after the
-    /// timeout the anomaly opens and Ground asks again, once per timeout, rather than going silent.
+    /// timeout the anomaly opens and Ground asks again, once per timeout, rather than going silent. The request is posted to the
+    /// coordination bus with the line; one the bus no longer holds is asked for afresh.
     /// </summary>
-    private void AskLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, HoldShortPoint bar, string end)
+    private void AskLocal(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, CrossingAhead crossing)
     {
-        bool fresh = (memo.Intent != GroundIntent.CrossingRequested) || (memo.PendingCrossingNodeId != bar.NodeId);
-        bool overdue = !fresh && (scope.Now - memo.CoordinationRequestedAtSeconds >= CoordinationTimeoutSeconds);
-        if (overdue)
-        {
-            _timedOut.Add(aircraft.Callsign);
-            scope.Tick.Anomalies.Open(
-                AiAnomalyKind.CoordinationTimeout,
-                scope.Position.PositionId,
-                aircraft.Callsign,
-                scope.Now,
-                $"crossing of runway {end} requested at {memo.CoordinationRequestedAtSeconds:F0}s is still not approved"
-            );
-        }
-
-        if (!fresh && !overdue)
+        if (!IsFresh(scope, aircraft, memo, crossing.Bar) && !ReportOverdue(scope, aircraft, memo, crossing.End))
         {
             return;
         }
@@ -229,12 +263,61 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        string taxiway = TaxiwayAt(aircraft, bar) ?? aircraft.Ground.CurrentTaxiway ?? "the hold-short";
-        aircraft.PendingWarnings.Add($"[AI-COORD] {scope.Position.Callsign} requests cross runway {end} at {taxiway} for {aircraft.Callsign}");
+        string taxiway = TaxiwayAt(aircraft, crossing.Bar) ?? aircraft.Ground.CurrentTaxiway ?? "the hold-short";
+        aircraft.PendingWarnings.Add(
+            $"[AI-COORD] {scope.Position.Callsign} requests cross runway {crossing.End} at {taxiway} for {aircraft.Callsign}"
+        );
+        Post(scope, aircraft, crossing, taxiway);
         scope.Pacing.MarkTransmitted(scope.Now, scope.Tick.AiRng);
         memo.Intent = GroundIntent.CrossingRequested;
-        memo.PendingCrossingNodeId = bar.NodeId;
+        memo.PendingCrossingNodeId = crossing.Bar.NodeId;
         memo.CoordinationRequestedAtSeconds = scope.Now;
+    }
+
+    /// <summary>The bar has not been asked for, or the request no longer stands on the coordination bus.</summary>
+    private static bool IsFresh(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, HoldShortPoint bar) =>
+        (memo.Intent != GroundIntent.CrossingRequested)
+        || (memo.PendingCrossingNodeId != bar.NodeId)
+        || !scope.Tick.Coordination.IsRequested(aircraft.Callsign, bar.NodeId);
+
+    /// <summary>Whether the standing request is past the timeout; opens its anomaly when it is.</summary>
+    private bool ReportOverdue(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, string end)
+    {
+        if (scope.Now - memo.CoordinationRequestedAtSeconds < CoordinationTimeoutSeconds)
+        {
+            return false;
+        }
+
+        _timedOut.Add(aircraft.Callsign);
+        scope.Tick.Anomalies.Open(
+            AiAnomalyKind.CoordinationTimeout,
+            scope.Position.PositionId,
+            aircraft.Callsign,
+            scope.Now,
+            $"crossing of runway {end} requested at {memo.CoordinationRequestedAtSeconds:F0}s is still not approved"
+        );
+        return true;
+    }
+
+    private static void Post(AiRuleScope scope, AircraftState aircraft, CrossingAhead crossing, string taxiway)
+    {
+        if (crossing.Airport is not { } airport)
+        {
+            throw new InvalidOperationException($"{aircraft.Callsign} asks Local for a crossing at no known airport");
+        }
+
+        scope.Tick.Coordination.Request(
+            new CoordinatedCrossing
+            {
+                Callsign = aircraft.Callsign,
+                BarNodeId = crossing.Bar.NodeId,
+                Airport = airport,
+                RunwayEnd = crossing.End,
+                PointName = taxiway,
+                RequestedByPositionId = scope.Position.PositionId,
+                RequestedAtSeconds = scope.Now,
+            }
+        );
     }
 
     /// <summary>The taxiway the route reaches the bar on — the point §3-1-3.a wants named.</summary>

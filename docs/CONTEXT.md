@@ -323,6 +323,9 @@ _Avoid_: wait cycle (aircraft already stopped, found by the ground conflict dete
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
+**Crossing claim**:
+A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`).
+
 **Crossing release**:
 The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway; an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead (`RunwayCrossingGate`, docs/runway-fouling.md).
 
@@ -1500,6 +1503,9 @@ A controller holding a VATUSA mentor (MTR), facility engineer (FE), training adm
 
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
+
+**Coordination bus**:
+The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`). Unrelated to the STARS coordination channels of the RD lists.
 
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.

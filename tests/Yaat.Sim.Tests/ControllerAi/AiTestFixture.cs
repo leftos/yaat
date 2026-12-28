@@ -151,6 +151,17 @@ internal static class AiTestFixture
         double now,
         IReadOnlyList<ActiveConflict> conflicts,
         IAiCommandSink sink
+    ) => Context(engine, aircraft, staffed, now, conflicts, sink, new AiCoordinationBus());
+
+    /// <summary>Same, over the coordination bus the test carries from tick to tick.</summary>
+    public static AiTickContext Context(
+        SimulationEngine engine,
+        IReadOnlyList<AircraftState> aircraft,
+        IReadOnlyList<AiPositionConfig> staffed,
+        double now,
+        IReadOnlyList<ActiveConflict> conflicts,
+        IAiCommandSink sink,
+        AiCoordinationBus coordination
     )
     {
         SimScenarioState scenario = engine.Scenario!;
@@ -178,6 +189,7 @@ internal static class AiTestFixture
             LayoutFor = engine.ResolveGroundLayout,
             RunwaysFor = RunwayOccupancy.AirportRunways,
             RunwayInUse = new RunwayInUseState(FacilityOpsDatabase.For),
+            Coordination = coordination,
         };
     }
 

@@ -212,7 +212,7 @@ cadence (never sub-tick).
 
 ## CA0 implementation notes (2026-09-01)
 
-- `AiTickContext` ships without a `Coordination` member; the coordination bus arrives with CA2. `AiRng` is owned by
+- `AiTickContext.Coordination` is the coordination bus (`AiCoordinationBus`, owned by `AiControllerService`). `AiRng` is owned by
   `AiControllerService` (seeded from `ControllerAiConfig.Seed`, re-seeded on `Reset()`), not by the scenario, and is
   not snapshotted.
 - `SimulationEngine.TickControllerAi()` is public and is the last spine step. It guards on `Scenario.ControllerAi`, the run

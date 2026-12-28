@@ -110,6 +110,9 @@ internal sealed class RuleProbe(SimulationEngine engine, params AiPositionConfig
     /// <summary>The one wait graph every scope of the probe shares, as the brain's does.</summary>
     public GroundWaitGraph Waits { get; } = new();
 
+    /// <summary>The one coordination bus every scope of the probe shares; two positions' probes are given the same one.</summary>
+    public AiCoordinationBus Coordination { get; init; } = new();
+
     /// <summary>The aircraft a test evaluates over, when it keeps one list for every evaluation.</summary>
     public List<AircraftState> World { get; init; } = [];
 
@@ -118,7 +121,7 @@ internal sealed class RuleProbe(SimulationEngine engine, params AiPositionConfig
     public AiRuleScope Scope(IReadOnlyList<AircraftState> aircraft, double now)
     {
         _pacing.BeginTick();
-        AiTickContext context = AiTestFixture.Context(engine, aircraft, staffed, now, [], Sink);
+        AiTickContext context = AiTestFixture.Context(engine, aircraft, staffed, now, [], Sink, Coordination);
         return new AiRuleScope
         {
             Tick = context,

@@ -79,6 +79,9 @@ public sealed class AiTickContext
 
     /// <summary>The session's runway-in-use decisions, shared by every brain so Ground and Local agree.</summary>
     public required RunwayInUseState RunwayInUse { get; init; }
+
+    /// <summary>What the AI positions have asked of and approved for each other; carried tick to tick, forgotten on a reset.</summary>
+    public required AiCoordinationBus Coordination { get; init; }
 }
 
 /// <summary>A per-position controller brain. Brains tick in (role rank, position id) order; each acts only on its own jurisdiction.</summary>

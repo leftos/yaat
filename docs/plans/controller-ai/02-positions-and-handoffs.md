@@ -76,16 +76,10 @@ Ground must advise Local when the coordinated operation is complete (§3-1-3.c).
 model *departure* coordination items, not crossings, and there is no crossing-request command
 today. Design:
 
-- **AI↔AI:** a typed, deterministic `AiCoordinationBus` (in-sim, owned by `AiControllerService`) —
-  `RequestCrossing(from, runway, holdPoint, callsign)` / `Approve(runway, holdPoint)` / `Deny` /
-  `CrossingComplete(from, runway, holdPoint, callsign)` — with every transaction echoed as an
-  `[AI-COORD]` terminal line for observability. Approval carries the runway **and** the
-  point/intersection back (§3-1-3.b), and the completion report (§3-1-3.c) is what lets Local
-  re-open the runway without inferring completion from occupancy; a missing completion report is
-  the `CoordinationCompleteMissing` anomaly ([03](03-decision-framework.md)). The *resulting*
-  `CROSS` command is what replays re-drive; the bus itself carries no replay obligation. Local
-  approves/denies against **§3-7-2.a.7** ([05](05-tower-brain.md) crossing approvals), not its
-  takeoff/landing gates.
+- **AI↔AI:** a typed, deterministic `AiCoordinationBus` (in-sim, owned by `AiControllerService`). Ground posts a request naming the runway end and the taxiway (§3-1-3.a) beside its `[AI-COORD]` request line. Local approves once the crossing is safe, on an `[AI-COORD]` line naming both again (§3-1-3.b), and otherwise leaves the request open without a denial.
+  Ground checks the same conditions again before it issues `CROSS`; Local withdraws an unused approval that is no longer safe. Approvals take think time and no transmission slot. When the approver stops being AI-active its unused approvals are dropped. The *resulting* `CROSS` command is what replays re-drive; the bus itself carries no replay obligation.
+  Local approves against the crossing gate (**§3-7-2.a.7**, [05](05-tower-brain.md) crossing approvals), not its takeoff/landing gates, and also withholds while another aircraft holds a takeoff clearance for the runway (one its holder can use now: not held for release, no crossing of another runway still ahead whose clearance has not been issued, not behind the crosser at its bar, and not waiting on the crosser) and has not started its roll.
+  Not built: the completion report (§3-1-3.c, which lets Local re-open the runway without inferring completion from occupancy) with its `CoordinationCompleteMissing` anomaly ([03](03-decision-framework.md)), a denial, counts, conditions and cancel.
 - **AI Ground + human Local:** the AI cannot "call" a human. v1 rule: hold the crosser short and
   emit one paced terminal request line ("GC requests cross 28L at F for N123AB"); the human either
   issues `CROSS` themselves or the room's `AutoCrossRunway` setting handles it. Unanswered past a
@@ -168,6 +162,5 @@ aircraft under the human's jurisdiction.
 - An AI-controller `CT`/`FCA` retunes the pilot (`AircraftState.TunedPosition`, `DispatchContext.IsControllerAi`); a scenario preset's does not. From any origin, one naming the student's position puts the pilot on the student's side. A scripted or AI-controller transfer never stamps `CompletionReason.HandedOff`. The readback still lands on the RPO lane in an instructor room (`DispatchContext` carries no roster).
 - `IAiStaffing.IsHumanHeld(AiPositionConfig)` asks by position (cab positions share a TCP); the crossing rule's "is Local staffed" check
   uses it together with `ActivePositions`.
-- Rule 2 with a human or observer Local is a terminal request line + `CoordinationTimeout`; the coordination bus that lets an AI Local
-  approve is CA2.
+- Rule 2 with a staffed Local is a terminal request line and a coordination-bus request, with `CoordinationTimeout` while unapproved. An AI Local approves on the bus; a human Local answers by clearing the crossing.
 - `InitialClimbPhase.UpdateRvSidHeadingHold` releases an RV-SID heading hold 5 s after the pilot is tuned away from the student to any position that does not classify as tower cab (TWR, GND, DEL). An AI Local's `CT <departure>` therefore releases it, and a transfer to a tower-cab position does not.
