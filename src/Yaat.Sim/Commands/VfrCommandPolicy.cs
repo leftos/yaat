@@ -36,7 +36,8 @@ public static class VfrCommandPolicy
 {
     /// <summary>
     /// Traffic-pattern and VFR-tower commands. These drive pattern geometry (legs, spacing, orbits,
-    /// touch-and-go) that only makes sense for an aircraft flying the visual pattern.
+    /// touch-and-go) that only makes sense for an aircraft flying the visual pattern. A low approach is one of them only
+    /// with a traffic pattern (<c>LA MLT</c>): the bare <c>LA</c> is given to IFR traffic too, which then flies its climb-out.
     /// </summary>
     public static bool RequiresVfr(ParsedCommand command) =>
         command
@@ -69,7 +70,7 @@ public static class VfrCommandPolicy
                 or Cancel270Command
                 or TouchAndGoCommand
                 or StopAndGoCommand
-                or LowApproachCommand
+                or LowApproachCommand { TrafficPattern: not null }
                 or ClearedForOptionCommand
                 or HoldPresentPosition360Command
                 or HoldPresentPositionHoverCommand

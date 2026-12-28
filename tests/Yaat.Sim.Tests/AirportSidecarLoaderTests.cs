@@ -110,6 +110,72 @@ public class AirportSidecarLoaderTests
     }
 
     [Fact]
+    public void LoadAll_ClimbOuts_ReadsRunwayEntriesAndTheAirportDefault()
+    {
+        AirportSidecarLoadResult result = LoadOakClimbOuts(
+            """
+            { "runway": "28r", "heading": 280, "altitude": 3000, "notes": "SOP 4.2" },
+            { "runway": "9L", "altitude": 2000 },
+            { "heading": 360, "altitude": 2500 }
+            """
+        );
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(
+            [
+                new ClimbOutInstruction("28R", 280, 3000, "SOP 4.2"),
+                new ClimbOutInstruction("09L", null, 2000, null),
+                new ClimbOutInstruction(null, 360, 2500, null),
+            ],
+            Assert.Single(result.Airports).ClimbOuts
+        );
+    }
+
+    [Theory]
+    [InlineData("""{ "runway": "28R", "heading": 280 }""")]
+    [InlineData("""{ "runway": "28R", "altitude": 0 }""")]
+    [InlineData("""{ "runway": "28R", "altitude": -100 }""")]
+    [InlineData("""{ "runway": "28R", "heading": 0, "altitude": 3000 }""")]
+    [InlineData("""{ "runway": "28R", "heading": 361, "altitude": 3000 }""")]
+    [InlineData("""{ "runway": "", "altitude": 3000 }""")]
+    [InlineData("""{ "runway": "28R/10L", "altitude": 3000 }""")]
+    public void LoadAll_BadClimbOut_WarnsAndIsSkipped(string entry)
+    {
+        AirportSidecarLoadResult result = LoadOakClimbOuts(entry + """, { "altitude": 2500 }""");
+
+        Assert.Contains("climbOuts[0]", Assert.Single(result.Warnings), StringComparison.Ordinal);
+        Assert.Equal([new ClimbOutInstruction(null, null, 2500, null)], Assert.Single(result.Airports).ClimbOuts);
+    }
+
+    [Theory]
+    [InlineData("""{ "runway": "9L", "altitude": 3000 }, { "runway": "09l", "altitude": 4000 }""")]
+    [InlineData("""{ "altitude": 3000 }, { "altitude": 4000 }""")]
+    public void LoadAll_DuplicateClimbOut_WarnsAndIsSkipped(string entries)
+    {
+        AirportSidecarLoadResult result = LoadOakClimbOuts(entries);
+
+        Assert.Contains("climbOuts[1]", Assert.Single(result.Warnings), StringComparison.Ordinal);
+        Assert.Equal(3000, Assert.Single(Assert.Single(result.Airports).ClimbOuts).AltitudeFt);
+    }
+
+    /// <summary>Loads one KOAK sidecar whose only section is <c>climbOuts</c> with the given entries.</summary>
+    private static AirportSidecarLoadResult LoadOakClimbOuts(string entries)
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "sidecar-" + Guid.NewGuid());
+        string categoryDir = Path.Combine(tempDir, "ZTEST", "Airports");
+        Directory.CreateDirectory(categoryDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(categoryDir, "oak.json"), $$"""{ "airportId": "KOAK", "climbOuts": [ {{entries}} ] }""");
+            return AirportSidecarLoader.LoadAll(tempDir);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void LoadAll_WarnsOnMissingAirportId()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "sidecar-" + Guid.NewGuid());

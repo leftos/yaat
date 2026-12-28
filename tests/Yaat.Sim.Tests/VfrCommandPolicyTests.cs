@@ -64,7 +64,8 @@ public class VfrCommandPolicyTests(ITestOutputHelper output)
     [InlineData("OFFSETR")]
     [InlineData("TG")]
     [InlineData("SG")]
-    [InlineData("LA")]
+    [InlineData("LA MLT")]
+    [InlineData("LA 6 MRT 28R")]
     [InlineData("COPT")]
     [InlineData("HPPL")]
     [InlineData("HPPR")]
@@ -114,6 +115,8 @@ public class VfrCommandPolicyTests(ITestOutputHelper output)
     [InlineData("CTO TLDCT SUNOL")]
     [InlineData("CTO TRDCT SUNOL")]
     [InlineData("CLAND")]
+    [InlineData("LA")]
+    [InlineData("LA 6")]
     [InlineData("GA")]
     public void IsVfrOnly_LeavesEverythingElseAlone(string commandText)
     {
@@ -160,6 +163,9 @@ public class VfrCommandPolicyTests(ITestOutputHelper output)
     [InlineData("ERB 28R")]
     [InlineData("MLT")]
     [InlineData("TG")]
+    [InlineData("SG")]
+    [InlineData("COPT")]
+    [InlineData("LA MLT")]
     [InlineData("FOLLOW UAL123")]
     [InlineData("CM A025")]
     [InlineData("CTO MRC")]

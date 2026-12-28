@@ -10,6 +10,7 @@ using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Commands;
 
@@ -2422,43 +2423,21 @@ internal static class PatternCommandHandler
     }
 
     /// <summary>
-    /// True when PhaseRunner's auto-cycle block will append a new circuit after the
-    /// current/pending cycle terminator completes. Mirrors the gate at PhaseRunner.Tick
-    /// (wasCycleTerminator + IsComplete + TrafficDirection + AssignedRunway).
+    /// True when PhaseRunner's auto-cycle will append a new circuit once the current or pending cycle terminator completes: a
+    /// runway is assigned and that terminator has a next circuit (<see cref="PhaseRunner.NextCircuitDirection"/>). A go-around
+    /// cycles only when it re-enters the pattern.
     /// </summary>
     private static bool WillAppendNextCircuit(AircraftState aircraft)
     {
-        PhaseList? phases = aircraft.Phases;
-        if (phases is null)
-        {
-            return false;
-        }
-        if (phases.AssignedRunway is null)
-        {
-            return false;
-        }
-        if (aircraft.Pattern.TrafficDirection is null && phases.TrafficDirection is null)
+        if (aircraft.Phases is not { AssignedRunway: not null } phases)
         {
             return false;
         }
 
-        // Any pending or active cycle terminator means PhaseRunner will append the next
-        // circuit when that terminator completes. GoAroundPhase only auto-cycles when
-        // ReenterPattern is true.
-        for (int i = phases.CurrentIndex; i < phases.Phases.Count; i++)
-        {
-            Phase p = phases.Phases[i];
-            if (p is TouchAndGoPhase or StopAndGoPhase or LowApproachPhase)
-            {
-                return true;
-            }
-            if (p is GoAroundPhase ga && ga.ReenterPattern)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        Phase? terminator = phases
+            .Phases.Skip(phases.CurrentIndex)
+            .FirstOrDefault(phase => phase is TouchAndGoPhase or StopAndGoPhase or LowApproachPhase or GoAroundPhase { ReenterPattern: true });
+        return (terminator is not null) && (PhaseRunner.NextCircuitDirection(aircraft, terminator) is not null);
     }
 
     private static PatternEntryLeg? GetCurrentPatternLeg(Phase? phase)
@@ -3024,7 +3003,8 @@ internal static class PatternCommandHandler
             resolvedRunwayId,
             modifier.RunwayId is { } armedRunwayId ? RunwayIdentifier.NormalizeDesignator(armedRunwayId) : null,
             modifier.AltitudeFt,
-            armed.AtOrAboveFt
+            armed.AtOrAboveFt,
+            modifier.Direction is not null
         );
 
         // Side effects that live outside the PhaseList are applied now rather than carried in the record:
@@ -3158,6 +3138,11 @@ internal static class PatternCommandHandler
             CommandDispatcher.ReplaceApproachEnding(aircraft.Phases, exactTerminal);
         }
 
+        if (pending.HasTrafficPattern)
+        {
+            TowerPlanWriter.ApplyPreIssuedTrafficPattern(aircraft);
+        }
+
         // The clearance's pattern modifier applies to the circuit that just built: the aircraft flies
         // this approach on the runway it was cleared for, then climbs out into the named runway's
         // pattern. Resolved now rather than at arming time — arming happens with no PhaseList at all.
@@ -3197,6 +3182,15 @@ internal static class PatternCommandHandler
 
         Log.PatternClearanceConsumedPreIssuedOntoThe(aircraft.Callsign, pending.Clearance, runway.Designator, pending.PatternRunwayId ?? "same");
     }
+
+    /// <summary>
+    /// The runway the clearance pre-issued against a queued pattern entry names, at the airport it was given for; null with none
+    /// pre-issued, or when the airport has no such runway.
+    /// </summary>
+    internal static RunwayInfo? PreIssuedClearanceRunway(AircraftState aircraft) =>
+        (aircraft.Pattern.PendingLandingClearance is { } pending)
+            ? NavigationDatabase.Instance.GetRunway(ResolveAirportContext(aircraft), pending.RunwayId)
+            : null;
 
     /// <summary>A pre-issued clearance applies only to the runway it names (7110.65 §3-10-5).</summary>
     private static bool MatchesRunway(string pendingRunwayId, RunwayInfo runway) =>
@@ -3987,7 +3981,7 @@ internal static class PatternCommandHandler
         aircraft.Phases.LahsoHoldShort = null;
 
         string patternLabel = ApplyOptionClearancePattern(aircraft, modifier, patternRunway, ctx.GroundLayout);
-        EnsurePatternMode(aircraft);
+        EnterPatternModeUnlessClimbingOut(aircraft, clearance, modifier);
 
         if (aircraft.Phases.AssignedRunway is { } clearedRunway)
         {
@@ -4971,12 +4965,41 @@ internal static class PatternCommandHandler
     /// <summary>
     /// Ensure the aircraft is in pattern mode, inferring the side the same way a go-around does
     /// (<see cref="GoAroundHelper.ResolvePatternIntent"/>): the controller's stated intent, then the
-    /// pattern legs the aircraft has flown, then the runway's L/R side. Callers are the option
-    /// clearances (TG/SG/LA/COPT), which are VFR-only, so the left-traffic fallback here only
-    /// covers the IFR case that the dispatcher already rejects.
+    /// pattern legs the aircraft has flown, then the runway's L/R side. The left-traffic fallback is for an
+    /// IFR aircraft with no side stored: the simulation applies an option clearance whatever the flight
+    /// rules, and only the client gates it (<see cref="VfrCommandPolicy"/>).
     /// </summary>
     private static void EnsurePatternMode(AircraftState aircraft) =>
         aircraft.Phases!.TrafficDirection = GoAroundHelper.ResolvePatternIntent(aircraft) ?? PatternDirection.Left;
+
+    /// <summary>
+    /// An option clearance puts the aircraft in the pattern (<see cref="EnsurePatternMode"/>), except a low approach by IFR
+    /// traffic on an instrument approach given with no traffic pattern: that one flies its climb-out
+    /// (<see cref="LowApproachClimbOut"/>), and drops a side an earlier TG, COPT or LA MLT left, so a go-around flies the published
+    /// missed approach. An aircraft in closed traffic (<see cref="TowerPlanWriter.IsInClosedTraffic"/>) keeps the side it was
+    /// given: it still cycles.
+    /// </summary>
+    private static void EnterPatternModeUnlessClimbingOut(AircraftState aircraft, ClearanceType clearance, OptionPatternModifier modifier)
+    {
+        bool inClosedTraffic = TowerPlanWriter.IsInClosedTraffic(aircraft);
+        bool climbsOut =
+            (clearance == ClearanceType.ClearedLowApproach)
+            && (modifier.Direction is null)
+            && !inClosedTraffic
+            && TowerPlanWriter.IsOnAnInstrumentApproach(aircraft);
+        if (climbsOut)
+        {
+            aircraft.Phases!.TrafficDirection = null;
+            return;
+        }
+
+        if (inClosedTraffic)
+        {
+            aircraft.Phases!.TrafficDirection ??= aircraft.Pattern.TrafficDirection;
+        }
+
+        EnsurePatternMode(aircraft);
+    }
 
     /// <summary>
     /// The least height above the airport a restricted low approach (7110.65 3-10-10) or a go-around altitude may be: below it

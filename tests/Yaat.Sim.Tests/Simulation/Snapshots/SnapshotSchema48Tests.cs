@@ -157,7 +157,14 @@ public class SnapshotSchema48Tests
         Assert.Null(engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan);
         Assert.DoesNotContain("TowerPlan", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
-        engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan = new TowerPlan(AfterRunway.Keep, TransferAt.ExitHeading, runway, 2, true);
+        engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan = new TowerPlan(
+            AfterRunway.Keep,
+            TransferAt.ExitHeading,
+            runway,
+            2,
+            true,
+            ClosedTraffic.WithClearance
+        );
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
         Assert.Contains("TowerPlan", json, StringComparison.Ordinal);
 
@@ -171,17 +178,49 @@ public class SnapshotSchema48Tests
         Assert.True(NavigationDatabase.AirportIdsMatch("OAK", restored.Runway.AirportId), restored.Runway.AirportId);
         Assert.Equal(2, restored.OperationCount);
         Assert.True(restored.Immediate);
+        Assert.Equal(ClosedTraffic.WithClearance, restored.ClosedTraffic);
+    }
+
+    /// <summary>A keep written before closed traffic was stated restores it when in effect; a stated none stays none.</summary>
+    [Theory]
+    [InlineData(AfterRunway.Keep, true, false, ClosedTraffic.Assigned)]
+    [InlineData(AfterRunway.Keep, false, false, ClosedTraffic.None)]
+    [InlineData(AfterRunway.Transfer, true, false, ClosedTraffic.None)]
+    [InlineData(AfterRunway.Keep, true, true, ClosedTraffic.None)]
+    public void TowerPlan_ClosedTraffic_RestoresAsStated_OrFromAKeepInEffect(
+        AfterRunway afterRunway,
+        bool inEffect,
+        bool stated,
+        ClosedTraffic expected
+    )
+    {
+        SimulationEngine engine = Engine();
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        aircraft.RunwayOperationCount = 1;
+        aircraft.TowerPlan = new TowerPlan(afterRunway, TransferAt.RunwayEndHalfMile, runway, inEffect ? 0 : 1, false, ClosedTraffic.None);
+        JsonObject dto = JsonNode.Parse(JsonSerializer.Serialize(aircraft.ToSnapshot()))!.AsObject();
+        Assert.Equal(afterRunway == AfterRunway.Keep, dto["TowerPlan"]!.AsObject().ContainsKey("ClosedTraffic"));
+        if (!stated)
+        {
+            dto["TowerPlan"]!.AsObject().Remove("ClosedTraffic");
+        }
+
+        var restored = AircraftState.FromSnapshot(JsonSerializer.Deserialize<AircraftSnapshotDto>(dto.ToJsonString())!, null);
+
+        Assert.Equal(expected, restored.TowerPlan?.ClosedTraffic);
     }
 
     [Theory]
     [InlineData("AfterRunway")]
     [InlineData("TransferAt")]
+    [InlineData("ClosedTraffic")]
     public void TowerPlan_WithAnUndefinedEnumValue_IsRejectedOnRestore(string field)
     {
         SimulationEngine engine = Engine();
         AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
-        aircraft.TowerPlan = new TowerPlan(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, runway, 0, false);
+        aircraft.TowerPlan = new TowerPlan(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, runway, 0, false, ClosedTraffic.None);
         JsonObject dto = JsonNode.Parse(JsonSerializer.Serialize(aircraft.ToSnapshot()))!.AsObject();
         dto["TowerPlan"]![field] = 9;
 

@@ -37,6 +37,7 @@ public sealed class AirportSidecarCatalog
     private readonly Dictionary<string, HashSet<string>> _nonGateParkingByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ParkingAreaAlias>> _parkingAreasByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ExitCapacityRule>> _exitCapacityByAirport = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<ClimbOutInstruction>> _climbOutsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _movementAreaByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _nonMovementByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, StandDeparture>> _standDeparturesByAirport = new(StringComparer.OrdinalIgnoreCase);
@@ -84,6 +85,7 @@ public sealed class AirportSidecarCatalog
             MergeNames(_nonGateParkingByAirport, key, airport.NonGateParking);
             MergeParkingAreas(key, airport.ParkingAreas);
             MergeExitCapacity(key, airport.ExitCapacity);
+            MergeClimbOuts(key, airport.ClimbOuts);
             MergeNames(_movementAreaByAirport, key, airport.MovementAreaTaxiways);
             MergeNames(_nonMovementByAirport, key, airport.NonMovementTaxilanes);
             MergeStandDepartures(key, airport.StandDepartureOverrides);
@@ -514,6 +516,42 @@ public sealed class AirportSidecarCatalog
         }
 
         list.AddRange(rules);
+    }
+
+    private void MergeClimbOuts(string key, IReadOnlyList<ClimbOutInstruction> climbOuts)
+    {
+        if (climbOuts.Count == 0)
+        {
+            return;
+        }
+
+        if (!_climbOutsByAirport.TryGetValue(key, out List<ClimbOutInstruction>? list))
+        {
+            list = [];
+            _climbOutsByAirport[key] = list;
+        }
+
+        // Last file wins per runway, and for the airport's default.
+        foreach (ClimbOutInstruction climbOut in climbOuts)
+        {
+            list.RemoveAll(existing => existing.Runway == climbOut.Runway);
+            list.Add(climbOut);
+        }
+    }
+
+    /// <summary>
+    /// What the airport's sidecar has IFR traffic fly after a low approach off an instrument approach to
+    /// <paramref name="runwayDesignator"/>: that runway's entry, else the airport's default. Null when it has neither.
+    /// </summary>
+    public ClimbOutInstruction? GetClimbOut(string airportId, string runwayDesignator)
+    {
+        if (string.IsNullOrWhiteSpace(airportId) || !_climbOutsByAirport.TryGetValue(_airportKey(airportId), out List<ClimbOutInstruction>? list))
+        {
+            return null;
+        }
+
+        string runway = RunwayIdentifier.NormalizeDesignator(runwayDesignator.Trim().ToUpperInvariant());
+        return list.Find(climbOut => climbOut.Runway == runway) ?? list.Find(climbOut => climbOut.Runway is null);
     }
 
     private void MergeAdw(string key, IReadOnlyList<AdwWindow> windows)

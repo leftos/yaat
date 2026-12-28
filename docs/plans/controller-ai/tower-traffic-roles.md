@@ -28,10 +28,10 @@ The oracle's strongest disagreement with the orchestrator's first position (A): 
 | IFR CTO: runway heading, heading, SID, RV-SID | Departure; due 0.5 NM clear; transferred | yes | yes (latched) |
 | Chain cleared just past the runway (FH, CFIX, HOLD) | Departure stays | yes | yes via LiftoffRunway |
 | Closed traffic (MLT/MRT) | Pattern every lap; cleared to land: Arrival; landed: none | yes (Keep) | yes on pattern phases; an FH vector on IFR pattern work makes it transferable |
-| IFR practice approach + touch-and-go/stop-and-go with a heading | Arrival, Departure at touchdown, transferred | yes | yes, but late |
-| IFR low approach with climb-out | Arrival, Departure at the threshold, transferred | yes (new event) | never transferred |
+| Touch-and-go, stop-and-go or option (VFR operations) | Pattern; kept by the tower | yes (Keep) | yes |
+| IFR low approach off an instrument approach | Arrival, Departure at the threshold, transferred | yes (new event) | never transferred |
 | Second approach clearance while ActiveApproach lingers | Departure to Arrival | yes (new stamp) | yes (nine clear sites) |
-| Option climb-out after being brought back | transferred, Arrival, transferred again | yes | yes (count re-arm) |
+| IFR low approach climb-out after being brought back | transferred, Arrival, transferred again | yes | yes (count re-arm) |
 | IFR CTO MRC/MRD | Departure, not due on the legs, due on the exit heading | yes (ExitHeading) | yes (round 6) |
 | 360 or S-turns on the exit's upwind/crosswind | unchanged | yes | yes, via a hand list (round 7) |
 | 360 on the exit leg | unchanged; due on the exit heading | yes, with the ClonePatternPhase fix | round-7 bug |
@@ -44,6 +44,8 @@ The oracle's strongest disagreement with the orchestrator's first position (A): 
 | Airborne spawn | none, or what its preset command writes | yes | yes |
 | Rewind, snapshot restore, brain reset | restored from the aircraft | yes | yes |
 
+A keep plan remembers closed traffic itself (`TowerPlan.ClosedTraffic`): `Assigned` when it was given on its own (`MLT`, `CTO MLT`) or has been flown, `WithClearance` while the clearance it came with (`LA MLT`) is still to be flown. A later bare `LA` keeps an assigned circuit and replaces a clearance's; an approach clearance that rebuilds the arrival ends both. Amending a flight plan to VFR writes the plan `CIFR` writes.
+
 ## Steps (recommended C, under YAAT-4206 on feat/controller-ai; nothing has shipped, so the inference is replaced, not landed first)
 
 1. Settle the case table with the owner's open questions (below).
@@ -54,6 +56,7 @@ The oracle's strongest disagreement with the orchestrator's first position (A): 
 
 ## Decided
 
+- Owner ruling: there is no IFR option. IFR traffic on an instrument approach is cleared to land or for a low approach, and after the low approach it flies its climb-out and is transferred. IFR traffic on a visual approach that does not land, a low approach included, has gone around and stays with the tower. A touch-and-go, stop-and-go or option always keeps the aircraft with the tower.
 - Owner rulings: the model is C (the controller's plan for after the runway, plus latched runway events; the role is computed from both); after an IFR missed approach the AI Tower transfers the aircraft to approach per its climb-out, at the same 1/2 mile point as a departure; AI position jurisdiction reads the role for airborne traffic, so a SID departure stays with Local until it is transferred (surface jurisdiction stays positional, 7110.65 3-1-3).
 - Owner ruling (on YAAT-4218): VFR departures stay with the tower inside its delegated airspace; with flight following they are sent to departure near the edge after a radar handoff, or to a neighbouring tower; without it they squawk VFR and change to advisory. In this design a VFR departure makes no self check-in with radar; the AI Tower's VFR handling is YAAT-4218's.
 - Orchestrator decision: ClonePatternPhase gains its missing PatternExitPhase branch as the first step, since the 360-on-the-exit-leg row needs it under any model.

@@ -572,7 +572,7 @@ public class OptionClearancePatternModifierTests(ITestOutputHelper output)
             },
             Phases = new PhaseList { AssignedRunway = runway28R },
         };
-        ac.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "01L", null, null);
+        ac.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "01L", null, null, false);
         ac.Pattern.TrafficDirection = PatternDirection.Left;
 
         CommandResult entry = PatternCommandHandler.TryEnterPattern(

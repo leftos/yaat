@@ -59,8 +59,9 @@ public class RadarContextMenuStateTests
 
         Assert.NotNull(tower);
         List<string> headers = Headers(tower);
-        string[] options = ["Cleared for the option 28R", "Touch and go 28R", "Stop and go 28R", "Low approach 28R"];
+        string[] options = ["Cleared for the option 28R", "Touch and go 28R", "Stop and go 28R"];
         Assert.All(options, option => Assert.Equal(offered, headers.Contains(option)));
+        Assert.Contains("Low approach 28R", headers);
     }
 
     private static List<string> Headers(MenuItem menu) =>

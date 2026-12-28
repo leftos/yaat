@@ -204,6 +204,14 @@ Limits how many aircraft may stand on an exit taxiway between two parallel runwa
 "exitCapacity": [ { "runways": ["28R", "28L"], "crossovers": ["Q", "K", "T"], "maxAircraft": 2, "maxAircraftAboveCwt": 1, "cwtThreshold": "G" } ]
 ```
 
+### climbOuts
+
+What IFR traffic flies after a low approach off an instrument approach: a magnetic heading (omit it for runway heading) and an altitude in feet MSL, for one runway end or, with no `runway`, as the airport's default. With no entry it flies runway heading to field elevation plus 2,000 ft, rounded up to the next hundred. Details: [`climbOuts`](src/Yaat.Sim/Data/ARTCCs/README.md#climbouts).
+
+```json
+"climbOuts": [ { "runway": "28R", "heading": 280, "altitude": 3000, "notes": "SOP paragraph" } ]
+```
+
 ### movementAreaTaxiways and nonMovementTaxilanes
 
 Overrides YAAT's inferred verdict for a taxiway name, either way: movement area, or ramp taxilane. The verdict drives how pilots behave on ramps, tug moves and routing. Use it only for a real exception that the inference rules cannot see. A name in both lists is movement area. Details: [`movementAreaTaxiways` / `nonMovementTaxilanes`](src/Yaat.Sim/Data/ARTCCs/README.md#movementareataxiways--nonmovementtaxilanes).

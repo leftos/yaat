@@ -12,7 +12,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// airborne IFR fixed-wing aircraft whose role is <see cref="TowerTrafficRole.Departure"/> under a plan for one of the
 /// airport's runways (<see cref="AircraftState.TowerPlan"/>), whatever its phase and even with its phase chain cleared, while
 /// it is within <see cref="WatchRadiusNm"/> of that runway. Closed traffic, a VFR or visual go-around, an arrival and an
-/// option's climb-out before its runway operation never read as departures, and a VFR or helicopter departure is left alone.
+/// IFR low approach before its runway operation never read as departures, and a VFR or helicopter departure is left alone.
 /// The plan says where the transfer becomes due (<see cref="TransferAt"/>): <see cref="HandoffClearOfRunwayNm"/> from the
 /// runway's threshold-to-end segment (along the course once past the end, abeam it for a turn before the end); never on a
 /// pattern exit's legs, whose completion on the exit heading rewrites the plan (AIM 4-3-3); and for a missed approach off an
@@ -20,7 +20,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// turned before the threshold (§4-8-12). Think time and pacing then apply as for every rule. A military turboprop or
 /// turbojet other than a transport or cargo type (<see cref="IsMilitaryTurbojetOrTurboprop"/>) is not transferred below
 /// <see cref="MilitaryMinAglFt"/> above the runway (§3-9-3.b.2). The transfer is made once per departure: an aircraft seen
-/// with any other role (brought back for another approach or option) is re-armed, so its next climb-out is transferred again.
+/// with any other role (brought back for another approach) is re-armed, so its next climb-out is transferred again.
 /// It scans the whole snapshot, since a SID departure's phase is no tower-cab phase. A pilot already tuned to a radar
 /// position (the student's included) is left alone, and so is one tuned to nothing (on the student's frequency) when the
 /// student's own position is its departure position. With no departure position found nothing is said, and the miss is
@@ -208,7 +208,7 @@ public sealed class HandToDepartureRule : IDecisionRule
     }
 
     /// <summary>
-    /// Re-arms the transfer for a departure seen with any other role (brought back for another approach or option, landed): a
+    /// Re-arms the transfer for a departure seen with any other role (brought back for another approach, landed): a
     /// memo marked <see cref="GroundIntent.HandedToDeparture"/> forgets it, so the next climb-out is transferred as a new
     /// departure (7110.65 §4-8-12).
     /// </summary>

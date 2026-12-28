@@ -228,6 +228,8 @@ runway (read by the circuit/final/landing phases). Subsequent circuits auto-cycl
 that changes the runway (`TryChangePatternDirection`, `ApplyRebuiltPatternChain`) writes `PatternRunway` too; a stale
 one built the next circuit on the runway the aircraft had been told to leave. A helicopter's `MLT`/`MRT` naming a runway after takeoff takes that path too (`TryRestateTakeoffClearanceCircuit` leaves a helicopter's takeoff on the plain pattern-direction path), so it moves both `AssignedRunway` and `PatternRunway`.
 
+**No circuit after an IFR low approach.** A bare `LA` to IFR traffic on an instrument approach stores no pattern direction, and the low approach is followed by its climb-out, not a circuit ([phases.md](phases.md), *IFR low approach climb-out*).
+
 **Armed pattern runway — `COPT/TG/SG/LA MLT <rwy> [alt]`.** The option clearances take the `CTO` pattern modifier with a
 runway (`DepartureCommandParser.ParsePatternModifierArgs` is the shared token parse). `TrySetupTouchAndGo`/`…StopAndGo`/
 `…LowApproach`/`…ClearedForOption` stamp `Phases.PatternRunway` (and the direction / altitude override) while

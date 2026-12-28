@@ -507,6 +507,25 @@ An entry takes one of two forms. The one-runway form (`runway` and `taxiway`) go
 
 An entry that fails any of the checks above is skipped with a warning at load, as is one that gives both forms (`runway` or `taxiway` together with `runways` or `crossovers`), a `null` for `runways` or `crossovers`, or a crossovers entry with a blank or repeated taxiway, a null taxiway, or other than two distinct runways. An entry that loads but does not resolve on the airport's live layout to exactly one hold-short-to-hold-short stretch logs an Error and is ignored for that layout, so exits there behave as if it were absent; a crossover must resolve to the same pair of bars when walked from each runway's side, or only that taxiway is ignored; `ExitCapacitySidecarTests` fails on such an entry. Worked example: [`ZOA/Airports/sfo.json`](ZOA/Airports/sfo.json).
 
+### `climbOuts`
+
+What IFR traffic flies after a low approach off an instrument approach, where the facility's SOP names it. With no entry the aircraft flies runway heading and climbs to field elevation plus 2,000 ft, rounded up to the next hundred.
+
+```json
+"climbOuts": [
+  { "runway": "28R", "heading": 280, "altitude": 3000, "notes": "SOP paragraph" }
+]
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `climbOuts[].runway` | string | No | Runway end the entry is for, e.g. `"28R"`. Zero-pad-normalized at load. Omitted: the airport's default, used by every runway without its own entry |
+| `climbOuts[].heading` | int | No | Magnetic heading, 1 to 360. Omitted: runway heading |
+| `climbOuts[].altitude` | int | Yes | Altitude to climb to, feet MSL, above zero |
+| `climbOuts[].notes` | string | No | SOP source. Informational only |
+
+An entry that fails any of the checks above, or repeats a runway or the default within one file, is skipped with a warning at load. Across files the last one wins, per runway and for the default.
+
 ### `blockedTurns`
 
 Corners where no aircraft may turn through, whichever way it comes. Each entry is an ordered `path` of at least three waypoints tracing an L through the corner's apex; the middle point is the apex. Unlike `oneWayEdges` there is no `block` field and no wake-class exemption: the block is always both ways and always hard. Neither auto-routing nor an explicit `TAXI` clearance may turn through the corner, and Ground View hides the corner's fillet arc.

@@ -71,10 +71,10 @@ public class DataGridContextMenuStateTests
         Assert.DoesNotContain(headers, h => h.StartsWith("Line up and wait", StringComparison.Ordinal));
         Assert.DoesNotContain(headers, h => h.StartsWith("Cleared for takeoff", StringComparison.Ordinal));
 
-        // VFR-only option clearances hidden for IFR.
+        // VFR-only option clearances hidden for IFR; a low approach is not one of them.
+        Assert.Contains("Low approach 28R", headers);
         Assert.DoesNotContain(headers, h => h.StartsWith("Touch and go", StringComparison.Ordinal));
         Assert.DoesNotContain(headers, h => h.StartsWith("Stop and go", StringComparison.Ordinal));
-        Assert.DoesNotContain(headers, h => h.StartsWith("Low approach", StringComparison.Ordinal));
         Assert.DoesNotContain(headers, h => h.StartsWith("Cleared for the option", StringComparison.Ordinal));
     }
 

@@ -13,6 +13,7 @@ All Commands
   Runway
     Cleared to land 30 alias:CLAND
     Force landing 30 alias:CLANDF
+    Low approach 30 alias:LA
     Go around 30 alias:GA
   Vectors
     HEADING [disabled]

@@ -8,6 +8,8 @@
 - A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
 - A pilot told to go behind another aircraft names it in the read-back, such as "behind the Hawaiian heavy".
+- An IFR aircraft cleared LA on an instrument approach climbs out on runway heading, or the airport's own climb-out, instead of joining the pattern.
+- LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
 
 ### Fixed
 

@@ -55,6 +55,7 @@ public class AircraftCommandApplicabilityTests
         Assert.False(AircraftCommandApplicability.CanCancelTakeoff(null));
         Assert.False(AircraftCommandApplicability.CanClearToLand(null));
         Assert.False(AircraftCommandApplicability.CanIssueVfrOption(null, VfrCommandsForIfr.All));
+        Assert.False(AircraftCommandApplicability.CanIssueLowApproach(null));
         Assert.False(AircraftCommandApplicability.CanGoAround(null));
         Assert.False(AircraftCommandApplicability.CanCancelLandingClearance(null));
         Assert.False(AircraftCommandApplicability.CanExitRunway(null));
@@ -148,7 +149,23 @@ public class AircraftCommandApplicabilityTests
         Assert.Equal(expected, AircraftCommandApplicability.CanClearToLand(Ac(phase, false, "VFR")));
     }
 
-    // --- Arrivals: VFR options (touch-and-go / stop-and-go / low approach / option) ---
+    // --- Arrivals: Low approach (both rules, the "cleared to land" window but for a go-around, where the sim refuses it) ---
+
+    [Theory]
+    [InlineData("FinalApproach", true)]
+    [InlineData("ApproachNav", true)]
+    [InlineData("Downwind", true)]
+    [InlineData("GoAround", false)]
+    [InlineData("Landing", false)]
+    [InlineData("InitialClimb", false)]
+    [InlineData("", false)]
+    public void CanIssueLowApproach_ByPhase_RuleIndependent(string phase, bool expected)
+    {
+        Assert.Equal(expected, AircraftCommandApplicability.CanIssueLowApproach(Ac(phase, false, "IFR")));
+        Assert.Equal(expected, AircraftCommandApplicability.CanIssueLowApproach(Ac(phase, false, "VFR")));
+    }
+
+    // --- Arrivals: VFR options (touch-and-go / stop-and-go / option) ---
 
     [Theory]
     [InlineData("FinalApproach", "VFR", VfrCommandsForIfr.None, true)]
@@ -215,6 +232,7 @@ public class AircraftCommandApplicabilityTests
         ac.HasQueuedPatternEntry = true;
         Assert.True(AircraftCommandApplicability.CanClearToLand(ac));
         Assert.True(AircraftCommandApplicability.CanIssueVfrOption(ac, VfrCommandsForIfr.None));
+        Assert.True(AircraftCommandApplicability.CanIssueLowApproach(ac));
     }
 
     // --- Arrivals: Cancel landing clearance (only when a clearance is set) ---

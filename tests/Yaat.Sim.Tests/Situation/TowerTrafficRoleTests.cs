@@ -14,17 +14,19 @@ public class TowerTrafficRoleTests
 {
     private static RunwayInfo Oak30 => NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30");
 
-    private static TowerPlan Transfer(int stamp) => new(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, Oak30, stamp, false);
+    private static TowerPlan Transfer(int stamp) => new(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, Oak30, stamp, false, ClosedTraffic.None);
 
-    private static TowerPlan TransferOnTheExitHeading(int stamp) => new(AfterRunway.Transfer, TransferAt.ExitHeading, Oak30, stamp, false);
+    private static TowerPlan TransferOnTheExitHeading(int stamp) =>
+        new(AfterRunway.Transfer, TransferAt.ExitHeading, Oak30, stamp, false, ClosedTraffic.None);
 
-    private static TowerPlan TransferNow(int stamp) => new(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, Oak30, stamp, true);
+    private static TowerPlan TransferNow(int stamp) =>
+        new(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, Oak30, stamp, true, ClosedTraffic.None);
 
-    private static TowerPlan Keep(int stamp) => new(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, Oak30, stamp, false);
+    private static TowerPlan Keep(int stamp) => new(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, Oak30, stamp, false, ClosedTraffic.None);
 
-    private static TowerPlan KeepNow(int stamp) => new(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, Oak30, stamp, true);
+    private static TowerPlan KeepNow(int stamp) => new(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, Oak30, stamp, true, ClosedTraffic.Assigned);
 
-    private static TowerPlan FullStop(int stamp) => new(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, Oak30, stamp, false);
+    private static TowerPlan FullStop(int stamp) => new(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, Oak30, stamp, false, ClosedTraffic.None);
 
     public static TheoryData<string, TowerPlan?, int, bool, bool, TowerTrafficRole> Cases =>
         new()
@@ -87,7 +89,7 @@ public class TowerTrafficRoleTests
     [Fact]
     public void RoleOf_AnUndefinedAfterRunway_Throws()
     {
-        var plan = new TowerPlan((AfterRunway)9, TransferAt.RunwayEndHalfMile, Oak30, 0, false);
+        var plan = new TowerPlan((AfterRunway)9, TransferAt.RunwayEndHalfMile, Oak30, 0, false, ClosedTraffic.None);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => TowerTrafficRoles.RoleOf(plan, 0, false, true));
     }

@@ -38,13 +38,17 @@ public sealed record PendingEntryModifier(PendingEntryModifierKind Kind, Pattern
 ///
 /// <para><see cref="AtOrAboveFt"/> is a restricted low approach's altitude (<c>LA 6</c>, 7110.65 3-10-10), installed on the
 /// low approach the queued entry builds; null for every other clearance and for an unrestricted low approach.</para>
+///
+/// <para><see cref="HasTrafficPattern"/> says the clearance was given with a traffic pattern (<c>TG MRT</c>), whose closed
+/// traffic the tower plan takes on when the queued entry fires.</para>
 /// </summary>
 public sealed record PendingLandingClearance(
     ClearanceType Clearance,
     string RunwayId,
     string? PatternRunwayId,
     int? PatternAltitudeFt,
-    int? AtOrAboveFt
+    int? AtOrAboveFt,
+    bool HasTrafficPattern
 );
 
 /// <summary>
@@ -195,6 +199,7 @@ public class AircraftPattern
             PendingLandingClearancePatternRunwayId = PendingLandingClearance?.PatternRunwayId,
             PendingLandingClearancePatternAltitudeFt = PendingLandingClearance?.PatternAltitudeFt,
             PendingLandingClearanceAtOrAboveFt = PendingLandingClearance?.AtOrAboveFt,
+            PendingLandingClearanceHasTrafficPattern = PendingLandingClearance is { HasTrafficPattern: true } ? true : null,
             PendingCrossingPatternRunway = PendingRunwayCrossing?.PatternRunway,
             PendingCrossingCrossedRunway = PendingRunwayCrossing?.CrossedRunway,
             PendingCrossingTightestFlyableNm = PendingRunwayCrossing?.TightestFlyableNm,
@@ -221,7 +226,8 @@ public class AircraftPattern
                         dto.PendingLandingClearanceRunwayId,
                         dto.PendingLandingClearancePatternRunwayId,
                         dto.PendingLandingClearancePatternAltitudeFt,
-                        dto.PendingLandingClearanceAtOrAboveFt
+                        dto.PendingLandingClearanceAtOrAboveFt,
+                        dto.PendingLandingClearanceHasTrafficPattern ?? false
                     )
                     : null,
             PendingRunwayCrossing =

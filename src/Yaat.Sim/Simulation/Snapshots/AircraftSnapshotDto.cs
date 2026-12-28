@@ -453,7 +453,7 @@ public sealed class AircraftSnapshotDto
 
 // --- Nested DTOs ---
 
-/// <summary>A <see cref="Situation.TowerPlan"/>: its two enums as their integer values.</summary>
+/// <summary>A <see cref="Situation.TowerPlan"/>: its enums as their integer values.</summary>
 public sealed class TowerPlanDto
 {
     public required int AfterRunway { get; init; }
@@ -461,6 +461,13 @@ public sealed class TowerPlanDto
     public required RunwayInfoDto Runway { get; init; }
     public required int OperationCount { get; init; }
     public required bool Immediate { get; init; }
+
+    /// <summary>
+    /// A keep's closed traffic (<see cref="Situation.ClosedTraffic"/>); null, and left out of the JSON, for any other plan. A keep
+    /// without it restores as closed traffic given on its own when it is in effect, else as none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ClosedTraffic { get; init; }
 }
 
 /// <summary>A <see cref="Yaat.Sim.LastRunwayUse"/>.</summary>

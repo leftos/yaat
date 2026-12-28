@@ -1,9 +1,13 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Situation;
 using Yaat.Sim.Tests.ControllerAi;
 
@@ -11,7 +15,7 @@ namespace Yaat.Sim.Tests.Situation;
 
 /// <summary>
 /// The tower plan (<see cref="AircraftState.TowerPlan"/>) each command writes through the real dispatch path at KOAK: the takeoff
-/// clearance by its departure instruction, the landing and option clearances by flight rules and approach, closed traffic at
+/// clearance by its departure instruction, the landing and option clearances (only an IFR low approach transfers), closed traffic at
 /// once unless an option is still to be flown, pattern entries and sequencing unless a landing-type plan stands, approach
 /// clearances (in place too) re-deriving an option still to come, a cancelled IFR plan, an on-final spawn, a vector on a
 /// pattern exit, WARP, a queued block when it fires, and nothing from a dry run that is refused.
@@ -185,20 +189,31 @@ public class TowerPlanWriterTests
     [Theory]
     [InlineData("TG")]
     [InlineData("SG")]
-    [InlineData("LA")]
     [InlineData("COPT")]
-    public void Option_IfrOnAnInstrumentApproach_Transfers(string option)
+    public void TouchAndGoStopAndGoAndOption_IfrOnAnInstrumentApproach_Keep(string option)
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
 
         AircraftState aircraft = Send(engine, Ifr, option);
 
+        AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "30", immediate: false);
+    }
+
+    [Fact]
+    public void LowApproach_IfrOnAnInstrumentApproach_Transfers()
+    {
+        SimulationEngine engine = IfrOnFinal30();
+        Send(engine, Ifr, "CAPP I30 OAK");
+
+        AircraftState aircraft = Send(engine, Ifr, "LA");
+
         AssertPlan(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, "30", immediate: false);
     }
 
     [Theory]
     [InlineData("TG")]
+    [InlineData("LA")]
     [InlineData("COPT")]
     public void Option_IfrOnAVisualApproach_Keeps(string option)
     {
@@ -212,23 +227,23 @@ public class TowerPlanWriterTests
     }
 
     [Fact]
-    public void Option_IfrOnAnInstrumentApproach_WithATrafficPattern_Keeps()
+    public void LowApproach_IfrOnAnInstrumentApproach_WithATrafficPattern_Keeps()
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
 
-        AircraftState aircraft = Send(engine, Ifr, "TG MRT");
+        AircraftState aircraft = Send(engine, Ifr, "LA MRT");
 
         AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "30", immediate: false);
     }
 
     [Fact]
-    public void Option_IfrWithNoActiveApproach_Transfers()
+    public void LowApproach_IfrWithNoActiveApproach_Transfers()
     {
         SimulationEngine engine = IfrOnFinal30();
         Assert.Null(engine.FindAircraft(Ifr)!.Phases?.ActiveApproach);
 
-        AircraftState aircraft = Send(engine, Ifr, "TG");
+        AircraftState aircraft = Send(engine, Ifr, "LA");
 
         AssertPlan(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, "30", immediate: false);
     }
@@ -238,7 +253,19 @@ public class TowerPlanWriterTests
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
-        AircraftState aircraft = Send(engine, Ifr, "TG");
+        Send(engine, Ifr, "TG");
+
+        AircraftState aircraft = Send(engine, Ifr, "CAPP I30 OAK");
+
+        AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "30", immediate: false);
+    }
+
+    [Fact]
+    public void ReissuedApproach_InPlace_KeepsThePendingLowApproachTransfer()
+    {
+        SimulationEngine engine = IfrOnFinal30();
+        Send(engine, Ifr, "CAPP I30 OAK");
+        AircraftState aircraft = Send(engine, Ifr, "LA");
         AssertPlan(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, "30", immediate: false);
 
         aircraft = Send(engine, Ifr, "CAPP I30 OAK");
@@ -247,11 +274,11 @@ public class TowerPlanWriterTests
     }
 
     [Fact]
-    public void VisualApproach_AfterAnInstrumentTouchAndGo_KeepsPending()
+    public void VisualApproach_AfterAnInstrumentLowApproach_KeepsPending()
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
-        Send(engine, Ifr, "TG");
+        Send(engine, Ifr, "LA");
         Send(engine, Ifr, "RFIS");
 
         AircraftState aircraft = Send(engine, Ifr, "CVA 30");
@@ -260,24 +287,49 @@ public class TowerPlanWriterTests
     }
 
     [Fact]
-    public void InstrumentApproach_AfterAVisualTouchAndGo_TransfersPending()
+    public void InstrumentApproach_AfterAVisualLowApproach_KeepsUntilTheLowApproachIsClearedAgain_ThenTransfers()
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "RFIS");
         Send(engine, Ifr, "CVA 30");
-        Send(engine, Ifr, "TG");
+        Send(engine, Ifr, "LA");
 
+        // The new approach's phase list holds no landing-type clearance, so no low approach is stored.
         AircraftState aircraft = Send(engine, Ifr, "CAPP I30 OAK");
+        Assert.Null(aircraft.Phases?.LandingClearance);
+        AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "30", immediate: false);
+
+        aircraft = Send(engine, Ifr, "LA");
 
         AssertPlan(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, "30", immediate: false);
     }
 
     [Fact]
-    public void CancelIfr_WithAPendingOptionTransfer_KeepsPending()
+    public void LowApproach_AmendingATouchAndGo_IfrOnAnInstrumentApproach_Transfers()
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
         Send(engine, Ifr, "TG");
+
+        AircraftState aircraft = Send(engine, Ifr, "LA");
+
+        AssertPlan(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, "30", immediate: false);
+    }
+
+    [Fact]
+    public void LowApproach_IfrInClosedTraffic_Keeps()
+    {
+        AircraftState aircraft = Send(IfrOnFinal30(), Ifr, "MLT, LA");
+
+        AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "30", immediate: false);
+    }
+
+    [Fact]
+    public void CancelIfr_WithAPendingLowApproachTransfer_KeepsPending()
+    {
+        SimulationEngine engine = IfrOnFinal30();
+        Send(engine, Ifr, "CAPP I30 OAK");
+        Send(engine, Ifr, "LA");
 
         AircraftState aircraft = Send(engine, Ifr, "CIFR");
 
@@ -355,11 +407,11 @@ public class TowerPlanWriterTests
     }
 
     [Fact]
-    public void ClosedTraffic_OverAPendingOptionTransfer_KeepsPendingUntilTouchdown()
+    public void ClosedTraffic_OverAPendingLowApproachTransfer_KeepsPendingUntilTheThreshold()
     {
         SimulationEngine engine = IfrOnFinal30();
         Send(engine, Ifr, "CAPP I30 OAK");
-        Send(engine, Ifr, "TG");
+        Send(engine, Ifr, "LA");
 
         AircraftState aircraft = Send(engine, Ifr, "MLT");
 
@@ -377,6 +429,44 @@ public class TowerPlanWriterTests
 
         AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "28R", immediate: false);
     }
+
+    [Theory]
+    [InlineData("TG", "TG MRT", ClosedTraffic.Assigned, false)]
+    [InlineData("LA", "TG MRT", ClosedTraffic.WithClearance, false)]
+    [InlineData("LA", "LA MRT", ClosedTraffic.WithClearance, false)]
+    [InlineData("LA", "LA MRT", ClosedTraffic.WithClearance, true)]
+    public void PreIssuedPatternClearance_OverAPlanInEffect_WaitsForTheEntry(string flown, string preIssued, ClosedTraffic after, bool roundTrip)
+    {
+        SimulationEngine engine = VfrOnFinal28R();
+        Send(engine, Vfr, flown);
+        AiTestFixture.TickUntil(engine, Vfr, ac => ac.RunwayOperationCount > 0, 600);
+        AiTestFixture.TickUntil(engine, Vfr, ac => ac.Phases?.CurrentPhase is UpwindPhase or CrosswindPhase or DownwindPhase, 600);
+        Send(engine, Vfr, "DCT VPCOL; ERD 28R");
+        AircraftState aircraft = Aircraft(engine, Vfr);
+        TowerPlan? standing = aircraft.TowerPlan;
+
+        aircraft = Send(engine, Vfr, preIssued);
+
+        Assert.Equal(standing, aircraft.TowerPlan);
+        Assert.Equal(TowerTrafficRole.Pattern, TowerTrafficRoles.RoleOf(aircraft, engine.Scenario!.StudentPosition));
+        if (roundTrip)
+        {
+            string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+            engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+        }
+
+        aircraft = AiTestFixture.TickUntil(engine, Vfr, ac => ac.Pattern.PendingLandingClearance is null, 1800);
+        AssertPlan(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, "28R", immediate: false);
+        Assert.Equal(after, aircraft.TowerPlan?.ClosedTraffic);
+
+        int operations = aircraft.RunwayOperationCount;
+        AiTestFixture.TickUntil(engine, Vfr, ac => ac.RunwayOperationCount > operations, 1800);
+        aircraft = AiTestFixture.TickUntil(engine, Vfr, ac => ac.Phases?.CurrentPhase is DownwindPhase, 900);
+        Assert.Equal(PatternDirection.Right, aircraft.Phases?.TrafficDirection);
+    }
+
+    private static AircraftState Aircraft(SimulationEngine engine, string callsign) =>
+        engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} left the world");
 
     [Fact]
     public void ClearedApproach_WritesFullStop()

@@ -3,6 +3,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Situation;
 
@@ -31,6 +32,7 @@ public static class TowerPlanWriter
         Sequence,
         Clear,
         CancelIfr,
+        GoAround,
     }
 
     /// <summary>Writes the plan a command that applied states, after its handler ran (so the phase list holds its runway).</summary>
@@ -49,8 +51,9 @@ public static class TowerPlanWriter
     }
 
     /// <summary>
-    /// Writes an approach clearance's plan: a full stop, except that a landing-type or climb-out plan not yet in effect is
-    /// re-derived from the new approach kind (7110.65 4-8-12: climb-out instructions apply upon completion of the approach).
+    /// Writes an approach clearance's plan: a full stop, except that a landing-type or climb-out plan not yet in effect stands
+    /// while its clearance does (7110.65 4-8-12: climb-out instructions apply upon completion of the approach), and closed traffic
+    /// ends with an approach built anew.
     /// </summary>
     /// <param name="aircraft">The aircraft cleared for the approach.</param>
     public static void ApplyApproachClearance(AircraftState aircraft) => Write(aircraft, ApproachPlan(aircraft), "approach clearance");
@@ -59,7 +62,8 @@ public static class TowerPlanWriter
     /// Writes a go-around's plan, in effect at once: VFR traffic, IFR traffic off a visual approach and traffic re-entering the
     /// pattern stay with the tower; IFR traffic flying a missed approach off an instrument approach is transferred once past the
     /// landing threshold and 1/2 mile clear (<see cref="TransferAt.PastThreshold"/>, 7110.65 4-8-12), a simplification: the
-    /// transfer point of a missed approach is the facility's.
+    /// transfer point of a missed approach is the facility's. A go-around that re-enters the pattern leaves closed traffic in
+    /// force, also when the clearance that gave it is cancelled with the approach.
     /// </summary>
     /// <param name="aircraft">The aircraft going around.</param>
     /// <param name="reentersPattern">Whether the go-around re-enters the traffic pattern.</param>
@@ -67,7 +71,20 @@ public static class TowerPlanWriter
     {
         AfterRunway afterRunway = (reentersPattern || !IsOnAnInstrumentApproach(aircraft)) ? AfterRunway.Keep : AfterRunway.Transfer;
         TransferAt transferAt = (afterRunway == AfterRunway.Transfer) ? TransferAt.PastThreshold : TransferAt.RunwayEndHalfMile;
-        Write(aircraft, New(aircraft, afterRunway, transferAt, immediate: true), "go-around");
+        bool staysInClosedTraffic = reentersPattern && (aircraft.TowerPlan is { ClosedTraffic: not ClosedTraffic.None });
+        ClosedTraffic closedTraffic = staysInClosedTraffic ? ClosedTraffic.Assigned : ClosedTraffic.None;
+        Write(aircraft, New(aircraft, afterRunway, transferAt, immediate: true, closedTraffic), "go-around");
+    }
+
+    /// <summary>
+    /// A clearance pre-issued with a traffic pattern takes effect on the circuit its queued entry has just built: a pending keep,
+    /// with that pattern's closed traffic unless closed traffic is already in force.
+    /// </summary>
+    /// <param name="aircraft">The aircraft whose queued pattern entry built the circuit.</param>
+    public static void ApplyPreIssuedTrafficPattern(AircraftState aircraft)
+    {
+        ClosedTraffic closedTraffic = IsInClosedTraffic(aircraft) ? ClosedTraffic.Assigned : ClosedTraffic.WithClearance;
+        Write(aircraft, PendingKeep(aircraft, closedTraffic), "pre-issued traffic pattern");
     }
 
     /// <summary>
@@ -99,6 +116,7 @@ public static class TowerPlanWriter
             PlanWrite.Vector => VectoredPlan(aircraft),
             PlanWrite.Sequence => aircraft.TowerPlan ?? FullStopPlan(aircraft),
             PlanWrite.CancelIfr => CancelIfrPlan(aircraft),
+            PlanWrite.GoAround => GoAroundPatternPlan(aircraft, command),
             _ => throw new ArgumentOutOfRangeException(nameof(write), write, "Not a defined PlanWrite value"),
         };
 
@@ -133,7 +151,7 @@ public static class TowerPlanWriter
             CanonicalCommandType.Timer => PlanWrite.Nothing,
             CanonicalCommandType.Bookmark => PlanWrite.Nothing,
             CanonicalCommandType.LineUpAndWait => PlanWrite.Nothing,
-            CanonicalCommandType.GoAround => PlanWrite.Nothing,
+            CanonicalCommandType.GoAround => PlanWrite.GoAround,
             CanonicalCommandType.CancelLandingClearance => PlanWrite.Nothing,
             CanonicalCommandType.TurnCrosswind => PlanWrite.Nothing,
             CanonicalCommandType.TurnDownwind => PlanWrite.Nothing,
@@ -396,9 +414,9 @@ public static class TowerPlanWriter
     private static TowerPlan? TakeoffPlan(AircraftState aircraft, ParsedCommand command) =>
         DepartureOf(command) switch
         {
-            ClosedTrafficDeparture => New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: true),
-            PatternExitDeparture => New(aircraft, AfterRunway.Transfer, TransferAt.ExitHeading, immediate: true),
-            _ => New(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, immediate: true),
+            ClosedTrafficDeparture => New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: true, ClosedTraffic.Assigned),
+            PatternExitDeparture => New(aircraft, AfterRunway.Transfer, TransferAt.ExitHeading, immediate: true, ClosedTraffic.None),
+            _ => New(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, immediate: true, ClosedTraffic.None),
         };
 
     private static DepartureInstruction? DepartureOf(ParsedCommand command) =>
@@ -410,33 +428,87 @@ public static class TowerPlanWriter
         };
 
     /// <summary>
-    /// A touch-and-go, stop-and-go, low approach or option, in effect after its runway operation (7110.65 3-8-2). A traffic
-    /// pattern modifier, VFR traffic and traffic on a visual approach stay with the tower. IFR traffic on an instrument approach
-    /// is transferred: by its standing climb-out (4-8-12 NOTE), kept when it stands in closed traffic, else about 1/2 mile beyond
-    /// the runway end.
+    /// A touch-and-go, stop-and-go, low approach or option, in effect after its runway operation (7110.65 3-8-2). A touch-and-go,
+    /// stop-and-go or option is a VFR operation and always stays with the tower, and so does a low approach given with a traffic
+    /// pattern or to an aircraft in closed traffic (<see cref="IsInClosedTraffic"/>). Any other low approach is planned by its
+    /// approach (<see cref="LowApproachPlanByApproach"/>).
     /// </summary>
     private static TowerPlan? OptionPlan(AircraftState aircraft, ParsedCommand command)
     {
-        if (HasTrafficPattern(command) || !IsOnAnInstrumentApproach(aircraft))
+        ClosedTraffic closedTraffic = ClosedTrafficUnder(aircraft, command);
+        if (aircraft.Phases is null)
         {
-            return PendingKeep(aircraft);
+            return PreIssuedOptionPlan(aircraft, command, closedTraffic);
         }
 
-        return aircraft.TowerPlan switch
-        {
-            { AfterRunway: AfterRunway.Keep } => New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: false),
-            { AfterRunway: AfterRunway.Transfer } standing => New(aircraft, AfterRunway.Transfer, standing.TransferAt, immediate: false),
-            _ => New(aircraft, AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, immediate: false),
-        };
+        return ((command is LowApproachCommand) && (closedTraffic == ClosedTraffic.None))
+            ? LowApproachPlanByApproach(aircraft)
+            : PendingKeep(aircraft, closedTraffic);
     }
 
-    private static bool HasTrafficPattern(ParsedCommand command) =>
+    /// <summary>
+    /// The closed traffic an option-type clearance leaves in force: the one in force before it, else its own. A touch-and-go,
+    /// stop-and-go or option always brings its own; a low approach only with a traffic pattern.
+    /// </summary>
+    private static ClosedTraffic ClosedTrafficUnder(AircraftState aircraft, ParsedCommand command)
+    {
+        if (IsInClosedTraffic(aircraft))
+        {
+            return ClosedTraffic.Assigned;
+        }
+
+        return command is LowApproachCommand { TrafficPattern: null } ? ClosedTraffic.None : ClosedTraffic.WithClearance;
+    }
+
+    private static PatternDirection? TrafficPatternOf(ParsedCommand command) =>
         command switch
         {
-            TouchAndGoCommand tg => tg.TrafficPattern is not null,
-            StopAndGoCommand sg => sg.TrafficPattern is not null,
-            LowApproachCommand la => la.TrafficPattern is not null,
-            ClearedForOptionCommand option => option.TrafficPattern is not null,
+            TouchAndGoCommand touchAndGo => touchAndGo.TrafficPattern,
+            StopAndGoCommand stopAndGo => stopAndGo.TrafficPattern,
+            LowApproachCommand lowApproach => lowApproach.TrafficPattern,
+            ClearedForOptionCommand option => option.TrafficPattern,
+            _ => null,
+        };
+
+    /// <summary>
+    /// An option-type clearance given while the pattern entry it is for is still queued. With a traffic pattern and no plan in
+    /// effect, it writes its plan for the runway the clearance names, which the entry leaves standing; a plan in effect stands
+    /// until the entry fires (<see cref="ApplyPreIssuedTrafficPattern"/>). A bare low approach replaces an earlier clearance's
+    /// closed traffic. Any other plan stands until the entry builds the approach (<see cref="EntryPlan"/>).
+    /// </summary>
+    private static TowerPlan? PreIssuedOptionPlan(AircraftState aircraft, ParsedCommand command, ClosedTraffic closedTraffic) =>
+        closedTraffic switch
+        {
+            ClosedTraffic.WithClearance
+                when (TrafficPatternOf(command) is not null)
+                    && !IsPlanInEffect(aircraft)
+                    && PatternCommandHandler.PreIssuedClearanceRunway(aircraft) is { } runway => new TowerPlan(
+                AfterRunway.Keep,
+                TransferAt.RunwayEndHalfMile,
+                runway,
+                aircraft.RunwayOperationCount,
+                Immediate: false,
+                closedTraffic
+            ),
+            ClosedTraffic.None when aircraft.TowerPlan is { ClosedTraffic: ClosedTraffic.WithClearance } replaced => replaced with
+            {
+                ClosedTraffic = ClosedTraffic.None,
+            },
+            _ => aircraft.TowerPlan,
+        };
+
+    private static bool IsPlanInEffect(AircraftState aircraft) =>
+        (aircraft.TowerPlan is { } plan) && TowerTrafficRoles.InEffect(plan, aircraft.RunwayOperationCount);
+
+    /// <summary>
+    /// Whether closed traffic is in force whatever landing-type clearance comes next: given on its own, or with a clearance
+    /// whose runway operation has been flown. One given with a clearance still to be flown goes when another replaces it.
+    /// </summary>
+    internal static bool IsInClosedTraffic(AircraftState aircraft) =>
+        aircraft.TowerPlan?.ClosedTraffic switch
+        {
+            ClosedTraffic.Assigned => true,
+            ClosedTraffic.WithClearance => !IsPending(aircraft),
             _ => false,
         };
 
@@ -444,22 +516,31 @@ public static class TowerPlanWriter
     /// Whether the aircraft is IFR traffic on an instrument approach: not VFR, and not on a visual approach. An IFR aircraft with
     /// no active approach counts as on an instrument approach.
     /// </summary>
-    private static bool IsOnAnInstrumentApproach(AircraftState aircraft) =>
+    internal static bool IsOnAnInstrumentApproach(AircraftState aircraft) =>
         !aircraft.FlightPlan.IsVfr && !ApproachIds.TryParseVisual(aircraft.Phases?.ActiveApproach?.ApproachId, out _);
 
     /// <summary>
-    /// Closed traffic (MLT/MRT) keeps the aircraft in the pattern, in effect at once; over a touch-and-go or option not yet
-    /// flown it stays pending until that runway operation (7110.65 3-8-2), so "TG, MLT" and "MLT, TG" write the same plan.
+    /// Closed traffic (MLT/MRT) keeps the aircraft in the pattern, in effect at once; over a touch-and-go, low approach or option
+    /// not yet flown it stays pending until that runway operation (7110.65 3-8-2), so "TG, MLT" and "MLT, TG" write the same plan.
     /// </summary>
     private static TowerPlan? ClosedTrafficPlan(AircraftState aircraft) =>
-        New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: !IsPending(aircraft));
+        New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: !IsPending(aircraft), ClosedTraffic.Assigned);
+
+    /// <summary>A go-around given with a traffic pattern (GA MLT) is closed traffic given on its own; any other leaves the plan.</summary>
+    private static TowerPlan? GoAroundPatternPlan(AircraftState aircraft, ParsedCommand command) =>
+        ((command is GoAroundCommand { TrafficPattern: not null }) && (aircraft.TowerPlan is { AfterRunway: AfterRunway.Keep } plan))
+            ? plan with
+            {
+                ClosedTraffic = ClosedTraffic.Assigned,
+            }
+            : aircraft.TowerPlan;
 
     /// <summary>
-    /// A cancelled IFR flight plan leaves a pending option climb-out as a pending keep (the aircraft is now VFR); a transfer
-    /// already in effect, a departure's, stands.
+    /// A cancelled IFR flight plan turns a low approach's transfer into a keep (the aircraft is now VFR): still pending before the
+    /// threshold, in effect at once while the low approach is flown past it. Any other transfer in effect, a departure's, stands.
     /// </summary>
     private static TowerPlan? CancelIfrPlan(AircraftState aircraft) =>
-        ((aircraft.TowerPlan is { AfterRunway: AfterRunway.Transfer } plan) && IsPending(aircraft))
+        ((aircraft.TowerPlan is { AfterRunway: AfterRunway.Transfer } plan) && (IsPending(aircraft) || IsFlyingALowApproach(aircraft)))
             ? plan with
             {
                 AfterRunway = AfterRunway.Keep,
@@ -467,10 +548,13 @@ public static class TowerPlanWriter
             }
             : aircraft.TowerPlan;
 
+    private static bool IsFlyingALowApproach(AircraftState aircraft) => aircraft.Phases?.CurrentPhase is LowApproachPhase;
+
     /// <summary>
     /// A pattern entry is the path of an aircraft approaching to land (AIM 4-3-2.b): a full stop, which overwrites a transfer in
     /// effect or a standing full stop (a departure brought back to land is an arrival). A landing-type plan not yet in effect
-    /// and closed traffic stand, and an entry that builds a standing touch-and-go or option ending writes that option's plan.
+    /// and closed traffic stand, and an entry that builds a standing touch-and-go, low approach or option ending writes that
+    /// clearance's plan.
     /// </summary>
     private static TowerPlan? EntryPlan(AircraftState aircraft)
     {
@@ -481,7 +565,7 @@ public static class TowerPlanWriter
 
         if (IsOptionClearance(aircraft.Phases?.LandingClearance))
         {
-            return OptionPlanByApproach(aircraft);
+            return IsInClosedTraffic(aircraft) ? PendingKeep(aircraft, ClosedTraffic.Assigned) : StoredOptionPlan(aircraft);
         }
 
         return (aircraft.TowerPlan is { AfterRunway: AfterRunway.Keep }) ? aircraft.TowerPlan : FullStopPlan(aircraft);
@@ -495,31 +579,51 @@ public static class TowerPlanWriter
                 or ClearanceType.ClearedForOption;
 
     /// <summary>
-    /// An approach clearance writes a full stop, except that an option plan not yet in effect is derived again from the new
-    /// approach: a pending transfer for IFR traffic on an instrument approach, a pending keep otherwise.
+    /// An approach clearance writes a full stop, except over a landing-type plan not yet in effect. One applied in place, which
+    /// keeps the landing-type clearance, leaves that plan as it is; one that builds the approach anew drops the clearance and ends
+    /// closed traffic with it, however it was given, and the aircraft is kept until its next landing-type clearance.
     /// </summary>
-    private static TowerPlan? ApproachPlan(AircraftState aircraft) => IsPending(aircraft) ? OptionPlanByApproach(aircraft) : FullStopPlan(aircraft);
+    private static TowerPlan? ApproachPlan(AircraftState aircraft)
+    {
+        if (!IsPending(aircraft))
+        {
+            return FullStopPlan(aircraft);
+        }
+
+        return IsOptionClearance(aircraft.Phases?.LandingClearance) ? aircraft.TowerPlan : PendingKeep(aircraft, ClosedTraffic.None);
+    }
 
     /// <summary>
-    /// An option's plan by the approach flown, pending until its runway operation: IFR traffic on an instrument approach is
-    /// transferred, on a standing climb-out's transfer point or else about 1/2 mile beyond the runway end; other traffic stays.
+    /// The plan of the option-type clearance the phase list holds, with no closed traffic in force: a low approach's by the
+    /// approach flown, a pending keep with its own closed traffic for any other.
     /// </summary>
-    private static TowerPlan? OptionPlanByApproach(AircraftState aircraft) =>
+    private static TowerPlan? StoredOptionPlan(AircraftState aircraft) =>
+        (aircraft.Phases?.LandingClearance is ClearanceType.ClearedLowApproach)
+            ? LowApproachPlanByApproach(aircraft)
+            : PendingKeep(aircraft, ClosedTraffic.WithClearance);
+
+    /// <summary>
+    /// A low approach's plan by the approach flown, pending until its runway operation: IFR traffic on an instrument approach
+    /// flies its climb-out and is transferred, on a standing climb-out's transfer point (7110.65 4-8-12 NOTE) or else about
+    /// 1/2 mile beyond the runway end; VFR traffic and traffic on a visual approach stay with the tower.
+    /// </summary>
+    private static TowerPlan? LowApproachPlanByApproach(AircraftState aircraft) =>
         IsOnAnInstrumentApproach(aircraft)
-            ? New(aircraft, AfterRunway.Transfer, StandingTransferAt(aircraft), immediate: false)
-            : PendingKeep(aircraft);
+            ? New(aircraft, AfterRunway.Transfer, StandingTransferAt(aircraft), immediate: false, ClosedTraffic.None)
+            : PendingKeep(aircraft, ClosedTraffic.None);
 
     private static TransferAt StandingTransferAt(AircraftState aircraft) =>
         (aircraft.TowerPlan is { AfterRunway: AfterRunway.Transfer } standing) ? standing.TransferAt : TransferAt.RunwayEndHalfMile;
 
-    private static TowerPlan? PendingKeep(AircraftState aircraft) => New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: false);
+    private static TowerPlan? PendingKeep(AircraftState aircraft, ClosedTraffic closedTraffic) =>
+        New(aircraft, AfterRunway.Keep, TransferAt.RunwayEndHalfMile, immediate: false, closedTraffic);
 
     /// <summary>A transfer or keep plan written by a landing-type clearance whose runway operation is still to come.</summary>
     private static bool IsPending(AircraftState aircraft) =>
         (aircraft.TowerPlan is { AfterRunway: not AfterRunway.FullStop } plan) && !TowerTrafficRoles.InEffect(plan, aircraft.RunwayOperationCount);
 
     private static TowerPlan? FullStopPlan(AircraftState aircraft) =>
-        New(aircraft, AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, immediate: false);
+        New(aircraft, AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, immediate: false, ClosedTraffic.None);
 
     /// <summary>
     /// The plan after an instruction that leaves the pattern exit: the transfer point moves past the runway end only once no exit
@@ -545,15 +649,22 @@ public static class TowerPlanWriter
             : plan;
 
     /// <summary>A plan for the aircraft's runway, stamped at its runway operations so far; the standing plan when no runway is known.</summary>
-    private static TowerPlan? New(AircraftState aircraft, AfterRunway afterRunway, TransferAt transferAt, bool immediate) =>
+    private static TowerPlan? New(
+        AircraftState aircraft,
+        AfterRunway afterRunway,
+        TransferAt transferAt,
+        bool immediate,
+        ClosedTraffic closedTraffic
+    ) =>
         (aircraft.Phases?.AssignedRunway ?? aircraft.Phases?.DepartureRunway) is { } runway
-            ? new TowerPlan(afterRunway, transferAt, runway, aircraft.RunwayOperationCount, immediate)
+            ? new TowerPlan(afterRunway, transferAt, runway, aircraft.RunwayOperationCount, immediate, closedTraffic)
             : aircraft.TowerPlan;
 
     private static string Describe(TowerPlan? plan) =>
         plan is null
             ? "none"
-            : $"{plan.AfterRunway} {plan.TransferAt} runway {plan.Runway.Designator} at operation {plan.OperationCount}, immediate {plan.Immediate}";
+            : $"{plan.AfterRunway} {plan.TransferAt} runway {plan.Runway.Designator} at operation {plan.OperationCount}, "
+                + $"immediate {plan.Immediate}, closed traffic {plan.ClosedTraffic}";
 
     private static void Write(AircraftState aircraft, TowerPlan? plan, string reason)
     {

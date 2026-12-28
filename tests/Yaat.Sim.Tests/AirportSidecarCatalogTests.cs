@@ -121,6 +121,55 @@ public class AirportSidecarCatalogTests
         Assert.Empty(AirportSidecarCatalog.Empty.GetOneWayConstraints("KOAK"));
     }
 
+    [Fact]
+    public void GetClimbOut_ARunwayEntryBeatsTheAirportDefault_ByIcaoAndFaaAndPaddedDesignator()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK")
+            {
+                ClimbOuts = [new ClimbOutInstruction("09L", 90, 3000, null), new ClimbOutInstruction(null, null, 2500, null)],
+            },
+        ]);
+
+        Assert.Equal(3000, catalog.GetClimbOut("OAK", "09L")?.AltitudeFt);
+        Assert.Equal(3000, catalog.GetClimbOut("KOAK", "9l")?.AltitudeFt);
+        Assert.Equal(2500, catalog.GetClimbOut("OAK", "28R")?.AltitudeFt);
+    }
+
+    [Fact]
+    public void GetClimbOut_NoEntryForTheRunwayAndNoDefault_ReturnsNull()
+    {
+        var catalog = new AirportSidecarCatalog([new AirportSidecar("KOAK") { ClimbOuts = [new ClimbOutInstruction("30", null, 3000, null)] }]);
+
+        Assert.Null(catalog.GetClimbOut("OAK", "28R"));
+        Assert.Null(catalog.GetClimbOut("SFO", "30"));
+        Assert.Null(catalog.GetClimbOut("", "30"));
+    }
+
+    [Fact]
+    public void GetClimbOut_AcrossFiles_TheLastOneWinsPerRunwayAndForTheDefault()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK")
+            {
+                ClimbOuts =
+                [
+                    new ClimbOutInstruction("30", null, 3000, null),
+                    new ClimbOutInstruction("28R", null, 3500, null),
+                    new ClimbOutInstruction(null, null, 2500, null),
+                ],
+            },
+            new AirportSidecar("OAK")
+            {
+                ClimbOuts = [new ClimbOutInstruction("30", 310, 4000, null), new ClimbOutInstruction(null, null, 2000, null)],
+            },
+        ]);
+
+        Assert.Equal(new ClimbOutInstruction("30", 310, 4000, null), catalog.GetClimbOut("OAK", "30"));
+        Assert.Equal(3500, catalog.GetClimbOut("OAK", "28R")?.AltitudeFt);
+        Assert.Equal(2000, catalog.GetClimbOut("OAK", "12")?.AltitudeFt);
+    }
+
     /// <summary>
     /// The ASDE-X landing-taxiway list: null when no sidecar declares it (any taxiway alerts), an empty set when one declares
     /// none, and case-insensitive membership either way, by ICAO and FAA alike.

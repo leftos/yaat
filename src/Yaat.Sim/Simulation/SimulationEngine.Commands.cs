@@ -8,6 +8,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Simulation.Tdls;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Training;
 
 namespace Yaat.Sim.Simulation;
@@ -1041,7 +1042,14 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        bool wasVfr = ac.FlightPlan.IsVfr;
         ac.FlightPlan.FlightRules = rules;
+        if (!wasVfr && ac.FlightPlan.IsVfr)
+        {
+            // The aircraft's IFR ends here as it does by CIFR, so its tower plan changes as CIFR changes it.
+            TowerPlanWriter.Apply(ac, new CancelIfrCommand());
+        }
+
         if (ac.IsShadow && (ac.LiveTraffic is not null))
         {
             ac.LiveTraffic.FlightRulesAmended = true;

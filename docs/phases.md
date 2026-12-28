@@ -162,6 +162,11 @@ These run inside `PhaseRunner` after the current phase advances. They turn one-s
 - **Pattern re-entry from go-around**: After `GoAroundPhase` with `ReenterPattern=true`, set `TrafficDirection` from the persistent `AircraftPattern.TrafficDirection` (falling back to the transient field, then Left) when a runway is assigned.
 - **Pattern auto-cycle**: If the completed phase was a cycle terminator (`TouchAndGoPhase`, `StopAndGoPhase`, `LowApproachPhase`) or a `GoAroundPhase` with `ReenterPattern=true`, AND the queue is complete AND a direction resolves (persistent `AircraftPattern.TrafficDirection`, else the transient `TrafficDirection`) AND `AssignedRunway is not null`, `PatternBuilder` builds the next circuit and appends the leg phases.
 
+  A tower plan that keeps the aircraft (`AfterRunway.Keep`) resolves a direction when none is stored.
+- **IFR low approach climb-out**: checked first. When `LowApproachPhase` completes and the tower plan transfers an IFR aircraft, `LowApproachClimbOut` appends an `InitialClimbPhase` instead of a circuit, whatever direction is stored.
+
+  It clears the landing and approach clearances and flies the airport sidecar's `climbOuts` entry, else runway heading to field elevation plus 2,000 ft.
+
   Landing clearance is cleared (defensively — `GoAroundHelper.InstallGoAroundPhases` already voided it at go-around installation).
 
 Full-stop approaches **do not** auto-cycle. The pattern bit (`TrafficDirection`) is what distinguishes a touch-and-go aircraft from a full-stop arrival.
@@ -605,6 +610,7 @@ VisualApproachHelper.cs        # AIM §5-5-11.a.3 lost-visual-reference conseque
                                # EndVisualLostReference (committed → go-around w/ spoken reason; else level-off + "unable the visual, request vectors"),
                                # VoidVisualApproach (clearance/flags/follow/landing-clearance teardown). Fed by CheckLeadLifecycle + TickVisualDetection.
 TouchAndGoPhase.cs / StopAndGoPhase.cs / LowApproachPhase.cs
+LowApproachClimbOut.cs         # The climb-out after an IFR low approach the tower transfers: sidecar climbOuts heading and altitude, else runway heading and field + 2,000 ft, flown by InitialClimbPhase
 MakeTurnPhase.cs               # 360/270 turn tracking (cumulative degrees, exit heading); clones pattern phase for 360s; slows to holding speed then resumes
 STurnPhase.cs                  # S-turn phase: alternating 30° deviations from final heading for spacing
 VfrHoldPhase.cs                # VFR hold: orbit at current position (HPP) or navigate-then-orbit at fix (HFIX); slows to holding speed then resumes

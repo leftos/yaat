@@ -285,7 +285,7 @@ public class PositionJurisdictionTests
         AircraftState arrival = AiTestFixture.Airborne("AAL1", farOut.Lat, farOut.Lon, 8000);
         arrival.Track.Owner = approach.Identity;
         // What an approach clearance writes, however far out (7110.65 5-9-4 NOTE).
-        arrival.TowerPlan = new TowerPlan(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: false);
+        arrival.TowerPlan = new TowerPlan(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: false, ClosedTraffic.None);
 
         Assert.Equal("NCT_APP", Resolve(engine, arrival, staffed)?.Callsign);
     }
@@ -375,7 +375,7 @@ public class PositionJurisdictionTests
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
         LatLon position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 2);
         AircraftState aircraft = AiTestFixture.Airborne(callsign, position.Lat, position.Lon, 2500);
-        aircraft.TowerPlan = new TowerPlan(afterRunway, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: true);
+        aircraft.TowerPlan = new TowerPlan(afterRunway, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: true, ClosedTraffic.None);
         return aircraft;
     }
 

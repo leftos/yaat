@@ -456,6 +456,37 @@ public sealed class CornerFilletEntry
 }
 
 /// <summary>
+/// On-disk shape of one entry of the unified per-airport sidecar's <c>climbOuts</c> section: what the facility's SOP has an IFR
+/// aircraft fly after a low approach off an instrument approach, validated by <see cref="AirportSidecarLoader"/> into a
+/// <see cref="ClimbOutInstruction"/>.
+/// </summary>
+public sealed class ClimbOutEntry
+{
+    /// <summary>The runway end the entry is for, e.g. <c>"28R"</c>; omitted for the airport's default.</summary>
+    [JsonPropertyName("runway")]
+    public string? Runway { get; set; }
+
+    /// <summary>The magnetic heading to fly, 1 to 360; omitted for runway heading.</summary>
+    [JsonPropertyName("heading")]
+    public int? Heading { get; set; }
+
+    /// <summary>The altitude to climb to and maintain, feet MSL, above zero. Required.</summary>
+    [JsonPropertyName("altitude")]
+    public int? Altitude { get; set; }
+
+    /// <summary>Optional human-readable source, such as the SOP paragraph.</summary>
+    [JsonPropertyName("notes")]
+    public string? Notes { get; set; }
+}
+
+/// <summary>A validated <c>climbOuts</c> entry, produced by <see cref="AirportSidecarLoader"/>.</summary>
+/// <param name="Runway">The normalized runway end, or null for the airport's default.</param>
+/// <param name="HeadingMagnetic">The magnetic heading to fly, 1 to 360, or null for runway heading.</param>
+/// <param name="AltitudeFt">The altitude to climb to and maintain, feet MSL.</param>
+/// <param name="Notes">The entry's notes, or null.</param>
+public sealed record ClimbOutInstruction(string? Runway, int? HeadingMagnetic, int AltitudeFt, string? Notes);
+
+/// <summary>
 /// On-disk shape of a unified per-airport ground sidecar: one airport per JSON file under
 /// <c>Data/ARTCCs/{ARTCC}/Airports/{airport}.json</c>. Consolidates the per-airport ground-routing
 /// overrides (avoided taxiways, preset taxi routes, implicit connectors) that were previously split
@@ -517,6 +548,10 @@ internal sealed class AirportSidecarFile
 
     [JsonPropertyName("exitCapacity")]
     public List<ExitCapacityEntry> ExitCapacity { get; set; } = [];
+
+    /// <summary>What IFR traffic flies after a low approach off an instrument approach, per runway with an airport default.</summary>
+    [JsonPropertyName("climbOuts")]
+    public List<ClimbOutEntry> ClimbOuts { get; set; } = [];
 
     [JsonPropertyName("movementAreaTaxiways")]
     public List<PavementClassEntry> MovementAreaTaxiways { get; set; } = [];
@@ -586,6 +621,9 @@ public sealed record AirportSidecar(string AirportId)
     public IReadOnlyList<ParkingAreaAlias> ParkingAreas { get; init; } = [];
 
     public IReadOnlyList<ExitCapacityRule> ExitCapacity { get; init; } = [];
+
+    /// <summary>The climb-outs after an IFR low approach, in file order: at most one per runway and one airport default.</summary>
+    public IReadOnlyList<ClimbOutInstruction> ClimbOuts { get; init; } = [];
 
     /// <summary>Upper-cased taxiway names forced to movement area, overriding the inferred classification.</summary>
     public IReadOnlyList<string> MovementAreaTaxiways { get; init; } = [];

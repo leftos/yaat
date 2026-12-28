@@ -42,6 +42,19 @@ public class VfrCommandGateTests
         Assert.Equal(allowed, result.Allowed);
     }
 
+    /// <summary>A low approach that puts the aircraft in the pattern is gated as the option clearances are.</summary>
+    [Theory]
+    [InlineData("LA MLT")]
+    [InlineData("TG")]
+    [InlineData("SG")]
+    [InlineData("COPT")]
+    public void OptionsAndALowApproachWithATrafficPattern_OnIfr_NeedTheFullMode(string canonical)
+    {
+        Assert.False(VfrCommandGate.Evaluate(Ifr(), canonical, VfrCommandsForIfr.None).Allowed);
+        Assert.False(VfrCommandGate.Evaluate(Ifr(), canonical, VfrCommandsForIfr.EnterFinalOnly).Allowed);
+        Assert.True(VfrCommandGate.Evaluate(Ifr(), canonical, VfrCommandsForIfr.All).Allowed);
+    }
+
     /// <summary>
     /// The cardinal <c>FH</c> is a VFR instruction, so the gate treats it like the rest of the set: refused
     /// for an IFR aircraft under every mode but <see cref="VfrCommandsForIfr.All"/>.
@@ -92,6 +105,7 @@ public class VfrCommandGateTests
     [InlineData("CM 050")]
     [InlineData("CVA 28L")]
     [InlineData("CLAND")]
+    [InlineData("LA")]
     [InlineData("CIFR")]
     public void NonVfrOnlyCommands_PassEvenInStrictMode(string canonical)
     {

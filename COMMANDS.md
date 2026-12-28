@@ -570,12 +570,12 @@ The restriction covers only codes YAAT chooses on its own. `SQ {code}` still mak
 | Touch and go | `TG [rwy] [MLT/MRT [rwy] [alt]]` | — | The pattern modifier may name the runway (and altitude) for the circuit flown after the option: `TG MLT 28L`. A leading runway must be the one the aircraft is established for; another is refused. |
 | Stop and go | `SG [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`. |
 | Begin takeoff (stop-and-go) | `GO` | — | — |
-| Low approach | `LA [alt] [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`. `LA {alt}` is a restricted low approach (7110.65 3-10-10): the aircraft never goes below `{alt}` (feet MSL, at least 500 ft above the airport or refused) — it climbs to it from below, or descends the glidepath to it from above and levels, crosses the threshold level, holds 10 s, then climbs out, with no too-high go-around at the missed approach point; the trailing `MLT`/`MRT` tail keeps its own pattern altitude. The altitude reads as every command's does ([Altitude Arguments](#altitude-arguments)): `LA 6` and `LA 006` are 600 ft, `LA 15` is 1,500 ft, `LA 600` is 60,000 ft. An altitude above the aircraft type's ceiling is refused when the command is issued, even queued, as `CM` is ("unable, maximum altitude"). Unrestricted, the aircraft levels off before the threshold (100 ft AGL piston and turboprop, 150 jet, 50 helicopter), crosses it level, holds 10 s, then climbs straight ahead to 1500 ft AGL. While the low approach is current, or the aircraft is on final at or below that height, `CLAND`/`TG`/`SG`/`COPT`/`LAHSO` on the same runway is refused ("Unable, too high to land, continuing low approach, Runway 28R") once it is at or past the aim point 1000 ft down the runway or above a 4° path to it; on any pattern leg, or above that height, they are accepted. `CLANDF` is not refused for height (only once past the runway's far end). |
+| Low approach | `LA [alt] [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`. `LA {alt}` is a restricted low approach (7110.65 3-10-10): the aircraft never goes below `{alt}` (feet MSL, at least 500 ft above the airport or refused) — it climbs to it from below, or descends the glidepath to it from above and levels, crosses the threshold level, holds 10 s, then climbs out, with no too-high go-around at the missed approach point; the trailing `MLT`/`MRT` tail keeps its own pattern altitude. The altitude reads as every command's does ([Altitude Arguments](#altitude-arguments)): `LA 6` and `LA 006` are 600 ft, `LA 15` is 1,500 ft, `LA 600` is 60,000 ft. An altitude above the aircraft type's ceiling is refused when the command is issued, even queued, as `CM` is ("unable, maximum altitude"). Unrestricted, the aircraft levels off before the threshold (100 ft AGL piston and turboprop, 150 jet, 50 helicopter), crosses it level, holds 10 s, then climbs straight ahead to 1500 ft AGL. What it flies next depends on the aircraft: see [Low approach by IFR traffic](#low-approach-by-ifr-traffic). While the low approach is current, or the aircraft is on final at or below that height, `CLAND`/`TG`/`SG`/`COPT`/`LAHSO` on the same runway is refused ("Unable, too high to land, continuing low approach, Runway 28R") once it is at or past the aim point 1000 ft down the runway or above a 4° path to it; on any pattern leg, or above that height, they are accepted. `CLANDF` is not refused for height (only once past the runway's far end). |
 | Cleared for option | `COPT [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`: `COPT MLT 28L` = the option on the current runway, then left traffic for 28L. |
 
 ### Pattern
 
-> **VFR only:** Pattern commands, traffic direction, VFR holds, touch-and-go, stop-and-go, low approach, and cleared-for-option are aimed at VFR aircraft. How much of that set an IFR aircraft can receive is up to you — see [VFR commands for IFR aircraft](#vfr-commands-for-ifr-aircraft) below.
+> **VFR only:** Pattern commands, traffic direction, VFR holds, touch-and-go, stop-and-go, cleared-for-option and a low approach with `MLT`/`MRT` are aimed at VFR aircraft; a bare `LA` goes to IFR aircraft too. How much of that set an IFR aircraft can receive is up to you — see [VFR commands for IFR aircraft](#vfr-commands-for-ifr-aircraft) below.
 >
 > By default only `EF` (make straight-in) works on an IFR aircraft; for the rest, give `CIFR` (Cancel IFR) first. The report commands `RFIS`/`RTIS` are available to both IFR and VFR aircraft. **Visual approaches (`CVA`) are IFR only** — VFR pattern aircraft join the pattern via the pattern-entry commands (`ELD`/`ERD`/`SI` etc.) above.
 
@@ -624,29 +624,19 @@ set you can give an IFR aircraft without cancelling IFR first:
 
 The cardinal form of `FH` (`FH E`, read back "proceeding eastbound") is part of the VFR-only set: an IFR aircraft is refused with `FH E is VFR only; use FH 090` unless this setting is All VFR commands.
 
-The setting covers the pattern-entry and pattern-maneuver commands above, `TG` / `SG` / `LA` / `COPT`,
-the VFR holds (`HPP*` / `HFIX*`), `FOLLOW`, the `CM A`/`CM B` altitude restrictions, and the
-pattern-relative `CTO` modifiers (`MRC`/`MLC`, `MRD`/`MLD`, `MR{N}`/`ML{N}`, `MLT`, `MRT`).
+The setting covers the pattern-entry and pattern-maneuver commands above, `TG` / `SG` / `COPT` / `LA` with `MLT`/`MRT`, the VFR holds (`HPP*` / `HFIX*`), `FOLLOW`, the `CM A`/`CM B` altitude restrictions, and the pattern-relative `CTO` modifiers (`MRC`/`MLC`, `MRD`/`MLD`, `MR{N}`/`ML{N}`, `MLT`, `MRT`). A bare `LA` (with or without an altitude) is accepted for an IFR aircraft under every setting.
 
-Most of that set is legitimate for an IFR aircraft: 7110.65 §7-4-1.a.1 explicitly directs an IFR
-aircraft going around off a visual to "enter the traffic pattern for landing", §3-8-1's sequencing
-phraseology (`EXTEND DOWNWIND`, `MAKE SHORT APPROACH`, `CIRCLE THE AIRPORT`, `MAKE LEFT/RIGHT
-THREE-SIXTY`) carries no flight-rules qualifier, and §4-8-12 treats a touch-and-go / low approach /
-option as an IFR clearance. **All VFR commands** is nonetheless a permissive mode, and three parts of
-it are not realistic for an IFR aircraft:
+Most of that set is legitimate for an IFR aircraft: 7110.65 §7-4-1.a.1 explicitly directs an IFR aircraft going around off a visual to "enter the traffic pattern for landing", §3-8-1's sequencing phraseology (`EXTEND DOWNWIND`, `MAKE SHORT APPROACH`, `CIRCLE THE AIRPORT`, `MAKE LEFT/RIGHT THREE-SIXTY`) carries no flight-rules qualifier. **All VFR commands** is nonetheless a permissive mode, and parts of it are not realistic for an IFR aircraft:
 
 - **`CM A` / `CM B`** — the real IFR forms are `MAINTAIN VFR CONDITIONS ABOVE/BELOW (altitude)`
   (§7-1-2, only on pilot request) or VFR-on-top (§7-3-1). An at-or-above/below *band* also lets the
   aircraft drift vertically, which is incompatible with the IFR separation still owed under §7-4-1.
+- **`TG` / `SG` / `COPT`** — these are VFR operations (cancel IFR first). An IFR aircraft given one flies the pattern and stays with the tower.
 - **`CTO MRC`/`MLC`, `MRD`/`MLD`, `MR{N}`/`ML{N}`** — these peel a departing IFR aircraft toward the
   pattern at liftoff, abandoning its SID or filed route with no amended clearance (§4-3-2, §5-6-2).
 (`CTO OC` and `CTO DCT`/`TLDCT`/`TRDCT` are **not** part of this set — they are ordinary IFR
 clearances per §4-3-2 and §5-6-2 `CLEARED DIRECT`, and an IFR departure receives them regardless of
 this setting.)
-
-One simplification to know about: §4-8-12 requires climb-out instructions (a specific heading or
-route **and** an altitude) before an IFR touch-and-go or low approach begins its final descent. YAAT
-flies the aircraft back into the circuit without them.
 
 **The aircraft stays IFR.** Accepting one of these commands does not cancel the flight plan — the
 datablock, strip, and filed altitude are unchanged. When a pattern entry retargets an IFR aircraft
@@ -657,6 +647,16 @@ instrument approach it held — which does not authorize the new runway — is r
 silently dropped. The first time it happens for a given aircraft the
 terminal notes it, so an accepted VFR-only command on an IFR target is never silent. It is a local
 preference: it applies to the commands *you* issue, and other controllers in the room keep their own.
+
+#### Low approach by IFR traffic
+
+An IFR aircraft on an instrument approach is cleared to land (`CLAND`) or for a low approach (`LA`). An IFR aircraft with no active approach counts as on an instrument approach.
+
+After the low approach ends at 1500 ft AGL it flies its climb-out: the airport sidecar's [`climbOuts`](src/Yaat.Sim/Data/ARTCCs/README.md#climbouts) heading and altitude for the runway, else runway heading and field elevation plus 2,000 ft, rounded up to the next hundred. The AI Tower, when it works the field, transfers a fixed-wing aircraft to departure.
+
+7110.65 §4-8-12 has the controller issue climb-out instructions before the final descent; YAAT has no command for them with the clearance, so the aircraft flies this climb-out with nothing said.
+
+`LA` with `MLT`/`MRT`, `LA` off a visual approach, a VFR `LA`, and `LA` followed by `CIFR` fly the pattern and stay with the tower.
 
 ### Track Operations
 

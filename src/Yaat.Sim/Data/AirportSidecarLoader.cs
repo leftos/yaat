@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 
@@ -129,6 +130,7 @@ public static class AirportSidecarLoader
                 NonGateParking = ParseStandNames(file.NonGateParking, "nonGateParking", filePath, result),
                 ParkingAreas = ParseParkingAreas(file, filePath, result),
                 ExitCapacity = ParseExitCapacity(file, filePath, result),
+                ClimbOuts = ParseClimbOuts(file, filePath, result),
                 MovementAreaTaxiways = ParsePavementClassNames(file.MovementAreaTaxiways, "movementAreaTaxiways", filePath, result),
                 NonMovementTaxilanes = ParsePavementClassNames(file.NonMovementTaxilanes, "nonMovementTaxilanes", filePath, result),
                 StandDepartureOverrides = ParseStandDepartures(file, filePath, result),
@@ -950,6 +952,52 @@ public static class AirportSidecarLoader
         }
 
         return rules;
+    }
+
+    /// <summary>
+    /// The <c>climbOuts</c> section, in file order, each runway normalized. An entry with a problem
+    /// (<see cref="ClimbOutProblem"/>), and a second one for the same runway or a second default, is warned and skipped.
+    /// </summary>
+    private static List<ClimbOutInstruction> ParseClimbOuts(AirportSidecarFile file, string filePath, AirportSidecarLoadResult result)
+    {
+        var climbOuts = new List<ClimbOutInstruction>();
+        for (int i = 0; i < file.ClimbOuts.Count; i++)
+        {
+            ClimbOutEntry entry = file.ClimbOuts[i];
+            string location = $"{filePath}: climbOuts[{i}] ({entry.Runway ?? "default"})";
+            if (ClimbOutProblem(entry) is { } problem)
+            {
+                result.Warnings.Add($"{location}: {problem}, skipping");
+                continue;
+            }
+
+            string? runway = RunwayArgument.TryParse(entry.Runway?.Trim());
+            if (climbOuts.Exists(climbOut => climbOut.Runway == runway))
+            {
+                result.Warnings.Add($"{location}: duplicate entry in this file, skipping");
+                continue;
+            }
+
+            climbOuts.Add(new ClimbOutInstruction(runway, entry.Heading, entry.Altitude!.Value, entry.Notes));
+        }
+
+        return climbOuts;
+    }
+
+    /// <summary>What is wrong with an authored climb-out, or null when it is usable.</summary>
+    private static string? ClimbOutProblem(ClimbOutEntry entry)
+    {
+        if ((entry.Runway is { } runway) && (RunwayArgument.TryParse(runway.Trim()) is null))
+        {
+            return "runway is not a runway end";
+        }
+
+        if (entry.Heading is < 1 or > 360)
+        {
+            return "heading must be 1 to 360";
+        }
+
+        return entry.Altitude is > 0 ? null : "altitude must be given, in feet MSL above zero";
     }
 
     private static string NormalizeExitCapacityRunway(string runway) => RunwayIdentifier.NormalizeDesignator(runway.Trim().ToUpperInvariant());

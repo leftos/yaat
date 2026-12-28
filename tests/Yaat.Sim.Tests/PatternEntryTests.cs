@@ -2501,7 +2501,7 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", null, 1500, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", null, 1500, null, false);
 
         PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -2543,7 +2543,7 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", null, 1500, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", null, 1500, null, false);
 
         PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -2584,7 +2584,7 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
         aircraft.Pattern.SetAltitudeOverride(1500, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "28L", null, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "28L", null, null, false);
 
         PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -2699,7 +2699,7 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", "28R", 1500, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28R", "28R", 1500, null, false);
 
         PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -2885,7 +2885,7 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.Phases.PatternRunway = MakeOak28L();
         aircraft.Phases.TransitionPatternAltitude = new DeferredPatternAltitude(2000);
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28L", null, 1500, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedTouchAndGo, "28L", null, 1500, null, false);
 
         CommandResult result = PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -3091,7 +3091,14 @@ public sealed class PatternEntryTests : IDisposable
         aircraft.Phases!.AssignedRunway = MakeOak28R();
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
         aircraft.Pattern.SetAltitudeOverride(standingOverrideFt, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
-        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "28L", pendingAltitudeFt, null);
+        aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(
+            ClearanceType.ClearedForOption,
+            "28R",
+            "28L",
+            pendingAltitudeFt,
+            null,
+            false
+        );
 
         CommandResult result = PatternCommandHandler.TryEnterPattern(
             aircraft,

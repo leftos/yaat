@@ -23,7 +23,7 @@ public enum TowerTrafficRole
 /// <summary>What the controller said the aircraft does after its next runway operation.</summary>
 public enum AfterRunway
 {
-    /// <summary>Departs and is transferred to departure control (a departure instruction, an option's climb-out).</summary>
+    /// <summary>Departs and is transferred to departure control (a departure instruction, an IFR low approach's climb-out).</summary>
     Transfer,
 
     /// <summary>Stays with the tower in its pattern (closed traffic, a VFR go-around or pattern re-entry).</summary>
@@ -31,6 +31,22 @@ public enum AfterRunway
 
     /// <summary>Lands to a full stop.</summary>
     FullStop,
+}
+
+/// <summary>Why a <see cref="AfterRunway.Keep"/> plan keeps the aircraft: the closed traffic the controller gave it, if any.</summary>
+public enum ClosedTraffic
+{
+    /// <summary>No closed traffic was given: any plan that is no keep, and a keep of an aircraft that stays with the tower without it.</summary>
+    None,
+
+    /// <summary>Closed traffic given on its own (a closed-traffic takeoff clearance, MLT, MRT, a go-around into the pattern).</summary>
+    Assigned,
+
+    /// <summary>
+    /// Closed traffic given with a landing-type clearance (a touch-and-go, stop-and-go or option, or a low approach with a traffic
+    /// pattern): it goes with that clearance until its runway operation, and from then on stands as if given on its own.
+    /// </summary>
+    WithClearance,
 }
 
 /// <summary>Where a departure under a <see cref="AfterRunway.Transfer"/> plan is transferred.</summary>
@@ -65,9 +81,20 @@ public enum TransferAt
 /// The plan is in effect from when it was written rather than after the next runway operation: a takeoff clearance, closed
 /// traffic approved, a go-around or missed approach.
 /// </param>
-public sealed record TowerPlan(AfterRunway AfterRunway, TransferAt TransferAt, RunwayInfo Runway, int OperationCount, bool Immediate)
+/// <param name="ClosedTraffic">The closed traffic a keep was written for.</param>
+public sealed record TowerPlan(
+    AfterRunway AfterRunway,
+    TransferAt TransferAt,
+    RunwayInfo Runway,
+    int OperationCount,
+    bool Immediate,
+    ClosedTraffic ClosedTraffic
+)
 {
-    /// <summary>The plan as its snapshot DTO, the enums as their integer values.</summary>
+    /// <summary>
+    /// The plan as its snapshot DTO, the enums as their integer values. A keep always states its closed traffic, so none restores
+    /// as none; any other plan has none and leaves it out.
+    /// </summary>
     public TowerPlanDto ToSnapshot() =>
         new()
         {
@@ -76,20 +103,37 @@ public sealed record TowerPlan(AfterRunway AfterRunway, TransferAt TransferAt, R
             Runway = Runway.ToSnapshot(),
             OperationCount = OperationCount,
             Immediate = Immediate,
+            ClosedTraffic = (AfterRunway == AfterRunway.Keep) ? (int)ClosedTraffic : null,
         };
 
     /// <summary>The plan a snapshot DTO holds.</summary>
     /// <param name="dto">The snapshot's plan.</param>
+    /// <param name="runwayOperationCount">The restored aircraft's <see cref="AircraftState.RunwayOperationCount"/>.</param>
     /// <returns>The restored plan.</returns>
     /// <exception cref="InvalidDataException">An enum value the snapshot holds is not one the enum defines.</exception>
-    public static TowerPlan FromSnapshot(TowerPlanDto dto) =>
-        new(
+    public static TowerPlan FromSnapshot(TowerPlanDto dto, int runwayOperationCount)
+    {
+        var plan = new TowerPlan(
             RestoreEnum<AfterRunway>(dto.AfterRunway, nameof(AfterRunway)),
             RestoreEnum<TransferAt>(dto.TransferAt, nameof(TransferAt)),
             RunwayInfo.FromSnapshot(dto.Runway),
             dto.OperationCount,
-            dto.Immediate
+            dto.Immediate,
+            ClosedTraffic.None
         );
+        return plan with
+        {
+            ClosedTraffic = dto.ClosedTraffic is { } stated
+                ? RestoreEnum<ClosedTraffic>(stated, nameof(ClosedTraffic))
+                : UnstatedClosedTraffic(plan, runwayOperationCount),
+        };
+    }
+
+    /// <summary>A snapshot that states no closed traffic was written when a keep in effect was closed traffic.</summary>
+    private static ClosedTraffic UnstatedClosedTraffic(TowerPlan plan, int runwayOperationCount) =>
+        ((plan.AfterRunway == AfterRunway.Keep) && TowerTrafficRoles.InEffect(plan, runwayOperationCount))
+            ? ClosedTraffic.Assigned
+            : ClosedTraffic.None;
 
     private static T RestoreEnum<T>(int value, string field)
         where T : struct, Enum =>

@@ -364,6 +364,13 @@ public partial class LocalBrainE2ETests
         }
         """;
 
+    /// <summary>The same arrival flying VFR, since a touch-and-go or stop-and-go is a VFR clearance.</summary>
+    private static readonly string VfrArrivalOnFinalAtOak30 = SjcArrivalOnFinalAtOak30.Replace(
+        "\"rules\": \"IFR\"",
+        "\"rules\": \"VFR\"",
+        StringComparison.Ordinal
+    );
+
     private const string HelicopterOnOak30 = """
         {
           "id": "ai-helicopter-on-oak-30",
@@ -387,7 +394,7 @@ public partial class LocalBrainE2ETests
         """;
 
     [Fact]
-    public void StopAndGoAtOakAfterASjcDeparture_RecordsTheOakRunway_AndTheAiTowerTransfersIt()
+    public void LowApproachAtOakAfterASjcDeparture_PlansTheOakRunway_AndTheAiTowerTransfersIt()
     {
         if (_zoa is null)
         {
@@ -404,18 +411,14 @@ public partial class LocalBrainE2ETests
         {
             Runway = NavigationDatabase.Instance.GetRunway("SJC", "30L") ?? throw new InvalidOperationException("SJC 30L"),
         };
-        Assert.True(engine.SendCommand(LocalRulesTests.Callsign, "SG").Success);
-        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => (ac.Phases?.CurrentPhase is StopAndGoPhase) && ac.IsOnGround, 300);
-        AircraftState climbing = AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => !ac.IsOnGround, 300);
+        AircraftState climbedOut = FlyLowApproach(engine);
 
-        RunwayInfo? liftoff = climbing.TowerPlan?.Runway;
-        Assert.NotNull(liftoff);
-        Assert.Equal("30", liftoff.Designator);
-        Assert.True(NavigationDatabase.AirportIdsMatch("OAK", liftoff.AirportId), liftoff.AirportId);
+        RunwayInfo? flown = climbedOut.TowerPlan?.Runway;
+        Assert.NotNull(flown);
+        Assert.Equal("30", flown.Designator);
+        Assert.True(NavigationDatabase.AirportIdsMatch("OAK", flown.AirportId), flown.AirportId);
 
-        // Out of the circuit on a heading once the option's climb is done: a departure off OAK 30 the tower transfers.
-        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.CurrentPhase is not StopAndGoPhase, 120);
-        Assert.True(engine.SendCommand(LocalRulesTests.Callsign, "FH 330").Success);
+        // A departure off OAK 30 now: the tower transfers it.
         string towerId = AiConnectionId.Format(tower.PositionId);
         AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, _ => Transfers(engine, towerId).Any(), 300);
         Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
@@ -429,7 +432,7 @@ public partial class LocalBrainE2ETests
             return;
         }
 
-        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
+        SimulationEngine engine = LoadWithLocal(VfrArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
 
         RunwayInfo? liftoff = FlyTouchAndGo(engine).TowerPlan?.Runway;
 
@@ -446,7 +449,7 @@ public partial class LocalBrainE2ETests
             return;
         }
 
-        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
+        SimulationEngine engine = LoadWithLocal(VfrArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
         int before = Departure(engine).RunwayOperationCount;
         CommandResult option = engine.SendCommand(LocalRulesTests.Callsign, "TG");
         Assert.True(option.Success, option.Message);
@@ -471,7 +474,7 @@ public partial class LocalBrainE2ETests
             return;
         }
 
-        SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
+        SimulationEngine engine = LoadWithLocal(VfrArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
         int before = Departure(engine).RunwayOperationCount;
         CommandResult option = engine.SendCommand(LocalRulesTests.Callsign, "SG");
         Assert.True(option.Success, option.Message);
@@ -718,7 +721,7 @@ public partial class LocalBrainE2ETests
     }
 
     [Fact]
-    public void SecondApproachClearanceAfterATouchAndGo_MakesItAnArrival()
+    public void SecondApproachClearanceAfterALowApproach_MakesItAnArrival()
     {
         if (_zoa is null)
         {
@@ -727,16 +730,8 @@ public partial class LocalBrainE2ETests
 
         SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, TestAiPositions.OakTower(_zoa), TestAiPositions.NorCalApproach(_zoa));
         ClearForTheIlsOnFinal(engine);
-        FlyTouchAndGo(engine);
-        AircraftState climbedOut = AiTestFixture.TickUntil(
-            engine,
-            LocalRulesTests.Callsign,
-            ac => ac.Phases?.CurrentPhase is not TouchAndGoPhase,
-            120
-        );
-
-        // The case under test: the option's liftoff is made while the first approach clearance stays.
-        Assert.NotNull(climbedOut.Phases?.ActiveApproach);
+        AircraftState climbedOut = FlyLowApproach(engine);
+        Assert.Equal(TowerTrafficRole.Departure, TowerTrafficRoles.RoleOf(climbedOut, engine.Scenario!.StudentPosition));
 
         ClearForTheIlsOnFinal(engine);
 
@@ -746,7 +741,7 @@ public partial class LocalBrainE2ETests
     }
 
     [Fact]
-    public void OptionClimbOutAfterTheAircraftIsBroughtBack_IsTransferredAgain()
+    public void LowApproachClimbOutAfterTheAircraftIsBroughtBack_IsTransferredAgain()
     {
         if (_zoa is null)
         {
@@ -757,14 +752,14 @@ public partial class LocalBrainE2ETests
         AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa);
         SimulationEngine engine = LoadWithLocal(SjcArrivalOnFinalAtOak30, 7, tower, approach);
         string towerId = AiConnectionId.Format(tower.PositionId);
-        ClimbOutOfATouchAndGo(engine);
+        FlyLowApproach(engine);
         AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, _ => Transfers(engine, towerId).Any(), 300);
         Assert.Equal($"CT {approach.Callsign}", Assert.Single(Transfers(engine, towerId)).Command);
 
-        // Brought back for another option: on the tower's frequency again and cleared for the ILS.
+        // Brought back for another low approach: on the tower's frequency again and cleared for the ILS.
         Departure(engine).TunedPosition = tower.Identity;
         ClearForTheIlsOnFinal(engine);
-        ClimbOutOfATouchAndGo(engine);
+        FlyLowApproach(engine);
 
         AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, _ => Transfers(engine, towerId).Count() > 1, 300);
         Assert.Equal(2, Transfers(engine, towerId).Count());
@@ -1132,13 +1127,13 @@ public partial class LocalBrainE2ETests
         return AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => !ac.IsOnGround, 300);
     }
 
-    /// <summary>A touch-and-go, then out of the circuit on a heading once the option's climb is done.</summary>
-    private static void ClimbOutOfATouchAndGo(SimulationEngine engine)
+    /// <summary>Issues LA and ticks through the low approach, to the first second on what follows it.</summary>
+    private static AircraftState FlyLowApproach(SimulationEngine engine)
     {
-        FlyTouchAndGo(engine);
-        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.CurrentPhase is not TouchAndGoPhase, 120);
-        CommandResult heading = engine.SendCommand(LocalRulesTests.Callsign, "FH 330");
-        Assert.True(heading.Success, heading.Message);
+        CommandResult low = engine.SendCommand(LocalRulesTests.Callsign, "LA");
+        Assert.True(low.Success, low.Message);
+        AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.CurrentPhase is LowApproachPhase, 600);
+        return AiTestFixture.TickUntil(engine, LocalRulesTests.Callsign, ac => ac.Phases?.CurrentPhase is not LowApproachPhase, 300);
     }
 
     /// <summary>

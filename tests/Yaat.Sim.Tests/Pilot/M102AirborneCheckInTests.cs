@@ -1012,7 +1012,14 @@ public class M102AirborneCheckInTests
         (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
         // Closed traffic is in effect at once; an option given early waits for its runway operation. Both keep the circuit.
-        ac.TowerPlan = new TowerPlan(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, runway, ac.RunwayOperationCount, Immediate: inEffect);
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Keep,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: inEffect,
+            ClosedTraffic.Assigned
+        );
         // The closed-traffic takeoff's initial climb, the circuit a CTO MLT gives it still ahead.
         StartPhases(
             ac,
@@ -1037,7 +1044,14 @@ public class M102AirborneCheckInTests
         // The vector cleared the circuit: the closed-traffic plan stands, but the aircraft no longer flies the pattern.
         (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
-        ac.TowerPlan = new TowerPlan(AfterRunway.Keep, TransferAt.RunwayEndHalfMile, runway, ac.RunwayOperationCount, Immediate: true);
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Keep,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.Assigned
+        );
         Assert.Null(ac.Phases);
 
         PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
@@ -1113,7 +1127,14 @@ public class M102AirborneCheckInTests
             new TrueHeading(runway.TrueHeading.Degrees + 180),
             25
         );
-        ac.TowerPlan = new TowerPlan(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, runway, ac.RunwayOperationCount, Immediate: false);
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.FullStop,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: false,
+            ClosedTraffic.None
+        );
         StartPhases(ac, runway, phase);
         return (ac, sc);
     }
@@ -1471,7 +1492,14 @@ public class M102AirborneCheckInTests
     private static RunwayInfo MissedApproachOffOak30(AircraftState ac)
     {
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
-        ac.TowerPlan = new TowerPlan(AfterRunway.Transfer, TransferAt.PastThreshold, runway, ac.RunwayOperationCount, Immediate: true);
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Transfer,
+            TransferAt.PastThreshold,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.None
+        );
         return runway;
     }
 
@@ -1494,7 +1522,14 @@ public class M102AirborneCheckInTests
     private static void DepartingOak30(AircraftState ac, double pastEndNm)
     {
         RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
-        ac.TowerPlan = new TowerPlan(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, runway, ac.RunwayOperationCount, Immediate: true);
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Transfer,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.None
+        );
         ac.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, pastEndNm);
         ac.Phases = new PhaseList { AssignedRunway = runway };
         ac.Phases.Add(new InitialClimbPhase { Departure = new DefaultDeparture(), CruiseAltitude = 5000 });

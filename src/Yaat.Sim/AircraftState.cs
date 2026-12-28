@@ -1068,7 +1068,7 @@ public class AircraftState
             TunedByAiTransfer = dto.TunedByAiTransfer,
             RunwayOperationCount = dto.RunwayOperationCount,
             LastRunwayUse = dto.LastRunwayUse is null ? null : LastRunwayUse.FromSnapshot(dto.LastRunwayUse),
-            TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan),
+            TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan, dto.RunwayOperationCount),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
             MonitorWithheldCallAtSeconds = dto.MonitorWithheldCallAtSeconds,
