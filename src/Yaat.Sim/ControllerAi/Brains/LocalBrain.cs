@@ -20,31 +20,26 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
     ];
     private readonly ApproveCrossingRule _approveCrossing = new();
     private readonly HandToDepartureRule _handToDeparture = new();
-    private readonly Dictionary<string, AiAircraftMemo> _memos = new(StringComparer.Ordinal);
+    private readonly AircraftMemos _memos = new(position);
     private readonly AiPacing _pacing = new();
 
     public AiPositionConfig Position { get; } = position;
 
     /// <summary>The per-aircraft memos, for tests and the decision log.</summary>
-    public IReadOnlyDictionary<string, AiAircraftMemo> Memos => _memos;
+    public IReadOnlyDictionary<string, AiAircraftMemo> Memos => _memos.ByCallsign;
 
     public void Tick(AiTickContext context)
     {
         _pacing.BeginTick();
-        var present = new HashSet<string>(context.Snapshot.Select(ac => ac.Callsign), StringComparer.Ordinal);
-        foreach (string? callsign in _memos.Keys.Where(c => !present.Contains(c)).ToList())
-        {
-            _memos.Remove(callsign);
-        }
-
-        SettleOutcomes(context);
+        _memos.KeepPresent(context);
+        _memos.SettleOutcomes(context);
 
         var scope = new AiRuleScope
         {
             Tick = context,
             Position = Position,
             Jurisdiction = context.View.Jurisdiction(Position),
-            Memos = _memos,
+            Memos = _memos.ByCallsign,
             Pacing = _pacing,
         };
         foreach (IDecisionRule rule in _watchdogs)
@@ -62,50 +57,4 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
         _pacing.Reset();
         _handToDeparture.Reset();
     }
-
-    /// <summary>
-    /// Matches the host's outcomes to the in-flight memos; an in-flight command whose outcome never arrived by its
-    /// effect deadline counts as rejected, so the brain never waits on it forever.
-    /// </summary>
-    private void SettleOutcomes(AiTickContext context)
-    {
-        foreach (AiCommandOutcome outcome in context.Outcomes)
-        {
-            if (!string.Equals(outcome.Request.From.PositionId, Position.PositionId, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (
-                _memos.TryGetValue(outcome.Request.Callsign, out AiAircraftMemo? memo)
-                && memo.InFlight is { } inFlight
-                && Matches(inFlight, outcome.Request)
-            )
-            {
-                memo.Complete(outcome.Success, context.ElapsedSeconds);
-            }
-        }
-
-        foreach ((string? callsign, AiAircraftMemo? memo) in _memos.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-        {
-            if (memo.InFlight is { } stale && (context.ElapsedSeconds > memo.EffectDeadlineSeconds))
-            {
-                context.Anomalies.Record(
-                    AiAnomalyKind.CommandRejected,
-                    Position.PositionId,
-                    callsign,
-                    context.ElapsedSeconds,
-                    $"{stale.Canonical}: no outcome by the effect deadline ({stale.Intent.Rule})"
-                );
-                memo.Complete(success: false, context.ElapsedSeconds);
-            }
-        }
-    }
-
-    private static bool Matches(AiCommandRequest inFlight, AiCommandRequest reported) =>
-        ReferenceEquals(inFlight, reported)
-        || (
-            string.Equals(inFlight.Callsign, reported.Callsign, StringComparison.Ordinal)
-            && string.Equals(inFlight.Canonical, reported.Canonical, StringComparison.Ordinal)
-        );
 }
