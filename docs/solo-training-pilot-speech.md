@@ -318,7 +318,7 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   It also waits while traffic on a runway crossing it has not passed the intersection, or an arrival to that runway is inside the final gate (3-9-8). It is checked every second and the reason is logged at debug level once per change.
 
-  It waits too while a wake turbulence interval behind any earlier departure has not run, by the controller-AI takeoff gate's rules (`DepartureWake.BlockBehind`, `OppositeDirection.WakeBlockBy`; 7110.65 3-9-6, 3-9-7). That covers the same runway and parallels, in either direction.
+  It waits too while a wake turbulence interval behind any earlier departure has not run, by the controller-AI takeoff gate's rules (`WakeOwed.Behind`, which applies `DepartureWake.BlockBehind` and `OppositeDirection.WakeBlockBy`; 7110.65 3-9-6, 3-9-7). That covers the same runway and parallels, in either direction.
 
   A departure is judged by the takeoff clearance it is about to get (`IntendedDeparture`), so parallels 2,500 ft or more apart whose paths do not cross owe nothing. A leader cleared for takeoff from the other end of a close parallel and not yet rolling holds it with no time, while one still on its way to its runway does not. Of several intervals, the reason names the one that ends last.
 

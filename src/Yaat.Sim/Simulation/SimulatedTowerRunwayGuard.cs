@@ -1,5 +1,7 @@
+using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Runways;
 using Yaat.Sim.ControllerAi.Gates;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -174,8 +176,8 @@ internal static class SimulatedTowerRunwayGuard
 
     /// <summary>
     /// The wake turbulence interval the controller-AI takeoff gate would still make the departure wait: behind every earlier
-    /// departure from the runway or a parallel, in either direction (<see cref="DepartureWake.BlockBehind"/>,
-    /// <see cref="OppositeDirection.WakeBlockBy"/>). Of several, the one that ends last is named.
+    /// departure from the runway or a parallel, in either direction (<see cref="WakeOwed.Behind"/>). Of several, the one that ends last is
+    /// named.
     /// </summary>
     private static string? WakeReason(TowerTakeoff takeoff, IReadOnlyList<AircraftState> traffic, AirportGroundLayout? layout, double nowSeconds)
     {
@@ -192,20 +194,11 @@ internal static class SimulatedTowerRunwayGuard
             Wind = null,
             Intended = clearance,
         };
-        var start = RollStart.Of(departure, inputs);
-        IReadOnlyList<RunwayInfo> pavements = OppositeDirection.PavementsOf(inputs);
-        GateBlock? longest = null;
-        foreach (AircraftState other in traffic)
-        {
-            if (string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase) || IsShortOfItsRunway(other))
-            {
-                continue;
-            }
-
-            longest = EndingLater(longest, DepartureWake.BlockBehind(other, departure, start, pavements, inputs));
-            longest = EndingLater(longest, OppositeDirection.WakeBlockBy(other, departure, start, pavements, inputs));
-        }
-
+        var judged = JudgedDeparture.Of(departure, inputs);
+        IEnumerable<LeaderWake> leaders = traffic
+            .Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase) && !IsShortOfItsRunway(other))
+            .Select(other => LeaderRows.WakeOf(other, judged));
+        GateBlock? longest = WakeOwed.Behind(leaders, nowSeconds);
         if (longest is null)
         {
             return null;
@@ -227,15 +220,4 @@ internal static class SimulatedTowerRunwayGuard
             HoldingShortPhase hold => (hold.HoldShort.Reason != HoldShortReason.DestinationRunway) && !RunwayClearance.IsClearedAtTheBar(other),
             _ => false,
         };
-
-    /// <summary>The block of the two that ends later; one with no opening time ends after any that has one.</summary>
-    private static GateBlock? EndingLater(GateBlock? held, GateBlock? candidate)
-    {
-        if ((held is null) || (candidate is null))
-        {
-            return held ?? candidate;
-        }
-
-        return (candidate.OpensAtSeconds ?? double.PositiveInfinity) > (held.OpensAtSeconds ?? double.PositiveInfinity) ? candidate : held;
-    }
 }

@@ -24,7 +24,7 @@ The dividing question is: would a different game's controller need this decision
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
-| `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: `GateResult`, `ArrivalSpacing`, the takeoff gate's decision (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. The others move at step 13 |
+| `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: the takeoff gate's decision with every rule it holds (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. `DepartureSpacing`, `LeadDeparture` and `OppositeDirection` stay in Yaat.Sim as the code that fills leader rows |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
 | `Rules/HandToDepartureRule` | Split | The decision moves, with the 10 NM watch radius and the 2,500 ft military minimum. The half-mile transfer-point geometry stays in the host, because `PilotProactive` calls it |
 | `TaxiInstruction` | Stays | Becomes the route service |
@@ -201,8 +201,6 @@ public sealed record RunwayPicture
     public required string Id { get; init; }                                   // 10
     public required IReadOnlyList<string> InUseEnds { get; init; }             // 11 empty = not known
     public required IReadOnlyList<RunwayUser> Users { get; init; }             // 10 by AircraftId
-    public required IReadOnlyList<LeaderPair> Pairs { get; init; }             // 13 by (Follower, Leader)
-    public required IReadOnlyList<PastUse> PastUses { get; init; }             // 13 all that can still matter
     public required bool OneAtATime { get; init; }                             // one user from hold line to hold line; false in yaat
     public required string? TurningToEnd { get; init; }                        // 11 nobody new starts for the old end; null = no turn
 }
@@ -262,22 +260,42 @@ public sealed record TakeoffQuestion
     public required double LagSeconds { get; init; }
     public required DepartureRow Departure { get; init; }
     public required TakeoffRunway Runway { get; init; }
-    public required IReadOnlyList<GateBlock> UseBlocks { get; init; }          // by AircraftId
-    public required IReadOnlyList<GateBlock> WakeBlocks { get; init; }         // by AircraftId
+    public required IReadOnlyList<LeaderRow> Leaders { get; init; }            // by AircraftId
 }
 ```
 
-`UseBlocks` and `WakeBlocks` are what the host still judges itself: departures ahead, traffic from the other end and wake turbulence. Step 13 moves those rules.
+`Leaders` holds the other aircraft that are, were or will be a departure, or use the runway from the other end. The core judges departures ahead, their wake turbulence and traffic from the other end from these rows.
 
 The takeoff gate's `SurfaceUse` rows and the crossing gate's `RunwayUser` rows are two lists of who uses a runway. Step 14 joins them.
 
 ```csharp
-public sealed record LeaderPair(string Leader, string Follower, double? DistanceExistsAtSeconds,
-    bool SamePavement, bool OppositeDirection, double CentrelineFt, bool PathsCross, bool StartsApart);
-public sealed record PastUse(string AircraftId, string End, WakeCategory Wake, double? RollAtSeconds, double? AirborneAtSeconds);
+public sealed record LeaderRow
+{
+    public string AircraftId => Wake.AircraftId;
+    public required LeaderWake Wake { get; init; }
+    public required OtherEndUse UsesFromOtherEnd { get; init; }
+    public required LeaderSpacing? Ahead { get; init; }                        // null = not a departure ahead
+}
+public enum OtherEndUse { None, SameRunway, CloseParallel }
+public sealed record LeaderSpacing(double? DistanceSeconds);                   // null = nothing says when
+public sealed record LeaderWake
+{
+    public required string AircraftId { get; init; }
+    public required WakeCategory Category { get; init; }
+    public required WakeCategory DepartureCategory { get; init; }
+    public required bool FromIntersection { get; init; }
+    public required LeaderRunway? Awaited { get; init; }
+    public required LeaderRunway? AwaitedFromOtherEnd { get; init; }
+    public required LeaderDeparture? Departed { get; init; }
+}
+public sealed record LeaderRunway(bool SamePavement, double CentrelineFt, bool PathsCross, bool StartsApart);
+public sealed record LeaderDeparture(
+    LeaderRunway Runway, bool FromOtherEnd, double? RollStartedAtSeconds, double? AirborneAtSeconds);
 ```
 
-`ArrivalRow` is filled from the host's arrival estimate. Which leg the arrival is on, its latest time and its landing clearance come with their first reader, as do a departure's runway end, its roll's start point and its time to airborne. A host may call the core's public separation tables to work out `DistanceExistsAtSeconds`.
+`WakeOwed.Behind` answers from `LeaderWake` rows alone, for a tower that judges the use of the runway in its own way: the simulated tower asks it.
+
+`ArrivalRow` is filled from the host's arrival estimate. Which leg the arrival is on, its latest time and its landing clearance come with their first reader, as do a departure's runway end, its roll's start point and its time to airborne. A host may call the core's public separation tables (`SameRunwayMinima`) to work out `LeaderSpacing.DistanceSeconds`.
 
 **Left out until something reads it:** wind (the runway in use already reflects it), release windows, ceiling and visibility, and which runways cross. YAAT-4457 adds the last.
 
@@ -503,7 +521,8 @@ Notes on single steps:
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
-- **Step 12** leaves departures ahead, wake and opposite direction in Yaat.Sim for step 13, and two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
+- **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
+- **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
 - Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
 
@@ -514,7 +533,7 @@ Notes on single steps:
 | YAAT-4448, delayed refusal: settling, giving up, standby | 3 | Reports and memory are in the core |
 | YAAT-4448, taxiing an arrival clear of its exit | 7 | Needs the route service and the taxi answers |
 | YAAT-4457, crossing-runway gate | 13 | Adds rows for runways that cross |
-| YAAT-4441, landing gate | 13 | Reads arrivals, landers and leader pairs |
+| YAAT-4441, landing gate | 13 | Reads arrivals, landers and leader rows |
 | YAAT-4432, behind and give way | 7 | Extends the chooser and `Taxi` |
 | YAAT-4413, plan layer slice 2 | 11 and 13 | Needs the Local conductor and all runway rows. It does not wait for Ground |
 

@@ -1,6 +1,6 @@
 namespace Yaat.ControllerAi.Picture;
 
-/// <summary>What an aircraft other than a departure ahead does on the surface of the runway in use.</summary>
+/// <summary>What an aircraft does on the surface of the runway in use.</summary>
 public enum SurfaceUseKind
 {
     /// <summary>Lined up and not rolling, or cleared to line up or take off.</summary>

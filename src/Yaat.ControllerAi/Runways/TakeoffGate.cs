@@ -18,9 +18,8 @@ public sealed record TakeoffRunway
     public required IReadOnlyList<ArrivalRow> Arrivals { get; init; }
 
     /// <summary>
-    /// The aircraft on the runway's surface whose use of it <see cref="TakeoffQuestion.UseBlocks"/> does not judge, sorted by
-    /// <see cref="SurfaceUse.AircraftId"/>, ordinal, each once. A departure ahead and opposite-direction traffic never get a row here, even
-    /// when they make no block.
+    /// The aircraft on the runway's surface, sorted by <see cref="SurfaceUse.AircraftId"/>, ordinal, each once. One that is also in
+    /// <see cref="TakeoffQuestion.Leaders"/> closes the gate by one of its uses only.
     /// </summary>
     public required IReadOnlyList<SurfaceUse> Surface { get; init; }
 }
@@ -41,21 +40,16 @@ public sealed record TakeoffQuestion
     public required TakeoffRunway Runway { get; init; }
 
     /// <summary>
-    /// The blocks the host found by use of the runway, by departures ahead and by traffic from the other end, sorted by
-    /// <see cref="GateBlock.AircraftId"/>, ordinal, each aircraft once.
+    /// The other aircraft that are, were or will be a departure, or use the runway from the other end, sorted by
+    /// <see cref="LeaderRow.AircraftId"/>, ordinal, each once.
     /// </summary>
-    public required IReadOnlyList<GateBlock> UseBlocks { get; init; }
-
-    /// <summary>
-    /// The blocks the host found by wake turbulence, sorted by <see cref="GateBlock.AircraftId"/>, ordinal, each aircraft once.
-    /// </summary>
-    public required IReadOnlyList<GateBlock> WakeBlocks { get; init; }
+    public required IReadOnlyList<LeaderRow> Leaders { get; init; }
 }
 
 /// <summary>
-/// Whether a departure may be cleared for takeoff now (7110.65 3-9-5, 3-9-6, 3-9-10), with every reason it may not and when each ends. It
-/// judges the departure's release and taxi, the traffic on the surface of its runway, a lander about to be clear of it, and the next
-/// arrivals to its own end, and takes in what the host found of departures ahead, wake turbulence and traffic from the other end.
+/// Whether a departure may be cleared for takeoff now (7110.65 3-9-5, 3-9-6, 3-9-7, 3-9-10), with every reason it may not and when each
+/// ends. It judges the departure's release and taxi, the traffic on the surface of its runway, a lander about to be clear of it, the
+/// departures ahead and their wake turbulence, traffic from the other end, and the next arrivals to its own end.
 /// </summary>
 public static class TakeoffGate
 {
@@ -63,13 +57,12 @@ public static class TakeoffGate
     /// <param name="question">The departure, its runway and the time.</param>
     /// <returns>The gate's answer, naming each aircraft that closes it. The departure itself never does.</returns>
     /// <exception cref="ArgumentException">
-    /// A list is unsorted or repeats an aircraft, a block of the host names the departure, an aircraft is both on the surface and in a use
-    /// block, or a number is not finite.
+    /// A list is unsorted or repeats an aircraft, a leader is the departure itself, or a number is not finite.
     /// </exception>
     public static GateResult Judge(TakeoffQuestion question)
     {
         PictureCheck.Check(question);
-        List<GateBlock> byUse = [.. question.UseBlocks, .. SurfaceBlocksOf(question)];
+        List<GateBlock> byUse = [.. RunwayUseBlocks.Of(question)];
 
         // An aircraft that closes the gate already, with no opening time, is not listed a second time as an arrival.
         var blockedWithNoEnd = byUse.Where(block => block.OpensAtSeconds is null).Select(block => block.AircraftId).ToHashSet(StringComparer.Ordinal);
@@ -83,7 +76,7 @@ public static class TakeoffGate
         [
             .. OwnBlocks(question.Departure),
             .. byUse,
-            .. question.WakeBlocks,
+            .. question.Leaders.Select(leader => DepartureWake.BlockBehind(leader.Wake, question.NowSeconds)).OfType<GateBlock>(),
             .. behind.Where(next => next.Spare is not >= 0).Select(next => ArrivalSpacing.Block(next.Arrival)),
         ];
         return new GateResult(blocks, (blocks.Count == 0) ? question.NowSeconds + behind.Min(next => next.Spare) : null);
@@ -107,12 +100,6 @@ public static class TakeoffGate
             yield return new GateBlock(GateBlockKind.CrossingUnmade, null, "3-9-10.d", null);
         }
     }
-
-    private static IEnumerable<GateBlock> SurfaceBlocksOf(TakeoffQuestion question) =>
-        question
-            .Runway.Surface.Where(use => !IsTheDeparture(use.AircraftId, question))
-            .Select(use => SurfaceBlocks.BlockBy(use, question.Departure, question.NowSeconds))
-            .OfType<GateBlock>();
 
     private static bool IsTheDeparture(string aircraftId, TakeoffQuestion question) =>
         string.Equals(aircraftId, question.Departure.AircraftId, StringComparison.Ordinal);

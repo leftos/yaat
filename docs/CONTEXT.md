@@ -1552,6 +1552,9 @@ The host's answer to one instruction number: accepted, carried, refused or dropp
 **Last runway use**:
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
+**Leader row**:
+Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
+
 **Leg (taxi route)**:
 One stretch of an assigned taxi route in the picture, ending at a place and a distance from the route's start (`RouteLeg`).
 

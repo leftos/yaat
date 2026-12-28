@@ -285,7 +285,7 @@ Asdex/SurfaceMembership.cs         # ASDE-X / SAID hysteresis membership, pure: 
                                     # stateless subscribe-replay helpers wrap; SaidSurfaceAirport.From(SaidAirportInfo, NavigationDatabase) holds the SAID
                                     # ceiling math (field elevation + 2,500 ft). yaat-server's CrcVisibilityTracker diffs these sets, so hysteresis lives only here.
                                     # yaat-server's DtoConverter projects it to and from the CRC wire DTO
-Training/SameRunwaySeparation.cs   # SrsCategory + 7110.65 §3-9-6/§3-10-3 landmark distances and the satisfied-predicates (crossed end / airborne /
+Training/SameRunwaySeparation.cs   # SrsCategory + 7110.65 §3-9-6/§3-10-3 landmark distances and the satisfied-predicates, delegating to the controller core's SameRunwayMinima (crossed end / airborne /
                                    # landed-and-past-landmark) + landing/departure-family occupant tests, shared by the evaluator and OccupiedRunwayGoAround
 Training/SoloTrainingEvaluator.cs  # Solo-training scorecard: FAA separation, wake, runway-operation separation, runway-user scoring (an aircraft on, crossing or past the hold line of a runway at another's takeoff or landing), structured traffic-advisory/safety-alert/wake-advisory/field-proof events, ARTCC WakeDirectives, Class C outer-area/no-minima advisory scoring, active timeline, report buckets
 Training/AircraftCompletion.cs     # Per-aircraft lifecycle stamps: spawn time, completion time, completion reason (Landed / Handed off / Dropped / Transited — overflight past its exit radius / Departed — departure past the session's auto-delete distance), filed route + operation classification used by the Session Report Aircraft tab.

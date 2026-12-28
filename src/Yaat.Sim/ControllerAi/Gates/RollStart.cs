@@ -1,4 +1,3 @@
-using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -8,7 +7,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.ControllerAi.Gates;
 
 /// <summary>
-/// Where on the runway a departure's takeoff roll starts, the earliest it can, what is left before it, and how far apart two starts lie.
+/// Where on the runway a departure's takeoff roll starts, what is left before it, and how far apart two starts lie.
 /// </summary>
 /// <param name="AlongFt">Feet from the pavement end the runway is used from.</param>
 /// <param name="InPosition">The departure is on the runway already, lined up or lining up.</param>
@@ -41,9 +40,6 @@ internal readonly record struct RollStart(double AlongFt, bool InPosition, bool 
         double alongFt = GateTraffic.AlongFt(bar ?? departure.Position, inputs.Runway) + advanceFt;
         return new RollStart(alongFt, inPosition, phase is LineUpPhase, inPosition ? 0 : SecondsToTheBar(departure, inputs));
     }
-
-    /// <summary>Seconds from the clearance to the earliest start of the roll.</summary>
-    public double EarliestSeconds => TakeoffTiming.EarliestRollStartSeconds(InPosition);
 
     /// <summary>
     /// Seconds of taxi left to the bar the departure enters the runway from, at normal taxi speed: none when it holds at that bar, or

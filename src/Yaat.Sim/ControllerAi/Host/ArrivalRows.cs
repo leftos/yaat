@@ -15,18 +15,11 @@ internal static class ArrivalRows
     private static ArrivalRow RowFor(ArrivalEstimate arrival, GateInputs inputs)
     {
         AircraftState aircraft = inputs.Aircraft.First(candidate => candidate.Callsign == arrival.Callsign);
-        return new ArrivalRow(arrival.Callsign, CategoryOf(aircraft), arrival.SecondsAtPresentSpeed, arrival.DistanceNm);
-    }
-
-    private static RunwayCategory CategoryOf(AircraftState aircraft)
-    {
-        SrsCategory category = SameRunwaySeparation.ResolveSrsCategory(aircraft);
-        return category switch
-        {
-            SrsCategory.I => RunwayCategory.I,
-            SrsCategory.II => RunwayCategory.II,
-            SrsCategory.III => RunwayCategory.III,
-            _ => throw new InvalidOperationException($"{aircraft.Callsign} has the undefined same-runway category {category}"),
-        };
+        return new ArrivalRow(
+            arrival.Callsign,
+            CoreCategories.Of(SameRunwaySeparation.ResolveSrsCategory(aircraft)),
+            arrival.SecondsAtPresentSpeed,
+            arrival.DistanceNm
+        );
     }
 }

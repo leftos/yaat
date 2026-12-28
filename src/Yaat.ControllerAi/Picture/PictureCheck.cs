@@ -38,22 +38,19 @@ internal static class PictureCheck
         CheckIds($"{nameof(RunwayPicture.Users)} of runway {runway.Id}", runway.Users.Select(user => user.AircraftId));
 
     /// <summary>
-    /// Checks that the question's lists are sorted by aircraft id, ordinal, with no aircraft twice in one, that no block of the host names
-    /// the departure, that no aircraft is both on the surface and in a use block, and that its numbers are finite.
+    /// Checks that the question's lists are sorted by aircraft id, ordinal, with no aircraft twice in one, that no leader is the departure
+    /// itself, and that its numbers are finite.
     /// </summary>
     /// <param name="question">The question.</param>
     /// <exception cref="ArgumentException">
-    /// A list is unsorted or repeats an aircraft, a block of the host names the departure, an aircraft is both on the surface and in a use
-    /// block, or a number is not finite.
+    /// A list is unsorted or repeats an aircraft, a leader is the departure itself, or a number is not finite.
     /// </exception>
     public static void Check(TakeoffQuestion question)
     {
         TakeoffRunway runway = question.Runway;
         CheckIds($"{nameof(TakeoffRunway.Arrivals)} to runway {runway.End}", runway.Arrivals.Select(arrival => arrival.AircraftId));
         CheckIds($"{nameof(TakeoffRunway.Surface)} of runway {runway.End}", runway.Surface.Select(use => use.AircraftId));
-        CheckBlocks($"{nameof(TakeoffQuestion.UseBlocks)} on runway {runway.End}", question.UseBlocks);
-        CheckBlocks($"{nameof(TakeoffQuestion.WakeBlocks)} on runway {runway.End}", question.WakeBlocks);
-        CheckBlockedAircraft(question);
+        CheckLeaders(question);
         CheckNumber(nameof(TakeoffQuestion.NowSeconds), question.NowSeconds);
         CheckNumber(nameof(TakeoffQuestion.LagSeconds), question.LagSeconds);
         CheckNumber($"{nameof(TakeoffRunway.ArrivalCutoffNm)} of runway {runway.End}", runway.ArrivalCutoffNm);
@@ -70,21 +67,29 @@ internal static class PictureCheck
         }
     }
 
-    private static void CheckBlockedAircraft(TakeoffQuestion question)
+    private static void CheckLeaders(TakeoffQuestion question)
     {
+        CheckIds($"{nameof(TakeoffQuestion.Leaders)} on runway {question.Runway.End}", question.Leaders.Select(leader => leader.AircraftId));
         string departure = question.Departure.AircraftId;
-        if (question.UseBlocks.Concat(question.WakeBlocks).Any(block => string.Equals(block.AircraftId, departure, StringComparison.Ordinal)))
+        foreach (LeaderRow leader in question.Leaders)
         {
-            throw new ArgumentException($"A block names the departure '{departure}' itself; give blocks for other aircraft only");
-        }
+            if (string.Equals(leader.AircraftId, departure, StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"A leader is the departure '{departure}' itself; give rows for other aircraft only");
+            }
 
-        var onSurface = question.Runway.Surface.Select(use => use.AircraftId).ToHashSet(StringComparer.Ordinal);
-        if (question.UseBlocks.FirstOrDefault(block => onSurface.Contains(block.AircraftId!)) is { } both)
-        {
-            throw new ArgumentException(
-                $"'{both.AircraftId}' is both in {nameof(TakeoffRunway.Surface)} and in {nameof(TakeoffQuestion.UseBlocks)}; give it in one"
-            );
+            CheckNumber($"{nameof(LeaderSpacing.DistanceSeconds)} of {leader.AircraftId}", leader.Ahead?.DistanceSeconds);
+            CheckNumbers(leader.Wake);
         }
+    }
+
+    private static void CheckNumbers(LeaderWake leader)
+    {
+        CheckNumber($"{nameof(LeaderWake.Awaited)} centreline spacing of {leader.AircraftId}", leader.Awaited?.CentrelineFt);
+        CheckNumber($"{nameof(LeaderWake.AwaitedFromOtherEnd)} centreline spacing of {leader.AircraftId}", leader.AwaitedFromOtherEnd?.CentrelineFt);
+        CheckNumber($"{nameof(LeaderWake.Departed)} centreline spacing of {leader.AircraftId}", leader.Departed?.Runway.CentrelineFt);
+        CheckNumber($"{nameof(LeaderDeparture.RollStartedAtSeconds)} of {leader.AircraftId}", leader.Departed?.RollStartedAtSeconds);
+        CheckNumber($"{nameof(LeaderDeparture.AirborneAtSeconds)} of {leader.AircraftId}", leader.Departed?.AirborneAtSeconds);
     }
 
     private static void CheckNumbers(DepartureRow departure)
@@ -94,15 +99,6 @@ internal static class PictureCheck
         CheckNumber($"{nameof(SeparationAfterRoll.CategoryI)} separation of {departure.AircraftId}", separation.CategoryI);
         CheckNumber($"{nameof(SeparationAfterRoll.CategoryII)} separation of {departure.AircraftId}", separation.CategoryII);
         CheckNumber($"{nameof(SeparationAfterRoll.CategoryIII)} separation of {departure.AircraftId}", separation.CategoryIII);
-    }
-
-    private static void CheckBlocks(string list, IReadOnlyList<GateBlock> blocks)
-    {
-        CheckIds(list, blocks.Select(block => block.AircraftId ?? throw new ArgumentException($"{list} holds a block that names no aircraft")));
-        foreach (GateBlock block in blocks)
-        {
-            CheckNumber($"{nameof(GateBlock.OpensAtSeconds)} of {block.AircraftId} in {list}", block.OpensAtSeconds);
-        }
     }
 
     private static void CheckNumber(string name, double? value)

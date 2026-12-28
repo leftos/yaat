@@ -2,7 +2,6 @@ using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Runways;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Training;
@@ -10,8 +9,8 @@ using Yaat.Sim.Training;
 namespace Yaat.Sim.ControllerAi.Host;
 
 /// <summary>
-/// Fills the core's takeoff question: the departure, the arrivals to its runway, what others do on the runway's surface, and the blocks of
-/// the rules about departures ahead, their wake turbulence and traffic from the other end, which judge the world directly.
+/// Fills the core's takeoff question: the departure, the arrivals to its runway, what others do on the runway's surface, and the leaders: the
+/// departures ahead, those whose wake turbulence may count, and the traffic from the other end.
 /// </summary>
 internal static class TakeoffRows
 {
@@ -24,32 +23,20 @@ internal static class TakeoffRows
     /// <returns>The question, its lists sorted as the core requires.</returns>
     public static TakeoffQuestion QuestionOf(AircraftState departure, GateInputs inputs)
     {
-        var start = RollStart.Of(departure, inputs);
-        IReadOnlyList<RunwayInfo> pavements = OppositeDirection.PavementsOf(inputs);
-        List<GateBlock> useBlocks = [];
-        List<GateBlock> wakeBlocks = [];
+        var judged = JudgedDeparture.Of(departure, inputs);
+        List<LeaderRow> leaders = [];
         List<SurfaceUse> surface = [];
         foreach (AircraftState other in OthersThan(departure, inputs))
         {
             RunwayUseKind? kind = RunwaySurface.KindOf(other, inputs);
-            if (OppositeDirection.BlockBy(other, departure, start, pavements, inputs) is { } opposite)
+            if (LeaderRows.Of(other, kind, judged) is { } leader)
             {
-                useBlocks.Add(opposite);
-            }
-            else if (SurfaceUseOf(other, kind, inputs) is { } use)
-            {
-                surface.Add(use);
-            }
-            else if (
-                DepartureSpacing.IsDepartureAhead(other, kind, inputs) && (DepartureSpacing.BlockBehind(other, departure, start, inputs) is { } ahead)
-            )
-            {
-                useBlocks.Add(ahead);
+                leaders.Add(leader);
             }
 
-            if (DepartureWake.BlockBehind(other, departure, start, pavements, inputs) is { } wake)
+            if (SurfaceUseOf(other, kind, inputs) is { } use)
             {
-                wakeBlocks.Add(wake);
+                surface.Add(use);
             }
         }
 
@@ -57,7 +44,7 @@ internal static class TakeoffRows
         {
             NowSeconds = inputs.NowSeconds,
             LagSeconds = inputs.LagSeconds,
-            Departure = RowFor(departure, start, inputs),
+            Departure = RowFor(departure, judged.Start, inputs),
             Runway = new TakeoffRunway
             {
                 End = inputs.Runway.Designator,
@@ -65,8 +52,7 @@ internal static class TakeoffRows
                 Arrivals = ArrivalRows.Of(inputs),
                 Surface = surface,
             },
-            UseBlocks = useBlocks,
-            WakeBlocks = wakeBlocks,
+            Leaders = leaders,
         };
     }
 
@@ -76,8 +62,8 @@ internal static class TakeoffRows
             .OrderBy(other => other.Callsign, StringComparer.Ordinal);
 
     /// <summary>
-    /// What <paramref name="other"/> does on the surface of the runway in use, in the departure's direction or across it: lining up, then
-    /// landed, then the rest. Null when it does not use it, or is a departure ahead, which <see cref="DepartureSpacing"/> judges.
+    /// What <paramref name="other"/> does on the surface of the runway in use, whichever way it goes: lining up in the departure's direction,
+    /// then landed, then the rest. Null when it does not use it, or only departs over it.
     /// </summary>
     private static SurfaceUse? SurfaceUseOf(AircraftState other, RunwayUseKind? kind, GateInputs inputs)
     {
@@ -95,11 +81,6 @@ internal static class TakeoffRows
                 LanderClear.IsTurningOff(other),
                 LanderClear.SecondsToClear(other, inputs)
             );
-        }
-
-        if (DepartureSpacing.IsDepartureAhead(other, kind, inputs))
-        {
-            return null;
         }
 
         return kind switch

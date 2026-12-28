@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Rules;
@@ -378,6 +379,54 @@ public class SimulatedTowerRunwayGuardTests
         Assert.Contains("BAW1", reason, StringComparison.Ordinal);
 
         Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
+    }
+
+    /// <summary>Of several intervals the one that ends last is named, and one whose start is not known yet ends after any other.</summary>
+    [Fact]
+    public void SeveralWakes_NameTheOneThatEndsLast()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState early = Climbout(runway, "BAW1", "B77W", 0);
+        AircraftState late = Climbout(runway, "BAW2", "B77W", 50);
+        AircraftState opposite = Climbout(Runway("OAK", "10L"), "BAW3", "B77W", 0);
+        GroundFrame.RecordRunwayUse(opposite, Runway("OAK", "10L"), 0, 40, null);
+        AircraftState untimed = Climbout(Runway("OAK", "10L"), "BAW4", "B77W", 0);
+        GroundFrame.RecordRunwayUse(untimed, Runway("OAK", "10L"), 0, null, null);
+
+        Assert.Equal("wake interval behind BAW2, 70 s left (7110.65 3-9-6.f)", Reason(departure, runway, [early, late, departure], 100));
+        Assert.Equal("wake interval behind BAW3, 120 s left (7110.65 3-9-6.j)", Reason(departure, runway, [late, opposite, early, departure], 100));
+        Assert.Equal(
+            "wake interval behind BAW4, not yet timed (7110.65 3-9-6.j)",
+            Reason(departure, runway, [opposite, untimed, late, departure], 100)
+        );
+    }
+
+    /// <summary>Two that end together: the first of the traffic is named.</summary>
+    [Fact]
+    public void WakesThatEndTogether_NameTheFirst()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState one = Climbout(runway, "BAW1", "B77W", 0);
+        AircraftState two = Climbout(runway, "BAW2", "B77W", 0);
+
+        Assert.Contains("BAW2", Reason(departure, runway, [two, one, departure], 100) ?? "", StringComparison.Ordinal);
+        Assert.Contains("BAW1", Reason(departure, runway, [one, two, departure], 100) ?? "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A lead cleared from the other end that would owe nothing holds nobody, where the controller AI's gate would close.</summary>
+    [Fact]
+    public void LightLeadClearedFromTheOtherEndOfTheParallel_HoldsNobody()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState light = Departure(Runway("OAK", "10R"), "B738");
+        light.Callsign = "SWA2";
+        light.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+        Stand(light.Phases, new LinedUpAndWaitingPhase());
+
+        Assert.Null(Reason(departure, runway, [light, departure], 0));
     }
 
     private static string? Reason(AircraftState departure, RunwayInfo runway, IReadOnlyList<AircraftState> traffic, double nowSeconds) =>

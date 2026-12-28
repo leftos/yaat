@@ -225,7 +225,8 @@ public class TakeoffGateTests
     {
         var opposite = new GateBlock(GateBlockKind.OppositeDirection, Other, "3-9-6.j", null);
 
-        AssertOnly(opposite, Question(InPosition, Arrival(Other, 1)) with { UseBlocks = [opposite] });
+        LeaderRow leader = Leaders.Row(Leaders.Wake(Other, WakeCategory.B)) with { UsesFromOtherEnd = OtherEndUse.SameRunway };
+        AssertOnly(opposite, Question(InPosition, Arrival(Other, 1)) with { Leaders = [leader] });
 
         TakeoffQuestion onSurface = Question(InPosition, new SurfaceUse(Other, SurfaceUseKind.OnSurface, TurningOff: false, ClearSeconds: null));
         AssertOnly(
@@ -241,7 +242,8 @@ public class TakeoffGateTests
     public void ArrivalThatBlocksByItsUseUntilATime_IsListedForBoth()
     {
         GateBlock opposite = new(GateBlockKind.OppositeDirection, Other, "3-9-6.j", Now + 60);
-        GateResult result = TakeoffGate.Judge(Question(InPosition, Arrival(Other, 1)) with { UseBlocks = [opposite] });
+        LeaderRow leader = Leaders.Row(Leaders.Wake(Other, WakeCategory.B) with { Departed = Leaders.FromOtherEnd(Leaders.Same, Now - 120) });
+        GateResult result = TakeoffGate.Judge(Question(InPosition, Arrival(Other, 1)) with { Leaders = [leader] });
 
         Assert.Equal([opposite, ArrivalBlock(Other)], result.Blocks);
     }
@@ -250,7 +252,8 @@ public class TakeoffGateTests
     public void ArrivalThatOwesWakeWithNoOpeningTime_IsListedForBoth()
     {
         GateBlock wake = new(GateBlockKind.Wake, Other, "3-9-7.a.3", null);
-        GateResult result = TakeoffGate.Judge(Question(InPosition, Arrival(Other, 1)) with { WakeBlocks = [wake] });
+        LeaderRow leader = Leaders.Row(Leaders.Wake(Other, WakeCategory.B) with { Departed = Leaders.Rolled(Leaders.Same, null, null) });
+        GateResult result = TakeoffGate.Judge(Question(InPosition, Arrival(Other, 1)) with { Leaders = [leader] });
 
         Assert.Equal([wake, ArrivalBlock(Other)], result.Blocks);
     }
@@ -266,12 +269,13 @@ public class TakeoffGateTests
     [Fact]
     public void OpensAt_IsTheLatestOfTheBlocks_AndUnknownWithOneUnknown()
     {
-        GateBlock ahead = new(GateBlockKind.PrecedingDeparture, "A", "3-9-6.a", Now + 20);
-        GateBlock wake = new(GateBlockKind.Wake, "A", "3-9-6.f", Now + 80);
-        TakeoffQuestion question = Question(InPosition) with { UseBlocks = [ahead], WakeBlocks = [wake] };
+        LeaderWake wake = Leaders.Wake("A", WakeCategory.B) with { Departed = Leaders.Rolled(Leaders.Same, Now - 40, null) };
+        LeaderRow leader = Leaders.Row(wake) with { Ahead = new LeaderSpacing(15) };
+        LeaderRow untimed = leader with { Wake = wake with { Departed = Leaders.Rolled(Leaders.Same, null, null) } };
+        TakeoffQuestion question = Question(InPosition) with { Leaders = [leader] };
 
         Assert.Equal(Now + 80, TakeoffGate.Judge(question).OpensAtSeconds);
-        Assert.Null(TakeoffGate.Judge(question with { WakeBlocks = [wake with { OpensAtSeconds = null }] }).OpensAtSeconds);
+        Assert.Null(TakeoffGate.Judge(question with { Leaders = [untimed] }).OpensAtSeconds);
         Assert.Null(TakeoffGate.Judge(question).ClosesAtSeconds);
     }
 
@@ -303,8 +307,19 @@ public class TakeoffGateTests
             new("H", SurfaceUseKind.Crossing, false, null),
             new("I", SurfaceUseKind.LiningUp, false, null),
         ];
-        GateBlock[] use = [expected[7], expected[4]];
-        GateBlock[] wake = [expected[6], expected[5]];
+        LeaderWake fromIntersection = Leaders.Wake("D", WakeCategory.B) with { FromIntersection = true };
+        LeaderRow[] leaders =
+        [
+            Leaders.Row(Leaders.Wake("C", WakeCategory.B)) with
+            {
+                UsesFromOtherEnd = OtherEndUse.SameRunway,
+            },
+            Leaders.Row(fromIntersection with { Departed = Leaders.Rolled(Leaders.SameApart, Now - 100, null) }),
+            Leaders.Row(Leaders.Wake("E", WakeCategory.B) with { Departed = Leaders.Rolled(Leaders.Same, Now - 30, null) }) with
+            {
+                Ahead = new LeaderSpacing(14),
+            },
+        ];
         for (int turn = 0; turn < 4; turn++)
         {
             TakeoffQuestion question = Question(departure) with
@@ -316,8 +331,7 @@ public class TakeoffGateTests
                     Arrivals = [.. Turned(arrivals, turn).OrderBy(row => row.AircraftId, StringComparer.Ordinal)],
                     Surface = [.. Turned(surface, turn).OrderBy(row => row.AircraftId, StringComparer.Ordinal)],
                 },
-                UseBlocks = [.. Turned(use, turn).OrderBy(block => block.AircraftId, StringComparer.Ordinal)],
-                WakeBlocks = [.. Turned(wake, turn).OrderBy(block => block.AircraftId, StringComparer.Ordinal)],
+                Leaders = [.. Turned(leaders, turn).OrderBy(row => row.AircraftId, StringComparer.Ordinal)],
             };
 
             Assert.Equal(expected, TakeoffGate.Judge(question).Blocks);
@@ -342,24 +356,12 @@ public class TakeoffGateTests
     }
 
     [Fact]
-    public void AircraftBothOnTheSurfaceAndInAUseBlock_IsRefusedByName()
+    public void LeaderThatIsTheDepartureItself_IsRefusedByName()
     {
-        TakeoffQuestion question = Question(InPosition, new SurfaceUse(Other, SurfaceUseKind.OnSurface, TurningOff: false, ClearSeconds: null)) with
-        {
-            UseBlocks = [new GateBlock(GateBlockKind.PrecedingDeparture, Other, "3-9-6.a", null)],
-        };
+        TakeoffQuestion question = Question(InPosition) with { Leaders = [Leaders.Row(Leaders.Wake(InPosition.AircraftId, WakeCategory.B))] };
 
         ArgumentException refusal = Assert.Throws<ArgumentException>(() => TakeoffGate.Judge(question));
-        Assert.Contains(Other, refusal.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void BlockOfTheHostThatNamesTheDeparture_IsRefused()
-    {
-        GateBlock[] itself = [new(GateBlockKind.PrecedingDeparture, InPosition.AircraftId, "3-9-6.a", null)];
-
-        AssertRefused(Question(InPosition) with { UseBlocks = itself });
-        AssertRefused(Question(InPosition) with { WakeBlocks = itself });
+        Assert.Contains(InPosition.AircraftId, refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -368,22 +370,12 @@ public class TakeoffGateTests
     public void ListThatIsUnsortedOrRepeatsAnAircraft_IsRefused(string first, string second)
     {
         TakeoffQuestion empty = Question(InPosition);
-        GateBlock[] blocks = [Opposite(first), Opposite(second)];
         AssertRefused(Question(InPosition, Arrival(first, 500), Arrival(second, 500)));
         AssertRefused(Question(InPosition, Crossing(first), Crossing(second)));
-        AssertRefused(empty with { UseBlocks = blocks });
-        AssertRefused(empty with { WakeBlocks = blocks });
+        AssertRefused(empty with { Leaders = [Leader(first), Leader(second)] });
 
-        static GateBlock Opposite(string id) => new(GateBlockKind.OppositeDirection, id, "3-9-6.j", null);
+        static LeaderRow Leader(string id) => Leaders.Row(Leaders.Wake(id, WakeCategory.B));
         static SurfaceUse Crossing(string id) => new(id, SurfaceUseKind.Crossing, TurningOff: false, ClearSeconds: null);
-    }
-
-    [Fact]
-    public void BlockOfTheHostThatNamesNoAircraft_IsRefused()
-    {
-        GateBlock[] nobody = [new(GateBlockKind.Wake, null, "3-9-6.f", null)];
-        AssertRefused(Question(InPosition) with { UseBlocks = nobody });
-        AssertRefused(Question(InPosition) with { WakeBlocks = nobody });
     }
 
     [Theory]
@@ -395,8 +387,14 @@ public class TakeoffGateTests
         AssertRefused(empty with { NowSeconds = number });
         AssertRefused(empty with { LagSeconds = number });
         AssertRefused(empty with { Runway = empty.Runway with { ArrivalCutoffNm = number } });
-        AssertRefused(empty with { UseBlocks = [new(GateBlockKind.PrecedingDeparture, Other, "3-9-6.a", number)] });
-        AssertRefused(empty with { WakeBlocks = [new(GateBlockKind.Wake, Other, "3-9-6.f", number)] });
+        LeaderWake wake = Leaders.Wake(Other, WakeCategory.B);
+        LeaderRow leader = Leaders.Row(wake);
+        AssertRefused(empty with { Leaders = [leader with { Ahead = new LeaderSpacing(number) }] });
+        AssertRefused(empty with { Leaders = [Leaders.Row(wake with { Awaited = Leaders.Parallel(number) })] });
+        AssertRefused(empty with { Leaders = [Leaders.Row(wake with { AwaitedFromOtherEnd = Leaders.Parallel(number) })] });
+        AssertRefused(empty with { Leaders = [Leaders.Row(wake with { Departed = Leaders.Rolled(Leaders.Parallel(number), 0, 0) })] });
+        AssertRefused(empty with { Leaders = [Leaders.Row(wake with { Departed = Leaders.Rolled(Leaders.Same, number, 0) })] });
+        AssertRefused(empty with { Leaders = [Leaders.Row(wake with { Departed = Leaders.Rolled(Leaders.Same, 0, number) })] });
         AssertRefused(Question(InPosition with { SecondsToBar = number }));
         AssertRefused(Question(InPosition with { SeparationAfterRoll = new SeparationAfterRoll(number, 35, 40) }));
         AssertRefused(Question(InPosition with { SeparationAfterRoll = new SeparationAfterRoll(30, number, 40) }));
@@ -439,8 +437,7 @@ public class TakeoffGateTests
                 Arrivals = arrivals,
                 Surface = surface,
             },
-            UseBlocks = [],
-            WakeBlocks = [],
+            Leaders = [],
         };
 
     private static double ClosesAt(TakeoffQuestion question)

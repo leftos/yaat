@@ -1,3 +1,5 @@
+using Yaat.ControllerAi.Runways;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -22,7 +24,8 @@ public enum SrsCategory
 /// <summary>
 /// The 7110.65 same-runway separation landmark distances (§3-9-6, §3-10-3) and the category resolution
 /// they key on. Shared by the solo-training evaluator (scoring) and the occupied-runway go-around
-/// (pilot behaviour) so both agree on what "far enough down the runway" means.
+/// (pilot behaviour) so both agree on what "far enough down the runway" means. The distances are the controller core's
+/// (<see cref="SameRunwayMinima"/>).
 /// </summary>
 public static class SameRunwaySeparation
 {
@@ -32,40 +35,19 @@ public static class SameRunwaySeparation
     /// are Category II", while a.2 leaves a Category I preceded by a Category II at a.1's 3,000 ft. Only a
     /// Category III on either side (a.4) raises it to 6,000 ft.
     /// </summary>
-    public static double RequiredDepartureBehindDepartureFt(SrsCategory preceding, SrsCategory succeeding)
-    {
-        if ((preceding == SrsCategory.III) || (succeeding == SrsCategory.III))
-        {
-            return 6000.0;
-        }
-
-        return succeeding == SrsCategory.II ? 4500.0 : 3000.0;
-    }
+    public static double RequiredDepartureBehindDepartureFt(SrsCategory preceding, SrsCategory succeeding) =>
+        SameRunwayMinima.DepartureBehindDepartureFt(CoreCategories.Of(preceding), CoreCategories.Of(succeeding));
 
     /// <summary>§3-10-3.a.2: arrival crossing the landing threshold behind an airborne departure still over the runway.</summary>
-    public static double RequiredArrivalBehindDepartureFt(SrsCategory preceding, SrsCategory succeeding)
-    {
-        if ((preceding == SrsCategory.III) || (succeeding == SrsCategory.III))
-        {
-            return 6000.0;
-        }
-
-        return succeeding == SrsCategory.II ? 4500.0 : 3000.0;
-    }
+    public static double RequiredArrivalBehindDepartureFt(SrsCategory preceding, SrsCategory succeeding) =>
+        SameRunwayMinima.ArrivalBehindDepartureFt(CoreCategories.Of(preceding), CoreCategories.Of(succeeding));
 
     /// <summary>
     /// §3-10-3.a.1: arrival crossing the landing threshold behind a landed aircraft that is not yet clear of the
     /// runway. Null when there is no exception (a Category III on either side) and the runway must be clear.
     /// </summary>
-    public static double? RequiredLandingBehindLandingExceptionFt(SrsCategory preceding, SrsCategory succeeding)
-    {
-        if ((preceding == SrsCategory.III) || (succeeding == SrsCategory.III))
-        {
-            return null;
-        }
-
-        return succeeding == SrsCategory.II ? 4500.0 : 3000.0;
-    }
+    public static double? RequiredLandingBehindLandingExceptionFt(SrsCategory preceding, SrsCategory succeeding) =>
+        SameRunwayMinima.LandingBehindLandingExceptionFt(CoreCategories.Of(preceding), CoreCategories.Of(succeeding));
 
     /// <summary>
     /// §3-9-6.a satisfied: the preceding departure has crossed the runway end, or is airborne with the required
@@ -77,7 +59,14 @@ public static class SameRunwaySeparation
         double spacingFt,
         SrsCategory preceding,
         SrsCategory succeeding
-    ) => precedingCrossedRunwayEnd || (precedingAirborne && (spacingFt >= RequiredDepartureBehindDepartureFt(preceding, succeeding)));
+    ) =>
+        SameRunwayMinima.DepartureBehindDepartureSatisfied(
+            precedingCrossedRunwayEnd,
+            precedingAirborne,
+            spacingFt,
+            CoreCategories.Of(preceding),
+            CoreCategories.Of(succeeding)
+        );
 
     /// <summary>
     /// §3-10-3.a.2 satisfied: the departure has crossed the runway end — the pavement end — or is airborne at least
@@ -91,8 +80,13 @@ public static class SameRunwaySeparation
         SrsCategory preceding,
         SrsCategory succeeding
     ) =>
-        departureCrossedRunwayEnd
-        || (departureAirborne && (departureAlongLandingThresholdFt >= RequiredArrivalBehindDepartureFt(preceding, succeeding)));
+        SameRunwayMinima.ArrivalBehindDepartureSatisfied(
+            departureCrossedRunwayEnd,
+            departureAirborne,
+            departureAlongLandingThresholdFt,
+            CoreCategories.Of(preceding),
+            CoreCategories.Of(succeeding)
+        );
 
     /// <summary>
     /// §3-10-3.a.1 satisfied: the preceding arrival is clear of the runway, or has landed and is at least the landmark
@@ -106,16 +100,14 @@ public static class SameRunwaySeparation
         double landerAlongLandingThresholdFt,
         SrsCategory preceding,
         SrsCategory succeeding
-    )
-    {
-        if (landerClearOfRunway)
-        {
-            return true;
-        }
-
-        double? exceptionFt = RequiredLandingBehindLandingExceptionFt(preceding, succeeding);
-        return exceptionFt.HasValue && landerOnGround && (landerAlongLandingThresholdFt >= exceptionFt.Value);
-    }
+    ) =>
+        SameRunwayMinima.ArrivalBehindLandingSatisfied(
+            landerClearOfRunway,
+            landerOnGround,
+            landerAlongLandingThresholdFt,
+            CoreCategories.Of(preceding),
+            CoreCategories.Of(succeeding)
+        );
 
     /// <summary>
     /// The aircraft is in the §3-10-3.a.1 landing family: its phase is landing or rollout/exit, a touch-and-go or stop-and-go
