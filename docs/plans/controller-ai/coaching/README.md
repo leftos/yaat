@@ -77,6 +77,8 @@ Extract the tail of `MainViewModel.SendCommandAsync` (`MainViewModel.cs:2635-288
 - `docs/plans/controller-ai/coaching/README.md` (what this is, how it feeds 04-ground-brain/YAAT-514), `sessions/NNN-<date>-<scenario>.md` per session (each pause: trigger, picture, my reasoning, proposal, trainer verdict, lesson), `ground-lessons.md` (distilled rules, each mapped to a GroundBrain rule or a `KOAK.json` knowledge entry, or "new rule").
 
   Beside them, `sfo-video-lessons.md` (the same for ZOA's SFO Ground familiarization video, checked against the SFO ATCT and Ramp Tower SOPs) and `sfo-local-video-lessons.md` (its Tower-side companion, from ZOA's SFO Local familiarization video, checked against the SFO ATCT SOP).
+
+  [`training-notes-lessons.md`](training-notes-lessons.md) holds the rules from ZOA training notes that the other lesson docs lack, by brain, Approach above all; none is checked against the 7110.65 yet.
 - The driver docs in their yaat-server home after YAAT-1163: `client-driver-mcp.md` (new tools, `paused`, `unpause`, the coaching loop) and `client-driver-mcp-friction.md` (appended per session); glossary entries ("pause trigger", "coaching session"), architecture Task Index row for "add an automation app tool or wait_until condition", controller-ai README link.
 - Linear: **add** an issue for this playground (Programmes / controller-AI), linked to YAAT-514, with the `branch: feat/controller-ai-coaching` feature marker per `~/.claude/docs/plan-operations.md`.
 

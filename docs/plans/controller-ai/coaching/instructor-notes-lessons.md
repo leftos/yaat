@@ -248,7 +248,7 @@ Not using "behind", "give way" and "follow"; missed or unchallenged hold-short r
 
 ### LAHSO
 
-The notes teach no LAHSO. That matches [05](../05-tower-brain.md), which lists LAHSO as a non-goal.
+These notes teach no LAHSO; the ZOA training notes do, in TP18 of [`training-notes-lessons.md`](training-notes-lessons.md). LAHSO stays a non-goal in [05](../05-tower-brain.md).
 
 ### Runway crossings
 
@@ -299,7 +299,7 @@ The Approach brain is a sketch ([06](../06-approach-center.md): descend to a fee
 
 - **NR1 — Identify the facility on first contact only.** `[CALLSIGN], OAKLAND GROUND` once; plain "Ground" is for interphone. A recurring S1 and S2 mistake. Brain: the controller-phraseology verbalizer for AI voices (README captured steer; YAAT-1539). Verdict: **gap**. Rule: the verbalizer adds the facility name on a position's first transmission to an aircraft only.
 - **NR2 — Information first, clearance last.** Traffic, wind (magnetic; required with a tailwind, given to props over about 5 kt and airliners over about 10 kt of crosswind), wake caution, then the action. Verdict: **gap** for the verbalizer (confirms SFO T5).
-- **NR3 — Callsign and number form.** "HEAVY" for CWT B to D and "SUPER" for A, from the type; airline numbers in pairs, GA registrations digit by digit, the N kept when shortened; "RUNWAY" before every runway; `CORRECTION`, never a restart. Verdict: **gap** for the verbalizer.
+- **NR3 — Callsign and number form.** "HEAVY" for CWT B to D and "SUPER" for A, from the type (a B757 is CWT E and takes no suffix); airline numbers in pairs, GA registrations digit by digit, the N kept when shortened; "RUNWAY" before every runway; `CORRECTION`, never a restart. Verdict: **gap** for the verbalizer.
 - **NR4 — No bare call-ups; repeat the instruction.** Put the instruction in the first call; a pilot who does not answer gets the instruction again, not the callsign alone. Brain: every rule issues instructions directly, with bounded retries (`AiAircraftMemo`). Verdict: **covered**.
 - **NR5 — Do not mark an aircraft switched before its readback.** Brain: `AiAircraftMemo` effect deadlines and RADIO-06's exchange lock ([11](../11-radio-model.md)). Verdict: **covered**.
 
