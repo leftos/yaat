@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Gates;
@@ -160,7 +161,7 @@ public partial class TakeoffGateTests
                 Math.Max(GateTiming.SecondsToAirborne("B738", headwindKts), GateTiming.SecondsToDistance("B738", needsFt, headwindKts))
             );
             double closesAt = EvaluateInWind(wind, departure, runway, Now, arrival).ClosesAtSeconds!.Value;
-            Assert.Equal(Now + 120 - LagSeconds - separation - GateTiming.NextArrivalSpareSeconds, closesAt, 0.2);
+            Assert.Equal(Now + 120 - LagSeconds - separation - TakeoffTiming.NextArrivalSpareSeconds, closesAt, 0.2);
         }
     }
 

@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
@@ -23,13 +24,13 @@ internal static class DepartureSpacing
 
     /// <summary>
     /// The block <paramref name="leader"/> makes, or null when it meets 3-9-6.a at the earliest roll start with
-    /// <see cref="GateTiming.PrecedingTrafficSpareSeconds"/> to spare. The opening time is the first whole second from now at which
+    /// <see cref="TakeoffTiming.PrecedingTrafficSpareSeconds"/> to spare. The opening time is the first whole second from now at which
     /// the same projection meets it; null past the horizon, and for an option still on the ground, whose roll is not projected.
     /// </summary>
     public static GateBlock? BlockBehind(AircraftState leader, AircraftState departure, RollStart start, GateInputs inputs)
     {
         bool projectable = !IsOptionOnTheGround(leader, inputs);
-        double aheadSeconds = start.EarliestSeconds - GateTiming.PrecedingTrafficSpareSeconds;
+        double aheadSeconds = start.EarliestSeconds - TakeoffTiming.PrecedingTrafficSpareSeconds;
         double? opensAt = null;
         for (int wait = 0; projectable && (wait <= HorizonSeconds); wait++)
         {

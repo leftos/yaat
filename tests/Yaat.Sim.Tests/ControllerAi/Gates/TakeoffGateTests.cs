@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Gates;
@@ -8,6 +9,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using TakeoffGate = Yaat.Sim.ControllerAi.Gates.TakeoffGate;
 
 namespace Yaat.Sim.Tests.ControllerAi.Gates;
 
@@ -118,7 +120,7 @@ public partial class TakeoffGateTests
         const double now = 1000;
         AircraftState leader = JustAirborne(runway, "UAL1", "B738", 3600);
         double ftPerSecond = leader.GroundSpeed * GateTiming.KtSecondsToFt;
-        double opensAt = now + Math.Ceiling(((6000 - 3600) / ftPerSecond) + GateTiming.PrecedingTrafficSpareSeconds);
+        double opensAt = now + Math.Ceiling(((6000 - 3600) / ftPerSecond) + TakeoffTiming.PrecedingTrafficSpareSeconds);
 
         GateResult closed = Evaluate(InPosition(runway, "B738"), runway, now, leader);
         AssertOnly(closed, new GateBlock(GateBlockKind.PrecedingDeparture, "UAL1", "3-9-6.a", opensAt));
@@ -147,8 +149,10 @@ public partial class TakeoffGateTests
         AircraftState leader = Aircraft("UAL1", "B738", runway, Along(runway, 0));
         leader.Phases = WithPhase(runway, new TakeoffPhase());
         GateBlock block = Assert.Single(Evaluate(AtHoldShort(runway, "B738", DepartureCallsign), runway, 1000, leader).Blocks);
-        Assert.Equal((GateBlockKind.PrecedingDeparture, "UAL1", "3-9-6.a"), (block.Kind, block.Callsign, block.Rule));
-        Assert.True(block.OpensAtSeconds > 1000 + GateTiming.SecondsToAirborne("B738", headwindKts: 0) - GateTiming.EarliestRollFromHoldShortSeconds);
+        Assert.Equal((GateBlockKind.PrecedingDeparture, "UAL1", "3-9-6.a"), (block.Kind, block.AircraftId, block.Rule));
+        Assert.True(
+            block.OpensAtSeconds > 1000 + GateTiming.SecondsToAirborne("B738", headwindKts: 0) - TakeoffTiming.EarliestRollFromHoldShortSeconds
+        );
     }
 
     /// <summary>Category I behind category I needs 3,000 ft; the same leader keeps a category III waiting for 6,000 ft.</summary>

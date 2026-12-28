@@ -1,10 +1,12 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Tests.Simulation;
+using TakeoffGate = Yaat.Sim.ControllerAi.Gates.TakeoffGate;
 
 namespace Yaat.Sim.Tests.ControllerAi.Gates;
 

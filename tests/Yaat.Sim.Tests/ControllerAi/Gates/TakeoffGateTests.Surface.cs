@@ -1,5 +1,5 @@
 using Xunit;
-using Yaat.Sim.ControllerAi.Gates;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;

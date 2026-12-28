@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -6,13 +7,16 @@ using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi.Gates;
 
-/// <summary>Where on the runway a departure's takeoff roll starts, the earliest and the latest it can, and how far apart two starts lie.</summary>
+/// <summary>
+/// Where on the runway a departure's takeoff roll starts, the earliest it can, what is left before it, and how far apart two starts lie.
+/// </summary>
 /// <param name="AlongFt">Feet from the pavement end the runway is used from.</param>
-/// <param name="EarliestSeconds">Seconds from the clearance to the earliest start of the roll.</param>
-/// <param name="LatestSeconds">
-/// Seconds from the clearance to the latest start of the roll; positive infinity for a departure whose way to the runway is not known.
+/// <param name="InPosition">The departure is on the runway already, lined up or lining up.</param>
+/// <param name="LiningUp">It is on the runway and still lining up.</param>
+/// <param name="SecondsToBar">
+/// Seconds of taxi left to the bar it enters the runway from, 0 there and in position; null when its way to the runway is not known.
 /// </param>
-internal readonly record struct RollStart(double AlongFt, double EarliestSeconds, double LatestSeconds)
+internal readonly record struct RollStart(double AlongFt, bool InPosition, bool LiningUp, double? SecondsToBar)
 {
     /// <summary>Starts no farther apart than this are the same start (7110.65 3-9-7.a.3 NOTE, 3-9-7.b.2).</summary>
     private const double SameStartFt = 500;
@@ -35,23 +39,18 @@ internal readonly record struct RollStart(double AlongFt, double EarliestSeconds
         bool linedUp = (phase is LinedUpAndWaitingPhase) || RunwayOccupancy.IsOnPavement(departure, inputs.Runway);
         double advanceFt = (bar is null) && linedUp ? 0 : LineUpAdvanceFt;
         double alongFt = GateTraffic.AlongFt(bar ?? departure.Position, inputs.Runway) + advanceFt;
-        return new RollStart(alongFt, GateTiming.EarliestRollStartSeconds(inPosition), LatestSecondsOf(departure, inPosition, inputs));
+        return new RollStart(alongFt, inPosition, phase is LineUpPhase, inPosition ? 0 : SecondsToTheBar(departure, inputs));
     }
 
-    /// <summary>One still lining up can take as long as from the hold short, and one not at its bar yet has the taxi to it as well.</summary>
-    private static double LatestSecondsOf(AircraftState departure, bool inPosition, GateInputs inputs)
-    {
-        bool established = inPosition && (departure.Phases?.CurrentPhase is not LineUpPhase);
-        double latestSeconds = GateTiming.LatestRollStartSeconds(established, inputs.LagSeconds);
-        return inPosition ? latestSeconds : latestSeconds + SecondsToTheBar(departure, inputs);
-    }
+    /// <summary>Seconds from the clearance to the earliest start of the roll.</summary>
+    public double EarliestSeconds => TakeoffTiming.EarliestRollStartSeconds(InPosition);
 
     /// <summary>
     /// Seconds of taxi left to the bar the departure enters the runway from, at normal taxi speed: none when it holds at that bar, or
-    /// at this runway with no bar for it on its route; positive infinity when the way to the runway is not known: no bar on the route,
+    /// at this runway with no bar for it on its route; null when the way to the runway is not known: no bar on the route,
     /// or a route driven that does not reach it.
     /// </summary>
-    private static double SecondsToTheBar(AircraftState departure, GateInputs inputs)
+    private static double? SecondsToTheBar(AircraftState departure, GateInputs inputs)
     {
         var hold = departure.Phases?.CurrentPhase as HoldingShortPhase;
         GroundNode? bar = DepartureBar(departure, inputs);
@@ -62,7 +61,7 @@ internal readonly record struct RollStart(double AlongFt, double EarliestSeconds
 
         if ((bar is null) || (FollowingPhase.DrivenRouteOf(departure) is not { } route))
         {
-            return double.PositiveInfinity;
+            return null;
         }
 
         double taxiKts = CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(departure.AircraftType));
@@ -79,9 +78,9 @@ internal readonly record struct RollStart(double AlongFt, double EarliestSeconds
 
     /// <summary>
     /// Feet left to <paramref name="bar"/> along the driven <paramref name="route"/>: none once a segment already driven ended at it,
-    /// positive infinity when the route does not reach it, as a follow route need not reach the bar of the assigned route.
+    /// null when the route does not reach it, as a follow route need not reach the bar of the assigned route.
     /// </summary>
-    private static double FeetTo(GroundNode bar, TaxiRoute route, LatLon position)
+    private static double? FeetTo(GroundNode bar, TaxiRoute route, LatLon position)
     {
         int index = route.SegmentIndexAhead(bar.Id);
         if (index != int.MaxValue)
@@ -90,7 +89,7 @@ internal readonly record struct RollStart(double AlongFt, double EarliestSeconds
         }
 
         bool passed = route.Segments.Take(route.CurrentSegmentIndex).Any(segment => segment.ToNodeId == bar.Id);
-        return passed ? 0 : double.PositiveInfinity;
+        return passed ? 0 : null;
     }
 
     /// <summary>

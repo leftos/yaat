@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
@@ -211,7 +212,7 @@ internal static class SimulatedTowerRunwayGuard
         }
 
         string left = (longest.OpensAtSeconds is { } opensAt) ? $"{opensAt - nowSeconds:0} s left" : "not yet timed";
-        return $"wake interval behind {longest.Callsign}, {left} (7110.65 {longest.Rule})";
+        return $"wake interval behind {longest.AircraftId}, {left} (7110.65 {longest.Rule})";
     }
 
     /// <summary>

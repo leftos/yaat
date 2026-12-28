@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.ControllerAi.Gates;
 
 namespace Yaat.Sim.Tests.ControllerAi.Gates;
@@ -59,9 +60,9 @@ public class GateTimingTests
     [Fact]
     public void RollStart_InPositionAndAtTheHoldShort()
     {
-        Assert.Equal(0, GateTiming.EarliestRollStartSeconds(inPosition: true));
-        Assert.Equal(10, GateTiming.EarliestRollStartSeconds(inPosition: false));
-        Assert.Equal(8, GateTiming.LatestRollStartSeconds(inPosition: true, lagSeconds: 8));
-        Assert.Equal(34, GateTiming.LatestRollStartSeconds(inPosition: false, lagSeconds: 8));
+        Assert.Equal(0, TakeoffTiming.EarliestRollStartSeconds(inPosition: true));
+        Assert.Equal(10, TakeoffTiming.EarliestRollStartSeconds(inPosition: false));
+        Assert.Equal(8, TakeoffTiming.LatestRollStartSeconds(inPosition: true, lagSeconds: 8));
+        Assert.Equal(34, TakeoffTiming.LatestRollStartSeconds(inPosition: false, lagSeconds: 8));
     }
 }

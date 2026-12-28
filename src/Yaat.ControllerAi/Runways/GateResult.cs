@@ -1,9 +1,9 @@
-namespace Yaat.Sim.ControllerAi.Gates;
+namespace Yaat.ControllerAi.Runways;
 
 /// <summary>
 /// What keeps a tower gate closed. The declaration order is the order <see cref="GateResult.Blocks"/> lists them in.
 /// </summary>
-internal enum GateBlockKind
+public enum GateBlockKind
 {
     /// <summary>The departure is held for release.</summary>
     HeldForRelease,
@@ -53,24 +53,24 @@ internal enum GateBlockKind
 
 /// <summary>One reason a gate is closed.</summary>
 /// <param name="Kind">What closes it.</param>
-/// <param name="Callsign">The other aircraft; null when the reason is the evaluated aircraft's own state.</param>
+/// <param name="AircraftId">The other aircraft; null when the reason is the evaluated aircraft's own state.</param>
 /// <param name="Rule">The 7110.65 paragraph, as <c>3-9-6.a</c>.</param>
-/// <param name="OpensAtSeconds">Scenario seconds at which this reason ends; null when it waits on an event, not on time.</param>
-internal sealed record GateBlock(GateBlockKind Kind, string? Callsign, string Rule, double? OpensAtSeconds);
+/// <param name="OpensAtSeconds">The second on the host's clock at which this reason ends; null when it waits on an event, not on time.</param>
+public sealed record GateBlock(GateBlockKind Kind, string? AircraftId, string Rule, double? OpensAtSeconds);
 
-/// <summary>A gate's answer: every reason it is closed, and when it opens and closes. Times are absolute scenario seconds.</summary>
-internal sealed record GateResult
+/// <summary>A gate's answer: every reason it is closed, and when it opens and closes. Times are seconds on the host's clock.</summary>
+public sealed record GateResult
 {
-    /// <summary>Orders <paramref name="blocks"/> by kind, then ordinal callsign.</summary>
+    /// <summary>Orders <paramref name="blocks"/> by kind, then ordinal aircraft id.</summary>
     /// <param name="blocks">Every reason the gate is closed; empty when it is open.</param>
     /// <param name="closesAtSeconds">The latest second an open gate stays open, or null when none is known.</param>
     public GateResult(IEnumerable<GateBlock> blocks, double? closesAtSeconds)
     {
-        Blocks = [.. blocks.OrderBy(block => block.Kind).ThenBy(block => block.Callsign, StringComparer.Ordinal)];
+        Blocks = [.. blocks.OrderBy(block => block.Kind).ThenBy(block => block.AircraftId, StringComparer.Ordinal)];
         ClosesAtSeconds = closesAtSeconds;
     }
 
-    /// <summary>Every reason the gate is closed, in <see cref="GateBlockKind"/> order, then ordinal callsign.</summary>
+    /// <summary>Every reason the gate is closed, in <see cref="GateBlockKind"/> order, then ordinal aircraft id.</summary>
     public IReadOnlyList<GateBlock> Blocks { get; }
 
     /// <summary>The latest second an open gate stays open; null when none is known.</summary>

@@ -8,9 +8,11 @@ Its design and open work are in [plans/controller-ai/README.md](plans/controller
 
 ## Core and host
 
-The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, and `RunwayPicture` for a runway) and answers with structured instructions given at a position's desk (`Desk`) or, for a crossing, with a `CrossingAnswer`; it references nothing of `Yaat.Sim`. The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
+The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, `RunwayPicture` for a runway, `TakeoffQuestion` for a takeoff) and answers with structured instructions given at a position's desk (`Desk`), for a crossing with a `CrossingAnswer`, or for a takeoff with a `GateResult`; it references nothing of `Yaat.Sim`.
 
-A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule` and `RunwayCrossingGate` do; the other rules are still decided in `Yaat.Sim`. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
+The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
+
+A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule`, `RunwayCrossingGate` and the takeoff gate (`Gates/TakeoffGate`) do; the other rules are still decided in `Yaat.Sim`. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
 
 ## File map
 
@@ -74,15 +76,13 @@ ControllerAi/Rules/CabStaffing.cs  # Whether a Local position is held at an airp
 ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance, distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
 ControllerAi/Gates/GateInputs.cs  # What a tower gate reads besides the judged aircraft: the runway in use, ground layout, aircraft, airport runways, the time, the readback-and-reaction lag and the surface wind
 ControllerAi/Gates/IntendedDeparture.cs  # The departure instruction and resolved route a caller is about to give the departure it judges (GateInputs.Intended), read in place of what the aircraft holds
-ControllerAi/Gates/GateResult.cs  # GateResult (every block, ordered by kind then callsign; IsOpen, OpensAtSeconds, ClosesAtSeconds), GateBlock (kind, callsign, 7110.65 paragraph, opening time) and GateBlockKind
-ControllerAi/Gates/GateTiming.cs  # The times the gates predict with: earliest and latest roll start, the spares behind preceding traffic and ahead of the next arrival, time to airborne and to a distance down the runway, and the distance reached in a time
+ControllerAi/Gates/GateTiming.cs  # What an aircraft type does on its takeoff roll, from its start: time to airborne and to a distance down the runway, and the distance reached in a time (when the roll starts is the core's TakeoffTiming)
 ControllerAi/Gates/GateTraffic.cs  # What the gates read off one aircraft: the runway it uses and from which end, whether it is still departing over it or has turned away, distance along the runway, and the headwind on it
-ControllerAi/Gates/TakeoffGate.cs  # Whether a departure may be cleared for takeoff now: held for release, super or heavy in motion, a crossing left to make, the runway surface, a lander not yet clear, departures ahead and their wake, the next arrivals to its end, opposite-direction traffic; an open gate with an arrival behind it says when it closes (not crossing runways; nothing calls it yet)
-ControllerAi/Gates/RollStart.cs  # Where a departure's takeoff roll starts, the earliest and the latest it can (only one lined up or established on the runway has the in-position latest; one whose driven route does not reach the bar has no latest, so any arrival closes the gate); starts more than 500 ft apart, and a start from an intersection
-ControllerAi/Gates/LanderClear.cs  # A lander rolling out or turning off and when it will be clear: a departure at the hold short may be cleared behind one turning off that will be clear 5 s before its earliest roll start, one in position waits until it is clear
+ControllerAi/Gates/TakeoffGate.cs  # Whether a departure may be cleared for takeoff now: the shell over the core's TakeoffGate, which judges the question Host/TakeoffRows builds (not crossing runways; nothing calls it yet)
+ControllerAi/Gates/RollStart.cs  # Where a departure's takeoff roll starts, the earliest it can, whether it is in position or lining up, and the taxi left to its bar (not known when its driven route does not reach the bar, so any arrival closes the gate); starts more than 500 ft apart, and a start from an intersection
+ControllerAi/Gates/LanderClear.cs  # A lander rolling out or turning off: whether it has turned off and the seconds until its tail is clear, which the core's SurfaceBlocks judges
 ControllerAi/Gates/ArrivalTraffic.cs  # The airborne arrivals to the runway end in use (who counts and on which leg), each with its distance and time to the landing threshold
 ControllerAi/Gates/ArrivalPath.cs  # The path an arrival has left to the landing threshold: its own downwind measurement from where DownwindPhase turns base, and its base and base entry, all with turn arcs; an orbit or S-turns as if broken off now
-ControllerAi/Gates/ArrivalSpacing.cs  # The time test against the next arrival (3-10-3.a.2 from the latest roll start, 10 s to spare) and the block it makes, which has no opening time
 ControllerAi/Gates/SfoCutoffs.cs  # SFO's distance a category III arrival must still be out at the latest roll start (2 NM); no other airport has one
 ControllerAi/Gates/RunwaySurface.cs  # What the takeoff gate reads of the runway surface beside RunwayOccupancy.Classify (crossing until the crossing ends, any part over the pavement), and whether the departure has a crossing left to make
 ControllerAi/Gates/RunwayClearance.cs  # The line-up and takeoff clearances an aircraft on the ground holds, stored or still in the reaction delay, and the runway each is for
@@ -93,6 +93,8 @@ ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether 
 ControllerAi/Gates/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals
 ControllerAi/Host/PictureBuilder.cs  # Fills the core's TrafficPicture from a rule scope (aircraft by callsign, active AI tower-cab positions by id), with each aircraft's kind, the military turbine types included
 ControllerAi/Host/DepartureRows.cs  # An aircraft's departure row (null on the ground, for a shadow, one assigned to a human, or any role but Departure) and the transfer-point geometry (the half mile clear of the runway, a missed approach past the threshold)
+ControllerAi/Host/TakeoffRows.cs  # The core's takeoff question: the departure row, each other aircraft's surface use on the runway, and the blocks of the rules still in Gates/ (departures ahead, wake, opposite direction)
+ControllerAi/Host/ArrivalRows.cs  # The core's arrival rows to the runway end in use, from ArrivalTraffic's estimates, with each arrival's same-runway category
 ControllerAi/Host/RunwayUserRows.cs  # The core's runway picture and crossing question: each aircraft's RunwayUser row from its phase, geometry and taxi route, and the crossing's bars measured from each runway end
 ControllerAi/Host/InstructionWords.cs  # The core's instructions as the canonical text a student controller would type (Contact → CT)
 ControllerAi/Host/MemoTable.cs  # The core's IAircraftMemories over a position's memos by callsign
@@ -112,8 +114,17 @@ Picture/TrafficPicture.cs  # The picture at one instant: now, aircraft, tower-ca
 Picture/AircraftPicture.cs  # AircraftPicture, AircraftKind, DepartureOut
 Picture/PositionPicture.cs  # CabRoles, StaffedBy, PositionPicture
 Picture/RunwayPicture.cs  # RunwayPicture (one runway and the aircraft using it, by id), RunwayUser, RunwayUserKind
-Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id
+Picture/DepartureRow.cs  # DepartureRow (one departure as the takeoff gate judges it) and SeparationAfterRoll (the seconds of its roll after which an arrival of each category has its separation)
+Picture/ArrivalRow.cs     # One arrival to the runway end in use: category, least time and remaining path to the threshold
+Picture/SurfaceUse.cs     # SurfaceUse and SurfaceUseKind: one aircraft's use of the runway surface as a departure from it sees it
+Picture/RunwayCategory.cs  # The same-runway separation category (I, II, III)
+Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id; for a TakeoffQuestion also a host block naming the departure, an aircraft both on the surface and in a use block, and a number that is not finite
 Rules/IControllerRule.cs  # One decision rule of a controller; its name feeds the think-time draw
+Runways/TakeoffGate.cs   # TakeoffRunway, TakeoffQuestion and Judge: the departure's own state, the surface of its runway, the next arrivals to its end and the host's use and wake blocks; an open gate with an arrival behind it says when it closes
+Runways/SurfaceBlocks.cs  # The block each surface use makes: a departure at the hold short may be cleared behind a lander turning off that will be clear 5 s before its earliest roll start, one in position waits until it is clear
+Runways/ArrivalSpacing.cs  # The time test against the next arrival (3-10-3.a.2 from the latest roll start, 10 s to spare, and a category III cut-off distance) and the block it makes, which has no opening time
+Runways/TakeoffTiming.cs  # Earliest and latest roll start, and the spares behind preceding traffic and ahead of the next arrival
+Runways/GateResult.cs    # GateResult (every block, ordered by kind then aircraft id; IsOpen, OpensAtSeconds, ClosesAtSeconds), GateBlock (kind, aircraft, 7110.65 paragraph, opening time) and GateBlockKind
 Runways/CrossingGate.cs  # Judge: whether a crossing is clear (7110.65 3-7-2.a.7), else the blocking aircraft and its cause (CrossingQuestion, CrossingBars per runway end, CrossingAnswer, CrossingBlock); releases for departures, landers, turn-offs and back-taxis; the final gate (3 NM or 90 s)
 Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopter at its transfer point, watched out to 10 NM, not yet with the next position; a military turbine waits for 2,500 ft above the runway (3-9-3.b.2)
 ```

@@ -23,7 +23,7 @@ The dividing question is: would a different game's controller need this decision
 | `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress`, `CabStaffing` | Core | |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
-| `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | |
+| `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: `GateResult`, `ArrivalSpacing`, the takeoff gate's decision (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. The others move at step 13 |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
 | `Rules/HandToDepartureRule` | Split | The decision moves, with the 10 NM watch radius and the 2,500 ft military minimum. The half-mile transfer-point geometry stays in the host, because `PilotProactive` calls it |
 | `TaxiInstruction` | Stays | Becomes the route service |
@@ -63,7 +63,7 @@ New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of ro
 
 ## 3. The picture
 
-- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`. `RunwayCrossingGate.IsClear` likewise builds a `RunwayPicture` of its one runway for each crossing it asks about.
+- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`. `RunwayCrossingGate.IsClear` likewise builds a `RunwayPicture` of its one runway for each crossing it asks about, and `TakeoffGate.Evaluate` a `TakeoffQuestion` for the departure it judges.
 - Lists are sorted as noted. Null means unknown or never. There is no infinity and no NaN.
 - `...AtSeconds` is an instant on the host's clock. `...Seconds` is a duration from now.
 - The number in a comment is the migration step that adds the property with its first reader. A property without a reader is not added.
@@ -198,12 +198,9 @@ public sealed record RunwayPicture
     public required string Id { get; init; }                                   // 10
     public required IReadOnlyList<string> InUseEnds { get; init; }             // 11 empty = not known
     public required IReadOnlyList<RunwayUser> Users { get; init; }             // 10 by AircraftId
-    public required IReadOnlyList<ArrivalRow> Arrivals { get; init; }          // 12 by time, then id
-    public required IReadOnlyList<DepartureRow> Departures { get; init; }      // 12 by bar, order in line, id
     public required IReadOnlyList<LeaderPair> Pairs { get; init; }             // 13 by (Follower, Leader)
     public required IReadOnlyList<PastUse> PastUses { get; init; }             // 13 all that can still matter
-    public required double? ArrivalCutoffNm { get; init; }                     // 12 a local rule, SFO's 2 NM
-    public required bool OneAtATime { get; init; }                             // 12 one user from hold line to hold line; false in yaat
+    public required bool OneAtATime { get; init; }                             // one user from hold line to hold line; false in yaat
     public required string? TurningToEnd { get; init; }                        // 11 nobody new starts for the old end; null = no turn
 }
 
@@ -227,18 +224,57 @@ public sealed record RunwayUser(
 
 `ClearSeconds` on `RunwayUser` and `InUseEnds` on `RunwayPicture` come with their first reader in a later step.
 
+A takeoff is asked about with a question of its own, which `TakeoffGate.Judge` reads:
+
 ```csharp
-public enum ArrivalPart { Final, Base, Downwind, Inbound }
-public sealed record ArrivalRow(string AircraftId, string End, ArrivalPart Part,
-    double? EarliestSeconds, double? LatestSeconds, double? DistanceNm, bool ClearedToLand);
-public sealed record DepartureRow(string AircraftId, string End, bool InPosition, bool Moving, bool CrossingLeft,
-    double StartAlongFt, bool FromIntersection, double? AirborneAfterRollSeconds, double? ArrivalSeparationAfterRollSeconds);
+public sealed record ArrivalRow(string AircraftId, RunwayCategory Category, double? EarliestSeconds, double? DistanceNm);
+
+public sealed record DepartureRow
+{
+    public required string AircraftId { get; init; }
+    public required bool HeldForRelease { get; init; }
+    public required bool SuperOrHeavyInMotion { get; init; }
+    public required bool CrossingLeft { get; init; }
+    public required bool InPosition { get; init; }
+    public required bool LiningUp { get; init; }
+    public required double? SecondsToBar { get; init; }
+    public required SeparationAfterRoll SeparationAfterRoll { get; init; }
+}
+public sealed record SeparationAfterRoll(double? CategoryI, double? CategoryII, double? CategoryIII);
+
+public enum SurfaceUseKind { LiningUp, LanderOnPavement, LanderOffPavement, OnSurface, Fouling, Crossing }
+public sealed record SurfaceUse(string AircraftId, SurfaceUseKind Kind, bool TurningOff, double? ClearSeconds);
+
+public sealed record TakeoffRunway
+{
+    public required string End { get; init; }
+    public required double? ArrivalCutoffNm { get; init; }                     // a local rule, SFO's 2 NM
+    public required IReadOnlyList<ArrivalRow> Arrivals { get; init; }          // by AircraftId
+    public required IReadOnlyList<SurfaceUse> Surface { get; init; }           // by AircraftId
+}
+
+public sealed record TakeoffQuestion
+{
+    public required double NowSeconds { get; init; }
+    public required double LagSeconds { get; init; }
+    public required DepartureRow Departure { get; init; }
+    public required TakeoffRunway Runway { get; init; }
+    public required IReadOnlyList<GateBlock> UseBlocks { get; init; }          // by AircraftId
+    public required IReadOnlyList<GateBlock> WakeBlocks { get; init; }         // by AircraftId
+}
+```
+
+`UseBlocks` and `WakeBlocks` are what the host still judges itself: departures ahead, traffic from the other end and wake turbulence. Step 13 moves those rules.
+
+The takeoff gate's `SurfaceUse` rows and the crossing gate's `RunwayUser` rows are two lists of who uses a runway. Step 14 joins them.
+
+```csharp
 public sealed record LeaderPair(string Leader, string Follower, double? DistanceExistsAtSeconds,
     bool SamePavement, bool OppositeDirection, double CentrelineFt, bool PathsCross, bool StartsApart);
 public sealed record PastUse(string AircraftId, string End, WakeCategory Wake, double? RollAtSeconds, double? AirborneAtSeconds);
 ```
 
-`ArrivalRow` is the plain arrival record of YAAT-4456 (takeoff gate against arrivals and landers), renamed so that it does not clash. A host may call the core's public separation tables to work out `DistanceExistsAtSeconds`.
+`ArrivalRow` is filled from the host's arrival estimate. Which leg the arrival is on, its latest time and its landing clearance come with their first reader, as do a departure's runway end, its roll's start point and its time to airborne. A host may call the core's public separation tables to work out `DistanceExistsAtSeconds`.
 
 **Left out until something reads it:** wind (the runway in use already reflects it), release windows, ceiling and visibility, and which runways cross. YAAT-4457 adds the last.
 
@@ -449,7 +485,7 @@ YAAT-4445, YAAT-4453 and YAAT-4456 land before step 1.
 | **9. Push holds** | Ramp and alley holds, re-check, the rest of the rule | `PushOffStandRule` | 7, 8 | 10 to 13 |
 | **10. Runway users** | `RunwayUser` rows, crossing gate | `RunwayCrossingGate`, `Host/RunwayUserRows` | 1 | 3 to 9 |
 | **11. Crossings** | Requests, approvals, claims, both crossing rules, then the Local conductor | `AiCoordinationBus`, `RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `LocalBrain` | 4, 10 | 5 to 9, 12, 13 |
-| **12. Takeoff gate** | Gate results, arrivals, landers, the surface | `Gates/{GateResult, TakeoffGate, ArrivalSpacing, GateTiming}`, `Host/ArrivalRows` | 10 | 4 to 9, 11 |
+| **12. Takeoff gate** | Gate results, arrivals, landers, the surface | `Gates/{GateResult, TakeoffGate, ArrivalSpacing, GateTiming}`, `Host/{ArrivalRows, TakeoffRows}` | 10 | 4 to 9, 11 |
 | **13. Departures ahead** | Spacing, wake, opposite direction, shared tables | `Gates/{DepartureSpacing, DepartureWake, LeadDeparture, OppositeDirection}`, `RunwayDepartureSeparation`, `SameRunwaySeparation` | 12 | 5 to 9, 11 |
 | **14. Close the border** | Request queue, Ground conductor, `ControllerTeam`, save and restore. Removes `IAircraftMemories` and `InternalsVisibleTo` | `GroundRequestQueue`, `GroundBrain`, `AiControllerService` | 9, 11, 13 | |
 
@@ -462,6 +498,8 @@ Notes on single steps:
 - **Step 3** changes the jitter's values, so the soak comparison restarts from its commit.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
+- **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
+- **Step 12** leaves departures ahead, wake and opposite direction in Yaat.Sim for step 13, and two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
 - Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
 

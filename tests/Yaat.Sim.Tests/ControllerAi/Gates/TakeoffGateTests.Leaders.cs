@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
-using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -90,7 +90,7 @@ public partial class TakeoffGateTests
         AircraftState leader = LowApproachRetargeted(runway, Runway("OAK", "33"), 2000);
         leader.LastRunwayUse = Use(runway, null, 90);
         GateResult result = Evaluate(InPosition(runway, "C172"), runway, 100, leader);
-        Assert.Equal((GateBlockKind.PrecedingDeparture, "N152SP"), (Assert.Single(result.Blocks).Kind, result.Blocks[0].Callsign));
+        Assert.Equal((GateBlockKind.PrecedingDeparture, "N152SP"), (Assert.Single(result.Blocks).Kind, result.Blocks[0].AircraftId));
     }
 
     /// <summary>Short of the threshold nothing is recorded yet: the phase keeps the runway, and it is head-on traffic there.</summary>
@@ -150,7 +150,7 @@ public partial class TakeoffGateTests
         leader.VerticalSpeed = 500;
 
         GateBlock block = Assert.Single(Evaluate(AtHoldShort(runway, "C172", DepartureCallsign), runway, 100, leader).Blocks);
-        Assert.Equal((GateBlockKind.PrecedingDeparture, "N152SP"), (block.Kind, block.Callsign));
+        Assert.Equal((GateBlockKind.PrecedingDeparture, "N152SP"), (block.Kind, block.AircraftId));
         Assert.Empty(Evaluate(InPosition(parallel, "C172"), parallel, 100, leader).Blocks);
     }
 

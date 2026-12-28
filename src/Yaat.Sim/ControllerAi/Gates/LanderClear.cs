@@ -13,45 +13,18 @@ namespace Yaat.Sim.ControllerAi.Gates;
 /// </summary>
 internal static class LanderClear
 {
-    private const string Rule = "3-9-6.b";
-
     /// <summary>Whether the aircraft has landed on the runway in use and has not vacated it: rolling out, or in its runway exit.</summary>
     public static bool IsLander(AircraftState aircraft, GateInputs inputs) =>
         aircraft.IsOnGround
         && (aircraft.Phases is { CurrentPhase: LandingPhase or RunwayExitPhase { Vacated: false } } phases)
         && phases.RunsOn(inputs.Runway);
 
-    /// <summary>
-    /// The block <paramref name="lander"/> makes, or null when a departure at the hold short can be cleared behind it: turning off, with
-    /// nothing in its way, and clear <see cref="GateTiming.PrecedingTrafficSpareSeconds"/> before the earliest roll start. A departure in
-    /// position waits until it is clear. The opening time is null when no clear time can be predicted or something stops the lander.
-    /// </summary>
-    /// <param name="lander">An aircraft <see cref="IsLander"/> holds for.</param>
-    /// <param name="kind">Its use of the runway (<see cref="RunwaySurface.KindOf"/>).</param>
-    /// <param name="start">The judged departure's roll start.</param>
-    /// <param name="inputs">The gate's inputs.</param>
-    public static GateBlock? BlockBehind(AircraftState lander, RunwayUseKind? kind, RollStart start, GateInputs inputs)
-    {
-        double? clearSeconds = SecondsToClear(lander, inputs);
-        bool inPosition = start.EarliestSeconds <= GateTiming.EarliestRollInPositionSeconds;
-        double? waitSeconds = inPosition ? clearSeconds : Later(0, clearSeconds + GateTiming.PrecedingTrafficSpareSeconds - start.EarliestSeconds);
-        if (!inPosition && IsTurningOff(lander) && (waitSeconds <= 0))
-        {
-            return null;
-        }
-
-        GateBlockKind blocked = (kind is null or RunwayUseKind.Fouling) ? GateBlockKind.RunwayFouled : GateBlockKind.RunwayOccupied;
-        return new GateBlock(blocked, lander.Callsign, Rule, inputs.NowSeconds + waitSeconds);
-    }
-
-    private static double? Later(double floor, double? seconds) => (seconds is { } value) ? Math.Max(floor, value) : null;
-
     /// <summary>Off the centreline and the leg along it: until then the lander may still roll on to a later exit.</summary>
-    private static bool IsTurningOff(AircraftState lander) =>
+    public static bool IsTurningOff(AircraftState lander) =>
         lander.Phases?.CurrentPhase is RunwayExitPhase { IsOnCenterline: false, IsOnApproachLeg: false, IsBacktracking: false };
 
     /// <summary>Seconds until the lander's tail is past the holding position marking; null when unknown, never, or when something stops it.</summary>
-    private static double? SecondsToClear(AircraftState lander, GateInputs inputs)
+    public static double? SecondsToClear(AircraftState lander, GateInputs inputs)
     {
         // The rollout of an exit counts from its turn-off: the runway left on the leg down the centreline is not in it.
         bool onApproachLeg = lander.Phases?.CurrentPhase is RunwayExitPhase { IsOnApproachLeg: true };

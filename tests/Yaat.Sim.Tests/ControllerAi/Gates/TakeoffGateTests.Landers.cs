@@ -1,6 +1,6 @@
 using Xunit;
+using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
-using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -146,8 +146,8 @@ public partial class TakeoffGateTests
         ahead.Phases = new PhaseList();
         ahead.Phases.Add(new TaxiingPhase { Status = PhaseStatus.Active });
         GateResult result = Evaluate(AtHoldShort(runway, "C172", DepartureCallsign), runway, Now, lander, ahead);
-        Assert.Equal(blocks, result.Blocks.Any(block => (block.Callsign == Lander) && (block.OpensAtSeconds is null)));
-        Assert.Equal(!blocks, result.Blocks.All(block => block.Callsign != Lander));
+        Assert.Equal(blocks, result.Blocks.Any(block => (block.AircraftId == Lander) && (block.OpensAtSeconds is null)));
+        Assert.Equal(!blocks, result.Blocks.All(block => block.AircraftId != Lander));
     }
 
     /// <summary>A bigger aircraft blocks from farther off: its own half length counts beside the lander's length.</summary>
@@ -167,7 +167,7 @@ public partial class TakeoffGateTests
         ahead.Phases = new PhaseList();
         ahead.Phases.Add(new TaxiingPhase { Status = PhaseStatus.Active });
         GateResult result = Evaluate(AtHoldShort(runway, "C172", DepartureCallsign), runway, Now, lander, ahead);
-        Assert.Contains(result.Blocks, block => (block.Callsign == Lander) && (block.OpensAtSeconds is null));
+        Assert.Contains(result.Blocks, block => (block.AircraftId == Lander) && (block.OpensAtSeconds is null));
     }
 
     /// <summary>On the leg down the centreline to its exit the runway still to roll is not measured, so there is no time.</summary>
@@ -216,7 +216,7 @@ public partial class TakeoffGateTests
         lander.Phases = WithPhase(runway, new RunwayHoldingPhase("33"));
         foreach (GateResult result in new[] { BehindFromHoldShort(lander), BehindInPosition(lander) })
         {
-            Assert.Equal(Lander, Assert.Single(result.Blocks).Callsign);
+            Assert.Equal(Lander, Assert.Single(result.Blocks).AircraftId);
             Assert.Null(result.OpensAtSeconds);
         }
     }
@@ -293,7 +293,7 @@ public partial class TakeoffGateTests
     private static void AssertClosed(GateResult result, double? opensAt)
     {
         GateBlock block = Assert.Single(result.Blocks);
-        Assert.Equal((Lander, "3-9-6.b", opensAt), (block.Callsign, block.Rule, block.OpensAtSeconds));
+        Assert.Equal((Lander, "3-9-6.b", opensAt), (block.AircraftId, block.Rule, block.OpensAtSeconds));
         Assert.Contains(block.Kind, new[] { GateBlockKind.RunwayOccupied, GateBlockKind.RunwayFouled });
     }
 }

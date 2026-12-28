@@ -1,26 +1,11 @@
 namespace Yaat.Sim.ControllerAi.Gates;
 
 /// <summary>
-/// The times the tower gates predict with, in seconds from the moment a clearance is issued (the roll start) or from the start
-/// of the takeoff roll (airborne, a distance down the runway).
+/// What an aircraft type does on its takeoff roll, in seconds from its start: when it is airborne, and how far down the runway it is.
+/// When the roll starts is the controller core's to say (<see cref="Yaat.ControllerAi.Runways.TakeoffTiming"/>).
 /// </summary>
 internal static class GateTiming
 {
-    /// <summary>Earliest start of the roll for an aircraft in position on the runway.</summary>
-    public const double EarliestRollInPositionSeconds = 0;
-
-    /// <summary>Earliest start of the roll for an aircraft at the hold short.</summary>
-    public const double EarliestRollFromHoldShortSeconds = 10;
-
-    /// <summary>What taxiing into position adds, at the latest, to the roll start of an aircraft at the hold short.</summary>
-    public const double LatestLineUpSeconds = 26;
-
-    /// <summary>How long before the follower's earliest roll start the preceding traffic must already meet its separation.</summary>
-    public const double PrecedingTrafficSpareSeconds = 5;
-
-    /// <summary>How long before the next arrival reaches the landing threshold the departure must already have its separation from it.</summary>
-    public const double NextArrivalSpareSeconds = 10;
-
     /// <summary>
     /// What the climb-out over the first mile adds to rotation speed. It stands for the acceleration from Vr to the initial climb
     /// speed, which is higher: the times it gives are the later, safer ones.
@@ -29,15 +14,6 @@ internal static class GateTiming
 
     /// <summary>kt·s to ft.</summary>
     public const double KtSecondsToFt = GeoMath.FeetPerNm / 3600.0;
-
-    /// <summary>The earliest the takeoff roll starts: what must be gone when it does is judged at this time.</summary>
-    /// <param name="inPosition">Whether the aircraft is on the runway already, not at the hold short.</param>
-    public static double EarliestRollStartSeconds(bool inPosition) => inPosition ? EarliestRollInPositionSeconds : EarliestRollFromHoldShortSeconds;
-
-    /// <summary>The latest the takeoff roll starts: what arrives behind the departure is judged from this time.</summary>
-    /// <param name="inPosition">Whether the aircraft is on the runway already, not at the hold short.</param>
-    /// <param name="lagSeconds">The readback and reaction lag (<see cref="GateInputs.LagSeconds"/>).</param>
-    public static double LatestRollStartSeconds(bool inPosition, double lagSeconds) => inPosition ? lagSeconds : lagSeconds + LatestLineUpSeconds;
 
     /// <summary>Seconds from the start of the roll until <paramref name="aircraftType"/> is airborne, from a standing start.</summary>
     /// <param name="aircraftType">The type designator.</param>

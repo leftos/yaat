@@ -1547,7 +1547,7 @@ The host's answer to one instruction number: accepted, carried, refused or dropp
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
 **Picture**:
-The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, and `RunwayPicture` for one runway), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
+The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
 
 **Plan record**:
 The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.
@@ -1566,6 +1566,9 @@ An instruction a core rule gave at the desk and that keeps the rule from acting 
 
 **Student speech**:
 What an AI position may issue: only what a student on it could say on the frequency or enter at the scope. An RPO shortcut, a forced verb or an instructor verb is refused by every AI command sink (`StudentSpeech`).
+
+**Surface use**:
+One aircraft's use of a runway's surface as a departure from that runway sees it (`SurfaceUse`): what the takeoff gate judges. The crossing gate's counterpart is the **Runway user**.
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
