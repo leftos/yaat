@@ -188,7 +188,12 @@ public sealed partial class SimulationEngine
         }
 
         var before = PendingBeforeFire.Of(aircraft);
-        if ((payload.Blocks.Count == 0) || !FireDeferredDispatch(d, payload, aircraft))
+        IReadOnlySet<PilotTransmission> readbacksBefore = PreDispatchCapture.PendingReadbacks(aircraft);
+        TrackOwner? tunedBefore = aircraft.TunedPosition;
+        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft);
+        // Whatever the result: a refused payload may have applied a transfer ahead of what was refused, and read it back.
+        AwaitFiredReadbacks(d, aircraft, readbacksBefore, tunedBefore);
+        if (!applied)
         {
             CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
             return;
@@ -205,6 +210,28 @@ public sealed partial class SimulationEngine
             };
             CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
         }
+    }
+
+    /// <summary>
+    /// Awaits the read-backs a deferral queued when it fired, accepted or refused, as an immediate command's are: on the
+    /// student's frequency for a human's, and for an AI controller's on the frequency the pilot was tuned to before the fire
+    /// retuned it. A fire that queued none arms nothing. No controller spoke a scenario preset, so its read-backs are awaited
+    /// nowhere.
+    /// </summary>
+    private void AwaitFiredReadbacks(
+        DeferredDispatch d,
+        AircraftState aircraft,
+        IReadOnlySet<PilotTransmission> readbacksBefore,
+        TrackOwner? tunedBefore
+    )
+    {
+        if (d.IsScenarioScripted && !d.IsControllerAi)
+        {
+            return;
+        }
+
+        string frequencyKey = d.IsControllerAi ? SimulationWorld.FrequencyKeyFor(tunedBefore) : SimulationWorld.DefaultFrequencyKey;
+        AwaitQueuedReadbacks(aircraft, readbacksBefore, frequencyKey);
     }
 
     /// <summary>

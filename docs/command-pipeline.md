@@ -391,6 +391,8 @@ Blocks sequenced after it with `;` (a trailing `RNS`) are held behind the counti
 
 WAIT/BEHIND/distance expiries emit a `[Deferred] … →` terminal line; reaction delays fire silently (the controller already saw the acknowledgement at issue time). A deferral whose fire-time dispatch is refused anyway (state changed during the delay, or the issue-time check was skipped) still emits `[Deferred] could not apply: …`; that backstop stays.
 
+A fired deferral's read-back (a contact's, most often) is awaited on its frequency as an immediate command's is, a scenario preset's excepted ([solo-training-pilot-speech.md](solo-training-pilot-speech.md#awaited-readback-after-dispatch)).
+
 **Dispatch order and the pushback hold.** Ready deferrals dispatch in the order their timers expired, with insertion order breaking ties. A countdown keeps running below zero while its command is held, so ascending `RemainingSeconds` is expiry order, and the snapshot carries it across a restore; `PendingCommandText` clamps it to zero for display, and a command still listed with no time left shows `after pushback` under a `PushbackPhase`, else `next`.
 
 The hold: while the aircraft's current phase is a `PushbackPhase`, a scenario-scripted deferral (`DeferredDispatch.IsScenarioScripted`) whose payload would clear that phase is held until the phase ends, and once one is held, every scripted deferral the pushback would reject (`CommandDispatcher.ReachesPhaseGate` and a `Rejected` answer) is held too.

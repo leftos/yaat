@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- In solo sessions, a pilot switched by a delayed CT, MON or FCA reads it back on the frequency the instruction was given on.
+- In solo sessions, a delayed CT, MON or FCA is read back on the frequency it was given on, and your other pilots wait for it.
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.

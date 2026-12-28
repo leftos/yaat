@@ -47,12 +47,18 @@ public sealed record PreDispatchCapture(
     public static PreDispatchCapture BeforeDispatch(AircraftState aircraft, bool? issuedByStudent) =>
         new(
             ImplicitBravoClearance.CaptureWait(aircraft),
-            new HashSet<PilotTransmission>(
-                aircraft.PendingPilotTransmissions.Where(t => t.Kind == PilotTransmissionKind.Readback),
-                ReferenceEqualityComparer.Instance
-            ),
+            PendingReadbacks(aircraft),
             SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition),
             issuedByStudent
+        );
+
+    /// <summary>The read-backs <paramref name="aircraft"/> has queued and not yet sent, compared by reference.</summary>
+    /// <param name="aircraft">The aircraft whose queue is read.</param>
+    /// <returns>The set of those read-backs.</returns>
+    public static IReadOnlySet<PilotTransmission> PendingReadbacks(AircraftState aircraft) =>
+        new HashSet<PilotTransmission>(
+            aircraft.PendingPilotTransmissions.Where(t => t.Kind == PilotTransmissionKind.Readback),
+            ReferenceEqualityComparer.Instance
         );
 }
 
@@ -278,19 +284,28 @@ public sealed partial class SimulationEngine
             QueueSoloUnableIfNeeded(aircraft, result);
         }
 
-        // Every read-back this dispatch queued arms the frequency's read-back gate, whichever site queued it: the
-        // applied read-back above — queued when the instruction is issued even if the command itself is only deferred by
-        // a reaction delay — the pilot's "unable" after a refused command, a contact/handoff read-back or a pattern-size
-        // reply. The gate holds other pilots until that read-back is on air, so none of them can cut in between the
-        // instruction and its read-back. A read-back the pilot had already queued on its own — its own "unable" about an
-        // assigned altitude, a re-asked request — is not a reply to this instruction and arms nothing.
+        // Every read-back this dispatch queued is awaited, whichever site queued it: the applied read-back above — queued when
+        // the instruction is issued even if the command itself is only deferred by a reaction delay — the pilot's "unable"
+        // after a refused command, a contact/handoff read-back or a pattern-size reply.
+        AwaitQueuedReadbacks(aircraft, capture.Readbacks, frequencyKey);
+    }
+
+    /// <summary>
+    /// Arms the read-back gate of the frequency of <paramref name="frequencyKey"/> for every read-back
+    /// <paramref name="aircraft"/> has queued since <paramref name="pendingBefore"/> was taken, when anyone answers pilots. The
+    /// gate holds other pilots until that read-back is on air, so none of them can cut in between the instruction and its
+    /// read-back. A read-back the pilot had already queued on its own — its own "unable" about an assigned altitude, a re-asked
+    /// request — is not a reply to the instruction and arms nothing.
+    /// </summary>
+    private void AwaitQueuedReadbacks(AircraftState aircraft, IReadOnlySet<PilotTransmission> pendingBefore, string frequencyKey)
+    {
         PilotTransmission[] queuedReadbacks =
         [
-            .. aircraft.PendingPilotTransmissions.Where(t => (t.Kind == PilotTransmissionKind.Readback) && !capture.Readbacks.Contains(t)),
+            .. aircraft.PendingPilotTransmissions.Where(t => (t.Kind == PilotTransmissionKind.Readback) && !pendingBefore.Contains(t)),
         ];
-        if (answering && (queuedReadbacks.Length > 0))
+        if ((Scenario?.PilotContacts.AnyAnswering ?? false) && (queuedReadbacks.Length > 0))
         {
-            World.ExpectPilotReadback(frequencyKey, queuedReadbacks, elapsedSeconds);
+            World.ExpectPilotReadback(frequencyKey, queuedReadbacks, Scenario?.ElapsedSeconds ?? 0);
         }
     }
 

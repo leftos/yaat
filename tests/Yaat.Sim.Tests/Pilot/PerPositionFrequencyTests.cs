@@ -5,6 +5,7 @@ using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Pilot;
 
@@ -340,6 +341,137 @@ public sealed class PerPositionFrequencyTests
 
         Assert.NotNull(drained);
         Assert.Equal("", drained.FrequencyKey);
+    }
+
+    /// <summary>
+    /// A waited student contact is awaited when it fires: the student's frequency holds the other pilots until the read-back is
+    /// on air, as it does for an immediate command.
+    /// </summary>
+    [Fact]
+    public void WaitedStudentContact_HoldsTheStudentsFrequencyForItsReadback()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        OccupyFrequency(engine, SimulationWorld.DefaultFrequencyKey);
+
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "WAIT 2; CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.Empty(engine.FindAircraft(AiTestFixture.Callsign)!.DeferredDispatches);
+        Assert.Equal(AiTestFixture.Callsign, engine.World.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    /// <summary>
+    /// A waited contact whose following instruction is refused when it fires has still been made and read back, so its read-back
+    /// is awaited.
+    /// </summary>
+    [Fact]
+    public void WaitedContact_AheadOfARefusedInstruction_HoldsTheStudentsFrequencyForItsReadback()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        OccupyFrequency(engine, SimulationWorld.DefaultFrequencyKey);
+        var warnings = new List<string>();
+        engine.TerminalEntryEmitted += e =>
+        {
+            if (e.Kind == "Warning")
+            {
+                warnings.Add(e.Message);
+            }
+        };
+
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "WAIT 2; CT OAK_G_APP; DVIA");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.Empty(engine.FindAircraft(AiTestFixture.Callsign)!.DeferredDispatches);
+        Assert.NotEmpty(warnings);
+        Assert.Equal(AiTestFixture.Callsign, engine.World.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    /// <summary>
+    /// A contact held by the reaction delay, in a compound with another instruction, is read back on the student's frequency and
+    /// not on the unknown one the pilot is marked as tuned to while the delay runs. The pilot makes no call of its own here: one
+    /// would bring it back to the student's side before the contact fires.
+    /// </summary>
+    [Fact]
+    public void ReactionDelayedContact_IsReadBackOnTheStudentsFrequency()
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("ZOA snapshot missing");
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped()) { Scenario = NewScenario(elapsedSeconds: 10) };
+        engine.Scenario!.ArtccConfig = zoa;
+        engine.Scenario.StudentPosition = ZoaPosition(zoa, PositionB);
+        engine.Scenario.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        AircraftState aircraft = NewAircraft("N100AA", tunedTo: null);
+        engine.World.AddAircraft(aircraft);
+
+        CommandResult result = engine.SendCommand("N100AA", "FH 270, CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.Tick(engine, 20);
+
+        Assert.Empty(aircraft.DeferredDispatches);
+        FrequencyState unknown = engine.World.Frequency(SimulationWorld.FrequencyKeyFor(TrackOwner.Elsewhere));
+        Assert.Equal(0, unknown.PendingCount);
+        Assert.Empty(unknown.ActivityMeter.Transmissions);
+        // The instruction, the heading read-back queued at issue, and the contact read-back queued when the delay ran out.
+        Assert.Equal(3, engine.World.DefaultFrequency.ActivityMeter.Transmissions.Count);
+    }
+
+    /// <summary>
+    /// A waited contact from an AI position is awaited on the frequency the pilot was tuned to before it fired, not the student's.
+    /// </summary>
+    [Fact]
+    public void WaitedAiContact_IsAwaitedOnThePilotsPriorFrequency()
+    {
+        (SimulationEngine engine, AiPositionConfig approach) = AiRun("N100AA", elapsedSeconds: 10);
+        OccupyFrequency(engine, ApproachPosition);
+
+        CommandResult result = engine.DispatchAiCommand(approach, "N100AA", $"WAIT 2; CT {PositionB}");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.Empty(engine.FindAircraft("N100AA")!.DeferredDispatches);
+        Assert.Equal("N100AA", engine.World.Frequency(ApproachPosition).AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    /// <summary>No controller spoke a scenario preset, so its waited contact is awaited nowhere, as an immediate preset is not.</summary>
+    [Fact]
+    public void WaitedScenarioPresetContact_AwaitsNothing()
+    {
+        string scenario = AiTestFixture.OnFinalAtOak.Replace(
+            "\"transponderMode\": \"C\",",
+            "\"transponderMode\": \"C\", \"presetCommands\": [ { \"id\": \"p0\", \"command\": \"WAIT 2; CT OAK_G_APP\", \"timeOffset\": 0 } ],",
+            StringComparison.Ordinal
+        );
+        SimulationEngine engine = SoloStudentRun(scenario, delaySeconds: 0);
+        OccupyFrequency(engine, SimulationWorld.DefaultFrequencyKey);
+        Assert.NotEmpty(engine.FindAircraft(AiTestFixture.Callsign)!.DeferredDispatches);
+
+        AiTestFixture.Tick(engine, 4);
+
+        Assert.Empty(engine.FindAircraft(AiTestFixture.Callsign)!.DeferredDispatches);
+        Assert.All(engine.World.Frequencies.Values, f => Assert.Null(f.AwaitingReadbackFrom));
+    }
+
+    /// <summary>A solo engine on the OAK scenario, the student working OAK_TWR, with a fixed command-run delay.</summary>
+    private static SimulationEngine SoloStudentRun(string scenarioJson, int delaySeconds)
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("ZOA snapshot missing");
+        SimulationEngine engine = AiTestFixture.Load(scenarioJson, zoa, seed: 1, positions: []);
+        engine.Scenario!.SoloTrainingMode = true;
+        engine.Scenario.StudentPosition = ZoaPosition(zoa, PositionB);
+        engine.Scenario.CommandRunDelayMinSeconds = delaySeconds;
+        engine.Scenario.CommandRunDelayMaxSeconds = delaySeconds;
+        return engine;
+    }
+
+    /// <summary>Puts another pilot's long line on the frequency of <paramref name="key"/>, so nothing behind it airs.</summary>
+    private static void OccupyFrequency(SimulationEngine engine, string key)
+    {
+        string text = string.Join(' ', Enumerable.Repeat("traffic", 150));
+        double airtime = FrequencyState.EstimateAirtimeSeconds(text);
+        engine.World.Frequency(key).Enqueue(new("N999ZZ", text, text, PilotResponder.SourceResponse, PilotTransmissionKind.Readback, airtime));
     }
 
     private static TrackOwner ZoaPosition(ArtccConfigRoot zoa, string callsign) =>

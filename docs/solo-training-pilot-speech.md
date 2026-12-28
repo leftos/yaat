@@ -90,11 +90,15 @@ When solo mode is OFF, `World.DiscardAllPilotTransmissions()` runs each tick to 
 
 The readback text itself comes from `PilotResponder.BuildReadbackAsApplied` — when the dispatch rewrote the command (`CommandResult.EffectiveCommand`, e.g. a TAXI whose gate lead-out lane was dropped, or a TAXIAUTO `@GATE` that picked a stand in a remark's parking area, read back as the area), the pilot reads back the route it will actually taxi, prefixed "unable <lane>," — see [pilot-phraseology.md](pilot-phraseology.md#readback-of-a-rewritten-clearance).
 
-`SimulationEngine.BuildDispatchContext` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
+`PreDispatchCapture.BeforeDispatch` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
 
-The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to; this matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
+A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it. A contact that fires from the command queue (`FH 270; CT X`) is not awaited.
 
-A `CT`, `MON` or `FCA` read-back is spoken on the frequency the pilot was on before the switch, also when the command fires late (`WAIT`, a queued block, the reaction delay) and no frequency awaits it (`ContactCommandHandler.RouteReadback`).
+The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command when it fired.
+
+Arming on the instruction's frequency matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
+
+A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as one from a queued block or a scenario preset) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
 
 In normal operation the readback emerges on the very next drain (1 s) and its entry leaves the FIFO immediately, so the gate is invisible. Two consecutive controller commands to two different aircraft queue both readbacks; the second readback waits for the first.
 
@@ -546,7 +550,9 @@ Each maps controller commands to terminal states (e.g. `ClearedForTakeoffCommand
 
 ## `ApplyPostDispatch` — one hook, two hosts
 
-`ApplyPostDispatch(aircraft, compound, result, DispatchOrigin origin, BravoClearanceWait? bravoWait)` also takes the solo Class B wait state (`ImplicitBravoClearance.CaptureWait`), which `ActionArms.Aviation` captures **before** dispatching because the dispatch can replace the phase list the wait is read from. It takes who issued the command
+`ApplyPostDispatch(aircraft, compound, result, DispatchOrigin origin, PreDispatchCapture capture)` takes what `ActionArms.Aviation` captures **before** dispatching (`PreDispatchCapture.BeforeDispatch`): the solo Class B wait state (`ImplicitBravoClearance.CaptureWait`; the dispatch can replace the phase list the wait is read from), the read-backs already pending, the frequency the pilot was tuned to and the issuer verdict.
+
+It takes who issued the command
 (`Commands/DispatchOrigin.cs`; hosts derive it from the connection id — `AiConnectionId.Format(positionId)` =
 `"AI:{positionId}"` — so recorded AI commands replay with the same origin). The pilot-voice side (request resolution,
 frequency-gate release, read-back, "unable") runs whenever `PilotContacts.AnyAnswering`; two-way-comms registration
@@ -554,7 +560,7 @@ frequency-gate release, read-back, "unable") runs whenever `PilotContacts.AnyAns
 derives the origin from the connection id on every run kind — fresh or recorded — and passes `IsScenarioScripted` for an AI
 origin; the server's reconstruction and tape playback go through the same router, so they apply the same split.
 
-Everything that happens *after* a user-issued command dispatches lives in `SimulationEngine.ApplyPostDispatch(aircraft, compound, result, origin)`: two-way-comms registration, `SoloTrainingEvaluator.RecordControllerCommand`, `PilotRequestTracker.ApplyControllerResponse`, `SimulationWorld.AcknowledgeControllerResponse`, `QueueSoloUnableIfNeeded` on failure, and the pilot read-back.
+Everything that happens *after* a user-issued command dispatches lives in `SimulationEngine.ApplyPostDispatch(aircraft, compound, result, origin, capture)`: two-way-comms registration, `SoloTrainingEvaluator.RecordControllerCommand`, `PilotRequestTracker.ApplyControllerResponse`, `SimulationWorld.AcknowledgeControllerResponse`, `QueueSoloUnableIfNeeded` on failure, and the pilot read-back.
 
 The router's aviation arm calls it after every dispatch it makes, so a replayed command produces the same read-back and frequency-gate state the live one did (the host decides whether to broadcast the transmission).
 
