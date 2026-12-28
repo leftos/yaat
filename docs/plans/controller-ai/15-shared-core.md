@@ -1,0 +1,493 @@
+# 15 — Shared core: `src/Yaat.ControllerAi`
+
+Part of [Controller AI + Soak Harness](README.md). The controller AI decides from a plain picture of the traffic and answers with structured instructions, in a C# project that references nothing of Yaat.Sim. Yaat.Sim fills the picture, answers two services, words the instructions and carries them out. airport-life can do the same.
+
+Terms: the **core** is `Yaat.ControllerAi`. The **host** is whatever runs it: Yaat.Sim, or airport-life. A **row** is one record of the picture.
+
+## Rulings this rests on
+
+- The core is its own project from the start, and the compiler enforces the border.
+- The core goes first: a new AI rule waits until the part it touches has moved.
+- The AI says only what a student controller could say. The instruction types have no shortcut kind, so this holds by construction. `StudentSpeech` stays in both sinks as the second check.
+- airport-life adapts the controller once it is robust.
+
+## 1. What moves and what stays
+
+The dividing question is: would a different game's controller need this decision? If yes, it moves. Reading yaat's world, wording text and watching for sim defects stay.
+
+| Current file | Goes to | Note |
+|---|---|---|
+| `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
+| `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved |
+| `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress`, `CabStaffing` | Core | |
+| `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
+| `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
+| `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | |
+| `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
+| `Rules/HandToDepartureRule` | Split | The decision moves. The transfer-point geometry stays, because `PilotProactive` calls it |
+| `TaxiInstruction` | Stays | Becomes the route service |
+| `GroundTrafficSaid`, `StudentSpeech`, `AiCommands`, `EngineAiCommandSink` | Stay | Wording and dispatch |
+| `PositionJurisdiction`, `AiTickContext`, `AiControllerService`, `IAiStaffing` | Stay | The host side of the tick |
+| `ControlRole`, `AiPositionConfig`, `AiPositionResolver`, `ControllerAiConfig`, `ToweredAirports`, `Rules/DeparturePosition` | Stay | vNAS identity |
+| `RunwayInUse`, `Knowledge/*` | Stay | The picture carries the answer |
+| `AiAnomaly`, `ObserverBrain`, `StuckAircraftRule`, `UnansweredPilotRequestRule`, `HandoffUnacceptedRule`, `ConflictAlertInAiJurisdictionRule`, `GroundWaitChain` | Stay | They watch the sim. The core reports findings, and the host keeps the ledger |
+
+New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of row, so parallel steps do not share a file.
+
+**Rejected: moving jurisdiction.** It reads some fifteen phase types and track ownership, and airport-life has one controller per field. The picture says who is responsible for each aircraft.
+
+**Rejected: moving runway in use and facility knowledge.** `ImpliedActiveRunways` shares them, they read navdata and weather, and in airport-life the player decides the runway.
+
+**Rejected: moving the watchdogs.** They report sim defects, and airport-life has its own.
+
+## 2. The shared small pieces
+
+| Piece | Decision | Rejected |
+|---|---|---|
+| Position, geometry | New `FieldPoint` in a flat frame per field, in feet, and a small `FieldMath` | Moving `LatLon` and `GeoMath` down: they are used across Yaat.Sim, yaat-server and the clients, and `GeoMath.cs` feeds the precompute source hash |
+| Direction | `FieldDirection`, a unit vector the host makes | Degrees: comparing them with positions needs sine and arctangent |
+| Random numbers | None carried. Every draw is a pure function of seed, controller, and count or key | Moving or copying `SerializableRandom`: a consumed stream is state to save, and airport-life bans it |
+| FNV-1a think time | Duplicate the ten lines | Calling `FinalApproachSpeedVariety` |
+| Wake and runway categories | The core owns the enums, the wake interval table and the same-runway distance minima, all public. Yaat.Sim's `RunwayDepartureSeparation` and `SameRunwaySeparation` delegate to them | Two copies of a 7110.65 table |
+| Type-to-category lookup | Stays in the host | It is aircraft data |
+| Runway names, airport ids | Plain strings the host has normalised. The core compares them ordinally | Moving `RunwayIdentifier` |
+
+**No platform trigonometry in the core.** Sine, arctangent, power and logarithm can differ in the last bit between machines, and airport-life bans them. The core uses arithmetic, `Math.Sqrt`, `Abs`, `Min`, `Max` and rounding.
+
+`BannedSymbols.txt` with `Microsoft.CodeAnalysis.BannedApiAnalyzers` enforces this, and also bans the clock, `Stopwatch`, `Random` and `Guid.NewGuid`.
+
+**Feet, not metres.** The regulation's distances are in feet, and so are the AI's constants. airport-life converts once, when it fills the picture.
+
+**The jitter draw needs a real mixer.** FNV-1a of a text ending in a counter gives neighbouring values for neighbouring counts. Use the SplitMix64 finaliser over seed, FNV-64 of the controller id, and the transmission count. Rule names feed the think-time hash, so they never change.
+
+## 3. The picture
+
+- The host builds it once per tick, before any controller decides.
+- Lists are sorted as noted. Null means unknown or never. There is no infinity and no NaN.
+- `...AtSeconds` is an instant on the host's clock. `...Seconds` is a duration from now.
+- The number in a comment is the migration step that adds the property with its first reader. A property without a reader is not added.
+
+```csharp
+namespace Yaat.ControllerAi.Picture;
+
+public readonly record struct FieldPoint(double EastFt, double NorthFt);
+public readonly record struct FieldDirection(double East, double North);   // unit length
+
+public sealed record TrafficPicture
+{
+    public required double NowSeconds { get; init; }                           // 1
+    public required double ReactionSeconds { get; init; }                      // 3  longest delay from instruction to pilot acting
+    public required IReadOnlyList<AircraftPicture> Aircraft { get; init; }     // 1  by Id, ordinal
+    public required IReadOnlyList<PositionPicture> Positions { get; init; }    // 1  by Id, ordinal
+    public required IReadOnlyList<FieldPicture> Fields { get; init; }          // 4  by Id, ordinal
+}
+
+[Flags] public enum CabRoles { None = 0, Ground = 1, Local = 2 }
+public enum StaffedBy { Nobody, Ai, Human }
+public sealed record PositionPicture(
+    string Id, CabRoles Roles, StaffedBy By, IReadOnlyList<string> FieldIds,
+    bool FrequencyBusy);                                                       // 3  somebody else is talking
+
+public sealed record AircraftPicture
+{
+    public required string Id { get; init; }                                   // 1
+    public required AircraftKind Kind { get; init; }                           // 1
+    public required DepartureOut? Departing { get; init; }                     // 1  non-null while its tower role is Departure
+    public required string? FieldId { get; init; }                             // 4
+    public required string? ResponsiblePositionId { get; init; }               // 4
+    public required Place Place { get; init; }                                 // 4
+    public required FieldRoute? Route { get; init; }                           // 4  what is left of it
+    public required int RouteNumber { get; init; }                             // 5  changes with every newly assigned route
+    public required IReadOnlyList<HeldUp> HeldUpBy { get; init; }              // 5  by (By, Cause)
+    public required IReadOnlyList<PendingOrder> Told { get; init; }            // 5  issued, not done; in issue order
+    public required PilotAsk? Ask { get; init; }                               // 6
+    public required PushUnderWay? Push { get; init; }                          // 9
+    public required bool HeldForRelease { get; init; }                         // 11
+}
+
+public sealed record AircraftKind(
+    bool IsIfr, bool IsHelicopter, bool IsMilitaryTurbine,                     // 1
+    double LengthFt, double WingspanFt,                                        // 5
+    WakeCategory Wake, RunwayCategory Category, bool IsSuperOrHeavy);          // 12
+
+public sealed record DepartureOut(
+    string FieldId, string RunwayEnd, double ClearOfRunwayNm, bool AtTransferPoint,
+    double HeightAboveRunwayFt, string? NextPosition, string? NextPositionWhy, bool AlreadyWithNext);
+
+public enum PlaceKind
+{
+    Stand, Pushing, HoldingAfterPush, Taxiing, Following, HoldingInPosition, HoldingShort,
+    CrossingRunway, OnRunwayExit, OnRunway, Airborne, Other,
+}
+public sealed record Place(
+    PlaceKind Kind, FieldPoint Position, FieldDirection Facing, double GroundSpeedKts,
+    string? Stand, string? Taxiway, HoldBar? Bar,
+    bool OnMovementArea, bool TailInsideRunway, bool StoppedOnRunwayExit);
+
+public enum AskKind { Pushback, TaxiOut, TaxiIn }
+public sealed record PilotAsk(
+    AskKind Kind, double FirstAskedAtSeconds, bool Heard, bool StoodBy,
+    TaxiGoal? Goal, string? GoalWhy);                                          // the runway in use, or the stand asked for
+
+public enum HoldCause { Yields, Follows, ToldToGiveWay, StoppedFor }
+public sealed record HeldUp(string By, HoldCause Cause);
+
+public enum OrderKind { Push, Taxi, Cross, LineUp, Takeoff, Land, Other }
+public sealed record PendingOrder(OrderKind Kind, string? RunwayEnd, string? WaitsForAircraft, bool FromAi);
+```
+
+### Field and routes
+
+```csharp
+public enum BarKind { RunwayCrossing, DepartureRunway, Taxiway }
+public sealed record HoldBar(int Node, BarKind Kind, string? RunwayId, string? NameEnd, double? RunwayAlongFt, bool IsCleared);
+
+public sealed record RouteLeg(
+    int From, int To, string? Taxiway,
+    double EndFt, double EndSeconds,              // from where the aircraft is now, at its own taxi pace
+    IReadOnlyList<FieldPoint> Shape,              // an arc as a polyline
+    int? CornerNode, double CornerFt,             // the corner a fillet arc cuts
+    HoldBar? Bar);                                // at To
+public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
+public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, TaxiGoal Goal);
+
+public sealed record FieldPicture(string Id, FieldMap Map, IReadOnlyList<RunwayPicture> Runways);
+
+public sealed record FieldMap                     // built once per layout, shared by every tick
+{
+    public required IReadOnlyList<StandInfo> Stands { get; init; }                    // 7  by Name
+    public required IReadOnlyList<(string A, string B)> SiblingLanes { get; init; }   // 9
+}
+public sealed record StandInfo(string Name, int Node, FieldPoint Position, string? Lane, IReadOnlySet<int>? Alley);
+public sealed record PushUnderWay(string? FromStand, string? Lane, IReadOnlyList<string> EndsOnLanes);
+```
+
+**Node numbers are names, not an order.** yaat's routes can hold virtual nodes whose numbers differ between runs. The core tests them for equality only.
+
+**The full node-and-edge graph is left out.** Searching it is the host's service, and every rule read so far works on routes, stands and alleys. Conflicting stretches come from comparing two routes. Two lanes too close for two large aircraft become a `FieldMap` list when airport-life brings the first reader.
+
+**Flat frame, not earth positions.** airport-life's field is already flat. For yaat the host projects around the field's reference point.
+
+Lengths and times along routes and runways arrive as numbers that yaat has already worked out, so route sums do not change. Only point-to-route clearance and the 600 ft ramp radius are computed in the flat frame.
+
+### Runways
+
+```csharp
+public enum WakeCategory { A, B, C, D, E, F, G, H, I }
+public enum RunwayCategory { I, II, III }
+
+public sealed record RunwayPicture
+{
+    public required string Id { get; init; }                                   // 10
+    public required IReadOnlyList<string> InUseEnds { get; init; }             // 11 empty = not known
+    public required IReadOnlyList<RunwayUser> Users { get; init; }             // 10 by AircraftId
+    public required IReadOnlyList<ArrivalRow> Arrivals { get; init; }          // 12 by time, then id
+    public required IReadOnlyList<DepartureRow> Departures { get; init; }      // 12 by bar, order in line, id
+    public required IReadOnlyList<LeaderPair> Pairs { get; init; }             // 13 by (Follower, Leader)
+    public required IReadOnlyList<PastUse> PastUses { get; init; }             // 13 all that can still matter
+    public required double? ArrivalCutoffNm { get; init; }                     // 12 a local rule, SFO's 2 NM
+}
+
+public enum RunwayUserKind
+{
+    LinedUp, TakeoffRoll, ClimbingOut, LowPass, Landing, RollingOut, TurningOff, AlongRunway, Crossing, Fouling, ShortFinal,
+}
+public sealed record RunwayUser(
+    string AircraftId, RunwayUserKind Kind, string End,
+    double AlongFt,                               // from the start of the pavement, in End's direction
+    bool TurnedAway, bool RollComplete, bool MayTurnBack, bool LeavesAhead,
+    double? ExitAlongFt, double? ClearSeconds);   // null = nothing says when
+
+public enum ArrivalPart { Final, Base, Downwind, Inbound }
+public sealed record ArrivalRow(string AircraftId, string End, ArrivalPart Part,
+    double? EarliestSeconds, double? LatestSeconds, double? DistanceNm, bool ClearedToLand);
+public sealed record DepartureRow(string AircraftId, string End, bool InPosition, bool Moving, bool CrossingLeft,
+    double StartAlongFt, bool FromIntersection, double? AirborneAfterRollSeconds, double? ArrivalSeparationAfterRollSeconds);
+public sealed record LeaderPair(string Leader, string Follower, double? DistanceExistsAtSeconds,
+    bool SamePavement, bool OppositeDirection, double CentrelineFt, bool PathsCross, bool StartsApart);
+public sealed record PastUse(string AircraftId, string End, WakeCategory Wake, double? RollAtSeconds, double? AirborneAtSeconds);
+```
+
+`ArrivalRow` is the plain arrival record of YAAT-4456 (takeoff gate against arrivals and landers), renamed so that it does not clash. A host may call the core's public separation tables to work out `DistanceExistsAtSeconds`.
+
+**Left out until something reads it:** wind (the runway in use already reflects it), release windows, ceiling and visibility, and which runways cross. YAAT-4457 adds the last.
+
+**Rejected: one ready answer per crossing ("blocked by X").** It is simpler for yaat, but airport-life would then have to write 7110.65 3-7-2 itself.
+
+## 4. The two services
+
+```csharp
+namespace Yaat.ControllerAi.Services;
+
+public sealed record RouteQuery(string AircraftId, TaxiGoal Goal, IReadOnlySet<(int From, int To)> ForbiddenMoves);
+public sealed record RouteInMind(int Ticket, FieldRoute Route);
+public sealed record WordedRoute(
+    IReadOnlyList<string> Taxiways, FieldRoute Route,        // the route those words give
+    bool AgainstTheFlow, IReadOnlyList<string> AvoidedTaxiways);
+
+public interface IRouteSearch
+{
+    /// The host router's own route from where the aircraft stands; null when there is none. Never issued as it is.
+    RouteInMind? Find(RouteQuery query);
+    /// The words for that route and the route the words give; null when no wording gives a route.
+    WordedRoute? Word(RouteInMind route);
+}
+
+public enum PushVerdict { Clear, Blocked, Unflyable }
+public sealed record PushOption(string Key, string? EndsOnLane, PushVerdict Verdict, string? BlockedBy);
+
+public interface IPushCheck
+{
+    /// The stand's ways out in the order preferred; null when it has no plan. `skip` holds keys known unflyable.
+    IReadOnlyList<PushOption>? Check(string aircraftId, IReadOnlySet<string> skip);
+}
+public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
+```
+
+- **Deterministic:** a service answers for the picture's instant, changes nothing, and gives the same answer to the same question within a tick. The core asks in a fixed order on one thread.
+- **Tickets** name a host route for the current tick only and are never saved. What the core remembers is the `FieldRoute`.
+- **Cheap:** the core searches a route only for a request it could answer this tick, or to test a reservation that exists. It checks pushes once per asking aircraft per tick. The host may cache, as `PushReplanMemo` does, if results do not depend on the cache.
+- The 750 ft rule on leaving out the current taxiway is wording, so it stays behind `Word`.
+
+**Rejected: one `Find` that also words.** The reservation check needs a route without paying for the parse and the second resolution.
+
+**Rejected: route search inside the core.** Both games have routers tuned to their own movement.
+
+## 5. Instructions out, reports back
+
+```csharp
+namespace Yaat.ControllerAi;
+
+public abstract record Instruction
+{
+    private Instruction() { }
+    public sealed record Contact(string Position) : Instruction;                                 // 1
+    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal) : Instruction;      // 6
+    public sealed record Standby(StandbyCause Cause, IReadOnlyList<string> Traffic, string? Stand) : Instruction;   // 6
+    public sealed record Push(string OptionKey) : Instruction;                                   // 9
+    public sealed record HoldPosition : Instruction;                                             // 9
+    public sealed record Cross(string RunwayEnd) : Instruction;                                  // 11
+}
+public enum StandbyCause { NotSaid, TrafficOnRoute, SeveralOnRoute, PushingBehind, PushingAhead, TaxiingInAlley }
+
+public sealed record Reason(string Rule, string Detail);          // for the developer, never spoken
+public sealed record IssuedInstruction(long Number, string PositionId, string AircraftId, Instruction Instruction, Reason Why);
+
+public enum ReportKind { Accepted, Carried, Refused, Dropped }
+public sealed record InstructionReport(long Number, ReportKind Kind, string? Why);
+
+public enum FindingKind { UnansweredRequest, CoordinationTimeout, PushbackHeld, NoWording }
+public sealed record Finding(FindingKind Kind, string PositionId, string Subject, string Detail);
+
+public enum CoordinationStep { Requested, Approved, Withdrawn }
+public sealed record CoordinationSaid(CoordinationStep Step, string PositionId, string AircraftId, string RunwayEnd, string At);
+
+public sealed record TickResult(
+    IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
+```
+
+**Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. YAAT-4432 adds `Behind` and `GiveWayTo` to `Taxi`.
+
+**Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W W1 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. airport-life turns the same instruction into an ask and a line in its log.
+
+**Reports.** The host answers each number:
+
+| Report | Meaning | Effect on memory |
+|---|---|---|
+| `Accepted` | The pilot has it and has not acted | No longer in flight, now awaited. The retry count is unchanged |
+| `Carried` | It took effect | Retry count cleared |
+| `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared |
+| `Dropped` | Superseded or cancelled before it took effect | Neutral |
+
+This is what YAAT-4448 needs: a refusal when the delay ends is a second report on the same number. Until it lands, yaat reports every accepted command as `Carried`, which is today's behaviour.
+
+An instruction with no report at all by its deadline counts as refused. An accepted one has no deadline.
+
+**Findings are the full list of what is wrong now.** The host's ledger opens and closes episodes by comparing lists. Refused commands stay the host's own anomaly.
+
+**Rejected: a callback sink called during the tick.** It lets one controller's instruction change the world the next one judges, and the two yaat sinks already differ in this.
+
+**Rejected: matching reports by text.** Two equal commands could not be told apart.
+
+## 6. State
+
+```csharp
+public sealed record TeamState(
+    long NextNumber, IReadOnlyList<ControllerState> Controllers, IReadOnlyList<CrossingRequest> Crossings);
+public sealed record ControllerState(
+    string PositionId, double? NextTransmitAtSeconds, long Transmissions,
+    IReadOnlyList<AircraftMemory> Aircraft, IReadOnlyList<WaitEdge> Waits);
+public sealed record WaitEdge(string Rule, string Waiter, IReadOnlyList<string> WaitsOn);
+```
+
+`AircraftMemory` holds only numbers, text and the records above:
+
+- the last intent, the instruction in flight with its deadline, and the instructions awaited;
+- refusals, next attempt time, and whether the controller gave up;
+- which rule is thinking about the aircraft, and since when;
+- the crossing asked for and when;
+- the taxi issued and not yet driven, as a `FieldRoute` with the `RouteNumber` before it;
+- the held taxi judgement, the circle-of-waits mark and the taxi deferral;
+- the push wait: unflyable keys, blockers, and what it reserves.
+
+`CrossingRequest` is today's `CoordinatedCrossing`. The request queue and the reservations are worked out each tick and never saved.
+
+**Save** gives a `TeamState` with sorted lists, fit for JSON. Restoring it and going on gives the same decisions as not stopping.
+
+**Reset** forgets everything except `NextNumber`, so a late report for an old number finds nothing. The transmission count restarts, as the random stream restarts today.
+
+yaat keeps resetting on a snapshot restore. airport-life must save, because its rules allow no hidden state.
+
+**Rejected: a pure function from old state to new state.** The rules update memory mid-walk, and copying it at every update adds cost for the same guarantee.
+
+## 7. The per-tick contract
+
+```csharp
+public sealed record ControllerSettings(string PositionId, CabRoles Roles);
+public sealed record TeamSettings(ulong Seed, IReadOnlyList<ControllerSettings> Controllers);
+
+public sealed class ControllerTeam
+{
+    public ControllerTeam(TeamSettings settings);
+    public ControllerTeam(TeamSettings settings, TeamState saved);
+    public TickResult Tick(TrafficPicture picture, FieldServices services, IReadOnlyList<InstructionReport> reports);
+    public TeamState Save();
+    public void Reset();
+}
+```
+
+Once per second of game time, after movement:
+
+1. **Collect reports** on instructions from earlier ticks, in the order they happened.
+2. **Build the picture** from the world as it stands. Reuse the `FieldMap` until the layout changes.
+3. **Call `Tick`.** Change nothing in the world until it returns.
+4. **Apply** `Issued` in list order. Each gets a report, at the earliest on the next tick.
+5. **Show** `Coordination` and compare `OpenFindings` with your ledger, if you have one.
+
+What the core does inside `Tick`: settle the reports, forget aircraft that are gone, prune crossing requests, then run each controller, Ground before Local and then by id. A controller transmits at most once per tick and leaves a gap of 5 s, give or take 2 s.
+
+- **Who decides:** a position runs only when the picture says `StaffedBy.Ai`. With nobody or a human there, it does nothing.
+- **One controller for both:** a position with both roles runs both rule sets on one frequency. It clears crossings on its own judgement and sends nobody to itself.
+- **Threading:** a team is used by one thread at a time. Different teams share nothing that changes.
+- **Time:** any steady clock in seconds. airport-life passes its tick number. Time never goes backwards without `Reset` or a restored state.
+- **Ids:** any stable unique text. Ordinal order breaks ties, so an integer id is padded with zeros.
+- **Errors:** a malformed picture (unsorted, duplicate id) throws. The core never repairs its input.
+- **Cost:** no route search on a tick that cannot use one. Everything else is arithmetic over the lists.
+
+## 8. The migration
+
+**Method.** Rules move one at a time under a conductor that stays put. The old rule class keeps its name in Yaat.Sim as a thin shell: it builds rows, calls the core and passes the instruction on.
+
+So the existing tests, which build `AircraftState` worlds and construct those classes, stay unchanged and become tests of adapter plus core. The core gets `InternalsVisibleTo` for Yaat.Sim until step 14.
+
+**What proves behaviour did not change**
+
+- Every existing AI test stays green, the Ground, Local and crossing E2E tests above all. An exception is named in its step.
+- The determinism tests compare two runs of one build, and the one in this repo runs observer brains only. They prove determinism, not sameness.
+- Step 2 therefore adds a comparison: the soak runner on the base commit and on the branch, same scenarios and seeds, command delay on and off. Recorded actions and `anomalies.jsonl` must be equal, with virtual node numbers normalised.
+- A difference in steps 4 to 13 is a finding. It is explained by a named rounding threshold, or fixed.
+
+YAAT-4445, YAAT-4453 and YAAT-4456 land before step 1.
+
+| Step | Moves | Files, beside new core files and tests | After | Beside |
+|---|---|---|---|---|
+| **1. Slice** | Projects, banned symbols, first picture types, `Contact`, hand-to-departure | Two new `.csproj`, `yaat.slnx`, `Yaat.Sim.csproj`, `HandToDepartureRule`, `LocalBrain`, `Host/{PictureBuilder, DepartureRows, InstructionWords, DeskBridge}`, yaat-server `Dockerfile` | | 2 |
+| **2. Decide, then dispatch** | The service holds issued commands until every brain has run. Adds the soak comparison script | `AiControllerService`, `tools/` | | 1 |
+| **3. Desk** | Pacing, addressed jitter, memory, numbered instructions, reports | `AiPacing`, `AiAircraftMemo`, `AircraftMemos`, `IDecisionRule`, both brains | 1, 2 | 10 |
+| **4. Field and routes** | `Place`, `FieldRoute`, progress along a route, hand-to-Local | `TaxiRouteProgress`, `HandToLocalRule`, `CabStaffing`, `Host/RouteRows` | 3 | 10, 12 |
+| **5. Waits and conflicts** | Wait graph, route conflicts, the issued taxi as data | `GroundReservations` (graph half), `TaxiRouteConflicts`, `AiAircraftMemo` | 4 | 8, 10 to 13 |
+| **6. Taxi choice** | Route service, taxi chooser, `Taxi`, `Standby` | `TaxiInstruction`, `TaxiChooser`, `Host/RouteService` | 5 | 8, 10 to 13 |
+| **7. Taxi answers** | Reservations, reserved hold, both taxi rules | `GroundReservations`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule` | 6 | 8, 10 to 13 |
+| **8. Push options** | Push service, grading, choice among targets | `PushOffStandRule` (target half), `Host/PushService` | 4 | 5 to 7, 10 to 13 |
+| **9. Push holds** | Ramp and alley holds, re-check, the rest of the rule | `PushOffStandRule` | 7, 8 | 10 to 13 |
+| **10. Runway users** | `RunwayUser` rows, crossing gate | `RunwayCrossingGate`, `Host/RunwayUserRows` | 1 | 3 to 9 |
+| **11. Crossings** | Requests, approvals, claims, both crossing rules, then the Local conductor | `AiCoordinationBus`, `RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `LocalBrain` | 4, 10 | 5 to 9, 12, 13 |
+| **12. Takeoff gate** | Gate results, arrivals, landers, the surface | `Gates/{GateResult, TakeoffGate, ArrivalSpacing, GateTiming}`, `Host/ArrivalRows` | 10 | 4 to 9, 11 |
+| **13. Departures ahead** | Spacing, wake, opposite direction, shared tables | `Gates/{DepartureSpacing, DepartureWake, LeadDeparture, OppositeDirection}`, `RunwayDepartureSeparation`, `SameRunwaySeparation` | 12 | 5 to 9, 11 |
+| **14. Close the border** | Request queue, Ground conductor, `ControllerTeam`, save and restore. Removes the bridge and `InternalsVisibleTo` | `GroundRequestQueue`, `GroundBrain`, `AiControllerService` | 9, 11, 13 | |
+
+Notes on single steps:
+
+- **Step 1** uses a small `IDesk` interface (`CanAct`, `Notice`, `Forget`, `TryIssue`) that Yaat.Sim implements over today's scope. Step 3 replaces it with the core's `Desk`. The slice therefore does not have to move the memory.
+- **Step 1** needs two `COPY` lines for the new project in the server's `Dockerfile`, or the image build fails. The strips and TDLS web apps get the assembly through Yaat.Sim and need no edit.
+- **Step 2** changes the pure engine only: Local no longer sees Ground's command within the same second. The server's sink already works this way. `EngineAiCommandSink` itself stays synchronous, so its tests hold.
+- **Step 3** changes the jitter's values once. `AiPacingTests.Gap_IsDrawnFromTheAiRngStream_AndIsSeedStable` is rewritten for the addressed draw, and the soak comparison restarts from this commit.
+- **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
+- **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
+- **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
+- Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
+
+### When the waiting rules resume
+
+| Issue | After step | Why |
+|---|---|---|
+| YAAT-4448, delayed refusal: settling, giving up, standby | 3 | Reports and memory are in the core |
+| YAAT-4448, taxiing an arrival clear of its exit | 7 | Needs the route service and the taxi answers |
+| YAAT-4457, crossing-runway gate | 13 | Adds rows for runways that cross |
+| YAAT-4441, landing gate | 13 | Reads arrivals, landers and leader pairs |
+| YAAT-4432, behind and give way | 7 | Extends the chooser and `Taxi` |
+| YAAT-4413, plan layer slice 2 | 11 and 13 | Needs the Local conductor and all runway rows. It does not wait for Ground |
+
+## 9. Tests in the core
+
+`tests/Yaat.ControllerAi.Tests` references the core alone, so it needs no navdata, no layout and no engine. A `Pictures` helper gives valid defaults, and a test states only what matters:
+
+```csharp
+[Fact]
+public void DepartureAtItsTransferPoint_IsSentToDeparture_AfterTheThinkTime()
+{
+    AircraftPicture departure = Pictures.Aircraft("SWA1234") with
+    {
+        Departing = new("OAK", "30", ClearOfRunwayNm: 0.55, AtTransferPoint: true, HeightAboveRunwayFt: 1400,
+            NextPosition: "NCT_APP", NextPositionWhy: "catalog", AlreadyWithNext: false),
+    };
+    var tower = new RuleBench(new HandToDeparture(), Pictures.Tower("OAK_TWR", "OAK"));
+
+    Assert.Empty(tower.At(600, departure));                    // noticed, still thinking
+    IssuedInstruction said = Assert.Single(tower.At(608, departure));
+
+    Assert.Equal(new Instruction.Contact("NCT_APP"), said.Instruction);
+}
+```
+
+Every moved rule gets:
+
+- its case table against hand-written pictures, including the nearest case where it must stay silent;
+- a shuffle test: the host's sort makes the input order irrelevant, and an unsorted picture throws;
+- after step 14, a save test: save, restore through JSON, go on, same instructions.
+
+Fake services are tables from question to answer, and they fail on a question the test did not expect. Adapter tests stay in `Yaat.Sim.Tests` and check rows against real OAK and SFO layouts. Records that hold lists compare by reference, so tests compare members or JSON.
+
+## 10. Risks
+
+| Risk | Answer |
+|---|---|
+| The picture is shaped by yaat's rules and does not fit airport-life | Before step 4, airport-life's session reads sections 3 to 7 and fills one picture by hand from a saved run |
+| A flat projection moves a value across a threshold | Lengths and times come in as numbers. The comparison shows the rest |
+| An arc as a polyline gives another clearance than `GroundConflictDetector.EdgeClearanceFt` | Step 5 compares both on every OAK and SFO arc before it switches |
+| Two brains' worth of shells and bridges outlive the migration | Step 14 removes them and `InternalsVisibleTo`. It is not optional |
+| Parallel steps collide in `AircraftPicture` and `PictureBuilder` | One row file per step. A property is added only with its reader |
+| The crossing gate loses a case when phases become rows | Its existing lander, back-taxi and holder tests run through the shell unchanged |
+
+## Owner decisions
+
+1. **How airport-life takes the core.** Its `CLAUDE.md` allows yaat's ground movement code to be adapted, never reused verbatim, and says the controller AI is adapted once robust.
+   - *Reference the project at a pinned commit (recommended).* Fixes reach both games, which is the point of the border. It needs an exception to that rule for this one project.
+   - *Copy the project and change it.* It fits the rule as written, but fixes then travel by hand.
+2. **Whether yaat saves the AI's memory in its snapshots.**
+   - *Keep resetting on a restore (recommended).* Nothing changes for recordings, and replay never runs the brains.
+   - *Save it.* A rewind would then continue exactly, at the price of a snapshot schema change.
+
+## Read, and assumed
+
+**Read in source:** the shell, both brains, the queue, reservations, wait graph, route conflicts, taxi chooser, crossing rule, jurisdiction, runway in use and hand-to-Local, with large parts of the push rule, the crossing gate and the tower gates. Also both sinks, the server's `Dockerfile`, the precompute hash list, and airport-life's determinism rules, banned symbols and first controller.
+
+**Read as uncommitted work:** the shapes of YAAT-4445 and YAAT-4456. Both may still change before they land.
+
+**Assumed, to check in the step named:**
+
+- Virtual node numbers differ between runs, inferred from the server determinism test that normalises them (step 4).
+- `AreSiblingLanes` can be listed as pairs per field (step 9).
+- `PushReplanMemo` never changes a result, as its comment says (step 8).
+- Building the picture each second is cheap. Nothing was timed. The soak runner has a `--timings` option to check it with (step 4).

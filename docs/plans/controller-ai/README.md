@@ -110,6 +110,7 @@ code paths is soak coverage, and it is what lets a human take over any single po
 | [12-milestone-v1-scope.md](12-milestone-v1-scope.md) | The ordered v1 slice — 7 phases, 29 requirements, cross-cutting failure modes |
 | [13-plan-layer.md](13-plan-layer.md) | Scan, plan, act, monitor: one plan per position (Local's runway schedule first), reflexes outside it |
 | [14-tower-gates.md](14-tower-gates.md) | The AI Tower's takeoff, landing and line-up-and-wait gates, with their numbers and paragraphs |
+| [15-shared-core.md](15-shared-core.md) | The controller AI as its own project that knows nothing of Yaat.Sim, usable by other games: the traffic picture in, instructions out, and the migration in 14 steps |
 
 ## Milestones
 
