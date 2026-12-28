@@ -257,13 +257,10 @@ public sealed partial class SimulationEngine
         TrackOwner? tunedBefore
     )
     {
-        if (d.IsScenarioScripted && !d.IsControllerAi)
+        if (SimulationWorld.AwaitedReadbackKey(d.IsScenarioScripted, d.IsControllerAi, tunedBefore) is { } frequencyKey)
         {
-            return;
+            AwaitQueuedReadbacks(aircraft, readbacksBefore, frequencyKey);
         }
-
-        string frequencyKey = d.IsControllerAi ? SimulationWorld.FrequencyKeyFor(tunedBefore) : SimulationWorld.DefaultFrequencyKey;
-        AwaitQueuedReadbacks(aircraft, readbacksBefore, frequencyKey);
     }
 
     /// <summary>
@@ -341,6 +338,7 @@ public sealed partial class SimulationEngine
             SoloRpoCommandsAllowed = Scenario?.SoloRpoCommandsAllowed ?? false,
             RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
             TerminalEmitter = AddTerminalEntry,
+            AwaitReadbacks = AwaitQueuedReadbacks,
             ArtccConfig = Scenario?.ArtccConfig,
             AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
             ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,

@@ -234,6 +234,7 @@ public static partial class CommandDispatcher
             Rng = new Random(0),
             AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
             TerminalEmitter = null,
+            AwaitReadbacks = null,
             ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
         };
     }

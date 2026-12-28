@@ -63,6 +63,7 @@ internal static class TestDispatch
             SoloRpoCommandsAllowed = false,
             RpoShowPilotSpeech = rpoShowPilotSpeech,
             TerminalEmitter = terminalEmitter,
+            AwaitReadbacks = null,
             ArtccConfig = artccConfig,
             AsdexSafetyLogicConfigs = asdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
             ToweredAirports = toweredAirports ?? ToweredAirports.Empty,

@@ -88,6 +88,14 @@ public sealed record DispatchContext
 
     public required Action<TerminalEntry>? TerminalEmitter { get; init; }
 
+    /// <summary>
+    /// Arms the read-back gate of a frequency (the third argument, its key) for the read-backs the aircraft has queued since the
+    /// set taken before (<see cref="Simulation.PreDispatchCapture.PendingReadbacks"/>). A queued block calls it when the command
+    /// queue fires it, which no post-dispatch bookkeeping sees. Null where no engine supplies it (a test harness), in a dry run
+    /// and for a scenario preset's dispatch.
+    /// </summary>
+    public required Action<AircraftState, IReadOnlySet<PilotTransmission>, string>? AwaitReadbacks { get; init; }
+
     public required ArtccConfigRoot? ArtccConfig { get; init; }
 
     /// <summary>

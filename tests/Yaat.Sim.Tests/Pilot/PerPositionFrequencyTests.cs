@@ -1,10 +1,13 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Pilot;
@@ -19,6 +22,7 @@ public sealed class PerPositionFrequencyTests
     private const string PositionA = "OAK_GND";
     private const string PositionB = "OAK_TWR";
     private const string ApproachPosition = "NCT_4U";
+    private const string OtherCallsign = "N200BB";
 
     private static readonly PilotSpeechText ReadyToTaxi = new(
         "Oakland Ground, november two zero zero bravo bravo, ready to taxi.",
@@ -271,7 +275,7 @@ public sealed class PerPositionFrequencyTests
     }
 
     /// <summary>
-    /// A transfer that fires late, which no frequency awaits, is read back on the frequency the pilot was on before the retune:
+    /// A transfer whose read-back no frequency awaits is read back on the frequency the pilot was on before the retune:
     /// the student's own for a student CT or MON to a pilot on the student's side, and an AI position's for that position's CT
     /// to the student or its FCA.
     /// </summary>
@@ -452,6 +456,188 @@ public sealed class PerPositionFrequencyTests
 
         Assert.Empty(engine.FindAircraft(AiTestFixture.Callsign)!.DeferredDispatches);
         Assert.All(engine.World.Frequencies.Values, f => Assert.Null(f.AwaitingReadbackFrom));
+    }
+
+    /// <summary>
+    /// A contact queued behind a heading is awaited when the queue fires it: the student's frequency holds the other pilots until
+    /// its read-back is on air, as it does for an immediate command.
+    /// </summary>
+    [Fact]
+    public void QueuedStudentContact_HoldsTheStudentsFrequencyForItsReadback()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "FH 200; CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+
+        FireQueuedContact(engine, AiTestFixture.Callsign, SimulationWorld.DefaultFrequencyKey);
+
+        Assert.Equal(AiTestFixture.Callsign, engine.World.DefaultFrequency.AwaitingReadbackFrom);
+        Assert.Equal(AiTestFixture.Callsign, FirstVoiced(engine, AiTestFixture.Callsign, OtherCallsign).Callsign);
+    }
+
+    /// <summary>
+    /// A contact an AI position queued is awaited on the frequency the pilot was tuned to before it fired, not the student's.
+    /// </summary>
+    [Fact]
+    public void QueuedAiContact_IsAwaitedOnThePilotsPriorFrequency()
+    {
+        (SimulationEngine engine, AiPositionConfig approach) = AiRun("N100AA", elapsedSeconds: 10);
+        CommandResult result = engine.DispatchAiCommand(approach, "N100AA", $"FH 090; CT {PositionB}");
+        Assert.True(result.Success, result.Message);
+
+        FireQueuedContact(engine, "N100AA", ApproachPosition);
+
+        Assert.Equal("N100AA", engine.World.Frequency(ApproachPosition).AwaitingReadbackFrom);
+        Assert.Null(engine.World.DefaultFrequency.AwaitingReadbackFrom);
+        Assert.Equal("N100AA", FirstVoiced(engine, "N100AA", OtherCallsign).Callsign);
+    }
+
+    /// <summary>A contact behind a condition is awaited when the condition fires it.</summary>
+    [Fact]
+    public void QueuedContactAtAFix_HoldsTheStudentsFrequencyForItsReadback()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "DCT OAK; AT OAK CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        (double latitude, double longitude) =
+            NavigationDatabase.Instance.GetFixPosition("OAK") ?? throw new InvalidOperationException("OAK is not in the navdata");
+        // Fly to just short of the fix, so the condition comes true while the frequency is still occupied.
+        AiTestFixture.TickUntil(
+            engine,
+            AiTestFixture.Callsign,
+            a => GeoMath.DistanceNm(a.Position, new LatLon(latitude, longitude)) < 0.8,
+            budgetSeconds: 600
+        );
+
+        FireQueuedContact(engine, AiTestFixture.Callsign, SimulationWorld.DefaultFrequencyKey);
+
+        Assert.Equal(AiTestFixture.Callsign, engine.World.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    /// <summary>A queued block refused when it fires makes no contact and queues no read-back, so nothing is awaited.</summary>
+    [Fact]
+    public void QueuedContactRefusedWhenFired_AwaitsNothing()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "FH 200; CT OAK_G_APP, DVIA");
+        Assert.True(result.Success, result.Message);
+
+        FireQueuedContact(engine, AiTestFixture.Callsign, SimulationWorld.DefaultFrequencyKey);
+
+        Assert.Null(engine.FindAircraft(AiTestFixture.Callsign)!.TunedPosition);
+        Assert.All(engine.World.Frequencies.Values, f => Assert.Null(f.AwaitingReadbackFrom));
+    }
+
+    /// <summary>With no pilot answering (no solo student, no AI position), a queued contact arms nothing.</summary>
+    [Fact]
+    public void QueuedContactWithNobodyAnswering_AwaitsNothing()
+    {
+        SimulationEngine engine = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        CommandResult result = engine.SendCommand(AiTestFixture.Callsign, "FH 200; CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, _ => FrequenciesAreQuiet(engine), budgetSeconds: 25);
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        Assert.Contains(aircraft.Queue.Blocks, b => !b.IsApplied);
+        engine.Scenario!.SoloTrainingMode = false;
+
+        // Physics alone: a whole second would end by discarding every line and exchange, as nobody answers any more.
+        for (int quarter = 0; (quarter < 480) && aircraft.Queue.Blocks.Any(b => !b.IsApplied); quarter++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.All(aircraft.Queue.Blocks, b => Assert.True(b.IsApplied));
+        Assert.Contains(aircraft.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.Readback);
+        Assert.All(engine.World.Frequencies.Values, f => Assert.Null(f.AwaitingReadbackFrom));
+    }
+
+    /// <summary>A queued contact restored from a snapshot before it fires is still awaited.</summary>
+    [Fact]
+    public void RestoredQueuedContact_IsStillAwaited()
+    {
+        SimulationEngine live = SoloStudentRun(AiTestFixture.OnFinalAtOak, delaySeconds: 0);
+        CommandResult result = live.SendCommand(AiTestFixture.Callsign, "FH 200; CT OAK_G_APP");
+        Assert.True(result.Success, result.Message);
+        SimulationEngine restored = Restore(live, AiTestFixture.OnFinalAtOak);
+
+        FireQueuedContact(restored, AiTestFixture.Callsign, SimulationWorld.DefaultFrequencyKey);
+
+        Assert.Equal(AiTestFixture.Callsign, restored.World.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    /// <summary>
+    /// No controller spoke a scenario preset, so its queued contact is awaited nowhere, also when the block was rebuilt from a
+    /// snapshot.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QueuedScenarioPresetContact_AwaitsNothing(bool restore)
+    {
+        string scenario = AiTestFixture.OnFinalAtOak.Replace(
+            "\"transponderMode\": \"C\",",
+            "\"transponderMode\": \"C\", \"presetCommands\": [ { \"id\": \"p0\", \"command\": \"FH 200; CT OAK_G_APP\", \"timeOffset\": 1 } ],",
+            StringComparison.Ordinal
+        );
+        SimulationEngine engine = SoloStudentRun(scenario, delaySeconds: 0);
+        AiTestFixture.Tick(engine, 2);
+        if (restore)
+        {
+            engine = Restore(engine, scenario);
+        }
+
+        FireQueuedContact(engine, AiTestFixture.Callsign, SimulationWorld.DefaultFrequencyKey);
+
+        Assert.All(engine.World.Frequencies.Values, f => Assert.Null(f.AwaitingReadbackFrom));
+    }
+
+    /// <summary>A fresh engine on <paramref name="scenarioJson"/> restored from the snapshot of <paramref name="live"/>.</summary>
+    private static SimulationEngine Restore(SimulationEngine live, string scenarioJson)
+    {
+        string json = JsonSerializer.Serialize(live.CaptureSnapshot(), RecordingJsonOptions.Default);
+        SimulationEngine restored = SoloStudentRun(scenarioJson, delaySeconds: 0);
+        restored.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
+        return restored;
+    }
+
+    /// <summary>
+    /// Lets the read-backs of the instruction as issued air, then fills the frequency of <paramref name="key"/>, puts another
+    /// pilot's call on it and ticks until the queued contact behind the heading has fired.
+    /// </summary>
+    private static void FireQueuedContact(SimulationEngine engine, string callsign, string key)
+    {
+        AiTestFixture.TickUntil(engine, callsign, _ => FrequenciesAreQuiet(engine), budgetSeconds: 25);
+        Assert.Contains(engine.FindAircraft(callsign)!.Queue.Blocks, b => !b.IsApplied);
+        OccupyFrequency(engine, key);
+        AircraftState other = NewAircraft(OtherCallsign, (key.Length == 0) ? null : key);
+        engine.World.AddAircraft(other);
+        QueueReadyCall(other);
+
+        AiTestFixture.TickUntil(engine, callsign, a => a.Queue.Blocks.All(b => b.IsApplied), budgetSeconds: 60);
+    }
+
+    /// <summary>No frequency awaits a read-back or has a line waiting to air.</summary>
+    private static bool FrequenciesAreQuiet(SimulationEngine engine) =>
+        engine.World.Frequencies.Values.All(f => (f.AwaitingReadbackFrom is null) && (f.PendingCount == 0));
+
+    /// <summary>The first of <paramref name="callsigns"/> to be heard from now on.</summary>
+    private static PilotTransmission FirstVoiced(SimulationEngine engine, params string[] callsigns)
+    {
+        for (int second = 0; second < 600; second++)
+        {
+            engine.Scenario!.ElapsedSeconds += 1;
+            List<PilotTransmission> drained = engine.World.DrainReadyPilotTransmissions(
+                engine.Scenario.ElapsedSeconds,
+                1,
+                engine.Scenario.StudentPosition
+            );
+            if (drained.Find(t => callsigns.Contains(t.Callsign)) is { } first)
+            {
+                return first;
+            }
+        }
+
+        throw new InvalidOperationException($"None of {string.Join(", ", callsigns)} was heard");
     }
 
     /// <summary>A solo engine on the OAK scenario, the student working OAK_TWR, with a fixed command-run delay.</summary>

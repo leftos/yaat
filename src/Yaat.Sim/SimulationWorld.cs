@@ -532,10 +532,12 @@ public sealed class SimulationWorld
     /// which the read-back is spoken on too, even when the instruction retuned the pilot — for the exact transmissions
     /// <paramref name="readbacks"/> the sim just queued as a controller instruction's read-back, in order. Each is matched
     /// by reference, so a pilot's own earlier read-back (even to the same callsign) neither satisfies nor clears the gate
-    /// armed for the instruction's read-back.
+    /// armed for the instruction's read-back. A read-back some frequency already awaits is skipped, so the first arm wins: a
+    /// queued block fired inside another command's dispatch keeps its own frequency, and the surrounding dispatch's later arm
+    /// adds nothing, even on another frequency key.
     /// </summary>
     public void ExpectPilotReadback(string frequencyKey, IEnumerable<PilotTransmission> readbacks, double elapsedSeconds) =>
-        Frequency(frequencyKey).ExpectReadback(readbacks, elapsedSeconds);
+        Frequency(frequencyKey).ExpectReadback(readbacks.Where(readback => FrequencyAwaiting(readback) is null), elapsedSeconds);
 
     /// <summary>
     /// Clears the awaiting-controller-response gate when the controller dispatches a
@@ -571,6 +573,21 @@ public sealed class SimulationWorld
     /// </summary>
     public static string FrequencyKeyFor(TrackOwner? tunedPosition) =>
         (tunedPosition?.Callsign is { Length: > 0 } callsign) ? callsign : DefaultFrequencyKey;
+
+    /// <summary>
+    /// The key of the frequency that awaits the read-back of an instruction carried out after it was given (a fired deferral or
+    /// queued block): the student's for a human's, the one the pilot was tuned to before it fired
+    /// (<paramref name="tunedBefore"/>) for an AI controller's, and null for a scenario preset's, which no controller spoke.
+    /// </summary>
+    public static string? AwaitedReadbackKey(bool isScenarioScripted, bool isControllerAi, TrackOwner? tunedBefore)
+    {
+        if (isControllerAi)
+        {
+            return FrequencyKeyFor(tunedBefore);
+        }
+
+        return isScenarioScripted ? null : DefaultFrequencyKey;
+    }
 
     /// <summary>The frequency of <paramref name="key"/>, created quiet the first time a key is used.</summary>
     public FrequencyState Frequency(string key)

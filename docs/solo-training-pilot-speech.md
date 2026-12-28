@@ -92,13 +92,17 @@ The readback text itself comes from `PilotResponder.BuildReadbackAsApplied` — 
 
 `PreDispatchCapture.BeforeDispatch` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
 
-A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it. A contact that fires from the command queue (`FH 270; CT X`) is not awaited.
+A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it.
 
-The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command when it fired.
+A queued block that fires from the command queue (`FH 270; CT X`) is awaited too: `ApplyQueueFiredBlock` arms the gate through `DispatchContext.AwaitReadbacks` for any `Readback` the block queued, refused or not. A scenario preset's block arms nothing.
+
+The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command or queued block the one it was tuned to before it fired (`SimulationWorld.AwaitedReadbackKey`).
+
+One frequency awaits a read-back, the first that armed it: a later arm of the same one, even on another frequency, adds nothing (`SimulationWorld.ExpectPilotReadback`).
 
 Arming on the instruction's frequency matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
 
-A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as one from a queued block or a scenario preset) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
+A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as a scenario preset's) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
 
 In normal operation the readback emerges on the very next drain (1 s) and its entry leaves the FIFO immediately, so the gate is invisible. Two consecutive controller commands to two different aircraft queue both readbacks; the second readback waits for the first.
 

@@ -252,8 +252,8 @@ public static class ContactCommandHandler
 
     /// <summary>
     /// Queues the pilot's read-back of the transfer on the frequency of <paramref name="spokenOnKey"/>, the one the pilot was on
-    /// before the retune (<see cref="PilotTransmission.FrequencyKey"/>), so a transfer that fires late, which no frequency
-    /// awaits, is still read back where it was given; or shows it to the RPO outside solo training.
+    /// before the retune (<see cref="PilotTransmission.FrequencyKey"/>), so a read-back no frequency awaits (a scenario preset's
+    /// transfer that fires late) is still spoken there; or shows it to the RPO outside solo training.
     /// </summary>
     private static void RouteReadback(AircraftState aircraft, DispatchContext ctx, TransferReadback readback, string spokenOnKey)
     {

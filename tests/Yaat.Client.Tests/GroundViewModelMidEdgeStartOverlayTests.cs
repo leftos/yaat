@@ -576,6 +576,7 @@ public class GroundViewModelMidEdgeStartOverlayTests
             SoloRpoCommandsAllowed = false,
             RpoShowPilotSpeech = false,
             TerminalEmitter = null,
+            AwaitReadbacks = null,
             ArtccConfig = null,
             AsdexSafetyLogicConfigs = AsdexSafetyLogicSeed.Empty,
             ToweredAirports = Yaat.Sim.ControllerAi.ToweredAirports.Empty,

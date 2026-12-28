@@ -1,6 +1,7 @@
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
 
@@ -225,13 +226,32 @@ public static partial class CommandDispatcher
             HoldLift? lift = BeginHoldLift(ac);
             try
             {
-                return ApplyCapturedBlock(picksWhenFired ? PickedCommandsOf(block, captured) : captured, ctx, block, ac, firedFromQueue);
+                List<ParsedCommand> applied = picksWhenFired ? PickedCommandsOf(block, captured) : captured;
+                return firedFromQueue ? ApplyQueueFiredBlock(applied, ctx, block, ac) : ApplyCapturedBlock(applied, ctx, block, ac, firedFromQueue);
             }
             finally
             {
                 EndHoldLift(ac, lift);
             }
         };
+    }
+
+    /// <summary>
+    /// Applies a block the command queue fired and arms the read-back gate for what the pilot read back, whatever the result: a
+    /// refused block may have applied a transfer ahead of what was refused. The block's issuer decides which frequency awaits it
+    /// (<see cref="SimulationWorld.AwaitedReadbackKey"/>).
+    /// </summary>
+    private static CommandResult ApplyQueueFiredBlock(List<ParsedCommand> captured, DispatchContext ctx, CommandBlock block, AircraftState ac)
+    {
+        IReadOnlySet<PilotTransmission> readbacksBefore = PreDispatchCapture.PendingReadbacks(ac);
+        TrackOwner? tunedBefore = ac.TunedPosition;
+        CommandResult result = ApplyCapturedBlock(captured, ctx, block, ac, firedFromQueue: true);
+        if (SimulationWorld.AwaitedReadbackKey(block.IsScenarioScripted, block.IsControllerAi, tunedBefore) is { } frequencyKey)
+        {
+            ctx.AwaitReadbacks?.Invoke(ac, readbacksBefore, frequencyKey);
+        }
+
+        return result;
     }
 
     /// <summary>

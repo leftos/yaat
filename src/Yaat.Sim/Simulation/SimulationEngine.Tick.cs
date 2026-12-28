@@ -169,6 +169,7 @@ public sealed partial class SimulationEngine
                     SoloRpoCommandsAllowed = Scenario?.SoloRpoCommandsAllowed ?? false,
                     RpoShowPilotSpeech = Scenario?.RpoShowPilotSpeech ?? false,
                     TerminalEmitter = AddTerminalEntry,
+                    AwaitReadbacks = AwaitQueuedReadbacks,
                     ArtccConfig = Scenario?.ArtccConfig,
                     AsdexSafetyLogicConfigs = Scenario?.AsdexSafetyLogicConfigs ?? AsdexSafetyLogicSeed.Empty,
                     ToweredAirports = Scenario?.ToweredAirports ?? ToweredAirports.Empty,
