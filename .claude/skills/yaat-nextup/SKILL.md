@@ -56,6 +56,20 @@ The generic loop is the user-level `nextup` skill; this file supplies only what 
 - Pull requests: `gh pr list --repo leftos/yaat --state open --json number,title,author`, and the same with `--repo leftos/yaat-server`. A PR is planned when its title, body or branch names an issue id; an unplanned one gets an **add**, its review and landing: a person's PR in `Bug reports and feature requests`, a bot's dependency bump in `Backlog`, each naming the files, whether the checks pass and whether it merges cleanly.
 - Hotspots (the largest source files; two items touching one wait on each other): `PatternCommandHandler.cs`, `MainViewModel.cs`, `CommandParser.cs`, `MainWindow.axaml.cs`, `GroundCommandHandler.cs`. `CommandDispatcher`, `FlightPhysics` and `GroundNavigator` are split into partial files by responsibility; two items wait on each other only when they touch the same part file.
 
+## Scopes
+
+A session invoked with a scope argument (`scope: <name>`, as `/nextup-controller-ai` passes it) works that scope alone, in place of the release fence. Every other rule of this profile, `nextup` and `orchestrator` holds.
+
+- **`controller-ai`.** The queue holds only controller-AI items: open issues in the projects `Controller AI (feat/controller-ai)` and `Controller-AI coaching`, and the open descendants of YAAT-25 and YAAT-4122. Read the queue with `linear next yaat` and keep only those rows, from `ready` and `held` alike.
+
+  The release fence does not apply: a held row whose only reason is `outside the release` counts as ready, and `vHotfix` and `vNext` items outside the scope are not worked. Hold reasons other than the fence (blocked by an open issue, already In Progress in a tree) stand.
+
+  All five implementer slots go to the scope. The two standing slots (Ground, Local/Tower; "Concurrency" above) are refilled first, then the other three from the scope's ready items: radio-model slices on main, extractions and detectors on `feat/controller-ai`.
+
+  Triage, the inbox and pending CI still run in a full start, since they keep the board true; their new items join the plan but not this session's slice unless they fall in the scope.
+
+  The hand-off line is `Run /clear, then /nextup-controller-ai to continue.`, and the checkpoint handoff's `## Queue` lists the scope's items only.
+
 ## Agents and gates
 
 - Explore: the user-level `Explore` (docs-first). Domain ruling: `aviation-sim-expert` with the local-FAA-references preamble from `aviation-review-gate`, which also decides when it is owed. Attachments: `multimodal-looker` (a Discord "*[empty message]*" is a forward; files sit under `message_snapshots`).
