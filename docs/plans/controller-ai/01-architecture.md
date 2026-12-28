@@ -148,6 +148,8 @@ family itself is a Sim arm since 2026-09-07 (`CoordinationCommandHandler` in `Ya
 order**: fixed role order Ground → Local → Approach → Center (upstream positions act first within a
 tick, so e.g. a crossing approval granted by Local this tick is visible to Ground next tick —
 one-tick coordination latency is deliberate and realistic), ordinal by `PositionId` within a role.
+Commands are dispatched in issue order only once every brain has decided, so no brain sees another's
+command applied within the same tick.
 
 - **Both hosts:** `SimulationEngine.TickControllerAi()` is the last spine step (`StepId.ControllerAi` in `SpineOrder`), so a host that runs the spine needs no separate call. It does nothing without `scenario.ControllerAi`, an attached `SimulationEngine.ControllerAi` service and `RunProfile.RunsControllerAi` (false only for a replay run).
 - **Headless:** the soak runner attaches the service ([07](07-soak-runner.md)).

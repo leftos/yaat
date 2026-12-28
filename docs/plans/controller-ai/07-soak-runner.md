@@ -58,6 +58,8 @@ A stop is an aircraft on the ground, off its stand, below the held-aircraft spee
 
 `pwsh tools/soak-ground-throughput.ps1`, from the yaat-server root, runs S1-OAK-2/3/4 and S1-SFO-P (2) (runway 1R) with Ground alone staffed, over fixed seeds, with the delay off and at 0-15 s. Cases run side by side, and the roll-up is `.tmp/soak-ground/<stamp>/rollup.txt`. It gates itself.
 
+`pwsh tools/soak-compare.ps1 -Base <pair root> -Branch <pair root>` shows whether a change kept the AI's behaviour: it runs the same cases in two checkout pairs and names the first recorded action or anomaly that differs. yaat-server `docs/server-tools.md` has its options.
+
 Compare results only between runs on the same machine, since each reads its own navdata cache, and only between runs of equal length: OAK's scenario runs out of traffic after about half an hour, so its per-hour rates fall as a run gets longer.
 
 ## HeadlessRoom
@@ -168,5 +170,6 @@ yaat-server/src/Yaat.Server/Soak/
 yaat-server/tools/Yaat.SoakRunner/
   Yaat.SoakRunner.csproj  Program.cs  SpacingReportRun.cs  GroundThroughputRun.cs  ProgressReporter.cs
 yaat-server/tools/soak-ground-throughput.ps1
+yaat-server/tools/soak-compare.ps1
 yaat-server/tests/Yaat.Server.Tests/Soak/   episode, options, report and recording tests
 ```

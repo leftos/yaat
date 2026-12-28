@@ -189,6 +189,133 @@ public class ControllerAiServiceTests
         Assert.Null(preFeature.Scenario.ControllerAi);
     }
 
+    [Fact]
+    public void Tick_LaterBrainDecidesOnTheWorldBeforeAnEarlierBrainsCommand()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        uint? seenByTower = null;
+        SimulationEngine engine = LoadScripted(
+            _zoa,
+            ground,
+            context => Issue(context, ground, "SQ 4321"),
+            tower,
+            context => seenByTower = context.World.GetSnapshot().Single(a => a.Callsign == AiTestFixture.Callsign).Transponder.Code
+        );
+        uint before = engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code;
+
+        engine.TickControllerAi();
+
+        Assert.NotEqual(4321u, before);
+        Assert.Equal(before, seenByTower);
+        Assert.Equal(4321u, engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code);
+    }
+
+    [Fact]
+    public void Tick_DispatchesInIssueOrder_AndOutcomesArriveOnTheNextTick()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        var outcomesByTick = new List<IReadOnlyList<AiCommandOutcome>>();
+        SimulationEngine engine = LoadScripted(
+            _zoa,
+            ground,
+            context =>
+            {
+                outcomesByTick.Add(context.Outcomes);
+                if (outcomesByTick.Count == 1)
+                {
+                    Issue(context, ground, "SQ 4321");
+                    Issue(context, ground, "CTO");
+                }
+            },
+            tower,
+            context =>
+            {
+                if (outcomesByTick.Count == 1)
+                {
+                    Issue(context, tower, "SQ 4322");
+                }
+            }
+        );
+
+        engine.TickControllerAi();
+        engine.TickControllerAi();
+        engine.TickControllerAi();
+
+        Assert.Equal(3, outcomesByTick.Count);
+        Assert.Empty(outcomesByTick[0]);
+        Assert.Equal([("SQ 4321", true), ("CTO", false), ("SQ 4322", true)], outcomesByTick[1].Select(o => (o.Request.Canonical, o.Success)));
+        Assert.Empty(outcomesByTick[2]);
+        Assert.Equal(4322u, engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code);
+    }
+
+    [Fact]
+    public void Tick_BrainThrows_WhatWasIssuedBeforeIsStillDispatched()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa);
+        SimulationEngine engine = LoadScripted(
+            _zoa,
+            ground,
+            context => Issue(context, ground, "SQ 4321"),
+            tower,
+            context =>
+            {
+                Issue(context, tower, "SQ 4322");
+                throw new InvalidOperationException("probe");
+            }
+        );
+
+        Assert.Throws<InvalidOperationException>(engine.TickControllerAi);
+
+        Assert.Equal(["SQ 4321", "SQ 4322"], engine.ControllerAi!.Sink.DrainOutcomes().Select(o => o.Request.Canonical));
+        Assert.Equal(4322u, engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code);
+    }
+
+    private static SimulationEngine LoadScripted(
+        ArtccConfigRoot zoa,
+        AiPositionConfig ground,
+        Action<AiTickContext> groundTick,
+        AiPositionConfig tower,
+        Action<AiTickContext> towerTick
+    ) =>
+        AiTestFixture.LoadWith(
+            AiTestFixture.ParkedAtOak,
+            zoa,
+            3,
+            [ground, tower],
+            null,
+            position => new ScriptedBrain(position, position == ground ? groundTick : towerTick)
+        );
+
+    private static void Issue(AiTickContext context, AiPositionConfig from, string canonical) =>
+        context.Sink.Issue(new AiCommandRequest(from, AiTestFixture.Callsign, canonical, new AiIntent("probe", "")));
+
+    private sealed class ScriptedBrain(AiPositionConfig position, Action<AiTickContext> tick) : IPositionBrain
+    {
+        public AiPositionConfig Position => position;
+
+        public void Tick(AiTickContext context) => tick(context);
+
+        public void Reset() { }
+    }
+
     private sealed class ProbeBrain(AiPositionConfig position, List<string> order) : IPositionBrain
     {
         public AiPositionConfig Position => position;

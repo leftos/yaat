@@ -7,9 +7,11 @@ namespace Yaat.Sim.ControllerAi;
 /// <summary>
 /// Runs the controller AI once per sim-second, after physics: refreshes staffing (and publishes it to the scenario so
 /// pilots know whom to call), turns last tick's command outcomes into <see cref="AiAnomalyKind.CommandRejected"/>
-/// records, builds the world view, and ticks each active brain in (role rank, position id) order. Owns the AI's RNG
-/// stream so AI variability never perturbs the pilot or physics streams; the stream is re-seeded on <see cref="Reset"/>
-/// rather than snapshotted (a rewind is not bit-identical for the AI, by design).
+/// records, builds the world view, and ticks each active brain in (role rank, position id) order. The commands the
+/// brains issue are held until every brain has run, then passed to the sink in issue order, so no brain decides on what
+/// another did in the same tick. Owns the AI's RNG stream so AI variability never perturbs the pilot or physics streams;
+/// the stream is re-seeded on <see cref="Reset"/> rather than snapshotted (a rewind is not bit-identical for the AI, by
+/// design).
 /// </summary>
 public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IAiStaffing staffing, IAiCommandSink sink, ControllerAiConfig config)
 {
@@ -65,13 +67,14 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             StudentPosition = scenario.StudentPosition,
         };
         var view = AiWorldView.Build(inputs.Aircraft, jurisdiction);
+        var issued = new CollectingSink();
         var context = new AiTickContext
         {
             Snapshot = view.Snapshot,
             View = view,
             Scenario = scenario,
             World = inputs.World,
-            Sink = Sink,
+            Sink = issued,
             Staffing = Staffing,
             AiRng = AiRng,
             ElapsedSeconds = now,
@@ -91,6 +94,21 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         };
         Coordination.Prune(view.Snapshot, active);
 
+        try
+        {
+            TickBrains(active, context);
+        }
+        finally
+        {
+            // A brain that throws has already noted its commands, and those of the brains before it, as issued.
+            issued.PassTo(Sink);
+        }
+
+        TickCount++;
+    }
+
+    private void TickBrains(IReadOnlyList<AiPositionConfig> active, AiTickContext context)
+    {
         foreach (IPositionBrain brain in Brains)
         {
             if (active.Any(p => p.PositionId == brain.Position.PositionId))
@@ -98,8 +116,6 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
                 brain.Tick(context);
             }
         }
-
-        TickCount++;
     }
 
     public void Reset()
@@ -110,6 +126,27 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         foreach (IPositionBrain brain in Brains)
         {
             brain.Reset();
+        }
+    }
+
+    /// <summary>The sink the brains see during one tick: it holds their requests in issue order and dispatches nothing.</summary>
+    private sealed class CollectingSink : IAiCommandSink
+    {
+        private readonly List<AiCommandRequest> _issued = [];
+
+        public void Issue(AiCommandRequest request) => _issued.Add(request);
+
+        public IReadOnlyList<AiCommandOutcome> DrainOutcomes() =>
+            throw new InvalidOperationException($"A brain reads its outcomes from {nameof(AiTickContext)}.{nameof(AiTickContext.Outcomes)}");
+
+        public void PassTo(IAiCommandSink sink)
+        {
+            foreach (AiCommandRequest request in _issued)
+            {
+                sink.Issue(request);
+            }
+
+            _issued.Clear();
         }
     }
 }
