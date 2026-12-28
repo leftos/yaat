@@ -68,5 +68,5 @@ public class TerminalPanelRevealTests
         view.GetVisualDescendants().OfType<TextEditor>().Single(e => e.Name == "TerminalEditor");
 
     private static TerminalBroadcastDto Broadcast(string message, double elapsedSeconds) =>
-        new("", "System", "", message, Wall.AddSeconds(elapsedSeconds), elapsedSeconds, PilotKind: null, Voiced: false);
+        new("", "System", "", message, Wall.AddSeconds(elapsedSeconds), elapsedSeconds, PilotKind: null, Voiced: false, Frequency: null);
 }

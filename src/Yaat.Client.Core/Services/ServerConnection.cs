@@ -2525,7 +2525,9 @@ public record UnloadScenarioResultDto(
 // PilotKind is the PilotTransmissionKind name ("Readback", "Proactive", "Report", "SayReadback") of a solo pilot
 // transmission's line; null on every other line and on recorded history. Voiced is true exactly when the server also voices
 // the line with a PilotTransmissionBroadcast, so the SAY sound cue stays silent while the pilot voice speaks it; false on every
-// other line and on recorded history. Kept name-for-name in sync with the server.
+// other line and on recorded history. Frequency is the sim's frequency key (a position callsign, "" for the student's side),
+// set on solo pilot transmissions (garbled ones included) and SAY-verb answers; null on everything else, RPO-mode
+// read-backs and recorded history included, and read as the student's side. Kept name-for-name in sync with the server.
 public record TerminalBroadcastDto(
     string Initials,
     string Kind,
@@ -2534,7 +2536,8 @@ public record TerminalBroadcastDto(
     DateTime Timestamp,
     double? ElapsedSeconds,
     string? PilotKind,
-    bool Voiced
+    bool Voiced,
+    string? Frequency
 );
 
 public record PilotTransmissionBroadcastDto(
@@ -2546,7 +2549,10 @@ public record PilotTransmissionBroadcastDto(
     double ElapsedSeconds,
     DateTime Timestamp,
     // The load factor the server computes for the frequency's band; the client multiplies its speech speed by it.
-    double SpeechRateFactor
+    double SpeechRateFactor,
+    // The frequency key the line was spoken on: a position callsign, "" for the student's side. The client voices only the
+    // student's frequency (SoundCueRules.IsOnTheStudentsFrequency).
+    string Frequency
 );
 
 public record CrcLobbyClientDto(string ClientId, string? Cid, string? DisplayName, string? ArtccId, string? PositionId, bool IsActive);

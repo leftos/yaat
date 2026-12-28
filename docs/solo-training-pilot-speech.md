@@ -40,7 +40,7 @@ A `CT` or `MON` naming the student's position, the student's own included, leave
 
 Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
 
-1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
+1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead, else a line that names its frequency (`PilotTransmission.FrequencyKey`: a transfer's read-back or a SAY answer) goes onto that one. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
 2. **Awaited-readback gate.** `FrequencyState` holds awaited readbacks in FIFO order, as the `AwaitingReadback` entries of its `ExchangeState` list (the exact `PilotTransmission` awaited and the second it was added; every readback gets its own entry).
 
    While any is left, the head's readback gets airtime priority — if it's already in the queue, dequeue it first; if it isn't, hold other transmissions back so it can land. Two instructions outstanding therefore both come back, in instruction order, before any third pilot speaks.
@@ -82,6 +82,8 @@ The verb works in solo training only, because in an RPO room the RPO is the pilo
 
 Drained transmissions become terminal entries with kind `SayReadback` (for readbacks) or `SayPilot` (for proactive/reports). The client renders both as green SAY lines and routes them to `PilotVoiceService` if Piper is installed. The terminal line carries `Voiced` (true only for these lines, which the server also voices with `PilotTransmissionBroadcast`; an RPO readback and a directly sent SAY are not), which the SAY sound cue reads to stay silent when the voice speaks.
 
+Every line a pilot spoke on a frequency, voiced or not, also carries `Frequency`, its frequency key (`TerminalEntry.FrequencyKey` for a SAY answer); see [training-hub-contract.md](training-hub-contract.md). In a solo session the client voices only the student's frequency (`SoundCueRules.IsOnTheStudentsFrequency`) and plays no cue for a line on another one (`SoundCueRules.IsHeard`); the terminal shows every line.
+
 When solo mode is OFF, `World.DiscardAllPilotTransmissions()` runs each tick to keep RPO/test state clean.
 
 ## Awaited readback after dispatch
@@ -91,6 +93,8 @@ The readback text itself comes from `PilotResponder.BuildReadbackAsApplied` — 
 `SimulationEngine.BuildDispatchContext` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
 
 The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to; this matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
+
+A `CT`, `MON` or `FCA` read-back is spoken on the frequency the pilot was on before the switch, also when the command fires late (`WAIT`, a queued block, the reaction delay) and no frequency awaits it (`ContactCommandHandler.RouteReadback`).
 
 In normal operation the readback emerges on the very next drain (1 s) and its entry leaves the FIFO immediately, so the gate is invisible. Two consecutive controller commands to two different aircraft queue both readbacks; the second readback waits for the first.
 
@@ -569,7 +573,7 @@ Two scenario knobs control pilot-AI cadence (persisted via `RecordedSettingChang
 
 ## Client-side TTS (optional)
 
-`PilotVoiceService` (in `Yaat.Client`) consumes `PilotTransmissionBroadcastDto` from the server. The service is unbounded-channel-backed and runs a single worker.
+`PilotVoiceService` (in `Yaat.Client`) consumes `PilotTransmissionBroadcastDto` from the server. The service is unbounded-channel-backed and runs a single worker. `MainViewModel.OnPilotTransmissionReceived` enqueues only lines on the student's frequency.
 
 - **Synthesizer.** `SherpaOnnxPilotVoiceSynthesizer` loads the Piper LibriTTS-R medium voice pack (904 speakers). The voice pack is downloaded by `PiperVoiceInstaller` from the sherpa-onnx GitHub release into `YaatPaths.Combine("voices", ...)` so Velopack upgrades don't wipe it.
 - **Warm-up.** `MainViewModel.WarmPilotVoiceIfDue` loads the voice in the background through `PilotVoiceService.WarmAsync` when pilot voices are on, solo training is on (the preference or the session flag) and the pack is installed (`ShouldWarmPilotVoice`), so the first transmission does not wait on the load. It runs at boot, on Settings Apply or close, when the session's solo flag changes and when a speech benchmark run ends, and never during a run. A failed warm is logged and the first speak retries the load; a pack removed afterwards leaves the loaded voice in place until restart.
@@ -619,7 +623,7 @@ Services/
   PilotVoicePack.cs             # Shared Piper voice-pack discovery/validation for installer and sherpa-onnx playback.
   PiperVoiceInstaller.cs        # Settings-driven Piper voice-pack downloader/extractor into YaatPaths app data.
   PilotVoiceService.cs          # Off-by-default solo-training pilot voice queue. Consumes PilotTransmissionBroadcastDto FIFO; synthesizes with sherpa-onnx/Piper, applies NAudio.Dsp radio FX, plays through PortAudio. WarmAsync loads the voice ahead of the first transmission (logged, never thrown; MainViewModel.WarmPilotVoiceIfDue decides when).
-  SoundCueService.cs            # The SAY and WRN terminal sound cues, played through PortAudio. A SAY or PilotSpeech entry cues unless the pilot voice speaks it (SoundCueRules.IsSpokenAloud: voice speaking, volume above 0 and the entry Voiced); see docs/client-settings-and-menus.md.
+  SoundCueService.cs            # The SAY and WRN terminal sound cues, played through PortAudio. A SAY or PilotSpeech entry cues unless the pilot voice speaks it (SoundCueRules.IsSpokenAloud: voice speaking, volume above 0 and the entry Voiced); in a solo session a line off the student's frequency plays no cue (SoundCueRules.IsHeard); see docs/client-settings-and-menus.md.
 ```
 
 ### Yaat.Sim (`src/Yaat.Sim/`)
@@ -629,7 +633,7 @@ Paths are relative to `src/Yaat.Sim/`.
 ```
 # Pilot/ — solo-training pilot AI (deterministic readbacks). Phraseology/forms reference: docs/pilot-phraseology.mdPilot/FrequencyActivityMeter.cs # Rolling 60-second record of pilot and controller transmissions as `FrequencyTransmission(Start, Duration)` intervals; DeadAirShare(elapsed) is the share of the window nobody occupied (overlaps count once) and gives the `FrequencyLoadBand`: Quiet at 70% or more, Normal from 35%, Busy below; its intervals are snapshotted.
 Pilot/FrequencyState.cs        # One position's frequency queue (SimulationWorld.Frequencies). Serializes solo pilot SAY/audio transmissions, gives awaited command readbacks priority over proactive calls, and garbles and re-queues two calls keyed together when collisions are on (DequeueReady). AnswerRecalls applies the controller's say again or stand by to blocked calls, StandByCaller holds one stood-by pilot. HasPendingFrom(callsign) and RemoveRepeatsFrom(callsign) serve the say-again drain.
-Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call) and IsGarbled (set on a dequeued line that collided). Transient typed side queue for solo-training SAY/audio broadcasts.
+Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call), IsGarbled (set on a dequeued line that collided) and FrequencyKey (the frequency it is spoken on). Transient typed side queue for solo-training SAY/audio broadcasts.
 Pilot/PilotTransmissionLines.cs # The terminal forms of a garbled line, shared by every host: BlockedStudentLine ("(blocked)"), MarkGarbled and GarbledRpoLine.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.

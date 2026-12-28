@@ -266,8 +266,8 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `AircraftSpawned` | `AircraftDto` | `AircraftSpawned` |
 | `AircraftDeleted` | `string` callsign | `AircraftDeleted` |
 | `SimulationStateChanged` | `(bool, int, double, bool, double)` | `SimulationStateChanged` |
-| `TerminalBroadcast` | `TerminalBroadcastDto` (`PilotKind`: see below; a solo pilot line's `Message` is per viewer, see below) | `TerminalEntryReceived` |
-| `PilotTransmissionBroadcast` | `PilotTransmissionBroadcastDto` (its trailing `SpeechRateFactor` is the load factor from `PilotSpeechRate.LoadFactor`: 1.1 when the frequency is busy, else 1.0) | `PilotTransmissionReceived` — the client multiplies its Speech Speed setting by `SpeechRateFactor` (`PilotSpeechRateNudge.Apply`) |
+| `TerminalBroadcast` | `TerminalBroadcastDto` (`PilotKind`: see below; a solo pilot line's `Message` is per viewer, and `Frequency`, see below) | `TerminalEntryReceived` |
+| `PilotTransmissionBroadcast` | `PilotTransmissionBroadcastDto` (`Frequency`: see below; `SpeechRateFactor` is the load factor from `PilotSpeechRate.LoadFactor`: 1.1 when the frequency is busy, else 1.0) | `PilotTransmissionReceived` — the client multiplies its Speech Speed setting by `SpeechRateFactor` (`PilotSpeechRateNudge.Apply`) |
 | `RoomMemberChanged` | `RoomMemberChangedDto` (carries `RoomMemberDto` — see **Room membership** below) | `RoomMemberChanged` — **not** the client's only source of members; `ApplyRoomState` seeds from `RoomStateDto.Members` because this push can beat the join response |
 | `CrcLobbyChanged` | `CrcLobbyChangedDto` | `CrcLobbyChanged` |
 | `RpoLobbyChanged` | `RpoLobbyChangedDto` | `RpoLobbyChanged` (every waiting main client, instructors flagged `IsInstructor`, kicked users included) |
@@ -312,11 +312,19 @@ payload DTO → the `ServerConnection` C# event it re-raises:
   the timeline label, scrubber position, and the base for the relative +15/−15 skips — stays live. It is also sent
   on the discrete events (pause/unpause, sim-rate change, rewind-complete, end-of-tape). The `double elapsed`
   argument carries `scenario.ElapsedSeconds`.
-- **`TerminalBroadcastDto.PilotKind`** (a string, the last field; JSON `pilotKind`) tells a pilot's own call from a readback. On a solo pilot transmission's line (`TickProcessor.BroadcastPilotTransmissions`, through `ITrainingBroadcast.BroadcastPilotTerminalEntry`) it is the `PilotTransmissionKind` name: `"Readback"`, `"Proactive"` (a request), `"Report"` or `"SayReadback"`. A line from `TickProcessor.BroadcastPilotReadbacks` carries `"SayReadback"`.
+- **`TerminalBroadcastDto.PilotKind`** (a string; JSON `pilotKind`) tells a pilot's own call from a readback. On a solo pilot transmission's line (`TickProcessor.BroadcastPilotTransmissions`, through `ITrainingBroadcast.BroadcastPilotTerminalEntry`) it is the `PilotTransmissionKind` name: `"Readback"`, `"Proactive"` (a request), `"Report"` or `"SayReadback"`. A line from `TickProcessor.BroadcastPilotReadbacks` carries `"SayReadback"`.
 
   It is null on every other line, including the RPO `PilotSpeech` line. The terminal `Kind` stays `SayPilot` / `SayReadback` as before, and the client still collapses both to `TerminalEntryKind.Say`; it keeps the value on `TerminalEntry.PilotKind`.
 
   It is live only: `RecordedTerminalEntry` does not store it, so `GetTerminalLog` and a recording's terminal history return it null.
+
+- **`Frequency`** (JSON `frequency`) is the frequency key a pilot line was spoken on: a position callsign, or `""` for the student's side.
+
+  `PilotTransmissionBroadcastDto.Frequency` (a string) is the queue the transmission was drained from (`PilotTransmission.FrequencyKey`), or the frequency a SAY answer's pilot was tuned to as it answered.
+
+  `TerminalBroadcastDto.Frequency` (`string?`) is set on solo pilot transmissions (garbled ones included) and on SAY-verb answers, voiced or not. It is null on every other line (RPO-mode read-backs, timers, warnings, system lines) and on recorded history; a client reads null as the student's side.
+
+  In a solo session the client voices and cues only the student's frequency (null, `""` or the scenario's student position callsign; with no student position known, only null and `""`), while the terminal shows every line.
 
 - **A solo pilot line's `Message` is per viewer.** A transmission with an RPO form (`PilotTransmission.RpoText`, from `PilotSpeechText.RpoTerminal`: `follow N2468K` against `follow the traffic`) reaches each hub connection of the room separately through `TrainingBroadcastService.BroadcastPilotTerminalEntry`: the student's connection (`RoomEngine.IsStudentConnection`) gets the pilot form, every other connection the RPO form, and while the room can tell no student (no open CRC session at the student position) the whole room gets the pilot form. A line with one form goes to the room group once. The DTO is unchanged; the recorded terminal log, `GetTerminalLog` and the voiced `PilotTransmissionBroadcast` carry the pilot form, except for a garbled line.
 

@@ -7,9 +7,11 @@
 - In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
 - A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
+- In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 
 ### Fixed
 
+- In solo sessions, a pilot switched by a delayed CT, MON or FCA reads it back on the frequency the instruction was given on.
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.

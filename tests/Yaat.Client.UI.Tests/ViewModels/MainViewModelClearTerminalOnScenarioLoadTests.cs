@@ -102,7 +102,8 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
                         DateTime.UtcNow,
                         0,
                         PilotKind: null,
-                        Voiced: false
+                        Voiced: false,
+                        Frequency: null
                     )
                 );
                 Dispatcher.UIThread.RunJobs();
@@ -129,7 +130,8 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
                         DateTime.UtcNow,
                         0,
                         PilotKind: null,
-                        Voiced: false
+                        Voiced: false,
+                        Frequency: null
                     )
                 );
                 Dispatcher.UIThread.RunJobs();
@@ -265,7 +267,7 @@ public class MainViewModelClearTerminalOnScenarioLoadTests
     }
 
     private static TerminalBroadcastDto Warning(string message) =>
-        new("", "Warning", "", message, DateTime.UtcNow, 0, PilotKind: null, Voiced: false);
+        new("", "Warning", "", message, DateTime.UtcNow, 0, PilotKind: null, Voiced: false, Frequency: null);
 
     private static string[] Messages(MainViewModel vm) => [.. vm.TerminalEntries.Select(e => e.Message)];
 

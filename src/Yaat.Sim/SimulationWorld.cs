@@ -633,7 +633,8 @@ public sealed class SimulationWorld
 
     /// <summary>
     /// Moves every aircraft's pending pilot transmissions onto a frequency: an awaited read-back onto the frequency that
-    /// awaits it, every other line onto the frequency the aircraft is tuned to.
+    /// awaits it, else a line that names its frequency (<see cref="PilotTransmission.FrequencyKey"/>, a transfer's read-back or a SAY answer)
+    /// onto that one, every other line onto the frequency the aircraft is tuned to.
     /// </summary>
     private void EnqueuePendingPilotTransmissions()
     {
@@ -647,12 +648,17 @@ public sealed class SimulationWorld
             FrequencyState tuned = FrequencyFor(ac);
             foreach (PilotTransmission transmission in ac.PendingPilotTransmissions)
             {
-                (FrequencyAwaiting(transmission) ?? tuned).Enqueue(transmission);
+                (FrequencyAwaiting(transmission) ?? FrequencyNamedBy(transmission) ?? tuned).Enqueue(transmission);
             }
 
             ac.PendingPilotTransmissions.Clear();
         }
     }
+
+    /// <summary>
+    /// The frequency <paramref name="transmission"/> names (<see cref="PilotTransmission.FrequencyKey"/>), or null when it names none.
+    /// </summary>
+    private FrequencyState? FrequencyNamedBy(PilotTransmission transmission) => (transmission.FrequencyKey is { } key) ? Frequency(key) : null;
 
     /// <summary>The first frequency, in key order, that awaits <paramref name="transmission"/> as a read-back, or null.</summary>
     private FrequencyState? FrequencyAwaiting(PilotTransmission transmission) =>
@@ -693,7 +699,7 @@ public sealed class SimulationWorld
                     {
                         RecordLastPilotTransmission(transmission, elapsedSeconds);
                         MarkRequestHeard(transmission);
-                        result.Add(transmission);
+                        result.Add(transmission with { FrequencyKey = entry.Key });
                     }
                 }
             }

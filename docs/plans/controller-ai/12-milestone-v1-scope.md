@@ -48,7 +48,7 @@ No phase is a technical layer, and no phase leaves either repo broken: `Yaat.Sim
 
 - [x] **1 — One tick spine.** Every host runs the same post-physics steps in the same order, so sim, server, replay and soak cannot silently diverge — shipped 2026-09-04 as tick step 3c (see `MAIN.md`); criteria 1–3 and 5 met, criterion 4 (desync triage) exercised by the first three retirements
 - [ ] **2 — Per-position frequency state.** Two AI positions each run a pilot exchange at once, with no cross-frequency gate leakage
-- [ ] **3 — Party line and transmission collisions.** Everyone tuned hears everything, simultaneous keys garble and recover, the human hears only what they monitor
+- [ ] **3 — Party line and transmission collisions.** Everyone tuned hears everything, simultaneous keys garble and recover, a solo student hears only their own frequency
 - [ ] **4 — Coordination bus and position transfer.** Ground and Local coordinate off-frequency, hand aircraft over, and cannot deadlock on a shared resource
 - [ ] **5 — AI Local clearances and gate-to-gate (CA2).** AI Local sequences and clears; an aircraft flies a full gate-to-gate loop with no human input
 - [ ] **6 — Soak detectors and findings output (H1a).** A soak run over CA1 + CA2 ends with a deduplicated findings report a reviewer can jump into
@@ -75,14 +75,14 @@ position's radio state able to touch the other's.
 ### Phase 3 — Party line and transmission collisions
 
 **Goal:** what is actually heard on a frequency is right — everyone tuned hears everything on it, two
-simultaneous keys garble and both speakers recover, and the human hears only the frequencies they are
-monitoring.
+simultaneous keys garble and both speakers recover, and a solo student hears only their own
+frequency.
 **Requirements:** RADIO-03, RADIO-05, RADIO-09. **Design:** [`11-radio-model.md`](./11-radio-model.md).
 **Has UI surface.**
 
 1. A transmission on a frequency is received by every aircraft and controller tuned to it, not only by its addressee — a student can build the picture from other people's calls.
 2. Two transmissions keyed on the same tick garble: neither is received cleanly, each speaker re-requests, and both exchanges recover rather than stalling.
-3. The client plays only what the human is monitoring — a student hears their own position, an instructor hears a monitor set they select and can change mid-session.
+3. A solo client voices and cues only the student's own frequency; pilot voice stays a solo-training feature, with no instructor monitor set.
 4. The garble, re-request and party-line phraseology passes `aviation-sim-expert` review against the local 7110.65 / AIM references.
 5. Collisions are deterministic — the same seed produces the same garbles and the same recoveries on replay — and the soak and live tick paths deliver transmissions identically under the parity test, with both repos green.
 

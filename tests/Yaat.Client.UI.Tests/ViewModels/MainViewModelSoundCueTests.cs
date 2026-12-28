@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
@@ -30,6 +31,40 @@ public class MainViewModelSoundCueTests
             vm.AddWarningEntry("Sound cue hook check");
 
             Assert.True(recorder.PlayCount > 0);
+        }
+        finally
+        {
+            SoundCueService.OutputFactory = installed;
+        }
+    }
+
+    // In a solo session a SAY line spoken on another position's frequency is not heard, so it plays no cue; a non-solo room
+    // keeps every SAY cue.
+    [AvaloniaTheory(Timeout = 60_000)]
+    [InlineData(true, "NCT_4U", false)]
+    [InlineData(true, "oak_twr", true)]
+    [InlineData(true, "", true)]
+    [InlineData(false, "NCT_4U", true)]
+    public async Task ASayLine_CuesUnlessSoloAndOffTheStudentsFrequency(bool solo, string frequency, bool cues)
+    {
+        Func<UserPreferences, ISoundCueOutput> installed = SoundCueService.OutputFactory;
+        var recorder = new RecordingOutput();
+        SoundCueService.OutputFactory = _ => recorder;
+        try
+        {
+            var vm = new MainViewModel(new FakeFilePickerService());
+            await vm.CrcAliasLoad;
+            vm.Preferences.SetSoundCueSay(true, UserPreferences.SoundCueSayDefault, null);
+            vm.Preferences.SetSoundCueVolume(UserPreferences.SoundCueVolumeDefault);
+            vm.ShowSayEntries = true;
+            vm.TerminalSearchText = "";
+            vm.SessionSoloTrainingMode = solo;
+            vm.ActiveStudentPositionKey = "OAK_TWR";
+
+            vm.OnTerminalEntry(new TerminalBroadcastDto("", "SayHeading", "N45912", "heading 270", DateTime.UtcNow, 10, null, false, frequency));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(cues, recorder.PlayCount > 0);
         }
         finally
         {

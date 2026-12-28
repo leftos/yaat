@@ -125,7 +125,7 @@ public class GroundReplayBubbleCanvasTests
     }
 
     private static TerminalBroadcastDto Command(string callsign, string text, string initials, double elapsed) =>
-        new(initials, "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false);
+        new(initials, "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false, null);
 
     // A Ground view over the committed OAK layout, in a window whose DataContext is the main view model, as the app hosts it;
     // with the toggle as it was, for Close to put back.

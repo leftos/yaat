@@ -213,5 +213,5 @@ public class ReplayBubbleWiringTests
     private static RewindResultDto Rewound() => new(true, null, [], [], null, Aircraft: []);
 
     private static TerminalBroadcastDto Command(string callsign, string text, double elapsed) =>
-        new("LA", "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false);
+        new("LA", "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false, null);
 }

@@ -69,6 +69,15 @@ public sealed record PilotTransmission(
     /// </summary>
     public bool IsGarbled { get; init; }
 
+    /// <summary>
+    /// The frequency key (<see cref="SimulationWorld.FrequencyKeyFor"/>; "" is the student's side) the line is spoken on. Null
+    /// until set: a transfer's read-back carries the frequency the pilot was on before the retune, and a SAY answer the one the
+    /// pilot was on as it answered, so one no frequency awaits still goes out there.
+    /// <see cref="SimulationWorld.DrainReadyPilotTransmissions(double, int, TrackOwner?)"/> then stamps
+    /// every dequeued line with the key of the queue it was drained from, the last word.
+    /// </summary>
+    public string? FrequencyKey { get; init; }
+
     /// <summary>Whether this line is a re-call a collision re-queued (<see cref="EarliestKeySeconds"/> is set).</summary>
     public bool IsRecall => EarliestKeySeconds is not null;
 }

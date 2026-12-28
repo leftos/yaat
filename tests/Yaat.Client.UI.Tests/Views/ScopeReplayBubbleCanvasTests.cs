@@ -79,7 +79,7 @@ public class ScopeReplayBubbleCanvasTests
     }
 
     private static TerminalBroadcastDto Command(string callsign, string text, string initials, double elapsed) =>
-        new(initials, "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false);
+        new(initials, "Command", callsign, text, DateTime.UnixEpoch, elapsed, null, false, null);
 
     // The view in a window, with the toggle as it was, for Close to put back.
     private static (ScopeView View, Window Window, bool SavedToggle) Show(ScopeViewModel scope)

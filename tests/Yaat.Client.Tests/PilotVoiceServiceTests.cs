@@ -14,8 +14,8 @@ public sealed class PilotVoiceServiceTests
         var synth = new SpySynthesizer { SpeechesExpected = 2 };
         await using var service = new PilotVoiceService(synth);
 
-        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "first", "Response", 12, 1, DateTime.UtcNow, 1.0), 70, true, 1.1);
-        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL2", "second", "SayReadback", 34, 2, DateTime.UtcNow, 1.0), 80, false, 1.1);
+        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "first", "Response", 12, 1, DateTime.UtcNow, 1.0, ""), 70, true, 1.1);
+        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL2", "second", "SayReadback", 34, 2, DateTime.UtcNow, 1.0, ""), 80, false, 1.1);
 
         await synth.Spoke.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
@@ -28,7 +28,7 @@ public sealed class PilotVoiceServiceTests
         var synth = new SpySynthesizer();
         await using var service = new PilotVoiceService(synth);
 
-        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "hello", "Response", 12, 1, DateTime.UtcNow, 1.0), 70, true, 1.25);
+        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "hello", "Response", 12, 1, DateTime.UtcNow, 1.0, ""), 70, true, 1.25);
 
         await synth.Spoke.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
@@ -76,7 +76,7 @@ public sealed class PilotVoiceServiceTests
         await service.WarmAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, synth.Loads);
 
-        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "hello", "Response", 12, 1, DateTime.UtcNow, 1.0), 70, true, 1.0);
+        service.Enqueue(new PilotTransmissionBroadcastDto("s1", "AAL1", "hello", "Response", 12, 1, DateTime.UtcNow, 1.0, ""), 70, true, 1.0);
         await synth.Spoke.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, synth.Loads);

@@ -197,7 +197,7 @@ public class MainViewModelRecordedTerminalTests
     private static void LoadRecording(MainViewModel vm) => vm.RepopulateTerminalFromRecording([Broadcast("at zero", 0), Broadcast("at sixty", 60)]);
 
     private static TerminalBroadcastDto Broadcast(string message, double elapsedSeconds) =>
-        new("", "System", "", message, Wall.AddSeconds(elapsedSeconds), elapsedSeconds, PilotKind: null, Voiced: false);
+        new("", "System", "", message, Wall.AddSeconds(elapsedSeconds), elapsedSeconds, PilotKind: null, Voiced: false, Frequency: null);
 
     private static TerminalEntry LiveEntry(string message, double elapsedSeconds) =>
         new()

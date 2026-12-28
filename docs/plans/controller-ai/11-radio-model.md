@@ -6,7 +6,9 @@ two AI positions on the air at once.
 **Owns:** requirements `RADIO-01` … `RADIO-10`.
 **Status:** partly built. The `ExchangeState` fold and one `FrequencyState` per tuned position are in (`RADIO-02`, `04`, `06`, `08`), keyed by position callsign, with the student's side on an empty default key.
 
-A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. An AI `CT`/`FCA` and a pilot's call to an AI-staffed position retune the pilot (the `CT` half of `RADIO-07`). `MON` / `MONITOR` is built (`RADIO-10`, and the `MON` half of `RADIO-07`; no AI rule issues it). Part A of party line and garble (`RADIO-03`, `05`) is built: waiting pilots can collide, garble and re-call, and a fresh live load starts with the switch (`SimScenarioState.RadioCollisions`) on, the student seeing `(blocked)` and the instructor and RPO the words marked `(garbled)`. Client filtering is not built.
+A transfer releases the controller-response gate; an owed read-back stays on the frequency the instruction was given on. A pilot with no tuned position, which includes a ground spawn, shares the default key whichever position answers it. An AI `CT`/`FCA` and a pilot's call to an AI-staffed position retune the pilot (the `CT` half of `RADIO-07`). `MON` / `MONITOR` is built (`RADIO-10`, and the `MON` half of `RADIO-07`; no AI rule issues it). Part A of party line and garble (`RADIO-03`, `05`) is built: waiting pilots can collide, garble and re-call, and a fresh live load starts with the switch (`SimScenarioState.RadioCollisions`) on, the student seeing `(blocked)` and the instructor and RPO the words marked `(garbled)`.
+
+Client filtering (`RADIO-09`) is built: pilot audio is tagged with its frequency, and a solo client voices and cues only the student's.
 
 Every other controller-AI subsystem had a subdesign file before it was built. The radio model did
 not — it existed only as a shipped single-frequency implementation plus a steer paragraph in the
@@ -73,10 +75,10 @@ AircraftState.TunedPosition (persisted)
 World.Frequencies[callsign]    ←── PendingPilotTransmissions drained here (existing per-aircraft queue)
         │  TryDequeueReady(elapsedSeconds) — airtime + exchange-lock gates
         ▼
-Terminal (SAY line, tagged with frequency) + TTS (per-position speaker id, existing mechanism)
+Terminal (every SAY line, tagged with its frequency) + TTS (tagged too; per-callsign speaker id)
         │
         ▼
-Client — filters to the monitored set (student: own position; instructor: selectable set)
+Client — solo session: voices and cues only the student's frequency; the terminal shows every line
 ```
 
 Direction is **aircraft state → per-position queue → filtered client render**. Nothing flows back into `AircraftState` from this pipeline except `TunedPosition` transitions themselves, all from existing command and phase code:
@@ -87,9 +89,7 @@ Direction is **aircraft state → per-position queue → filtered client render*
 - the airborne spawn stamp (`SimulationEngine.TuneToSpawnOwner`);
 - the solo student's handoff accept and pointout convert (`TrackEngine.TuneToStudentOnAccept`).
 
-Client-side filtering is presentation-only: the server broadcasts every frequency somebody is
-monitoring and the client decides what to render and voice, mirroring how the client already never
-runs physics and only renders what it is sent. The transmission DTO gains a frequency/position-id tag.
+Client-side filtering is presentation-only: the server broadcasts every pilot line, tagged with the frequency key it was spoken on (`PilotTransmissionBroadcastDto.Frequency`, `TerminalBroadcastDto.Frequency`), and the client decides what to voice and cue (`SoundCueRules.IsOnTheStudentsFrequency`, `IsHeard`), mirroring how the client already never runs physics and only renders what it is sent. Pilot voice is a solo-training feature, so there is no instructor monitor set.
 
 **Party line is presentation-only in v1** (`RADIO-03`): every aircraft and controller tuned to a
 frequency *hears* the traffic on it, but no pilot AI changes its behaviour because of a call addressed
@@ -283,7 +283,7 @@ this change is the case it was written for.
 - [ ] **RADIO-06** — A readback that never arrives releases the frequency through a sim-tick-timed timeout, never wall-clock, through one shared code path; a communications transfer releases it through that same path, and the pilot re-prompts the receiving position
 - [ ] **RADIO-07** — An AI-issued `CT` or `MON` moves the aircraft to the receiving position's frequency, and RV-SID heading hold releases correctly on that transfer; `MON` additionally suppresses the pilot's check-in call (both built; no AI rule issues `MON`)
 - [ ] **RADIO-08** — Every existing `ActiveFrequency` call site is migrated; no code path reads a single global frequency
-- [ ] **RADIO-09** — The client plays only the frequencies the human is monitoring — own position for a student, a selectable monitor set for an instructor that **defaults to every staffed frequency** and persists in `UserPreferences`
+- [ ] **RADIO-09** — Pilot audio is tagged with its frequency, and a solo client voices and cues only the student's own; pilot voice stays a solo-training feature, with no instructor monitor set (built)
 - [ ] **RADIO-10** — `MON` exists as a canonical command with a `MONITOR` alias, is ground-only, and moves the aircraft to the receiving position's frequency without triggering a check-in call
 
 ## Before it is called done

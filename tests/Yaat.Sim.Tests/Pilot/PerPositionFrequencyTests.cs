@@ -236,6 +236,117 @@ public sealed class PerPositionFrequencyTests
     }
 
     /// <summary>
+    /// A drained transmission carries the key of the frequency queue it was drained from: the callsign of the position a
+    /// pilot is tuned to, "" for a pilot on the student's side, and for an awaited read-back the key of the frequency that
+    /// awaits it, even after the pilot was retuned elsewhere.
+    /// </summary>
+    [Fact]
+    public void DrainedTransmission_CarriesTheKeyOfTheQueueItWasDrainedFrom()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        AircraftState onPosition = NewAircraft("N100AA", PositionB);
+        AircraftState studentSide = NewAircraft("N200BB", tunedTo: null);
+        AircraftState retuned = NewAircraft("N300CC", PositionA);
+        world.AddAircraft(onPosition);
+        world.AddAircraft(studentSide);
+        world.AddAircraft(retuned);
+
+        PilotTransmission readback = Readback("N300CC");
+        world.ExpectPilotReadback(PositionA, [readback], elapsedSeconds: 10);
+        retuned.TunedPosition = TrackOwner.CreateNonNas(PositionB);
+        retuned.PendingPilotTransmissions.Add(readback);
+        QueueReadyCall(onPosition);
+        QueueReadyCall(studentSide);
+
+        var drained = new List<PilotTransmission>();
+        for (int second = 10; (second < 120) && (drained.Count < 3); second++)
+        {
+            drained.AddRange(world.DrainReadyPilotTransmissions(second, rngSeed: 1, studentPosition: null));
+        }
+
+        Assert.Equal(PositionB, Assert.Single(drained, t => t.Callsign == "N100AA").FrequencyKey);
+        Assert.Equal("", Assert.Single(drained, t => t.Callsign == "N200BB").FrequencyKey);
+        Assert.Equal(PositionA, Assert.Single(drained, t => t.Callsign == "N300CC").FrequencyKey);
+    }
+
+    /// <summary>
+    /// A transfer that fires late, which no frequency awaits, is read back on the frequency the pilot was on before the retune:
+    /// the student's own for a student CT or MON to a pilot on the student's side, and an AI position's for that position's CT
+    /// to the student or its FCA.
+    /// </summary>
+    [Theory]
+    [InlineData("CT", false, "")]
+    [InlineData("MON", false, "")]
+    [InlineData("CT", true, PositionA)]
+    [InlineData("FCA", true, PositionA)]
+    public void UnawaitedTransfer_IsReadBackOnTheFrequencyThePilotWasOn(string verb, bool fromAi, string expectedKey)
+    {
+        ArtccConfigRoot zoa = TestArtccConfig.LoadZoa() ?? throw new InvalidOperationException("ZOA snapshot missing");
+        TrackOwner student = ZoaPosition(zoa, fromAi ? PositionB : PositionA);
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        AircraftState aircraft = NewAircraft("N100AA", tunedTo: null);
+        aircraft.IsOnGround = true;
+        aircraft.TunedPosition = fromAi ? ZoaPosition(zoa, PositionA) : null;
+        world.AddAircraft(aircraft);
+        DispatchContext ctx = TestDispatch.Context(
+            new Random(0),
+            soloTrainingMode: true,
+            artccConfig: zoa,
+            scenarioElapsedSeconds: 10,
+            isScenarioScripted: fromAi,
+            isControllerAi: fromAi,
+            studentPosition: student
+        );
+
+        CommandResult result = verb switch
+        {
+            "CT" => ContactCommandHandler.HandleContact(new ContactCommand(PositionB), aircraft, ctx),
+            "MON" => ContactCommandHandler.HandleMonitor(new MonitorCommand(PositionB), aircraft, ctx),
+            _ => ContactCommandHandler.HandleFrequencyChangeApproved(aircraft, ctx),
+        };
+
+        Assert.True(result.Success, result.Message);
+        string readback = Assert.Single(aircraft.PendingPilotTransmissions).Text;
+        PilotTransmission? drained = null;
+        for (int second = 10; (second < 70) && (drained is null); second++)
+        {
+            drained = world.DrainReadyPilotTransmissions(second, rngSeed: 1, studentPosition: student).Find(t => t.Text == readback);
+        }
+
+        Assert.NotNull(drained);
+        Assert.Equal(expectedKey, drained.FrequencyKey);
+    }
+
+    /// <summary>
+    /// A solo SAY answer, which no frequency awaits, goes out on the frequency the pilot was on as it answered: an FCA after it
+    /// in the same command does not take it along.
+    /// </summary>
+    [Fact]
+    public void SayAnswerBeforeAnFca_IsSpokenOnTheFrequencyThePilotAnsweredOn()
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped()) { Scenario = NewScenario(elapsedSeconds: 10) };
+        AircraftState aircraft = NewAircraft("N100AA", tunedTo: null);
+        engine.World.AddAircraft(aircraft);
+
+        CommandResult result = engine.SendCommand("N100AA", "SALT, FCA");
+
+        Assert.True(result.Success, result.Message);
+        string answer = Assert.Single(aircraft.PendingPilotTransmissions, t => t.Kind == PilotTransmissionKind.SayReadback).Text;
+        PilotTransmission? drained = null;
+        for (int second = 10; (second < 120) && (drained is null); second++)
+        {
+            drained = engine.World.DrainReadyPilotTransmissions(second, rngSeed: 1, studentPosition: null).Find(t => t.Text == answer);
+        }
+
+        Assert.NotNull(drained);
+        Assert.Equal("", drained.FrequencyKey);
+    }
+
+    private static TrackOwner ZoaPosition(ArtccConfigRoot zoa, string callsign) =>
+        zoa.ResolvePosition((zoa.FindPositionByCallsign(callsign, null) ?? throw new InvalidOperationException($"{callsign} not in ZOA")).Id)
+        ?? throw new InvalidOperationException($"{callsign} does not resolve");
+
+    /// <summary>
     /// A solo engine, the student working OAK_TWR with no reaction delay, holding <paramref name="callsign"/> tracked by and
     /// tuned to NCT 4U, and the NorCal approach AI position that speaks to it.
     /// </summary>

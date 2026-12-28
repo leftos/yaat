@@ -160,16 +160,13 @@ public static partial class CommandDispatcher
             case WaitDistanceCommand cmd:
                 return Ok($"Wait {cmd.DistanceNm} nm");
             case SayCommand sayCmd:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("Say", aircraft.Callsign, sayCmd.Text));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "Say", sayCmd.Text);
             case ReportCommand reportCmd:
                 return NavigationCommandHandler.DispatchReport(reportCmd, aircraft, ctx);
             case SaySpeedCommand:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SaySpeed", aircraft.Callsign, PilotSayBuilder.BuildSpeed(aircraft)));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SaySpeed", PilotSayBuilder.BuildSpeed(aircraft));
             case SayMachCommand:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayMach", aircraft.Callsign, PilotSayBuilder.BuildMach(aircraft)));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayMach", PilotSayBuilder.BuildMach(aircraft));
             case SayAltitudeCommand:
             {
                 string altitudeAnswer = PilotSayBuilder.BuildAltitude(aircraft);
@@ -180,25 +177,16 @@ public static partial class CommandDispatcher
                     return Ok("");
                 }
 
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayAltitude", aircraft.Callsign, altitudeAnswer));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayAltitude", altitudeAnswer);
             }
             case SayHeadingCommand:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayHeading", aircraft.Callsign, PilotSayBuilder.BuildHeading(aircraft)));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayHeading", PilotSayBuilder.BuildHeading(aircraft));
             case SayPositionCommand:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayPosition", aircraft.Callsign, PilotSayBuilder.BuildPosition(aircraft)));
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayPosition", PilotSayBuilder.BuildPosition(aircraft));
             case SayExitFixEstimateCommand:
-                ctx.TerminalEmitter?.Invoke(
-                    new TerminalEntry("SayExitFixEstimate", aircraft.Callsign, PilotSayBuilder.BuildExitFixEstimate(aircraft, ctx.SessionNowUtc))
-                );
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayExitFixEstimate", PilotSayBuilder.BuildExitFixEstimate(aircraft, ctx.SessionNowUtc));
             case SayExpectedApproachCommand:
-                ctx.TerminalEmitter?.Invoke(
-                    new TerminalEntry("SayExpectedApproach", aircraft.Callsign, PilotSayBuilder.BuildExpectedApproach(aircraft))
-                );
-                return Ok("");
+                return SayAnswer(aircraft, ctx, "SayExpectedApproach", PilotSayBuilder.BuildExpectedApproach(aircraft));
 
             // --- Contact / Frequency change (M10.1.4) ---
             case ContactCommand contactCmd:
@@ -743,6 +731,18 @@ public static partial class CommandDispatcher
                 FlightCommandHandler.LevelOff(aircraft);
             }
         }
+    }
+
+    /// <summary>
+    /// Emits a SAY-verb answer tagged with the frequency the pilot is tuned to as it answers
+    /// (<see cref="TerminalEntry.FrequencyKey"/>), so a later retune in the same block does not move it.
+    /// </summary>
+    private static CommandResult SayAnswer(AircraftState aircraft, DispatchContext ctx, string kind, string message)
+    {
+        ctx.TerminalEmitter?.Invoke(
+            new TerminalEntry(kind, aircraft.Callsign, message) { FrequencyKey = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition) }
+        );
+        return Ok("");
     }
 }
 
