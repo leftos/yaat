@@ -106,10 +106,7 @@ public partial class GroundBrainE2ETests
         );
         var ai = scenario.ActionLog.OfType<RecordedCommand>().Where(a => a.ConnectionId == aiId).ToList();
         // The scenario's generators add departures of their own, so the AI answers at least the thirty.
-        Assert.True(
-            ai.Count(a => a.Command.StartsWith("TAXIAUTO ", StringComparison.Ordinal) || a.Command.StartsWith("TAXI ", StringComparison.Ordinal))
-                >= 30
-        );
+        Assert.True(ai.Count(a => a.Command.StartsWith("TAXI ", StringComparison.Ordinal)) >= 30);
         // Nobody holds Local: Ground works the runway itself and transfers nobody (7110.65 §2-1-17.a).
         Assert.DoesNotContain(ai, a => a.Command.StartsWith("CT ", StringComparison.Ordinal));
         Assert.Contains(ai, a => a.Command.StartsWith("CROSS ", StringComparison.Ordinal));
@@ -170,13 +167,13 @@ public partial class GroundBrainE2ETests
 
         AircraftState parked = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => ac.Phases?.CurrentPhase is AtParkingPhase, 1200);
 
-        // The brain's taxi-in order is the TAXIAUTO command. The arrival's parking is across 28L, so the brain also
+        // The brain's taxi-in order is the TAXI command. The arrival's parking is across 28L, so the brain also
         // clears it across the runway — the only other order it issues for this aircraft.
         string aiId = AiConnectionId.Format(ground.PositionId);
         var aiCommands = engine.Scenario!.ActionLog.OfType<RecordedCommand>().Where(a => a.ConnectionId == aiId).ToList();
-        RecordedCommand taxiIn = Assert.Single(aiCommands, a => a.Command.StartsWith("TAXIAUTO @", StringComparison.Ordinal));
+        RecordedCommand taxiIn = Assert.Single(aiCommands, a => a.Command.StartsWith("TAXI ", StringComparison.Ordinal));
         Assert.All(aiCommands.Where(a => a != taxiIn), a => Assert.StartsWith("CROSS ", a.Command));
-        Assert.Equal(taxiIn.Command["TAXIAUTO @".Length..], parked.Ground.ParkingSpot);
+        Assert.EndsWith($" @{parked.Ground.ParkingSpot}", taxiIn.Command, StringComparison.Ordinal);
         Assert.False(parked.PendingPilotRequest?.IsOpen ?? false);
         Assert.DoesNotContain(
             engine.Scenario.AiAnomalies.Drain(),
@@ -201,7 +198,8 @@ public partial class GroundBrainE2ETests
         Assert.Equal(first.Anomalies, second.Anomalies);
         Assert.Equal(first.Snapshot, second.Snapshot);
         Assert.NotEqual(first.Snapshot, other.Snapshot);
-        Assert.Contains("TAXIAUTO", first.Actions);
+        Assert.Contains("\"TAXI ", first.Actions);
+        Assert.DoesNotContain("TAXIAUTO", first.Actions);
     }
 
     /// <summary>

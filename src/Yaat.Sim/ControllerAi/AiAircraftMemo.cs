@@ -84,8 +84,11 @@ public sealed class AiAircraftMemo
     /// </summary>
     public IssuedTaxi? IssuedTaxi { get; set; }
 
-    /// <summary>The first ask of the taxi request held in a circle of waits nothing breaks; null when none is.</summary>
-    public double? CircleOfWaitsAskedAtSeconds { get; set; }
+    /// <summary>
+    /// The first ask of the taxi request whose wait never ends by itself (<see cref="TaxiDecision.Hold"/>): held in a circle of waits
+    /// nothing breaks, or with no route that can be put into words; null when none is.
+    /// </summary>
+    public double? EndlessWaitAskedAtSeconds { get; set; }
 
     /// <summary>Forgets the issued taxi once <paramref name="aircraft"/> has been assigned its route or another's.</summary>
     public void ForgetInstalledTaxi(AircraftState aircraft)
@@ -97,7 +100,7 @@ public sealed class AiAircraftMemo
     }
 
     /// <summary>
-    /// The last judgement that left the aircraft's taxi request waiting for traffic; null when none stands. It is not made again
+    /// The last judgement that left the aircraft's taxi request waiting; null when none stands. It is not made again
     /// before <see cref="TaxiChooser.HeldRecheckSeconds"/> are over.
     /// </summary>
     internal HeldTaxi? HeldTaxi { get; set; }

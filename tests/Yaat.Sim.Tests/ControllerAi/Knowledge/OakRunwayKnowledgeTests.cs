@@ -373,7 +373,7 @@ public class OakRunwayKnowledgeTests
         }
 
         Assert.NotNull(taxi);
-        Assert.StartsWith("TAXIAUTO 10", taxi.Command);
+        Assert.Matches("^TAXI .* 10[LR]$", taxi.Command);
     }
 
     private static ControllerAiConfig Config(AiPositionConfig ground, string? runwayInUse, IReadOnlyDictionary<string, string> configurations) =>

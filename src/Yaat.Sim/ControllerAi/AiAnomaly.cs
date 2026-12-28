@@ -11,7 +11,7 @@ public enum AiAnomalyKind
 
     /// <summary>
     /// A pilot request addressed to this position stayed open past the follow-up horizon, or a taxi request is held in a circle of
-    /// waits this Ground position cannot break.
+    /// waits this Ground position cannot break, or has no taxi route that can be put into words.
     /// </summary>
     UnansweredPilotRequest,
 

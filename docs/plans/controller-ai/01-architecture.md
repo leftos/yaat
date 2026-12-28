@@ -115,6 +115,7 @@ two hosts uniform and keeps async dispatch off the hot path.
   synthetic connection id `"AI:{positionId}"` and initials `"AI"`. `connectionId` is just a string
   key (`RoomEngine.SendCommandAsync`, RoomEngine.cs:826) — the AI's commands get production routing,
   `Record(new RecordedCommand(...))`, terminal echo, and broadcast identically to a human's.
+- **A sink dispatches only student speech.** Both hosts' sinks ask `StudentSpeech.CanSay` first. A command with an RPO shortcut, a forced verb, an instructor verb or an argument only an RPO has (a graph node, a marked point, `NODEL`), or one that does not parse without the aircraft's context, is not dispatched: its outcome fails with "not something a student could say" and becomes a `CommandRejected` anomaly.
 - **Brains never run during replay or playback.** Guard: `SimulationEngine.TickControllerAi()` checks
   `RunProfile.RunsControllerAi`, false for a replay run. Replays re-drive the
   recorded AI commands (their connection id names the position) from the ActionLog with the AI off.

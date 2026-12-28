@@ -68,7 +68,7 @@ public class GroundRulesTests
     }
 
     [Fact]
-    public void AnswerTaxiOut_IssuesTaxiAutoToTheRunwayInUse_Once()
+    public void AnswerTaxiOut_IssuesTheTaxiToTheRunwayInUse_Once()
     {
         if (_zoa is null)
         {
@@ -94,7 +94,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
         AiCommandRequest request = Assert.Single(probe.Sink.Issued);
         // OAK's knowledge: 12 kt from 300 is the west configuration and a C172 from the north field gets a 28.
-        Assert.Equal("TAXIAUTO 28R", request.Canonical);
+        Assert.Equal("TAXI D C B 28R", request.Canonical);
         Assert.Equal("answer-taxi-out", request.Intent.Rule);
         Assert.Contains("SFOW", request.Intent.Rationale);
         AiAircraftMemo memo = probe.Memos[AiTestFixture.Callsign];
@@ -116,7 +116,7 @@ public class GroundRulesTests
     /// stand's departure does not steer it.
     /// </summary>
     [Fact]
-    public void GroundBrain_ParkedEitherStand_AnswersWithTaxiAuto()
+    public void GroundBrain_ParkedEitherStand_AnswersWithATaxi()
     {
         if (_zoa is null)
         {
@@ -146,7 +146,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
 
         AiCommandRequest request = Assert.Single(probe.Sink.Issued);
-        Assert.StartsWith("TAXIAUTO ", request.Canonical, StringComparison.Ordinal);
+        Assert.Equal("TAXI B1 B 28L", request.Canonical);
         Assert.Equal("answer-taxi-out", request.Intent.Rule);
     }
 
@@ -156,7 +156,7 @@ public class GroundRulesTests
     /// "pushed back from gate" after its setup time, and the ready-to-taxi answer follows as for any pushed aircraft.
     /// </summary>
     [Fact]
-    public void GroundBrain_PushbackRequest_AnsweredWithPush_ThenTaxiAuto()
+    public void GroundBrain_PushbackRequest_AnsweredWithPush_ThenATaxi()
     {
         if (_zoa is null)
         {
@@ -205,7 +205,7 @@ public class GroundRulesTests
         answer.Evaluate(probe.Scope([pushed], after));
         answer.Evaluate(probe.Scope([pushed], after + AiPacing.ThinkMaxSeconds));
         AiCommandRequest taxi = probe.Sink.Issued[^1];
-        Assert.StartsWith("TAXIAUTO ", taxi.Canonical, StringComparison.Ordinal);
+        Assert.True(IsTaxiTo(taxi.Canonical, "30"), taxi.Canonical);
         Assert.Equal("answer-taxi-out", taxi.Intent.Rule);
     }
 
@@ -1622,7 +1622,7 @@ public class GroundRulesTests
 
         AiCommandRequest first = Assert.IsType<AiCommandRequest>(sink.Issued.FirstOrDefault());
         Assert.Equal(pushed.Callsign, first.Callsign);
-        Assert.StartsWith("TAXIAUTO ", first.Canonical, StringComparison.Ordinal);
+        Assert.True(IsTaxiTo(first.Canonical, "30"), first.Canonical);
     }
 
     /// <summary>
@@ -1693,7 +1693,7 @@ public class GroundRulesTests
 
         List<AiCommandRequest> said = TickThreeTimes(staged, staged.Other);
 
-        AssertTransferThen(said, staged.Other, "TAXIAUTO ");
+        AssertTransferThen(said, staged.Other, "TAXI ");
     }
 
     /// <summary>The same as the taxi case, with a parked jet asking for its push.</summary>
@@ -1741,7 +1741,7 @@ public class GroundRulesTests
         List<AiCommandRequest> said = TickThreeTimes(staged, arrival);
 
         Assert.Equal(arrival.Callsign, said[0].Callsign);
-        Assert.Equal("TAXIAUTO @SIG1", said[0].Canonical);
+        Assert.True(IsTaxiTo(said[0].Canonical, "@SIG1"), said[0].Canonical);
         Assert.Contains(said, c => (c.Callsign == staged.Departure.Callsign) && (c.Canonical == "CT OAK_TWR"));
     }
 
@@ -2135,7 +2135,7 @@ public class GroundRulesTests
             DispatchStandby(engine, probe);
         }
 
-        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXIAUTO", StringComparison.Ordinal));
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal));
         AiCommandRequest held = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
         Assert.Equal("STBY B738 pushing off parking RON10 ahead of you", held.Canonical);
         Assert.Contains(asker.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
@@ -2154,7 +2154,8 @@ public class GroundRulesTests
         Assert.True(after.Count >= 2, string.Join(" | ", after.Select(issued => $"{issued.Callsign} {issued.Canonical}")));
         Assert.Equal(asker.Callsign, after[0].Callsign);
         Assert.StartsWith("PUSH ", after[0].Canonical, StringComparison.Ordinal);
-        Assert.Equal((taxier.Callsign, "TAXIAUTO @RON9"), (after[1].Callsign, after[1].Canonical));
+        Assert.Equal(taxier.Callsign, after[1].Callsign);
+        Assert.True(IsTaxiTo(after[1].Canonical, "@RON9"), after[1].Canonical);
     }
 
     /// <summary>
@@ -2274,7 +2275,7 @@ public class GroundRulesTests
             DispatchStandby(engine, probe);
         }
 
-        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXIAUTO", StringComparison.Ordinal));
+        Assert.DoesNotContain(probe.Sink.Issued, issued => issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal));
         AiCommandRequest held = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
         Assert.Equal("STBY B738 pushing off parking RON10 ahead of you", held.Canonical);
         Assert.Contains(asker.Callsign, held.Intent.Rationale, StringComparison.Ordinal);
@@ -2325,7 +2326,7 @@ public class GroundRulesTests
         }
 
         AiCommandRequest answered = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
-        Assert.StartsWith("TAXIAUTO ", answered.Canonical, StringComparison.Ordinal);
+        Assert.True(IsTaxiTo(answered.Canonical, "30"), answered.Canonical);
     }
 
     /// <summary>
@@ -2367,7 +2368,7 @@ public class GroundRulesTests
         Assert.True(toSecond.Count == 2, string.Join(" | ", toSecond.Select(issued => issued.Canonical)));
         Assert.Equal("STBY", toSecond[0].Canonical);
         Assert.Contains("passed over", toSecond[0].Intent.Rationale, StringComparison.Ordinal);
-        Assert.StartsWith("TAXIAUTO ", toSecond[1].Canonical, StringComparison.Ordinal);
+        Assert.Equal("TAXI TE U W 30", toSecond[1].Canonical);
     }
 
     /// <summary>
@@ -2390,7 +2391,7 @@ public class GroundRulesTests
         }
 
         AiCommandRequest answered = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == second.Callsign);
-        Assert.StartsWith("TAXIAUTO ", answered.Canonical, StringComparison.Ordinal);
+        Assert.True(IsTaxiTo(answered.Canonical, "30"), answered.Canonical);
     }
 
     /// <summary>
@@ -2476,7 +2477,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope(probe.World, now + 1));
         rule.Evaluate(probe.Scope(probe.World, now + 2));
         AiCommandRequest answered = Assert.Single(probe.Sink.Issued);
-        Assert.Equal((first.Callsign, true), (answered.Callsign, answered.Canonical.StartsWith("TAXIAUTO ", StringComparison.Ordinal)));
+        Assert.Equal((first.Callsign, "TAXI S1 T U W 30"), (answered.Callsign, answered.Canonical));
         return (engine, probe, rule, second, now);
     }
 
@@ -2738,7 +2739,7 @@ public class GroundRulesTests
 
         string all = run.Issued;
         Assert.True(run.Moved.SequenceEqual([taxier.Callsign]), all);
-        Assert.Contains(run.Sink.Issued, issued => (issued.Callsign == taxier.Callsign) && (issued.Canonical == "TAXIAUTO @RON9"));
+        Assert.Contains(run.Sink.Issued, issued => (issued.Callsign == taxier.Callsign) && IsTaxiTo(issued.Canonical, "@RON9"));
         Assert.DoesNotContain(run.Sink.Issued, issued => issued.Canonical.Contains("ahead of you", StringComparison.Ordinal));
     }
 
@@ -2816,7 +2817,7 @@ public class GroundRulesTests
 
         string all = run.Issued;
         AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
-        Assert.True(answered.Canonical == "TAXIAUTO @RON9", all);
+        Assert.True(IsTaxiTo(answered.Canonical, "@RON9"), all);
         Assert.Equal([taxier.Callsign], run.Moved);
     }
 
@@ -2876,7 +2877,7 @@ public class GroundRulesTests
     {
         string all = run.Issued;
         AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
-        Assert.True(answered.Canonical == "TAXIAUTO @RON9", all);
+        Assert.True(IsTaxiTo(answered.Canonical, "@RON9"), all);
         Assert.Equal([taxier.Callsign], run.Moved);
     }
 
@@ -4695,7 +4696,7 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([aircraft], now));
         rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
         AiCommandRequest request = Assert.Single(probe.Sink.Issued);
-        Assert.Equal($"TAXIAUTO @{requested}", request.Canonical);
+        Assert.True(IsTaxiTo(request.Canonical, $"@{requested}"), request.Canonical);
         Assert.Equal(GroundIntent.TaxiInIssued, probe.Memos[AiTestFixture.Callsign].Intent);
 
         // The same request with the spot now claimed by someone else: the pilot's next choice instead.
@@ -4719,7 +4720,7 @@ public class GroundRulesTests
         rule.Evaluate(fresh.Scope([aircraft, claimant], now + 100));
         rule.Evaluate(fresh.Scope([aircraft, claimant], now + 100 + AiPacing.ThinkMaxSeconds));
         AiCommandRequest repicked = Assert.Single(fresh.Sink.Issued);
-        Assert.StartsWith("TAXIAUTO @", repicked.Canonical);
+        Assert.Matches("^TAXI .*@[A-Z0-9-]+$", repicked.Canonical);
         Assert.NotEqual(request.Canonical, repicked.Canonical);
         Assert.Contains("is taken", repicked.Intent.Rationale);
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, repicked.Canonical).Success);

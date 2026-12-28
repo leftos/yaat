@@ -4,10 +4,11 @@ using Yaat.Sim.Pilot;
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
-/// Ground rule 1: a parked (or pushed-back) departure with an open ready-to-taxi request gets <c>TAXIAUTO</c> to the
-/// airport's runway in use (7110.65 §3-7-2; the pathfinder routes, the phases hold short of every runway on the way) — the
-/// runway the facility's assignment policy gives this aircraft when the airport has a knowledge file. A route that meets other
-/// traffic head-on is replaced by an explicit <c>TAXI</c> or a standby (<see cref="TaxiChooser"/>).
+/// Ground rule 1: a parked (or pushed-back) departure with an open ready-to-taxi request gets a <c>TAXI</c>
+/// naming the taxiways to the airport's runway in use (7110.65 §3-7-2; the pathfinder routes, the phases hold short of every
+/// runway on the way) — the runway the facility's assignment policy gives this aircraft when the airport has a knowledge file.
+/// A route that meets other traffic head-on is replaced by another or a standby, and one that cannot be put into words by a
+/// standby (<see cref="TaxiChooser"/>).
 /// </summary>
 public sealed class AnswerTaxiOutRule : IQueueServingRule
 {

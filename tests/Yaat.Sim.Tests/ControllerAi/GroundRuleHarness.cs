@@ -58,9 +58,11 @@ internal static class GroundRuleHarness
     }
 
     internal static bool IsMove(AiCommandRequest issued) =>
-        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal)
-        || issued.Canonical.StartsWith("TAXIAUTO ", StringComparison.Ordinal)
-        || issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal);
+        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal);
+
+    /// <summary>Whether <paramref name="canonical"/> is a taxi that names its taxiways and ends in <paramref name="destination"/>.</summary>
+    internal static bool IsTaxiTo(string canonical, string destination) =>
+        canonical.StartsWith("TAXI ", StringComparison.Ordinal) && canonical.EndsWith($" {destination}", StringComparison.Ordinal);
 
     /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
     internal static void AskedAt(AircraftState aircraft, PilotPendingRequestKind kind, double atSeconds)

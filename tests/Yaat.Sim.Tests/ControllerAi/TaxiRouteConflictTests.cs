@@ -21,6 +21,7 @@ public class TaxiRouteConflictTests
     private const string Asker = "SWA200";
     private const string Arrival = "SWA100";
     private const string ToRunway30 = "TAXI T U W W1 30";
+    private const string SaidToRunway30 = "TAXI T U W 30";
 
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
 
@@ -259,12 +260,72 @@ public class TaxiRouteConflictTests
         ExplicitTaxi text = Assert.IsType<ExplicitTaxi>(TaxiInstruction.For(scope, aircraft, oak.Layout, planned));
         if (namesT)
         {
-            Assert.Equal(ToRunway30, text.Canonical);
+            Assert.Equal(SaidToRunway30, text.Canonical);
         }
 
         List<string> driven = TaxiRouteFormatter.CleanTaxiwaySequence(text.Resolved);
         Assert.Contains("U", driven);
         Assert.DoesNotContain("B", driven);
+    }
+
+    /// <summary>
+    /// The numbered connector onto the approach end of a runway is left out of the words when the route stays the same (7110.65
+    /// 3-7-2); a connector onto an intersection, a lettered last taxiway and a stand's last taxiway stay named, and so does
+    /// SFO's M1, whose taxiway before it is not the one it is a variant of.
+    /// </summary>
+    [Theory]
+    [InlineData("OAK", "T/S1", "U/T", "TAXI T U W W1 30", "TAXI T U W 30")]
+    [InlineData("OAK", "W/B", "W/W1", "TAXI W W1 30", "TAXI W 30")]
+    [InlineData("OAK", "T/S1", "U/T", "TAXI T U W W3 30", "TAXI T U W3 30")]
+    [InlineData("OAK", "W/B", "W/W1", "TAXI W W3 30", "TAXI W W3 30")]
+    [InlineData("OAK", "D/C", "C/B", "TAXI C B 28R", "TAXI C B 28R")]
+    [InlineData("SFO", "A/T5B", "A/M1", "TAXI A A1 1R", "TAXI A 1R")]
+    [InlineData("SFO", "A/T5B", "A/M1", "TAXI A M M1 1L", "TAXI A M1 1L")]
+    [InlineData("OAK", "W/W5", "W/B", "TAXI W B B3 @FDX1", "TAXI W B B3 @FDX1")]
+    public void TaxiInstruction_ToARunway_LeavesOutTheFullLengthConnector(string airport, string at, string toward, string command, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        AirportGroundLayout layout = (airport == "OAK") ? oak.Layout : SfoLayout();
+        LatLon from = CrossingOf(layout, at);
+        AircraftState aircraft = HoldingOnTheTaxiway(oak.Engine, layout, Asker, from, CrossingOf(layout, toward));
+        aircraft.AirportId = airport;
+        AiRuleScope scope = ScopeOf(oak, aircraft);
+        string token = command[(command.LastIndexOf(' ') + 1)..];
+        TaxiDestination to = token.StartsWith('@') ? TaxiDestination.ToParking(token[1..]) : TaxiDestination.ToRunway(token);
+        var planned = new PlannedTaxi(Resolve(scope, aircraft, layout, command), to);
+        Assert.Equal(expected, TaxiInstruction.For(scope, aircraft, layout, planned)?.Canonical);
+
+        static LatLon CrossingOf(AirportGroundLayout layout, string taxiways)
+        {
+            string[] names = taxiways.Split('/');
+            return GroundNodeOf(layout.FindIntersectionNode(names[0], names[1]), $"{taxiways} intersection").Position;
+        }
+    }
+
+    /// <summary>On W just short of W1, where the current-taxiway rule would leave W out: W is what stays.</summary>
+    [Fact]
+    public void TaxiInstruction_OnWShortOfTheConnector_NamesWNotTheConnector()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        GroundNode junction = GroundNodeOf(oak.Layout.FindIntersectionNode("W", "W1"), "W/W1 intersection");
+        GroundNode along = junction.Edges.OfType<GroundEdge>().Single(edge => edge.MatchesTaxiway("W")).OtherNode(junction);
+        var back = new TrueHeading(GeoMath.BearingTo(junction.Position, along.Position));
+        LatLon from = GeoMath.ProjectPoint(junction.Position, back, 700.0 / GeoMath.FeetPerNm);
+        AircraftState aircraft = HoldingOnTheTaxiway(oak.Engine, oak.Layout, Asker, from, junction.Position);
+        AiRuleScope scope = ScopeOf(oak, aircraft);
+        var planned = new PlannedTaxi(Resolve(scope, aircraft, oak.Layout, "TAXI W W1 30"), TaxiDestination.ToRunway("30"));
+
+        Assert.Equal("TAXI W 30", TaxiInstruction.For(scope, aircraft, oak.Layout, planned)?.Canonical);
     }
 
     /// <summary>The text of <c>TAXI M2 B M1 1L</c>'s route for a B738 on SFO's <paramref name="spot"/>, facing down M2 to B.</summary>

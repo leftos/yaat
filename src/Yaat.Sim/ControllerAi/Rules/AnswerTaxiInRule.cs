@@ -6,10 +6,10 @@ namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Ground rule 4: a landed aircraft that has called clear of the runway asking for taxi to a parking spot gets
-/// <c>TAXIAUTO @spot</c> to that spot — or, when the spot has been taken in the meantime, to the pilot's next choice
-/// (the readback tells the pilot where it is actually going). A taxi-in request that names no spot is left unanswered
-/// for the instructor to assign one. A route that meets other traffic head-on is replaced by an explicit <c>TAXI</c> or a
-/// standby (<see cref="TaxiChooser"/>).
+/// a <c>TAXI</c> naming the taxiways to that spot — or, when the spot has been taken in the meantime, to the pilot's next
+/// choice (the readback tells the pilot where it is actually going). A taxi-in request that names no spot is left unanswered
+/// for the instructor to assign one. A route that meets other traffic head-on is replaced by another or a standby, and one
+/// that cannot be put into words by a standby (<see cref="TaxiChooser"/>).
 /// </summary>
 public sealed class AnswerTaxiInRule : IQueueServingRule
 {

@@ -93,7 +93,7 @@ Leaving out or rewording "THEN AS FILED"; calling an RV-SID fix a transition or 
 ### Taxi routing
 
 - **NG2 — Taxi phraseology.** To a runway, runway first: `RUNWAY 30, TAXI VIA B W`, never "taxi to runway 30" and never without "TAXI"; anywhere else `TAXI TO THE RAMP VIA W V T`. The route starts where the aircraft is; the full-length connector is dropped only when it is the runway's numbered version of the last taxiway (W1 for 30), and kept otherwise (`RUNWAY 28R, TAXI VIA C B`). A changed route is simply the new route, without "amend".
-  - Brain: Ground, `AnswerTaxiOutRule` (`TAXIAUTO`). Verdict: **in ground-lessons** (L4, L5).
+  - Brain: Ground, `AnswerTaxiOutRule` (a `TAXI` naming the taxiways). Verdict: **in ground-lessons** (L4, L5).
 - **NG3 — OAK standard routes, adapted to traffic.** Off 30 to the terminals W V T from W5 or west, V T from W4; FedEx and cargo W B (fewest turns for heavies); to 30 (T) U W or B W. Do not route arrivals W U to the ramp beside departures U W to 30 (head-on on U), and do not use W B T, which ties up B for southbound heavies and north-field departures.
 
   North field: New T's (C) D; Old T's by the north route (`C D, HOLD SHORT RUNWAY 33 ON D`, then `CROSS RUNWAY 33 ON D, CONTINUE VIA F`) or the south route (`HOLD SHORT RUNWAY 33 APPROACH ON C`, then `CROSS RUNWAY 33 APPROACH ON C, CONTINUE VIA C F`); Pac Valley arrivals off 28R C B across both 28s; JSX parks north but departs 30, so C B across the 28s, then B W.
@@ -123,7 +123,7 @@ Leaving out or rewording "THEN AS FILED"; calling an RV-SID fix a transition or 
 ### Runway crossings
 
 - **NG13 — Never taxi past a hold-short point.** Split it: `RUNWAY 30, TAXI VIA C B, HOLD SHORT RUNWAY 28R ON B`, coordinate, then `CROSS RUNWAY 28R RUNWAY 28L ON B, CONTINUE TAXI VIA B W`. A crossing is always explicit ("continue taxi" never implies it), "runway" precedes every number, and the destination runway needs no hold short.
-  - Brain: Ground; `TAXIAUTO` routes stop at every bar and `RunwayCrossingRule` issues `CROSS`. Verdict: **covered**.
+  - Brain: Ground; taxi routes stop at every bar and `RunwayCrossingRule` issues `CROSS`. Verdict: **covered**.
 - **NG14 — The crossing coordination protocol.** `LOCAL, GROUND.` / `LOCAL.` / `CROSS RUNWAY 28R ON B WITH 1.` / `...WITH 1 APPROVED.` / operating initials both ways. Read back any condition Local adds (`BEHIND THE LANDING SKYHAWK, CROSS ...`) instead of echoing "approved"; one taxiway per coordination; "with one" covers exactly one aircraft; talk to no pilot until the initials close it. When every crossing is done, give the runways back with the same exchange and `ALL CROSSINGS COMPLETE`.
   - Brain: Ground and Local. Today a request line (`[AI-COORD] OAK_GND requests cross runway 28R at B for N123AB`), an AI Local's approval over the coordination bus and `CoordinationTimeout`; the §3-1-3.c completion report (README K1-lite follow-ups) and spoken interphone (YAAT-1539) are planned. Verdict: **gap** in the protocol's shape.
 

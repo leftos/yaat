@@ -193,7 +193,8 @@ public class AtParkingPhaseCallupTests
             engine.Scenario!.ActionLog.OfType<RecordedCommand>(),
             a => (a.ConnectionId == aiId) && string.Equals(a.Callsign, "N52417", StringComparison.OrdinalIgnoreCase)
         );
-        Assert.Equal($"TAXIAUTO @{parking}", answer.Command);
+        Assert.Equal("SIG6", parking);
+        Assert.Equal("TAXI K D @SIG6", answer.Command);
     }
 
     // A GA arrival spawned on SMF's taxiway A, bound for SMF: its parking pool is empty (SMF's only non-gate names are

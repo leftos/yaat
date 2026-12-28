@@ -364,14 +364,13 @@ public class MonitorSilenceTests
         Assert.DoesNotContain(heard, line => line.Contains("clear of runway", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(aircraft.PendingPilotTransmissions, t => t.SpeechText.Contains("clear of runway", StringComparison.OrdinalIgnoreCase));
 
+        string stand = aircraft.PendingPilotRequest!.ParkingName!;
         string aiId = AiConnectionId.Format(ground.PositionId);
         aircraft = AiTestFixture.TickUntil(
             engine,
             AiTestFixture.Callsign,
             _ =>
-                scenario
-                    .ActionLog.OfType<RecordedCommand>()
-                    .Any(a => (a.ConnectionId == aiId) && a.Command.StartsWith("TAXIAUTO @", StringComparison.Ordinal)),
+                scenario.ActionLog.OfType<RecordedCommand>().Any(a => (a.ConnectionId == aiId) && GroundRuleHarness.IsTaxiTo(a.Command, $"@{stand}")),
             120
         );
         Assert.Null(aircraft.MonitoringUntilAddressed);

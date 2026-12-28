@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Phases.Ground;
@@ -10,16 +11,23 @@ internal abstract record TaxiDecision
 {
     /// <summary>Issue the taxi.</summary>
     /// <param name="Canonical">The command.</param>
-    /// <param name="Route">The route it resolves to; null when it resolves to none and the dispatcher refuses it.</param>
-    /// <param name="Why">What to add to the rationale; empty for the plain auto-route.</param>
-    internal sealed record Clear(string Canonical, TaxiRoute? Route, string Why) : TaxiDecision;
+    /// <param name="Route">The route its words resolve to.</param>
+    /// <param name="Why">What to add to the rationale; empty for the first choice.</param>
+    internal sealed record Clear(string Canonical, TaxiRoute Route, string Why) : TaxiDecision;
 
-    /// <summary>Stand by: every route within the cost bound meets other traffic.</summary>
+    /// <summary>Stand by: every route within the cost bound meets other traffic, or no route can be put into words.</summary>
     /// <param name="Said">The reason the crew hears.</param>
     /// <param name="Logged">The reason in the rationale, by callsign.</param>
-    /// <param name="WaitsOn">The callsigns waited for.</param>
-    /// <param name="InACircle">One of them waits, through any chain, on the asker, so nothing the AI does ends the wait.</param>
-    internal sealed record Hold(string Said, string Logged, IReadOnlySet<string> WaitsOn, bool InACircle) : TaxiDecision;
+    /// <param name="WaitsOn">The callsigns waited for; empty when it waits for no traffic.</param>
+    /// <param name="NeverEnds">Why nothing the AI does ends the wait, the anomaly's detail; null for a wait that ends.</param>
+    internal sealed record Hold(string Said, string Logged, IReadOnlySet<string> WaitsOn, string? NeverEnds) : TaxiDecision;
+
+    /// <summary>
+    /// Stand by for a held push whose reserved alley the first choice enters, as <see cref="ReservedTaxiHold"/> holds one the router's
+    /// rough route enters. Reservations last one tick, so it is never remembered: the next pass judges it again.
+    /// </summary>
+    /// <param name="Reservation">The reservation.</param>
+    internal sealed record Reserved(GroundReservation Reservation) : TaxiDecision;
 }
 
 /// <summary>A taxi request judged to wait, and what it was judged for: another first ask or destination is another request.</summary>
@@ -35,7 +43,7 @@ internal enum TaxiAnswerOutcome
     /// <summary>The taxi was issued.</summary>
     Issued,
 
-    /// <summary>The request waits for other traffic.</summary>
+    /// <summary>The request waits: for other traffic, or for a route that can be put into words.</summary>
     Held,
 
     /// <summary>Nothing could be said yet; a later tick tries again.</summary>
@@ -43,14 +51,18 @@ internal enum TaxiAnswerOutcome
 }
 
 /// <summary>
-/// Chooses the answer to a taxi request by comparing its exact route with every other ground aircraft's
-/// (<see cref="TaxiRouteConflicts"/>). A route that meets another head-on, or runs into one stopped facing it, is not issued: the
-/// crew gets a clear route when one costs little more, else a standby. A route into a stopped aircraft facing it is issued in one
-/// case: all of them wait on the asker, none has a taxi request, and no reroute exists (<c>BreakCircle</c>).
+/// Chooses the answer to a taxi request. Every taxi names its taxiways, as a controller says it: the router's route is put into words
+/// (<see cref="TaxiInstruction.For"/>), and the route those words resolve to is the one compared with every other ground aircraft's
+/// (<see cref="TaxiRouteConflicts"/>), remembered and issued. A route that meets another head-on, or runs into one stopped facing it,
+/// is not issued: the crew gets a clear route when one costs little more, else a standby. A route into a stopped aircraft facing it
+/// is issued in one case: all of them wait on the asker, none has a taxi request, and no reroute exists (<c>BreakCircle</c>). When no
+/// route can be put into words, or its words enter an alley a held push has reserved, nothing is issued: the crew gets a standby.
 /// </summary>
 internal static class TaxiChooser
 {
-    /// <summary>A request that waits for traffic is judged again this long after its last judgement, seconds.</summary>
+    private static readonly ILogger Log = SimLog.CreateLogger("TaxiChooser");
+
+    /// <summary>A request that waits is judged again this long after its last judgement, seconds.</summary>
     public const double HeldRecheckSeconds = 5.0;
 
     /// <summary>A reroute costing at most this much more than the shortest route is taken, seconds.</summary>
@@ -74,8 +86,8 @@ internal static class TaxiChooser
     {
         if (!IsReady(scope, ask))
         {
-            // Too early to be sent: this only keeps the think clock running.
-            scope.TryAnswer(ask.Aircraft, ask.Memo, to.Auto, new AiIntent(ask.Rule, why), ask.Request);
+            // Too early to be sent: all TryAnswer would do now is keep the think clock running, and there is no command to name yet.
+            ask.Memo.Observe(ask.Rule, scope.Now);
             return TaxiAnswerOutcome.NotSaid;
         }
 
@@ -83,6 +95,12 @@ internal static class TaxiChooser
         if (decision is TaxiDecision.Hold hold)
         {
             StandBy(scope, ask, hold);
+            return TaxiAnswerOutcome.Held;
+        }
+
+        if (decision is TaxiDecision.Reserved reserved)
+        {
+            ReservedTaxiHold.StandBy(scope, ask, reserved.Reservation);
             return TaxiAnswerOutcome.Held;
         }
 
@@ -94,10 +112,14 @@ internal static class TaxiChooser
         }
 
         scope.Waits.Clear(ask.Rule, ask.Aircraft.Callsign);
-        ask.Memo.CircleOfWaitsAskedAtSeconds = null;
-        ask.Memo.IssuedTaxi = (clear.Route is { } route) ? new IssuedTaxi(route, to, scope.Now, ask.Aircraft.Ground.AssignedTaxiRoute) : null;
+        ask.Memo.EndlessWaitAskedAtSeconds = null;
+        ask.Memo.IssuedTaxi = IssuedOf(clear.Route, to, scope, ask);
         return TaxiAnswerOutcome.Issued;
     }
+
+    /// <summary>What to remember of an issued taxi; null when it has nothing to drive, the aircraft already standing where it goes.</summary>
+    private static IssuedTaxi? IssuedOf(TaxiRoute route, TaxiDestination to, AiRuleScope scope, TaxiAsk ask) =>
+        (route.Segments.Count == 0) ? null : new IssuedTaxi(route, to, scope.Now, ask.Aircraft.Ground.AssignedTaxiRoute);
 
     /// <summary>
     /// The standby last decided for this very request while <see cref="HeldRecheckSeconds"/> are not over, else a new judgement
@@ -122,22 +144,16 @@ internal static class TaxiChooser
     }
 
     /// <summary>
-    /// Records what the asker waits on and says so, once per asking. A wait in a circle nothing breaks opens an anomaly naming the
-    /// traffic, which <see cref="UnansweredPilotRequestRule"/> keeps open until the request is answered.
+    /// Records what the asker waits on and says so, once per asking. A wait that never ends by itself opens an anomaly saying why,
+    /// which <see cref="UnansweredPilotRequestRule"/> keeps open until the request is answered.
     /// </summary>
     private static void StandBy(AiRuleScope scope, TaxiAsk ask, TaxiDecision.Hold hold)
     {
         scope.Waits.Set(ask.Rule, ask.Aircraft.Callsign, hold.WaitsOn);
-        if (hold.InACircle)
+        if (hold.NeverEnds is { } detail)
         {
-            ask.Memo.CircleOfWaitsAskedAtSeconds = ask.Request.FirstRequestedAtSeconds;
-            scope.Tick.Anomalies.Open(
-                AiAnomalyKind.UnansweredPilotRequest,
-                scope.Position.PositionId,
-                ask.Aircraft.Callsign,
-                scope.Now,
-                $"{ask.Request.Kind} request held in a circle of waits: {hold.Logged}"
-            );
+            ask.Memo.EndlessWaitAskedAtSeconds = ask.Request.FirstRequestedAtSeconds;
+            scope.Tick.Anomalies.Open(AiAnomalyKind.UnansweredPilotRequest, scope.Position.PositionId, ask.Aircraft.Callsign, scope.Now, detail);
         }
 
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
@@ -152,52 +168,107 @@ internal static class TaxiChooser
         && (scope.Now >= ask.Request.FirstRequestedAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule));
 
     /// <summary>
-    /// The answer to <paramref name="ask"/> as the ground stands: the auto-route when it is clear, else a clear reroute within the
-    /// cost bound, else a standby; when the traffic waits, through any chain, on the asker, what breaks that circle
-    /// (<see cref="BreakCircle"/>).
+    /// The answer to <paramref name="ask"/> as the ground stands, by its first choice (<see cref="FirstChoice"/>): a standby when there is
+    /// none or a held push has reserved an alley it enters, the first choice itself when it has nothing to drive, the aircraft already
+    /// standing where it goes, else what the traffic leaves (<see cref="AgainstTraffic"/>).
     /// </summary>
     public static TaxiDecision Choose(AiRuleScope scope, TaxiAsk ask, TaxiDestination to)
     {
         AircraftState aircraft = ask.Aircraft;
-        if (
-            (scope.Tick.LayoutFor(aircraft) is not { } layout)
-            || (TaxiInstruction.PreviewAuto(scope, aircraft, layout, to) is not { Segments.Count: > 0 } preview)
-        )
+        if ((scope.Tick.LayoutFor(aircraft) is not { } layout) || (FirstChoice(scope, aircraft, layout, to) is not { } first))
         {
-            return new TaxiDecision.Clear(to.Auto, null, "");
+            return NoRouteInWords(ask, to);
+        }
+
+        if (first.Resolved.Segments.Count == 0)
+        {
+            return new TaxiDecision.Clear(first.Canonical, first.Resolved, "");
+        }
+
+        if (ReservedTaxiHold.ReservationOn(scope, ask, first.Resolved) is { } reservation)
+        {
+            return new TaxiDecision.Reserved(reservation);
         }
 
         var check = new RouteCheck(scope, ask, layout, TaxiRouteConflicts.TrafficFor(scope, aircraft, layout));
-        List<TaxiConflict> blockers = check.BlockersOf(preview);
+        return AgainstTraffic(check, first, to);
+    }
+
+    /// <summary>
+    /// The first choice when no traffic blocks it, else a clear reroute within the cost bound, else a standby; when the traffic waits,
+    /// through any chain, on the asker, what breaks that circle (<see cref="BreakCircle"/>).
+    /// </summary>
+    private static TaxiDecision AgainstTraffic(RouteCheck check, ExplicitTaxi first, TaxiDestination to)
+    {
+        AircraftState aircraft = check.Aircraft;
+        List<TaxiConflict> blockers = check.BlockersOf(first.Resolved);
         if (blockers.Count == 0)
         {
-            return new TaxiDecision.Clear(to.Auto, preview, "");
+            return new TaxiDecision.Clear(first.Canonical, first.Resolved, "");
         }
 
-        var auto = new PlannedTaxi(preview, to);
-        ExplicitTaxi? reroute = Reroute(check, auto, blockers);
-        if ((reroute is not null) && IsWithinBounds(aircraft, preview, reroute.Resolved))
+        ExplicitTaxi? reroute = Reroute(check, new PlannedTaxi(first.Resolved, to), blockers);
+        if ((reroute is not null) && IsWithinBounds(aircraft, first.Resolved, reroute.Resolved))
         {
             return new TaxiDecision.Clear(reroute.Canonical, reroute.Resolved, ClearOf(blockers));
         }
 
         var waitsOn = blockers.Select(blocker => blocker.Traffic.Callsign).ToHashSet(StringComparer.Ordinal);
-        var hold = new TaxiDecision.Hold(Said(check, blockers), Logged(blockers), waitsOn, InACircle: false);
-        if (!scope.Waits.Reach(waitsOn, scope.Tick.Snapshot).Contains(aircraft.Callsign))
+        var hold = new TaxiDecision.Hold(Said(check, blockers), Logged(blockers), waitsOn, NeverEnds: null);
+        if (!check.Scope.Waits.Reach(waitsOn, check.Scope.Tick.Snapshot).Contains(aircraft.Callsign))
         {
             return hold;
         }
 
-        return (BreakCircle(check, auto, reroute, blockers) is { } clear) ? clear : hold with { InACircle = true };
+        return (BreakCircle(check, first, reroute, blockers) is { } clear)
+            ? clear
+            : hold with
+            {
+                NeverEnds = $"{check.Ask.Request.Kind} request held in a circle of waits: {hold.Logged}",
+            };
+    }
+
+    /// <summary>
+    /// The router's route to <paramref name="to"/> put into words, with the route the words resolve to; null when the router finds no
+    /// route or its words resolve to none that ends where it does. Words that only take a longer way are kept.
+    /// </summary>
+    private static ExplicitTaxi? FirstChoice(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiDestination to)
+    {
+        if (
+            (TaxiInstruction.PreviewAuto(scope, aircraft, layout, to) is not { } preview)
+            || (TaxiInstruction.For(scope, aircraft, layout, new PlannedTaxi(preview, to)) is not { } worded)
+        )
+        {
+            return null;
+        }
+
+        if ((preview.Segments.Count > 0) && !IsWithinCost(aircraft, preview, worded.Resolved))
+        {
+            Log.WordsTakeALongerRoute(aircraft.Callsign, worded.Canonical, worded.Resolved.TotalDistanceFt, preview.TotalDistanceFt);
+        }
+
+        return worded;
+    }
+
+    /// <summary>The standby of a request with no route a controller could say; it waits on nobody.</summary>
+    private static TaxiDecision.Hold NoRouteInWords(TaxiAsk ask, TaxiDestination to)
+    {
+        string logged = $"no taxi route in words to {to.Token}";
+        return new TaxiDecision.Hold(
+            "working on your route",
+            logged,
+            new HashSet<string>(StringComparer.Ordinal),
+            NeverEnds: $"{ask.Request.Kind} request has {logged}"
+        );
     }
 
     /// <summary>
     /// The answer when a blocker waits on the asker, by a request held for it or by yielding to it, so a standby would never end:
-    /// the reroute whatever it costs and however it starts; else the auto-route, when every blocker only stands in the way with no
+    /// the reroute whatever it costs and however it starts; else the first choice, when every blocker only stands in the way with no
     /// taxi request of its own to answer first and waits, itself, through some chain on the asker; else null, a circle nothing
     /// breaks.
     /// </summary>
-    private static TaxiDecision.Clear? BreakCircle(RouteCheck check, PlannedTaxi auto, ExplicitTaxi? reroute, List<TaxiConflict> blockers)
+    private static TaxiDecision.Clear? BreakCircle(RouteCheck check, ExplicitTaxi first, ExplicitTaxi? reroute, List<TaxiConflict> blockers)
     {
         if (reroute is not null)
         {
@@ -207,7 +278,7 @@ internal static class TaxiChooser
         bool standIdle = blockers.TrueForAll(blocker =>
             (blocker.Kind == TaxiConflictKind.Occupied) && !AsksToTaxi(blocker.Traffic) && WaitsOnAsker(check, blocker.Traffic)
         );
-        return standIdle ? new TaxiDecision.Clear(auto.Destination.Auto, auto.Route, "") : null;
+        return standIdle ? new TaxiDecision.Clear(first.Canonical, first.Resolved, "") : null;
     }
 
     private static bool WaitsOnAsker(RouteCheck check, AircraftState blocker) =>
@@ -243,34 +314,34 @@ internal static class TaxiChooser
     }
 
     /// <summary>
-    /// The cheapest route to where <paramref name="auto"/> ends that never drives against a head-on blocker's route nor over the
+    /// The cheapest route to where <paramref name="first"/> ends that never drives against a head-on blocker's route nor over the
     /// pavement a stopped one stands on, as an explicit clearance, whatever it costs; null when there is none, or it may not be
     /// issued (<see cref="IsIssuable"/>).
     /// </summary>
-    private static ExplicitTaxi? Reroute(RouteCheck check, PlannedTaxi auto, List<TaxiConflict> blockers)
+    private static ExplicitTaxi? Reroute(RouteCheck check, PlannedTaxi first, List<TaxiConflict> blockers)
     {
         var request = new NearestGoalRequest(
-            new HashSet<int> { auto.Route.Segments[^1].ToNodeId },
+            new HashSet<int> { first.Route.Segments[^1].ToNodeId },
             null,
             null,
-            ForbiddenMoves(check, auto.Route, blockers)
+            ForbiddenMoves(check, first.Route, blockers)
         );
         GoalRoute? found = TaxiPathfinder.FindRouteToNearestGoal(
             check.Layout,
-            auto.Route.Segments[0].FromNodeId,
+            first.Route.Segments[0].FromNodeId,
             check.Category,
             check.WakeClass,
             request
         );
         if (
             (found is null)
-            || (TaxiInstruction.For(check.Scope, check.Aircraft, check.Layout, new PlannedTaxi(found.Route, auto.Destination)) is not { } reroute)
+            || (TaxiInstruction.For(check.Scope, check.Aircraft, check.Layout, new PlannedTaxi(found.Route, first.Destination)) is not { } reroute)
         )
         {
             return null;
         }
 
-        return IsIssuable(check, auto.Route, reroute.Resolved) ? reroute : null;
+        return IsIssuable(check, first.Route, reroute.Resolved) ? reroute : null;
     }
 
     private static HashSet<(int From, int To)> ForbiddenMoves(RouteCheck check, TaxiRoute candidate, List<TaxiConflict> blockers)
@@ -298,17 +369,17 @@ internal static class TaxiChooser
     /// (<see cref="KeepsTheFlow"/>) and enters no alley a held push has reserved, as the first route is checked
     /// (<see cref="ReservedTaxiHold"/>).
     /// </summary>
-    private static bool IsIssuable(RouteCheck check, TaxiRoute auto, TaxiRoute reroute) =>
+    private static bool IsIssuable(RouteCheck check, TaxiRoute first, TaxiRoute reroute) =>
         (reroute.Segments.Count > 0)
-        && KeepsTheFlow(check, auto, reroute)
+        && KeepsTheFlow(check, first, reroute)
         && (check.BlockersOf(reroute).Count == 0)
-        && !ReservedTaxiHold.WouldHold(check.Scope, check.Ask, reroute);
+        && (ReservedTaxiHold.ReservationOn(check.Scope, check.Ask, reroute) is null);
 
     /// <summary>
     /// Whether <paramref name="reroute"/> drives no one-way lane against its direction and no avoided taxiway
-    /// <paramref name="auto"/> does not drive: the router relaxes both when the forbidden moves leave it nothing else.
+    /// <paramref name="first"/> does not drive: the router relaxes both when the forbidden moves leave it nothing else.
     /// </summary>
-    private static bool KeepsTheFlow(RouteCheck check, TaxiRoute auto, TaxiRoute reroute)
+    private static bool KeepsTheFlow(RouteCheck check, TaxiRoute first, TaxiRoute reroute)
     {
         IReadOnlySet<(int From, int To)> againstTheFlow = OneWayResolver.GetForbiddenMoves(check.Layout, check.WakeClass);
         if (reroute.Segments.Exists(segment => againstTheFlow.Contains((segment.FromNodeId, segment.ToNodeId))))
@@ -317,10 +388,10 @@ internal static class TaxiChooser
         }
 
         IReadOnlySet<string> avoided = check.Scope.Tick.NavDb.AirportSidecars.GetAvoidedTaxiways(check.Layout.AirportId);
-        List<string> autoDrives = TaxiRouteFormatter.CleanTaxiwaySequence(auto);
+        List<string> firstDrives = TaxiRouteFormatter.CleanTaxiwaySequence(first);
         return !TaxiRouteFormatter
             .CleanTaxiwaySequence(reroute)
-            .Exists(name => avoided.Contains(name) && !autoDrives.Contains(name, StringComparer.OrdinalIgnoreCase));
+            .Exists(name => avoided.Contains(name) && !firstDrives.Contains(name, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -329,9 +400,7 @@ internal static class TaxiChooser
     /// </summary>
     private static bool IsWithinBounds(AircraftState aircraft, TaxiRoute shortest, TaxiRoute reroute)
     {
-        double shortestSeconds = TaxiRouteConflicts.TaxiSeconds(aircraft, shortest);
-        double maxSeconds = Math.Max(shortestSeconds + RerouteMaxExtraSeconds, shortestSeconds * RerouteMaxFactor);
-        if (TaxiRouteConflicts.TaxiSeconds(aircraft, reroute) > maxSeconds)
+        if (!IsWithinCost(aircraft, shortest, reroute))
         {
             return false;
         }
@@ -339,6 +408,14 @@ internal static class TaxiChooser
         double leavesAt = reroute.Segments[0].Edge.DepartureBearing;
         return (aircraft.Phases?.CurrentPhase is AtParkingPhase)
             || (GeoMath.AbsBearingDifference(aircraft.TrueHeading.Degrees, leavesAt) <= AboutTurnDeg);
+    }
+
+    /// <summary>Whether <paramref name="route"/>'s taxi time is within either cost bound of <paramref name="shortest"/>'s.</summary>
+    private static bool IsWithinCost(AircraftState aircraft, TaxiRoute shortest, TaxiRoute route)
+    {
+        double shortestSeconds = TaxiRouteConflicts.TaxiSeconds(aircraft, shortest);
+        double maxSeconds = Math.Max(shortestSeconds + RerouteMaxExtraSeconds, shortestSeconds * RerouteMaxFactor);
+        return TaxiRouteConflicts.TaxiSeconds(aircraft, route) <= maxSeconds;
     }
 
     private static string Said(RouteCheck check, List<TaxiConflict> blockers) =>
@@ -353,4 +430,13 @@ internal static class TaxiChooser
                 $"{blocker.Traffic.Callsign} {((blocker.Kind == TaxiConflictKind.HeadOn) ? "head-on" : "stopped")} on the route"
             )
         );
+}
+
+internal static partial class TaxiChooserLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: the route of {Canonical} is {WordedFt:F0} ft, the router's {RouterFt:F0} ft: over the reroute cost bound"
+    )]
+    internal static partial void WordsTakeALongerRoute(this ILogger logger, string callsign, string canonical, double wordedFt, double routerFt);
 }

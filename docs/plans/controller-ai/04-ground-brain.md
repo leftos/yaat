@@ -130,23 +130,29 @@ would obscure v1 signal.
   Any other held push opens `PushbackHeld` at its first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from its first ask.
 
   A taxi request passed over because the position could not transmit, and still unanswerable when next reached (no runway in use; the requested stand taken and no other fitting), gets a plain `STBY`, once per asking (`TaxiDeferrals`). A deferral is forgotten once its aircraft leaves Ground's jurisdiction.
-- **Taxi route check** (YAAT-4431) — rules 1 and 4 answer through `TaxiChooser`, which compares the exact `TAXIAUTO` route with what is left of every other ground aircraft's route (`TaxiRouteConflicts`), an AI taxi issued but not yet driven included. An aircraft landing, lining up or taking off is not traffic; one stopped on its runway exit is.
+- **Taxi route check** (YAAT-4431) — rules 1 and 4 answer through `TaxiChooser`. Every taxi it issues is a `TAXI` naming the taxiways (`TAXI T U W 30`, `TAXI W U TE @29`), or the bare destination when the route names none. A last taxiway that is a numbered variant of the one before it is left out for a full-length departure (`W1` for 30, 7110.65 3-7-2), as long as the shorter words drive the same route. An intersection departure names it, and a lettered one is always named (`TAXI C B 28R`).
+
+  The router's route is put into words (`TaxiInstruction.For`), and the route those words give is the one compared, remembered and issued. A wording that ends elsewhere than the router's route does not count.
+
+  With no wording the crew hears `STBY working on your route` and `UnansweredPilotRequest` opens, held open until the request is answered.
+
+  The route the words give is compared with what is left of every other ground aircraft's route (`TaxiRouteConflicts`), an AI taxi issued but not yet driven included. An aircraft landing, lining up or taking off is not traffic; one stopped on its runway exit is.
 
   Two things keep a route from being issued. A **head-on** is pavement both drive in opposite directions within `HeadOnMarginSeconds` of each other, overlap assumed when the traffic's time is unknown.
 
   The other is an aircraft stopped on the route on the movement area, facing against it. Junction conflicts are found but nothing acts on them.
 
-  Ground then issues an explicit `TAXI` (`TaxiInstruction`) if a clear route costs no more than `RerouteMaxExtraSeconds` or `RerouteMaxFactor` times the auto-route (either bound) and, off a stand, does not start by turning about (`AboutTurnDeg`).
+  Ground then issues a reroute, worded the same way, if a clear route costs no more than `RerouteMaxExtraSeconds` or `RerouteMaxFactor` times the first choice (either bound) and, off a stand, does not start by turning about (`AboutTurnDeg`).
 
-  A reroute never drives against a one-way lane, adds an avoided taxiway the auto-route did not use, or enters an alley a held push has reserved. With no such route the crew hears `STBY traffic …` (`GroundTrafficSaid`) once per asking, and the request is judged again every `HeldRecheckSeconds`.
+  A reroute never drives against a one-way lane, adds an avoided taxiway the first choice did not use, or enters an alley a held push has reserved. With no such route the crew hears `STBY traffic …` (`GroundTrafficSaid`) once per asking, and the request is judged again every `HeldRecheckSeconds`.
 
-  When the traffic waits, through any chain, on the asker (a circle of waits), the length and turn-about bounds are lifted. With no reroute even then, the auto-route is issued if every blocker only stands in the way, itself waits on the asker and has no taxi request of its own.
+  When the traffic waits, through any chain, on the asker (a circle of waits), the length and turn-about bounds are lifted. With no reroute even then, the first choice is issued if every blocker only stands in the way, itself waits on the asker and has no taxi request of its own.
 
   An RPO's `GIVEWAY` or `BEHIND` naming the asker counts as such a wait. Traffic under one stands where it is until the asker has passed, so it blocks only a route that runs into it.
 
   Otherwise the crew stands by and `UnansweredPilotRequest` opens, held open until the request is answered. Conditional clearances (`BEHIND`, `GIVEWAY`) and a route check for pushes are not built (YAAT-4432, YAAT-4433, YAAT-4434).
 - **Rule 1** — `AnswerTaxiOutRule`: an open ready-to-taxi request (`PendingPilotRequest` Taxi with no `ParkingName`) from a parked or
-  pushed-back aircraft ⇒ a taxi to the runway (`TAXIAUTO <runway>` unless the taxi route check says otherwise). The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
+  pushed-back aircraft ⇒ a taxi to the runway (a `TAXI` naming the taxiways, through the taxi route check). The runway comes from `AiControllerService.RunwayInUse` (`RunwayInUseState`, one decision
   per airport, held until the weather profile changes): the `ControllerAiConfig.RunwayInUse` override for the primary airport, else
   `RunwayInUseResolver` — wind ≥ 5 kt ⇒ the runway end most nearly aligned with the magnetic surface wind (`WindLayers[0]`, runway
   true headings converted at the session's magnetic-model date), longer pavement then designator as tiebreaks; calm/variable ⇒ the
@@ -171,7 +177,7 @@ would obscure v1 signal.
 
   An empty list is unknown, so every crossing is asked. A crossing already asked for stays with Local.
 - **Rule 3** stays reactive; the E2E surfaced the deadlock class it exists to catch (README findings).
-- **Rule 4** — `AnswerTaxiInRule`: the taxi-in request names the pilot's parking (`ParkingName`); Ground answers `TAXIAUTO @<spot>` (subject to the taxi route check), or
+- **Rule 4** — `AnswerTaxiInRule`: the taxi-in request names the pilot's parking (`ParkingName`); Ground answers with a `TAXI` naming the taxiways to `@<spot>` (through the taxi route check), or
   re-picks with the pilot's next choice when the spot has been taken meanwhile (`ArrivalParkingPicker.TakenSpots`: parked on, taxied to,
   or asked for by another open request).
 - **Rule 5** — `HandToLocalRule`: `CT <Local callsign>` (from `AiPositionResolver.Catalog`) while still taxiing, no uncleared crossing

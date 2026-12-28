@@ -73,7 +73,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **T1** (Ground): **covered**
   - SOP: Full length unless coordinated: OAK 3-2 (its second item a) "Ground Control must ensure all aircraft taxi 'full length' to the assigned runway, unless otherwise coordinated." Same text in SMF 3-2.b and SJC 3-2.a.
-  - YAAT: `TAXIAUTO <runway>` resolves a runway destination to its full-length line-up hold-short (`AutoRouter` via `RouteMaterialiser.FindFullLengthLineupHoldShort`); intersection departures are a v1 non-goal (04).
+  - YAAT: AI Ground's taxi ends where the router puts a runway destination, at its full-length line-up hold-short (`AutoRouter` via `RouteMaterialiser.FindFullLengthLineupHoldShort`); intersection departures are a v1 non-goal (04).
 
 - **T2** (Ground): **gap**
   - SOP: A facility can name its "full length" point: SJC 3-2.a "Due to airport configuration, aircraft on the west side (terminal side) will be taxied to runway 30L @ B and 12R @ M respectively"; SJC 3-2.a.i.1 "TWY D at 30L is considered a hot spot area and use of this intersection for departures is not recommended."
@@ -92,7 +92,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **T5** (Ground): **gap (captured)**
   - SOP: Name the first turn out of a ramp where the way is ambiguous: SFO 3-2.e "GC must issue an initial turn instruction for taxiway C for the aircraft", example "N451RY, runway 1R taxi via right turn C, Z, B1, A".
-  - YAAT: `TAXIAUTO` issues the route; no turn word in the taxi phraseology. Captured as S9.
+  - YAAT: AI Ground's `TAXI` names the taxiways; no turn word in the taxi phraseology. Captured as S9.
   - Change: Facility knowledge marks ramp exits that need a turn word; the taxi readback carries it.
 
 - **T6** (Ground): **gap (captured)**
@@ -198,8 +198,8 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **A2** (Ground): **conflicts**
   - SOP: Inbounds are taxied to the ramp, not the gate: SFO 3-5.e "All inbound traffic shall be instructed to 'taxi to the ramp.' Specific instruction shall be given when operationally necessary"; SMF 3-3.b and SFO 3-5.f keep control instructions out of the non-movement area.
-  - YAAT: `AnswerTaxiInRule` issues `TAXIAUTO @<spot>` to the parking the pilot named, route and all. Lesson L4 (route starts and ends on the movement area) is open.
-  - Change: Phrase the answer "taxi to the ramp (via spot N)" when the route ends in a non-movement ramp, and keep `TAXIAUTO @spot` as the pilot's own route past the ramp entry.
+  - YAAT: `AnswerTaxiInRule` issues a `TAXI` naming the taxiways all the way to the parking the pilot named. Lesson L4 (route starts and ends on the movement area) is open.
+  - Change: Phrase the answer "taxi to the ramp (via spot N)" when the route ends in a non-movement ramp, and leave the route past the ramp entry to the pilot.
 
 - **A3** (Ground): **gap (captured)**
   - SOP: Ramp entry spots: SFO 3-5.h "Aircraft entering the A or G ramps shall be advised to enter via spots 1 or 11", with ADG exceptions; SFO Ramp 1-6.f "YOUR GATE IS STILL OCCUPIED, PROCEED TO <LOCATION> AND HOLD".

@@ -38,6 +38,15 @@ public static class ReservedTaxiHold
             return false;
         }
 
+        StandBy(scope, ask, held);
+        return true;
+    }
+
+    /// <summary>
+    /// Records the asker's wait on the holder of <paramref name="held"/> and tells the crew to stand by for its push, once per asking.
+    /// </summary>
+    internal static void StandBy(AiRuleScope scope, TaxiAsk ask, GroundReservation held)
+    {
         scope.Waits.Set(ask.Rule, ask.Aircraft.Callsign, held.Holder.Callsign);
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
         {
@@ -45,8 +54,6 @@ public static class ReservedTaxiHold
             string why = $"taxi requested; standby: {held.Holder.Callsign} pushing off {held.Stand} ahead of you (it holds the alley)";
             scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {said}", new AiIntent(ask.Rule, why), ask.Request);
         }
-
-        return true;
     }
 
     /// <summary>The reservation whose alley the request's route would enter, or null when none holds it.</summary>
@@ -61,14 +68,15 @@ public static class ReservedTaxiHold
     }
 
     /// <summary>
-    /// Whether a reservation holds <paramref name="ask"/> on <paramref name="route"/>, another than the first it was checked on.
+    /// The reservation that holds <paramref name="ask"/> on <paramref name="route"/>, another than the first it was checked on; null when
+    /// none does.
     /// </summary>
-    internal static bool WouldHold(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) => HeldBy(scope, ask, _ => route) is not null;
+    internal static GroundReservation? ReservationOn(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) => HeldBy(scope, ask, _ => route);
 
     private static bool NothingToSay(AiRuleScope scope, TaxiAsk ask) =>
         !scope.Pacing.CanTransmit(scope.Now) && (ask.Request.ResponseState != PilotPendingRequestResponseState.None);
 
-    /// <summary>The auto-route <c>TAXIAUTO {runway}</c> would roughly take from where the aircraft stands, or null when none is found.</summary>
+    /// <summary>The router's rough route to <paramref name="runway"/> from where the aircraft stands, or null when none is found.</summary>
     public static TaxiRoute? RouteToRunway(AircraftState aircraft, AirportGroundLayout layout, string runway)
     {
         if (StartNodeOf(aircraft, layout) is not { } start)
@@ -80,7 +88,7 @@ public static class ReservedTaxiHold
         return TaxiPathfinder.FindRunwayRoute(layout, start, runway, category, WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category));
     }
 
-    /// <summary>The auto-route <c>TAXIAUTO @{parking}</c> would roughly take from where the aircraft stands, or null when none is found.</summary>
+    /// <summary>The router's rough route to <paramref name="parking"/> from where the aircraft stands, or null when none is found.</summary>
     public static TaxiRoute? RouteToParking(AircraftState aircraft, AirportGroundLayout layout, string parking)
     {
         if ((StartNodeOf(aircraft, layout) is not { } start) || (layout.FindParkingByName(parking) is not { } destination))

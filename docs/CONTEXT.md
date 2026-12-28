@@ -487,7 +487,7 @@ _Avoid_: implied lead-in
 Whether a stand is left by a push back, by taxiing out, or either (`PushBack` / `TaxiOut` / `Either`). The layout build stores the geometric answer on each parking node; an airport sidecar's `standDeparture` map overrides it by stand name and its `standDepartureAreas` rules by runway side; `StandDepartures.StandDepartureOf` is the one place it is read.
 
 **Either stand**:
-A stand where a tug push and a normal taxi-out are both normal (`StandDeparture.Either`): it gets precomputed push targets, a push off it carries no taxi-out RPO note, the client keeps the push entries, and the pilot AI still answers ready-to-taxi with TAXIAUTO.
+A stand where a tug push and a normal taxi-out are both normal (`StandDeparture.Either`): it gets precomputed push targets, a push off it carries no taxi-out RPO note, the client keeps the push entries, and AI Ground still answers ready-to-taxi with a `TAXI`.
 _Avoid_: taxi-out stand (that one hides the push entries)
 
 **Stand-departure area rule**:
@@ -1543,6 +1543,9 @@ An AI action outside the plan that runs first each tick on its own path (a safet
 
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
+
+**Student speech**:
+What an AI position may issue: only what a student on it could say on the frequency or enter at the scope. An RPO shortcut, a forced verb or an instructor verb is refused by every AI command sink (`StudentSpeech`).
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
