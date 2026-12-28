@@ -70,13 +70,15 @@ src/Yaat.Client/    Avalonia desktop app (instructor/RPO UI)
   ViewModels/       MVVM view models (main, ground, scope (the Radar), settings)
   Views/            Avalonia AXAML views, SkiaSharp canvases
 
+src/Yaat.ControllerAi/  Controller AI core (references no other project)
+
 src/Yaat.Sim/       Shared simulation library (no UI dependencies)
   Commands/         Command parsing, dispatch, approach/departure handlers
   Data/             Nav data, CIFP, airport ground layouts, video maps
   Phases/           Clearance-gated flight phases (tower, approach, ground, pattern)
   Scenarios/        Aircraft initialization and spawning
 
-tests/              Unit tests for both projects
+tests/              Unit tests
 ```
 
 ## Tech Stack

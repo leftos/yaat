@@ -1,12 +1,18 @@
 # Controller AI
 
-The controller AI (`src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, the coordination bus between AI positions, the Local brain with its crossing approvals and departure transfer, and the Tower's takeoff gate.
+The controller AI (`src/Yaat.ControllerAi/` and `src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, the coordination bus between AI positions, the Local brain with its crossing approvals and departure transfer, and the Tower's takeoff gate.
 
 Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md). This doc maps its files; the Task Index and the layers are in [architecture.md](architecture.md).
 
+## Core and host
+
+The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`) and answers with structured instructions through a desk (`IDesk`); it references nothing of `Yaat.Sim`. The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, bridges the desk to the memos and pacing, and words each instruction.
+
+A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule` does; the other rules are still decided in `Yaat.Sim`. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
+
 ## File map
 
-One entry per file; paths are relative to `src/Yaat.Sim/`.
+One entry per file. Paths in the first block are relative to `src/Yaat.Sim/`, in the second to `src/Yaat.ControllerAi/`.
 
 ```
 # ControllerAi/ — the controller AI (docs/plans/controller-ai/): CA0 = identity, resolver, staffing, jurisdiction, anomaly ledger, service, sinks; CA1 = ground brain + taxi/crossing rules, pacing, runway-in-use resolver
@@ -55,7 +61,7 @@ ControllerAi/Rules/GroundWaitChain.cs  # Internal: who a ground aircraft waits o
 ControllerAi/Rules/RunwayClaims.cs  # RunwayClaims.Of: the aircraft whose crossing claims a runway (approved on the bus, crossing it, or cleared across a bar held at or within 500 ft, so a human's CROSS counts); no rule calls it
 ControllerAi/Rules/RunwayCrossingGate.cs  # May AI Ground clear a crossing itself now (combined position, or an inactive runway): no departing/landing/on-surface/short-final occupant, no arrival inside the final gate (3 NM or 90 s within 10 NM, on the course, not climbing, < 2,500 ft AGL), crosser not held; releases a departure past the point by its own length or turned away, and a lander with its roll complete past the farther bar by max(length, half length + crosser half span); holds for a lander turning off until vacated and for a back-taxi until past and leaving (class doc)
 ControllerAi/Rules/HandToLocalRule.cs  # Ground rule 5: CT <Local callsign> while taxiing, every crossing behind, within 1,200 ft of the departure-runway bar (HandoffDistanceFt), served from the request queue (QueuedRequestKind.Transfer); think time starts TransferNoticeLeadFt before it is due; one that comes due with none running, for an aircraft an earlier pass saw, is ready at once
-ControllerAi/Rules/HandToDepartureRule.cs  # Local rule: CT <departure position> for an airborne IFR fixed-wing aircraft in the Departure role, once it reaches its plan's transfer point (IsPastTheTransferPoint; military turbojets and turboprops also wait for 2,500 ft AGL, 3-9-3.b.2); once per departure, re-armed when the role changes
+ControllerAi/Rules/HandToDepartureRule.cs  # Local rule, the shell over the core's HandToDeparture: builds the picture, logs a due transfer with no next position, CT <departure position> once per departure, re-armed when the role changes
 ControllerAi/Rules/DeparturePosition.cs  # Which radar position a departure goes to: radar track owner → scenario auto-track → student's radar position → active AI approach → catalog approach; IsRadar (not TWR or GND)
 ControllerAi/Rules/CabStaffing.cs  # Whether a Local position is held at an airport, by an AI position or a human; LocalCatalog
 ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance, distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
@@ -72,4 +78,21 @@ ControllerAi/Gates/DepartureWake.cs  # Wake intervals behind an earlier departur
 ControllerAi/Gates/LeadDeparture.cs  # The departure wake is judged behind: its runway and times from AircraftState.LastRunwayUse, or a takeoff clearance on a parallel not yet rolled
 ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether the flight paths off two parallels cross
 ControllerAi/Gates/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals
+ControllerAi/Host/PictureBuilder.cs  # Fills the core's TrafficPicture from a rule scope (aircraft by callsign, active AI tower-cab positions by id), with each aircraft's kind, the military turbine types included
+ControllerAi/Host/DepartureRows.cs  # An aircraft's departure row (null on the ground, for a shadow, one assigned to a human, or any role but Departure) and the transfer-point geometry (the half mile clear of the runway, a missed approach past the threshold)
+ControllerAi/Host/InstructionWords.cs  # The core's instructions as the canonical text a student controller would type (Contact → CT)
+ControllerAi/Host/DeskBridge.cs  # The core's IDesk over one rule scope: memos, pacing and the command sink; marks what the rule said on the aircraft's memo
+```
+
+```
+# src/Yaat.ControllerAi/ — the core: no project references
+BannedSymbols.txt        # What the core may not call: clocks, random draws, math whose last bit can differ between machines
+IDesk.cs                 # One controller's desk as a rule uses it: CanAct, Notice, Forget, TryIssue
+Instruction.cs           # Instruction (Contact), Reason, IssuedInstruction
+Picture/TrafficPicture.cs  # The picture at one instant: now, aircraft, tower-cab positions
+Picture/AircraftPicture.cs  # AircraftPicture, AircraftKind, DepartureOut
+Picture/PositionPicture.cs  # CabRoles, StaffedBy, PositionPicture
+Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id
+Rules/IControllerRule.cs  # One decision rule of a controller; its name feeds the think-time draw
+Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopter at its transfer point, watched out to 10 NM, not yet with the next position; a military turbine waits for 2,500 ft above the runway (3-9-3.b.2)
 ```

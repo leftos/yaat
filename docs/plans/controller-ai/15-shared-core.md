@@ -25,7 +25,7 @@ The dividing question is: would a different game's controller need this decision
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
 | `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
-| `Rules/HandToDepartureRule` | Split | The decision moves. The transfer-point geometry stays, because `PilotProactive` calls it |
+| `Rules/HandToDepartureRule` | Split | The decision moves, with the 10 NM watch radius and the 2,500 ft military minimum. The half-mile transfer-point geometry stays in the host, because `PilotProactive` calls it |
 | `TaxiInstruction` | Stays | Becomes the route service |
 | `GroundTrafficSaid`, `StudentSpeech`, `AiCommands`, `EngineAiCommandSink` | Stay | Wording and dispatch |
 | `PositionJurisdiction`, `AiTickContext`, `AiControllerService`, `IAiStaffing` | Stay | The host side of the tick |
@@ -63,7 +63,7 @@ New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of ro
 
 ## 3. The picture
 
-- The host builds it once per tick, before any controller decides.
+- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`.
 - Lists are sorted as noted. Null means unknown or never. There is no infinity and no NaN.
 - `...AtSeconds` is an instant on the host's clock. `...Seconds` is a duration from now.
 - The number in a comment is the migration step that adds the property with its first reader. A property without a reader is not added.
@@ -93,7 +93,7 @@ public sealed record AircraftPicture
 {
     public required string Id { get; init; }                                   // 1
     public required AircraftKind Kind { get; init; }                           // 1
-    public required DepartureOut? Departing { get; init; }                     // 1  non-null while its tower role is Departure
+    public required DepartureOut? Departing { get; init; }                     // 1  null unless an airborne departure the AI works, see below
     public required string? FieldId { get; init; }                             // 4
     public required string? ResponsiblePositionId { get; init; }               // 4
     public required Place Place { get; init; }                                 // 4
@@ -136,6 +136,10 @@ public sealed record HeldUp(string By, HoldCause Cause);
 public enum OrderKind { Push, Taxi, Cross, LineUp, Takeoff, Land, Other }
 public sealed record PendingOrder(OrderKind Kind, string? RunwayEnd, string? WaitsForAircraft, bool FromAi);
 ```
+
+`Departing` is non-null while the aircraft's tower role is Departure. It is null for any other role, and for an aircraft on the ground, a shadow, or one assigned to a human.
+
+`AlreadyWithNext` is true for a pilot tuned to any radar position, or on the student's frequency when the student is the next position.
 
 ### Field and routes
 
@@ -392,7 +396,7 @@ YAAT-4445, YAAT-4453 and YAAT-4456 land before step 1.
 
 | Step | Moves | Files, beside new core files and tests | After | Beside |
 |---|---|---|---|---|
-| **1. Slice** | Projects, banned symbols, first picture types, `Contact`, hand-to-departure | Two new `.csproj`, `yaat.slnx`, `Yaat.Sim.csproj`, `HandToDepartureRule`, `LocalBrain`, `Host/{PictureBuilder, DepartureRows, InstructionWords, DeskBridge}`, yaat-server `Dockerfile` | | 2 |
+| **1. Slice** | Projects, banned symbols, first picture types, `Contact`, hand-to-departure | Two new `.csproj`, `yaat.slnx`, `Yaat.Sim.csproj`, `tools/yaat.tests.slnf`, `HandToDepartureRule`, `Host/{PictureBuilder, DepartureRows, InstructionWords, DeskBridge}`, yaat-server `Dockerfile` | | 2 |
 | **2. Decide, then dispatch** | The service holds issued commands until every brain has run. Adds the soak comparison script | `AiControllerService`, `tools/` | | 1 |
 | **3. Desk** | Pacing, addressed jitter, memory, numbered instructions, reports | `AiPacing`, `AiAircraftMemo`, `AircraftMemos`, `IDecisionRule`, both brains | 1, 2 | 10 |
 | **4. Field and routes** | `Place`, `FieldRoute`, progress along a route, hand-to-Local | `TaxiRouteProgress`, `HandToLocalRule`, `CabStaffing`, `Host/RouteRows` | 3 | 10, 12 |
@@ -412,6 +416,7 @@ Notes on single steps:
 - **Step 1** uses a small `IDesk` interface (`CanAct`, `Notice`, `Forget`, `TryIssue`) that Yaat.Sim implements over today's scope. Step 3 replaces it with the core's `Desk`. The slice therefore does not have to move the memory.
 - **Step 1** needs two `COPY` lines for the new project in the server's `Dockerfile`, or the image build fails. The strips and TDLS web apps get the assembly through Yaat.Sim and need no edit.
 - **Step 2** changes the pure engine only: Local no longer sees Ground's command within the same second. The server's sink already works this way. `EngineAiCommandSink` itself stays synchronous, so its tests hold.
+- **Step 3** must carry the "handed to departure" mark in `AircraftMemory`: today it is `GroundIntent.HandedToDeparture` on the memo, set through `DeskBridge` and cleared by the shell when the role changes.
 - **Step 3** changes the jitter's values once. `AiPacingTests.Gap_IsDrawnFromTheAiRngStream_AndIsSeedStable` is rewritten for the addressed draw, and the soak comparison restarts from this commit.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.

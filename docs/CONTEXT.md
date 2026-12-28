@@ -29,7 +29,7 @@ _Avoid_: phase, stage
 
 **Host**:
 The collaborator a run supplies to the spine: it provides each step's arguments and consumes each
-step's results. One meaning only, reclaimed from six unrelated prior uses.
+step's results. One meaning in the simulation, reclaimed from six unrelated prior uses; the controller AI's is **Host (controller AI)**.
 _Avoid_: sink, adapter, driver
 
 **Run profile**:
@@ -1514,17 +1514,26 @@ How readily an AI position's plan revises what it has already set in motion, in 
 **Coordination bus**:
 The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`). Unrelated to the STARS coordination channels of the RD lists.
 
+**Core (controller AI)**:
+`Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai.md).
+
+**Desk**:
+One controller's clock, frequency pacing and memory of each aircraft, as a core rule uses them (`IDesk`).
+
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
 
 **Guard**:
 A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
 
+**Host (controller AI)**:
+Whatever runs the core: it fills the picture, words the instructions and carries them out. In this repo, `Yaat.Sim` (`ControllerAi/Host/`); not the **Host** of a sim-second.
+
 **Last runway use**:
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
 **Picture**:
-The traffic picture an AI position rebuilds from world state to plan from: arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts; derived, never stored.
+The plain record of the traffic at one instant that the core decides from (`TrafficPicture`), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
 
 **Plan record**:
 The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.

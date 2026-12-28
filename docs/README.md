@@ -66,7 +66,7 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`vedst-sign-in.md`](./vedst-sign-in.md) — vEDST sign-in: enabling it on a server, connecting a vEDST checkout
 - [`data-handling.md`](./data-handling.md) — what data YAAT collects, keeps and deletes (privacy)
 - [`installer-release.md`](./installer-release.md) — Velopack packaging, auto-update, `release.yml`, versioning (and [`macos-code-signing.md`](./macos-code-signing.md) for the notarized macOS `.pkg`/`.app`)
-- [`controller-ai.md`](./controller-ai.md) — `src/Yaat.Sim/ControllerAi/` (the controller AI's files; design in [`plans/controller-ai/`](./plans/controller-ai/README.md))
+- [`controller-ai.md`](./controller-ai.md) — `src/Yaat.ControllerAi/` (the core) and `src/Yaat.Sim/ControllerAi/` (the host side) (the controller AI's files; design in [`plans/controller-ai/`](./plans/controller-ai/README.md))
 - File maps for the files no subsystem doc owns: [`repo-files-and-tools.md`](./repo-files-and-tools.md) (repo root scripts, `tools/` scripts, the CLI tools), [`client-file-map.md`](./client-file-map.md) (`Yaat.Client.Core`, `Yaat.Client.InputSynthesis`, `Yaat.Client`), [`sim-core-file-map.md`](./sim-core-file-map.md) (root-level `Yaat.Sim` files), [`simulation-engine-file-map.md`](./simulation-engine-file-map.md) (`src/Yaat.Sim/Simulation/`, `Soak/`, `Testing/`)
 
 ## Reference material

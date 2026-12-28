@@ -1,0 +1,164 @@
+P:System.DateTime.Now;The host passes the time in the picture; the core never reads a clock.
+P:System.DateTime.Today;The host passes the time in the picture; the core never reads a clock.
+P:System.DateTime.UtcNow;The host passes the time in the picture; the core never reads a clock.
+P:System.DateTimeOffset.Now;The host passes the time in the picture; the core never reads a clock.
+P:System.DateTimeOffset.UtcNow;The host passes the time in the picture; the core never reads a clock.
+P:System.Environment.TickCount;The host passes the time in the picture; the core never reads a clock.
+P:System.Environment.TickCount64;The host passes the time in the picture; the core never reads a clock.
+T:System.Diagnostics.Stopwatch;The host passes the time in the picture; the core never reads a clock.
+T:System.TimeProvider;The host passes the time in the picture; the core never reads a clock.
+T:System.Random;A draw is a pure function of seed, controller and count or key.
+T:System.Security.Cryptography.RandomNumberGenerator;A draw is a pure function of seed, controller and count or key.
+M:System.Guid.NewGuid;A draw is a pure function of seed, controller and count or key.
+M:System.Guid.CreateVersion7;A draw is a pure function of seed, controller and count or key.
+M:System.Guid.CreateVersion7(System.DateTimeOffset);A draw is a pure function of seed, controller and count or key.
+M:System.Math.Acos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Acosh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Asin(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Asinh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Atan(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Atanh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Cbrt(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Cos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Cosh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Exp(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.ILogB(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Log(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Log10(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Log2(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Sin(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.SinCos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Sinh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Tan(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Tanh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Atan2(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Log(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.Pow(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.ScaleB(System.Double,System.Int32);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+T:System.MathF;Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Acos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.AcosPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Acosh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Asin(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.AsinPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Asinh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Atan(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.AtanPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Atanh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Cbrt(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Cos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.CosPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Cosh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Exp(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Exp10(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Exp10M1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Exp2(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Exp2M1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.ExpM1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.ILogB(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log10(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log10P1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log2(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log2P1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.LogP1(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Sin(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.SinCos(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.SinCosPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.SinPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Sinh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Tan(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.TanPi(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Tanh(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Atan2(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Atan2Pi(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Hypot(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Log(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Pow(System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.RootN(System.Double,System.Int32);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.ScaleB(System.Double,System.Int32);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Acos(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.AcosPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Acosh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Asin(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.AsinPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Asinh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Atan(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.AtanPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Atanh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Cbrt(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Cos(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.CosPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Cosh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Exp(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Exp10(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Exp10M1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Exp2(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Exp2M1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.ExpM1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.ILogB(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log10(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log10P1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log2(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log2P1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.LogP1(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Sin(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.SinCos(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.SinCosPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.SinPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Sinh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Tan(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.TanPi(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Tanh(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Atan2(System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Atan2Pi(System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Hypot(System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Log(System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Pow(System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.RootN(System.Single,System.Int32);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.ScaleB(System.Single,System.Int32);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.ReciprocalEstimate(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Math.ReciprocalSqrtEstimate(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.Lerp(System.Double,System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.MultiplyAddEstimate(System.Double,System.Double,System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.ReciprocalEstimate(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Double.ReciprocalSqrtEstimate(System.Double);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.Lerp(System.Single,System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.MultiplyAddEstimate(System.Single,System.Single,System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.ReciprocalEstimate(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Single.ReciprocalSqrtEstimate(System.Single);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Numerics.IFloatingPointIeee754`1.Lerp(`0,`0,`0);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Numerics.IFloatingPointIeee754`1.ReciprocalEstimate(`0);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Numerics.IFloatingPointIeee754`1.ReciprocalSqrtEstimate(`0);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+M:System.Numerics.INumberBase`1.MultiplyAddEstimate(`0,`0,`0);Its last bit can differ between machines; use arithmetic, Math.Sqrt, Abs, Min, Max and rounding.
+P:System.Environment.ProcessorCount;A decision never depends on the machine.
+T:System.HashCode;Its value differs between processes; key and order by the id itself.
+M:System.Object.GetHashCode;Its value differs between processes; key and order by the id itself.
+M:System.String.GetHashCode;Its value differs between processes; key and order by the id itself.
+M:System.String.GetHashCode(System.ReadOnlySpan{System.Char});Its value differs between processes; key and order by the id itself.
+M:System.String.GetHashCode(System.ReadOnlySpan{System.Char},System.StringComparison);Its value differs between processes; key and order by the id itself.
+M:System.String.GetHashCode(System.StringComparison);Its value differs between processes; key and order by the id itself.
+T:System.Threading.PeriodicTimer;The host passes the time in the picture; the core never reads a clock.
+T:System.Threading.Timer;The host passes the time in the picture; the core never reads a clock.
+T:System.Timers.Timer;The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.Int32);The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.TimeProvider);The host passes the time in the picture; the core never reads a clock.
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.TimeProvider,System.Threading.CancellationToken);The host passes the time in the picture; the core never reads a clock.
+T:System.Linq.ParallelEnumerable;The core runs on the caller's thread, in a fixed order.
+T:System.Threading.Tasks.Parallel;The core runs on the caller's thread, in a fixed order.
+T:System.Threading.Tasks.TaskFactory;The core runs on the caller's thread, in a fixed order.
+T:System.Threading.Tasks.TaskFactory`1;The core runs on the caller's thread, in a fixed order.
+T:System.Threading.Thread;The core runs on the caller's thread, in a fixed order.
+T:System.Threading.ThreadPool;The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run(System.Action);The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run(System.Action,System.Threading.CancellationToken);The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run(System.Func{System.Threading.Tasks.Task});The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run(System.Func{System.Threading.Tasks.Task},System.Threading.CancellationToken);The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run``1(System.Func{``0});The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run``1(System.Func{``0},System.Threading.CancellationToken);The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run``1(System.Func{System.Threading.Tasks.Task{``0}});The core runs on the caller's thread, in a fixed order.
+M:System.Threading.Tasks.Task.Run``1(System.Func{System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken);The core runs on the caller's thread, in a fixed order.
