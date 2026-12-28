@@ -97,7 +97,7 @@ public sealed record AircraftPicture
     public required string? FieldId { get; init; }                             // 4
     public required string? ResponsiblePositionId { get; init; }               // 4
     public required Place Place { get; init; }                                 // 4
-    public required FieldRoute? Route { get; init; }                           // 4  what is left of it
+    public required FieldRoute? Route { get; init; }                           // 4  whole, with how much of it is driven
     public required int RouteNumber { get; init; }                             // 5  changes with every newly assigned route
     public required IReadOnlyList<HeldUp> HeldUpBy { get; init; }              // 5  by (By, Cause)
     public required IReadOnlyList<PendingOrder> Told { get; init; }            // 5  issued, not done; in issue order
@@ -121,7 +121,8 @@ public enum PlaceKind
     CrossingRunway, OnRunwayExit, OnRunway, Airborne, Other,
 }
 public sealed record Place(
-    PlaceKind Kind, FieldPoint Position, FieldDirection Facing, double GroundSpeedKts,
+    PlaceKind Kind, FieldPoint? Position, FieldDirection? Facing,             // null only when Airborne
+    double GroundSpeedKts,                                                     // a size, never negative, a push included
     string? Stand, string? Taxiway, HoldBar? Bar,
     bool OnMovementArea, bool TailInsideRunway, bool StoppedOnRunwayExit);
 
@@ -149,25 +150,36 @@ public sealed record HoldBar(int Node, BarKind Kind, string? RunwayId, string? N
 
 public sealed record RouteLeg(
     int From, int To, string? Taxiway,
-    double EndFt, double EndSeconds,              // from where the aircraft is now, at its own taxi pace
+    double EndFt, double EndSeconds,              // from the start of the route, at its own taxi pace
     IReadOnlyList<FieldPoint> Shape,              // an arc as a polyline
     int? CornerNode, double CornerFt,             // the corner a fillet arc cuts
     HoldBar? Bar);                                // at To
 public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
-public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, TaxiGoal Goal);
+public sealed record FieldRoute(
+    IReadOnlyList<RouteLeg> Legs, TaxiGoal Goal,
+    double DrivenFt, double DrivenSeconds,        // how much is behind the aircraft
+    double? StartsInSeconds);                     // 5  when a standing aircraft will move; null = nothing says
 
 public sealed record FieldPicture(string Id, FieldMap Map, IReadOnlyList<RunwayPicture> Runways);
 
 public sealed record FieldMap                     // built once per layout, shared by every tick
 {
+    public required int Version { get; init; }                                        // 5  a new number when the field is redrawn
     public required IReadOnlyList<StandInfo> Stands { get; init; }                    // 7  by Name
     public required IReadOnlyList<(string A, string B)> SiblingLanes { get; init; }   // 9
+    public required double RampRadiusFt { get; init; }                                // 9  600 in yaat; 0 = the push check alone decides
 }
 public sealed record StandInfo(string Name, int Node, FieldPoint Position, string? Lane, IReadOnlySet<int>? Alley);
 public sealed record PushUnderWay(string? FromStand, string? Lane, IReadOnlyList<string> EndsOnLanes);
 ```
 
 **Node numbers are names, not an order.** yaat's routes can hold virtual nodes whose numbers differ between runs. The core tests them for equality only.
+
+**A place has one number, whichever way it is driven.** Two routes in opposite directions give the same two numbers swapped, which is how a head-on is found. A host whose graph has a node for each direction joins them when it fills the picture.
+
+**A route is built once.** Its legs count from its start, so a host keeps the object and only `DrivenFt` and `DrivenSeconds` change from tick to tick.
+
+**A redrawn field gets a new `Version`.** The core then forgets all it remembers by node or push key: routes, reservations and pushes known unflyable. yaat's layouts never change, so its version is constant.
 
 **The full node-and-edge graph is left out.** Searching it is the host's service, and every rule read so far works on routes, stands and alleys. Conflicting stretches come from comparing two routes. Two lanes too close for two large aircraft become a `FieldMap` list when airport-life brings the first reader.
 
@@ -191,6 +203,8 @@ public sealed record RunwayPicture
     public required IReadOnlyList<LeaderPair> Pairs { get; init; }             // 13 by (Follower, Leader)
     public required IReadOnlyList<PastUse> PastUses { get; init; }             // 13 all that can still matter
     public required double? ArrivalCutoffNm { get; init; }                     // 12 a local rule, SFO's 2 NM
+    public required bool OneAtATime { get; init; }                             // 12 one user from hold line to hold line; false in yaat
+    public required string? TurningToEnd { get; init; }                        // 11 nobody new starts for the old end; null = no turn
 }
 
 public enum RunwayUserKind
@@ -239,7 +253,7 @@ public interface IRouteSearch
 }
 
 public enum PushVerdict { Clear, Blocked, Unflyable }
-public sealed record PushOption(string Key, string? EndsOnLane, PushVerdict Verdict, string? BlockedBy);
+public sealed record PushOption(string Key, string? EndsOnLane, PushVerdict Verdict, IReadOnlyList<string> BlockedBy);
 
 public interface IPushCheck
 {
@@ -250,7 +264,7 @@ public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
 
 - **Deterministic:** a service answers for the picture's instant, changes nothing, and gives the same answer to the same question within a tick. The core asks in a fixed order on one thread.
-- **Tickets** name a host route for the current tick only and are never saved. What the core remembers is the `FieldRoute`.
+- **Tickets** name a host route for the current tick only and are never saved. A `Taxi` instruction carries the one that was chosen, good for the tick in which the host applies it, for a host that cannot find a route from names. What the core remembers is the `FieldRoute`.
 - **Cheap:** the core searches a route only for a request it could answer this tick, or to test a reservation that exists. It checks pushes once per asking aircraft per tick. The host may cache, as `PushReplanMemo` does, if results do not depend on the cache.
 - The 750 ft rule on leaving out the current taxiway is wording, so it stays behind `Word`.
 
@@ -267,7 +281,7 @@ public abstract record Instruction
 {
     private Instruction() { }
     public sealed record Contact(string Position) : Instruction;                                 // 1
-    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal) : Instruction;      // 6
+    public sealed record Taxi(IReadOnlyList<string> Taxiways, TaxiGoal Goal, int Ticket) : Instruction;   // 6
     public sealed record Standby(StandbyCause Cause, IReadOnlyList<string> Traffic, string? Stand) : Instruction;   // 6
     public sealed record Push(string OptionKey) : Instruction;                                   // 9
     public sealed record HoldPosition : Instruction;                                             // 9
@@ -291,9 +305,11 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
+**Coming later for a departure** comes with the tower instructions: `ComeLater(double Seconds, string? ForAircraft)`, which a student says as "extend downwind" by sight and as a slower speed on instruments. Its rule brings the rows it reads: how much later an arrival may still come and how long it has the runway, when a departure can be at the runway, how long it needs it and how long it has stood, and whom it stands in the way of.
+
 **Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. YAAT-4432 adds `Behind` and `GiveWayTo` to `Taxi`.
 
-**Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W W1 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. airport-life turns the same instruction into an ask and a line in its log.
+**Wording.** `Host/InstructionWords.cs` turns an instruction into canonical text: `Taxi` to `TAXI T U W 30`, `Standby` to `STBY` plus the reason from `GroundTrafficSaid`. A test words every kind and passes each through `StudentSpeech`. airport-life turns the same instruction into an ask and a line in its log.
 
 **Reports.** The host answers each number:
 
@@ -337,7 +353,7 @@ public sealed record WaitEdge(string Rule, string Waiter, IReadOnlyList<string> 
 
 `CrossingRequest` is today's `CoordinatedCrossing`. The request queue and the reservations are worked out each tick and never saved.
 
-**Save** gives a `TeamState` with sorted lists, fit for JSON. Restoring it and going on gives the same decisions as not stopping.
+**Save** gives a `TeamState` with sorted lists, fit for JSON. All its types and constructors are public, and a `ControllerTeam` built from a state that cannot be throws with the reason. Restoring it and going on gives the same decisions as not stopping.
 
 **Reset** forgets everything except `NextNumber`, so a late report for an old number finds nothing. The transmission count restarts, as the random stream restarts today.
 
@@ -376,7 +392,8 @@ What the core does inside `Tick`: settle the reports, forget aircraft that are g
 - **Threading:** a team is used by one thread at a time. Different teams share nothing that changes.
 - **Time:** any steady clock in seconds. airport-life passes its tick number. Time never goes backwards without `Reset` or a restored state.
 - **Ids:** any stable unique text. Ordinal order breaks ties, so an integer id is padded with zeros.
-- **Errors:** a malformed picture (unsorted, duplicate id) throws. The core never repairs its input.
+- **Nights:** the host may leave out ticks in which no position is `Ai`. A position that comes back to `Ai` starts with no memory of aircraft.
+- **Errors:** a malformed picture (unsorted, duplicate id, a reference to nothing in it, NaN) throws. Whether its values are plausible is the host's to know. The core never repairs its input.
 - **Cost:** no route search on a tick that cannot use one. Everything else is arithmetic over the lists.
 
 ## 8. The migration
