@@ -21,7 +21,6 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
     private readonly ApproveCrossingRule _approveCrossing = new();
     private readonly HandToDepartureRule _handToDeparture = new();
     private readonly AircraftMemos _memos = new(position);
-    private readonly AiPacing _pacing = new();
 
     public AiPositionConfig Position { get; } = position;
 
@@ -30,7 +29,6 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
 
     public void Tick(AiTickContext context)
     {
-        _pacing.BeginTick();
         _memos.KeepPresent(context);
         _memos.SettleOutcomes(context);
 
@@ -40,7 +38,8 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
             Position = Position,
             Jurisdiction = context.View.Jurisdiction(Position),
             Memos = _memos.ByCallsign,
-            Pacing = _pacing,
+            Pacing = _memos.Pacing,
+            Desk = _memos.Desk,
         };
         foreach (IDecisionRule rule in _watchdogs)
         {
@@ -54,7 +53,6 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
     public void Reset()
     {
         _memos.Clear();
-        _pacing.Reset();
         _handToDeparture.Reset();
     }
 }

@@ -1,0 +1,153 @@
+namespace Yaat.ControllerAi.Desks;
+
+/// <summary>
+/// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals and
+/// the rule whose instruction stands.
+/// </summary>
+internal sealed class AircraftMemory
+{
+    /// <summary>How many times an instruction is tried again after its first refusal; then the controller gives up.</summary>
+    public const int MaxRetries = 2;
+
+    /// <summary>How long each refusal so far puts off the next attempt.</summary>
+    public const double RetryBackoffSeconds = 10;
+
+    private readonly HashSet<long> _awaited = [];
+    private (string Rule, long Number)? _standing;
+
+    /// <summary>The rule that is thinking about the aircraft; null when none is.</summary>
+    public string? ThinkingRule { get; private set; }
+
+    /// <summary>Since when <see cref="ThinkingRule"/>, or the last rule that did, has been thinking.</summary>
+    public double ThinkingSinceSeconds { get; private set; }
+
+    /// <summary>The number of the instruction nothing has been reported on yet; null when there is none.</summary>
+    public long? InFlight { get; private set; }
+
+    /// <summary>When the last instruction was given; kept once it is settled.</summary>
+    public double IssuedAtSeconds { get; private set; }
+
+    /// <summary>When the last instruction counts as refused for want of a report; kept once it is settled.</summary>
+    public double DeadlineSeconds { get; private set; }
+
+    /// <summary>Refusals since the last instruction that was carried out.</summary>
+    public int Refusals { get; private set; }
+
+    /// <summary>When a refused aircraft may be told something again; null before any refusal.</summary>
+    public double? NextAttemptAtSeconds { get; private set; }
+
+    /// <summary>The retries are spent: the controller tells the aircraft nothing more.</summary>
+    public bool GaveUp { get; private set; }
+
+    /// <summary>Whether the aircraft may be told something now.</summary>
+    /// <param name="nowSeconds">The time.</param>
+    /// <returns>True with nothing in flight, no refusal backing off and the controller not given up.</returns>
+    public bool CanAct(double nowSeconds) => (InFlight is null) && !GaveUp && ((NextAttemptAtSeconds is not { } next) || (nowSeconds >= next));
+
+    /// <summary>Starts the think time for the rule, unless it is running for it already.</summary>
+    /// <param name="rule">The rule's name.</param>
+    /// <param name="sinceSeconds">When it starts.</param>
+    public void StartThinking(string rule, double sinceSeconds)
+    {
+        if (!string.Equals(ThinkingRule, rule, StringComparison.Ordinal))
+        {
+            ThinkingRule = rule;
+            ThinkingSinceSeconds = sinceSeconds;
+        }
+    }
+
+    /// <summary>Ends the think time if it is the rule's.</summary>
+    /// <param name="rule">The rule's name.</param>
+    public void StopThinking(string rule)
+    {
+        if (string.Equals(ThinkingRule, rule, StringComparison.Ordinal))
+        {
+            ThinkingRule = null;
+        }
+    }
+
+    /// <summary>Notes an instruction as in flight; one still in flight is superseded.</summary>
+    /// <param name="number">Its number.</param>
+    /// <param name="nowSeconds">The time.</param>
+    /// <param name="effectWindowSeconds">How long it may go without a report.</param>
+    public void MarkIssued(long number, double nowSeconds, double effectWindowSeconds)
+    {
+        InFlight = number;
+        IssuedAtSeconds = nowSeconds;
+        DeadlineSeconds = nowSeconds + effectWindowSeconds;
+    }
+
+    /// <summary>Notes that the rule's instruction stands, so the rule does not act again.</summary>
+    /// <param name="rule">The rule's name.</param>
+    /// <param name="number">The instruction's number.</param>
+    public void MarkStanding(string rule, long number) => _standing = (rule, number);
+
+    /// <summary>Whether an instruction of the rule stands.</summary>
+    /// <param name="rule">The rule's name.</param>
+    /// <returns>True until it is refused, dropped or cleared.</returns>
+    public bool IsStanding(string rule) => (_standing is { } standing) && string.Equals(standing.Rule, rule, StringComparison.Ordinal);
+
+    /// <summary>Lets the rule act again after an instruction of its that stood.</summary>
+    /// <param name="rule">The rule's name.</param>
+    public void ClearStanding(string rule)
+    {
+        if (IsStanding(rule))
+        {
+            _standing = null;
+        }
+    }
+
+    /// <summary>Takes in a report on an instruction that is in flight, or accepted and awaited; any other number changes nothing.</summary>
+    /// <param name="report">The report.</param>
+    /// <param name="nowSeconds">The time.</param>
+    /// <returns>True when the number was in flight or awaited.</returns>
+    public bool Settle(InstructionReport report, double nowSeconds)
+    {
+        bool wasInFlight = InFlight == report.Number;
+        if (!_awaited.Remove(report.Number) && !wasInFlight)
+        {
+            return false;
+        }
+
+        if (wasInFlight)
+        {
+            InFlight = null;
+        }
+
+        switch (report.Kind)
+        {
+            case ReportKind.Accepted:
+                _awaited.Add(report.Number);
+                break;
+            case ReportKind.Carried:
+                Refusals = 0;
+                break;
+            case ReportKind.Refused:
+                StopStanding(report.Number);
+                CountRefusal(nowSeconds);
+                break;
+            case ReportKind.Dropped:
+                StopStanding(report.Number);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(report), report.Kind, "Not a kind of report");
+        }
+
+        return true;
+    }
+
+    private void StopStanding(long number)
+    {
+        if (_standing?.Number == number)
+        {
+            _standing = null;
+        }
+    }
+
+    private void CountRefusal(double nowSeconds)
+    {
+        Refusals++;
+        NextAttemptAtSeconds = nowSeconds + (RetryBackoffSeconds * Refusals);
+        GaveUp |= Refusals > MaxRetries;
+    }
+}

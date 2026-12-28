@@ -1,3 +1,6 @@
+using Yaat.ControllerAi;
+using Yaat.ControllerAi.Desks;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.ControllerAi.Rules;
@@ -9,6 +12,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 public sealed class AiRuleScope
 {
     private GroundRequestQueue? _queue;
+    private Desk? _desk;
 
     public required AiTickContext Tick { get; init; }
 
@@ -22,9 +26,19 @@ public sealed class AiRuleScope
     public required AiPacing Pacing { get; init; }
 
     /// <summary>Grace past the pilot-reaction delay after which an issued command whose effect never showed counts as rejected.</summary>
-    public const double EffectGraceSeconds = 15;
+    public const double EffectGraceSeconds = Desk.EffectGraceSeconds;
 
     public double Now => Tick.ElapsedSeconds;
+
+    /// <summary>
+    /// The position's desk in the core. A brain hands every scope its one desk; a scope made without one, for a rule run alone,
+    /// sets one up over its own memos and pacing.
+    /// </summary>
+    internal Desk Desk
+    {
+        get => _desk ??= DeskOfItsOwn();
+        init => _desk = value;
+    }
 
     /// <summary>
     /// Ground's pending requests for this tick in the order it serves them, ranked on first use
@@ -46,50 +60,57 @@ public sealed class AiRuleScope
     public GroundWaitGraph Waits { get; init; } = new();
 
     /// <summary>
-    /// The single way a decision rule acts: starts (or continues) the aircraft's think-time clock for the rule, and once
-    /// the think time has elapsed and the position may transmit, issues the command and records it as in flight on the
-    /// memo. Returns false when the rule must try again on a later tick.
+    /// The single way a decision rule outside the core acts: starts (or continues) the aircraft's think-time clock for the rule,
+    /// and once the think time has elapsed and the position may transmit, issues the command under the number the desk gives
+    /// it. Returns false when the rule must try again on a later tick.
     /// </summary>
-    public bool TryIssue(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent)
-    {
-        memo.Observe(intent.Rule, Now);
-        return TryIssueAfterThinking(aircraft, memo, canonical, intent, memo.ObservedAtSeconds);
-    }
+    public bool TryIssue(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent) =>
+        Send(aircraft.Callsign, memo, canonical, intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
 
     /// <summary>
     /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from the request's first ask, so a
     /// later asker never jumps one that asked first only because its clock restarted; it never ends on the tick the rule
     /// first notices the request, so the position has seen every other request of that tick before it answers one.
     /// </summary>
-    public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request)
-    {
-        memo.Observe(intent.Rule, Now);
-        return (Now > memo.ObservedAtSeconds) && TryIssueAfterThinking(aircraft, memo, canonical, intent, request.FirstRequestedAtSeconds);
-    }
+    public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request) =>
+        Send(
+            aircraft.Callsign,
+            memo,
+            canonical,
+            intent,
+            Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.FirstRequestedAtSeconds)
+        );
 
-    private bool TryIssueAfterThinking(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, double thinkFromSeconds)
+    /// <summary>Words an instruction a core rule gave at <see cref="Desk"/> and issues it.</summary>
+    internal void Send(IssuedInstruction issued) =>
+        Send(
+            issued.AircraftId,
+            new MemoTable(Memos).MemoFor(issued.AircraftId),
+            InstructionWords.For(issued.Instruction),
+            new AiIntent(issued.Why.Rule, issued.Why.Detail),
+            issued.Number
+        );
+
+    public AiAircraftMemo MemoFor(AircraftState aircraft) => new MemoTable(Memos).MemoFor(aircraft.Callsign);
+
+    private bool Send(string callsign, AiAircraftMemo memo, string canonical, AiIntent intent, long? number)
     {
-        if ((Now < thinkFromSeconds + AiPacing.ThinkTimeSeconds(aircraft.Callsign, intent.Rule)) || !Pacing.CanTransmit(Now))
+        if (number is not { } issued)
         {
             return false;
         }
 
-        var request = new AiCommandRequest(Position, aircraft.Callsign, canonical, intent);
+        var request = new AiCommandRequest(issued, Position, callsign, canonical, intent);
         Tick.Sink.Issue(request);
-        memo.MarkIssued(request, Now, Tick.Scenario.CommandRunDelayMaxSeconds + EffectGraceSeconds);
-        Pacing.MarkTransmitted(Now, Tick.AiRng);
+        memo.RememberRequest(request);
         return true;
     }
 
-    public AiAircraftMemo MemoFor(AircraftState aircraft)
+    private Desk DeskOfItsOwn()
     {
-        if (!Memos.TryGetValue(aircraft.Callsign, out AiAircraftMemo? memo))
-        {
-            memo = new AiAircraftMemo();
-            Memos[aircraft.Callsign] = memo;
-        }
-
-        return memo;
+        var desk = new Desk(Position.PositionId, Pacing.Core, Tick.Numbers, new MemoTable(Memos));
+        desk.BeginTick(Now, Tick.Scenario.CommandRunDelayMaxSeconds + EffectGraceSeconds);
+        return desk;
     }
 
     /// <summary>

@@ -1,0 +1,156 @@
+using Xunit;
+using Yaat.ControllerAi.Desks;
+
+namespace Yaat.ControllerAi.Tests;
+
+/// <summary>What a report does to the memory of one aircraft, and the ledger of refusals.</summary>
+public class AircraftMemoryTests
+{
+    private const string Rule = "probe";
+
+    [Fact]
+    public void Refusals_BackOffLongerEachTime_AndTheThirdGivesUp()
+    {
+        var memory = new AircraftMemory();
+        Assert.True(memory.CanAct(0));
+
+        Refuse(memory, 1, 12);
+        Assert.False(memory.CanAct(21.9));
+        Assert.True(memory.CanAct(22));
+
+        Refuse(memory, 2, 23);
+        Assert.False(memory.CanAct(42.9));
+        Assert.True(memory.CanAct(43));
+        Assert.False(memory.GaveUp);
+
+        Refuse(memory, 3, 44);
+        Assert.True(memory.GaveUp);
+        Assert.False(memory.CanAct(10_000));
+    }
+
+    [Fact]
+    public void CarriedInstruction_ClearsTheRefusals()
+    {
+        var memory = new AircraftMemory();
+        Refuse(memory, 1, 1);
+        memory.MarkIssued(2, 11, 15);
+
+        Assert.True(memory.Settle(Report(2, ReportKind.Carried), 12));
+
+        Assert.Equal(0, memory.Refusals);
+        Assert.True(memory.CanAct(12));
+    }
+
+    [Theory]
+    [InlineData(ReportKind.Accepted, 1, true)]
+    [InlineData(ReportKind.Carried, 0, true)]
+    [InlineData(ReportKind.Refused, 2, false)]
+    [InlineData(ReportKind.Dropped, 1, false)]
+    public void ReportOnTheInstructionInFlight_SettlesIt(ReportKind kind, int refusals, bool stands)
+    {
+        AircraftMemory memory = RefusedOnceThenIssued(2);
+
+        Assert.True(memory.Settle(Report(2, kind), 20));
+
+        Assert.Null(memory.InFlight);
+        Assert.Equal(refusals, memory.Refusals);
+        Assert.Equal(stands, memory.IsStanding(Rule));
+    }
+
+    [Theory]
+    [InlineData(ReportKind.Accepted)]
+    [InlineData(ReportKind.Carried)]
+    [InlineData(ReportKind.Refused)]
+    [InlineData(ReportKind.Dropped)]
+    public void ReportOnANumberNotWaitedFor_ChangesNothing(ReportKind kind)
+    {
+        AircraftMemory memory = RefusedOnceThenIssued(2);
+
+        // Number 1 is settled, and 99 was never given.
+        Assert.False(memory.Settle(Report(1, kind), 20));
+        Assert.False(memory.Settle(Report(99, kind), 20));
+
+        Assert.Equal(2, memory.InFlight);
+        Assert.Equal(1, memory.Refusals);
+        Assert.Equal(11, memory.NextAttemptAtSeconds);
+        Assert.True(memory.IsStanding(Rule));
+    }
+
+    [Theory]
+    [InlineData(ReportKind.Accepted, 1)]
+    [InlineData(ReportKind.Carried, 0)]
+    [InlineData(ReportKind.Refused, 2)]
+    [InlineData(ReportKind.Dropped, 1)]
+    public void SecondReportOnAnAcceptedInstruction_Counts_AndLeavesANewerOneInFlight(ReportKind second, int refusals)
+    {
+        AircraftMemory memory = RefusedOnceThenIssued(2);
+        memory.Settle(Report(2, ReportKind.Accepted), 12);
+        memory.MarkIssued(3, 13, 15);
+
+        Assert.True(memory.Settle(Report(2, second), 20));
+
+        Assert.Equal(3, memory.InFlight);
+        Assert.Equal(refusals, memory.Refusals);
+        Assert.Equal(second == ReportKind.Accepted, memory.Settle(Report(2, ReportKind.Carried), 21));
+    }
+
+    [Fact]
+    public void SupersededInstruction_IsNotWaitedFor()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 0, 15);
+        memory.MarkIssued(2, 5, 15);
+
+        Assert.False(memory.Settle(Report(1, ReportKind.Refused), 6));
+
+        Assert.Equal(2, memory.InFlight);
+        Assert.Equal(0, memory.Refusals);
+    }
+
+    [Fact]
+    public void RefusalOfAnOlderInstruction_LeavesTheMarkOfTheOneThatStands()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 0, 15);
+        memory.Settle(Report(1, ReportKind.Accepted), 1);
+        memory.MarkIssued(2, 5, 15);
+        memory.MarkStanding(Rule, 2);
+
+        memory.Settle(Report(1, ReportKind.Refused), 6);
+
+        Assert.True(memory.IsStanding(Rule));
+    }
+
+    [Fact]
+    public void OnlyTheRuleThatIsThinking_KeepsAndEndsItsThinkTime()
+    {
+        var memory = new AircraftMemory();
+        memory.StartThinking(Rule, 10);
+        memory.StartThinking(Rule, 12);
+        memory.StopThinking("another");
+        Assert.Equal((Rule, 10), (memory.ThinkingRule, memory.ThinkingSinceSeconds));
+
+        memory.StartThinking("another", 13);
+        Assert.Equal(("another", 13), (memory.ThinkingRule, memory.ThinkingSinceSeconds));
+
+        memory.StopThinking("another");
+        Assert.Null(memory.ThinkingRule);
+    }
+
+    private static AircraftMemory RefusedOnceThenIssued(long number)
+    {
+        var memory = new AircraftMemory();
+        Refuse(memory, 1, 1);
+        memory.MarkIssued(number, 11, 15);
+        memory.MarkStanding(Rule, number);
+        return memory;
+    }
+
+    private static void Refuse(AircraftMemory memory, long number, double nowSeconds)
+    {
+        memory.MarkIssued(number, nowSeconds, 15);
+        Assert.True(memory.Settle(Report(number, ReportKind.Refused), nowSeconds));
+    }
+
+    private static InstructionReport Report(long number, ReportKind kind) => new(number, kind, null);
+}

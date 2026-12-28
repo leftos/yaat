@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.Data;
 using Yaat.Sim.Simulation;
@@ -9,9 +10,9 @@ namespace Yaat.Sim.ControllerAi;
 /// pilots know whom to call), turns last tick's command outcomes into <see cref="AiAnomalyKind.CommandRejected"/>
 /// records, builds the world view, and ticks each active brain in (role rank, position id) order. The commands the
 /// brains issue are held until every brain has run, then passed to the sink in issue order, so no brain decides on what
-/// another did in the same tick. Owns the AI's RNG stream so AI variability never perturbs the pilot or physics streams;
-/// the stream is re-seeded on <see cref="Reset"/> rather than snapshotted (a rewind is not bit-identical for the AI, by
-/// design).
+/// another did in the same tick. The AI's variability is drawn from its seed by address, never from the pilot or physics
+/// streams. <see cref="Reset"/> forgets what the brains remember rather than restoring it from a snapshot (a rewind is not
+/// bit-identical for the AI, by design); only the numbering of instructions goes on.
 /// </summary>
 public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IAiStaffing staffing, IAiCommandSink sink, ControllerAiConfig config)
 {
@@ -24,7 +25,11 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
 
     public ControllerAiConfig Config { get; } = config;
 
-    public SerializableRandom AiRng { get; private set; } = new SerializableRandom(config.Seed);
+    /// <summary>
+    /// Numbers the instructions of every brain. A reset does not set it back, so a late outcome of an earlier command matches
+    /// nothing.
+    /// </summary>
+    public InstructionNumbers Numbers { get; } = new();
 
     /// <summary>Per-airport runway-in-use decisions shared by every brain; re-resolved after a reset.</summary>
     public RunwayInUseState RunwayInUse { get; } = new(FacilityOpsDatabase.For);
@@ -76,7 +81,8 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             World = inputs.World,
             Sink = issued,
             Staffing = Staffing,
-            AiRng = AiRng,
+            Seed = Config.Seed,
+            Numbers = Numbers,
             ElapsedSeconds = now,
             Anomalies = scenario.AiAnomalies,
             Outcomes = outcomes,
@@ -120,7 +126,6 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
 
     public void Reset()
     {
-        AiRng = new SerializableRandom(Config.Seed);
         RunwayInUse.Clear();
         Coordination.Clear();
         foreach (IPositionBrain brain in Brains)

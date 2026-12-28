@@ -3245,7 +3245,7 @@ public class GroundRulesTests
     {
         for (int attempt = 0; attempt <= AiAircraftMemo.MaxRetries; attempt++)
         {
-            memo.MarkIssued(new AiCommandRequest(ground, callsign, "STBY", new AiIntent("test", "rejected")), now, 1);
+            memo.MarkIssued(new AiCommandRequest(1, ground, callsign, "STBY", new AiIntent("test", "rejected")), now, 1);
             memo.Complete(success: false, now);
         }
 

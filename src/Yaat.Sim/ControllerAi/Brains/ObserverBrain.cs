@@ -18,14 +18,13 @@ public sealed class ObserverBrain(AiPositionConfig position) : IPositionBrain
     ];
 
     private readonly AircraftMemos _memos = new(position);
-    private readonly AiPacing _pacing = new();
 
     public AiPositionConfig Position => position;
 
     public void Tick(AiTickContext context)
     {
-        _pacing.BeginTick();
         _memos.KeepPresent(context);
+        _memos.BeginTick(context);
 
         var scope = new AiRuleScope
         {
@@ -33,7 +32,8 @@ public sealed class ObserverBrain(AiPositionConfig position) : IPositionBrain
             Position = Position,
             Jurisdiction = context.View.Jurisdiction(Position),
             Memos = _memos.ByCallsign,
-            Pacing = _pacing,
+            Pacing = _memos.Pacing,
+            Desk = _memos.Desk,
         };
         foreach (IDecisionRule rule in _rules)
         {
@@ -41,9 +41,5 @@ public sealed class ObserverBrain(AiPositionConfig position) : IPositionBrain
         }
     }
 
-    public void Reset()
-    {
-        _memos.Clear();
-        _pacing.Reset();
-    }
+    public void Reset() => _memos.Clear();
 }

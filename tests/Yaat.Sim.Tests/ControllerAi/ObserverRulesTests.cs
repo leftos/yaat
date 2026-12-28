@@ -849,7 +849,7 @@ public class ObserverRulesTests
             Position = position,
             Jurisdiction = context.View.Jurisdiction(position),
             Memos = memos,
-            Pacing = new AiPacing(),
+            Pacing = new AiPacing(1, position.PositionId),
         };
     }
 }

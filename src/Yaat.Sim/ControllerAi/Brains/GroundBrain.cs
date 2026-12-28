@@ -27,7 +27,6 @@ public sealed class GroundBrain : IPositionBrain
     private readonly AnswerTaxiInRule _taxiIn = new();
     private readonly IQueueServingRule[] _servers;
     private readonly AircraftMemos _memos;
-    private readonly AiPacing _pacing = new();
     private readonly GroundWaitGraph _waitGraph = new();
 
     public GroundBrain(AiPositionConfig position)
@@ -44,7 +43,6 @@ public sealed class GroundBrain : IPositionBrain
 
     public void Tick(AiTickContext context)
     {
-        _pacing.BeginTick();
         IReadOnlySet<string> present = _memos.KeepPresent(context);
         _waitGraph.KeepOnly(present);
 
@@ -60,7 +58,8 @@ public sealed class GroundBrain : IPositionBrain
             Position = Position,
             Jurisdiction = context.View.Jurisdiction(Position),
             Memos = _memos.ByCallsign,
-            Pacing = _pacing,
+            Pacing = _memos.Pacing,
+            Desk = _memos.Desk,
             Waits = _waitGraph,
         };
         foreach (IDecisionRule rule in _watchdogs)
@@ -112,7 +111,6 @@ public sealed class GroundBrain : IPositionBrain
     public void Reset()
     {
         _memos.Clear();
-        _pacing.Reset();
         _handToLocal.Reset();
         _pushOffStand.Reset();
         _taxiOut.Reset();

@@ -118,7 +118,7 @@ internal sealed class RuleProbe(SimulationEngine engine, params AiPositionConfig
     /// <summary>The aircraft a test evaluates over, when it keeps one list for every evaluation.</summary>
     public List<AircraftState> World { get; init; } = [];
 
-    private readonly AiPacing _pacing = new();
+    private readonly AiPacing _pacing = new(1, staffed[0].PositionId);
 
     public AiRuleScope Scope(IReadOnlyList<AircraftState> aircraft, double now)
     {

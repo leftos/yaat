@@ -1,11 +1,24 @@
+using Yaat.ControllerAi;
+using Yaat.ControllerAi.Desks;
+using Yaat.Sim.ControllerAi.Host;
+
 namespace Yaat.Sim.ControllerAi.Brains;
 
 /// <summary>
-/// One brain's per-aircraft memos: they remember what was issued and what is awaited, and last tick's outcomes settle them
-/// before any rule runs.
+/// One brain's per-aircraft memos and the core's desk over them: they remember what was issued and what is awaited, and last
+/// tick's outcomes settle them before any rule runs.
 /// </summary>
 internal sealed class AircraftMemos(AiPositionConfig position)
 {
+    private AiPacing? _pacing;
+    private Desk? _desk;
+
+    /// <summary>The position's pacing, the same instance for the brain's life; there from the first tick on.</summary>
+    public AiPacing Pacing => _pacing ?? throw NoTickYet();
+
+    /// <summary>The position's desk, the same instance for the brain's life; there from the first tick on.</summary>
+    public Desk Desk => _desk ?? throw NoTickYet();
+
     /// <summary>The memos by callsign (ordinal), the same instance for the brain's life.</summary>
     public Dictionary<string, AiAircraftMemo> ByCallsign { get; } = new(StringComparer.Ordinal);
 
@@ -21,51 +34,56 @@ internal sealed class AircraftMemos(AiPositionConfig position)
         return present;
     }
 
+    /// <summary>Starts the desk's tick; the first one sets up the desk from the tick's seed and numbering.</summary>
+    public void BeginTick(AiTickContext context)
+    {
+        _pacing ??= new AiPacing(context.Seed, position.PositionId);
+        _desk ??= new Desk(position.PositionId, _pacing.Core, context.Numbers, new MemoTable(ByCallsign));
+        _desk.BeginTick(context.ElapsedSeconds, context.Scenario.CommandRunDelayMaxSeconds + Desk.EffectGraceSeconds);
+    }
+
     /// <summary>
-    /// Matches the host's outcomes to the in-flight memos; an in-flight command whose outcome never arrived by its
-    /// effect deadline counts as rejected, so the brain never waits on it forever.
+    /// Starts the desk's tick and reports the host's outcomes to it by number. A refused command's memo forgets what the command
+    /// was to bring about, and so does that of an in-flight command whose outcome never arrived by its effect deadline, which
+    /// counts as rejected, so the brain never waits on it forever.
     /// </summary>
     public void SettleOutcomes(AiTickContext context)
     {
-        foreach (AiCommandOutcome outcome in context.Outcomes)
-        {
-            if (!string.Equals(outcome.Request.From.PositionId, position.PositionId, StringComparison.Ordinal))
-            {
-                continue;
-            }
+        BeginTick(context);
+        Settlement settled = Desk.Settle([
+            .. context
+                .Outcomes.Where(outcome => string.Equals(outcome.Request.From.PositionId, position.PositionId, StringComparison.Ordinal))
+                .Select(outcome => new InstructionReport(
+                    outcome.Request.Number,
+                    outcome.Success ? ReportKind.Carried : ReportKind.Refused,
+                    outcome.Reason
+                )),
+        ]);
 
-            if (
-                ByCallsign.TryGetValue(outcome.Request.Callsign, out AiAircraftMemo? memo)
-                && memo.InFlight is { } inFlight
-                && Matches(inFlight, outcome.Request)
-            )
-            {
-                memo.Complete(outcome.Success, context.ElapsedSeconds);
-            }
+        foreach (SettledInstruction refused in settled.Refused)
+        {
+            ByCallsign[refused.AircraftId].ForgetRefused();
         }
 
-        foreach ((string? callsign, AiAircraftMemo? memo) in ByCallsign.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        foreach (SettledInstruction expired in settled.Expired)
         {
-            if (memo.InFlight is { } stale && (context.ElapsedSeconds > memo.EffectDeadlineSeconds))
-            {
-                context.Anomalies.Record(
-                    AiAnomalyKind.CommandRejected,
-                    position.PositionId,
-                    callsign,
-                    context.ElapsedSeconds,
-                    $"{stale.Canonical}: no outcome by the effect deadline ({stale.Intent.Rule})"
-                );
-                memo.Complete(success: false, context.ElapsedSeconds);
-            }
+            AiCommandRequest? stale = ByCallsign[expired.AircraftId].ForgetRefused();
+            context.Anomalies.Record(
+                AiAnomalyKind.CommandRejected,
+                position.PositionId,
+                expired.AircraftId,
+                context.ElapsedSeconds,
+                $"{stale?.Canonical}: no outcome by the effect deadline ({stale?.Intent.Rule})"
+            );
         }
     }
 
-    public void Clear() => ByCallsign.Clear();
+    /// <summary>Forgets every aircraft and the pacing.</summary>
+    public void Clear()
+    {
+        ByCallsign.Clear();
+        _desk?.Reset();
+    }
 
-    private static bool Matches(AiCommandRequest inFlight, AiCommandRequest reported) =>
-        ReferenceEquals(inFlight, reported)
-        || (
-            string.Equals(inFlight.Callsign, reported.Callsign, StringComparison.Ordinal)
-            && string.Equals(inFlight.Canonical, reported.Canonical, StringComparison.Ordinal)
-        );
+    private static InvalidOperationException NoTickYet() => new($"Call {nameof(BeginTick)} or {nameof(SettleOutcomes)} first");
 }

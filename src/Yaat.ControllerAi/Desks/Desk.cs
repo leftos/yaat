@@ -1,0 +1,190 @@
+namespace Yaat.ControllerAi.Desks;
+
+/// <summary>An instruction whose number was settled, and the aircraft it was for.</summary>
+/// <param name="Number">The instruction's number.</param>
+/// <param name="AircraftId">The aircraft's id.</param>
+internal readonly record struct SettledInstruction(long Number, string AircraftId);
+
+/// <summary>The instructions one settling counted as refused.</summary>
+/// <param name="Refused">Those reported refused, in the order of the reports.</param>
+/// <param name="Expired">Those with no report by their deadline, by aircraft id, ordinal.</param>
+internal sealed record Settlement(IReadOnlyList<SettledInstruction> Refused, IReadOnlyList<SettledInstruction> Expired);
+
+/// <summary>
+/// One controller's desk, for the position's life: the clock, the pacing of its frequency, what it remembers of each aircraft
+/// and the numbering of what it says. The rules of the position keep none of that.
+/// </summary>
+/// <param name="positionId">The position's id.</param>
+/// <param name="pacing">The position's pacing.</param>
+/// <param name="numbers">The counter the positions of the run share.</param>
+/// <param name="memories">Where the position's memories are kept.</param>
+internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers numbers, IAircraftMemories memories)
+{
+    /// <summary>How long past the longest delay before a pilot acts an instruction may still go without a report.</summary>
+    public const double EffectGraceSeconds = 15;
+
+    private readonly List<IssuedInstruction> _issued = [];
+    private double _nowSeconds;
+    private double _effectWindowSeconds;
+
+    /// <summary>What <see cref="TryIssue"/> gave out this tick, in order.</summary>
+    public IReadOnlyList<IssuedInstruction> IssuedThisTick => _issued;
+
+    /// <summary>Starts a tick.</summary>
+    /// <param name="nowSeconds">The time of the tick.</param>
+    /// <param name="effectWindowSeconds">
+    /// How long an instruction given in this tick may go without a report: the longest delay before a pilot acts, and
+    /// <see cref="EffectGraceSeconds"/>.
+    /// </param>
+    public void BeginTick(double nowSeconds, double effectWindowSeconds)
+    {
+        _nowSeconds = nowSeconds;
+        _effectWindowSeconds = effectWindowSeconds;
+        _issued.Clear();
+        pacing.BeginTick();
+    }
+
+    /// <summary>
+    /// Takes in the host's reports, in their order, then counts every instruction past its deadline as refused. A report on a
+    /// number the desk does not wait for changes nothing.
+    /// </summary>
+    /// <param name="reports">The reports since the last tick.</param>
+    /// <returns>What was refused and what expired.</returns>
+    public Settlement Settle(IReadOnlyList<InstructionReport> reports)
+    {
+        var refused = new List<SettledInstruction>();
+        foreach (InstructionReport report in reports)
+        {
+            if ((TakeIn(report) is { } aircraftId) && (report.Kind == ReportKind.Refused))
+            {
+                refused.Add(new SettledInstruction(report.Number, aircraftId));
+            }
+        }
+
+        var expired = new List<SettledInstruction>();
+        foreach ((string aircraftId, AircraftMemory memory) in memories.All.OrderBy(entry => entry.AircraftId, StringComparer.Ordinal))
+        {
+            if ((memory.InFlight is { } number) && (_nowSeconds > memory.DeadlineSeconds))
+            {
+                memory.Settle(new InstructionReport(number, ReportKind.Refused, "no report by the deadline"), _nowSeconds);
+                expired.Add(new SettledInstruction(number, aircraftId));
+            }
+        }
+
+        return new Settlement(refused, expired);
+    }
+
+    /// <summary>
+    /// Whether the rule may act for the aircraft now: no instruction of its stands, nothing is in flight, no refusal is backing
+    /// off and the controller has not given up.
+    /// </summary>
+    public bool CanAct(string rule, string aircraftId) =>
+        (memories.Find(aircraftId) is not { } memory) || (!memory.IsStanding(rule) && memory.CanAct(_nowSeconds));
+
+    /// <summary>The rule applies to the aircraft: its think time starts, or goes on.</summary>
+    public void Notice(string rule, string aircraftId) => memories.For(aircraftId).StartThinking(rule, _nowSeconds);
+
+    /// <summary>The rule does not apply to the aircraft: a think time it started is forgotten.</summary>
+    public void Forget(string rule, string aircraftId) => memories.Find(aircraftId)?.StopThinking(rule);
+
+    /// <summary>
+    /// Gives the instruction once the think time of <see cref="Reason.Rule"/> is over and the frequency is free. It then stands:
+    /// the rule may not act for the aircraft again until it is refused, dropped or cleared.
+    /// </summary>
+    /// <returns>False when the rule must try again on a later tick.</returns>
+    public bool TryIssue(string aircraftId, Instruction instruction, Reason why)
+    {
+        AircraftMemory memory = memories.For(aircraftId);
+        if (TryInstruct(memory, aircraftId, why.Rule) is not { } number)
+        {
+            return false;
+        }
+
+        memory.MarkStanding(why.Rule, number);
+        _issued.Add(new IssuedInstruction(number, positionId, aircraftId, instruction, why));
+        return true;
+    }
+
+    /// <summary>
+    /// The number of an instruction the host words itself, once the rule's think time is over and the frequency is free. The
+    /// instruction is then in flight.
+    /// </summary>
+    /// <param name="memory">The aircraft's memory.</param>
+    /// <param name="aircraftId">The aircraft's id.</param>
+    /// <param name="rule">The rule's name.</param>
+    /// <returns>Null when the rule must try again on a later tick.</returns>
+    public long? TryInstruct(AircraftMemory memory, string aircraftId, string rule) =>
+        TryTransmit(memory, aircraftId, rule) ? MarkIssued(memory) : null;
+
+    /// <summary>
+    /// <see cref="TryInstruct"/> for the answer to a pilot's request: the think time runs from the first ask, so a later asker
+    /// never goes ahead only because another's think time started again. It never ends on the tick the rule notices the
+    /// request, so the controller has seen every request of that tick before it answers one.
+    /// </summary>
+    /// <param name="memory">The aircraft's memory.</param>
+    /// <param name="aircraftId">The aircraft's id.</param>
+    /// <param name="rule">The rule's name.</param>
+    /// <param name="firstAskedAtSeconds">When the pilot first asked.</param>
+    /// <returns>Null when the rule must try again on a later tick.</returns>
+    public long? TryAnswer(AircraftMemory memory, string aircraftId, string rule, double firstAskedAtSeconds)
+    {
+        memory.StartThinking(rule, _nowSeconds);
+        bool noticedEarlier = _nowSeconds > memory.ThinkingSinceSeconds;
+        return (noticedEarlier && TryTransmitAfter(firstAskedAtSeconds, aircraftId, rule)) ? MarkIssued(memory) : null;
+    }
+
+    /// <summary>
+    /// Takes the frequency for something that is no instruction to the aircraft, a call to another position about it, once the
+    /// rule's think time is over and the frequency is free.
+    /// </summary>
+    /// <param name="memory">The aircraft's memory.</param>
+    /// <param name="aircraftId">The aircraft's id.</param>
+    /// <param name="rule">The rule's name.</param>
+    /// <returns>False when the rule must try again on a later tick.</returns>
+    public bool TryTransmit(AircraftMemory memory, string aircraftId, string rule)
+    {
+        memory.StartThinking(rule, _nowSeconds);
+        return TryTransmitAfter(memory.ThinkingSinceSeconds, aircraftId, rule);
+    }
+
+    /// <summary>Forgets every aircraft and every transmission. The numbering goes on.</summary>
+    public void Reset()
+    {
+        memories.Clear();
+        pacing.Reset();
+        _issued.Clear();
+    }
+
+    private bool TryTransmitAfter(double thinkFromSeconds, string aircraftId, string rule)
+    {
+        if ((_nowSeconds < thinkFromSeconds + Pacing.ThinkSeconds(aircraftId, rule)) || !pacing.CanTransmit(_nowSeconds))
+        {
+            return false;
+        }
+
+        pacing.MarkTransmitted(_nowSeconds);
+        return true;
+    }
+
+    private long MarkIssued(AircraftMemory memory)
+    {
+        long number = numbers.Next();
+        memory.MarkIssued(number, _nowSeconds, _effectWindowSeconds);
+        return number;
+    }
+
+    /// <summary>Takes in one report.</summary>
+    /// <returns>The aircraft it is about; null when the desk does not wait for that number.</returns>
+    private string? TakeIn(InstructionReport report)
+    {
+        foreach ((string aircraftId, AircraftMemory memory) in memories.All)
+        {
+            if (memory.Settle(report, _nowSeconds))
+            {
+                return aircraftId;
+            }
+        }
+
+        return null;
+    }
+}

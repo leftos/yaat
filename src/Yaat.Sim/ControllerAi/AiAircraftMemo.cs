@@ -1,3 +1,5 @@
+using Yaat.ControllerAi;
+using Yaat.ControllerAi.Desks;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 
@@ -13,7 +15,6 @@ public enum GroundIntent
     CrossingIssued,
     HandedToLocal,
     TaxiInIssued,
-    HandedToDeparture,
 }
 
 /// <summary>
@@ -27,18 +28,24 @@ public enum GroundIntent
 public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, double IssuedAtSeconds, TaxiRoute? AssignedBefore);
 
 /// <summary>
-/// What a brain remembers about one aircraft between ticks: the watchdog's movement anchor, the last command it issued
-/// and whether the outcome is still pending, the bounded-retry ledger, and when a rule first started applying (the
-/// think-time base). Never snapshotted; every field is re-derivable from world state or safe to reset — a reset costs
-/// timing (a think time restarts, a transfer may be repeated), never correctness.
+/// What a brain remembers about one aircraft between ticks. The core's <see cref="AircraftMemory"/> holds the think time, the
+/// instruction in flight, the bounded-retry ledger and the mark of an instruction that stands; this class adds what only the
+/// rules outside the core read: the watchdog's movement anchor, the last intent, the crossing asked for, the issued and the
+/// held taxi, and the text of the last command. Never snapshotted; every field is re-derivable from world state or safe to
+/// reset — a reset costs timing (a think time restarts, a transfer may be repeated), never correctness.
 /// </summary>
 public sealed class AiAircraftMemo
 {
     /// <summary>The bounded-retry budget: an attempt plus this many retries, then the brain leaves the aircraft alone.</summary>
-    public const int MaxRetries = 2;
+    public const int MaxRetries = AircraftMemory.MaxRetries;
 
     /// <summary>Backoff per accumulated rejection before the next attempt.</summary>
-    public const double RetryBackoffSeconds = 10;
+    public const double RetryBackoffSeconds = AircraftMemory.RetryBackoffSeconds;
+
+    private AiCommandRequest? _lastRequest;
+
+    /// <summary>The core's memory of the aircraft.</summary>
+    internal AircraftMemory Memory { get; } = new();
 
     /// <summary>Where the aircraft last made net progress, and when — the stuck-aircraft watchdog's anchor.</summary>
     public LatLon? MovementAnchor { get; set; }
@@ -54,24 +61,24 @@ public sealed class AiAircraftMemo
     public bool SeenByHandToLocal { get; set; }
 
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
-    public AiCommandRequest? InFlight { get; private set; }
+    public AiCommandRequest? InFlight => (Memory.InFlight == _lastRequest?.Number) ? _lastRequest : null;
 
-    public double IssuedAtSeconds { get; private set; }
+    public double IssuedAtSeconds => Memory.IssuedAtSeconds;
 
     /// <summary>Past this time an in-flight command whose effect never showed up counts as rejected.</summary>
-    public double EffectDeadlineSeconds { get; private set; }
+    public double EffectDeadlineSeconds => Memory.DeadlineSeconds;
 
-    public int Rejections { get; private set; }
+    public int Rejections => Memory.Refusals;
 
     /// <summary>The retry budget is spent: the brain stops commanding this aircraft (the watchdogs still watch it).</summary>
-    public bool GaveUp { get; private set; }
+    public bool GaveUp => Memory.GaveUp;
 
-    public double NextAttemptAtSeconds { get; private set; }
+    public double NextAttemptAtSeconds => Memory.NextAttemptAtSeconds ?? double.NegativeInfinity;
 
     /// <summary>The rule whose guard currently applies to the aircraft, and since when.</summary>
-    public string? ObservedRule { get; private set; }
+    public string? ObservedRule => Memory.ThinkingRule;
 
-    public double ObservedAtSeconds { get; private set; }
+    public double ObservedAtSeconds => Memory.ThinkingSinceSeconds;
 
     /// <summary>The hold-short node of the crossing the brain last cleared (or asked Local to approve).</summary>
     public int? PendingCrossingNodeId { get; set; }
@@ -105,54 +112,48 @@ public sealed class AiAircraftMemo
     /// </summary>
     internal HeldTaxi? HeldTaxi { get; set; }
 
-    public bool CanAct(double now) => (InFlight is null) && !GaveUp && (now >= NextAttemptAtSeconds);
+    public bool CanAct(double now) => Memory.CanAct(now);
 
     /// <summary>Starts the think-time clock for <paramref name="rule"/> unless it is already running for it.</summary>
-    public void Observe(string rule, double now)
-    {
-        if (!string.Equals(ObservedRule, rule, StringComparison.Ordinal))
-        {
-            ObservedRule = rule;
-            ObservedAtSeconds = now;
-        }
-    }
+    public void Observe(string rule, double now) => Memory.StartThinking(rule, now);
 
     /// <summary>Stops the think-time clock when the rule's guard no longer applies.</summary>
-    public void ForgetObservation(string rule)
-    {
-        if (string.Equals(ObservedRule, rule, StringComparison.Ordinal))
-        {
-            ObservedRule = null;
-        }
-    }
+    public void ForgetObservation(string rule) => Memory.StopThinking(rule);
 
+    /// <summary>Marks a command as in flight, as the desk does when a rule issues one.</summary>
     public void MarkIssued(AiCommandRequest request, double now, double effectWindowSeconds)
     {
-        InFlight = request;
-        IssuedAtSeconds = now;
-        EffectDeadlineSeconds = now + effectWindowSeconds;
+        Memory.MarkIssued(request.Number, now, effectWindowSeconds);
+        RememberRequest(request);
     }
 
     /// <summary>
-    /// Records the host's verdict on the in-flight command: a success clears the ledger, a rejection backs off and eventually
-    /// gives up.
+    /// Settles the in-flight command on the host's verdict, as its report does through the desk: a success clears the ledger, a
+    /// rejection backs off and eventually gives up. With nothing in flight it changes nothing.
     /// </summary>
     public void Complete(bool success, double now)
     {
-        InFlight = null;
-        if (success)
+        if (Memory.InFlight is not { } number)
         {
-            Rejections = 0;
             return;
         }
 
-        Rejections++;
+        Memory.Settle(new InstructionReport(number, success ? ReportKind.Carried : ReportKind.Refused, null), now);
+        if (!success)
+        {
+            ForgetRefused();
+        }
+    }
+
+    /// <summary>Keeps the text of the command the desk has just numbered.</summary>
+    internal void RememberRequest(AiCommandRequest request) => _lastRequest = request;
+
+    /// <summary>Forgets what the refused command was to bring about.</summary>
+    /// <returns>The last command issued for the aircraft; null when there was none.</returns>
+    internal AiCommandRequest? ForgetRefused()
+    {
         Intent = GroundIntent.None;
         IssuedTaxi = null;
-        NextAttemptAtSeconds = now + (RetryBackoffSeconds * Rejections);
-        if (Rejections > MaxRetries)
-        {
-            GaveUp = true;
-        }
+        return _lastRequest;
     }
 }

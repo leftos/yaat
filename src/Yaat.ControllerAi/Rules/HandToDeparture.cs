@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yaat.ControllerAi.Desks;
 using Yaat.ControllerAi.Picture;
 
 namespace Yaat.ControllerAi.Rules;
@@ -19,7 +20,7 @@ internal sealed class HandToDeparture : IControllerRule
 
     public string Name => "hand-to-departure";
 
-    public void Evaluate(TrafficPicture picture, string positionId, IDesk desk)
+    public void Evaluate(TrafficPicture picture, string positionId, Desk desk)
     {
         PictureCheck.Check(picture);
         PositionPicture position = picture.PositionOf(positionId);
@@ -36,7 +37,7 @@ internal sealed class HandToDeparture : IControllerRule
             }
             else
             {
-                desk.Forget(aircraft.Id);
+                desk.Forget(Name, aircraft.Id);
             }
         }
     }
@@ -59,14 +60,14 @@ internal sealed class HandToDeparture : IControllerRule
         && !departing.AlreadyWithNext
         && (!kind.IsMilitaryTurbine || (departing.HeightAboveRunwayFt >= MilitaryMinHeightFt));
 
-    private void Consider(string aircraftId, DepartureOut departing, IDesk desk)
+    private void Consider(string aircraftId, DepartureOut departing, Desk desk)
     {
-        if ((departing.NextPosition is not { } next) || !desk.CanAct(aircraftId))
+        if ((departing.NextPosition is not { } next) || !desk.CanAct(Name, aircraftId))
         {
             return;
         }
 
-        desk.Notice(aircraftId);
+        desk.Notice(Name, aircraftId);
         string detail = string.Create(
             CultureInfo.InvariantCulture,
             $"{departing.ClearOfRunwayNm:F2} nm clear of runway {departing.RunwayEnd}: transferred to {next} ({departing.NextPositionWhy})"

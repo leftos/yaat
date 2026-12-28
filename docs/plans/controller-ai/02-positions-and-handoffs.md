@@ -104,7 +104,7 @@ The server already "plays" unstaffed positions. An AI-staffed position must be t
 - `SimulationEngine.TickAutoAccept` (was `TickProcessor.ProcessAutoAccept`): already skips CRC-controlled TCPs
   (`TrackEngine.IsHandoffPeerControlledByCrc`, shared with `HandoffUnacceptedRule`) and the solo `StudentPosition`. Add a third skip:
   `IAiStaffing.IsAiControlled(handoffPeer)`. The AI brain ACCEPTs on its own (deterministic 5–15 s
-  delay from the AI RNG stream), exercising the real accept path.
+  delay drawn from the AI's seed), exercising the real accept path.
 - `TickSoloPointoutApproval` (was the auto-ack): same skip, and it is load-bearing now — in solo mode the body approves a point-out to an unattended recipient after the auto-accept delay, so an AI-attended recipient must be skipped or the AI never answers by rule; outside solo a point-out has no timeout; AI acknowledges pointouts by rule.
 - Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): suppressed for airports
   whose Local position is AI-staffed — the AI Local issues the CTO itself with real sequencing.

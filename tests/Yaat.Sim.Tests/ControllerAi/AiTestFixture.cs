@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Knowledge;
@@ -175,7 +176,8 @@ internal static class AiTestFixture
             World = engine.World,
             Sink = sink,
             Staffing = staffing,
-            AiRng = new SerializableRandom(1),
+            Seed = 1,
+            Numbers = new InstructionNumbers(),
             ElapsedSeconds = now,
             Anomalies = scenario.AiAnomalies,
             Outcomes = [],

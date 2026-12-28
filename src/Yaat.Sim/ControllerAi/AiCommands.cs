@@ -9,7 +9,12 @@ public sealed record AiIntent(string Rule, string Rationale);
 /// resolver — the engine's replay applier and the server's track handler — resolves it from the ARTCC config, live and
 /// on replay alike.
 /// </summary>
-public sealed record AiCommandRequest(AiPositionConfig From, string Callsign, string Canonical, AiIntent Intent);
+/// <param name="Number">The number of the instruction, which its outcome is matched by.</param>
+/// <param name="From">The position that issues it.</param>
+/// <param name="Callsign">The aircraft it is for.</param>
+/// <param name="Canonical">The text to dispatch.</param>
+/// <param name="Intent">Why it was issued.</param>
+public sealed record AiCommandRequest(long Number, AiPositionConfig From, string Callsign, string Canonical, AiIntent Intent);
 
 /// <summary>What became of an issued command once the host dispatched it.</summary>
 public sealed record AiCommandOutcome(AiCommandRequest Request, bool Success, string? Reason);

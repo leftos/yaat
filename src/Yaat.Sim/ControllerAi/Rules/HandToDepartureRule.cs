@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Yaat.ControllerAi;
+using Yaat.ControllerAi.Desks;
 using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Rules;
 using Yaat.Sim.ControllerAi.Host;
@@ -11,7 +13,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// <summary>
 /// Local rule: an IFR departure off one of the position's airports' runways is transferred to departure control
 /// (<c>CT &lt;callsign&gt;</c>, <see cref="DeparturePosition"/>) about half a mile past the runway end (7110.65 §3-9-3.b.1).
-/// The core decides it (<see cref="HandToDeparture"/>) from the picture this class builds; the memos, the pacing and the wording stay here.
+/// The core decides it (<see cref="HandToDeparture"/>) from the picture this class builds and gives the
+/// instruction at the position's desk; the wording stays here.
 /// The rule reads the aircraft's tower traffic role (<see cref="TowerTrafficRoles.RoleOf(AircraftState, TrackOwner)"/>): it watches an
 /// airborne IFR fixed-wing aircraft whose role is <see cref="TowerTrafficRole.Departure"/> under a plan for one of the
 /// airport's runways (<see cref="AircraftState.TowerPlan"/>), whatever its phase and even with its phase chain cleared, while
@@ -57,9 +60,13 @@ public sealed class HandToDepartureRule : IDecisionRule
         }
 
         TrafficPicture picture = PictureBuilder.Build(scope, _departure);
-        var desk = new DeskBridge(scope, Name, GroundIntent.HandedToDeparture);
-        LogMissingPositions(picture, scope.Position.PositionId, desk);
-        _rule.Evaluate(picture, scope.Position.PositionId, desk);
+        LogMissingPositions(picture, scope.Position.PositionId, scope.Desk);
+        int before = scope.Desk.IssuedThisTick.Count;
+        _rule.Evaluate(picture, scope.Position.PositionId, scope.Desk);
+        foreach (IssuedInstruction issued in scope.Desk.IssuedThisTick.Skip(before))
+        {
+            scope.Send(issued);
+        }
     }
 
     /// <summary>Forgets the per-airport catalog lookup and the logged misses (after a scenario reload).</summary>
@@ -70,13 +77,13 @@ public sealed class HandToDepartureRule : IDecisionRule
     }
 
     /// <summary>
-    /// A departure marked <see cref="GroundIntent.HandedToDeparture"/> has no think time running, so a refused transfer is thought
-    /// about anew; seen with any other role (brought back for another approach, landed) it also loses the mark, so the next
+    /// A departure whose transfer stands has no think time running, so a refused transfer is thought about anew; seen with
+    /// any other role (brought back for another approach, landed) it also loses the mark, so the next
     /// climb-out is transferred as a new departure (7110.65 §4-8-12).
     /// </summary>
     private void SettleTransferred(AiRuleScope scope, AircraftState aircraft)
     {
-        if (!scope.Memos.TryGetValue(aircraft.Callsign, out AiAircraftMemo? memo) || (memo is not { Intent: GroundIntent.HandedToDeparture }))
+        if (!scope.Memos.TryGetValue(aircraft.Callsign, out AiAircraftMemo? memo) || !memo.Memory.IsStanding(Name))
         {
             return;
         }
@@ -84,12 +91,12 @@ public sealed class HandToDepartureRule : IDecisionRule
         memo.ForgetObservation(Name);
         if (TowerTrafficRoles.RoleOf(aircraft, scope.Tick.Scenario.StudentPosition) != TowerTrafficRole.Departure)
         {
-            memo.Intent = GroundIntent.None;
+            memo.Memory.ClearStanding(Name);
         }
     }
 
     /// <summary>Logs, once per aircraft, each transfer that is due while no departure position is known.</summary>
-    private void LogMissingPositions(TrafficPicture picture, string positionId, DeskBridge desk)
+    private void LogMissingPositions(TrafficPicture picture, string positionId, Desk desk)
     {
         _loggedNoPosition.IntersectWith(picture.Aircraft.Select(aircraft => aircraft.Id));
         PositionPicture position = picture.PositionOf(positionId);
@@ -98,7 +105,7 @@ public sealed class HandToDepartureRule : IDecisionRule
             if (
                 (aircraft.Departing is { NextPosition: null } departing)
                 && HandToDeparture.IsDue(position, aircraft.Kind, departing)
-                && desk.CanAct(aircraft.Id)
+                && desk.CanAct(Name, aircraft.Id)
                 && _loggedNoPosition.Add(aircraft.Id)
             )
             {

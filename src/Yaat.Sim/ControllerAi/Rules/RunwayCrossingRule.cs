@@ -265,8 +265,7 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        memo.Observe(Name, scope.Now);
-        if ((scope.Now < memo.ObservedAtSeconds + AiPacing.ThinkTimeSeconds(aircraft.Callsign, Name)) || !scope.Pacing.CanTransmit(scope.Now))
+        if (!scope.Desk.TryTransmit(memo.Memory, aircraft.Callsign, Name))
         {
             return;
         }
@@ -276,7 +275,6 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             $"[AI-COORD] {scope.Position.Callsign} requests cross runway {crossing.End} at {taxiway} for {aircraft.Callsign}"
         );
         Post(scope, aircraft, crossing, taxiway);
-        scope.Pacing.MarkTransmitted(scope.Now, scope.Tick.AiRng);
         memo.Intent = GroundIntent.CrossingRequested;
         memo.PendingCrossingNodeId = crossing.Bar.NodeId;
         memo.CoordinationRequestedAtSeconds = scope.Now;

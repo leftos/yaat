@@ -1518,7 +1518,7 @@ The in-memory record of what AI positions have asked of and approved for each ot
 `Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai.md).
 
 **Desk**:
-One controller's clock, frequency pacing and memory of each aircraft, as a core rule uses them (`IDesk`).
+One controller's clock, frequency pacing and memory of each aircraft, with the numbering of what it says; it lasts as long as the position and its rules keep no state of their own (`Desk`).
 
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
@@ -1528,6 +1528,12 @@ A check that vetoes an AI command at the moment of issue against the live world 
 
 **Host (controller AI)**:
 Whatever runs the core: it fills the picture, words the instructions and carries them out. In this repo, `Yaat.Sim` (`ControllerAi/Host/`); not the **Host** of a sim-second.
+
+**Instruction number**:
+The number the core gives each instruction, from one counter shared by a run's positions and never set back; the host's outcome or report is matched by it (`InstructionNumbers`).
+
+**Instruction report**:
+The host's answer to one instruction number: accepted, carried, refused or dropped (`InstructionReport`).
 
 **Last runway use**:
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
@@ -1543,6 +1549,9 @@ An AI action outside the plan that runs first each tick on its own path (a safet
 
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
+
+**Standing instruction**:
+An instruction a core rule gave at the desk and that keeps the rule from acting for the aircraft again, until it is refused, dropped or cleared (`AircraftMemory.MarkStanding`).
 
 **Student speech**:
 What an AI position may issue: only what a student on it could say on the frequency or enter at the scope. An RPO shortcut, a forced verb or an instructor verb is refused by every AI command sink (`StudentSpeech`).

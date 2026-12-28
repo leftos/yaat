@@ -653,7 +653,7 @@ public class LocalRulesTests
     private sealed class RuleHarness(SimulationEngine engine, AiPositionConfig tower, IReadOnlyList<AiPositionConfig> others)
     {
         private readonly HandToDepartureRule _rule = new();
-        private readonly AiPacing _pacing = new();
+        private readonly AiPacing _pacing = new(1, tower.PositionId);
 
         public RecordingAiCommandSink Sink { get; } = new();
 

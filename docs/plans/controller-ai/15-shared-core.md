@@ -305,6 +305,10 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
+**As built so far:** `Contact` is the one instruction. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `Finding`, `CoordinationSaid` and `TickResult` are not built yet.
+
+A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
+
 **Coming later for a departure** comes with the tower instructions: `ComeLater(double Seconds, string? ForAircraft)`, which a student says as "extend downwind" by sight and as a slower speed on instruments. Its rule brings the rows it reads: how much later an arrival may still come and how long it has the runway, when a departure can be at the runway, how long it needs it and how long it has stood, and whom it stands in the way of.
 
 **Tower instructions** come with their first user, YAAT-4413: `LineUpAndWait`, `ClearedForTakeoff`, `CancelTakeoff`, `ClearedToLand`, `CancelLanding`, `Continue` and `GoAround`, each naming the runway end. YAAT-4432 adds `Behind` and `GiveWayTo` to `Taxi`.
@@ -332,6 +336,12 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 ## 6. State
 
+**As built so far:** a `Desk` per position holds its `Pacing` and reaches its `AircraftMemory` records through `IAircraftMemories`.
+
+An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger and the standing instruction. A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared.
+
+Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
+
 ```csharp
 public sealed record TeamState(
     long NextNumber, IReadOnlyList<ControllerState> Controllers, IReadOnlyList<CrossingRequest> Crossings);
@@ -355,7 +365,7 @@ public sealed record WaitEdge(string Rule, string Waiter, IReadOnlyList<string> 
 
 **Save** gives a `TeamState` with sorted lists, fit for JSON. All its types and constructors are public, and a `ControllerTeam` built from a state that cannot be throws with the reason. Restoring it and going on gives the same decisions as not stopping.
 
-**Reset** forgets everything except `NextNumber`, so a late report for an old number finds nothing. The transmission count restarts, as the random stream restarts today.
+**Reset** forgets everything except `NextNumber`, so a late report for an old number finds nothing. The transmission count restarts, so the gaps are drawn from the first one again.
 
 yaat keeps resetting on a snapshot restore. airport-life must save, because its rules allow no hidden state.
 
@@ -385,6 +395,10 @@ Once per second of game time, after movement:
 4. **Apply** `Issued` in list order. Each gets a report, at the earliest on the next tick.
 5. **Show** `Coordination` and compare `OpenFindings` with your ledger, if you have one.
 
+**As built so far:** there is no `ControllerTeam` yet. Each Yaat.Sim brain starts its desk's tick and settles that position's outcomes on it, and each rule runs from the brain. `AiControllerService` passes the seed and the `InstructionNumbers` in `AiTickContext`.
+
+The gap after a transmission is a pure function of the seed, the position id and the position's transmission count, so no random stream is carried.
+
 What the core does inside `Tick`: settle the reports, forget aircraft that are gone, prune crossing requests, then run each controller, Ground before Local and then by id. A controller transmits at most once per tick and leaves a gap of 5 s, give or take 2 s.
 
 - **Who decides:** a position runs only when the picture says `StaffedBy.Ai`. With nobody or a human there, it does nothing.
@@ -413,7 +427,7 @@ YAAT-4445, YAAT-4453 and YAAT-4456 land before step 1.
 
 | Step | Moves | Files, beside new core files and tests | After | Beside |
 |---|---|---|---|---|
-| **1. Slice** | Projects, banned symbols, first picture types, `Contact`, hand-to-departure | Two new `.csproj`, `yaat.slnx`, `Yaat.Sim.csproj`, `tools/yaat.tests.slnf`, `HandToDepartureRule`, `Host/{PictureBuilder, DepartureRows, InstructionWords, DeskBridge}`, yaat-server `Dockerfile` | | 2 |
+| **1. Slice** | Projects, banned symbols, first picture types, `Contact`, hand-to-departure | Two new `.csproj`, `yaat.slnx`, `Yaat.Sim.csproj`, `tools/yaat.tests.slnf`, `HandToDepartureRule`, `Host/{PictureBuilder, DepartureRows, InstructionWords}`, yaat-server `Dockerfile` | | 2 |
 | **2. Decide, then dispatch** | The service holds issued commands until every brain has run. Adds the soak comparison script | `AiControllerService`, `tools/` | | 1 |
 | **3. Desk** | Pacing, addressed jitter, memory, numbered instructions, reports | `AiPacing`, `AiAircraftMemo`, `AircraftMemos`, `IDecisionRule`, both brains | 1, 2 | 10 |
 | **4. Field and routes** | `Place`, `FieldRoute`, progress along a route, hand-to-Local | `TaxiRouteProgress`, `HandToLocalRule`, `CabStaffing`, `Host/RouteRows` | 3 | 10, 12 |
@@ -426,15 +440,15 @@ YAAT-4445, YAAT-4453 and YAAT-4456 land before step 1.
 | **11. Crossings** | Requests, approvals, claims, both crossing rules, then the Local conductor | `AiCoordinationBus`, `RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `LocalBrain` | 4, 10 | 5 to 9, 12, 13 |
 | **12. Takeoff gate** | Gate results, arrivals, landers, the surface | `Gates/{GateResult, TakeoffGate, ArrivalSpacing, GateTiming}`, `Host/ArrivalRows` | 10 | 4 to 9, 11 |
 | **13. Departures ahead** | Spacing, wake, opposite direction, shared tables | `Gates/{DepartureSpacing, DepartureWake, LeadDeparture, OppositeDirection}`, `RunwayDepartureSeparation`, `SameRunwaySeparation` | 12 | 5 to 9, 11 |
-| **14. Close the border** | Request queue, Ground conductor, `ControllerTeam`, save and restore. Removes the bridge and `InternalsVisibleTo` | `GroundRequestQueue`, `GroundBrain`, `AiControllerService` | 9, 11, 13 | |
+| **14. Close the border** | Request queue, Ground conductor, `ControllerTeam`, save and restore. Removes `IAircraftMemories` and `InternalsVisibleTo` | `GroundRequestQueue`, `GroundBrain`, `AiControllerService` | 9, 11, 13 | |
 
 Notes on single steps:
 
-- **Step 1** uses a small `IDesk` interface (`CanAct`, `Notice`, `Forget`, `TryIssue`) that Yaat.Sim implements over today's scope. Step 3 replaces it with the core's `Desk`. The slice therefore does not have to move the memory.
+- **Step 1** left the memory in Yaat.Sim; the desk and the memory are step 3's.
 - **Step 1** needs two `COPY` lines for the new project in the server's `Dockerfile`, or the image build fails. The strips and TDLS web apps get the assembly through Yaat.Sim and need no edit.
 - **Step 2** changes the pure engine only: Local no longer sees Ground's command within the same second. The server's sink already works this way. `EngineAiCommandSink` itself stays synchronous, so its tests hold.
-- **Step 3** must carry the "handed to departure" mark in `AircraftMemory`: today it is `GroundIntent.HandedToDeparture` on the memo, set through `DeskBridge` and cleared by the shell when the role changes.
-- **Step 3** changes the jitter's values once. `AiPacingTests.Gap_IsDrawnFromTheAiRngStream_AndIsSeedStable` is rewritten for the addressed draw, and the soak comparison restarts from this commit.
+- **Step 3** keeps the "handed to departure" mark as the standing instruction of `AircraftMemory`, which `HandToDepartureRule` clears when the role changes.
+- **Step 3** changes the jitter's values, so the soak comparison restarts from its commit.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
@@ -488,7 +502,7 @@ Fake services are tables from question to answer, and they fail on a question th
 | The picture is shaped by yaat's rules and does not fit airport-life | Before step 4, airport-life's session reads sections 3 to 7 and fills one picture by hand from a saved run |
 | A flat projection moves a value across a threshold | Lengths and times come in as numbers. The comparison shows the rest |
 | An arc as a polyline gives another clearance than `GroundConflictDetector.EdgeClearanceFt` | Step 5 compares both on every OAK and SFO arc before it switches |
-| Two brains' worth of shells and bridges outlive the migration | Step 14 removes them and `InternalsVisibleTo`. It is not optional |
+| Two brains' worth of shells and `IAircraftMemories` outlive the migration | Step 14 removes them and `InternalsVisibleTo`. It is not optional |
 | Parallel steps collide in `AircraftPicture` and `PictureBuilder` | One row file per step. A property is added only with its reader |
 | The crossing gate loses a case when phases become rows | Its existing lander, back-taxi and holder tests run through the shell unchanged |
 

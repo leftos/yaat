@@ -37,7 +37,7 @@ public class AircraftMemosTests
     }
 
     [Fact]
-    public void Outcome_WithTheSameCallsignAndText_CompletesTheMemo_WithoutTheSameReference()
+    public void Outcome_WithTheSameNumber_CompletesTheMemo_WithoutTheSameReference()
     {
         if (_zoa is null)
         {
@@ -57,7 +57,7 @@ public class AircraftMemosTests
     }
 
     [Fact]
-    public void Outcome_WithAnotherText_LeavesTheCommandInFlight()
+    public void Outcome_WithAnotherNumber_LeavesTheCommandInFlight()
     {
         if (_zoa is null)
         {
@@ -67,7 +67,7 @@ public class AircraftMemosTests
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
         var memos = new AircraftMemos(ground);
         AiCommandRequest issued = Issue(memos, ground, AiTestFixture.Callsign);
-        AiCommandRequest other = issued with { Canonical = "TAXIAUTO 30" };
+        AiCommandRequest other = issued with { Number = issued.Number + 1 };
 
         memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(other, true, null)]));
 
@@ -159,7 +159,7 @@ public class AircraftMemosTests
 
     private static AiCommandRequest Issue(AircraftMemos memos, AiPositionConfig position, string callsign)
     {
-        var request = new AiCommandRequest(position, callsign, Canonical, new AiIntent("probe", "memo test"));
+        var request = new AiCommandRequest(memos.ByCallsign.Count + 1, position, callsign, Canonical, new AiIntent("probe", "memo test"));
         var memo = new AiAircraftMemo();
         memo.MarkIssued(request, 0, 15);
         memos.ByCallsign[callsign] = memo;
@@ -184,7 +184,8 @@ public class AircraftMemosTests
             World = built.World,
             Sink = built.Sink,
             Staffing = built.Staffing,
-            AiRng = built.AiRng,
+            Seed = built.Seed,
+            Numbers = built.Numbers,
             ElapsedSeconds = built.ElapsedSeconds,
             Anomalies = built.Anomalies,
             Outcomes = outcomes,

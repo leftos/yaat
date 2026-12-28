@@ -47,7 +47,7 @@ public class PictureBuilderTests
         AiPositionConfig approach = TestAiPositions.NorCalApproach(_zoa!);
         var sink = new RecordingAiCommandSink();
         var rule = new HandToDepartureRule();
-        var pacing = new AiPacing();
+        var pacing = new AiPacing(1, tower.PositionId);
         var memos = new Dictionary<string, AiAircraftMemo>(StringComparer.Ordinal);
         List<string>? ids = null;
         for (double now = 1000; now <= 1040; now++)
@@ -84,7 +84,8 @@ public class PictureBuilderTests
             World = tick.World,
             Sink = tick.Sink,
             Staffing = tick.Staffing,
-            AiRng = tick.AiRng,
+            Seed = tick.Seed,
+            Numbers = tick.Numbers,
             ElapsedSeconds = tick.ElapsedSeconds,
             Anomalies = tick.Anomalies,
             Outcomes = tick.Outcomes,

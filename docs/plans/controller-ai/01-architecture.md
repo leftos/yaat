@@ -59,7 +59,8 @@ sealed class AiTickContext
     IAiCommandSink Sink;                      // the ONLY way to act
     IAiStaffing Staffing;                     // who is human vs AI vs unstaffed (02)
     AiCoordinationBus Coordination;           // GC↔LC ledger (02)
-    SerializableRandom AiRng;                 // dedicated seeded stream (03)
+    int Seed;                                 // the AI's variability is drawn from it by address (03)
+    InstructionNumbers Numbers;               // numbers every position's instructions
     double ElapsedSeconds;
     // + weather, ground layouts, runway config, anomaly log
 }
@@ -93,7 +94,7 @@ fixed seed, not across a rewind boundary. A later milestone can add a `Controlle
 Brains never dispatch. They emit requests through one interface; the **host dispatches**:
 
 ```csharp
-sealed record AiCommandRequest(AiPositionConfig From, string Callsign, string Canonical, AiIntent Intent);
+sealed record AiCommandRequest(long Number, AiPositionConfig From, string Callsign, string Canonical, AiIntent Intent);
 sealed record AiCommandOutcome(AiCommandRequest Request, bool Success, string? Reason,
     CanonicalCommandType? RejectedType);
 
@@ -197,7 +198,7 @@ cadence (never sub-tick).
   `AiWorldView.cs`, `AiPacing.cs`, `AiAircraftMemo.cs`, `AiAnomaly.cs`, `AiCoordinationBus.cs`,
   `Brains/GroundBrain.cs`, `Brains/LocalBrain.cs`, `Rules/…`
 - `src/Yaat.Sim/Simulation/SimulationEngine.cs` — `TickControllerAi()`; `SimScenarioState.cs` —
-  config + `AiRng` + anomaly log + snapshot DTO mapping.
+  config + anomaly log + snapshot DTO mapping.
 - `yaat-server/src/Yaat.Server/Simulation/`: `TickProcessor.cs` (`ProcessControllerAi`,
   auto-accept/pointout skips), `ControllerAi/RoomAiCommandSink.cs`, `ControllerAi/RoomAiStaffing.cs`.
 - `tests/Yaat.Sim.Tests/ControllerAi/…`
@@ -215,9 +216,8 @@ cadence (never sub-tick).
 
 ## CA0 implementation notes (2026-09-01)
 
-- `AiTickContext.Coordination` is the coordination bus (`AiCoordinationBus`, owned by `AiControllerService`). `AiRng` is owned by
-  `AiControllerService` (seeded from `ControllerAiConfig.Seed`, re-seeded on `Reset()`), not by the scenario, and is
-  not snapshotted.
+- `AiTickContext.Coordination` is the coordination bus (`AiCoordinationBus`, owned by `AiControllerService`). `AiControllerService` also owns the
+  `InstructionNumbers` counter, which `Reset()` does not set back; outcomes are matched to requests by that number. The AI carries no random stream.
 - `SimulationEngine.TickControllerAi()` is public and is the last spine step. It guards on `Scenario.ControllerAi`, the run
   profile and an attached service, so an AI-driven recording replays its recorded AI commands instead of re-running the brains.
 - `AiCommandRequest` carries no `AS` prefix. The AI connection id (`AiConnectionId.Format(positionId)`) names the

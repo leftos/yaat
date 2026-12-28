@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Desks;
 using Yaat.ControllerAi.Picture;
 
 namespace Yaat.ControllerAi.Rules;
@@ -12,5 +13,5 @@ internal interface IControllerRule
     /// <param name="picture">The traffic.</param>
     /// <param name="positionId">The position the rule runs for; it is in the picture.</param>
     /// <param name="desk">That position's desk.</param>
-    void Evaluate(TrafficPicture picture, string positionId, IDesk desk);
+    void Evaluate(TrafficPicture picture, string positionId, Desk desk);
 }

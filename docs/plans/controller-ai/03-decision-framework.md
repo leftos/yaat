@@ -35,13 +35,12 @@ tracks only *what I last said and what I'm waiting for*; the guards read the wor
 - **Stable iteration:** the snapshot is sorted `StringComparer.Ordinal` by callsign before rule
   evaluation; brains tick in the fixed order of [01](01-architecture.md) (Ground → Local → Approach
   → Center, ordinal PositionId within role).
-- **Dedicated RNG stream:** `AiControllerService.AiRng : SerializableRandom`, seeded from
-  `ControllerAiConfig.Seed` and re-seeded on `Reset()` (decision 2026-09-01: owned by the service, not
-  snapshotted — consistent with [01](01-architecture.md)'s accepted "not bit-identical across a rewind"
-  limitation and avoids a snapshot schema change) — AI variability never perturbs pilot/physics RNG
-  draws and vice versa.
-- **Stateless jitter where possible:** per-aircraft think-time jitter uses the FNV-1a callsign-hash
-  pattern (the `ReleaseAutoCtoJitterSeconds` precedent) — replay-safe, no RNG state.
+- **No random stream:** every draw is a pure function of what it is for, so AI variability never perturbs
+  pilot/physics RNG draws and there is no stream to snapshot. The gap after a transmission comes from
+  `ControllerAiConfig.Seed`, the position id and the position's transmission count (`Pacing.GapSeconds`);
+  `Reset()` restarts the count.
+- **Stateless think time:** per-aircraft think-time jitter is an FNV-1a draw on the callsign and the rule
+  (`Pacing.ThinkSeconds`).
 - **Determinism regression test (CA0 acceptance, permanent):** same scenario + seed twice →
   byte-identical action logs.
 
@@ -98,15 +97,15 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 
 ## CA1 notes (2026-09-01)
 
-- **Pacing is constants, not config** (`AiPacing`): `MinGapSeconds` 5 jittered ± 2 s from `AiRng`, `ThinkMinSeconds`/`ThinkMaxSeconds`
-  2–8 s from `FinalApproachSpeedVariety.UnitInterval(callsign, rule)` (stateless), and `IssuedThisTick` — one transmission per position
-  per tick. `AiRuleScope.TryIssue` is the single emission path: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
+- **Pacing is constants, not config** (`AiPacing`): `MinGapSeconds` 5 jittered ± 2 s by an addressed draw, `ThinkMinSeconds`/`ThinkMaxSeconds`
+  2–8 s from `Pacing.ThinkSeconds` (stateless), and `IssuedThisTick` — one transmission per position
+  per tick. `AiRuleScope.TryIssue` is the emission path for a rule outside the core, over the position's `Desk`: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
   Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight. An answer to a pilot request goes through `TryAnswer`, which runs the think time from the request's first ask and never issues on the tick the rule first notices it.
 - **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued},
   `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command whose outcome never arrives counts as
   rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
-  think-time observation, and the crossing bookkeeping. `AircraftMemos.SettleOutcomes` (shared by the Ground and Local brains) matches the host's outcomes to the in-flight
-  memos before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
+  think-time observation, and the crossing bookkeeping. `AircraftMemos.SettleOutcomes` (shared by the Ground and Local brains) reports the host's outcomes to the desk by instruction
+  number before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
 - **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the request
   still has no approval and the bar is uncleared 120 s later; closes when the crossing is cleared or the aircraft leaves.
 - **Stuck watchdog refinement:** the yield state is sticky for the stall (`AiAircraftMemo.YieldedDuringStall`) — the ground-conflict

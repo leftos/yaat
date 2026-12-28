@@ -65,7 +65,8 @@ internal static class TaxiInstruction
     /// taxiway that is a numbered variant of the one before it is left out first (the connector onto the approach end, 7110.65
     /// 3-7-2) when the shorter text still ends at the same bar over the same taxiways (<see cref="ByTheConnector"/>), so an
     /// intersection departure keeps it. The taxiway the aircraft already sits on is left out when the next one is near
-    /// (<see cref="NameCurrentTaxiwayMinFt"/>) and the shorter text still drives the same nodes: the router joins the first named taxiway its own way, which is not always along the omitted one.
+    /// (<see cref="NameCurrentTaxiwayMinFt"/>) and the shorter text still drives the same nodes:
+    /// the router joins the first named taxiway its own way, which is not always along the omitted one.
     /// A route that names no taxiway is worded as its bare destination (<c>TAXI @31</c>). A text whose route ends elsewhere than
     /// <paramref name="planned"/> does counts as resolving to no route. Null when the text resolves to no route.
     /// </summary>

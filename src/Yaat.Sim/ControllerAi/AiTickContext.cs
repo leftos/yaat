@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -45,7 +46,11 @@ public sealed class AiTickContext
 
     public required IAiStaffing Staffing { get; init; }
 
-    public required SerializableRandom AiRng { get; init; }
+    /// <summary>The AI's seed; every position draws its transmission gaps from it.</summary>
+    public required int Seed { get; init; }
+
+    /// <summary>Numbers the instructions of every position.</summary>
+    public required InstructionNumbers Numbers { get; init; }
 
     public required double ElapsedSeconds { get; init; }
 
