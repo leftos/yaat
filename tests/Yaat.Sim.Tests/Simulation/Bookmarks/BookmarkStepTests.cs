@@ -244,6 +244,71 @@ public class BookmarkStepTests
         Assert.Empty(Bookmarks(engine));
     }
 
+    [Fact]
+    public void AddFlag_AtAnEarlierSecond_StandsThere()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        CommandResult result = engine.AddFlag(17, " turned late ", "SWA12", "XX");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new TimelineBookmark("bm-0", 17, "turned late", "XX") { Callsign = "SWA12" }, Assert.Single(Bookmarks(engine)));
+        Assert.Equal("bm-0", result.Message);
+    }
+
+    [Fact]
+    public void AddFlag_ForAnAircraftThatLeft_KeepsTheCallsign()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        string callsign = engine.World.GetSnapshot()[0].Callsign;
+        engine.World.RemoveAircraft(callsign);
+        Assert.Null(engine.FindAircraft(callsign));
+
+        CommandResult result = engine.AddFlag(17, "left the ramp early", callsign, "XX");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(callsign, Assert.Single(Bookmarks(engine)).Callsign);
+    }
+
+    /// <summary>The current second itself and second 0 stand; anything outside them, or not a number, does not.</summary>
+    [Fact]
+    public void AddFlag_LaterThanNow_IsRefused()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        foreach (double outside in (double[])[42.5, 43, -1, double.NaN])
+        {
+            Assert.False(engine.AddFlag(outside, "turned late", null, "XX").Success);
+        }
+
+        Assert.Empty(Bookmarks(engine));
+        Assert.True(engine.AddFlag(42, "now", null, "XX").Success);
+        Assert.True(engine.AddFlag(0, "at the start", null, "XX").Success);
+    }
+
+    [Fact]
+    public void AddFlag_WithoutANote_IsRefused()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        Assert.False(engine.AddFlag(17, "", "SWA12", "XX").Success);
+        Assert.False(engine.AddFlag(17, "   ", "SWA12", "XX").Success);
+        Assert.Empty(Bookmarks(engine));
+    }
+
     /// <summary>A flag is not an action: nothing is logged for it, and one read back from a record stays inert.</summary>
     [Fact]
     public void Flag_IsNeverRecorded()

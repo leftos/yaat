@@ -17,7 +17,7 @@ public static class AircraftMenuBuilder
     /// <summary>The section title over the quick commands (<see cref="SharedMenuGroups.SectionLabel"/> shows it upper case).</summary>
     public const string QuickCommandsTitle = "Quick commands";
 
-    /// <summary>The section title over Command…, Note…, All Commands and Favorites.</summary>
+    /// <summary>The section title over Command…, Note…, Flag…, All Commands and Favorites.</summary>
     public const string CommandsTitle = "Commands";
 
     /// <summary>
@@ -25,17 +25,17 @@ public static class AircraftMenuBuilder
     /// header (<see cref="SharedMenuGroups.AddHeader"/>), then by the aircraft's kind —
     /// <list type="bullet">
     /// <item>
-    /// a delayed spawn: the strip of the release icons that apply (<see cref="AddReleaseStrip"/>), Command… and Note…,
+    /// a delayed spawn: the strip of the release icons that apply (<see cref="AddReleaseStrip"/>), Command…, Note… and Flag…,
     /// Favorites, Spawn now, Change spawn delay and Delete, and nothing else;
     /// </item>
     /// <item>
-    /// a surface live-traffic shadow: Command… and Note…, Favorites, All Commands (Track and coordination without Squawk or
+    /// a surface live-traffic shadow: Command…, Note… and Flag…, Favorites, All Commands (Track and coordination without Squawk or
     /// Edit flight plan, then the view section), then Delete;
     /// </item>
     /// <item>
     /// any other aircraft: the For section while another aircraft is selected (<see cref="SharedMenuGroups.AddForSection"/>),
     /// the quick commands (<see cref="AddQuickCommands"/>; the icon strip, then the text entries, or every entry as text
-    /// with the icons off), Command…, Note…, All Commands (the full command tree grouped by task,
+    /// with the icons off), Command…, Note…, Flag…, All Commands (the full command tree grouped by task,
     /// <see cref="AddAllCommands"/>, then the view section), Favorites, then Delete;
     /// </item>
     /// </list>
@@ -401,7 +401,7 @@ public static class AircraftMenuBuilder
         }
     }
 
-    /// <summary>A separator, Command… and Note…, and a separator: the block a delayed spawn's and a surface shadow's header ends with.</summary>
+    /// <summary>A separator, Command…, Note… and Flag…, and a separator: the block ending a delayed spawn's and a surface shadow's header.</summary>
     private static void AddCommandAndNoteBlock(ItemCollection items, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
         items.Add(new Separator());
@@ -595,7 +595,7 @@ public static class AircraftMenuBuilder
 
     /// <summary>
     /// The top-level groups below the quick commands, after a separator and under the <see cref="CommandsTitle"/> section
-    /// title: Command…, Note…, All Commands (ending with the view section after a separator, <see cref="AddViewSection"/>),
+    /// title: Command…, Note…, Flag…, All Commands (ending with the view section after a separator, <see cref="AddViewSection"/>),
     /// then Favorites.
     /// </summary>
     private static void AddTopLevelGroups(

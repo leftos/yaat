@@ -67,7 +67,7 @@ public static class BookmarkCommandHandler
             }
         }
 
-        CommandResult added = engine.AddFlag(command.Note, callsign, input.Initials);
+        CommandResult added = engine.AddFlag(scenario.ElapsedSeconds, command.Note, callsign, input.Initials);
         if (!added.Success)
         {
             return added;

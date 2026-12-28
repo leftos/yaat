@@ -13,7 +13,8 @@ public sealed record QuickCommandCatalogItem(string Id, string Family, string La
 /// offers, without the ones that need something a quick list cannot give them: a right-clicked point (<c>point.</c>), a
 /// delayed spawn (<c>spawn.</c>), a second aircraft (<c>relative.</c>, <c>ground.relative-</c>), the aircraft list's
 /// selection (<see cref="MenuIds.LiveTrafficAssumeSelected"/>), and the menu's own free-text and favorites items
-/// (<see cref="MenuIds.AircraftCommand"/>, <see cref="MenuIds.AircraftNote"/>, <see cref="MenuIds.FavoritesMenu"/>).
+/// (<see cref="MenuIds.AircraftCommand"/>, <see cref="MenuIds.AircraftNote"/>, <see cref="MenuIds.AircraftFlag"/>,
+/// <see cref="MenuIds.FavoritesMenu"/>).
 /// </summary>
 public static class QuickCommandCatalog
 {
@@ -23,6 +24,7 @@ public static class QuickCommandCatalog
     {
         MenuIds.AircraftCommand,
         MenuIds.AircraftNote,
+        MenuIds.AircraftFlag,
         MenuIds.FavoritesMenu,
         MenuIds.LiveTrafficAssumeSelected,
     };

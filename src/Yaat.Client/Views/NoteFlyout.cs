@@ -25,6 +25,7 @@ internal static class NoteFlyout
             watermark: $"Note (max {AircraftState.MaxNoteLength})",
             presets: [],
             extraActions: [],
+            showClear: true,
             onSubmit: async value =>
             {
                 string trimmed = value.Trim();

@@ -3,8 +3,10 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Views;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation;
+using TerminalEntry = Yaat.Client.Models.TerminalEntry;
 
 namespace Yaat.Client.ViewModels;
 
@@ -51,7 +53,10 @@ public partial class MainViewModel
     [RelayCommand]
     private Task QuickAddBookmark() => SendAddBookmarkAsync(ScenarioElapsedSeconds, null);
 
-    /// <summary>Deadband around the current position so a step never re-selects the bookmark we sit on.</summary>
+    /// <summary>
+    /// Deadband around the current position so a step never re-selects the bookmark we sit on. A bookmark is compared by its
+    /// whole second, which is where a seek to it leaves the clock.
+    /// </summary>
     private const double BookmarkStepEpsilonSeconds = 0.5;
 
     [RelayCommand]
@@ -62,11 +67,11 @@ public partial class MainViewModel
 
     /// <summary>The first bookmark after the current position, or null when there is none.</summary>
     public TimelineBookmarkVm? FindNextBookmark() =>
-        Bookmarks.FirstOrDefault(b => b.TimeSeconds > ScenarioElapsedSeconds + BookmarkStepEpsilonSeconds);
+        Bookmarks.FirstOrDefault(b => Math.Floor(b.TimeSeconds) > ScenarioElapsedSeconds + BookmarkStepEpsilonSeconds);
 
     /// <summary>The last bookmark before the current position, or null when there is none.</summary>
     public TimelineBookmarkVm? FindPrevBookmark() =>
-        Bookmarks.LastOrDefault(b => b.TimeSeconds < ScenarioElapsedSeconds - BookmarkStepEpsilonSeconds);
+        Bookmarks.LastOrDefault(b => Math.Floor(b.TimeSeconds) < ScenarioElapsedSeconds - BookmarkStepEpsilonSeconds);
 
     /// <summary>Seeks to the first bookmark after the current position; no-op when there is none.</summary>
     public Task SeekNextBookmarkAsync() => SeekNextBookmarkAsync(new CommandLineSink(this));
@@ -195,6 +200,96 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// The <see cref="TerminalEntry.LastSequence"/> as it stood when the present run began (a scenario loaded or restarted,
+    /// a recording loaded, a room joined or left): a line at or below it is of an earlier run. A rewind keeps it.
+    /// </summary>
+    internal long RunStartSequence { get; private set; }
+
+    /// <summary>
+    /// A number of the present run, new at every run start: two runs with no terminal line between them still differ.
+    /// </summary>
+    internal long RunNumber { get; private set; }
+
+    // The position at which the room's running load began, ahead of the lines the load itself says.
+    private long? _loadStartSequence;
+
+    private void StartRun(long sequence)
+    {
+        RunStartSequence = sequence;
+        RunNumber++;
+        _loadStartSequence = null;
+    }
+
+    /// <summary>Begins the run of a scenario load, from before the load's own lines when its start was seen.</summary>
+    private void StartLoadedRun() => StartRun(_loadStartSequence ?? TerminalEntry.LastSequence);
+
+    /// <summary>
+    /// Begins a run for a joined room, unless this is a reconnect into the run already shown: the same room, scenario and
+    /// session start. A load the state reports and this client was not tracking begins here for it. Called before the state is
+    /// applied.
+    /// </summary>
+    private void StartRunForRoomState(RoomStateDto state)
+    {
+        bool sameRun = (ActiveRoomId == state.RoomId) && (ActiveScenarioId == state.ScenarioId) && (SessionStartUtc == state.SessionStartUtc);
+        if (!sameRun)
+        {
+            StartRun(TerminalEntry.LastSequence);
+        }
+
+        if (state.LoadingBy is null)
+        {
+            _loadStartSequence = null;
+        }
+        else if (RoomLoadingBy is null)
+        {
+            _loadStartSequence = TerminalEntry.LastSequence;
+        }
+    }
+
+    /// <summary>Whether <paramref name="entry"/>'s moment can be flagged: a second of the present run that has come.</summary>
+    internal bool CanFlagLine(TerminalEntry entry) =>
+        (entry.ElapsedSeconds is { } seconds) && (seconds <= ScenarioElapsedSeconds) && (entry.Sequence > RunStartSequence);
+
+    /// <summary>The status line of a flag whose note was sent after the run it was clicked in had ended.</summary>
+    internal const string FlagRunChangedStatus = "The scenario changed: flag not added";
+
+    /// <summary>
+    /// Test seam: when set, <see cref="SendFlagAsync"/> hands it the flag's second, note and callsign in place of the hub
+    /// call; null in production.
+    /// </summary>
+    internal Func<double, string, string?, Task<CommandResultDto>>? FlagSubmitter { get; set; }
+
+    /// <summary>
+    /// Flags <paramref name="timeSeconds"/> with <paramref name="note"/>, about <paramref name="callsign"/> (null for no
+    /// aircraft). <paramref name="runNumber"/> is <see cref="RunNumber"/> as it stood at the click: nothing is sent once
+    /// that run has ended. The outcome, a refusal or a failed send included, is shown in the status line.
+    /// </summary>
+    internal async Task SendFlagAsync(double timeSeconds, string note, string? callsign, long runNumber)
+    {
+        if (runNumber != RunNumber)
+        {
+            StatusText = FlagRunChangedStatus;
+            return;
+        }
+
+        try
+        {
+            CommandResultDto result = await (
+                FlagSubmitter?.Invoke(timeSeconds, note, callsign) ?? _connection.AddFlagAsync(timeSeconds, note, callsign, _preferences.UserInitials)
+            );
+            string subject = callsign is null ? "" : $" {callsign}";
+            StatusText = result.Success
+                ? $"Flagged{subject} at {TerminalPanelView.FormatElapsed(timeSeconds)}"
+                : (result.Message ?? "Add flag failed");
+        }
+        catch (Exception ex)
+        {
+            _log.AddFlagFailed(ex);
+            StatusText = $"Add flag error: {ex.Message}";
+        }
+    }
+
     private async Task SendRenameBookmarkAsync(string id, string? name)
     {
         if (!IsConnected)
@@ -266,6 +361,9 @@ internal static partial class MainViewModelBookmarksLog
 {
     [LoggerMessage(Level = LogLevel.Error, Message = "Add bookmark failed")]
     internal static partial void AddBookmarkFailed(this ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Add flag failed")]
+    internal static partial void AddFlagFailed(this ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Rename bookmark failed")]
     internal static partial void RenameBookmarkFailed(this ILogger logger, Exception ex);

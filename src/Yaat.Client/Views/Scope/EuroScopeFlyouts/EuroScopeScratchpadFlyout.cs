@@ -39,6 +39,7 @@ internal static class EuroScopeScratchpadFlyout
             watermark: $"Scratchpad {slot}",
             presets: Presets,
             extraActions: [],
+            showClear: true,
             onSubmit: async value =>
             {
                 string trimmed = value.Trim();

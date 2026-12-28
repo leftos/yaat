@@ -15,6 +15,7 @@ using AvaloniaEdit.Document;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using ActiveTimer = Yaat.Sim.Simulation.ActiveTimer;
 
 namespace Yaat.Client.Views;
 
@@ -23,10 +24,11 @@ public partial class TerminalPanelView : UserControl
     private readonly List<TerminalEntryKind> _lineKinds = [];
 
     // Parallel to _lineKinds: the TerminalEntry that produced each rendered line, for
-    // right-click → "Rewind to this moment" hit-testing. One entry per line (messages never
+    // right-click → "Rewind to this moment" and "Flag…" hit-testing. One entry per line (messages never
     // contain newlines), so rendered-line index maps 1:1 to this list.
     private readonly List<TerminalEntry> _lineEntries = [];
     private MenuItem? _rewindMenuItem;
+    private MenuItem? _flagMenuItem;
     private TerminalEntry? _contextEntry;
     private TerminalColorizer? _colorizer;
     private ScrollViewer? _scrollViewer;
@@ -71,14 +73,16 @@ public partial class TerminalPanelView : UserControl
 
             _rewindMenuItem = new MenuItem { Header = "Rewind to this moment" };
             _rewindMenuItem.Click += OnRewindToMomentClick;
+            _flagMenuItem = new MenuItem { Header = "Flag…" };
+            _flagMenuItem.Click += OnFlagClick;
             var clearItem = new MenuItem { Header = "Clear" };
             clearItem.Click += (_, _) => vm.ClearTerminal();
-            var menu = new ContextMenu { Items = { _rewindMenuItem, new Separator(), clearItem } };
+            var menu = new ContextMenu { Items = { _rewindMenuItem, _flagMenuItem, new Separator(), clearItem } };
             ViewSettingsMenu.Append(menu, vm, SettingsSectionId.Terminal);
             TerminalEditor.ContextMenu = menu;
 
             // Tunnel runs before the ContextMenu's own bubbling open handler, so the entry under
-            // the pointer is resolved (and the Rewind item's state refreshed) before the menu shows.
+            // the pointer is resolved (and the Rewind and Flag items' state refreshed) before the menu shows.
             TerminalEditor.AddHandler(ContextRequestedEvent, OnTerminalContextRequested, RoutingStrategies.Tunnel);
         }
     }
@@ -387,12 +391,12 @@ public partial class TerminalPanelView : UserControl
             }
         }
 
-        UpdateRewindMenuItem();
+        UpdateEntryMenuItems();
     }
 
-    private void UpdateRewindMenuItem()
+    private void UpdateEntryMenuItems()
     {
-        if (_rewindMenuItem is null)
+        if ((_rewindMenuItem is null) || (_flagMenuItem is null))
         {
             return;
         }
@@ -402,6 +406,7 @@ public partial class TerminalPanelView : UserControl
         bool canRewind = elapsed is not null && vm is { IsTimelineAvailable: true };
         _rewindMenuItem.IsEnabled = canRewind;
         _rewindMenuItem.Header = canRewind ? $"Rewind to {FormatElapsed(elapsed!.Value)}" : "Rewind to this moment";
+        _flagMenuItem.IsEnabled = (_contextEntry is { } entry) && (vm?.CanFlagLine(entry) == true);
     }
 
     private async void OnRewindToMomentClick(object? sender, RoutedEventArgs e)
@@ -410,6 +415,22 @@ public partial class TerminalPanelView : UserControl
         {
             await vm.RewindToSeconds(seconds);
         }
+    }
+
+    /// <summary>
+    /// Opens the flag popup for the right-clicked line. The line's second and callsign are read here, at the click: the next
+    /// right-click replaces the context entry while the note is still being typed.
+    /// </summary>
+    private void OnFlagClick(object? sender, RoutedEventArgs e)
+    {
+        if ((DataContext is not MainViewModel vm) || (_contextEntry is not { ElapsedSeconds: { } seconds } entry) || !vm.CanFlagLine(entry))
+        {
+            return;
+        }
+
+        string? callsign = entry.Callsign is "" or ActiveTimer.GlobalCallsign ? null : entry.Callsign;
+        long run = vm.RunNumber;
+        MenuPopups.ShowFlag(TerminalEditor, callsign, seconds, note => vm.SendFlagAsync(seconds, note, callsign, run));
     }
 
     /// <summary>Formats scenario-elapsed seconds as m:ss (or h:mm:ss past an hour) for terminal display.</summary>

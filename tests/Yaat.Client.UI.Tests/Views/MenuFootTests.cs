@@ -63,7 +63,7 @@ public class MenuFootTests
     {
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.Ground, "taxiing", assumedFromLiveFeed: true);
 
-        Assert.Equal(["Note…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^8..]);
+        Assert.Equal(["Note…", "Flag…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^9..]);
         Assert.Equal(["Track and coordination", "---", "Release to live feed", "---", "Display"], commands[^5..]);
     }
 
@@ -74,7 +74,7 @@ public class MenuFootTests
     {
         (List<string> items, List<string> commands) = TopLevelAndCommands(MenuView.List, "taxiing", assumedFromLiveFeed: true);
 
-        Assert.Equal(["Note…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^8..]);
+        Assert.Equal(["Note…", "Flag…", "All Commands", "Favorite Commands", "---", "Delete", "---", "Give control", "Unassign"], items[^9..]);
         Assert.Equal(["Track and coordination", "---", "Release to live feed"], commands[^3..]);
     }
 

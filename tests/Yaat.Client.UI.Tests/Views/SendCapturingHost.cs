@@ -88,6 +88,8 @@ internal sealed class SendCapturingHost(IMenuHost inner, string sessionInitials)
     public void ShowNoteFlyout(string callsign, string currentNote, Func<string, Task> sendCommand) =>
         inner.ShowNoteFlyout(callsign, currentNote, sendCommand);
 
+    public void ShowFlagFlyout(string callsign) => inner.ShowFlagFlyout(callsign);
+
     public void OpenFlightPlanEditor(string callsign) => inner.OpenFlightPlanEditor(callsign);
 
     public IReadOnlyList<MenuGroundTrafficRow> GetGroundTrafficRows(string callsign) => inner.GetGroundTrafficRows(callsign);

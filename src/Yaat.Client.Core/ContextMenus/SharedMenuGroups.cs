@@ -12,7 +12,7 @@ using Yaat.Sim.Data.Airport;
 namespace Yaat.Client.ContextMenus;
 
 /// <summary>
-/// The groups more than one surface builds — the menu header (title, Command…, Note…), live traffic, track, squawk, ask
+/// The groups more than one surface builds — the menu header (title, Command…, Note…, Flag…), live traffic, track, squawk, ask
 /// pilot, coordination, data block, favorites, the menu foot (warp, release to live feed, delete), and All Commands' task
 /// groups (<see cref="MenuCategory"/>) runway, vectors, approach, pattern, pilot reports and track and coordination — assembled from
 /// <see cref="MenuCatalog"/> entries. Every surface offers the input pickers — handoff, point out, squawk code, custom
@@ -259,11 +259,12 @@ public static class SharedMenuGroups
         TryAdd(items, HoldStatusItem(aircraft));
     }
 
-    /// <summary>The free-text Command… and Note…, which ask the host for their flyouts, each where its entry builds.</summary>
+    /// <summary>The free-text Command…, Note… and Flag…, which ask the host for their flyouts, each where its entry builds.</summary>
     public static void AddCommandAndNote(ItemCollection items, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
         TryAdd(items, TryLeaf(MenuIds.AircraftCommand, aircraft, context, host));
         TryAdd(items, TryLeaf(MenuIds.AircraftNote, aircraft, context, host));
+        TryAdd(items, TryLeaf(MenuIds.AircraftFlag, aircraft, context, host));
     }
 
     /// <summary>

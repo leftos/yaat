@@ -173,7 +173,7 @@ public static class MenuAliases
         };
 
     /// <summary>
-    /// The ids with no verb of their own, whose rows show no alias: the command and note boxes, the flight-plan editor,
+    /// The ids with no verb of their own, whose rows show no alias: the command, note and flag boxes, the flight-plan editor,
     /// Favorites, and the host actions that send nothing themselves (drawing a heading, a taxi route or a push route, arming
     /// a behind).
     /// </summary>
@@ -182,6 +182,7 @@ public static class MenuAliases
         {
             MenuIds.AircraftCommand,
             MenuIds.AircraftNote,
+            MenuIds.AircraftFlag,
             MenuIds.AircraftEditFlightPlan,
             MenuIds.FavoritesMenu,
             MenuIds.HeadingDraw,

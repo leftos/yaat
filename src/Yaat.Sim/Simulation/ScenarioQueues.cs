@@ -55,6 +55,9 @@ public sealed class ScheduledTrigger
 /// </summary>
 public sealed class ActiveTimer
 {
+    /// <summary>The callsign the expiry line of a global timer carries in place of an aircraft's.</summary>
+    public const string GlobalCallsign = "TIMER";
+
     public required int Id { get; init; }
 
     /// <summary>Null = global/instructor timer; set = the aircraft the expiry SAY is attributed to.</summary>

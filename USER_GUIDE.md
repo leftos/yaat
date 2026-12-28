@@ -177,7 +177,9 @@ Right-click any terminal line and choose **Rewind to m:ss** (the line's scenario
 
 It's enabled whenever the timeline bar is showing (a scenario is loaded and **View > Bars > Timeline bar** is checked) and the line has a known scenario time; otherwise the item reads **Rewind to this moment** and is greyed out. Loading a recording or bug bundle repopulates the terminal with the full session history, so every line stays scrubbable after a load.
 
-![The terminal's right-click menu on an aircraft's response line, offering Rewind to 1:30 and Clear](docs/user-guide/img/terminal-rewind-menu.png)
+The same menu's **Flag…** [flags](#bookmarks) the line's second with a note, naming the line's aircraft when it has one. It is greyed out on a line with no scenario time, a line later than the current second, and a line from before the present scenario load, restart, recording load or room join. A rewind does not grey out earlier lines you have reached again.
+
+![The terminal's right-click menu on an aircraft's response line, offering Rewind to 1:30, Flag… and Clear](docs/user-guide/img/terminal-rewind-menu.png)
 
 #### Filters
 
@@ -387,8 +389,8 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   Each command row, here and under All Commands, shows at its right the command you would type for it, in your own command scheme's first alias for that command (`HOLD`, `CTO`, `CAPP`), so it follows any aliases you have changed: a row that can send two commands shows both (`A / B`) and one that can send three or more shows the first followed by `…`.
 
-  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Edit flight plan…, Favorite Commands) show none.
-- **Command…** (a focused free-text command popup) and **Note…**, then **All Commands** and **Favorite Commands**, then Delete and the RPO items.
+  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Flag…, Edit flight plan…, Favorite Commands) show none.
+- **Command…** (a focused free-text command popup), **Note…** and [**Flag…**](#bookmarks), then **All Commands** and **Favorite Commands**, then Delete and the RPO items.
 
   **Cleared approach** and **Expect approach** (the strip icon, and All Commands › Approach) open one flyout with a tab for every runway of the destination, labelled with its number of approaches (`28R 3`): the room's arrival runways first, in the room's order, then the rest, and a **Circling** tab last.
 
@@ -808,7 +810,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   Right-click a destination. The menu is titled "Behind {traffic}" and offers only "Taxi here", "Taxi to runway" and "Draw taxi route…". Whatever you send from it, or from the finished drawn route (Send, or "Copy to command input"), starts with `BEHIND {traffic}`, so the aircraft waits where it stands for that traffic: `BEHIND UAL881 TAXI B HS 28R, CROSS 28L`.
 
   One send ends it. So do Esc in the Ground View (after it has cancelled a measurement or a route being drawn), selecting another aircraft or none, either aircraft leaving, and picking "Behind …, then taxi…" again, which replaces it.
-- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command… and Note…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
+- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
 
   Under All Commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All Commands, by phase:
   - *At Parking*: "Push back" (default — a straight-back push, the nose keeps the stand heading) and "Push back, face {taxiway}" per connected edge (use this, or a typed `PUSH Y A1` / `PUSH Y FACE S`, when the aircraft should end up aligned for its taxi out).
@@ -1676,7 +1678,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 **Right-click context menus:**
 - **On an aircraft**: the same [aircraft menu](#aircraft-right-click-menu) the [Ground View](#ground-view-1) and the [Aircraft List](#aircraft-list-1) show — only **Display** and **Draw route** are the radar's own.
 
-  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command… and Note…, **All Commands**, Favorite Commands, and Display and Draw route.
+  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands, and Display and Draw route.
 
   All Commands holds the ground items for an aircraft on the ground (Push back, Hold position, Hold short of…, Follow…, Give way to…, Cross — see the Ground View), under Taxi, and the groups Runway, Vectors, Approach, Pattern, Pilot reports and Track and coordination in that order (Vectors, Approach and Pattern are left out while the aircraft is on the ground or rolling on the runway).
 
@@ -3476,7 +3478,7 @@ When a scenario is loaded and **View > Bars > Timeline bar** is checked (it is o
 - **Elapsed time** — displayed in mm:ss format; in playback the tape's end time shows to the right of the slider
 - **Command bubbles** — a toggle shown while a scenario replays, on by default and remembered between runs (it is not part of a settings bundle); see [Command bubbles in a replay](#command-bubbles-in-a-replay)
 
-A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target.
+A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target. A jump lands on a whole scenario second, which is what the elapsed time and the slider then show.
 
 ![The timeline bar after a rewind to 1:00 of a 2:00 tape, with the PLAYBACK badge, the Take Control button and two gold bookmark ticks on the rail](docs/user-guide/img/timeline-playback.png)
 
@@ -3486,7 +3488,7 @@ After rewinding, the simulation enters **Playback Mode**. The timeline bar shows
 - The terminal shows only the recorded lines whose time the playback has reached, and later lines appear in their recorded place as playback reaches them. Scrubbing back hides the lines you've rewound past, and Take Control drops the lines not yet reached. Your own lines always show
 - Press **play** to watch the tape run forward from where you scrubbed to, and **pause** to stop again. Playing the tape never shortens it — you can scrub back and forth as often as you like
 - The simulation auto-pauses when it reaches the end of the recorded tape
-- Pausing, placing or jumping to a bookmark, flagging with `FLAG`, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback
+- Pausing, placing or jumping to a bookmark, flagging with `FLAG` or **Flag…**, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback
 - CRC cannot take control: while the room replays a tape, a STARS or ERAM entry that changes state answers `ROOM REPLAYING` (ERAM shows it as an error), and strips, clearances, hold annotations, CRR, ASDEX and SAID changes from CRC and vStrips strip requests and ink are refused (vStrips shows `ROOM REPLAYING`); readouts still work. Only a YAAT member's command, Radar entry or the Take Control button ends playback
 - Press **Take Control**, or issue any other command, to exit playback and resume live operation. Either way you're asked to confirm first, since it discards everything on the tape after the point you scrubbed to and can't be undone. Once you confirm, every member's terminal shows `{initials} took control at {m:ss} — the tape after it was discarded` (it is kept in the terminal log); **Go Live** and a live session's tape end add no such line
 
@@ -3521,6 +3523,10 @@ Everything the buttons do is also available from the command box via the **`BM`*
 **Flag a moment with a note.** `FLAG ramp is gridlocked` adds a shared bookmark at the current second, and `SWA12 FLAG took the long way` names the aircraft it is about: the bookmark list, the timeline tooltip and `BM LIST` show `SWA12: took the long way`. Without a typed callsign the flag names no aircraft, even with one selected.
 
 The rest of the line is the note, commas and semicolons included. Any room member may flag any aircraft, whoever controls it, in any room. A bare `FLAG` is refused.
+
+**Flag from a right-click.** **Flag…** is in every aircraft menu on the Radar, the ground view and the Aircraft List (delayed spawns and live-traffic aircraft included) and in the [terminal's right-click menu](#scrub-to-a-moment). It opens a popup titled with the aircraft and the moment (**Flag — SWA123 at 12:34**, or **Flag at 12:34** for a line with no aircraft). Type what to look at and press **Enter**; an empty note adds nothing.
+
+The flag stands at the second you clicked (from the terminal, the line's second), however long the note takes to type. If the scenario is loaded or restarted, a recording is loaded, or you join or leave a room meanwhile, nothing is added and the status bar reads **The scenario changed: flag not added**.
 
 **Bookmarks are shared across the room.** They sync through the server, so every RPO connected to the same room sees the same bookmarks on their timeline, tagged with the initials of whoever added each one. Anyone in the room can rename or delete any bookmark, and a bookmark placed by one RPO shows up on everyone's timeline immediately. A newly joining RPO is seeded with the existing bookmarks.
 

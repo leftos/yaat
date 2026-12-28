@@ -24,7 +24,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// callsign and the filed type, the one-line state row under it, and the route summary and hold status rows below that;
 /// the release items (Release (HFR) and Check release window) show in the quick-command strip under it, in its Track and
 /// coordination group, where they apply,
-/// and the free-text Command… and Note… (<see cref="SharedMenuGroups.AddCommandAndNote"/>), which ask the host to open
+/// and the free-text Command…, Note… and Flag… (<see cref="SharedMenuGroups.AddCommandAndNote"/>), which ask the host to open
 /// its command and note flyouts, follow the strip.
 /// </summary>
 public class MenuHeaderTests
@@ -242,6 +242,17 @@ public class MenuHeaderTests
         Assert.Equal([(Callsign, "")], host.NoteFlyouts);
     }
 
+    [AvaloniaFact]
+    public void Flag_AsksTheHostForItsFlagFlyout()
+    {
+        var host = new RecordingMenuHost("");
+
+        Click(Item(CommandAndNote(Jet(), host), "Flag…"));
+
+        Assert.Equal([Callsign], host.FlagFlyouts);
+        Assert.Empty(host.Sent);
+    }
+
     /// <summary>
     /// Through the client host on the ground canvas: Note… opens the note popup there, prefilled with the current note
     /// and showing the note-length limit, and hands back <c>NOTE {text}</c> for what the controller typed.
@@ -407,7 +418,7 @@ public class MenuHeaderTests
 
     /// <summary>
     /// With the quick command icons off the header is followed by the text quick commands under their category label, no
-    /// strip, then the same Command…, Note…, All Commands and Favorites block as with the icons on.
+    /// strip, then the same Command…, Note…, Flag…, All Commands and Favorites block as with the icons on.
     /// </summary>
     [AvaloniaFact]
     public void GroundMenu_IconsOff_StartsWithTheHeaderThenTheLabelledTextRows_AllCommandsBeforeFavorites()
@@ -423,16 +434,20 @@ public class MenuHeaderTests
     }
 
     /// <summary>
-    /// Command… and Note… sit once at the top level, under the quick commands' separator and the Commands title, then All Commands,
+    /// Command…, Note… and Flag… sit once at the top level, under the quick commands' separator and the Commands title, then All Commands,
     /// Favorites and a separator.
     /// </summary>
     private static void AssertCommandNoteAllCommandsFavorites(List<string> items)
     {
         int command = items.IndexOf("Command…");
         Assert.Equal(["---", Commands], items[(command - 2)..command]);
-        Assert.Equal(["Command…", "Note…", AircraftMenuBuilder.AllCommandsHeader, "Favorite Commands", "---"], items[command..(command + 5)]);
+        Assert.Equal(
+            ["Command…", "Note…", "Flag…", AircraftMenuBuilder.AllCommandsHeader, "Favorite Commands", "---"],
+            items[command..(command + 6)]
+        );
         Assert.Single(items, i => i == "Command…");
         Assert.Single(items, i => i == "Note…");
+        Assert.Single(items, i => i == "Flag…");
         Assert.Single(items, i => i == "Favorite Commands");
     }
 

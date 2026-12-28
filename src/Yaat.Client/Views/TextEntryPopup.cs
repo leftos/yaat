@@ -10,8 +10,9 @@ namespace Yaat.Client.Views;
 
 /// <summary>
 /// Builds a small Popup with a focused text box plus preset/action buttons. Used by
-/// the note, command, scratchpad and handoff popups. Enter submits, Esc cancels, click
-/// outside dismisses (Avalonia light dismiss).
+/// the note, flag, command, scratchpad and handoff popups. Enter submits, Esc cancels, click
+/// outside dismisses (Avalonia light dismiss). The Clear button, which submits an empty text, shows only where an empty
+/// submit has a meaning or the caller keeps it (<c>showClear</c>).
 /// </summary>
 internal static class TextEntryPopup
 {
@@ -23,6 +24,7 @@ internal static class TextEntryPopup
         string watermark,
         IEnumerable<(string Label, string Value)> presets,
         IEnumerable<(string Label, Func<Task> Action)> extraActions,
+        bool showClear,
         Func<string, Task> onSubmit
     )
     {
@@ -65,15 +67,18 @@ internal static class TextEntryPopup
         var okBtn = new Button { Content = "OK" };
         okBtn.Click += async (_, _) => await Submit(textBox.Text ?? "");
 
-        var clearBtn = new Button { Content = "Clear" };
-        clearBtn.Click += async (_, _) => await Submit("");
-
         var topRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 4,
-            Children = { textBox, okBtn, clearBtn },
+            Children = { textBox, okBtn },
         };
+        if (showClear)
+        {
+            var clearBtn = new Button { Content = "Clear" };
+            clearBtn.Click += async (_, _) => await Submit("");
+            topRow.Children.Add(clearBtn);
+        }
 
         var presetWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         foreach ((string? label, string? value) in presets)

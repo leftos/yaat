@@ -7,6 +7,7 @@ using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Sim.Logging;
 using Yaat.Sim.Simulation;
+using TerminalEntry = Yaat.Client.Models.TerminalEntry;
 
 namespace Yaat.Client.ViewModels;
 
@@ -251,7 +252,8 @@ public partial class MainViewModel
         }
 
         ReplayCommandBubbles.Clear();
-        ScenarioElapsedSeconds = targetSeconds;
+        // The server rebuilds to the whole second of the target and holds there.
+        ScenarioElapsedSeconds = Math.Floor(targetSeconds);
         ApplyActiveRunways(result.ActiveRunways);
         OnPropertyChanged(nameof(ElapsedTimeDisplay));
         OnPropertyChanged(nameof(TimelineMaximum));
@@ -1002,6 +1004,7 @@ public partial class MainViewModel
 
     internal void ApplyRecordingResult(RewindResultDto result)
     {
+        StartRun(TerminalEntry.LastSequence);
         _sessionSettingCommitter.DiscardAll("a recording was loaded");
         SeedSessionSoloAdvisorySettings();
         RelabelRoomTitle(result.ArtccId);

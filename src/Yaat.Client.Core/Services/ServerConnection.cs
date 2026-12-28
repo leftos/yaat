@@ -802,6 +802,12 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         return await _connection!.InvokeAsync<CommandResultDto>("AddBookmark", timeSeconds, name, initials);
     }
 
+    public async Task<CommandResultDto> AddFlagAsync(double timeSeconds, string note, string? callsign, string initials)
+    {
+        EnsureConnected();
+        return await _connection!.InvokeAsync<CommandResultDto>("AddFlag", timeSeconds, note, callsign, initials);
+    }
+
     public async Task<CommandResultDto> RenameBookmarkAsync(string id, string? name)
     {
         EnsureConnected();

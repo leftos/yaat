@@ -69,7 +69,7 @@ public sealed partial class SimulationEngine
         foreach (ActiveTimer? t in due)
         {
             string message = string.IsNullOrWhiteSpace(t.Message) ? "timer expired" : t.Message;
-            AddEntryWithoutMetering(new TerminalEntry("Say", t.Callsign ?? "TIMER", message));
+            AddEntryWithoutMetering(new TerminalEntry("Say", t.Callsign ?? ActiveTimer.GlobalCallsign, message));
         }
     }
 

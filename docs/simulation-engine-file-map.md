@@ -147,7 +147,7 @@ CoordinationListProjection.cs  # Read-only projection of the channels into the l
                                # included, items in sequence order; type, beacon and category follow CRC and are empty when the engine no longer holds the aircraft; expiry in sim-elapsed seconds). yaat-server's hub CoordinationListsChanged is built from it
 
 # Simulation/Bookmarks/ — timeline-bookmark verb logic, engine-owned (SimulationEngine.Bookmarks.cs owns the bodies + dirty flag)
-BookmarkCommandHandler.cs      # Static dispatch of BM ADD / RENAME / DELETE / DEL ALL (HandleAdd/HandleRename/HandleDelete/HandleDeleteAll) onto the engine bodies;
+BookmarkCommandHandler.cs      # Static dispatch of BM ADD / RENAME / DELETE / DEL ALL (HandleAdd/HandleRename/HandleDelete/HandleDeleteAll) and of FLAG (HandleFlag: AddFlag at the current second) onto the engine bodies;
                                # ADD stamps the scenario's ElapsedSeconds. HandleFlag (FLAG) resolves the dispatch callsign and adds through SimulationEngine.AddFlag. Sim arms
 
 # Simulation/Transport/ — session-clock verb logic, engine-owned (SimulationEngine.Transport.cs owns the bodies + dirty flag)

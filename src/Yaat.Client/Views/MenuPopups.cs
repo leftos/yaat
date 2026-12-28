@@ -11,7 +11,7 @@ using Yaat.Client.Theming;
 namespace Yaat.Client.Views;
 
 /// <summary>
-/// The popups every view's menu host opens its pickers through: free-text input, and the Command… and Note… flyouts. Each
+/// The popups every view's menu host opens its pickers through: free-text input, and the Command…, Note… and Flag… flyouts. Each
 /// popup is code-built into its anchor's overlay layer with <see cref="PlacementMode.Pointer"/>, so it opens at the pointer on
 /// the radar, the ground view and the aircraft list alike. Every popup light-dismisses on a click outside it; the input popup
 /// also closes on Escape. A popup opens on the next dispatcher turn so the context menu closing in the same message does not
@@ -118,6 +118,13 @@ internal static class MenuPopups
     /// <summary>Opens the Note… flyout for <paramref name="callsign"/> on <paramref name="anchor"/>.</summary>
     public static void ShowNote(Control anchor, string callsign, string currentNote, Func<string, Task> sendCommand) =>
         Open(anchor, NoteFlyout.Build(anchor, callsign, currentNote, sendCommand), "note");
+
+    /// <summary>
+    /// Opens the Flag… flyout on <paramref name="anchor"/> for a flag at <paramref name="timeSeconds"/> about
+    /// <paramref name="callsign"/> (null for no aircraft).
+    /// </summary>
+    public static void ShowFlag(Control anchor, string? callsign, double timeSeconds, Func<string, Task> sendNote) =>
+        Open(anchor, FlagFlyout.Build(anchor, callsign, timeSeconds, sendNote), "flag");
 
     /// <summary>Runs a popup's submit; a failure is logged, never thrown into the dispatcher.</summary>
     internal static async Task RunSubmitAsync(Func<string, Task> onSubmit, string text, string popupName)

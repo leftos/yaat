@@ -41,14 +41,34 @@ public sealed partial class SimulationEngine
         AppendBookmark(id => new TimelineBookmark(id, timeSeconds, NormalizeBookmarkText(name), NormalizeBookmarkText(initials)));
 
     /// <summary>
-    /// Adds a bookmark named by <paramref name="note"/> at the scenario's current second, about the aircraft
-    /// <paramref name="callsign"/> names (null for none). It counts against the same cap; the message carries the new id.
+    /// Adds a bookmark named by <paramref name="note"/> at <paramref name="timeSeconds"/>, about the aircraft
+    /// <paramref name="callsign"/> names (null for none), kept as given since that aircraft may have left. Refused without a
+    /// note, or at a time before the scenario's start or after its current second. It counts against the same cap; the
+    /// message carries the new id.
     /// </summary>
-    public CommandResult AddFlag(string note, string? callsign, string? initials) =>
-        AppendBookmark(id => new TimelineBookmark(id, Scenario!.ElapsedSeconds, NormalizeBookmarkText(note), NormalizeBookmarkText(initials))
+    public CommandResult AddFlag(double timeSeconds, string note, string? callsign, string? initials)
+    {
+        if (Scenario is not { } scenario)
+        {
+            return new CommandResult(false, "No active scenario");
+        }
+
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return new CommandResult(false, "A flag needs a note");
+        }
+
+        bool isReached = (timeSeconds >= 0) && (timeSeconds <= scenario.ElapsedSeconds);
+        if (!isReached)
+        {
+            return new CommandResult(false, "A flag's time must be between the scenario's start and its current second");
+        }
+
+        return AppendBookmark(id => new TimelineBookmark(id, timeSeconds, NormalizeBookmarkText(note), NormalizeBookmarkText(initials))
         {
             Callsign = callsign,
         });
+    }
 
     private CommandResult AppendBookmark(Func<string, TimelineBookmark> create)
     {

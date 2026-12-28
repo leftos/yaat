@@ -189,6 +189,12 @@ public interface IMenuHost
     /// </summary>
     void ShowNoteFlyout(string callsign, string currentNote, Func<string, Task> sendCommand);
 
+    /// <summary>
+    /// Opens the surface's flag popup for <paramref name="callsign"/>, and flags the scenario second at this call with the
+    /// note the controller types.
+    /// </summary>
+    void ShowFlagFlyout(string callsign);
+
     /// <summary>Opens the flight-plan editor for <paramref name="callsign"/>.</summary>
     void OpenFlightPlanEditor(string callsign);
 

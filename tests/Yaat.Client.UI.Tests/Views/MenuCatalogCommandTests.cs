@@ -145,6 +145,7 @@ public class MenuCatalogCommandTests
         MenuIds.AircraftEditFlightPlan,
         MenuIds.AircraftCommand,
         MenuIds.AircraftNote,
+        MenuIds.AircraftFlag,
         MenuIds.TowerClearedForTakeoff,
         MenuIds.TowerExitLeft,
         MenuIds.TowerExitRight,

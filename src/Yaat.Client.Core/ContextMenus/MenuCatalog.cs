@@ -133,6 +133,7 @@ public static class MenuCatalog
         HostLeaf(MenuIds.AircraftEditFlightPlan, "Edit flight plan", CanEditFlightPlan, BuildEditFlightPlan),
         HostLeaf(MenuIds.AircraftCommand, "Command…", Always, BuildCommand),
         HostLeaf(MenuIds.AircraftNote, "Note…", Always, BuildNote),
+        HostLeaf(MenuIds.AircraftFlag, "Flag…", Always, BuildFlag),
         Leaf(MenuIds.HeadingPresent, "Present heading", "FPH", Always),
         HeadingEntry(MenuIds.HeadingFly, HeadingFlyout.FlyHeadingPreset),
         HostLeaf(MenuIds.HeadingDraw, "Draw heading…", (ac, _) => AcceptsFlightCommands(ac), BuildDrawHeading),
@@ -1363,6 +1364,17 @@ public static class MenuCatalog
         var item = new MenuItem { Header = label };
         item.Click += (_, _) =>
             host.ShowNoteFlyout(context.Callsign, aircraft?.Note ?? "", command => host.SendAsync(context.Callsign, command, context.Initials));
+        return item;
+    }
+
+    /// <summary>
+    /// The header's Flag… item, which asks the host to open its flag popup; the host sends the flag. It takes the aircraft
+    /// it has no use for so that it matches the <see cref="HostLeaf"/> builder shape.
+    /// </summary>
+    private static MenuItem BuildFlag(string label, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
+    {
+        var item = new MenuItem { Header = label };
+        item.Click += (_, _) => host.ShowFlagFlyout(context.Callsign);
         return item;
     }
 

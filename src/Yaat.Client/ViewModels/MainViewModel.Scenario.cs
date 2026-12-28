@@ -653,6 +653,8 @@ public partial class MainViewModel
     /// </summary>
     internal void ReportLoadFailure(LoadScenarioResultDto result)
     {
+        // The failed load starts no run, so where it began marks nothing.
+        _loadStartSequence = null;
         if (result.Steps.Count > 0)
         {
             LoadOverlay.ApplyResult(result);
@@ -725,6 +727,7 @@ public partial class MainViewModel
         {
             if ((loadingBy is not null) && (RoomLoadingBy is null))
             {
+                _loadStartSequence = TerminalEntry.LastSequence;
                 ClearTerminalForNewRun();
             }
 
@@ -892,6 +895,7 @@ public partial class MainViewModel
 
     internal void ApplyScenarioResult(LoadScenarioResultDto result)
     {
+        StartLoadedRun();
         RelabelRoomTitle(result.ArtccId);
         ResetPilotVoiceWarningSession();
         ResetScopeProfile();
@@ -939,6 +943,7 @@ public partial class MainViewModel
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _log.ScenarioLoadedByAnotherClient(dto.ScenarioName, dto.ScenarioId);
+            StartLoadedRun();
 
             RelabelRoomTitle(dto.ArtccId);
             ResetPilotVoiceWarningSession();
