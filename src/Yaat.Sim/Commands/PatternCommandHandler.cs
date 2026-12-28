@@ -3584,7 +3584,7 @@ internal static class PatternCommandHandler
             return new CommandResult(false, "No active phase for S-turns");
         }
 
-        // S-turns are inserted before FinalApproachPhase or during downwind/base.
+        // S-turns are inserted before FinalApproachPhase, on a pattern exit's exit leg (resumed after them), or during downwind/base.
         // Before the FAF on the approach navigation the approach speed stays (no slowing to holding speed).
         ApproachNavigationPhase? approachNav = aircraft.Phases.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: false } nav ? nav : null;
         var sturnPhase = new STurnPhase
@@ -3600,6 +3600,10 @@ internal static class PatternCommandHandler
         if (aircraft.Phases.CurrentPhase is FinalApproachPhase fa)
         {
             aircraft.Phases.InsertAfterCurrent([sturnPhase, fa.CloneForResume()]);
+        }
+        else if (aircraft.Phases.CurrentPhase is PatternExitPhase pe)
+        {
+            aircraft.Phases.InsertAfterCurrent([sturnPhase, pe.CloneForResume()]);
         }
         else if (approachNav is not null)
         {
@@ -3727,7 +3731,7 @@ internal static class PatternCommandHandler
     /// <summary>
     /// Create a fresh copy of a pattern phase with the same configuration,
     /// so the aircraft can resume the same leg after a 360° turn.
-    /// Returns null if the current phase is not a pattern leg.
+    /// Copies the pattern legs, the pattern exit's terminal leg and the final approach; returns null for any other phase.
     /// </summary>
     private static Phase? ClonePatternPhase(Phase? phase)
     {
@@ -3735,8 +3739,9 @@ internal static class PatternCommandHandler
         {
             DownwindPhase dw => dw.CloneForResume(),
             BasePhase bp => new BasePhase { Waypoints = bp.Waypoints, FinalDistanceNm = bp.FinalDistanceNm },
-            CrosswindPhase cw => new CrosswindPhase { Waypoints = cw.Waypoints },
-            UpwindPhase up => new UpwindPhase { Waypoints = up.Waypoints },
+            CrosswindPhase cw => cw.CloneForResume(),
+            UpwindPhase up => up.CloneForResume(),
+            PatternExitPhase pe => pe.CloneForResume(),
             // A 360 on final must resume the approach (re-capture the glideslope) before
             // landing, otherwise the chain advances straight to LandingPhase far out and the
             // aircraft descends at the category rate to the ground, touching down short of the

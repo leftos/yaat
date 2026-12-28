@@ -54,4 +54,14 @@ public static class GroundFrame
         aircraft.IsOnGround = false;
         aircraft.IndicatedAirspeed = iasKts;
     }
+
+    /// <summary>
+    /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>, and
+    /// one more <see cref="AircraftState.RunwayOperationCount"/>.
+    /// </summary>
+    public static void LiftOff(AircraftState aircraft, double iasKts)
+    {
+        LeaveGround(aircraft, iasKts);
+        aircraft.RunwayOperationCount++;
+    }
 }

@@ -5,6 +5,7 @@ using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Commands;
@@ -1237,6 +1238,11 @@ public static partial class CommandDispatcher
     private static CommandResult ApplyCommand(ParsedCommand command, AircraftState aircraft, DispatchContext ctx)
     {
         CommandResult result = ApplyCommandCore(command, aircraft, ctx);
+        if (result.Success)
+        {
+            TowerPlanWriter.Apply(aircraft, command);
+        }
+
         if (result.Success && AssignsSpeed(command))
         {
             aircraft.Targets.AssignedSpeedTransmissionId = ctx.TransmissionId;

@@ -6,6 +6,7 @@ using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Commands;
 
@@ -22,6 +23,12 @@ public static partial class CommandDispatcher
     {
         CommandResult? result = TryApplyTowerCommandCore(command, aircraft, currentPhase, ctx, firedFromQueue);
         EmitProcedureAdvisory(result, aircraft, ctx);
+
+        // The sentinel only asks for the phase chain to be cleared; the command then applies through ApplyCommand, which writes.
+        if ((result is { Success: true }) && !ReferenceEquals(result, PhaseShouldBeCleared))
+        {
+            TowerPlanWriter.Apply(aircraft, command);
+        }
 
         // Any tower or ground instruction ends a CLANDF rollout's licence to backtrack on its own: from here the
         // controller directs the aircraft (AIM 4-3-21.a).

@@ -4,6 +4,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Scenarios;
 
@@ -796,6 +797,8 @@ public static class AircraftGenerator
         };
         state.ClearToFiledDestination();
         state.ClearToFiledAltitude();
+        // The final-approach and landing phases are the landing a landing clearance installs, so it has that clearance's plan.
+        TowerPlanWriter.Apply(state, new ClearedToLandCommand());
 
         return (state, null);
     }

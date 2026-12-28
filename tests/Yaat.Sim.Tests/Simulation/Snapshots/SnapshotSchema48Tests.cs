@@ -1,9 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Simulation.Snapshots;
@@ -109,5 +112,82 @@ public class SnapshotSchema48Tests
         engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
 
         Assert.True(engine.FindAircraft(AiTestFixture.Callsign)!.AirborneCheckInHeldWarned);
+    }
+
+    [Fact]
+    public void TunedByAiTransfer_SurvivesASnapshotRoundTrip_AndIsOmittedWhenUnset()
+    {
+        SimulationEngine engine = Engine();
+        ArtccConfigRoot zoa = _zoa!;
+        Assert.DoesNotContain("TunedByAiTransfer", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        TrackOwner approach = zoa.ResolvePosition(zoa.FindPositionByCallsign("NCT_APP", null)!.Id)!;
+        engine.FindAircraft(AiTestFixture.Callsign)!.TuneByAiTransfer(approach);
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        AircraftState restored = engine.FindAircraft(AiTestFixture.Callsign)!;
+        Assert.True(restored.TunedByAiTransfer);
+        Assert.Equal(approach, restored.TunedPosition);
+
+        // The next retune ends the recorded move.
+        restored.TunedPosition = null;
+        Assert.False(restored.TunedByAiTransfer);
+    }
+
+    [Fact]
+    public void RunwayOperationCount_SurvivesASnapshotRoundTrip_AndIsOmittedWhenZero()
+    {
+        SimulationEngine engine = Engine();
+        Assert.Equal(0, engine.FindAircraft(AiTestFixture.Callsign)!.RunwayOperationCount);
+        Assert.DoesNotContain("RunwayOperationCount", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        engine.FindAircraft(AiTestFixture.Callsign)!.RunwayOperationCount = 3;
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        Assert.Contains("RunwayOperationCount", json, StringComparison.Ordinal);
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        Assert.Equal(3, engine.FindAircraft(AiTestFixture.Callsign)!.RunwayOperationCount);
+    }
+
+    [Fact]
+    public void TowerPlan_SurvivesASnapshotRoundTrip_AndIsOmittedWhenNull()
+    {
+        SimulationEngine engine = Engine();
+        Assert.Null(engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan);
+        Assert.DoesNotContain("TowerPlan", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan = new TowerPlan(AfterRunway.Keep, TransferAt.ExitHeading, runway, 2, true);
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        Assert.Contains("TowerPlan", json, StringComparison.Ordinal);
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        TowerPlan? restored = engine.FindAircraft(AiTestFixture.Callsign)!.TowerPlan;
+        Assert.NotNull(restored);
+        Assert.Equal(AfterRunway.Keep, restored.AfterRunway);
+        Assert.Equal(TransferAt.ExitHeading, restored.TransferAt);
+        Assert.Equal("30", restored.Runway.Designator);
+        Assert.True(NavigationDatabase.AirportIdsMatch("OAK", restored.Runway.AirportId), restored.Runway.AirportId);
+        Assert.Equal(2, restored.OperationCount);
+        Assert.True(restored.Immediate);
+    }
+
+    [Theory]
+    [InlineData("AfterRunway")]
+    [InlineData("TransferAt")]
+    public void TowerPlan_WithAnUndefinedEnumValue_IsRejectedOnRestore(string field)
+    {
+        SimulationEngine engine = Engine();
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        aircraft.TowerPlan = new TowerPlan(AfterRunway.Transfer, TransferAt.RunwayEndHalfMile, runway, 0, false);
+        JsonObject dto = JsonNode.Parse(JsonSerializer.Serialize(aircraft.ToSnapshot()))!.AsObject();
+        dto["TowerPlan"]![field] = 9;
+
+        AircraftSnapshotDto corrupt = JsonSerializer.Deserialize<AircraftSnapshotDto>(dto.ToJsonString())!;
+
+        InvalidDataException rejected = Assert.Throws<InvalidDataException>(() => AircraftState.FromSnapshot(corrupt, null));
+        Assert.Contains(field, rejected.Message, StringComparison.Ordinal);
     }
 }

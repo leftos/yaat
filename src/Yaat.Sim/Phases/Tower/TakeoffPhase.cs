@@ -246,18 +246,28 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         // Liftoff at Vr indicated
         if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
         {
-            _airborne = true;
-            GroundFrame.LeaveGround(ctx.Aircraft, vr);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.TakeoffAirborneAtVrKtsGs(ctx.Aircraft.Callsign, vr, ctx.Aircraft.GroundSpeed);
-            }
-            SetInitialClimbTargets(ctx);
+            Liftoff(ctx, vr);
             return false;
         }
 
         ctx.Aircraft.IndicatedAirspeed = groundSpeed;
         return false;
+    }
+
+    /// <summary>
+    /// Lifts off at <paramref name="vr"/> (<see cref="GroundFrame.LiftOff"/>): leaves the ground and sets the initial climb
+    /// targets.
+    /// </summary>
+    private void Liftoff(PhaseContext ctx, double vr)
+    {
+        _airborne = true;
+        GroundFrame.LiftOff(ctx.Aircraft, vr);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.TakeoffAirborneAtVrKtsGs(ctx.Aircraft.Callsign, vr, ctx.Aircraft.GroundSpeed);
+        }
+
+        SetInitialClimbTargets(ctx);
     }
 
     private void SetInitialClimbTargets(PhaseContext ctx)

@@ -2,6 +2,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -246,6 +247,7 @@ internal static class GoAroundHelper
     internal static void InstallGoAroundPhases(PhaseContext ctx, GoAroundPhase goAround, IReadOnlyList<Phase> missedApproachPhases)
     {
         PhaseList phaseList = ctx.Aircraft.Phases!;
+        TowerPlanWriter.ApplyGoAround(ctx.Aircraft, goAround.ReenterPattern);
 
         // Any go-around off a visual approach voids the clearance (7110.65 §7-4-1: handled as
         // any go-around; a visual has no missed approach segment, so nothing survives to fly).

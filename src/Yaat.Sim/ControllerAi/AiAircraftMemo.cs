@@ -1,6 +1,6 @@
 namespace Yaat.Sim.ControllerAi;
 
-/// <summary>What the Ground brain last did for an aircraft, and what it is waiting on.</summary>
+/// <summary>What a tower-cab brain (Ground or Local) last did for an aircraft, and what it is waiting on.</summary>
 public enum GroundIntent
 {
     None,
@@ -10,6 +10,7 @@ public enum GroundIntent
     CrossingIssued,
     HandedToLocal,
     TaxiInIssued,
+    HandedToDeparture,
 }
 
 /// <summary>
@@ -92,7 +93,10 @@ public sealed class AiAircraftMemo
         EffectDeadlineSeconds = now + effectWindowSeconds;
     }
 
-    /// <summary>Records the host's verdict on the in-flight command: a success clears the ledger, a rejection backs off and eventually gives up.</summary>
+    /// <summary>
+    /// Records the host's verdict on the in-flight command: a success clears the ledger, a rejection backs off and eventually
+    /// gives up.
+    /// </summary>
     public void Complete(bool success, double now)
     {
         InFlight = null;

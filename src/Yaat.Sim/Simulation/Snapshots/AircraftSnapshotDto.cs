@@ -107,6 +107,27 @@ public sealed class AircraftSnapshotDto
     public TrackOwnerDto? TunedPosition { get; set; }
 
     /// <summary>
+    /// Whether an AI controller's CT moved the pilot to <see cref="TunedPosition"/> (<see cref="AircraftState.TunedByAiTransfer"/>).
+    /// Written only when set, so a snapshot without it deserializes with the default <see langword="false"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TunedByAiTransfer { get; init; }
+
+    /// <summary>
+    /// How many runway operations the aircraft has made in the sim (<see cref="AircraftState.RunwayOperationCount"/>). Written
+    /// only when nonzero, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RunwayOperationCount { get; init; }
+
+    /// <summary>
+    /// The controller's plan for the aircraft after the runway (<see cref="AircraftState.TowerPlan"/>); null when none was
+    /// stated, and then left out of the JSON, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TowerPlanDto? TowerPlan { get; init; }
+
+    /// <summary>
     /// Whether the instructor was already warned that the airborne check-in is held (<see cref="AircraftState.AirborneCheckInHeldWarned"/>).
     /// Non-required so a pre-V52 snapshot deserializes with the default <see langword="false"/>.
     /// </summary>
@@ -424,6 +445,16 @@ public sealed class AircraftSnapshotDto
 }
 
 // --- Nested DTOs ---
+
+/// <summary>A <see cref="Situation.TowerPlan"/>: its two enums as their integer values.</summary>
+public sealed class TowerPlanDto
+{
+    public required int AfterRunway { get; init; }
+    public required int TransferAt { get; init; }
+    public required RunwayInfoDto Runway { get; init; }
+    public required int OperationCount { get; init; }
+    public required bool Immediate { get; init; }
+}
 
 public sealed class TrackOwnerDto
 {

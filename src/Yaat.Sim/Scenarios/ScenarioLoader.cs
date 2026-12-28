@@ -7,6 +7,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Scenarios;
 
@@ -748,6 +749,8 @@ public static class ScenarioLoader
         state.IndicatedAirspeed = init.Speed;
         state.IsOnGround = init.IsOnGround;
         state.Phases = init.Phases;
+        // The final-approach and landing phases are the landing a landing clearance installs, so it has that clearance's plan.
+        TowerPlanWriter.Apply(state, new ClearedToLandCommand());
 
         // Arriving aircraft: use destination airport layout for runway exit after landing
         string? destId = ArrivalAirportId(ac);

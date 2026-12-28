@@ -1629,6 +1629,16 @@ public sealed class LowApproachPhaseDto : PhaseDto
     public required double RunwayHeadingDeg { get; init; }
     public required bool ClimbingOut { get; init; }
 
+    /// <summary>The low approach has crossed the landing threshold and counted its runway operation; written only when true,
+    /// and absent reads as not yet crossed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ThresholdCrossed { get; init; }
+
+    /// <summary>The runway the low approach started over, whose landing threshold it counts at; written only when there is
+    /// one, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayInfoDto? Runway { get; init; }
+
     /// <summary>The restricted low approach's at-or-above altitude, feet MSL (<c>LA 6</c>, 7110.65 3-10-10). Absent on
     /// unrestricted low approaches and older snapshots (no restriction).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

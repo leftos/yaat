@@ -1,10 +1,13 @@
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Tests.ControllerAi;
 
@@ -231,38 +234,154 @@ public class PositionJurisdictionTests
         AircraftState parked = engine.FindAircraft(AiTestFixture.Callsign)!;
         var staffing = new HeadlessAiStaffing(Staffed(), engine.Scenario!);
 
-        Assert.NotNull(
-            PositionJurisdiction.Resolve(
-                parked,
-                staffing.ActivePositions,
-                engine.ResolveGroundLayout,
-                RunwayOccupancy.AirportRunways,
-                staffing.IsHumanHeld,
-                _ => false
-            )
+        Assert.NotNull(PositionJurisdiction.Resolve(parked, AiTestFixture.Jurisdiction(engine, staffing) with { IsAssignedToHuman = _ => false }));
+        Assert.Null(PositionJurisdiction.Resolve(parked, AiTestFixture.Jurisdiction(engine, staffing) with { IsAssignedToHuman = _ => true }));
+    }
+
+    [Fact]
+    public void SidDeparture_StaysLocals_UntilItIsTunedToARadarPosition()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AiPositionConfig> staffed = Staffed();
+        AiPositionConfig approach = staffed.Single(p => p.Callsign == "NCT_APP");
+        SimulationEngine engine = AiTestFixture.Load(LocalRulesTests.RvSidDepartureOn30.Replace("NIMI6 OAK SAU", "CNDEL5 SUSEY"), _zoa, 7, []);
+        Assert.True(engine.SendCommand(LocalRulesTests.Callsign, "CTO").Success);
+        AircraftState onSid = AiTestFixture.TickUntil(
+            engine,
+            LocalRulesTests.Callsign,
+            ac => ac.Phases?.CurrentPhase is DepartureProcedurePhase,
+            600
         );
-        Assert.Null(
-            PositionJurisdiction.Resolve(
-                parked,
-                staffing.ActivePositions,
-                engine.ResolveGroundLayout,
-                RunwayOccupancy.AirportRunways,
-                staffing.IsHumanHeld,
-                _ => true
-            )
+        // No cab phase family: the traffic role keeps it Local's (7110.65 3-9-3.b.1: the tower transfers it).
+        Assert.Null(PositionJurisdiction.RoleForPhase(onSid.Phases!.CurrentPhase!));
+        Assert.Equal("OAK_TWR", Resolve(engine, onSid, staffed)?.Callsign);
+
+        onSid.TunedPosition = approach.Identity;
+        onSid.Track.Owner = approach.Identity;
+        Assert.Equal("NCT_APP", Resolve(engine, onSid, staffed)?.Callsign);
+    }
+
+    [Fact]
+    public void RadarArrivalFarOut_WithAFullStopPlan_StaysTheRadarPositions()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AiPositionConfig> staffed = Staffed();
+        AiPositionConfig approach = staffed.Single(p => p.Callsign == "NCT_APP");
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        LatLon farOut = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            30
         );
+        AircraftState arrival = AiTestFixture.Airborne("AAL1", farOut.Lat, farOut.Lon, 8000);
+        arrival.Track.Owner = approach.Identity;
+        // What an approach clearance writes, however far out (7110.65 5-9-4 NOTE).
+        arrival.TowerPlan = new TowerPlan(AfterRunway.FullStop, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: false);
+
+        Assert.Equal("NCT_APP", Resolve(engine, arrival, staffed)?.Callsign);
+    }
+
+    [Fact]
+    public void DepartureSentToTheRadarStudent_IsNotLocals_ButWithNoStudentOrAGroundStudentIs()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AiPositionConfig> staffed = Staffed();
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        AircraftState departure = AirborneOffOak30("SWA1", AfterRunway.Transfer);
+        Assert.Null(departure.TunedPosition);
+        Assert.Equal("OAK_TWR", Resolve(engine, departure, staffed)?.Callsign);
+
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.SoloTrainingMode = true;
+        scenario.StudentPosition = TestAiPositions.OakGround(_zoa).Identity;
+        scenario.StudentPositionType = "GND";
+        Assert.Equal("OAK_TWR", Resolve(engine, departure, staffed)?.Callsign);
+
+        // The AI Tower's CT to the radar student put the pilot on the student's frequency (tuned to nothing): transferred.
+        scenario.StudentPosition = staffed.Single(p => p.Callsign == "NCT_APP").Identity;
+        scenario.StudentPositionType = "APP";
+        Assert.NotEqual("OAK_TWR", Resolve(engine, departure, staffed)?.Callsign);
+
+        MakeCurrent(departure, InitialClimb());
+        Assert.NotEqual("OAK_TWR", Resolve(engine, departure, staffed)?.Callsign);
+    }
+
+    [Fact]
+    public void PatternTrafficTunedToNothing_IsLocals_WithNoStudent()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        AircraftState closedTraffic = AirborneOffOak30("N152SP", AfterRunway.Keep);
+        Assert.Null(closedTraffic.TunedPosition);
+
+        Assert.Equal("OAK_TWR", Resolve(engine, closedTraffic, Staffed())?.Callsign);
+    }
+
+    [Theory]
+    [InlineData("departure")]
+    [InlineData("missed approach")]
+    public void TransferredDeparture_StillInACabPhase_IsTheRadarPositions(string kind)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AiPositionConfig> staffed = Staffed();
+        AiPositionConfig approach = staffed.Single(p => p.Callsign == "NCT_APP");
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        AircraftState departure = AirborneOffOak30("SWA1", AfterRunway.Transfer);
+        Phase phase = (kind == "departure") ? InitialClimb() : new GoAroundPhase();
+        MakeCurrent(departure, phase);
+
+        // Before the tower's CT it is the tower's, whatever the phase.
+        Assert.Equal("OAK_TWR", Resolve(engine, departure, staffed)?.Callsign);
+
+        departure.TunedPosition = approach.Identity;
+        departure.Track.Owner = approach.Identity;
+        Assert.Same(phase, departure.Phases?.CurrentPhase);
+        Assert.Equal("NCT_APP", Resolve(engine, departure, staffed)?.Callsign);
+    }
+
+    private static InitialClimbPhase InitialClimb() => new() { Departure = new DefaultDeparture(), CruiseAltitude = 5000 };
+
+    private static void MakeCurrent(AircraftState aircraft, Phase phase)
+    {
+        aircraft.Phases = new PhaseList { AssignedRunway = aircraft.TowerPlan!.Runway };
+        aircraft.Phases.Add(phase);
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+    }
+
+    /// <summary>An airborne aircraft 2 nm past the OAK 30 end under an immediate plan for OAK 30, tuned to nothing.</summary>
+    private static AircraftState AirborneOffOak30(string callsign, AfterRunway afterRunway)
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        LatLon position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 2);
+        AircraftState aircraft = AiTestFixture.Airborne(callsign, position.Lat, position.Lon, 2500);
+        aircraft.TowerPlan = new TowerPlan(afterRunway, TransferAt.RunwayEndHalfMile, runway, 0, Immediate: true);
+        return aircraft;
     }
 
     private static AiPositionConfig? Resolve(SimulationEngine engine, AircraftState aircraft, IReadOnlyList<AiPositionConfig> staffed)
     {
         var staffing = new HeadlessAiStaffing(staffed, engine.Scenario!);
-        return PositionJurisdiction.Resolve(
-            aircraft,
-            staffing.ActivePositions,
-            engine.ResolveGroundLayout,
-            RunwayOccupancy.AirportRunways,
-            staffing.IsHumanHeld,
-            staffing.IsAssignedToHuman
-        );
+        return PositionJurisdiction.Resolve(aircraft, AiTestFixture.Jurisdiction(engine, staffing));
     }
 }

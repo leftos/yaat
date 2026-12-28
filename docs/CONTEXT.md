@@ -245,6 +245,9 @@ _Avoid_: crossing stamp (that one is the transmission id `CrossingTransmissionId
 **Running leg**:
 The applied, unfinished lateral command at a transmission's chain frontier (`CommandDispatcher.IsRunningLeg`): the direct or vector the aircraft is flying now. A heading or direct that replaces it drops what waits behind it; `ADCT`, `ADCTF` and `DEPART` from a fix ahead fly it on. A direct past its typed fix is a finished direct, no longer a running leg.
 
+**Runway operation**:
+The event at which an aircraft has used the runway: a liftoff off it, a touch-and-go's touchdown, a stop-and-go's complete stop, a full-stop touchdown on it, or a low approach's crossing of the landing threshold.
+
 **SID initial altitude**:
 The TDLS `DefaultInitialAlt` of a SID transition: the "maintain" altitude a bare `CTO`, `CTOPP` or `LUAW` gives a departure on that SID when the transition's TDLS default carries no climb via (`AircraftProcedure.SidInitialAltitudeFt`). A "- - - -" placeholder is no value. The facility's `InitialAlts` dropdown is never it.
 _Avoid_: initial-altitude cap, SID hold altitude
@@ -270,6 +273,15 @@ The altitude a climb via climbs to, held in `AircraftProcedure.ClimbViaTargetFt`
 
 `CVIA nnn` names it directly. A bare `CTO`, `CTOPP` or `LUAW` whose SID transition's TDLS default is a climb via puts it in force from takeoff with the same top ("EXC MAINT X" as `CVIA X`). An ATC-assigned one (`CVIA nnn`, a TDLS EXC MAINT) is what the check-in reports ("for nnn").
 _Avoid_: ceiling (`SidViaCeiling` is only the assigned "except maintain" altitude, and a restriction ahead can lower the target below the top)
+
+**Tower plan**:
+The controller's stated intent for an aircraft after the runway (transfer to departure, keep in the pattern, or land to a full stop). An aircraft about which the controller has stated nothing has none, and a full-stop touchdown clears it. A transfer or keep plan is in effect at once or after the next runway operation, and pending until then.
+
+**Tower traffic role**:
+What an aircraft is to the tower at a moment: departure, pattern, arrival or none, computed from its tower plan, its runway operations, whether it is on the ground and whom it is tuned to, and never stored.
+
+**Transfer point**:
+Where a departure becomes due for transfer to departure control, as its tower plan says: about 1/2 mile beyond the runway end, never on a pattern exit's legs, or for a missed approach off an instrument approach once past the landing threshold and 1/2 mile clear.
 
 **Transmission id**:
 The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted transmission takes (a refused one hands it back), shared by every block that transmission queues and stamped on the fixes a CFIX, a constrained DCTF or a `DVIA SPD n FIX` constrains and, when a speed command applies, on the assignment in force (`ControlTargets.AssignedSpeedTransmissionId`).

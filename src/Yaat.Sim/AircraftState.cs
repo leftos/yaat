@@ -377,9 +377,53 @@ public class AircraftState
     /// in solo training, cleared back to the student when the student accepts a handoff from another position. A student
     /// instruction never retunes it: one given to a pilot tuned elsewhere is not heard. A scripted or AI-controller command
     /// never tunes it. Snapshot-serialized so replays / rewinds restore post-transfer state without re-firing dependent
-    /// behavior (solo evaluator's advisory scoring; InitialClimbPhase's radar-vectors SID release).
+    /// behavior (solo evaluator's advisory scoring; InitialClimbPhase's radar-vectors SID release). Every write clears
+    /// <see cref="TunedByAiTransfer"/>: a retune ends the move an AI controller's CT recorded.
     /// </summary>
-    public TrackOwner? TunedPosition { get; set; }
+    public TrackOwner? TunedPosition
+    {
+        get => _tunedPosition;
+        set
+        {
+            _tunedPosition = value;
+            TunedByAiTransfer = false;
+        }
+    }
+
+    private TrackOwner? _tunedPosition;
+
+    /// <summary>
+    /// The pilot is on <see cref="TunedPosition"/> because an AI controller's CT moved it there (<see cref="TuneByAiTransfer"/>);
+    /// cleared by the next retune. A pilot moved to an AI-staffed radar position this way waits for that position's own
+    /// transfer before checking in with the student. Snapshot-serialized.
+    /// </summary>
+    public bool TunedByAiTransfer { get; private set; }
+
+    /// <summary>
+    /// Retunes the pilot to <paramref name="position"/> on an AI controller's CT and records that move
+    /// (<see cref="TunedByAiTransfer"/>).
+    /// </summary>
+    public void TuneByAiTransfer(TrackOwner position)
+    {
+        TunedPosition = position;
+        TunedByAiTransfer = true;
+    }
+
+    /// <summary>
+    /// How many runway operations the aircraft has made in the sim, one at each: a liftoff off a runway
+    /// (<see cref="GroundFrame.LiftOff"/>, or a helicopter's off a runway), a touch-and-go's touchdown, a stop-and-go's complete
+    /// stop (not its touchdown), a full-stop touchdown on a runway and a low approach's threshold crossing. The touch-and-go,
+    /// stop-and-go and low-approach ones are where an aircraft at the runway turns from arriving to departing (7110.65 3-8-2).
+    /// Never cleared. Snapshot-serialized.
+    /// </summary>
+    public int RunwayOperationCount { get; set; }
+
+    /// <summary>
+    /// The controller's plan for the aircraft after the runway, written only where the controller states intent; null when
+    /// none is stated. The tower traffic role is computed from it (<see cref="TowerTrafficRoles.RoleOf"/>).
+    /// Snapshot-serialized.
+    /// </summary>
+    public TowerPlan? TowerPlan { get; set; }
 
     /// <summary>
     /// The instructor has been warned once that this aircraft's airborne check-in is held because the pilot is tuned to another
@@ -1015,6 +1059,9 @@ public class AircraftState
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
+            TunedByAiTransfer = dto.TunedByAiTransfer,
+            RunwayOperationCount = dto.RunwayOperationCount,
+            TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
             MonitorWithheldCallAtSeconds = dto.MonitorWithheldCallAtSeconds,
@@ -1163,6 +1210,9 @@ public class AircraftState
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),
+            TunedByAiTransfer = TunedByAiTransfer,
+            RunwayOperationCount = RunwayOperationCount,
+            TowerPlan = TowerPlan?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = MonitoringUntilAddressed?.ToSnapshot(),
             MonitorWithheldCallAtSeconds = MonitorWithheldCallAtSeconds,

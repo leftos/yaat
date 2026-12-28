@@ -131,6 +131,18 @@ internal static class AiTestFixture
         );
     }
 
+    /// <summary>The jurisdiction inputs a headless host hands <see cref="PositionJurisdiction"/> for the engine's scenario.</summary>
+    public static JurisdictionInputs Jurisdiction(SimulationEngine engine, HeadlessAiStaffing staffing) =>
+        new()
+        {
+            Staffed = staffing.ActivePositions,
+            LayoutFor = engine.ResolveGroundLayout,
+            RunwaysFor = RunwayOccupancy.AirportRunways,
+            IsHumanHeld = staffing.IsHumanHeld,
+            IsAssignedToHuman = staffing.IsAssignedToHuman,
+            StudentPosition = engine.Scenario!.StudentPosition,
+        };
+
     /// <summary>A hand-built AI tick context over an explicit aircraft list at an arbitrary sim time — for rule tests that never tick physics.</summary>
     public static AiTickContext Context(
         SimulationEngine engine,
@@ -143,14 +155,7 @@ internal static class AiTestFixture
     {
         SimScenarioState scenario = engine.Scenario!;
         var staffing = new HeadlessAiStaffing(staffed, scenario);
-        var view = AiWorldView.Build(
-            aircraft,
-            staffing.ActivePositions,
-            engine.ResolveGroundLayout,
-            RunwayOccupancy.AirportRunways,
-            staffing.IsHumanHeld,
-            staffing.IsAssignedToHuman
-        );
+        var view = AiWorldView.Build(aircraft, Jurisdiction(engine, staffing));
         return new AiTickContext
         {
             Snapshot = view.Snapshot,

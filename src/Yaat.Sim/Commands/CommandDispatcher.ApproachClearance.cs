@@ -6,6 +6,7 @@ using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Commands;
 
@@ -332,6 +333,7 @@ public static partial class CommandDispatcher
         aircraft.Procedure.StarViaFloor = null;
         NavigationCommandHandler.DropSpeedReverts(aircraft);
         NavigationCommandHandler.RestorePublishedSpeedsOfEarlierCrossings(aircraft, ctx.TransmissionId);
+        TowerPlanWriter.ApplyApproachClearance(aircraft);
 
         return Ok($"Cleared {clearance.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(clearance.RunwayId)}");
     }

@@ -138,6 +138,8 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (ctx.Aircraft.IndicatedAirspeed < 3)
             {
                 _stopped = true;
+                // A stop-and-go's runway operation is its complete stop, not its touchdown (7110.65 3-8-2).
+                ctx.Aircraft.RunwayOperationCount++;
                 ctx.Aircraft.IndicatedAirspeed = 0;
                 ctx.Targets.TargetSpeed = 0;
                 Log.StopAndGoFullStopPausingS(ctx.Aircraft.Callsign, _pauseDuration);
@@ -174,7 +176,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
             {
                 _airborne = true;
-                GroundFrame.LeaveGround(ctx.Aircraft, vr);
+                GroundFrame.LiftOff(ctx.Aircraft, vr);
                 Log.StopAndGoAirborneAtVrKts(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);

@@ -488,6 +488,7 @@ Enum + registry + scheme + parser are covered in `architecture.md`. Inside the d
    `CommandDescriber.DescribeNatural` (user-friendly text). Without them the command falls through to the record's `ToString()` and leaks raw text
    like `"DeleteCommand { }"` into every queued-block description, the RPO ack, `SHOWAT`/`DELAT`, and the client "Pending Cmds" column (issue #226).
    `CommandDescriberCompletenessTests` enforces both switches cover every subtype, so a missing arm fails the build.
+8. **Classify its tower plan write** — add the new `CanonicalCommandType` to `TowerPlanWriter.WriteOf` (`Situation/TowerPlanWriter.cs`): `PlanWrite.Nothing` unless the command states what the aircraft does after the runway. The switch has no discard arm, so the build fails until it is listed.
 
 ## Footguns / Pitfalls
 

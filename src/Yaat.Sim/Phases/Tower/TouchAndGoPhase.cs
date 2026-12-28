@@ -102,6 +102,8 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
         // Start decelerating on the runway (air → ground frame flip: the field becomes wheel speed)
         GroundFrame.EnterGround(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed);
         LandingPhase.SetTouchdownField(ctx.Aircraft, ctx.Runway);
+        // A touch-and-go's touchdown is its runway operation (7110.65 3-8-2): it departs from here on.
+        ctx.Aircraft.RunwayOperationCount++;
 
         // Touchdown ends the arrival's ATC speed assignment (§5-7-1.b.4; AIM 4-4-12.g): the climb-out is a departure
         // from the touchdown on and flies the type's own pattern speeds (§5-7-3.d).
@@ -163,7 +165,7 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
             if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
             {
                 _airborne = true;
-                GroundFrame.LeaveGround(ctx.Aircraft, vr);
+                GroundFrame.LiftOff(ctx.Aircraft, vr);
                 LogAirborne(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);

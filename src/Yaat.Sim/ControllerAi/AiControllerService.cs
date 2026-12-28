@@ -52,7 +52,16 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             }
         }
 
-        var view = AiWorldView.Build(inputs.Aircraft, active, inputs.LayoutFor, inputs.RunwaysFor, Staffing.IsHumanHeld, Staffing.IsAssignedToHuman);
+        var jurisdiction = new JurisdictionInputs
+        {
+            Staffed = active,
+            LayoutFor = inputs.LayoutFor,
+            RunwaysFor = inputs.RunwaysFor,
+            IsHumanHeld = Staffing.IsHumanHeld,
+            IsAssignedToHuman = Staffing.IsAssignedToHuman,
+            StudentPosition = scenario.StudentPosition,
+        };
+        var view = AiWorldView.Build(inputs.Aircraft, jurisdiction);
         var context = new AiTickContext
         {
             Snapshot = view.Snapshot,

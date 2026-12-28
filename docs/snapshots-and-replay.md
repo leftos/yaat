@@ -92,6 +92,8 @@ The table lists only the steps with a data *transform*; the authoritative full c
 
 `AircraftSnapshotDto.MonitoringUntilAddressed` and `MonitorWithheldCallAtSeconds` (the position a `MON` left the pilot monitoring, and when its first call was withheld) and `HoldingShortPhaseDto.ReadyCallWithheld` are additive and left out while empty, with no schema bump: an earlier snapshot restores a pilot that is not monitoring.
 
+`AircraftSnapshotDto.RunwayOperationCount` (left out of the JSON while 0) and `TowerPlan` (a `TowerPlanDto`, its two enums as numbers, left out while null) restore as none from an earlier snapshot, as do `LowApproachPhaseDto.ThresholdCrossed` (written only when true) and `LowApproachPhaseDto.Runway` (written only when there is one), with no schema bump. A low approach restored with no runway and not yet crossed counts its runway operation on its next tick.
+
 **A field left out while empty keeps old snapshots byte-identical.**
 
 `PhaseListDto.GivenUpExitTaxiways` (the taxiways the crew has said "unable" to on this landing — [landing-and-runway-exit.md](landing-and-runway-exit.md) § The given-up set) is `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`: written only when the set is non-empty, and then sorted (`StringComparer.OrdinalIgnoreCase`) so two runs holding the same set in a different hash order serialize identically; absent on read means none given up.

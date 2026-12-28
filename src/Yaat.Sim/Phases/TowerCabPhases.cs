@@ -35,4 +35,31 @@ public static class TowerCabPhases
                 or TeardropReentryPhase
                 or VfrFollowPhase
                 or PatternExitPhase;
+
+    /// <summary>
+    /// Whether the aircraft still flies the tower's pattern: its effective phase is arrival-side (<see cref="IsArrivalSide"/>), or
+    /// a pattern leg of its list is pending or active. A final, landing, option or go-around still ahead does not count, since
+    /// every approach has a final pending; the next circuit is appended when an option completes. False once a vector or direct
+    /// has cleared the circuit.
+    /// </summary>
+    /// <param name="phases">The aircraft's phase list; null when it has none.</param>
+    public static bool IsStillFlyingThePattern(PhaseList? phases) =>
+        (phases is not null)
+        && (
+            IsArrivalSide(phases.EffectivePhase)
+            || phases.Phases.Exists(phase => (phase.Status is PhaseStatus.Pending or PhaseStatus.Active) && IsPatternLeg(phase))
+        );
+
+    /// <summary>A leg that joins or flies the traffic pattern, a pattern-exit departure's included; not a final or what follows it.</summary>
+    private static bool IsPatternLeg(Phase phase) =>
+        phase
+            is PatternEntryPhase
+                or UpwindPhase
+                or CrosswindPhase
+                or DownwindPhase
+                or BasePhase
+                or MidfieldCrossingPhase
+                or TeardropReentryPhase
+                or VfrFollowPhase
+                or PatternExitPhase;
 }

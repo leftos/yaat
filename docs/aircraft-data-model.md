@@ -54,6 +54,10 @@ The full rules are CONTEXT.md "Tuned position", and a student instruction to a p
 
 `LastPilotTransmission` (an `AircraftLastPilotTransmission`: text, spoken text, kind, source kind, canonical airtime, the second it went on air) is the latest line the aircraft spoke, null until it transmits; it is separate from `PilotPendingRequest.LastPilotLine`, which belongs to an open request. `PendingRepeat` marks a repeat of that line as owed, `PendingRepeatCallsignOnly` the callsign alone (at most one of the two is set). See [solo-training-pilot-speech.md](solo-training-pilot-speech.md) for where each is written.
 
+`RunwayOperationCount` (an `int`, never cleared) counts the aircraft's runway operations (CONTEXT.md "Runway operation"), and `TowerPlan` (a `TowerPlan?`, `Situation/TowerTrafficRole.cs`) holds the controller's stated intent for after the runway, null when none is stated. Both are snapshot-serialized, and `TowerTrafficRoles.RoleOf` computes the tower traffic role from them.
+
+`TowerPlanWriter` (`Situation/TowerPlanWriter.cs`) writes `TowerPlan` from every command that applied (`Apply`, an exhaustive switch over `CanonicalCommandType`), approach clearances, go-arounds, full-stop touchdowns (which clear it), pattern-exit completions, on-final spawns and live-traffic `ASSUME`. With no runway known, a write that would state a plan leaves the standing one.
+
 ### The satellites + `ControlTargets`
 
 Each satellite is a separate class with its own `ToSnapshot`/`FromSnapshot`. Read the listed file for field-level detail.
@@ -138,6 +142,8 @@ write the kinematics.** Phases own `ControlTargets` while active; free-flight co
 | `RepositionCount` | `FlightCommandHandler.ApplyWarp` / `ApplyWarpGround` | Bumped per commanded reposition; `[JsonIgnore]`, not snapshotted. |
 | `SpawnedAtSeconds` | `SimulationEngine` at every production spawn path | Tests that call `AddAircraft` directly leave it 0. |
 | `CompletedAtSeconds` / `CompletionReason` / `CompletionDetail` | `LandingPhase` (touchdown → `Landed`), `ContactCommandHandler` (CT/MON/FCA → `HandedOff`), `SimulationEngine.DeleteAircraft` (`DEL` → `Dropped`), `SimulationEngine.TickAutoDelete` (an overflight past its exit radius → `Transited`; a departure past the session's `DepartureAutoDeleteDistanceNm` → `Departed`) | Set together; `RemoveAircraft` keys completion off `CompletionReason != Active`, so an aircraft removed unstamped (e.g. a removed live-traffic shadow) is **not** added to the completed-aircraft list. |
+| `RunwayOperationCount` | `GroundFrame.LiftOff`; `HelicopterTakeoffPhase` and `HelicopterLandingPhase` (on a runway only); `TouchAndGoPhase`, `LandingPhase` (touchdown); `StopAndGoPhase` (complete stop); `LowApproachPhase` (threshold crossing) | One per runway operation. `LowApproachPhase` counts once per phase, at the threshold of the runway it started over, which a runway change to a diverging runway does not move. |
+| `TowerPlan` | `TowerPlanWriter` (its call sites are the command dispatch, `GoAroundHelper`, `LandingPhase`, `HelicopterLandingPhase`, `PatternExitPhase`, `ScenarioLoader`, `AircraftGenerator` and `LiveTrafficAssumer`) | The controller's stated intent; `LiveTrafficAssumer.Rollback` restores the prior value. |
 | `Cid` | `SimulationWorld.AddAircraft` if empty (`SimulationWorld.cs`) | Auto-generates a unique 3-digit CID. |
 
 ## Three projections of `AircraftState`

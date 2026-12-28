@@ -261,31 +261,40 @@ public sealed class UpwindPhase : Phase
     internal static bool PastDepartureEnd(LatLon position, LatLon departureEnd, TrueHeading upwindHeading) =>
         Math.Abs(GeoMath.SignedBearingDifference(GeoMath.BearingTo(position, departureEnd), upwindHeading.Degrees)) > 90.0;
 
+    /// <summary>
+    /// A fresh copy of this upwind to fly again after a 360: same waypoints, extension, armed crosswind turn, lateral offset
+    /// (re-acquired from the new position), departure climb target and follow-extension advisory.
+    /// </summary>
+    internal UpwindPhase CloneForResume() =>
+        new()
+        {
+            Waypoints = Waypoints,
+            IsExtended = IsExtended,
+            TurnCrosswindArmed = TurnCrosswindArmed,
+            LateralOffset = PatternLateralOffsetState.Reacquire(LateralOffset),
+            DepartureClimbTargetFt = DepartureClimbTargetFt,
+            _followExtensionWarningIssued = _followExtensionWarningIssued,
+        };
+
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
 
     /// <summary>
-    /// A restart copy: the leg flies a fixed heading, and the orbit leaves the aircraft off the extended centerline, so the
-    /// copy steers back onto the centerline (AIM 4-3-2, the upwind "continues straight ahead along the extended runway
-    /// centerline"). It carries the leg's extension, the armed crosswind turn, the lateral offset (re-acquired from the new
+    /// A restart copy built on <see cref="CloneForResume"/>: the leg flies a fixed heading, and the orbit leaves the aircraft off
+    /// the extended centerline, so the copy steers back onto the centerline (AIM 4-3-2, the upwind
+    /// "continues straight ahead along the extended runway centerline").
+    /// It carries the leg's extension, the armed crosswind turn, the lateral offset (re-acquired from the new
     /// position), the departure climb target, a CM/DM issued on the leg and the follow-extension advisory.
     /// </summary>
-    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx) =>
-        HoldResume.RestartWith(
-            new UpwindPhase
-            {
-                Waypoints = Waypoints,
-                IsExtended = IsExtended,
-                TurnCrosswindArmed = TurnCrosswindArmed,
-                LateralOffset = PatternLateralOffsetState.Reacquire(LateralOffset),
-                DepartureClimbTargetFt = DepartureClimbTargetFt,
-                _followExtensionWarningIssued = _followExtensionWarningIssued,
-                _rejoinCenterline = true,
-                _seenAssignedAltitudeFt = _seenAssignedAltitudeFt,
-                _assignedAltitudeBaselineRecorded = _assignedAltitudeBaselineRecorded,
-                _resumeControllerAltitudeFt = ResumedLegAltitude.IssuedOnLeg(ctx.Targets, _assignedAltitudeBaselineRecorded, _seenAssignedAltitudeFt),
-            }
-        );
+    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx)
+    {
+        UpwindPhase resume = CloneForResume();
+        resume._rejoinCenterline = true;
+        resume._seenAssignedAltitudeFt = _seenAssignedAltitudeFt;
+        resume._assignedAltitudeBaselineRecorded = _assignedAltitudeBaselineRecorded;
+        resume._resumeControllerAltitudeFt = ResumedLegAltitude.IssuedOnLeg(ctx.Targets, _assignedAltitudeBaselineRecorded, _seenAssignedAltitudeFt);
+        return HoldResume.RestartWith(resume);
+    }
 
     /// <summary>
     /// A new leg records the assigned altitude in force as it starts; the restart copy keeps the baseline of the leg it

@@ -5,6 +5,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -975,6 +976,9 @@ public sealed class LandingPhase : Phase
     private bool TickTouchdown(PhaseContext ctx, LandingPlan plan)
     {
         ctx.Aircraft.IsOnGround = true;
+        // A full-stop landing's touchdown is its runway operation (7110.65 3-8-2).
+        ctx.Aircraft.RunwayOperationCount++;
+        TowerPlanWriter.ApplyFullStopTouchdown(ctx.Aircraft);
         // A loss of visual reference kept from going around ends with the landing.
         ctx.Aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
         // Landing ends a VFR Class B clearance (AIM 3-2-3.d.2.b): a departure asks for a new one.
