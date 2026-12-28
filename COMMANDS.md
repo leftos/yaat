@@ -654,7 +654,9 @@ An IFR aircraft on an instrument approach is cleared to land (`CLAND`) or for a 
 
 After the low approach ends at 1500 ft AGL it flies its climb-out: the airport sidecar's [`climbOuts`](src/Yaat.Sim/Data/ARTCCs/README.md#climbouts) heading and altitude for the runway, else runway heading and field elevation plus 2,000 ft, rounded up to the next hundred. The AI Tower, when it works the field, transfers a fixed-wing aircraft to departure.
 
-7110.65 §4-8-12 has the controller issue climb-out instructions before the final descent; YAAT has no command for them with the clearance, so the aircraft flies this climb-out with nothing said.
+7110.65 §4-8-12 has the controller issue climb-out instructions before the final descent. Give them with the `OTG` condition, with the clearance (`LA; OTG FH 270, CM 30`) or later on final (`LA`, then `OTG TR 270, CM 60`). The heading and altitude replace the climb-out's own once the low approach ends; with nothing said, the aircraft flies the climb-out above.
+
+The instruction also fires after a go-around: the aircraft stays on the published missed approach and takes only the altitude.
 
 `LA` with `MLT`/`MRT`, `LA` off a visual approach, a VFR `LA`, and `LA` followed by `CIFR` fly the pattern and stay with the tower.
 

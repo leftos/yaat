@@ -493,6 +493,125 @@ public class LowApproachClimbOutTests
         Assert.True(IsOnAPatternLeg(TickPastTheRunway(engine, Ifr)));
     }
 
+    [Theory]
+    [InlineData("LA; OTG FH 270, CM 30", 270, 3000)]
+    [InlineData("LA; OTG TR 360, CM 60", 360, 6000)]
+    public void LowApproachWithAnOnTheGoInstruction_KeepsTheApproachAndClimbsOutAsSaid(string command, int heading, int altitudeFt)
+    {
+        SimulationEngine engine = OnTheIls30();
+
+        Send(engine, Ifr, command);
+
+        Assert.NotNull(Aircraft(engine, Ifr).Phases?.ActiveApproach);
+        TickPastTheRunway(engine, Ifr);
+        AssertClimbsOut(engine, ClimbOutHeading(engine, heading), altitudeFt);
+    }
+
+    [Fact]
+    public void OnTheGoInstructionSaidLaterOnFinal_IsFlownOnTheClimbOut()
+    {
+        SimulationEngine engine = OnTheIls30();
+        Send(engine, Ifr, "LA");
+        TickToShortFinal(engine);
+
+        Send(engine, Ifr, "OTG FH 270, CM 30");
+
+        TickPastTheRunway(engine, Ifr);
+        AssertClimbsOut(engine, ClimbOutHeading(engine, 270), 3000);
+    }
+
+    /// <summary>200 is more than half a circle right of runway 30, so only the said direction takes the aircraft right.</summary>
+    [Theory]
+    [InlineData(360)]
+    [InlineData(200)]
+    public void OnTheGoRightTurn_TurnsRight(int heading)
+    {
+        SimulationEngine engine = OnTheIls30();
+        Send(engine, Ifr, $"LA; OTG TR {heading}, CM 60");
+        TickPastTheRunway(engine, Ifr);
+
+        AircraftState aircraft = AiTestFixture.TickUntil(engine, Ifr, ac => ac.TrueHeading.AbsAngleTo(Oak30().TrueHeading) > 15, 120);
+
+        double turnedRight = (aircraft.TrueHeading.Degrees - Oak30().TrueHeading.Degrees + 360) % 360;
+        Assert.InRange(turnedRight, 15, 90);
+    }
+
+    [Fact]
+    public void OnTheGoInstructionSnapshottedOnFinal_IsFlownAfterTheRestore()
+    {
+        SimulationEngine engine = OnTheIls30();
+        Send(engine, Ifr, "LA; OTG FH 270, CM 30");
+        TickToShortFinal(engine);
+
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        TickPastTheRunway(engine, Ifr);
+        AssertClimbsOut(engine, ClimbOutHeading(engine, 270), 3000);
+    }
+
+    /// <summary>
+    /// OTG also fires after a go-around. The published missed approach keeps the lateral path, so of the instruction only the
+    /// altitude is flown.
+    /// </summary>
+    [Fact]
+    public void GoAroundWithAnOnTheGoInstruction_TakesItsAltitudeAndStaysOnTheMissedApproach()
+    {
+        SimulationEngine engine = OnTheIls30();
+        Send(engine, Ifr, "LA; OTG FH 270, CM 30");
+        TickToShortFinal(engine);
+        Send(engine, Ifr, "GA");
+
+        AircraftState aircraft = AiTestFixture.TickUntil(engine, Ifr, ac => !HasQueuedInstruction(ac), 600);
+        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
+        AiTestFixture.Tick(engine, 200);
+
+        aircraft = Aircraft(engine, Ifr);
+        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Equal(3000, aircraft.Altitude, 20.0);
+        Assert.True(aircraft.TrueHeading.AbsAngleTo(ClimbOutHeading(engine, 270)) > 15, "the go-around left the missed approach");
+    }
+
+    [Fact]
+    public void ClearedToLandAfterTheOnTheGoInstruction_NeverFliesIt()
+    {
+        SimulationEngine engine = OnTheIls30();
+        Send(engine, Ifr, "LA; OTG FH 270, CM 30");
+        TickToShortFinal(engine);
+        CommandBlock instruction = Assert.Single(Aircraft(engine, Ifr).Queue.Blocks, block => !block.IsApplied);
+
+        Send(engine, Ifr, "CLAND");
+        AiTestFixture.Tick(engine, 300);
+
+        AircraftState aircraft = Aircraft(engine, Ifr);
+        Assert.True(aircraft.IsOnGround);
+        Assert.False(instruction.IsApplied);
+        Assert.False(HasQueuedInstruction(aircraft));
+    }
+
+    /// <summary>In a VFR pattern the next circuit keeps the lateral path, so of the instruction only the altitude is taken.</summary>
+    [Fact]
+    public void VfrPatternWithAnOnTheGoInstruction_TakesItsAltitudeAndFliesTheCircuit()
+    {
+        SimulationEngine engine = Load(AiTestFixture.OnFinalAtOak);
+        Send(engine, AiTestFixture.Callsign, "LA; OTG FH 270, CM 30");
+
+        AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => !HasQueuedInstruction(ac), 900);
+        AircraftState aircraft = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => ac.Phases?.CurrentPhase is DownwindPhase, 600);
+
+        Assert.Equal(3000, aircraft.Targets.AssignedAltitude);
+        Assert.True(aircraft.TrueHeading.AbsAngleTo(new MagneticHeading(270).ToTrue(aircraft.Declination)) > 30, "not flying the circuit");
+    }
+
+    private static bool HasQueuedInstruction(AircraftState aircraft) => aircraft.Queue.Blocks.Exists(block => !block.IsApplied);
+
+    private static TrueHeading ClimbOutHeading(SimulationEngine engine, int magnetic) =>
+        new MagneticHeading(magnetic).ToTrue(Aircraft(engine, Ifr).Declination);
+
+    /// <summary>Flies down the final to below 900 ft, still short of the runway.</summary>
+    private static void TickToShortFinal(SimulationEngine engine) =>
+        AiTestFixture.TickUntil(engine, Ifr, ac => (ac.Phases?.CurrentPhase is FinalApproachPhase) && (ac.Altitude < 900), 600);
+
     private static void AmendToVfr(SimulationEngine engine)
     {
         CommandResult amended = engine.AmendFlightPlan(Ifr, new FlightPlanAmendment(ClearBeaconCode: false, FlightRules: "VFR"));
