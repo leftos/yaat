@@ -20,7 +20,8 @@ The dividing question is: would a different game's controller need this decision
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | |
-| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress`, `CabStaffing` | Core | |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells) |
+| `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
 | `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: `GateResult`, `ArrivalSpacing`, the takeoff gate's decision (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. The others move at step 13 |
@@ -63,7 +64,9 @@ New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of ro
 
 ## 3. The picture
 
-- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position. The shared one comes with step 2 or 3, whichever edits `AiControllerService`. `RunwayCrossingGate.IsClear` likewise builds a `RunwayPicture` of its one runway for each crossing it asks about, and `TakeoffGate.Evaluate` a `TakeoffQuestion` for the departure it judges.
+- The host builds it once per tick, before any controller decides. Until `AiControllerService` builds that shared picture, `HandToDepartureRule` builds one for each active Local position, and the Ground brain's rule scope builds one on the first use in a tick (`AiRuleScope.Picture`).
+
+  The shared one comes with step 2 or 3, whichever edits `AiControllerService`. `RunwayCrossingGate.IsClear` likewise builds a `RunwayPicture` of its one runway for each crossing it asks about, and `TakeoffGate.Evaluate` a `TakeoffQuestion` for the departure it judges.
 - Lists are sorted as noted. Null means unknown or never. There is no infinity and no NaN.
 - `...AtSeconds` is an instant on the host's clock. `...Seconds` is a duration from now.
 - The number in a comment is the migration step that adds the property with its first reader. A property without a reader is not added.
@@ -120,11 +123,9 @@ public enum PlaceKind
     Stand, Pushing, HoldingAfterPush, Taxiing, Following, HoldingInPosition, HoldingShort,
     CrossingRunway, OnRunwayExit, OnRunway, Airborne, Other,
 }
-public sealed record Place(
-    PlaceKind Kind, FieldPoint? Position, FieldDirection? Facing,             // null only when Airborne
-    double GroundSpeedKts,                                                     // a size, never negative, a push included
-    string? Stand, string? Taxiway, HoldBar? Bar,
-    bool OnMovementArea, bool TailInsideRunway, bool StoppedOnRunwayExit);
+public sealed record Place(PlaceKind Kind, HoldBar? Bar);                      // 4  a bar exactly when HoldingShort
+// Each with its first reader: Position and Facing (null only when Airborne), GroundSpeedKts (a size, never negative,
+// a push included), Stand, Taxiway, OnMovementArea, TailInsideRunway, StoppedOnRunwayExit.
 
 public enum AskKind { Pushback, TaxiOut, TaxiIn }
 public sealed record PilotAsk(
@@ -138,6 +139,8 @@ public enum OrderKind { Push, Taxi, Cross, LineUp, Takeoff, Land, Other }
 public sealed record PendingOrder(OrderKind Kind, string? RunwayEnd, string? WaitsForAircraft, bool FromAi);
 ```
 
+`FieldPicture` is listed for each field with an aircraft on its surface.
+
 `Departing` is non-null while the aircraft's tower role is Departure. It is null for any other role, and for an aircraft on the ground, a shadow, or one assigned to a human.
 
 `AlreadyWithNext` is true for a pilot tuned to any radar position, or on the student's frequency when the student is the next position.
@@ -146,21 +149,21 @@ public sealed record PendingOrder(OrderKind Kind, string? RunwayEnd, string? Wai
 
 ```csharp
 public enum BarKind { RunwayCrossing, DepartureRunway, Taxiway }
-public sealed record HoldBar(int Node, BarKind Kind, string? RunwayId, string? NameEnd, double? RunwayAlongFt, bool IsCleared);
-
-public sealed record RouteLeg(
-    int From, int To, string? Taxiway,
-    double EndFt, double EndSeconds,              // from the start of the route, at its own taxi pace
-    IReadOnlyList<FieldPoint> Shape,              // an arc as a polyline
-    int? CornerNode, double CornerFt,             // the corner a fillet arc cuts
-    HoldBar? Bar);                                // at To
-public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
+public sealed record HoldBar(int Node, BarKind Kind, bool IsCleared);           // 4
+public sealed record RouteLeg(int To, double EndFt);                            // 4  EndFt from the start of the route
+public sealed record RouteBar(int Leg, HoldBar Bar);                            // 4  at the end of that leg
 public sealed record FieldRoute(
-    IReadOnlyList<RouteLeg> Legs, TaxiGoal Goal,
-    double DrivenFt, double DrivenSeconds,        // how much is behind the aircraft
-    double? StartsInSeconds);                     // 5  when a standing aircraft will move; null = nothing says
+    IReadOnlyList<RouteLeg> Legs, IReadOnlyList<RouteBar> Bars,                 // 4  bars by leg, at most one to a leg
+    int LegsDriven, double DrivenFt);                                           // 4  how much is behind the aircraft
+public sealed record FieldPicture(string Id, string? TowerPosition);            // 4  null while nobody works the tower
 
-public sealed record FieldPicture(string Id, FieldMap Map, IReadOnlyList<RunwayPicture> Runways);
+public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
+// Each with its first reader:
+//   HoldBar: RunwayId, NameEnd, RunwayAlongFt
+//   RouteLeg: From, Taxiway, EndSeconds (at its own taxi pace), Shape (an arc as a polyline),
+//             CornerNode and CornerFt (the corner a fillet arc cuts)
+//   FieldRoute: Goal, DrivenSeconds, StartsInSeconds (5: when a standing aircraft will move; null = nothing says)
+//   FieldPicture: Map (FieldMap), Runways (RunwayPicture)
 
 public sealed record FieldMap                     // built once per layout, shared by every tick
 {
@@ -177,7 +180,7 @@ public sealed record PushUnderWay(string? FromStand, string? Lane, IReadOnlyList
 
 **A place has one number, whichever way it is driven.** Two routes in opposite directions give the same two numbers swapped, which is how a head-on is found. A host whose graph has a node for each direction joins them when it fills the picture.
 
-**A route is built once.** Its legs count from its start, so a host keeps the object and only `DrivenFt` and `DrivenSeconds` change from tick to tick.
+**A route's legs are built once.** They count from its start, so a host keeps them, and driving changes only how much of the route is behind the aircraft. The legs are built again when the route is extended or changed.
 
 **A redrawn field gets a new `Version`.** The core then forgets all it remembers by node or push key: routes, reservations and pushes known unflyable. yaat's layouts never change, so its version is constant.
 
@@ -385,7 +388,7 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 **As built so far:** a `Desk` per position holds its `Pacing` and reaches its `AircraftMemory` records through `IAircraftMemories`.
 
-An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger and the standing instruction. A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared.
+An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction and the rules that have seen the aircraft. A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The host's "handed to Local" intent is read from it.
 
 Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
 
@@ -496,6 +499,7 @@ Notes on single steps:
 - **Step 2** changes the pure engine only: Local no longer sees Ground's command within the same second. The server's sink already works this way. `EngineAiCommandSink` itself stays synchronous, so its tests hold.
 - **Step 3** keeps the "handed to departure" mark as the standing instruction of `AircraftMemory`, which `HandToDepartureRule` clears when the role changes.
 - **Step 3** changes the jitter's values, so the soak comparison restarts from its commit.
+- **Step 4** keeps `HandToLocalRule` and `TaxiRouteProgress` as shells: the picture carries each aircraft's place and assigned route (`Host/RouteRows`), and the core reads the next bar (`Routes/RouteAhead`). `CabStaffing` stays in Yaat.Sim. The Ground request queue still ranks the transfer among the position's other work, so `HandToLocal` runs in parts: a pass over the position's aircraft, then each due transfer at its turn.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.

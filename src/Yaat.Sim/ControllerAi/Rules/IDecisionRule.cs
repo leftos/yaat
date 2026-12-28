@@ -1,5 +1,6 @@
 using Yaat.ControllerAi;
 using Yaat.ControllerAi.Desks;
+using Yaat.ControllerAi.Picture;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Pilot;
 
@@ -13,6 +14,7 @@ public sealed class AiRuleScope
 {
     private GroundRequestQueue? _queue;
     private Desk? _desk;
+    private TrafficPicture? _picture;
 
     public required AiTickContext Tick { get; init; }
 
@@ -39,6 +41,15 @@ public sealed class AiRuleScope
         get => _desk ??= DeskOfItsOwn();
         init => _desk = value;
     }
+
+    /// <summary>
+    /// Finds who works a departure next, for <see cref="Picture"/>. It remembers its catalog lookups, so the Ground brain hands every
+    /// scope its one; any other scope starts with a fresh one.
+    /// </summary>
+    internal DeparturePosition NextPositions { get; init; } = new();
+
+    /// <summary>The tick's traffic as the core sees it, built on first use for the core rules the request queue serves.</summary>
+    internal TrafficPicture Picture => _picture ??= PictureBuilder.Build(this, NextPositions);
 
     /// <summary>
     /// Ground's pending requests for this tick in the order it serves them, ranked on first use

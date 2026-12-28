@@ -1,0 +1,26 @@
+namespace Yaat.ControllerAi.Picture;
+
+/// <summary>One leg of a taxi route.</summary>
+/// <param name="To">The number of the place it ends at.</param>
+/// <param name="EndFt">How far its end is from the start of the route.</param>
+public sealed record RouteLeg(int To, double EndFt);
+
+/// <summary>A bar at the end of a leg.</summary>
+/// <param name="Leg">The leg's index in <see cref="FieldRoute.Legs"/>.</param>
+/// <param name="Bar">The bar; its <see cref="HoldBar.Node"/> is its leg's <see cref="RouteLeg.To"/>.</param>
+public sealed record RouteBar(int Leg, HoldBar Bar);
+
+/// <summary>
+/// The whole taxi route an aircraft is assigned, with how much of it is driven. Driving does not change the legs: a host builds them
+/// once, and again when the route is extended or changed.
+/// </summary>
+/// <param name="Legs">The legs, in the order they are driven.</param>
+/// <param name="Bars">The bars, sorted by leg, at most one to a leg.</param>
+/// <param name="LegsDriven">
+/// How many legs are behind the aircraft, and so the index of the leg it is on. It equals the number of legs on a finished route.
+/// </param>
+/// <param name="DrivenFt">
+/// How far along the route the aircraft is: the end of the leg it is on, less the straight distance to there. Before the leg's
+/// start for an aircraft that far from it. On a finished route it is the last leg's end.
+/// </param>
+public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, IReadOnlyList<RouteBar> Bars, int LegsDriven, double DrivenFt);

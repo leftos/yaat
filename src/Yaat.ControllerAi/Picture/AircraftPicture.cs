@@ -13,6 +13,17 @@ public sealed record AircraftPicture
     /// aircraft.
     /// </summary>
     public required DepartureOut? Departing { get; init; }
+
+    /// <summary>The field whose surface it is on, as normalised by the host; null in the air, or when unknown.</summary>
+    public required string? FieldId { get; init; }
+
+    /// <summary>The AI position responsible for it; null when none is.</summary>
+    public required string? ResponsiblePositionId { get; init; }
+
+    public required Place Place { get; init; }
+
+    /// <summary>The taxi route it is assigned; null in the air, or when it has none.</summary>
+    public required FieldRoute? Route { get; init; }
 }
 
 /// <summary>What kind of aircraft and flight it is.</summary>

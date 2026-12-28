@@ -3,7 +3,10 @@ using Yaat.ControllerAi.Picture;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.ControllerAi;
@@ -38,6 +41,70 @@ public class PictureBuilderTests
         Assert.Equal(sortedIds, shuffledIds);
         Assert.Equal(2, sortedSaid.Count);
         Assert.Equal(sortedSaid, shuffledSaid);
+    }
+
+    [Fact]
+    public void ShuffledSnapshot_GivesTheSameTransfersToTheTower()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        TaxiRouteProgressTests.TaxiRun run = TaxiRouteProgressTests.MovingTaxi(_zoa);
+        run.Route.HoldShortPoints.ForEach(bar => bar.IsCleared = bar.Reason == HoldShortReason.RunwayCrossing);
+        AiTestFixture.TickUntil(
+            run.Engine,
+            AiTestFixture.Callsign,
+            ac => TaxiRouteProgress.DistanceToDestinationBarFt(ac, run.Layout) <= HandToLocalRule.HandoffDistanceFt,
+            900
+        );
+        var other = new AircraftState
+        {
+            Callsign = Other,
+            AircraftType = "C172",
+            Position = run.Aircraft.Position,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        other.Ground.Layout = run.Layout;
+        other.Ground.AssignedTaxiRoute = run.Route;
+        other.Phases.Add(new TaxiingPhase());
+        other.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+
+        List<string> sorted = Transfers(run.Engine, [other, run.Aircraft]);
+        List<string> shuffled = Transfers(run.Engine, [run.Aircraft, other]);
+
+        Assert.Equal(2, sorted.Count);
+        Assert.Equal(sorted, shuffled);
+    }
+
+    /// <summary>What Ground's transfer rule issued over 40 s, with the snapshot in exactly the given order.</summary>
+    private List<string> Transfers(SimulationEngine engine, IReadOnlyList<AircraftState> snapshot)
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa!);
+        var sink = new RecordingAiCommandSink();
+        var rule = new HandToLocalRule();
+        var pacing = new AiPacing(1, ground.PositionId);
+        var memos = new Dictionary<string, AiAircraftMemo>(StringComparer.Ordinal);
+        for (double now = 1000; now <= 1040; now++)
+        {
+            pacing.BeginTick();
+            rule.Evaluate(
+                new AiRuleScope
+                {
+                    Tick = InOrder(AiTestFixture.Context(engine, snapshot, [ground, tower], now, [], sink), snapshot),
+                    Position = ground,
+                    Jurisdiction = snapshot,
+                    Memos = memos,
+                    Pacing = pacing,
+                }
+            );
+        }
+
+        return [.. sink.Issued.Select(request => $"{request.Callsign} {request.Canonical}")];
     }
 
     /// <summary>The ids of the first picture, and what the rule issued over 40 s, with the snapshot in exactly the given order.</summary>

@@ -81,8 +81,19 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     public bool CanAct(string rule, string aircraftId) =>
         (memories.Find(aircraftId) is not { } memory) || (!memory.IsStanding(rule) && memory.CanAct(_nowSeconds));
 
+    /// <summary>Whether an instruction the rule gave the aircraft stands.</summary>
+    public bool IsStanding(string rule, string aircraftId) => memories.Find(aircraftId)?.IsStanding(rule) ?? false;
+
+    /// <summary>Notes that a pass of the rule has seen the aircraft.</summary>
+    /// <returns>True when an earlier pass had seen it already.</returns>
+    public bool MarkSeen(string rule, string aircraftId) => memories.For(aircraftId).MarkSeen(rule);
+
     /// <summary>The rule applies to the aircraft: its think time starts, or goes on.</summary>
     public void Notice(string rule, string aircraftId) => memories.For(aircraftId).StartThinking(rule, _nowSeconds);
+
+    /// <summary>The rule applies to the aircraft and needs no more thought: a think time that starts now is over already.</summary>
+    public void NoticeThoughtOver(string rule, string aircraftId) =>
+        memories.For(aircraftId).StartThinking(rule, _nowSeconds - Pacing.ThinkSeconds(aircraftId, rule));
 
     /// <summary>The rule does not apply to the aircraft: a think time it started is forgotten.</summary>
     public void Forget(string rule, string aircraftId) => memories.Find(aircraftId)?.StopThinking(rule);

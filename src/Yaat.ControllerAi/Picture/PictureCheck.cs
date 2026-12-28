@@ -5,13 +5,30 @@ namespace Yaat.ControllerAi.Picture;
 /// <summary>Refuses a malformed picture: the core never repairs its input.</summary>
 internal static class PictureCheck
 {
-    /// <summary>Checks that the picture's lists are sorted by id, ordinal, with no id twice.</summary>
+    /// <summary>
+    /// Checks that the picture's lists are sorted by id, ordinal, with no id twice, that every aircraft's field is in the picture,
+    /// that a place has a bar exactly when it is a hold short, and that every route is sound.
+    /// </summary>
     /// <param name="picture">The picture.</param>
-    /// <exception cref="ArgumentException">A list is unsorted or repeats an id.</exception>
+    /// <exception cref="ArgumentException">
+    /// A list is unsorted or repeats an id, a field is missing, or a place or a route contradicts itself.
+    /// </exception>
     public static void Check(TrafficPicture picture)
     {
         CheckIds(nameof(TrafficPicture.Aircraft), picture.Aircraft.Select(aircraft => aircraft.Id));
         CheckIds(nameof(TrafficPicture.Positions), picture.Positions.Select(position => position.Id));
+        CheckIds(nameof(TrafficPicture.Fields), picture.Fields.Select(field => field.Id));
+        var fieldIds = picture.Fields.Select(field => field.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (AircraftPicture aircraft in picture.Aircraft)
+        {
+            CheckField(aircraft, fieldIds);
+            CheckPlace(aircraft.Id, aircraft.Place);
+            if (aircraft.Route is { } route)
+            {
+                CheckLegs(aircraft.Id, route);
+                CheckBars(aircraft.Id, route);
+            }
+        }
     }
 
     /// <summary>Checks that the runway's users are sorted by aircraft id, ordinal, with no aircraft twice.</summary>
@@ -93,6 +110,70 @@ internal static class PictureCheck
         if (value is { } number && !double.IsFinite(number))
         {
             throw new ArgumentException($"{name} is {number}; give a finite number, or null when it is not known");
+        }
+    }
+
+    private static void CheckField(AircraftPicture aircraft, HashSet<string> fieldIds)
+    {
+        if ((aircraft.FieldId is { } fieldId) && !fieldIds.Contains(fieldId))
+        {
+            throw new ArgumentException($"{aircraft.Id} is at field '{fieldId}', which the picture does not hold; add it to the fields");
+        }
+    }
+
+    private static void CheckPlace(string aircraftId, Place place)
+    {
+        if ((place.Kind == PlaceKind.HoldingShort) != (place.Bar is not null))
+        {
+            string bar = (place.Bar is null) ? "no bar" : "a bar";
+            throw new ArgumentException($"The place of {aircraftId} is {place.Kind} with {bar}; give a bar to a hold short and to nothing else");
+        }
+    }
+
+    private static void CheckLegs(string aircraftId, FieldRoute route)
+    {
+        if ((route.LegsDriven < 0) || (route.LegsDriven > route.Legs.Count))
+        {
+            throw new ArgumentException($"The route of {aircraftId} has {route.Legs.Count} legs and {route.LegsDriven} of them driven");
+        }
+
+        if (!double.IsFinite(route.DrivenFt))
+        {
+            throw new ArgumentException($"The route of {aircraftId} is driven for {route.DrivenFt} ft; give a finite distance");
+        }
+
+        double beforeFt = 0;
+        foreach (RouteLeg leg in route.Legs)
+        {
+            if (!double.IsFinite(leg.EndFt) || (leg.EndFt < beforeFt))
+            {
+                throw new ArgumentException(
+                    $"A leg of the route of {aircraftId} ends at {leg.EndFt} ft, after one ending at {beforeFt} ft; count from the start"
+                );
+            }
+
+            beforeFt = leg.EndFt;
+        }
+    }
+
+    private static void CheckBars(string aircraftId, FieldRoute route)
+    {
+        int before = -1;
+        foreach (RouteBar bar in route.Bars)
+        {
+            if ((bar.Leg <= before) || (bar.Leg >= route.Legs.Count))
+            {
+                throw new ArgumentException(
+                    $"The route of {aircraftId} has a bar on leg {bar.Leg} of {route.Legs.Count} after leg {before}; sort them by leg, one to a leg"
+                );
+            }
+
+            if (bar.Bar.Node != route.Legs[bar.Leg].To)
+            {
+                throw new ArgumentException($"The route of {aircraftId} has a bar at {bar.Bar.Node} on a leg that ends at {route.Legs[bar.Leg].To}");
+            }
+
+            before = bar.Leg;
         }
     }
 

@@ -1516,6 +1516,9 @@ A controller holding a VATUSA mentor (MTR), facility engineer (FE), training adm
 
 ## Controller AI
 
+**Bar (controller AI)**:
+A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
+
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
 
@@ -1546,8 +1549,14 @@ The host's answer to one instruction number: accepted, carried, refused or dropp
 **Last runway use**:
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
+**Leg (taxi route)**:
+One stretch of an assigned taxi route in the picture, ending at a place and a distance from the route's start (`RouteLeg`).
+
 **Picture**:
 The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
+
+**Place (controller AI)**:
+What an aircraft is doing where it is, as the picture says it: parked, pushing, taxiing, holding short and so on (`Place`, `PlaceKind`).
 
 **Plan record**:
 The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.

@@ -1,3 +1,6 @@
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Routes;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
@@ -10,8 +13,8 @@ public sealed record PendingHoldShort(HoldShortPoint Point, double DistanceFt);
 /// <summary>
 /// What the Ground brain reads off a taxi route: the next uncleared runway-crossing bar (and whether the aircraft is
 /// already stopped at it), the distance left to the departure-runway bar, and which end of a crossed runway to name.
-/// Distances walk the route from the aircraft's position through the remaining segments, so they are along-route, not
-/// straight-line.
+/// The core reads the route (<see cref="RouteAhead"/>) from the rows made for the one aircraft (<see cref="RouteRows"/>). Distances
+/// are along the route: straight to the end of the segment in progress, then each later segment's length.
 /// </summary>
 public static class TaxiRouteProgress
 {
@@ -22,29 +25,13 @@ public static class TaxiRouteProgress
     /// </summary>
     public static PendingHoldShort? NextUnclearedCrossing(AircraftState aircraft, AirportGroundLayout? layout)
     {
-        if (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { Reason: HoldShortReason.RunwayCrossing, IsCleared: false } bar })
-        {
-            return new PendingHoldShort(bar, 0);
-        }
-
-        if (aircraft.Phases?.CurrentPhase is not TaxiingPhase)
-        {
-            return null;
-        }
-
-        return WalkAhead(aircraft, layout, point => point.Reason == HoldShortReason.RunwayCrossing);
+        BarAhead? ahead = RouteAhead.NextCrossing(RouteRows.PlaceOf(aircraft), RouteRows.RouteOf(aircraft, layout));
+        return (ahead is null) ? null : new PendingHoldShort(PointOf(aircraft, ahead.Bar), ahead.DistanceFt);
     }
 
     /// <summary>Along-route distance to the departure-runway bar, or null when the route has none or the aircraft is not taxiing toward it.</summary>
-    public static double? DistanceToDestinationBarFt(AircraftState aircraft, AirportGroundLayout? layout)
-    {
-        if (aircraft.Phases?.CurrentPhase is not TaxiingPhase)
-        {
-            return null;
-        }
-
-        return WalkAhead(aircraft, layout, point => point.Reason == HoldShortReason.DestinationRunway)?.DistanceFt;
-    }
+    public static double? DistanceToDestinationBarFt(AircraftState aircraft, AirportGroundLayout? layout) =>
+        RouteAhead.DepartureBar(RouteRows.PlaceOf(aircraft), RouteRows.RouteOf(aircraft, layout))?.DistanceFt;
 
     /// <summary>
     /// The end of a crossed runway to name in <c>CROSS</c>: its active end when the room lists one, else the end nearest the
@@ -53,31 +40,15 @@ public static class TaxiRouteProgress
     public static string CrossingEnd(AircraftState aircraft, string combinedTarget, AirportGroundLayout? layout, ActiveRunways activeRunways) =>
         RunwayCrossingEnd.Spoken(aircraft, combinedTarget, layout, activeRunways);
 
-    /// <summary>
-    /// Walks the remaining segments: the first leg is the straight distance from the aircraft to the current segment's
-    /// far node, every later leg is the edge length. Stops at the first uncleared hold-short — returning it when it
-    /// satisfies <paramref name="wanted"/>, null otherwise (the aircraft has to stop there first).
-    /// </summary>
-    private static PendingHoldShort? WalkAhead(AircraftState aircraft, AirportGroundLayout? layout, Func<HoldShortPoint, bool> wanted)
+    /// <summary>The host's bar for the core's: the one the aircraft has stopped at, else the route's at that node.</summary>
+    private static HoldShortPoint PointOf(AircraftState aircraft, HoldBar bar)
     {
-        TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
-        if (route is null || layout is null)
+        if ((aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { } stoppedAt }) && (stoppedAt.NodeId == bar.Node))
         {
-            return null;
+            return stoppedAt;
         }
 
-        double distanceNm = 0;
-        for (int i = route.CurrentSegmentIndex; i < route.Segments.Count; i++)
-        {
-            TaxiRouteSegment segment = route.Segments[i];
-            distanceNm +=
-                i == route.CurrentSegmentIndex ? GeoMath.DistanceNm(aircraft.Position, segment.Edge.ToNode.Position) : segment.Edge.DistanceNm;
-            if (route.GetHoldShortAt(segment.ToNodeId) is { IsCleared: false } bar)
-            {
-                return wanted(bar) ? new PendingHoldShort(bar, distanceNm * GeoMath.FeetPerNm) : null;
-            }
-        }
-
-        return null;
+        return aircraft.Ground.AssignedTaxiRoute?.GetHoldShortAt(bar.Node)
+            ?? throw new InvalidOperationException($"{aircraft.Callsign} has no bar at node {bar.Node} on its taxi route");
     }
 }

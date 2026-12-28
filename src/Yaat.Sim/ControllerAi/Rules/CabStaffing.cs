@@ -23,6 +23,16 @@ public static class CabStaffing
         return LocalCatalog(scope, airport).Any(p => scope.Tick.Staffing.IsHumanHeld(p));
     }
 
+    /// <summary>
+    /// The Local position a pilot at the airport is told to contact, by callsign: the catalog's first, while somebody holds one.
+    /// Null while nobody does (a combined cab, §2-1-17.a) and at a field with no tower cab.
+    /// </summary>
+    public static string? TowerCallsign(AiRuleScope scope, string airport)
+    {
+        bool towered = (scope.Tick.Scenario.ArtccConfig is { } config) && AiPositionResolver.IsTowered(config, airport);
+        return (towered && LocalIsStaffed(scope, airport) && (LocalCatalog(scope, airport) is [var local, ..])) ? local.Callsign : null;
+    }
+
     /// <summary>The catalog's Local positions covering the airport, in the resolver's order; empty without an ARTCC config.</summary>
     public static IReadOnlyList<AiPositionConfig> LocalCatalog(AiRuleScope scope, string airport)
     {

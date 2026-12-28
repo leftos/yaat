@@ -1,6 +1,7 @@
 using Yaat.ControllerAi.Picture;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.ControllerAi.Host;
 
@@ -52,16 +53,18 @@ internal static class PictureBuilder
     /// <param name="scope">The rule scope of the tick.</param>
     /// <param name="nextPositions">Finds the position that works a departure next.</param>
     /// <returns>The picture.</returns>
-    public static TrafficPicture Build(AiRuleScope scope, DeparturePosition nextPositions) =>
-        new()
+    public static TrafficPicture Build(AiRuleScope scope, DeparturePosition nextPositions)
+    {
+        List<AircraftPicture> traffic =
+        [
+            .. scope
+                .Tick.Snapshot.OrderBy(aircraft => aircraft.Callsign, StringComparer.Ordinal)
+                .Select(aircraft => AircraftOf(scope, aircraft, nextPositions)),
+        ];
+        return new TrafficPicture
         {
             NowSeconds = scope.Now,
-            Aircraft =
-            [
-                .. scope
-                    .Tick.Snapshot.OrderBy(aircraft => aircraft.Callsign, StringComparer.Ordinal)
-                    .Select(aircraft => AircraftOf(scope, aircraft, nextPositions)),
-            ],
+            Aircraft = traffic,
             Positions =
             [
                 .. scope
@@ -69,7 +72,17 @@ internal static class PictureBuilder
                     .OrderBy(position => position.PositionId, StringComparer.Ordinal)
                     .Select(PositionOf),
             ],
+            Fields =
+            [
+                .. traffic
+                    .Select(aircraft => aircraft.FieldId)
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .Order(StringComparer.Ordinal)
+                    .Select(field => new FieldPicture(field, CabStaffing.TowerCallsign(scope, field))),
+            ],
         };
+    }
 
     /// <summary>What kind of aircraft and flight it is.</summary>
     /// <param name="aircraft">The aircraft.</param>
@@ -87,7 +100,14 @@ internal static class PictureBuilder
             Id = aircraft.Callsign,
             Kind = KindOf(aircraft),
             Departing = DepartureRows.RowFor(scope, aircraft, nextPositions),
+            FieldId = FieldOf(aircraft),
+            ResponsiblePositionId = scope.Tick.View.ResponsiblePosition(aircraft)?.PositionId,
+            Place = RouteRows.PlaceOf(aircraft),
+            Route = aircraft.IsOnGround ? RouteRows.RouteOf(aircraft, scope.Tick.LayoutFor(aircraft)) : null,
         };
+
+    private static string? FieldOf(AircraftState aircraft) =>
+        (aircraft.IsOnGround && (PilotContactRoster.SurfaceAirportOf(aircraft) is { } airport)) ? NavigationDatabase.NormalizeAirport(airport) : null;
 
     private static PositionPicture PositionOf(AiPositionConfig position) =>
         new(

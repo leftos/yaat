@@ -373,4 +373,5 @@ since it drives no simulation decisions.
 | Rule engine (NRules, RulesEngine) or behaviour-tree library | Solve "rules that change without recompiling" — the opposite of fixed, aviation-reviewed, TDD'd rule sets |
 | OpenTelemetry SDK for findings output | No first-party local-file exporter exists; a hand-written JSONL writer is the sanctioned answer |
 | Controller AI on published builds or public servers | Internal-only by design — dev and local builds |
+| Live traffic | Owner ruling: controller AI v1 assumes that all traffic is simulated and under the room's control. No controller-AI work is done for live traffic |
 | CA3, CA5, CA6, CA7, H2–H5, K2, K3 | Later milestones; this slice ends at the first useful soak |

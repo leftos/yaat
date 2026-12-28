@@ -15,6 +15,9 @@ public sealed record TrafficPicture
     /// <summary>The tower-cab positions, sorted by <see cref="PositionPicture.Id"/>, ordinal, each once.</summary>
     public required IReadOnlyList<PositionPicture> Positions { get; init; }
 
+    /// <summary>Each field with an aircraft on its surface, sorted by <see cref="FieldPicture.Id"/>, ordinal, each once.</summary>
+    public required IReadOnlyList<FieldPicture> Fields { get; init; }
+
     /// <summary>The position with that id.</summary>
     /// <param name="positionId">The position's id.</param>
     /// <returns>The position.</returns>
@@ -22,4 +25,20 @@ public sealed record TrafficPicture
     internal PositionPicture PositionOf(string positionId) =>
         Positions.FirstOrDefault(position => string.Equals(position.Id, positionId, StringComparison.Ordinal))
         ?? throw new ArgumentException($"The picture has no position '{positionId}'; list every position that decides", nameof(positionId));
+
+    /// <summary>The aircraft with that id.</summary>
+    /// <param name="aircraftId">The aircraft's id.</param>
+    /// <returns>The aircraft.</returns>
+    /// <exception cref="ArgumentException">The picture has no such aircraft.</exception>
+    internal AircraftPicture AircraftOf(string aircraftId) =>
+        Aircraft.FirstOrDefault(aircraft => string.Equals(aircraft.Id, aircraftId, StringComparison.Ordinal))
+        ?? throw new ArgumentException($"The picture has no aircraft '{aircraftId}'; list every aircraft asked about", nameof(aircraftId));
+
+    /// <summary>The field with that id.</summary>
+    /// <param name="fieldId">The field's id.</param>
+    /// <returns>The field.</returns>
+    /// <exception cref="ArgumentException">The picture has no such field.</exception>
+    internal FieldPicture FieldOf(string fieldId) =>
+        Fields.FirstOrDefault(field => string.Equals(field.Id, fieldId, StringComparison.Ordinal))
+        ?? throw new ArgumentException($"The picture has no field '{fieldId}'; list every field an aircraft is on", nameof(fieldId));
 }

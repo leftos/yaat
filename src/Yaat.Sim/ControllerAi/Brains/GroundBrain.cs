@@ -28,6 +28,7 @@ public sealed class GroundBrain : IPositionBrain
     private readonly IQueueServingRule[] _servers;
     private readonly AircraftMemos _memos;
     private readonly GroundWaitGraph _waitGraph = new();
+    private readonly DeparturePosition _nextPositions = new();
 
     public GroundBrain(AiPositionConfig position)
     {
@@ -61,6 +62,7 @@ public sealed class GroundBrain : IPositionBrain
             Pacing = _memos.Pacing,
             Desk = _memos.Desk,
             Waits = _waitGraph,
+            NextPositions = _nextPositions,
         };
         foreach (IDecisionRule rule in _watchdogs)
         {
@@ -111,7 +113,7 @@ public sealed class GroundBrain : IPositionBrain
     public void Reset()
     {
         _memos.Clear();
-        _handToLocal.Reset();
+        _nextPositions.Reset();
         _pushOffStand.Reset();
         _taxiOut.Reset();
         _taxiIn.Reset();

@@ -1,5 +1,6 @@
 using Yaat.ControllerAi;
 using Yaat.ControllerAi.Desks;
+using Yaat.ControllerAi.Rules;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 
@@ -43,6 +44,7 @@ public sealed class AiAircraftMemo
     public const double RetryBackoffSeconds = AircraftMemory.RetryBackoffSeconds;
 
     private AiCommandRequest? _lastRequest;
+    private GroundIntent _intent;
 
     /// <summary>The core's memory of the aircraft.</summary>
     internal AircraftMemory Memory { get; } = new();
@@ -55,10 +57,24 @@ public sealed class AiAircraftMemo
     /// <summary>The ground-conflict detector held the aircraft at some point during the current stall (a queue, not a stuck aircraft).</summary>
     public bool YieldedDuringStall { get; set; }
 
-    public GroundIntent Intent { get; set; }
+    /// <summary>
+    /// What was last done for the aircraft. <see cref="GroundIntent.HandedToLocal"/> is read from the core, where the transfer stands
+    /// (<see cref="HandToLocal"/>); setting any other lets the transfer be made again.
+    /// </summary>
+    public GroundIntent Intent
+    {
+        get => Memory.IsStanding(HandToLocal.RuleName) ? GroundIntent.HandedToLocal : _intent;
+        set
+        {
+            if (value == GroundIntent.HandedToLocal)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The core marks a transfer to Local when it gives the instruction");
+            }
 
-    /// <summary>A pass of the transfer-to-Local rule has seen the aircraft.</summary>
-    public bool SeenByHandToLocal { get; set; }
+            Memory.ClearStanding(HandToLocal.RuleName);
+            _intent = value;
+        }
+    }
 
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
     public AiCommandRequest? InFlight => (Memory.InFlight == _lastRequest?.Number) ? _lastRequest : null;

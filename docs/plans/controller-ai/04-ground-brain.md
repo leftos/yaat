@@ -184,6 +184,8 @@ would obscure v1 signal.
   ahead, within `HandoffDistanceFt` = 1,200 ft of the departure bar along the route — so the pilot's "holding short, ready" call
   (`HoldingShortPhase.OnStart`, roster-resolved) goes to Local, and the destination-runway hold stays Local's jurisdiction as CA0b left it.
 
+  The core decides it (`Yaat.ControllerAi` `Rules/HandToLocal.cs`), and `HandToLocalRule` is its shell. A transfer that was given stands in the core's memory of the aircraft, which the memo reads as `GroundIntent.HandedToLocal`.
+
   The transfer is a request-queue entry. Its think time starts `TransferNoticeLeadFt` = 400 ft before the transfer comes due, so the `CT` is ready by then.
 
   A transfer that comes due with no think time running for it (Local signs on, or the last crossing ahead is cleared, with the aircraft already within 1,200 ft) is ready at once; on the rule's first pass over an aircraft it waits its think time. Either way the position's transmission pacing applies.

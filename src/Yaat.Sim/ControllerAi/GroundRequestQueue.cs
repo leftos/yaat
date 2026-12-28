@@ -234,9 +234,9 @@ public sealed class GroundRequestQueue
             : new QueueCandidate(QueuedRequestKind.Crossing, null, pending.DistanceFt);
     }
 
-    /// <summary>The transfer to Local a departure is due: <see cref="HandToLocalRule.TransferDistanceFt"/> at the hand-off distance.</summary>
+    /// <summary>The transfer to Local a departure is due: <see cref="HandToLocalRule.TransferDistanceFt"/>.</summary>
     private static QueueCandidate? TransferOf(AiRuleScope scope, AircraftState aircraft) =>
-        HandToLocalRule.TransferDistanceFt(scope, aircraft, HandToLocalRule.HandoffDistanceFt) is { } distanceFt
+        HandToLocalRule.TransferDistanceFt(scope, aircraft) is { } distanceFt
             ? new QueueCandidate(QueuedRequestKind.Transfer, null, distanceFt)
             : null;
 }

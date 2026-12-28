@@ -101,7 +101,8 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
   2–8 s from `Pacing.ThinkSeconds` (stateless), and `IssuedThisTick` — one transmission per position
   per tick. `AiRuleScope.TryIssue` is the emission path for a rule outside the core, over the position's `Desk`: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
   Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight. An answer to a pilot request goes through `TryAnswer`, which runs the think time from the request's first ask and never issues on the tick the rule first notices it.
-- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued},
+- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued}
+  (`HandedToLocal` is not stored: it is read from the core's standing instruction, and setting another intent lets the transfer be made again),
   `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command whose outcome never arrives counts as
   rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
   think-time observation, and the crossing bookkeeping. `AircraftMemos.SettleOutcomes` (shared by the Ground and Local brains) reports the host's outcomes to the desk by instruction

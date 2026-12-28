@@ -370,6 +370,35 @@ public class LocalRulesTests
     }
 
     [Fact]
+    public void TransferredDeparture_BroughtBackForAnotherApproach_IsTransferredAgainOnItsNextClimbOut()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, AircraftState aircraft) = Departed("CTO", 0.6);
+        var harness = new RuleHarness(engine, TestAiPositions.OakTower(_zoa), [TestAiPositions.NorCalApproach(_zoa)]);
+        harness.RunUntil(aircraft, 1000, 1020);
+        Assert.Single(harness.Sink.Issued);
+        harness.Memos[Callsign].Complete(success: true, 1021);
+
+        RunwayInfo runway = OnTheOak30Final(aircraft, 6);
+        CommandResult cleared = engine.SendCommand(Callsign, "CAPP I30 OAK");
+        Assert.True(cleared.Success, cleared.Message);
+        harness.RunUntil(aircraft, 1030, 1050);
+        Assert.Single(harness.Sink.Issued);
+
+        CommandResult goAround = engine.SendCommand(Callsign, "GA");
+        Assert.True(goAround.Success, goAround.Message);
+        aircraft.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
+        harness.RunUntil(aircraft, 1051, 1070);
+
+        Assert.Equal(2, harness.Sink.Issued.Count);
+        Assert.All(harness.Sink.Issued, transfer => Assert.Equal("CT NCT_APP", transfer.Canonical));
+    }
+
+    [Fact]
     public void IfrMissedApproachTurnedBeforeTheThreshold_IsTransferredHalfAMileClearOfTheExtendedFinal()
     {
         if (_zoa is null)

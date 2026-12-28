@@ -1,8 +1,8 @@
 namespace Yaat.ControllerAi.Desks;
 
 /// <summary>
-/// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals and
-/// the rule whose instruction stands.
+/// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
+/// rule whose instruction stands and the rules that have seen it.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -13,6 +13,7 @@ internal sealed class AircraftMemory
     public const double RetryBackoffSeconds = 10;
 
     private readonly HashSet<long> _awaited = [];
+    private readonly HashSet<string> _seenBy = new(StringComparer.Ordinal);
     private (string Rule, long Number)? _standing;
 
     /// <summary>The rule that is thinking about the aircraft; null when none is.</summary>
@@ -43,6 +44,11 @@ internal sealed class AircraftMemory
     /// <param name="nowSeconds">The time.</param>
     /// <returns>True with nothing in flight, no refusal backing off and the controller not given up.</returns>
     public bool CanAct(double nowSeconds) => (InFlight is null) && !GaveUp && ((NextAttemptAtSeconds is not { } next) || (nowSeconds >= next));
+
+    /// <summary>Notes that a pass of the rule has seen the aircraft.</summary>
+    /// <param name="rule">The rule's name.</param>
+    /// <returns>True when an earlier pass had seen it already.</returns>
+    public bool MarkSeen(string rule) => !_seenBy.Add(rule);
 
     /// <summary>Starts the think time for the rule, unless it is running for it already.</summary>
     /// <param name="rule">The rule's name.</param>
