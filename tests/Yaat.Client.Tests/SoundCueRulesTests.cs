@@ -86,6 +86,48 @@ public class SoundCueRulesTests
         Assert.Null(SoundCueRules.Decide(kind, isHistory: false, visible: false, spokenAloud: false, BothOn));
 
     [Theory]
+    [InlineData(null, "OAK_TWR")]
+    [InlineData("", "OAK_TWR")]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("oak_twr", "OAK_TWR")]
+    [InlineData("OAK_TWR", "OAK_TWR")]
+    public void StudentSideOrTheStudentsOwnPosition_IsOnTheStudentsFrequency(string? frequency, string? studentPositionKey) =>
+        Assert.True(SoundCueRules.IsOnTheStudentsFrequency(frequency, studentPositionKey));
+
+    [Theory]
+    [InlineData("NCT_4U", "OAK_TWR")]
+    [InlineData("?", "OAK_TWR")]
+    [InlineData("OAK_TWR", null)]
+    public void AnotherPosition_OrNoStudentPositionKnown_IsNotOnTheStudentsFrequency(string frequency, string? studentPositionKey) =>
+        Assert.False(SoundCueRules.IsOnTheStudentsFrequency(frequency, studentPositionKey));
+
+    [Theory]
+    [InlineData(true, "NCT_4U", false)]
+    [InlineData(true, "OAK_TWR", true)]
+    [InlineData(true, null, true)]
+    [InlineData(false, "NCT_4U", true)]
+    [InlineData(false, null, true)]
+    public void OffFrequencyLine_IsHeardOnlyOutsideASoloSession(bool soloSession, string? frequency, bool heard) =>
+        Assert.Equal(heard, SoundCueRules.IsHeard(soloSession, frequency, "OAK_TWR"));
+
+    [Theory]
+    [InlineData(true, "s1", "s1", "", true)]
+    [InlineData(true, "s1", "s1", "OAK_TWR", true)]
+    [InlineData(false, "s1", "s1", "", false)]
+    [InlineData(true, "s1", "s2", "", false)]
+    [InlineData(true, "s1", "S1", "", false)]
+    [InlineData(true, "s1", null, "", false)]
+    [InlineData(true, "s1", "s1", "NCT_4U", false)]
+    public void Transmission_IsVoicedOnlyWhenTheVoiceSpeaks_InTheLoadedScenario_OnTheStudentsFrequency(
+        bool pilotVoiceSpeaks,
+        string scenarioId,
+        string? activeScenarioId,
+        string frequency,
+        bool voiced
+    ) => Assert.Equal(voiced, SoundCueRules.IsVoiced(pilotVoiceSpeaks, scenarioId, activeScenarioId, frequency, "OAK_TWR"));
+
+    [Theory]
     [InlineData(TerminalEntryKind.System)]
     [InlineData(TerminalEntryKind.Command)]
     [InlineData(TerminalEntryKind.Response)]

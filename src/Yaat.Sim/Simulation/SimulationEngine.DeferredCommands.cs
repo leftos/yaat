@@ -155,9 +155,10 @@ public sealed partial class SimulationEngine
         var survivingDeferrals = new List<DeferredDispatch>(aircraft.DeferredDispatches);
         aircraft.DeferredDispatches.Clear();
 
-        foreach (DeferredDispatch d in ready)
+        for (int i = 0; i < ready.Count; i++)
         {
-            FireReadyDeferral(d, aircraft, survivingDeferrals);
+            CompoundCommand applied = FireReadyDeferral(ready[i], aircraft, survivingDeferrals);
+            PilotRequestTracker.ForgetClosureAnswered(aircraft, applied, survivingDeferrals.Concat(ready.Skip(i + 1)));
         }
 
         if (survivingDeferrals.Count > 0)
@@ -171,7 +172,8 @@ public sealed partial class SimulationEngine
     /// picked off the route being flown (<see cref="CommandDispatcher.PickFixes"/>), so the line announcing it names the fix. A part
     /// with nothing to name is dropped with a warning.
     /// </summary>
-    private void FireReadyDeferral(DeferredDispatch d, AircraftState aircraft, List<DeferredDispatch> survivingDeferrals)
+    /// <returns>The part that applied: the whole payload, or of a refused one the blocks ahead of the refusal.</returns>
+    private CompoundCommand FireReadyDeferral(DeferredDispatch d, AircraftState aircraft, List<DeferredDispatch> survivingDeferrals)
     {
         // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
         OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
@@ -188,10 +190,17 @@ public sealed partial class SimulationEngine
         }
 
         var before = PendingBeforeFire.Of(aircraft);
-        if ((payload.Blocks.Count == 0) || !FireDeferredDispatch(d, payload, aircraft))
+        IReadOnlySet<PilotTransmission> readbacksBefore = PreDispatchCapture.PendingReadbacks(aircraft);
+        TrackOwner? tunedBefore = aircraft.TunedPosition;
+        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft);
+        // Whatever the result: a refused payload may have applied a transfer ahead of what was refused, and read it back.
+        AwaitFiredReadbacks(d, aircraft, readbacksBefore, tunedBefore);
+        if (!applied)
         {
             CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
-            return;
+            CompoundCommand head = HeadAheadOfRefusal(payload);
+            ReopenRequestOfRefused(d, head, payload, aircraft);
+            return head;
         }
 
         // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
@@ -205,6 +214,56 @@ public sealed partial class SimulationEngine
             };
             CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
         }
+
+        return payload;
+    }
+
+    /// <summary>
+    /// Reopens the pilot request a reaction-delayed command had answered, its <paramref name="payload"/> now refused
+    /// (<see cref="PilotRequestTracker.ReopenRefused"/>). A payload overtaken whole was refused nothing, and reopens nothing.
+    /// </summary>
+    private void ReopenRequestOfRefused(DeferredDispatch d, CompoundCommand appliedHead, CompoundCommand payload, AircraftState aircraft)
+    {
+        if ((d.ClosedRequest is { } closed) && (payload.Blocks.Count > 0))
+        {
+            PilotRequestTracker.ReopenRefused(aircraft, closed, appliedHead, Scenario?.ElapsedSeconds ?? 0);
+        }
+    }
+
+    /// <summary>
+    /// The leading blocks of a refused <paramref name="payload"/> the dispatcher applied on their own before the block it refused:
+    /// the unconditional ones of nothing but phase-transparent commands (a squawk, a frequency change). None when every block is one,
+    /// since the refusal was then among them.
+    /// </summary>
+    private static CompoundCommand HeadAheadOfRefusal(CompoundCommand payload)
+    {
+        List<ParsedBlock> head = [.. payload.Blocks.TakeWhile(block => (block.Condition is null) && block.Commands.TrueForAll(IsPhaseTransparent))];
+        return new CompoundCommand((head.Count == payload.Blocks.Count) ? [] : head);
+    }
+
+    private static bool IsPhaseTransparent(ParsedCommand command) =>
+        (command is not UnsupportedCommand) && CommandDescriber.IsPhaseTransparent(CommandDescriber.ToCanonicalType(command));
+
+    /// <summary>
+    /// Awaits the read-backs a deferral queued when it fired, accepted or refused, as an immediate command's are: on the
+    /// student's frequency for a human's, and for an AI controller's on the frequency the pilot was tuned to before the fire
+    /// retuned it. A fire that queued none arms nothing. No controller spoke a scenario preset, so its read-backs are awaited
+    /// nowhere.
+    /// </summary>
+    private void AwaitFiredReadbacks(
+        DeferredDispatch d,
+        AircraftState aircraft,
+        IReadOnlySet<PilotTransmission> readbacksBefore,
+        TrackOwner? tunedBefore
+    )
+    {
+        if (d.IsScenarioScripted && !d.IsControllerAi)
+        {
+            return;
+        }
+
+        string frequencyKey = d.IsControllerAi ? SimulationWorld.FrequencyKeyFor(tunedBefore) : SimulationWorld.DefaultFrequencyKey;
+        AwaitQueuedReadbacks(aircraft, readbacksBefore, frequencyKey);
     }
 
     /// <summary>

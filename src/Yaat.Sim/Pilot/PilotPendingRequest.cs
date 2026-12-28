@@ -123,9 +123,10 @@ public sealed class PilotPendingRequest
 
     /// <summary>
     /// The parking an arrival asked to taxi to (a taxi-in request); null for a departure's ready-to-taxi call, and for a
-    /// taxi-in request that named no spot (<see cref="TaxiIn"/>).
+    /// taxi-in request that named no spot (<see cref="TaxiIn"/>). It stays the aircraft's after the request is answered, and is
+    /// cleared once the aircraft parks or is sent somewhere else (<see cref="PilotRequestTracker.RequestedStandHeldBy"/>).
     /// </summary>
-    public string? ParkingName { get; init; }
+    public string? ParkingName { get; set; }
 
     /// <summary>A taxi-in request (to parking), whether or not it named a spot; false for a departure's ready-to-taxi call.</summary>
     public bool TaxiIn { get; init; }
@@ -238,4 +239,101 @@ public sealed class PilotPendingRequest
             BravoWording = dto.BravoWording is { } wording ? (BravoClearanceWording)wording : null,
             Unheard = dto.Unheard,
         };
+}
+
+/// <summary>
+/// A pilot request closed by a command still inside its reaction delay (<see cref="DeferredDispatch.ClosedRequest"/>), and what the
+/// aircraft remembered before it: what a refusal at the end of the delay puts back
+/// (<see cref="PilotRequestTracker.ReopenRefused"/>).
+/// </summary>
+/// <param name="Kind">The request's kind, which with <paramref name="LastRequestedAtSeconds"/> tells it from one recorded since.</param>
+/// <param name="LastRequestedAtSeconds">When the request was last voiced.</param>
+/// <param name="StateBefore">The request's state while it was open: unanswered, or on standby.</param>
+/// <param name="Memory">What the aircraft remembered of the controller's answers before the command.</param>
+public sealed record ClosedPilotRequest(
+    PilotPendingRequestKind Kind,
+    double LastRequestedAtSeconds,
+    PilotPendingRequestResponseState StateBefore,
+    PilotAnswerMemory Memory
+)
+{
+    /// <summary>The open <paramref name="request"/> of <paramref name="aircraft"/> as it stands before a command answers it.</summary>
+    public static ClosedPilotRequest Before(AircraftState aircraft, PilotPendingRequest request) =>
+        new(request.Kind, request.LastRequestedAtSeconds, request.ResponseState, PilotAnswerMemory.Of(aircraft));
+
+    /// <summary>Whether <paramref name="request"/> is the request this was taken of, not one recorded in its place.</summary>
+    public bool IsOf(PilotPendingRequest request) => (request.Kind == Kind) && request.LastRequestedAtSeconds.Equals(LastRequestedAtSeconds);
+
+    public ClosedPilotRequestDto ToSnapshot() =>
+        new()
+        {
+            Kind = (int)Kind,
+            LastRequestedAtSeconds = LastRequestedAtSeconds,
+            StateBefore = (int)StateBefore,
+            ClearanceObtainedAtSeconds = Memory.ClearanceObtainedAtSeconds,
+            ExpectedApproachAdvisedAtSeconds = Memory.ExpectedApproachAdvisedAtSeconds,
+            DescentClearedAtSeconds = Memory.DescentClearedAtSeconds,
+            DescentRequestCap = (int)Memory.DescentRequestCap,
+            DescentRequestCappedAtSeconds = Memory.DescentRequestCappedAtSeconds,
+        };
+
+    public static ClosedPilotRequest FromSnapshot(ClosedPilotRequestDto dto) =>
+        new(
+            (PilotPendingRequestKind)dto.Kind,
+            dto.LastRequestedAtSeconds,
+            (PilotPendingRequestResponseState)dto.StateBefore,
+            new PilotAnswerMemory(
+                dto.ClearanceObtainedAtSeconds,
+                dto.ExpectedApproachAdvisedAtSeconds,
+                dto.DescentClearedAtSeconds,
+                (DescentRequestCap)dto.DescentRequestCap,
+                dto.DescentRequestCappedAtSeconds
+            )
+        );
+}
+
+/// <summary>What an aircraft remembers of the controller's answers beside the request itself, which an accepted command may stamp.</summary>
+/// <param name="ClearanceObtainedAtSeconds"><see cref="AircraftGroundOps.ClearanceObtainedAtSeconds"/>.</param>
+/// <param name="ExpectedApproachAdvisedAtSeconds"><see cref="AircraftState.ExpectedApproachAdvisedAtSeconds"/>.</param>
+/// <param name="DescentClearedAtSeconds"><see cref="AircraftState.DescentClearedAtSeconds"/>.</param>
+/// <param name="DescentRequestCap"><see cref="AircraftState.DescentRequestCap"/>.</param>
+/// <param name="DescentRequestCappedAtSeconds"><see cref="AircraftState.DescentRequestCappedAtSeconds"/>.</param>
+public sealed record PilotAnswerMemory(
+    double? ClearanceObtainedAtSeconds,
+    double? ExpectedApproachAdvisedAtSeconds,
+    double? DescentClearedAtSeconds,
+    DescentRequestCap DescentRequestCap,
+    double? DescentRequestCappedAtSeconds
+)
+{
+    public static PilotAnswerMemory Of(AircraftState aircraft) =>
+        new(
+            aircraft.Ground.ClearanceObtainedAtSeconds,
+            aircraft.ExpectedApproachAdvisedAtSeconds,
+            aircraft.DescentClearedAtSeconds,
+            aircraft.DescentRequestCap,
+            aircraft.DescentRequestCappedAtSeconds
+        );
+
+    /// <summary>
+    /// Puts back what the answer to a request of <paramref name="kind"/> stamped, leaving the rest: another command may have
+    /// stamped it since. An expected approach withdrawn since (a new destination) stays withdrawn.
+    /// </summary>
+    public void RestoreFor(PilotPendingRequestKind kind, AircraftState aircraft)
+    {
+        switch (kind)
+        {
+            case PilotPendingRequestKind.Clearance:
+                aircraft.Ground.ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds;
+                break;
+            case PilotPendingRequestKind.Approach when aircraft.ExpectedApproachAdvisedAtSeconds is not null:
+                aircraft.ExpectedApproachAdvisedAtSeconds = ExpectedApproachAdvisedAtSeconds;
+                break;
+            case PilotPendingRequestKind.Descent:
+                aircraft.DescentClearedAtSeconds = DescentClearedAtSeconds;
+                aircraft.DescentRequestCap = DescentRequestCap;
+                aircraft.DescentRequestCappedAtSeconds = DescentRequestCappedAtSeconds;
+                break;
+        }
+    }
 }

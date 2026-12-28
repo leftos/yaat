@@ -878,6 +878,9 @@ A type's maximum operating indicated airspeed in KCAS, from a type-certificate o
 
 ## Pilot speech
 
+**Awaited readback**:
+A pilot's queued reply that a frequency's readback gate is holding for: it airs on that frequency ahead of other pilots' lines, whatever the pilot is tuned to.
+
 **Aviation floor**:
 The content a varied spoken clause may never drop, add or reorder against its canonical clause (headings, runways, altitudes with their unit words, speeds, squawks, hold-short and crossing), checked by `AviationFloor.HoldsTemplate` for rule variant rows (the **value floor**) and `AviationFloor.Holds` for clause builders that only produce strings; a clause that fails it is spoken canonical (docs/pilot-phraseology.md, Variant floor).
 
@@ -934,7 +937,8 @@ Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, Nu
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
 
 **Readback gate**:
-The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`). Snapshotted while the reply is still queued.
+The hold on the frequency an instruction was spoken on, between a controller instruction and the pilot's queued reply (readback, "unable", contact/handoff readback or pattern-size reply): other pilots' calls wait until that reply is on air, replies to several instructions in instruction order, released 8 s after the frequency frees for that pilot if the reply never queues (`FrequencyState.ExpectReadback`).
+A deferred command's reply (`WAIT`, the reaction delay) is also held for from when the command fires. Snapshotted while the reply is still queued.
 
 **Re-call**:
 The same words a pilot says again a few seconds after its call was garbled, unprompted or when the controller's answer times it (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
@@ -945,6 +949,9 @@ The tower the sim plays without a word at a towered airport where the solo stude
 **Student**:
 In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).
 The verdict is null when the room cannot tell (no CRC session at the student position, or a connection with no CID) and in the standalone engine: a null verdict counts for solo scoring, and only true makes the not-heard rule act.
+
+**Student's side**:
+The frequency the solo student talks on: the empty default frequency key (`SimulationWorld.DefaultFrequencyKey`), which a pilot with no tuned position, or one tuned to the student's position by `CT` or `MON`, speaks on.
 
 **Student's traffic**:
 In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
@@ -1492,7 +1499,7 @@ Report traffic in sight… in a solo session: the student types the advisory as 
 The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the session flyout that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
 
 **Sound cue**:
-A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).
+A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), in a solo session a pilot line off the student's frequency plays none, and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).
 
 ## Session access
 

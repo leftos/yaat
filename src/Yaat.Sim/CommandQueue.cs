@@ -1156,6 +1156,13 @@ public sealed class DeferredDispatch
     /// </summary>
     public TrackOwner? ActingAs { get; init; }
 
+    /// <summary>
+    /// A reaction delay's: the pilot request this command answered when it was accepted, reopened when the command is refused at the
+    /// end of the delay (<see cref="PilotRequestTracker.ReopenRefused"/>). Null when it answered none, or another answer has come
+    /// since. Snapshot-serialized.
+    /// </summary>
+    public ClosedPilotRequest? ClosedRequest { get; set; }
+
     public DeferredDispatch(double seconds, Commands.CompoundCommand payload)
     {
         RemainingSeconds = seconds;
@@ -1190,6 +1197,7 @@ public sealed class DeferredDispatch
             ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
             OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
             ActingAs = ActingAs?.ToSnapshot(),
+            ClosedRequest = ClosedRequest?.ToSnapshot(),
         };
 
     public static DeferredDispatch? FromSnapshot(DeferredDispatchDto dto, string? aircraftRoute, Commands.FixResolutionContext ctx)
@@ -1267,6 +1275,7 @@ public sealed class DeferredDispatch
             ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
             OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
             ActingAs = actingAs,
+            ClosedRequest = (dto.ClosedRequest is { } closed) ? ClosedPilotRequest.FromSnapshot(closed) : null,
         };
     }
 }

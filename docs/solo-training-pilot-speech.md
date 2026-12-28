@@ -40,7 +40,7 @@ A `CT` or `MON` naming the student's position, the student's own included, leave
 
 Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
 
-1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
+1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead, else a line that names its frequency (`PilotTransmission.FrequencyKey`: a transfer's read-back or a SAY answer) goes onto that one. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
 2. **Awaited-readback gate.** `FrequencyState` holds awaited readbacks in FIFO order, as the `AwaitingReadback` entries of its `ExchangeState` list (the exact `PilotTransmission` awaited and the second it was added; every readback gets its own entry).
 
    While any is left, the head's readback gets airtime priority — if it's already in the queue, dequeue it first; if it isn't, hold other transmissions back so it can land. Two instructions outstanding therefore both come back, in instruction order, before any third pilot speaks.
@@ -82,15 +82,23 @@ The verb works in solo training only, because in an RPO room the RPO is the pilo
 
 Drained transmissions become terminal entries with kind `SayReadback` (for readbacks) or `SayPilot` (for proactive/reports). The client renders both as green SAY lines and routes them to `PilotVoiceService` if Piper is installed. The terminal line carries `Voiced` (true only for these lines, which the server also voices with `PilotTransmissionBroadcast`; an RPO readback and a directly sent SAY are not), which the SAY sound cue reads to stay silent when the voice speaks.
 
+Every line a pilot spoke on a frequency, voiced or not, also carries `Frequency`, its frequency key (`TerminalEntry.FrequencyKey` for a SAY answer); see [training-hub-contract.md](training-hub-contract.md). In a solo session the client voices only the student's frequency (`SoundCueRules.IsOnTheStudentsFrequency`) and plays no cue for a line on another one (`SoundCueRules.IsHeard`); the terminal shows every line.
+
 When solo mode is OFF, `World.DiscardAllPilotTransmissions()` runs each tick to keep RPO/test state clean.
 
 ## Awaited readback after dispatch
 
 The readback text itself comes from `PilotResponder.BuildReadbackAsApplied` — when the dispatch rewrote the command (`CommandResult.EffectiveCommand`, e.g. a TAXI whose gate lead-out lane was dropped, or a TAXIAUTO `@GATE` that picked a stand in a remark's parking area, read back as the area), the pilot reads back the route it will actually taxi, prefixed "unable <lane>," — see [pilot-phraseology.md](pilot-phraseology.md#readback-of-a-rewritten-clearance).
 
-`SimulationEngine.BuildDispatchContext` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
+`PreDispatchCapture.BeforeDispatch` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
 
-The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to; this matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
+A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it. A contact that fires from the command queue (`FH 270; CT X`) is not awaited.
+
+The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command when it fired.
+
+Arming on the instruction's frequency matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
+
+A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as one from a queued block or a scenario preset) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
 
 In normal operation the readback emerges on the very next drain (1 s) and its entry leaves the FIFO immediately, so the gate is invisible. Two consecutive controller commands to two different aircraft queue both readbacks; the second readback waits for the first.
 
@@ -404,7 +412,11 @@ The client's pre-load hint, `ScenarioDifficultyHelper.HasParkingSpawns`, runs th
 
 **The taxi-in call.** `RunwayExitPhase.CompleteExit` arms `AircraftGroundOps.AwaitingTaxiInCall`; the idle phase the exit ends in makes the call three seconds after stopping — `Oakland Ground, clear of runway 28R at W, taxi to gate 29.` (`PilotResponder.BuildTaxiInRequest`, AIM 4-3-21.c) — naming the parking the pilot picked itself.
 
-The pick is `ArrivalParkingPicker`: the operator's own ramp when the layout names one, a cargo apron or numbered gate for an airline, a non-gate spot for a registration; occupied, taxied-to and already-requested spots skipped; an FNV draw on the callsign, so replays agree.
+The pick is `ArrivalParkingPicker`: the operator's own ramp when the layout names one, a cargo apron or numbered gate for an airline, a non-gate spot for a registration; occupied, taxied-to and already-requested spots skipped, unless every name in the layout is taken, when the taken ones go back in; an FNV draw on the callsign, so replays agree.
+
+A drawn stand that `TAXIAUTO @{stand}` would find no route to from the aircraft's position (`GroundCommandHandler.TaxiReachesStand`, other traffic ignored) leaves the pool and the pilot draws again. After five such draws, or with the pool empty, it names no stand and asks for "parking".
+
+A stand asked for stays taken for other arrivals, `@GATE` areas and `@{prefix}*` destinations after the request is answered too, until that aircraft parks, leaves the ground or holds a taxi route to another stand or to a runway (`PilotRequestTracker.RequestedStandHeldBy`); a route to a taxiway or spot keeps it. A stand named in a taxi command still inside the pilot's reaction delay counts as taken, in place of the one asked for.
 
 It records a Taxi `PilotPendingRequest` carrying `ParkingName`, follows up every 120 s like the parking call, and any taxi clearance closes it. Nobody answering ⇒ the call waits.
 
@@ -496,6 +508,11 @@ A refusal about YAAT's own command forms is never voiced: the RPO-only commands 
 
 - `RecordRequest(kind, nowSeconds, line, context)` — fired by the originating site (e.g. `InitialCallupCall`'s ready-to-taxi or clearance request, `RunwaySpawnCall`'s release request, `FinalApproachPhase`'s arrival check-in, `PilotProactive.TryRequestBravoClearance`'s Class B request and `TickRemainOutsideBravoAsk`'s "any estimate on the bravo?" — see [airspace-database.md](airspace-database.md) "Solo Class B request and implicit clearance"). Takes the builder's `PilotSpeechText` and stores both forms (`LastPilotLine` / `LastPilotLineTts`).
 - `ApplyControllerResponse(compound, nowSeconds)` — maps command type to `Satisfied` / `Denied` / `Superseded` / `Standby` per request kind. Reached from `SimulationEngine.ApplyPostDispatch` on the user-issued path, from `ApplyRecordedCommand` on replay, from `RecordingManager.ApplyRecordedCommand` on snapshot reconstruction, and directly from `AutoIssueTakeoffClearance` / `ProcessTimedPresets` for clearances the automated tower or the scenario script issues.
+- `ReopenRefused` — a command that answers a request when accepted and is refused when its reaction delay ends reopens it (`DeferredDispatch.ClosedRequest`). Nothing is transmitted then: the pilot calls again on the normal follow-up, or the standby one if it was on standby.
+
+An initial contact does not reopen, since the pilot has read an instruction back. A request an earlier delayed command has already answered stays closed when a later one is refused. A landing request closes without a word once the aircraft is on the ground, going around or cleared to land. A descent or approach request that had used its re-asks is voiced once more after reopening.
+
+  It stays closed when something else has answered it since, when the part of the command applied ahead of the refusal answers it, when the pilot already holds the Class B clearance asked for, or when a newer request has replaced it.
 - `SatisfyOpenRequest(aircraft, kind)` — answers the open request of one kind by an action that is not an aircraft command and so never passes `ApplyControllerResponse`: a release (`REL`, `HFROFF`, in `HeldReleaseService`) answers a `Release` request, a PDC sent by `TDLSS` (`TdlsCommandHandler.HandleSend`) a `Clearance` request. An open request of any other kind is left alone.
 - `TryQueueFollowUp(nowSeconds)` — called from `PilotProactive.TickPendingRequests` each tick. Re-queues both stored forms (`LastPilotLine` + `LastPilotLineTts`) via the `PilotSpeechText` overload after 120 s normally, 150 s after `STBY`/`ROGER` (`AcknowledgePilotContactCommand`). The longer STBY/ROGER delay reflects that the controller has said to wait.
 
@@ -550,7 +567,9 @@ Each maps controller commands to terminal states (e.g. `ClearedForTakeoffCommand
 
 ## `ApplyPostDispatch` — one hook, two hosts
 
-`ApplyPostDispatch(aircraft, compound, result, DispatchOrigin origin, BravoClearanceWait? bravoWait)` also takes the solo Class B wait state (`ImplicitBravoClearance.CaptureWait`), which `ActionArms.Aviation` captures **before** dispatching because the dispatch can replace the phase list the wait is read from. It takes who issued the command
+`ApplyPostDispatch(aircraft, compound, result, DispatchOrigin origin, PreDispatchCapture capture)` takes what `ActionArms.Aviation` captures **before** dispatching (`PreDispatchCapture.BeforeDispatch`): the solo Class B wait state (`ImplicitBravoClearance.CaptureWait`; the dispatch can replace the phase list the wait is read from), the read-backs already pending, the frequency the pilot was tuned to and the issuer verdict.
+
+It takes who issued the command
 (`Commands/DispatchOrigin.cs`; hosts derive it from the connection id — `AiConnectionId.Format(positionId)` =
 `"AI:{positionId}"` — so recorded AI commands replay with the same origin). The pilot-voice side (request resolution,
 frequency-gate release, read-back, "unable") runs whenever `PilotContacts.AnyAnswering`; two-way-comms registration
@@ -558,7 +577,7 @@ frequency-gate release, read-back, "unable") runs whenever `PilotContacts.AnyAns
 derives the origin from the connection id on every run kind — fresh or recorded — and passes `IsScenarioScripted` for an AI
 origin; the server's reconstruction and tape playback go through the same router, so they apply the same split.
 
-Everything that happens *after* a user-issued command dispatches lives in `SimulationEngine.ApplyPostDispatch(aircraft, compound, result, origin)`: two-way-comms registration, `SoloTrainingEvaluator.RecordControllerCommand`, `PilotRequestTracker.ApplyControllerResponse`, `SimulationWorld.AcknowledgeControllerResponse`, `QueueSoloUnableIfNeeded` on failure, and the pilot read-back.
+Everything that happens *after* a user-issued command dispatches lives in `SimulationEngine.ApplyPostDispatch(aircraft, compound, result, origin, capture)`: two-way-comms registration, `SoloTrainingEvaluator.RecordControllerCommand`, `PilotRequestTracker.ApplyControllerResponse`, `SimulationWorld.AcknowledgeControllerResponse`, `QueueSoloUnableIfNeeded` on failure, and the pilot read-back.
 
 The router's aviation arm calls it after every dispatch it makes, so a replayed command produces the same read-back and frequency-gate state the live one did (the host decides whether to broadcast the transmission).
 
@@ -577,7 +596,7 @@ Two scenario knobs control pilot-AI cadence (persisted via `RecordedSettingChang
 
 ## Client-side TTS (optional)
 
-`PilotVoiceService` (in `Yaat.Client`) consumes `PilotTransmissionBroadcastDto` from the server. The service is unbounded-channel-backed and runs a single worker.
+`PilotVoiceService` (in `Yaat.Client`) consumes `PilotTransmissionBroadcastDto` from the server. The service is unbounded-channel-backed and runs a single worker. `MainViewModel.OnPilotTransmissionReceived` enqueues only lines on the student's frequency.
 
 - **Synthesizer.** `SherpaOnnxPilotVoiceSynthesizer` loads the Piper LibriTTS-R medium voice pack (904 speakers). The voice pack is downloaded by `PiperVoiceInstaller` from the sherpa-onnx GitHub release into `YaatPaths.Combine("voices", ...)` so Velopack upgrades don't wipe it.
 - **Warm-up.** `MainViewModel.WarmPilotVoiceIfDue` loads the voice in the background through `PilotVoiceService.WarmAsync` when pilot voices are on, solo training is on (the preference or the session flag) and the pack is installed (`ShouldWarmPilotVoice`), so the first transmission does not wait on the load. It runs at boot, on Settings Apply or close, when the session's solo flag changes and when a speech benchmark run ends, and never during a run. A failed warm is logged and the first speak retries the load; a pack removed afterwards leaves the loaded voice in place until restart.
@@ -627,7 +646,7 @@ Services/
   PilotVoicePack.cs             # Shared Piper voice-pack discovery/validation for installer and sherpa-onnx playback.
   PiperVoiceInstaller.cs        # Settings-driven Piper voice-pack downloader/extractor into YaatPaths app data.
   PilotVoiceService.cs          # Off-by-default solo-training pilot voice queue. Consumes PilotTransmissionBroadcastDto FIFO; synthesizes with sherpa-onnx/Piper, applies NAudio.Dsp radio FX, plays through PortAudio. WarmAsync loads the voice ahead of the first transmission (logged, never thrown; MainViewModel.WarmPilotVoiceIfDue decides when).
-  SoundCueService.cs            # The SAY and WRN terminal sound cues, played through PortAudio. A SAY or PilotSpeech entry cues unless the pilot voice speaks it (SoundCueRules.IsSpokenAloud: voice speaking, volume above 0 and the entry Voiced); see docs/client-settings-and-menus.md.
+  SoundCueService.cs            # The SAY and WRN terminal sound cues, played through PortAudio. A SAY or PilotSpeech entry cues unless the pilot voice speaks it (SoundCueRules.IsSpokenAloud: voice speaking, volume above 0 and the entry Voiced); in a solo session a line off the student's frequency plays no cue (SoundCueRules.IsHeard); see docs/client-settings-and-menus.md.
 ```
 
 ### Yaat.Sim (`src/Yaat.Sim/`)
@@ -637,7 +656,7 @@ Paths are relative to `src/Yaat.Sim/`.
 ```
 # Pilot/ — solo-training pilot AI (deterministic readbacks). Phraseology/forms reference: docs/pilot-phraseology.mdPilot/FrequencyActivityMeter.cs # Rolling 60-second record of pilot and controller transmissions as `FrequencyTransmission(Start, Duration)` intervals; DeadAirShare(elapsed) is the share of the window nobody occupied (overlaps count once) and gives the `FrequencyLoadBand`: Quiet at 70% or more, Normal from 35%, Busy below; its intervals are snapshotted.
 Pilot/FrequencyState.cs        # One position's frequency queue (SimulationWorld.Frequencies). Serializes solo pilot SAY/audio transmissions, gives awaited command readbacks priority over proactive calls, and garbles and re-queues two calls keyed together when collisions are on (DequeueReady). AnswerRecalls applies the controller's say again or stand by to blocked calls, StandByCaller holds one stood-by pilot. HasPendingFrom(callsign) and RemoveRepeatsFrom(callsign) serve the say-again drain.
-Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call) and IsGarbled (set on a dequeued line that collided). Transient typed side queue for solo-training SAY/audio broadcasts.
+Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind, Kind, plus IsRepeat (a re-queued copy of the aircraft's last line, which does not replace it), LoadBand (the frequency's band when it went on air, set at dequeue) and CanonicalAirtimeSeconds (the airtime of the canonical spoken text, the duration the meter records), EarliestKeySeconds (set on a re-call), IsGarbled (set on a dequeued line that collided) and FrequencyKey (the frequency it is spoken on). Transient typed side queue for solo-training SAY/audio broadcasts.
 Pilot/PilotTransmissionLines.cs # The terminal forms of a garbled line, shared by every host: BlockedStudentLine ("(blocked)"), MarkGarbled and GarbledRpoLine.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.
@@ -653,7 +672,7 @@ Pilot/InitialCallupCall.cs     # The solo initial call-up shared by AtParkingPha
 Pilot/ReadyToTaxiLocation.cs   # Where a ready-to-taxi or clearance-request call is made from (Ramp / Stand / Spot / Taxiway / PushedBackFrom / HoldingShort); ForStandCall picks stand, spawn taxiway, else ramp
 Pilot/RunwaySpawnCall.cs       # Runway-spawn rules at the lined-up call point (LinedUpCall / Silent / ReleaseRequest) for a student who does not work the tower there (only a radar student is asked for the IFR release; a GND or DEL student's spawn waits for a CTO); TryRequestRelease (IFR at an untowered field, 5–10 s after lining up: holds for release + Release request); IsAtAutoTakeoffPoint for SimulationEngine.ProcessRunwaySpawnAutoTakeoffs
 Pilot/VfrDepartureDirection.cs # The cardinal a VFR departure names to a delivery student: a ±45° sector with no other airport within 10 NM, picked per callsign (DeterministicHash), else the one whose nearest airport is farthest
-Pilot/ArrivalParkingPicker.cs  # The parking an arriving pilot asks for: operator's own ramp / cargo apron / numbered gate / non-gate spot by callsign, free spots only, an FNV-1a draw (replay-safe; `Choose` is the bare draw `@GATE` uses to pick a stand in a remark's parking area; `PrefixPool` is the pool of a `@{prefix}*` taxi destination, the stands starting with the prefix less `nonGateParking`; `AreaPool`, `PickFree` and `PickFreeStandInArea` are the free-stand pick `GroundCommandHandler.ResolveRemarkArea` and `TaxiingPhase.CompleteRoute` share)
+Pilot/ArrivalParkingPicker.cs  # The parking an arriving pilot asks for: operator's own ramp / cargo apron / numbered gate / non-gate spot by callsign, taken and unreachable stands skipped, an FNV-1a draw (replay-safe; `Choose` is the bare draw `@GATE` uses to pick a stand in a remark's parking area; `PrefixPool` is the pool of a `@{prefix}*` taxi destination, the stands starting with the prefix less `nonGateParking`; `AreaPool`, `PickFree` and `PickFreeStandInArea` are the free-stand pick `GroundCommandHandler.ResolveRemarkArea` and `TaxiingPhase.CompleteRoute` share)
 Pilot/PilotContactRoster.cs    # Who answers pilot calls: AI-staffed positions (student stand-ins) + the solo student; ResolveFor(aircraft, GND|TWR, atAirportId, eligibility, checkEligibility) picks the addressee (tower-cab AI positions match the physical airport only; every candidate obeys the SOP transfer rules; ground calls fall back to an AI tower working alone); PilotAnsweringPosition.MarkInitialContact keeps HasMadeInitialContact student-scoped, tunes the pilot to the AI position called (to the student's side when it shares the student's callsign) and latches AI contact per position id; the student answers only the call types its StudentWorkedRange takes in (StudentWorksDeliveryAt, TowerIsSimulatedAt)
 Pilot/StudentWorkedRange.cs    # AtcPositionLevel (DEL<GND<TWR<APP<CTR, numbers persisted in snapshots) + StudentWorkedRange: the solo student's own level down to SimScenarioState.StudentLowestWorkedLevel, less the AutoConnect scenario positions' types where they cover; null level = the student answers every type
 Pilot/PilotReportRouting.cs    # Record `PilotReportRouting(SoloTrainingMode, RpoShowPilotSpeech, StudentPosition, Contacts)` + `From(PhaseContext)`: what `PilotResponder.RouteByTunedPosition` needs to route a sim-initiated report by the position the pilot is tuned to

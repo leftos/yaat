@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Pilot;
 
@@ -92,46 +94,243 @@ public static class PilotRequestTracker
         ApplyControllerResponse(aircraft, compound, nowSeconds);
     }
 
+    /// <summary>
+    /// Applies what the controller's <paramref name="compound"/> says to the aircraft's open request: answered, or on standby. One
+    /// that answers a request already closed by a command still inside its reaction delay becomes its answer, so that command's
+    /// refusal no longer reopens it (<see cref="ReopenRefused"/>).
+    /// </summary>
     public static void ApplyControllerResponse(AircraftState aircraft, CompoundCommand compound, double nowSeconds)
     {
-        PilotPendingRequest? pending = aircraft.PendingPilotRequest;
-        if (pending is not { IsOpen: true })
+        if (aircraft.PendingPilotRequest is not { } pending)
         {
             return;
         }
 
-        bool sawStandby = false;
-        foreach (ParsedCommand? command in compound.Blocks.SelectMany(block => block.Commands))
+        PilotPendingRequestResponseState answer = AnswerOf(pending, aircraft, compound);
+        if (!pending.IsOpen)
         {
-            if (IsStandby(pending, command))
+            if (Closes(answer))
             {
-                sawStandby = true;
-                continue;
+                ForgetClosure(aircraft.DeferredDispatches, pending);
             }
 
-            PilotPendingRequestResponseState response = ResolveResponse(pending, aircraft, command);
-            switch (response)
-            {
-                case PilotPendingRequestResponseState.Satisfied:
-                case PilotPendingRequestResponseState.Superseded:
-                    pending.ResponseState = response;
-                    MarkClearanceObtained(aircraft, pending.Kind, response, nowSeconds);
-                    return;
-                case PilotPendingRequestResponseState.Denied:
-                    pending.ResponseState = response;
-                    MarkClearanceObtained(aircraft, pending.Kind, response, nowSeconds);
-                    RememberDescentDeny(aircraft, pending, nowSeconds);
-                    return;
-                case PilotPendingRequestResponseState.Standby:
-                    sawStandby = true;
-                    break;
-            }
+            return;
         }
 
-        if (sawStandby)
+        if (answer == PilotPendingRequestResponseState.None)
         {
-            pending.ResponseState = PilotPendingRequestResponseState.Standby;
+            return;
+        }
+
+        pending.ResponseState = answer;
+        if (answer == PilotPendingRequestResponseState.Standby)
+        {
             pending.NextFollowUpDueSeconds = nowSeconds + StandbyDelaySeconds(pending.Kind);
+            return;
+        }
+
+        MarkClearanceObtained(aircraft, pending.Kind, answer, nowSeconds);
+        if (answer == PilotPendingRequestResponseState.Denied)
+        {
+            RememberDescentDeny(aircraft, pending, nowSeconds);
+        }
+    }
+
+    /// <summary>
+    /// What <paramref name="compound"/> says to <paramref name="request"/>, as if it were open: the first command that closes it
+    /// decides, else a standby anywhere in it, else nothing.
+    /// </summary>
+    private static PilotPendingRequestResponseState AnswerOf(PilotPendingRequest request, AircraftState aircraft, CompoundCommand compound)
+    {
+        PilotPendingRequestResponseState answer = PilotPendingRequestResponseState.None;
+        foreach (ParsedCommand? command in compound.Blocks.SelectMany(block => block.Commands))
+        {
+            PilotPendingRequestResponseState response = IsStandby(request, command)
+                ? PilotPendingRequestResponseState.Standby
+                : ResolveResponse(request, aircraft, command);
+            if (Closes(response))
+            {
+                return response;
+            }
+
+            answer = (response == PilotPendingRequestResponseState.Standby) ? response : answer;
+        }
+
+        return answer;
+    }
+
+    private static bool Closes(PilotPendingRequestResponseState response) =>
+        response
+            is PilotPendingRequestResponseState.Satisfied
+                or PilotPendingRequestResponseState.Denied
+                or PilotPendingRequestResponseState.Superseded;
+
+    /// <summary>
+    /// What a refusal of the command about to answer <paramref name="aircraft"/>'s request would put back: the request as it stands
+    /// while open, or as it stood before the command inside its reaction delay that closed it. Null when there is no request, or one
+    /// closed for good. Taken before anything of the command is applied.
+    /// </summary>
+    public static ClosedPilotRequest? RequestBeforeAnswer(AircraftState aircraft)
+    {
+        if (aircraft.PendingPilotRequest is not { } request)
+        {
+            return null;
+        }
+
+        return request.IsOpen ? ClosedPilotRequest.Before(aircraft, request) : ClosureOf(aircraft, request);
+    }
+
+    /// <summary>
+    /// Makes the reaction delay holding <paramref name="compound"/> back the one whose refusal reopens the request
+    /// <paramref name="compound"/> has just answered. A command that answered nothing, or that no reaction delay holds back, takes
+    /// nothing.
+    /// </summary>
+    /// <param name="aircraft">The aircraft commanded.</param>
+    /// <param name="compound">The compound as parsed, which the deferral holds.</param>
+    /// <param name="before"><see cref="RequestBeforeAnswer"/> from before the command.</param>
+    public static void HoldAnswerOnDelay(AircraftState aircraft, CompoundCommand compound, ClosedPilotRequest? before)
+    {
+        if (
+            (before is not null)
+            && (aircraft.PendingPilotRequest is { IsOpen: false } request)
+            && (ClosureOf(aircraft, request) is null)
+            && (aircraft.DeferredDispatches.Find(d => d.IsReactionDelay && ReferenceEquals(d.Payload, compound)) is { } held)
+        )
+        {
+            held.ClosedRequest = before;
+        }
+    }
+
+    /// <summary>
+    /// Reopens the request a command closed when it was accepted, now that it is refused at the end of its reaction delay: the
+    /// request is as it was before the command, its follow-up clock running from <paramref name="nowSeconds"/>. A request replaced
+    /// since is left alone, and so is one whose answer stands: given by <paramref name="appliedHead"/>, or a Class B clearance the
+    /// pilot has.
+    /// </summary>
+    /// <param name="aircraft">The aircraft whose command was refused.</param>
+    /// <param name="closed">The request the command had closed (<see cref="DeferredDispatch.ClosedRequest"/>).</param>
+    /// <param name="appliedHead">The part of the command that applied before the refusal; empty for none.</param>
+    /// <param name="nowSeconds">The second of the refusal.</param>
+    public static void ReopenRefused(AircraftState aircraft, ClosedPilotRequest closed, CompoundCommand appliedHead, double nowSeconds)
+    {
+        if ((aircraft.PendingPilotRequest is not { IsOpen: false } request) || !closed.IsOf(request) || StaysAnswered(request, aircraft, appliedHead))
+        {
+            return;
+        }
+
+        closed.Memory.RestoreFor(request.Kind, aircraft);
+        request.ResponseState = closed.StateBefore;
+        request.NextFollowUpDueSeconds =
+            nowSeconds
+            + (
+                (closed.StateBefore == PilotPendingRequestResponseState.Standby)
+                    ? StandbyDelaySeconds(request.Kind)
+                    : FollowUpDelaySeconds(request.Kind)
+            );
+        if (request.IsCapped)
+        {
+            request.FollowUpsVoiced = MaxFollowUps - 1;
+        }
+
+        Log.RefusedCommandReopensTheRequest(aircraft.Callsign, request.Kind);
+    }
+
+    /// <summary>
+    /// Whether the closed <paramref name="request"/> stays closed through a refusal: an initial contact (the pilot has read an
+    /// instruction back), an answer <paramref name="appliedHead"/> gave, a Class B clearance the pilot has, or a landing request
+    /// that is moot (<see cref="IsLandingMoot"/>).
+    /// </summary>
+    private static bool StaysAnswered(PilotPendingRequest request, AircraftState aircraft, CompoundCommand appliedHead) =>
+        (request.Kind == PilotPendingRequestKind.InitialContact)
+        || Closes(AnswerOf(request, aircraft, appliedHead))
+        || HoldsTheClassBAskedFor(request, aircraft)
+        || IsLandingMoot(request, aircraft);
+
+    /// <summary>A landing request is moot once the aircraft is on the ground, going around or holds a landing clearance.</summary>
+    private static bool IsLandingMoot(PilotPendingRequest request, AircraftState aircraft) =>
+        (request.Kind == PilotPendingRequestKind.Landing)
+        && (
+            aircraft.IsOnGround
+            || (aircraft.Phases?.CurrentPhase is GoAroundPhase)
+            || (aircraft.Phases?.LandingClearance is not null)
+            || (aircraft.Pattern.PendingLandingClearance is not null)
+        );
+
+    /// <summary>
+    /// Whether the pilot is cleared into the Class B <paramref name="request"/> asked to enter: an implied clearance outlives its
+    /// command.
+    /// </summary>
+    private static bool HoldsTheClassBAskedFor(PilotPendingRequest request, AircraftState aircraft) =>
+        (request.Kind == PilotPendingRequestKind.AirspaceEntry) && (request.AirspaceIdent is { } ident) && aircraft.IsClearedIntoBravo(ident);
+
+    /// <summary>What the command inside its reaction delay that closed <paramref name="request"/> would put back; null when none did.</summary>
+    private static ClosedPilotRequest? ClosureOf(AircraftState aircraft, PilotPendingRequest request) =>
+        aircraft.DeferredDispatches.Find(d => d.ClosedRequest?.IsOf(request) ?? false)?.ClosedRequest;
+
+    /// <summary>
+    /// A command held back until now has applied <paramref name="applied"/>: when that answers the aircraft's request, no refusal
+    /// of the <paramref name="stillToFire"/> commands reopens it any more.
+    /// </summary>
+    /// <param name="aircraft">The aircraft commanded.</param>
+    /// <param name="applied">The part of the held command that applied; empty for none.</param>
+    /// <param name="stillToFire">Every other command the aircraft still holds back, those ready in the same pass included.</param>
+    public static void ForgetClosureAnswered(AircraftState aircraft, CompoundCommand applied, IEnumerable<DeferredDispatch> stillToFire)
+    {
+        if ((aircraft.PendingPilotRequest is { } request) && Closes(AnswerOf(request, aircraft, applied)))
+        {
+            ForgetClosure(stillToFire, request);
+        }
+    }
+
+    /// <summary>Something else has answered <paramref name="request"/>: no refusal reopens it any more.</summary>
+    private static void ForgetClosure(IEnumerable<DeferredDispatch> deferrals, PilotPendingRequest request)
+    {
+        foreach (DeferredDispatch deferral in deferrals.Where(d => d.ClosedRequest?.IsOf(request) ?? false))
+        {
+            deferral.ClosedRequest = null;
+        }
+    }
+
+    /// <summary>
+    /// The stand <paramref name="aircraft"/> asked for in its taxi-in request and still holds: while the request is open, and once
+    /// closed until the aircraft has gone elsewhere (<see cref="HasGoneElsewhere"/>). Null when it holds none.
+    /// </summary>
+    internal static string? RequestedStandHeldBy(AircraftState aircraft) =>
+        (aircraft.PendingPilotRequest is { ParkingName: { Length: > 0 } stand } request) && (request.IsOpen || !HasGoneElsewhere(aircraft, stand))
+            ? stand
+            : null;
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> has parked, left the ground, or holds a taxi route to another stand than
+    /// <paramref name="requested"/> or to a runway. A route to neither (a taxiway, a spot) leads to the stand asked for.
+    /// </summary>
+    private static bool HasGoneElsewhere(AircraftState aircraft, string requested)
+    {
+        if (!aircraft.IsOnGround || !string.IsNullOrEmpty(aircraft.Ground.ParkingSpot))
+        {
+            return true;
+        }
+
+        if (aircraft.ActiveOrStoredTaxiRoute is not { } route)
+        {
+            return false;
+        }
+
+        return route.DestinationParking is { Length: > 0 } stand
+            ? !string.Equals(stand, requested, StringComparison.OrdinalIgnoreCase)
+            : (aircraft.Phases?.StoredTaxiDestinationRunway is not null)
+                || route.HoldShortPoints.Exists(h => h.Reason == HoldShortReason.DestinationRunway);
+    }
+
+    /// <summary>
+    /// Gives up the stand of a closed taxi-in request for good once the aircraft has gone elsewhere, so losing that route or leaving
+    /// that stand later does not take the first one back.
+    /// </summary>
+    private static void GiveUpStandGoneFrom(PilotPendingRequest? request, AircraftState aircraft)
+    {
+        if ((request is { IsOpen: false, ParkingName: { Length: > 0 } stand }) && HasGoneElsewhere(aircraft, stand))
+        {
+            request.ParkingName = null;
         }
     }
 
@@ -216,13 +415,20 @@ public static class PilotRequestTracker
     /// Answers the aircraft's open request of <paramref name="kind"/> by an action that is not an aircraft command, so it
     /// never passes <see cref="ApplyControllerResponse"/>: a release (<c>REL</c>, <c>HFROFF</c>) answers a
     /// <see cref="PilotPendingRequestKind.Release"/> request, a PDC sent by data link (<c>TDLSS</c>) a
-    /// <see cref="PilotPendingRequestKind.Clearance"/> request. An open request of any other kind is left alone.
+    /// <see cref="PilotPendingRequestKind.Clearance"/> request. An open request of any other kind is left alone. One a command
+    /// inside its reaction delay had already closed stays closed whatever becomes of that command.
     /// </summary>
     /// <returns>True when an open request of <paramref name="kind"/> was marked satisfied.</returns>
     public static bool SatisfyOpenRequest(AircraftState aircraft, PilotPendingRequestKind kind, double nowSeconds)
     {
-        if ((aircraft.PendingPilotRequest is not { IsOpen: true } request) || (request.Kind != kind))
+        if ((aircraft.PendingPilotRequest is not { } request) || (request.Kind != kind))
         {
+            return false;
+        }
+
+        if (!request.IsOpen)
+        {
+            ForgetClosure(aircraft.DeferredDispatches, request);
             return false;
         }
 
@@ -261,6 +467,7 @@ public static class PilotRequestTracker
         PilotPendingRequest? pending = aircraft.PendingPilotRequest;
         if (pending is not { IsOpen: true })
         {
+            GiveUpStandGoneFrom(pending, aircraft);
             return false;
         }
 
@@ -544,6 +751,11 @@ public static class PilotRequestTracker
             return true;
         }
 
+        if (IsLandingMoot(request, aircraft))
+        {
+            return true;
+        }
+
         // A request for lower is moot once the pilot would not ask it: a descent authorised or queued, a climb, a
         // handoff, a hold, an approach or landing clearance, or inside the descent-request floor near the field.
         if ((request.Kind == PilotPendingRequestKind.Descent) && PilotProactive.ShouldNotAskForLower(aircraft, studentPosition, airportLookup))
@@ -739,6 +951,9 @@ public static class PilotRequestTracker
 
 internal static partial class PilotRequestTrackerLog
 {
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: command refused after its reaction delay, the {Kind} request is open again")]
+    internal static partial void RefusedCommandReopensTheRequest(this ILogger logger, string callsign, PilotPendingRequestKind kind);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: check-in unanswered, re-calls: {Line}")]
     internal static partial void CheckInUnansweredReCalls(this ILogger logger, string callsign, string line);
 

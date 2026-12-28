@@ -38,8 +38,9 @@ public static class ContactCommandHandler
         PilotSpeechText pilotSpeech = BuildContactReadback(aircraft, to.FacilityName, to.FrequencyMhz, ctx.SpeechContextFor(aircraft));
         PilotSpeechText canonicalSpeech = BuildContactReadback(aircraft, to.FacilityName, to.FrequencyMhz, PilotSpeechContext.Canonical);
         string warning = $"[Contact] {to.FacilityName}" + (to.FrequencyMhz is double f ? $" {f:0.000}" : "");
+        string spokenOn = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition);
         MarkFrequencyChange(aircraft, ctx, to.IsTower, to.TunedTo);
-        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, warning);
+        RouteReadback(aircraft, ctx, new TransferReadback(pilotSpeech, canonicalSpeech, warning), spokenOn);
         StampHandoffCompletion(aircraft, ctx, to.Detail);
         return new CommandResult(true, "");
     }
@@ -71,9 +72,10 @@ public static class ContactCommandHandler
         PilotSpeechText pilotSpeech = PilotResponder.BuildMonitorReadback(aircraft, facility, givenMhz, ctx.SpeechContextFor(aircraft));
         PilotSpeechText canonicalSpeech = PilotResponder.BuildMonitorReadback(aircraft, facility, givenMhz, PilotSpeechContext.Canonical);
         string warning = $"[Monitor] {to.FacilityName}" + (to.FrequencyMhz is double f ? $" {f:0.000}" : "");
+        string spokenOn = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition);
         MarkFrequencyChange(aircraft, ctx, to.IsTower, to.TunedTo);
         aircraft.StartMonitoring(to.TunedTo);
-        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, warning);
+        RouteReadback(aircraft, ctx, new TransferReadback(pilotSpeech, canonicalSpeech, warning), spokenOn);
         StampHandoffCompletion(aircraft, ctx, to.Detail);
         return new CommandResult(true, "");
     }
@@ -174,9 +176,10 @@ public static class ContactCommandHandler
         aircraft.Ground.ReleasedToGround = true;
         PilotSpeechText pilotSpeech = PilotResponder.BuildFrequencyChangeApproved(aircraft, ctx.SpeechContextFor(aircraft));
         PilotSpeechText canonicalSpeech = PilotResponder.BuildFrequencyChangeApproved(aircraft, PilotSpeechContext.Canonical);
+        string spokenOn = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition);
         // An FCA names no position: on the ground it counts as a transfer to the tower.
         MarkFrequencyChange(aircraft, ctx, towardTheTower: true, TrackOwner.Elsewhere);
-        RouteReadback(aircraft, ctx, pilotSpeech, canonicalSpeech, "[FCA] frequency change approved");
+        RouteReadback(aircraft, ctx, new TransferReadback(pilotSpeech, canonicalSpeech, "[FCA] frequency change approved"), spokenOn);
         StampHandoffCompletion(aircraft, ctx, detail: null);
         return new CommandResult(true, "");
     }
@@ -246,23 +249,32 @@ public static class ContactCommandHandler
     }
 
     /// <summary>
-    /// Queues the pilot's read-back of the transfer, spoken as <paramref name="pilotSpeech"/> and metered as long as
-    /// <paramref name="canonicalSpeech"/>, or shows it to the RPO outside solo training.
+    /// A transfer's read-back: spoken as <paramref name="Pilot"/>, metered as long as <paramref name="Canonical"/>, and the RPO's
+    /// warning line.
     /// </summary>
-    private static void RouteReadback(
-        AircraftState aircraft,
-        DispatchContext ctx,
-        PilotSpeechText pilotSpeech,
-        PilotSpeechText canonicalSpeech,
-        string warningText
-    )
+    private sealed record TransferReadback(PilotSpeechText Pilot, PilotSpeechText Canonical, string WarningText);
+
+    /// <summary>
+    /// Queues the pilot's read-back of the transfer on the frequency of <paramref name="spokenOnKey"/>, the one the pilot was on
+    /// before the retune (<see cref="PilotTransmission.FrequencyKey"/>), so a transfer that fires late, which no frequency
+    /// awaits, is still read back where it was given; or shows it to the RPO outside solo training.
+    /// </summary>
+    private static void RouteReadback(AircraftState aircraft, DispatchContext ctx, TransferReadback readback, string spokenOnKey)
     {
         if (ctx.SoloTrainingMode)
         {
-            PilotResponder.QueueSoloPilotTransmission(aircraft, pilotSpeech, canonicalSpeech, PilotTransmissionKind.Readback, initialContact: false);
+            PilotResponder.QueueSoloPilotTransmission(
+                aircraft,
+                readback.Pilot,
+                readback.Canonical,
+                PilotTransmissionKind.Readback,
+                initialContact: false
+            );
+            List<PilotTransmission> pending = aircraft.PendingPilotTransmissions;
+            pending[^1] = pending[^1] with { FrequencyKey = spokenOnKey };
             return;
         }
-        PilotResponder.RouteRpoTransmission(aircraft, ctx.SoloTrainingMode, ctx.RpoShowPilotSpeech, pilotSpeech, warningText);
+        PilotResponder.RouteRpoTransmission(aircraft, ctx.SoloTrainingMode, ctx.RpoShowPilotSpeech, readback.Pilot, readback.WarningText);
     }
 
     private static Pilot.PilotSpeechText BuildContactReadbackNoFreq(AircraftState aircraft, string facilityName, PilotSpeechContext speechContext)

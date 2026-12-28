@@ -88,6 +88,13 @@ public sealed class TerminalEntry
     public required bool Voiced { get; init; }
 
     /// <summary>
+    /// The line's frequency key (see <c>TerminalBroadcastDto.Frequency</c>): a position callsign, "" for the student's side.
+    /// Set on solo pilot transmissions (garbled ones included) and SAY-verb answers; null on everything else, RPO-mode
+    /// read-backs, client-local lines and recorded history included, and read as the student's side.
+    /// </summary>
+    public string? Frequency { get; init; }
+
+    /// <summary>
     /// True for a line rebuilt from a loaded recording's terminal history rather than added as it happened, so an
     /// automation wait on new terminal lines skips it.
     /// </summary>

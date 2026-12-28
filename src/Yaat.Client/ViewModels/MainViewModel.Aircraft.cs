@@ -28,11 +28,17 @@ public partial class MainViewModel
 
     /// <summary>
     /// Plays the SAY or WRN sound cue a live entry calls for (<see cref="SoundCueRules.Decide"/>). Only entries that are SAY,
-    /// pilot speech or warnings ask whether the pilot voice speaks, since that check touches the disk.
+    /// pilot speech or warnings ask whether the pilot voice speaks, since that check touches the disk. In a solo session a pilot
+    /// line spoken on another position's frequency plays no cue at all: the student does not hear it (<see cref="SoundCueRules.IsHeard"/>).
     /// </summary>
     private void MaybePlaySoundCue(TerminalEntry entry)
     {
         if (entry.IsHistory || (entry.Kind is not (TerminalEntryKind.Say or TerminalEntryKind.PilotSpeech or TerminalEntryKind.Warning)))
+        {
+            return;
+        }
+
+        if (!SoundCueRules.IsHeard(SessionSoloTrainingMode, entry.Frequency, ActiveStudentPositionKey))
         {
             return;
         }
@@ -330,6 +336,7 @@ public partial class MainViewModel
             Message = dto.Message,
             PilotKind = dto.PilotKind,
             Voiced = dto.Voiced,
+            Frequency = dto.Frequency,
             IsHistory = isHistory,
         };
     }
@@ -390,7 +397,7 @@ public partial class MainViewModel
 
     private void OnPilotTransmissionReceived(PilotTransmissionBroadcastDto dto)
     {
-        if (!PilotVoiceSpeaks || !string.Equals(dto.ScenarioId, ActiveScenarioId, StringComparison.Ordinal))
+        if (!SoundCueRules.IsVoiced(PilotVoiceSpeaks, dto.ScenarioId, ActiveScenarioId, dto.Frequency, ActiveStudentPositionKey))
         {
             return;
         }

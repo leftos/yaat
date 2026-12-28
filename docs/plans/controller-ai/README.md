@@ -195,7 +195,7 @@ Future (noted, not planned): a nightly xUnit `[Trait("Category","Soak")]` wrappe
   each aircraft a `TunedPosition` (set at spawn by the responsible position, by `CT`, by the AIM 4-3-14.a self-switch
   to tower at the hold-short, by handoff + `CT`; snapshotted), keys `FrequencyState` per position (replacing the student-scoped
   `IsTunedAwayFrom` test), and tags pilot and AI-controller transmissions with their frequency so the client
-  plays only what the human monitors (student: own position; instructor: a selectable monitor set) and AI
+  voices and cues only the student's own frequency in solo training (no instructor monitor set) and AI
   instructions occupy airtime on their own frequency with the per-position voice. The same milestone adds **radio
   discipline** (user steer 2026-09-01): an exchange owns its frequency until it completes or times out — controller
   instruction → pilot A readback, and pilot A request → controller response → pilot A readback — so pilot B's

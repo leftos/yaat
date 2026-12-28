@@ -55,4 +55,42 @@ public static class SoundCueRules
     /// <returns>True when the transmission is spoken aloud.</returns>
     public static bool IsSpokenAloud(bool pilotVoiceSpeaks, int pilotVoiceVolume, bool voiced) =>
         pilotVoiceSpeaks && (pilotVoiceVolume > 0) && voiced;
+
+    /// <summary>
+    /// Whether a pilot line was spoken on the student's frequency, the only one a solo client voices or cues: its frequency key
+    /// is the student's side (null or "") or the student's own position callsign (compared ignoring case). With no student
+    /// position known, only the student's side is.
+    /// </summary>
+    /// <param name="frequency">The line's frequency key: a position callsign, "" for the student's side, null when untagged.</param>
+    /// <param name="studentPositionKey">The scenario's student position callsign, or null when none is known.</param>
+    /// <returns>True when the student hears the line.</returns>
+    public static bool IsOnTheStudentsFrequency(string? frequency, string? studentPositionKey) =>
+        string.IsNullOrEmpty(frequency)
+        || ((studentPositionKey is not null) && string.Equals(frequency, studentPositionKey, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether the client voices a pilot transmission: the pilot voice speaks, the transmission belongs to the loaded scenario,
+    /// and it went out on the student's frequency (<see cref="IsOnTheStudentsFrequency"/>).
+    /// </summary>
+    /// <param name="pilotVoiceSpeaks">True when the solo pilot voice is on, in a solo session, with a voice pack and an output device.</param>
+    /// <param name="scenarioId">The transmission's scenario.</param>
+    /// <param name="activeScenarioId">The loaded scenario, or null when none is.</param>
+    /// <param name="frequency">The transmission's frequency key: a position callsign, "" for the student's side.</param>
+    /// <param name="studentPositionKey">The scenario's student position callsign, or null when none is known.</param>
+    /// <returns>True when the transmission is voiced.</returns>
+    public static bool IsVoiced(bool pilotVoiceSpeaks, string scenarioId, string? activeScenarioId, string? frequency, string? studentPositionKey) =>
+        pilotVoiceSpeaks
+        && string.Equals(scenarioId, activeScenarioId, StringComparison.Ordinal)
+        && IsOnTheStudentsFrequency(frequency, studentPositionKey);
+
+    /// <summary>
+    /// Whether a line may cue at all: outside a solo session every line may, as before; in one, only a line on the student's
+    /// frequency (<see cref="IsOnTheStudentsFrequency"/>), since the student does not hear another position's frequency.
+    /// </summary>
+    /// <param name="soloSession">True in a solo-training session.</param>
+    /// <param name="frequency">The line's frequency key: a position callsign, "" for the student's side, null when untagged.</param>
+    /// <param name="studentPositionKey">The scenario's student position callsign, or null when none is known.</param>
+    /// <returns>True when the line may play a cue.</returns>
+    public static bool IsHeard(bool soloSession, string? frequency, string? studentPositionKey) =>
+        !soloSession || IsOnTheStudentsFrequency(frequency, studentPositionKey);
 }

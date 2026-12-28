@@ -89,7 +89,8 @@ public static partial class PilotResponder
 
     /// <summary>
     /// Queues a solo-training SAY-channel readback for delayed radio transcript and typed
-    /// pilot-audio broadcast.
+    /// pilot-audio broadcast. The line carries the frequency the pilot is on as it answers
+    /// (<see cref="PilotTransmission.FrequencyKey"/>), so a transfer later in the same command does not take it along.
     /// </summary>
     public static void QueueSoloPilotReadback(AircraftState aircraft, string text, string sourceKind)
     {
@@ -104,11 +105,15 @@ public static partial class PilotResponder
                 PilotTransmissionKind.SayReadback,
                 FrequencyState.EstimateAirtimeSeconds(speech)
             )
+            {
+                FrequencyKey = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition),
+            }
         );
     }
 
     /// <summary>
-    /// Queues a solo-training SAY-channel readback with independently-built terminal + spoken forms.
+    /// Queues a solo-training SAY-channel readback with independently-built terminal + spoken forms, on the frequency the
+    /// pilot is on as it answers.
     /// </summary>
     public static void QueueSoloPilotReadback(AircraftState aircraft, PilotSpeechText text, string sourceKind)
     {
@@ -122,6 +127,7 @@ public static partial class PilotResponder
                 FrequencyState.EstimateAirtimeSeconds(text.Tts)
             )
             {
+                FrequencyKey = SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition),
                 RpoText = RpoTextOf(text),
             }
         );

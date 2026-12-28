@@ -10,9 +10,13 @@
 - A pilot told to go behind another aircraft names it in the read-back, such as "behind the Hawaiian heavy".
 - An IFR aircraft cleared LA on an instrument approach climbs out on runway heading, or the airport's own climb-out, instead of joining the pattern.
 - LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
+- In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 
 ### Fixed
 
+- An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
+- When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.
+- In solo sessions, a delayed CT, MON or FCA is read back on the frequency it was given on, and your other pilots wait for it.
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
