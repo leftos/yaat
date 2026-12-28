@@ -5,7 +5,7 @@ namespace Yaat.Sim;
 /// <summary>
 /// What an aircraft last did as a departure on a runway (7110.65 3-8-2, 3-9-6, 3-9-7), for the wake turbulence intervals behind
 /// it: a takeoff, a touch-and-go, a stop-and-go, a low approach or a go-around. A new one replaces it, and a full-stop landing or
-/// a rejected takeoff at rest clears it. Written through <see cref="GroundFrame"/>.
+/// a rejected takeoff at rest clears it, as does a warp before it got airborne. Written through <see cref="GroundFrame"/>.
 /// </summary>
 /// <param name="AirportId">The airport of the runway.</param>
 /// <param name="Designator">The end used, as <see cref="Phases.RunwayInfo.Designator"/>.</param>

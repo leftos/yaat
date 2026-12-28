@@ -73,6 +73,7 @@ ControllerAi/Rules/DeparturePosition.cs  # Which radar position a departure goes
 ControllerAi/Rules/CabStaffing.cs  # Whether a Local position is held at an airport, by an AI position or a human; LocalCatalog
 ControllerAi/Rules/TaxiRouteProgress.cs  # Reads a taxi route for the brain: next uncleared crossing bar + along-route distance, distance to the departure bar, the crossing end to name (CrossingEnd: active end, else nearest)
 ControllerAi/Gates/GateInputs.cs  # What a tower gate reads besides the judged aircraft: the runway in use, ground layout, aircraft, airport runways, the time, the readback-and-reaction lag and the surface wind
+ControllerAi/Gates/IntendedDeparture.cs  # The departure instruction and resolved route a caller is about to give the departure it judges (GateInputs.Intended), read in place of what the aircraft holds
 ControllerAi/Gates/GateResult.cs  # GateResult (every block, ordered by kind then callsign; IsOpen, OpensAtSeconds, ClosesAtSeconds), GateBlock (kind, callsign, 7110.65 paragraph, opening time) and GateBlockKind
 ControllerAi/Gates/GateTiming.cs  # The times the gates predict with: earliest and latest roll start, the spares behind preceding traffic and ahead of the next arrival, time to airborne and to a distance down the runway, and the distance reached in a time
 ControllerAi/Gates/GateTraffic.cs  # What the gates read off one aircraft: the runway it uses and from which end, whether it is still departing over it or has turned away, distance along the runway, and the headwind on it

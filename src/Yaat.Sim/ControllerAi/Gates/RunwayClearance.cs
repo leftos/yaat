@@ -49,6 +49,7 @@ internal static class RunwayClearance
         {
             LineUpPhase or LinedUpAndWaitingPhase when IsClearedInPosition(aircraft.Phases) => IsBareClearanceFor(aircraft, runway),
             TakeoffPhase takeoff => (takeoff.RunUpRemainingSeconds > 0) && IsBareClearanceFor(aircraft, runway),
+            HoldingShortPhase when IsClearedAtTheBar(aircraft) => IsBareClearanceFor(aircraft, runway),
             _ => HoldsStored(aircraft, runway, takeoffOnly: true) || HasPending(aircraft, runway, takeoffOnly: true),
         };
     }
@@ -64,21 +65,34 @@ internal static class RunwayClearance
             return pavement;
         }
 
-        RunwayInfo otherEnd = pavement.ForApproach(pavement.IsActiveEnd(pavement.Id.End1) ? pavement.Id.End2 : pavement.Id.End1);
+        RunwayInfo otherEnd = OtherEndOf(pavement);
         return IsLiningUp(aircraft, otherEnd) ? otherEnd : null;
     }
+
+    /// <summary><paramref name="pavement"/> oriented to its other end.</summary>
+    public static RunwayInfo OtherEndOf(RunwayInfo pavement) =>
+        pavement.ForApproach(pavement.IsActiveEnd(pavement.Id.End1) ? pavement.Id.End2 : pavement.Id.End1);
+
+    /// <summary>
+    /// Whether the aircraft still holds short with a takeoff clearance just given there: the hold is satisfied and a takeoff with no
+    /// wait in position follows. It stays in the hold until the next physics step. A satisfied crossing with no takeoff behind it is
+    /// none.
+    /// </summary>
+    public static bool IsClearedAtTheBar(AircraftState aircraft) =>
+        (aircraft.Phases is { CurrentPhase: HoldingShortPhase hold } phases)
+        && hold.Requirements.Any(requirement => requirement.IsSatisfied)
+        && IsTakeoffAhead(phases);
 
     /// <summary>
     /// Whether an aircraft lining up or lined up has its takeoff clearance: the wait in position ahead of it is satisfied, or, for a
     /// rolling takeoff, there is no wait between the line-up and the takeoff.
     /// </summary>
-    private static bool IsClearedInPosition(PhaseList phases)
-    {
-        if (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff })
-        {
-            return true;
-        }
+    private static bool IsClearedInPosition(PhaseList phases) =>
+        (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff }) || IsTakeoffAhead(phases);
 
+    /// <summary>The next of the departure phases is a takeoff, or a wait in position already satisfied.</summary>
+    private static bool IsTakeoffAhead(PhaseList phases)
+    {
         IEnumerable<Phase> ahead = phases.Phases.Skip(phases.CurrentIndex);
         return (ahead.FirstOrDefault(phase => phase is LinedUpAndWaitingPhase or TakeoffPhase or HelicopterTakeoffPhase)) switch
         {

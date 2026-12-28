@@ -24,6 +24,7 @@
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
 - After a 360 on a pattern exit's upwind or crosswind the aircraft keeps its departure climb, extension and offset instead of levelling at pattern altitude.
 - After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
+- In solo sessions, takeoffs the tower gives by itself wait for the wake of every earlier departure, on close parallels and after touch-and-goes too.
 
 ## v0.22.2-beta [2026/12/26]
 

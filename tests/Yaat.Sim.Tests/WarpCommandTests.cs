@@ -220,6 +220,46 @@ public class WarpCommandTests
         Assert.Contains("NOPE", result.Message);
     }
 
+    // ----- a warp ends a takeoff roll ------------------------------------
+
+    /// <summary>A roll the warp ended leaves no open record; a use that got airborne stays.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(140.0)]
+    public void WarpGround_ClearsOnlyARecordStillOnTheRoll(double? airborneAt)
+    {
+        AirportGroundLayout? layout = SfoLayout();
+        if (layout is null)
+        {
+            return;
+        }
+
+        AircraftState ac = MakeSfoAircraft(layout);
+        ac.AircraftType = "B77W";
+        ac.IndicatedAirspeed = 100;
+        var use = new LastRunwayUse("SFO", "28L", 100, airborneAt, 0);
+        ac.LastRunwayUse = use;
+
+        CommandResult result = DispatchWarp(ac, new WarpGroundCommand("", "", ParkingName: "D3"), layout);
+
+        Assert.True(result.Success, $"Expected success, got: {result.Message}");
+        Assert.Equal((airborneAt is null) ? null : use, ac.LastRunwayUse);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(140.0)]
+    public void Warp_ClearsOnlyARecordStillOnTheRoll(double? airborneAt)
+    {
+        AircraftState ac = MakeAircraft();
+        var use = new LastRunwayUse("SFO", "28L", 100, airborneAt, 0);
+        ac.LastRunwayUse = use;
+
+        FlightCommandHandler.ApplyWarp(new WarpCommand("SUNOL", FixLat, FixLon, null, null, null), ac);
+
+        Assert.Equal((airborneAt is null) ? null : use, ac.LastRunwayUse);
+    }
+
     // ----- ApplyWarp: nulls fall back to current state -------------------
 
     [Fact]

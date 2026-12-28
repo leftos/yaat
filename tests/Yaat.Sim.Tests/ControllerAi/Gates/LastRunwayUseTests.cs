@@ -34,7 +34,6 @@ public class LastRunwayUseTests
     {
         AircraftState aircraft = OnRunway("B738");
         aircraft.LastRunwayUse = Earlier;
-        aircraft.Ground.TakeoffRollStartedAtSeconds = 7;
         Start(aircraft, new TakeoffPhase());
         PhaseRunner.Tick(aircraft, Context(aircraft, Now));
         AssertRolled(Use(Now, null), aircraft);
@@ -42,7 +41,6 @@ public class LastRunwayUseTests
         double airborneAt = TickUntilAirborne(aircraft);
 
         AssertRolled(Use(Now, airborneAt), aircraft);
-        Assert.Equal(7, aircraft.Ground.TakeoffRollStartedAtSeconds);
     }
 
     [Theory]

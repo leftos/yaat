@@ -50,23 +50,21 @@ public partial class TakeoffGateTests
         Assert.Null(result.OpensAtSeconds);
     }
 
-    /// <summary>The first roll's stamp stays on the aircraft; the interval runs from the roll it left on.</summary>
+    /// <summary>The interval runs from the roll the lead left on, the one its record holds.</summary>
     [Fact]
     public void LeaderThatRolledAgain_IsTimedFromTheSecondRoll()
     {
         RunwayInfo runway = Runway("SFO", "28R");
         AircraftState lead = Climbout(runway, "UAL1", "B763", 600);
-        lead.Ground.TakeoffRollStartedAtSeconds = 100;
         AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 650, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-6.f", 720));
     }
 
-    /// <summary>A rejected takeoff at rest has no recorded use: it owes no wake, whatever its first roll's stamp says.</summary>
+    /// <summary>A rejected takeoff at rest has no recorded use: it owes no wake.</summary>
     [Fact]
     public void LeaderThatRejected_OwesNoWake()
     {
         RunwayInfo runway = Runway("SFO", "28R");
         AircraftState lead = AtHoldShort(runway, "B763", "UAL1");
-        lead.Ground.TakeoffRollStartedAtSeconds = 100;
         Assert.True(Evaluate(InPosition(runway, "B738"), runway, 150, lead).IsOpen);
     }
 

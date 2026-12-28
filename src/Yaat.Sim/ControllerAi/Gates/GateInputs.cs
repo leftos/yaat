@@ -29,4 +29,10 @@ internal sealed record GateInputs
     /// steady speed is read, never the gust.
     /// </summary>
     public required SurfaceWind? Wind { get; init; }
+
+    /// <summary>
+    /// The departure clearance the caller is about to give the judged departure; null to read what the aircraft holds. It says
+    /// nothing of any other aircraft.
+    /// </summary>
+    public IntendedDeparture? Intended { get; init; }
 }

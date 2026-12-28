@@ -56,14 +56,53 @@ internal static class OppositeDirection
     {
         if (pavements.FirstOrDefault(pavement => IsUsing(other, pavement, inputs)) is { } used)
         {
-            string rule = WakeBehind(other, departure, start, used, inputs.Runway)?.Rule ?? AnyOppositeRule;
+            string rule = WakeBehind(other, departure, start, used, inputs)?.Rule ?? AnyOppositeRule;
             return new GateBlock(GateBlockKind.OppositeDirection, other.Callsign, rule, null);
         }
 
+        return RecordedWakeBlockBy(other, departure, start, inputs);
+    }
+
+    /// <summary>
+    /// The wake block <paramref name="other"/> makes as a departure from the other end of one of <paramref name="pavements"/>: with
+    /// no opening time while it is cleared for takeoff there and not rolling, and by the wake it left once it has departed, until
+    /// the interval has run. Null when it makes none.
+    /// </summary>
+    /// <param name="other">The other aircraft.</param>
+    /// <param name="departure">The judged departure.</param>
+    /// <param name="start">Where the judged departure's roll starts.</param>
+    /// <param name="pavements">The runway in use and its close parallels (<see cref="PavementsOf"/>).</param>
+    /// <param name="inputs">The gate's inputs.</param>
+    public static GateBlock? WakeBlockBy(
+        AircraftState other,
+        AircraftState departure,
+        RollStart start,
+        IReadOnlyList<RunwayInfo> pavements,
+        GateInputs inputs
+    )
+    {
+        foreach (RunwayInfo pavement in pavements)
+        {
+            RunwayInfo otherEnd = RunwayClearance.OtherEndOf(pavement);
+            if (RunwayClearance.IsClearedForTakeoff(other, otherEnd) && (WakeBehind(other, departure, start, otherEnd, inputs) is { } owed))
+            {
+                return new GateBlock(GateBlockKind.OppositeDirection, other.Callsign, owed.Rule, null);
+            }
+        }
+
+        return RecordedWakeBlockBy(other, departure, start, inputs);
+    }
+
+    /// <summary>
+    /// The block <paramref name="other"/>'s recorded departure from the other end makes until its interval has run; with its
+    /// liftoff not recorded yet it has no opening time.
+    /// </summary>
+    private static GateBlock? RecordedWakeBlockBy(AircraftState other, AircraftState departure, RollStart start, GateInputs inputs)
+    {
         if (
             (other.LastRunwayUse is not { } use)
             || (OppositeRunwayOf(use, inputs) is not { } own)
-            || (WakeBehind(other, departure, start, own, inputs.Runway) is not { } wake)
+            || (WakeBehind(other, departure, start, own, inputs) is not { } wake)
         )
         {
             return null;
@@ -152,9 +191,10 @@ internal static class OppositeDirection
         AircraftState departure,
         RollStart start,
         RunwayInfo own,
-        RunwayInfo runway
+        GateInputs inputs
     )
     {
+        RunwayInfo runway = inputs.Runway;
         CwtCategory lead = RunwayDepartureSeparation.CwtCategoryOf(other.AircraftType);
         CwtCategory follower = RunwayDepartureSeparation.CwtCategoryOf(departure.AircraftType);
         bool sameRunway = GateTraffic.IsSamePavement(own, runway);
@@ -164,7 +204,7 @@ internal static class OppositeDirection
         if (!sameRunway && (SeparationFt(runway, own) >= DepartureWake.CloseParallelFt))
         {
             bool smallBehindE = (lead == CwtCategory.E) && (follower == CwtCategory.I);
-            return smallBehindE && DepartureTurn.PathsCross(other, own, departure, runway)
+            return smallBehindE && DepartureTurn.PathsCross(other, own, departure, runway, inputs.Intended)
                 ? (DepartureWake.SmallBehindLargeSeconds, "3-9-6.k")
                 : null;
         }

@@ -316,7 +316,13 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 - **The transfer** is `AircraftGroundOps.LeftStudentFrequencyAtSeconds`, stamped by `ContactCommandHandler` on the first `CT` or `MON` to a tower-type position, or `FCA`, given to an aircraft on the ground (scenario-scripted commands and a `CT` or `MON` to a ground position do not stamp it; a later transfer keeps the first stamp).
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 
-  It also waits while the wake turbulence interval behind the preceding departure from that runway has not run (timed from its `AircraftGroundOps.TakeoffRollStartedAtSeconds`, `RunwayDepartureSeparation`, 7110.65 3-9-6), or traffic on a runway crossing it has not passed the intersection (3-9-8). It is checked every second and the reason is logged at debug level once per change.
+  It also waits while traffic on a runway crossing it has not passed the intersection, or an arrival to that runway is inside the final gate (3-9-8). It is checked every second and the reason is logged at debug level once per change.
+
+  It waits too while a wake turbulence interval behind any earlier departure has not run, by the controller-AI takeoff gate's rules (`DepartureWake.BlockBehind`, `OppositeDirection.WakeBlockBy`; 7110.65 3-9-6, 3-9-7). That covers the same runway and parallels, in either direction.
+
+  A departure is judged by the takeoff clearance it is about to get (`IntendedDeparture`), so parallels 2,500 ft or more apart whose paths do not cross owe nothing. A leader cleared for takeoff from the other end of a close parallel and not yet rolling holds it with no time, while one still on its way to its runway does not. Of several intervals, the reason names the one that ends last.
+
+  The times come from the leader's `AircraftState.LastRunwayUse`: its start of takeoff roll, or its liftoff where the rule says so (a touch-and-go or go-around, an intersection start, the opposite end). A second takeoff replaces the record, and a rejected takeoff clears it, so none is owed behind one. Wake behind live traffic is not timed yet, nor is wake behind a departure from a crossing runway.
 - **Arrivals** land without a clearance and are sent around when the runway is not clear: `SimScenarioState.IsAutoClearedToLandFor` is the room's auto-cleared-to-land toggle or a simulated tower at the assigned runway's airport, and `BuildPhaseContext` derives `PhaseContext.AutoClearedToLand` from it per aircraft (7110.65 3-10-3.a). A simulated tower obeys the "Automatic go-arounds" setting like any room: with Runway occupied off, its arrival cleared to land lands on an occupied runway.
 
   Takeoffs and landings at such an airport are the simulated tower's operations and `SoloTrainingEvaluator` does not score them.

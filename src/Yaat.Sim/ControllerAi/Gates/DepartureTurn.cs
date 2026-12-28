@@ -40,8 +40,14 @@ internal static class DepartureTurn
     /// <param name="leadRunway">The runway it departs from, oriented to the end it uses, which may be opposite to the other's.</param>
     /// <param name="departure">The judged departure, on the ground.</param>
     /// <param name="runway">Its runway, oriented to the end in use.</param>
-    public static bool PathsCross(AircraftState lead, RunwayInfo leadRunway, AircraftState departure, RunwayInfo runway) =>
-        LeadTurnsToward(lead, leadRunway, runway) || MayTurnToward(Instructed(departure, runway), RightOfNm(leadRunway, runway) > 0);
+    /// <param name="intended">The clearance about to be given the departure; null to read what it holds.</param>
+    public static bool PathsCross(
+        AircraftState lead,
+        RunwayInfo leadRunway,
+        AircraftState departure,
+        RunwayInfo runway,
+        IntendedDeparture? intended
+    ) => LeadTurnsToward(lead, leadRunway, runway) || MayTurnToward(Judged(departure, runway, intended), RightOfNm(leadRunway, runway) > 0);
 
     /// <summary>
     /// Whether <paramref name="lead"/> may cross toward <paramref name="other"/>. On the ground its instruction decides. Airborne,
@@ -98,7 +104,14 @@ internal static class DepartureTurn
 
     /// <summary>The first turn of <paramref name="aircraft"/> off <paramref name="runway"/>, from its climb phase or stored clearance.</summary>
     private static FirstTurn Instructed(AircraftState aircraft, RunwayInfo runway) =>
-        InstructionOf(aircraft.Phases) switch
+        TurnOf(InstructionOf(aircraft.Phases), PlanOf(aircraft.Phases), aircraft, runway);
+
+    /// <summary>The judged departure's first turn: by the clearance about to be given it, else by what it holds.</summary>
+    private static FirstTurn Judged(AircraftState departure, RunwayInfo runway, IntendedDeparture? intended) =>
+        intended is null ? Instructed(departure, runway) : TurnOf(intended.Instruction, PlanOf(intended.Route), departure, runway);
+
+    private static FirstTurn TurnOf(DepartureInstruction? instruction, SidPlan? plan, AircraftState aircraft, RunwayInfo runway) =>
+        instruction switch
         {
             RunwayHeadingDeparture => FirstTurn.Straight,
             RelativeTurnDeparture turn => From(turn.Direction),
@@ -108,7 +121,7 @@ internal static class DepartureTurn
             DirectFixDeparture fix => TowardPoint(new LatLon(fix.Lat, fix.Lon), runway),
             ClosedTrafficDeparture closed => From(closed.Direction),
             PatternExitDeparture exit => From(exit.Direction),
-            DefaultDeparture => OfDefault(aircraft, runway),
+            DefaultDeparture => OfDefault(plan, aircraft, runway),
             _ => FirstTurn.Unknown,
         };
 
@@ -117,14 +130,13 @@ internal static class DepartureTurn
     private static InitialClimbPhase? ClimbOf(PhaseList? phases) => phases?.Phases.OfType<InitialClimbPhase>().FirstOrDefault();
 
     /// <summary>With no instruction a VFR departure flies runway heading, an IFR one its SID or filed route.</summary>
-    private static FirstTurn OfDefault(AircraftState aircraft, RunwayInfo runway)
+    private static FirstTurn OfDefault(SidPlan? plan, AircraftState aircraft, RunwayInfo runway)
     {
         if (aircraft.FlightPlan.IsVfr)
         {
             return FirstTurn.Straight;
         }
 
-        SidPlan? plan = PlanOf(aircraft.Phases);
         return plan switch
         {
             { HeadingMagnetic: { } heading } => TowardHeading(new MagneticHeading(heading), aircraft, runway),
@@ -133,6 +145,16 @@ internal static class DepartureTurn
             _ => FirstTurn.Unknown,
         };
     }
+
+    private static SidPlan? PlanOf(DepartureRouteResult? route) =>
+        route is null
+            ? null
+            : new SidPlan(
+                route.DepartureHeadingMagnetic,
+                route.RvSidHoldRunwayHeading,
+                route.ProcedureLegs is not null,
+                route.Targets.FirstOrDefault()?.Position
+            );
 
     private static SidPlan? PlanOf(PhaseList? phases)
     {

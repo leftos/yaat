@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
@@ -159,7 +160,15 @@ public sealed partial class SimulationEngine
             }
 
             AirportGroundLayout? layout = ac.Ground.Layout ?? ResolveGroundLayout(ac);
-            if (SimulatedTowerRunwayGuard.ReasonToWait(ac, runway, traffic, layout, scenario.ElapsedSeconds) is { } reason)
+            if (
+                SimulatedTowerRunwayGuard.ReasonToWait(
+                    new TowerTakeoff(ac, runway, IntendedTakeoffOf(ac)),
+                    traffic,
+                    layout,
+                    scenario.ElapsedSeconds
+                ) is
+                { } reason
+            )
             {
                 LogSimulatedTowerWait(ac.Callsign, reason);
                 continue;
@@ -379,13 +388,24 @@ public sealed partial class SimulationEngine
     internal static int SimulatedTowerCtoDelaySeconds(string callsign) =>
         MinSimulatedTowerCtoDelaySeconds + (int)(DeterministicHash.Fnv1a(SimulatedTowerCtoSalt, callsign) % SimulatedTowerCtoDelayRangeSeconds);
 
+    private static ParseResult<CompoundCommand> ParseAutoTakeoffClearance(AircraftState aircraft) =>
+        CommandParser.ParseCompound("CTO", aircraft.FlightPlan.Route, ctx: FixResolutionContext.From(aircraft.FlightPlan));
+
+    /// <summary>What <see cref="AutoIssueTakeoffClearance"/> would instruct <paramref name="aircraft"/>, with the route it resolves.</summary>
+    private static IntendedDeparture? IntendedTakeoffOf(AircraftState aircraft)
+    {
+        ClearedForTakeoffCommand? cto = ParseAutoTakeoffClearance(aircraft)
+            .Value?.Blocks.SelectMany(block => block.Commands)
+            .OfType<ClearedForTakeoffCommand>()
+            .FirstOrDefault();
+        return cto is null
+            ? null
+            : new IntendedDeparture(cto.Departure, DepartureClearanceHandler.ResolveDepartureRoute(cto.Departure, aircraft, cto.AssignedAltitude));
+    }
+
     private void AutoIssueTakeoffClearance(AircraftState aircraft, string systemNote)
     {
-        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(
-            "CTO",
-            aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.From(aircraft.FlightPlan)
-        );
+        ParseResult<CompoundCommand> parsed = ParseAutoTakeoffClearance(aircraft);
         if (!parsed.IsSuccess)
         {
             _logger.AutoCTOParseFailedForReleased(aircraft.Callsign);

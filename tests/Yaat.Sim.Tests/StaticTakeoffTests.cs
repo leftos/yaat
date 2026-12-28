@@ -133,16 +133,14 @@ public sealed class StaticTakeoffTests
         for (int second = 1; second < RunUpSeconds; second++)
         {
             Assert.Equal(0.0, ac.IndicatedAirspeed, 1e-9);
-            Assert.Null(ac.Ground.TakeoffRollStartedAtSeconds);
+            Assert.Null(ac.LastRunwayUse);
             engine.TickOneSecond();
         }
 
         int airborneAfter = TickUntilAirborne(engine);
-        _output.WriteLine(
-            $"takeoff phase at +{takeoffSecond}s, roll start stamp {ac.Ground.TakeoffRollStartedAtSeconds:F2}, airborne {airborneAfter}s later"
-        );
+        _output.WriteLine($"takeoff phase at +{takeoffSecond}s, roll start stamp {RollStartOf(ac):F2}, airborne {airborneAfter}s later");
         Assert.True(airborneAfter > 0, "the F16 never lifted off");
-        Assert.NotNull(ac.Ground.TakeoffRollStartedAtSeconds);
+        Assert.NotNull(RollStartOf(ac));
     }
 
     // -------------------------------------------------------------------------
@@ -178,14 +176,14 @@ public sealed class StaticTakeoffTests
 
         AircraftState twinAc = twin.FindAircraft(Callsign)!;
         AircraftState restoredAc = restored.FindAircraft(Callsign)!;
-        Assert.Null(twinAc.Ground.TakeoffRollStartedAtSeconds);
-        Assert.Null(restoredAc.Ground.TakeoffRollStartedAtSeconds);
+        Assert.Null(twinAc.LastRunwayUse);
+        Assert.Null(restoredAc.LastRunwayUse);
 
         for (int second = 1; (second <= BudgetSeconds) && twinAc.IsOnGround; second++)
         {
             twin.TickOneSecond();
             restored.TickOneSecond();
-            if (twinAc.Ground.TakeoffRollStartedAtSeconds is null)
+            if (RollStartOf(twinAc) is null)
             {
                 continue;
             }
@@ -200,13 +198,10 @@ public sealed class StaticTakeoffTests
         }
 
         Assert.False(twinAc.IsOnGround, "the twin never lifted off");
-        Assert.NotNull(twinAc.Ground.TakeoffRollStartedAtSeconds);
-        Assert.NotNull(restoredAc.Ground.TakeoffRollStartedAtSeconds);
-        double twinRelease = twinAc.Ground.TakeoffRollStartedAtSeconds.Value;
-        _output.WriteLine(
-            $"snapshot at {snapshotSeconds:F2}s; release twin {twinRelease:F2}s, restored {restoredAc.Ground.TakeoffRollStartedAtSeconds:F2}s"
-        );
-        Assert.Equal(twinRelease, restoredAc.Ground.TakeoffRollStartedAtSeconds.Value, 1e-6);
+        double restoredRelease = Assert.NotNull(RollStartOf(restoredAc));
+        double twinRelease = Assert.NotNull(RollStartOf(twinAc));
+        _output.WriteLine($"snapshot at {snapshotSeconds:F2}s; release twin {twinRelease:F2}s, restored {restoredRelease:F2}s");
+        Assert.Equal(twinRelease, restoredRelease, 1e-6);
         Assert.InRange(twinRelease - snapshotSeconds, 3.0 - 1.0, 4.0 + 1.0);
     }
 
@@ -215,7 +210,7 @@ public sealed class StaticTakeoffTests
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// The roll start every same-runway interval reader times from (<see cref="AircraftGroundOps.TakeoffRollStartedAtSeconds"/>,
+    /// The roll start every same-runway interval reader times from (<see cref="LastRunwayUse.RollStartedAtSeconds"/>,
     /// read by the simulated tower's wake interval): a B738 lead starts its roll with the takeoff, an F16 lead at brake
     /// release, so a follower's interval behind the F16 runs from 8 s after its clearance was acted on.
     /// </summary>
@@ -391,13 +386,15 @@ public sealed class StaticTakeoffTests
 
             if (Math.Abs(t - (startSeconds + (RunUpSeconds / 2))) < 1e-9)
             {
-                stampDuringRunUp = aircraft.Ground.TakeoffRollStartedAtSeconds;
+                stampDuringRunUp = RollStartOf(aircraft);
             }
         }
 
         var profile = GroundRollProfile.For(type, category);
-        return new RollTrace(lastStandstill, stampDuringRunUp, aircraft.Ground.TakeoffRollStartedAtSeconds, liftoff, vr, profile);
+        return new RollTrace(lastStandstill, stampDuringRunUp, RollStartOf(aircraft), liftoff, vr, profile);
     }
+
+    private static double? RollStartOf(AircraftState aircraft) => aircraft.LastRunwayUse?.RollStartedAtSeconds;
 
     private static PhaseContext Context(AircraftState aircraft, RunwayInfo runway, AircraftCategory category, double scenarioSeconds) =>
         new()

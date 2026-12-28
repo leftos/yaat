@@ -2661,6 +2661,7 @@ internal static class FlightCommandHandler
         int altitude = cmd.Altitude ?? (int)Math.Round(aircraft.Altitude);
         int speed = cmd.Speed ?? (int)Math.Round(aircraft.IndicatedAirspeed);
 
+        DropOpenRunwayUse(aircraft);
         ClearActiveProcedure(aircraft);
         aircraft.Targets.NavigationRoute.Clear();
         aircraft.Targets.ClearSequencedFixes();
@@ -2703,6 +2704,18 @@ internal static class FlightCommandHandler
         // An instructor action, but leaving the ground ends a MON's ground monitoring.
         aircraft.EndGroundMonitoring();
         return CommandDispatcher.Ok($"Warped to {cmd.PositionLabel}, heading {heading.Degrees:000}, {altitude:N0} ft, {speed} kts");
+    }
+
+    /// <summary>
+    /// Drops a recorded runway use that has not got airborne: a warp ends the takeoff roll, and nothing would ever time the wake
+    /// behind it from a liftoff.
+    /// </summary>
+    private static void DropOpenRunwayUse(AircraftState aircraft)
+    {
+        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null })
+        {
+            aircraft.LastRunwayUse = null;
+        }
     }
 
     /// <summary>
@@ -2761,6 +2774,7 @@ internal static class FlightCommandHandler
         }
 
         // Clear stale state from prior operations
+        DropOpenRunwayUse(aircraft);
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.

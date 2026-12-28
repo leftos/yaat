@@ -610,7 +610,6 @@ public partial class TakeoffGateTests
         lead.IndicatedAirspeed = 200;
         lead.VerticalSpeed = 2000;
         lead.Phases = WithPhase(runway, new InitialClimbPhase { Departure = new RunwayHeadingDeparture() });
-        lead.Ground.TakeoffRollStartedAtSeconds = rollStart;
         lead.LastRunwayUse = Use(runway, rollStart, rollStart + GateTiming.SecondsToAirborne(type, headwindKts: 0));
         return lead;
     }

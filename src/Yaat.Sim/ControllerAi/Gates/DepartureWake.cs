@@ -39,7 +39,7 @@ internal static class DepartureWake
         GateInputs inputs
     )
     {
-        if ((LeadDeparture.Of(lead, pavements, inputs) is not { } use) || (PairOf(lead, use, departure, start, inputs.Runway) is not { } pair))
+        if ((LeadDeparture.Of(lead, pavements, inputs) is not { } use) || (PairOf(lead, use, departure, start, inputs) is not { } pair))
         {
             return null;
         }
@@ -64,8 +64,9 @@ internal static class DepartureWake
     /// <summary>
     /// How the two runways and starts lie; null when the lead's runway is neither the one in use, from the same end, nor parallel.
     /// </summary>
-    private static RunwayPair? PairOf(AircraftState lead, LeadDeparture use, AircraftState departure, RollStart start, RunwayInfo runway)
+    private static RunwayPair? PairOf(AircraftState lead, LeadDeparture use, AircraftState departure, RollStart start, GateInputs inputs)
     {
+        RunwayInfo runway = inputs.Runway;
         RunwayInfo leadRunway = use.Runway;
         CwtCategory leadCategory = RunwayDepartureSeparation.CwtCategoryOf(lead.AircraftType);
         CwtCategory category = RunwayDepartureSeparation.CwtCategoryOf(departure.AircraftType);
@@ -84,7 +85,7 @@ internal static class DepartureWake
         }
 
         double separationFt = RunwayGeometry.CenterlineSeparationNm(leadRunway, runway) * GeoMath.FeetPerNm;
-        bool pathsCross = DepartureTurn.PathsCross(lead, leadRunway, departure, runway);
+        bool pathsCross = DepartureTurn.PathsCross(lead, leadRunway, departure, runway, inputs.Intended);
         return new RunwayPair(leadCategory, category, false, separationFt, pathsCross, fromIntersection, startsApart);
     }
 

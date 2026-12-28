@@ -182,7 +182,7 @@ A leader on a parallel that has not started its roll counts only once it holds a
 **Ruling.** Agree with the code's table. Followers B, C and D have no interval behind C (3-9-6.f.3).
 
 - **The B757 is not category D.** In the repo's table the B752 and B753 are **E**; the B738 and A320 are **F**, which needs no interval ahead of a category I.
-- **Check every earlier departure, not only the last.** OAK 28R: a B752 rolls at 0 s, a B738 at 60 s, a C172 is ready at 100 s. Behind the B738 nothing is owed, so a latest-only check opens at once. The B752 still owes 120 s, so the gate opens at 120 s. `SimulatedTowerRunwayGuard.WakeIntervalReason` has this fault now.
+- **Check every earlier departure, not only the last.** OAK 28R: a B752 rolls at 0 s, a B738 at 60 s, a C172 is ready at 100 s. Behind the B738 nothing is owed, so a latest-only check opens at once. The B752 still owes 120 s, so the gate opens at 120 s. `SimulatedTowerRunwayGuard` takes its wake wait from the gate's rules, behind every earlier departure.
 
 **Worked case, SFO.** B763 (C) then B77W (B): no interval. B763 then B738: 120 s.
 

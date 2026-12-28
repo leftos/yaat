@@ -579,13 +579,6 @@ public class AircraftGroundOps
     public double? ClearanceObtainedAtSeconds { get; set; }
 
     /// <summary>
-    /// Scenario-elapsed seconds at which this aircraft first began a takeoff roll (<see cref="Phases.Tower.TakeoffPhase"/>
-    /// started); null until then. A later takeoff keeps the first stamp. The simulated tower times the wake turbulence interval
-    /// behind a departure from it (7110.65 3-9-6 NOTE 2).
-    /// </summary>
-    public double? TakeoffRollStartedAtSeconds { get; set; }
-
-    /// <summary>
     /// Absolute-UTC start of this departure's Call-For-Release window (<c>CFR</c>), or null
     /// when no window is set. Wall-clock based and used only for instructor-facing expiry alerts on the
     /// client — never gates takeoff and never influences the simulation (GitHub issue #230). Paired with
@@ -661,7 +654,6 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
-            TakeoffRollStartedAtSeconds = TakeoffRollStartedAtSeconds,
             ReleaseWindowStartUtc = ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = ReleaseWindowEndUtc,
         };
@@ -725,7 +717,6 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = dto.ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,
-            TakeoffRollStartedAtSeconds = dto.TakeoffRollStartedAtSeconds,
             ReleaseWindowStartUtc = dto.ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = dto.ReleaseWindowEndUtc,
         };

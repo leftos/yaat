@@ -1,6 +1,9 @@
 using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
@@ -44,12 +47,12 @@ public class SimulatedTowerRunwayGuardTests
             Phases = new PhaseList(),
         };
 
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, crosser], null, 0);
+        string? reason = Reason(departure, runway, [departure, crosser], 0);
         Assert.NotNull(reason);
         Assert.Contains("N152SP", reason, StringComparison.Ordinal);
 
         crosser.Position = GeoMath.ProjectPoint(midfield, crosser.TrueHeading, 0.3);
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, crosser], null, 0));
+        Assert.Null(Reason(departure, runway, [departure, crosser], 0));
     }
 
     [Fact]
@@ -63,7 +66,7 @@ public class SimulatedTowerRunwayGuardTests
             "the arrival is inside 3 nm"
         );
 
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, arrival], null, 0);
+        string? reason = Reason(departure, runway, [departure, arrival], 0);
         Assert.NotNull(reason);
         Assert.Contains("N152SP", reason, StringComparison.Ordinal);
     }
@@ -79,7 +82,7 @@ public class SimulatedTowerRunwayGuardTests
             "the arrival is inside 90 s"
         );
 
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, arrival], null, 0));
+        Assert.Null(Reason(departure, runway, [departure, arrival], 0));
     }
 
     [Fact]
@@ -96,11 +99,11 @@ public class SimulatedTowerRunwayGuardTests
                 sameRunwayOrParallelUnder700Ft: true
             ) ?? throw new InvalidOperationException("no wake interval for a B738 behind a B77W");
 
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [heavy, departure], null, rollStart + interval.Seconds - 1);
+        string? reason = Reason(departure, runway, [heavy, departure], rollStart + interval.Seconds - 1);
         Assert.NotNull(reason);
         Assert.Contains("BAW1", reason, StringComparison.Ordinal);
 
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [heavy, departure], null, rollStart + interval.Seconds));
+        Assert.Null(Reason(departure, runway, [heavy, departure], rollStart + interval.Seconds));
     }
 
     [Fact]
@@ -111,12 +114,12 @@ public class SimulatedTowerRunwayGuardTests
         AircraftState departure = Departure(departureRunway, "B738");
 
         AircraftState near = OnFinal(landingRunway, "UAL1", 2.0);
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, departureRunway, [departure, near], null, 0);
+        string? reason = Reason(departure, departureRunway, [departure, near], 0);
         Assert.NotNull(reason);
         Assert.Contains("UAL1", reason, StringComparison.Ordinal);
 
         AircraftState far = OnFinal(landingRunway, "UAL1", 6.0);
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, departureRunway, [departure, far], null, 0));
+        Assert.Null(Reason(departure, departureRunway, [departure, far], 0));
     }
 
     /// <summary>
@@ -157,7 +160,7 @@ public class SimulatedTowerRunwayGuardTests
         );
         lander.Phases.Add(rollout);
 
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, departureRunway, [departure, lander], null, 0);
+        string? reason = Reason(departure, departureRunway, [departure, lander], 0);
         Assert.NotNull(reason);
         Assert.Contains("UAL1", reason, StringComparison.Ordinal);
     }
@@ -185,13 +188,216 @@ public class SimulatedTowerRunwayGuardTests
         lowApproach.Phases.Add(new LowApproachPhase());
         lowApproach.Phases.CurrentPhase!.Status = PhaseStatus.Active;
 
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, lowApproach], null, 0);
+        string? reason = Reason(departure, runway, [departure, lowApproach], 0);
         Assert.NotNull(reason);
         Assert.Contains("N74LA", reason, StringComparison.Ordinal);
 
         lowApproach.Altitude = runway.ElevationFt + 500;
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, lowApproach], null, 0));
+        Assert.Null(Reason(departure, runway, [departure, lowApproach], 0));
     }
+
+    [Fact]
+    public void SecondTakeoff_TimesTheWakeFromTheNewRoll()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Climbout(runway, "BAW1", "B77W", 1000);
+
+        string? reason = Reason(departure, runway, [heavy, departure], 1001);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>A C172 owes nothing behind a B738, and two minutes behind a B752 that left before it (7110.65 3-9-6.g).</summary>
+    [Fact]
+    public void EarlierB752BehindALaterB738_StillHoldsTheC172()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "C172");
+        AircraftState b752 = Climbout(runway, "UAL1", "B752", 0);
+        AircraftState b738 = Climbout(runway, "SWA2", "B738", 60);
+
+        string? reason = Reason(departure, runway, [b752, b738, departure], 100);
+        Assert.NotNull(reason);
+        Assert.Contains("UAL1", reason, StringComparison.Ordinal);
+
+        Assert.Null(Reason(departure, runway, [b752, b738, departure], 120));
+    }
+
+    /// <summary>A rejected takeoff clears the aircraft's recorded use: nothing is owed behind it.</summary>
+    [Fact]
+    public void RejectedDeparture_OwesNoWake()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState rejected = Climbout(runway, "BAW1", "B77W", 100);
+        var midfield = new LatLon((runway.Lat1 + runway.Lat2) / 2, (runway.Lon1 + runway.Lon2) / 2);
+        rejected.Position = GeoMath.ProjectPoint(midfield, new TrueHeading(runway.TrueHeading.Degrees + 90), 0.3);
+        rejected.Altitude = runway.ElevationFt;
+        rejected.IndicatedAirspeed = 0;
+        rejected.VerticalSpeed = 0;
+        rejected.IsOnGround = true;
+        rejected.LastRunwayUse = null;
+
+        Assert.Null(Reason(departure, runway, [rejected, departure], 101));
+    }
+
+    /// <summary>A touch-and-go has no roll: the interval runs from its liftoff, a minute longer (7110.65 3-9-7).</summary>
+    [Fact]
+    public void TouchAndGoAhead_TimesFromAirborne()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Climbout(runway, "BAW1", "B77W", 0);
+        GroundFrame.RecordRunwayUse(heavy, runway, null, 100, null);
+        double opensAt = 100 + WakeSeconds("B77W", "B738") + DepartureWake.LongIntervalExtraSeconds;
+
+        string? reason = Reason(departure, runway, [heavy, departure], opensAt - 1);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+
+        Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
+    }
+
+    /// <summary>OAK 28L and 28R are under 2,500 ft apart: a departure off one owes the interval behind the other's roll (7110.65 3-9-6.f).</summary>
+    [Fact]
+    public void ParallelHeavy_HoldsTheDeparture()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        RunwayInfo parallel = Runway("OAK", "28L");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Climbout(parallel, "BAW1", "B77W", 1000);
+        Assert.False(RollStart.AreApart(parallel, 0, runway, 0), "the 28L and 28R full-length starts are abeam each other");
+        double opensAt = 1000 + WakeSeconds("B77W", "B738");
+
+        string? reason = Reason(departure, runway, [heavy, departure], opensAt - 1);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+
+        Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
+    }
+
+    /// <summary>Behind a departure the other way the interval runs from its liftoff, a minute longer (7110.65 3-9-6.j).</summary>
+    [Fact]
+    public void OppositeEndDeparture_HoldsFromItsLiftoff()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Climbout(Runway("OAK", "10L"), "BAW1", "B77W", 0);
+        double opensAt = GateTiming.SecondsToAirborne("B77W", headwindKts: 0) + WakeSeconds("B77W", "B738") + DepartureWake.LongIntervalExtraSeconds;
+
+        string? reason = Reason(departure, runway, [heavy, departure], opensAt - 1);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+
+        Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
+    }
+
+    /// <summary>
+    /// OAK 28L and 28R are over 700 ft apart, so a B752 owes a C172 two minutes only when the flight paths cross, and the
+    /// clearance about to be given says whether they do (7110.65 3-9-6.g.2).
+    /// </summary>
+    [Fact]
+    public void ParallelLead_IsJudgedByTheClearanceAboutToBeGiven()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "C172");
+        departure.FlightPlan.FlightRules = "VFR";
+        AircraftState b752 = Climbout(Runway("OAK", "28L"), "UAL1", "B752", 0);
+        var straight = new TowerTakeoff(departure, runway, new IntendedDeparture(new DefaultDeparture(), null));
+        TowerTakeoff across = straight with { Clearance = new IntendedDeparture(new RelativeTurnDeparture(90, TurnDirection.Left), null) };
+
+        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(straight, [b752, departure], null, 30));
+
+        Assert.NotNull(SimulatedTowerRunwayGuard.ReasonToWait(across, [b752, departure], null, 30));
+        Assert.NotNull(SimulatedTowerRunwayGuard.ReasonToWait(across, [b752, departure], null, 119));
+        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(across, [b752, departure], null, 120));
+    }
+
+    [Fact]
+    public void LeadClearedFromTheOtherEndOfTheParallel_HoldsTheDeparture()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        RunwayInfo opposite = Runway("OAK", "10R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Departure(opposite, "B77W");
+        heavy.Callsign = "BAW1";
+        heavy.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+        Stand(heavy.Phases, new LinedUpAndWaitingPhase());
+
+        string? reason = Reason(departure, runway, [heavy, departure], 0);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+        Assert.Contains("not yet timed", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>A clearance stored while the lead taxis holds nobody until it is at its runway.</summary>
+    [Fact]
+    public void LeadClearedWhileTaxiing_HoldsOnlyFromItsBar()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        RunwayInfo parallel = Runway("OAK", "28L");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Departure(parallel, "B77W");
+        heavy.Callsign = "BAW1";
+        var midfield = new LatLon((parallel.Lat1 + parallel.Lat2) / 2, (parallel.Lon1 + parallel.Lon2) / 2);
+        heavy.Position = GeoMath.ProjectPoint(midfield, new TrueHeading(parallel.TrueHeading.Degrees - 90), 0.3);
+        heavy.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+        Stand(heavy.Phases, new TaxiingPhase());
+
+        Assert.Null(Reason(departure, runway, [heavy, departure], 0));
+
+        heavy.Phases.Phases.Clear();
+        var bar = new HoldShortPoint
+        {
+            NodeId = 0,
+            Reason = HoldShortReason.DestinationRunway,
+            TargetName = "28L",
+        };
+        Stand(heavy.Phases, new HoldingShortPhase(bar, HoldShortArrival.HeldShort));
+
+        string? reason = Reason(departure, runway, [heavy, departure], 0);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+        Assert.Contains("not yet timed", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>From an intersection the wait runs from the lead's liftoff, a minute longer (7110.65 3-9-7.a.3).</summary>
+    [Fact]
+    public void IntersectionStart_WaitsFromTheLeadsLiftoff()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        departure.Position = GeoMath.ProjectPoint(departure.Position, runway.TrueHeading, 2000 / GeoMath.FeetPerNm);
+        AircraftState heavy = Climbout(runway, "BAW1", "B77W", 1000);
+        double opensAt =
+            1000 + GateTiming.SecondsToAirborne("B77W", headwindKts: 0) + WakeSeconds("B77W", "B738") + DepartureWake.LongIntervalExtraSeconds;
+
+        string? reason = Reason(departure, runway, [heavy, departure], opensAt - 1);
+        Assert.NotNull(reason);
+        Assert.Contains("BAW1", reason, StringComparison.Ordinal);
+
+        Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
+    }
+
+    private static string? Reason(AircraftState departure, RunwayInfo runway, IReadOnlyList<AircraftState> traffic, double nowSeconds) =>
+        SimulatedTowerRunwayGuard.ReasonToWait(new TowerTakeoff(departure, runway, null), traffic, null, nowSeconds);
+
+    private static void Stand(PhaseList phases, Phase phase)
+    {
+        phase.Status = PhaseStatus.Active;
+        phases.Add(phase);
+    }
+
+    private static double WakeSeconds(string lead, string follower) =>
+        RunwayDepartureSeparation
+            .DepartureWakeIntervalFor(
+                RunwayDepartureSeparation.CwtCategoryOf(lead),
+                RunwayDepartureSeparation.CwtCategoryOf(follower),
+                sameRunwayOrParallelUnder700Ft: true
+            )
+            ?.Seconds
+        ?? throw new InvalidOperationException($"no wake interval for a {follower} behind a {lead}");
 
     private static RunwayInfo Runway(string airport, string designator) =>
         NavigationDatabase.Instance.GetRunway(airport, designator) ?? throw new InvalidOperationException($"no runway {airport} {designator}");
@@ -226,7 +432,7 @@ public class SimulatedTowerRunwayGuardTests
             IsOnGround = false,
             Phases = new PhaseList { AssignedRunway = runway },
         };
-        aircraft.Ground.TakeoffRollStartedAtSeconds = rollStartSeconds;
+        GroundFrame.RecordRunwayUse(aircraft, runway, rollStartSeconds, rollStartSeconds + GateTiming.SecondsToAirborne(type, headwindKts: 0), null);
         return aircraft;
     }
 

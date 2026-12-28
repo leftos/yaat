@@ -239,8 +239,108 @@ public class SimulatedTowerTests
         Assert.True(cto.Success, cto.Message);
         Assert.True(TickUntil(run.Engine, () => SimTowerCleared(run), 240) > 0, "never cleared once the runway was clear");
         Assert.False(blocker.IsOnGround, "cleared before the departure ahead had left the runway");
-        Assert.NotNull(blocker.Ground.TakeoffRollStartedAtSeconds);
+        Assert.NotNull(blocker.LastRunwayUse?.RollStartedAtSeconds);
     }
+
+    /// <summary>
+    /// A B77W at the 28L bar and a B738 at the 28R bar wait out the same interval behind a B77W off 28L. The B77W is cleared
+    /// first, and in that same second its clearance already holds the B738.
+    /// </summary>
+    [Fact]
+    public void DepartureClearedEarlierInTheSameSecond_HoldsTheOneOnTheParallel()
+    {
+        var groundData = new TestAirportGroundData();
+        if ((_zoa is null) || (groundData.GetLayout("SFO") is not { } layout))
+        {
+            return;
+        }
+
+        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+        var terminal = new List<TerminalEntry>();
+        engine.TerminalEntryEmitted += entry => terminal.Add(entry);
+        engine.LoadScenario(SfoScenarioJson, 42, MagneticDeclination.EvaluationDateUtc);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.ArtccConfig = _zoa;
+        scenario.SoloTrainingMode = true;
+        scenario.StudentPosition = _zoa.ResolvePosition(_zoa.FindPositionByCallsign("SFO_GND", facilityHint: null)!.Id);
+        scenario.StudentPositionType = "GND";
+        scenario.StudentLowestWorkedLevel = AtcPositionLevel.Ground;
+        engine.TickOneSecond();
+
+        RunwayInfo left = SfoRunway("28L");
+        AircraftState heavy = HoldShortAt(engine, "UAL900", left, layout);
+        AircraftState narrow = HoldShortAt(engine, "SWA200", SfoRunway("28R"), layout);
+        AircraftState lead = OnFinal(left, "UAL1", -3.0);
+        lead.AircraftType = "B77W";
+        lead.AirportId = left.AirportId;
+        lead.Altitude = left.ElevationFt + 3000;
+        lead.VerticalSpeed = 2500;
+        GroundFrame.RecordRunwayUse(lead, left, scenario.ElapsedSeconds, scenario.ElapsedSeconds + 40, null);
+        engine.World.AddAircraft(lead);
+
+        Assert.True(TickUntil(engine, () => terminal.Any(t => t.Message.StartsWith(SimTowerNote, StringComparison.Ordinal)), 200) > 0);
+
+        TerminalEntry cleared = Assert.Single(terminal, t => t.Message.StartsWith(SimTowerNote, StringComparison.Ordinal));
+        Assert.Equal(heavy.Callsign, cleared.Callsign);
+        Assert.IsType<HoldingShortPhase>(narrow.Phases!.CurrentPhase);
+    }
+
+    private static RunwayInfo SfoRunway(string designator) =>
+        NavigationDatabase.Instance.GetRunway("SFO", designator) ?? throw new InvalidOperationException($"no runway SFO {designator}");
+
+    /// <summary>Puts the spawned departure at <paramref name="runway"/>'s bar nearest its threshold, transferred to the tower.</summary>
+    private static AircraftState HoldShortAt(SimulationEngine engine, string callsign, RunwayInfo runway, AirportGroundLayout layout)
+    {
+        AircraftState aircraft = engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} did not spawn");
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        GroundNode bar = layout
+            .Nodes.Values.Where(node => RunwayOccupancy.IsBarOf(layout, node.Id, runway))
+            .OrderBy(node => GeoMath.DistanceNm(node.Position, threshold))
+            .First();
+        aircraft.Position = bar.Position;
+        aircraft.TrueHeading = runway.TrueHeading;
+        aircraft.Ground.Layout = layout;
+        aircraft.Ground.LeftStudentFrequencyAtSeconds = engine.Scenario!.ElapsedSeconds;
+        var hold = new HoldShortPoint
+        {
+            NodeId = bar.Id,
+            Reason = HoldShortReason.DestinationRunway,
+            TargetName = runway.Designator,
+        };
+        aircraft.Phases = new PhaseList { AssignedRunway = runway };
+        aircraft.Phases.Add(new HoldingShortPhase(hold, HoldShortArrival.HeldShort));
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        return aircraft;
+    }
+
+    private const string SfoScenarioJson = """
+        {
+          "id": "simulated-tower-parallels",
+          "name": "Simulated tower parallel departures",
+          "artccId": "ZOA",
+          "primaryAirportId": "SFO",
+          "aircraft": [
+            {
+              "id": "a1", "aircraftId": "UAL900", "aircraftType": "B77W", "transponderMode": "C",
+              "startingConditions": { "type": "Parking", "parking": "D3" },
+              "flightplan": {
+                "rules": "IFR", "departure": "KSFO", "destination": "KLAX", "cruiseAltitude": 35000, "cruiseSpeed": 450,
+                "route": "", "remarks": "", "aircraftType": "B77W"
+              },
+              "presetCommands": []
+            },
+            {
+              "id": "a2", "aircraftId": "SWA200", "aircraftType": "B738", "transponderMode": "C",
+              "startingConditions": { "type": "Parking", "parking": "D2" },
+              "flightplan": {
+                "rules": "IFR", "departure": "KSFO", "destination": "KLAX", "cruiseAltitude": 35000, "cruiseSpeed": 450,
+                "route": "", "remarks": "", "aircraftType": "B738"
+              },
+              "presetCommands": []
+            }
+          ]
+        }
+        """;
 
     [Fact]
     public void ArrivalInsideTheFinalGate_Waits()
@@ -261,12 +361,12 @@ public class SimulatedTowerTests
         };
 
         AircraftState near = OnFinal(runway, "N152SP", 2.0);
-        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, near], null, 0);
+        string? reason = SimulatedTowerRunwayGuard.ReasonToWait(new TowerTakeoff(departure, runway, null), [departure, near], null, 0);
         Assert.NotNull(reason);
         Assert.Contains("N152SP", reason, StringComparison.Ordinal);
 
         AircraftState far = OnFinal(runway, "N152SP", 6.0);
-        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(departure, runway, [departure, far], null, 0));
+        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(new TowerTakeoff(departure, runway, null), [departure, far], null, 0));
     }
 
     [Fact]

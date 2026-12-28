@@ -2468,7 +2468,9 @@ What you get below your own position, by the lowest position you work:
 - **Delivery**: IFR departures also ask you for their clearance first; once you answer with a beacon code or a PDC, the ordinary ready-to-taxi call follows about 30 seconds later.
 - **Tower, Approach, Center**: as the notes in the popup say; Tower adds the runway calls, Approach and Center leave the tower and the runways to the simulation.
 
-When you do not work the tower at an airport that has one, YAAT's simulated tower works it without a word, and no tower call such as ready for departure reaches you. A departure you transfer with `CT` or `MON` to a tower position, or with `FCA`, while it is on the ground is cleared for takeoff 5 to 20 seconds later once the runway is clear (nothing on, landing on or about to land on it, and the wake-turbulence interval behind the previous departure run). A departure you never transfer holds.
+When you do not work the tower at an airport that has one, YAAT's simulated tower works it without a word, and no tower call such as ready for departure reaches you. A departure you transfer with `CT` or `MON` to a tower position, or with `FCA`, while it is on the ground is cleared for takeoff 5 to 20 seconds later once the runway is clear (nothing on, landing on or about to land on it, and no wake-turbulence interval still running behind an earlier departure).
+
+The wake wait counts every earlier departure from that runway or a parallel, in either direction, including touch-and-goes, go-arounds and intersection starts. Behind a heavy on a close parallel (Oakland and San Francisco 28L/28R) it can reach 3 minutes. A rejected takeoff causes no wake wait. Wake behind live traffic is not timed yet. A departure you never transfer holds.
 
 Arrivals are cleared to land by the simulated tower and sent around when the runway is not clear, and after landing they call you for taxi, so you need no landing clearance. An IFR runway spawn at an airport with no tower waits lined up for its release from the approach or center position over it, never departing on its own. The simulated tower's takeoffs and landings are not scored against you.
 
