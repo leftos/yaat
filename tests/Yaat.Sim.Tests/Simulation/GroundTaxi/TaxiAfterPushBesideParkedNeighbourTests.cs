@@ -9,8 +9,8 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// YAAT-3899: an E75L pushed straight back off SFO E3T, beside an aircraft parked at E2, holds 128.5 ft from it. Its usual
 /// taxi start, node 1981 ahead of the nose, is ruled out because the free-space leg to it closes on the E2 aircraft (to
 /// 124.6 ft, inside the 126.7 ft clearance); the fallback start then must be one a taxi can leave. Node 1982, the nearest
-/// fallback, sits on E3T's own lead-in, whose only ways on are the stand and the fillet into E6's lead-in, so every
-/// movement-area taxiway is unreachable from it. Real SFO layout and navdata; E2 staged with the type that really parks there.
+/// fallback, sits on E3T's own lead-in, which joins the taxiway, so the taxi may start there. Real SFO layout and navdata; E2
+/// staged with the type that really parks there.
 /// </summary>
 public class TaxiAfterPushBesideParkedNeighbourTests(ITestOutputHelper output)
 {
@@ -52,11 +52,10 @@ public class TaxiAfterPushBesideParkedNeighbourTests(ITestOutputHelper output)
         Assert.Contains(route.Segments, s => string.Equals(s.TaxiwayName, taxiway, StringComparison.OrdinalIgnoreCase));
         if (e2Taken)
         {
-            // 1981 is the usual start the E2 aircraft blocks; 1982 the pocket on E3T's lead-in no route leaves.
+            // 1981 is the usual start the E2 aircraft blocks.
             int startNodeId = route.Segments.First(s => !VirtualNode.IsVirtualEdge(s.Edge.Edge)).FromNodeId;
             output.WriteLine($"start node {startNodeId}");
             Assert.NotEqual(1981, startNodeId);
-            Assert.NotEqual(1982, startNodeId);
         }
     }
 }

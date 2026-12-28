@@ -5,8 +5,8 @@ namespace Yaat.Sim.Data.Airport;
 /// <summary>
 /// Picks the taxi start a route actually leaves: of the starts <see cref="AirportGroundLayout.TaxiStartCandidates"/> lists,
 /// best first, the first one the caller's own resolution routes from. A fallback start beside a parked aircraft can be a
-/// pocket every way out of which needs a reversal (YAAT-3899, SFO E3T's lead-in); the next fallback is tried instead. The TAXI
-/// command, FOLLOWG's planner and the client's route preview all choose through here, so the preview shows the server's start.
+/// pocket every way out of which needs a reversal; the next fallback is tried instead. The TAXI command, FOLLOWG's planner and
+/// the client's route preview all choose through here, so the preview shows the server's start.
 /// </summary>
 public static class TaxiStartChooser
 {
