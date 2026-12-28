@@ -9,7 +9,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// counts: a request standing by, or re-asked after a STANDBY (P/CG STAND BY: the caller re-establishes contact if the
 /// delay is lengthy; <see cref="PilotPendingRequest.ReaskedAfterStandby"/>), is not flagged until it goes unanswered after
 /// that re-ask and the pilot asks once more. A departure holding for release cannot be cleared (AIM 5-2-7), so its takeoff
-/// request is never overdue while the hold stands.
+/// request is never overdue while the hold stands. A taxi request held in a circle of waits nothing breaks
+/// (<see cref="TaxiChooser"/> opens the anomaly, naming the traffic) counts until it is answered, acknowledged or not.
 /// </summary>
 public sealed class UnansweredPilotRequestRule : IDecisionRule
 {
@@ -27,10 +28,13 @@ public sealed class UnansweredPilotRequestRule : IDecisionRule
                 continue;
             }
 
-            bool askedAgain = request.LastRequestedAtSeconds > request.FirstRequestedAtSeconds;
-            bool waitAcknowledged = (request.ResponseState == PilotPendingRequestResponseState.Standby) || request.ReaskedAfterStandby;
-            bool heldForRelease = (request.Kind == PilotPendingRequestKind.Takeoff) && aircraft.Ground.HeldForRelease;
-            if (!askedAgain || waitAcknowledged || heldForRelease)
+            if (IsHeldInACircle(scope, aircraft, request))
+            {
+                seen.Add(aircraft.Callsign);
+                continue;
+            }
+
+            if (!IsOverdue(aircraft, request))
             {
                 continue;
             }
@@ -46,6 +50,17 @@ public sealed class UnansweredPilotRequestRule : IDecisionRule
         }
 
         scope.CloseVanished(AiAnomalyKind.UnansweredPilotRequest, seen);
+    }
+
+    private static bool IsHeldInACircle(AiRuleScope scope, AircraftState aircraft, PilotPendingRequest request) =>
+        scope.Memos.TryGetValue(aircraft.Callsign, out AiAircraftMemo? memo) && (memo.CircleOfWaitsAskedAtSeconds == request.FirstRequestedAtSeconds);
+
+    private static bool IsOverdue(AircraftState aircraft, PilotPendingRequest request)
+    {
+        bool askedAgain = request.LastRequestedAtSeconds > request.FirstRequestedAtSeconds;
+        bool waitAcknowledged = (request.ResponseState == PilotPendingRequestResponseState.Standby) || request.ReaskedAfterStandby;
+        bool heldForRelease = (request.Kind == PilotPendingRequestKind.Takeoff) && aircraft.Ground.HeldForRelease;
+        return askedAgain && !waitAcknowledged && !heldForRelease;
     }
 
     public static bool Answers(ControlRole role, PilotPendingRequestKind kind) =>

@@ -14,6 +14,7 @@ using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Actions;
+using static Yaat.Sim.Tests.ControllerAi.GroundRuleHarness;
 
 namespace Yaat.Sim.Tests.ControllerAi;
 
@@ -2931,28 +2932,6 @@ public class GroundRulesTests
         Assert.Empty(run.Moved);
     }
 
-    /// <summary>
-    /// A B738 in the engine holding in position at <paramref name="at"/> on OAK's ground (not parked), facing
-    /// <paramref name="toward"/>.
-    /// </summary>
-    private static AircraftState HoldingOnTheTaxiway(SimulationEngine engine, AirportGroundLayout layout, string callsign, LatLon at, LatLon toward)
-    {
-        var aircraft = new AircraftState
-        {
-            Callsign = callsign,
-            AircraftType = "B738",
-            Position = at,
-            TrueHeading = new TrueHeading(GeoMath.BearingTo(at, toward)),
-            IsOnGround = true,
-            AirportId = "OAK",
-            Phases = new PhaseList(),
-        };
-        aircraft.Phases.Add(new HoldingInPositionPhase());
-        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
-        engine.World.AddAircraft(aircraft);
-        return aircraft;
-    }
-
     /// <summary>How far behind a stand a restaged taxier holds, feet: off the stand, inside every push off it.</summary>
     private const double TaxierBehindFt = 250.0;
 
@@ -2975,26 +2954,6 @@ public class GroundRulesTests
     /// <summary>When the run first issued a command matching <paramref name="match"/>; infinity when it never did.</summary>
     private static double FirstAt(GroundBrainRun run, Func<AiCommandRequest, bool> match) =>
         run.Timeline.Where(said => match(said.Command)).Select(said => said.At).DefaultIfEmpty(double.PositiveInfinity).First();
-
-    /// <summary>
-    /// Gives <paramref name="aircraft"/>, parked, an open request to taxi in to <paramref name="parking"/>, first made at
-    /// <paramref name="askedAt"/>.
-    /// </summary>
-    private static void TaxiInRequested(AircraftState aircraft, string parking, double askedAt)
-    {
-        var line = new PilotSpeechText($"Oakland Ground, request taxi to parking {parking}.", "…");
-        PilotRequestTracker.RecordRequest(
-            aircraft,
-            PilotPendingRequestKind.Taxi,
-            askedAt,
-            line,
-            PilotRequestContext.TaxiIn("Oakland Ground", parking)
-        );
-        Assert.True(AnswerTaxiInRule.Applies(aircraft), $"{aircraft.Callsign} is not a taxi-in asker");
-    }
-
-    private static bool IsMove(AiCommandRequest issued) =>
-        issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || issued.Canonical.StartsWith("TAXIAUTO ", StringComparison.Ordinal);
 
     /// <summary>
     /// A B738 parked where <paramref name="subject"/> stands (so every target of it grades blocked by this jet, which can move),
@@ -3024,27 +2983,6 @@ public class GroundRulesTests
     }
 
     private static readonly string[] OtherAskerCallsigns = ["N154SP", "N155SP", "N156SP", "N157SP", "N158SP", "N159SP"];
-
-    /// <summary>Gives the aircraft an open request of <paramref name="kind"/> first made (and last made) at <paramref name="atSeconds"/>.</summary>
-    private static void AskedAt(AircraftState aircraft, PilotPendingRequestKind kind, double atSeconds)
-    {
-        PilotPendingRequest? old = aircraft.PendingPilotRequest;
-        aircraft.PendingPilotRequest = new PilotPendingRequest
-        {
-            Kind = kind,
-            FirstRequestedAtSeconds = atSeconds,
-            LastRequestedAtSeconds = atSeconds,
-            NextFollowUpDueSeconds = atSeconds + 600,
-            LastPilotLine = old?.LastPilotLine ?? $"{kind} request",
-            LastPilotLineTts = old?.LastPilotLineTts ?? $"{kind} request",
-            FacilityCallName = old?.FacilityCallName,
-        };
-    }
-
-    private static AirportGroundLayout OakLayout() =>
-        new TestAirportGroundData().GetLayout("OAK") ?? throw new InvalidOperationException("OAK layout missing");
-
-    private static GroundNode GroundNodeOf(GroundNode? node, string what) => node ?? throw new InvalidOperationException($"OAK has no {what}");
 
     /// <summary>
     /// Loads the jet on <paramref name="askerStand"/> with a second B738 at a ground-coordinate spawn, asks for the push,
@@ -3292,22 +3230,6 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds));
         rule.Evaluate(probe.Scope([aircraft], now + AiPacing.ThinkMaxSeconds + 60));
         Assert.Empty(probe.Sink.Issued);
-    }
-
-    /// <summary>Whether <paramref name="canonical"/> is a bare standby or one carrying AI Ground's reason text.</summary>
-    private static bool IsStandby(string canonical) => (canonical == "STBY") || canonical.StartsWith("STBY ", StringComparison.Ordinal);
-
-    /// <summary>Dispatches every standby still in flight, as the host would, and closes it on its memo.</summary>
-    private static void DispatchStandby(SimulationEngine engine, RuleProbe probe)
-    {
-        foreach ((string callsign, AiAircraftMemo memo) in probe.Memos)
-        {
-            if ((memo.InFlight is { } issued) && IsStandby(issued.Canonical))
-            {
-                Assert.True(engine.SendCommand(callsign, issued.Canonical).Success);
-                memo.Complete(success: true, engine.Scenario!.ElapsedSeconds);
-            }
-        }
     }
 
     /// <summary>Sets the fixed command-run delay used by tests that model a pending AI push.</summary>
@@ -4843,141 +4765,5 @@ public class GroundRulesTests
 
         Assert.Empty(probe.Sink.Issued);
         Assert.True(aircraft.PendingPilotRequest!.IsOpen);
-    }
-
-    /// <summary>Everything one rule needs to run alone: a recording sink, one pacing, one memo table, and scopes at chosen times.</summary>
-    private sealed class RuleProbe(SimulationEngine engine, params AiPositionConfig[] staffed)
-    {
-        public RecordingAiCommandSink Sink { get; } = new();
-
-        public Dictionary<string, AiAircraftMemo> Memos { get; } = new(StringComparer.Ordinal);
-
-        /// <summary>The one wait graph every scope of the probe shares, as the brain's does.</summary>
-        public GroundWaitGraph Waits { get; } = new();
-
-        /// <summary>The aircraft a test evaluates over, when it keeps one list for every evaluation.</summary>
-        public List<AircraftState> World { get; init; } = [];
-
-        private readonly AiPacing _pacing = new();
-
-        public AiRuleScope Scope(IReadOnlyList<AircraftState> aircraft, double now)
-        {
-            _pacing.BeginTick();
-            AiTickContext context = AiTestFixture.Context(engine, aircraft, staffed, now, [], Sink);
-            return new AiRuleScope
-            {
-                Tick = context,
-                Position = staffed[0],
-                Jurisdiction = context.View.Jurisdiction(staffed[0]),
-                Memos = Memos,
-                Pacing = _pacing,
-                Waits = Waits,
-            };
-        }
-    }
-
-    /// <summary>
-    /// The Ground brain's full pass over a test's world, tick after tick (every rule's begin, each queue entry served by its
-    /// rule, every rule's end), the engine run up to each pass's time first so the aircraft in it move. A standby is dispatched
-    /// to the engine as the host would, and settles on its memo <paramref name="standbySettlesAfterSeconds"/> after it was said;
-    /// every other command is dispatched as the AI position dispatches it (a push or a taxi starts after the pilot's reaction
-    /// delay) and settles at once. An aircraft pushed or taxied stays in the world and moves: it holds the others as a pusher or
-    /// an inbound taxier, its pending push is re-checked, and the ground conflict detector's yields show on it. An engine
-    /// aircraft the engine deletes leaves the world; one the test built outside the engine stays where it was put.
-    /// </summary>
-    private sealed class GroundBrainRun(
-        SimulationEngine engine,
-        AiPositionConfig ground,
-        List<AircraftState> world,
-        double standbySettlesAfterSeconds
-    )
-    {
-        private readonly GroundBrain _brain = new(ground);
-
-        private readonly List<(string Callsign, double DueAt)> _standbys = [];
-
-        public RecordingAiCommandSink Sink { get; } = new();
-
-        /// <summary>The aircraft the next tick evaluates over.</summary>
-        public List<AircraftState> World => world;
-
-        /// <summary>Each command the brain issued, with the time of the tick that issued it.</summary>
-        public List<(double At, AiCommandRequest Command)> Timeline { get; } = [];
-
-        /// <summary>The aircraft pushed or taxied, each once, in the order their first push or taxi was issued.</summary>
-        public List<string> Moved { get; } = [];
-
-        /// <summary>The brain's per-aircraft memos.</summary>
-        public IReadOnlyDictionary<string, AiAircraftMemo> Memos => _brain.Memos;
-
-        /// <summary>Every command issued so far, with its rationale, for a failure message.</summary>
-        public string Issued =>
-            string.Join(
-                " | ",
-                Timeline.Select(said => $"t{said.At:F0} {said.Command.Callsign} {said.Command.Canonical} ({said.Command.Intent.Rationale})")
-            );
-
-        public void Tick(double now)
-        {
-            RunEngineTo(now);
-            SettleStandbys(now);
-            int before = Sink.Issued.Count;
-            _brain.Tick(AiTestFixture.Context(engine, world, [ground], now, [], Sink));
-            foreach (AiCommandRequest issued in Sink.Issued.Skip(before).ToList())
-            {
-                Timeline.Add((now, issued));
-                Dispatch(issued, now);
-            }
-        }
-
-        /// <summary>Runs the engine's seconds up to <paramref name="now"/>; an engine aircraft it deletes on the way leaves the world.</summary>
-        private void RunEngineTo(double now)
-        {
-            List<AircraftState> inEngine = [.. world.Where(aircraft => ReferenceEquals(engine.FindAircraft(aircraft.Callsign), aircraft))];
-            while (engine.Scenario!.ElapsedSeconds < now)
-            {
-                AiTestFixture.Tick(engine, 1);
-            }
-
-            world.RemoveAll(aircraft => inEngine.Contains(aircraft) && (engine.FindAircraft(aircraft.Callsign) is null));
-        }
-
-        /// <summary>
-        /// Sends <paramref name="issued"/> to the engine as the host would: a standby at once, settling later; any other command as
-        /// the AI position dispatches it, settling now on its result.
-        /// </summary>
-        private void Dispatch(AiCommandRequest issued, double now)
-        {
-            if (IsStandby(issued.Canonical))
-            {
-                Assert.True(engine.SendCommand(issued.Callsign, issued.Canonical).Success);
-                _standbys.Add((issued.Callsign, now + standbySettlesAfterSeconds));
-                return;
-            }
-
-            CommandResult result = engine.DispatchAiCommand(ground, issued.Callsign, issued.Canonical);
-            if (IsMove(issued))
-            {
-                Assert.True(result.Success, $"{issued.Callsign} {issued.Canonical} was refused: {result.Message}");
-                if (!Moved.Contains(issued.Callsign))
-                {
-                    Moved.Add(issued.Callsign);
-                }
-            }
-
-            _brain.Memos[issued.Callsign].Complete(result.Success, now);
-        }
-
-        private void SettleStandbys(double now)
-        {
-            foreach ((string callsign, double dueAt) in _standbys.Where(standby => standby.DueAt <= now).ToList())
-            {
-                _standbys.Remove((callsign, dueAt));
-                if (_brain.Memos.TryGetValue(callsign, out AiAircraftMemo? memo) && (memo.InFlight is { } inFlight) && IsStandby(inFlight.Canonical))
-                {
-                    memo.Complete(success: true, now);
-                }
-            }
-        }
     }
 }

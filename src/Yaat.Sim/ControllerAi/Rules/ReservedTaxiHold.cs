@@ -60,6 +60,11 @@ public static class ReservedTaxiHold
         return scope.Reservations.TakenBy(ask.Aircraft, layout, scope.Waits, scope.Tick.Snapshot, () => wouldTaxi(layout));
     }
 
+    /// <summary>
+    /// Whether a reservation holds <paramref name="ask"/> on <paramref name="route"/>, another than the first it was checked on.
+    /// </summary>
+    internal static bool WouldHold(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) => HeldBy(scope, ask, _ => route) is not null;
+
     private static bool NothingToSay(AiRuleScope scope, TaxiAsk ask) =>
         !scope.Pacing.CanTransmit(scope.Now) && (ask.Request.ResponseState != PilotPendingRequestResponseState.None);
 

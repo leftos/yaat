@@ -1385,6 +1385,27 @@ public static partial class GroundCommandHandler
         ResolveTaxiRouteWithFailure(aircraft, taxi, groundLayout, dispatch).Route;
 
     /// <summary>
+    /// The route a <c>TAXIAUTO</c> dispatched as <paramref name="dispatch"/> resolves to from where the aircraft stands, resolved as
+    /// <see cref="TryTaxiAuto"/> resolves it, with nothing installed on the aircraft. Null when the aircraft is airborne or the
+    /// clearance resolves to no route.
+    /// </summary>
+    internal static TaxiRoute? ResolveTaxiAutoRoute(
+        AircraftState aircraft,
+        TaxiAutoCommand autoTaxi,
+        AirportGroundLayout groundLayout,
+        TaxiDispatch dispatch
+    ) =>
+        aircraft.IsOnGround
+            ? ResolveTaxiFromPosition(
+                aircraft,
+                AsTaxi(autoTaxi),
+                groundLayout,
+                TaxiCoreOptions.For(dispatch, isTaxiAuto: true),
+                PreviewLogLevels
+            ).Prepared?.Resolved?.Route
+            : null;
+
+    /// <summary>
     /// A <c>TAXI</c> resolved as <see cref="ResolveTaxiRoute"/> resolves it, with the pathfinding failure behind a refusal.
     /// </summary>
     /// <param name="Route">The route, or null when the clearance resolves to none.</param>
@@ -3656,7 +3677,12 @@ public static partial class GroundCommandHandler
             );
         }
 
-        var taxi = new TaxiCommand(
+        return TryTaxiAutoToStandPrefix(aircraft, autoTaxi, AsTaxi(autoTaxi), groundLayout, TaxiCoreOptions.For(dispatch, isTaxiAuto: true));
+    }
+
+    /// <summary>The <c>TAXI</c> with no path a TAXIAUTO runs as: its destination and its <c>EXP</c>, the taxiways left to the router.</summary>
+    private static TaxiCommand AsTaxi(TaxiAutoCommand autoTaxi) =>
+        new(
             Path: [],
             HoldShorts: [],
             DestinationRunway: autoTaxi.DestinationRunway,
@@ -3664,9 +3690,6 @@ public static partial class GroundCommandHandler
             DestinationSpot: autoTaxi.DestinationSpot,
             Expedite: autoTaxi.Expedite
         );
-
-        return TryTaxiAutoToStandPrefix(aircraft, autoTaxi, taxi, groundLayout, TaxiCoreOptions.For(dispatch, isTaxiAuto: true));
-    }
 
     /// <summary>
     /// A TAXIAUTO run as <paramref name="taxi"/>. A <c>TAXIAUTO @{prefix}*</c> (<see cref="IsStandPrefix"/>) resolves to one free

@@ -106,7 +106,10 @@ public partial class GroundBrainE2ETests
         );
         var ai = scenario.ActionLog.OfType<RecordedCommand>().Where(a => a.ConnectionId == aiId).ToList();
         // The scenario's generators add departures of their own, so the AI answers at least the thirty.
-        Assert.True(ai.Count(a => a.Command.StartsWith("TAXIAUTO ", StringComparison.Ordinal)) >= 30);
+        Assert.True(
+            ai.Count(a => a.Command.StartsWith("TAXIAUTO ", StringComparison.Ordinal) || a.Command.StartsWith("TAXI ", StringComparison.Ordinal))
+                >= 30
+        );
         // Nobody holds Local: Ground works the runway itself and transfers nobody (7110.65 §2-1-17.a).
         Assert.DoesNotContain(ai, a => a.Command.StartsWith("CT ", StringComparison.Ordinal));
         Assert.Contains(ai, a => a.Command.StartsWith("CROSS ", StringComparison.Ordinal));

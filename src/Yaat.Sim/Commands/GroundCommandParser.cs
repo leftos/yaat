@@ -1370,7 +1370,7 @@ internal static class GroundCommandParser
             return PR.Fail("GIVEWAY requires a callsign");
         }
 
-        string callsign = parts[0];
+        string callsign = parts[0].ToUpperInvariant();
         string? location = parts.Length == 2 ? parts[1].Trim().ToUpperInvariant() : null;
         return PR.Ok(new GiveWayCommand(callsign, location));
     }

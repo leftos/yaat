@@ -53,6 +53,10 @@ public sealed class GroundBrain : IPositionBrain
         _waitGraph.KeepOnly(present);
 
         SettleOutcomes(context);
+        foreach (AircraftState aircraft in context.Snapshot)
+        {
+            _memos.GetValueOrDefault(aircraft.Callsign)?.ForgetInstalledTaxi(aircraft);
+        }
 
         var scope = new AiRuleScope
         {

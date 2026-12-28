@@ -133,7 +133,8 @@ public sealed class GroundReservations
 /// asker still inside its think time waits on that asker. Each waiter's edges belong to the rule that wrote them, and only that
 /// rule clears them (its request answered, withdrawn, no longer held or no longer applying), so no rule's pass hides another's
 /// waits. Every hold decision of a reservation reads the graph as it stands, with each aircraft's physical yield as the tick's
-/// snapshot shows it (an implicit edge, <see cref="AircraftGroundOps.AutoYieldTarget"/>), to find each aircraft its push
+/// snapshot shows it (implicit edges: <see cref="AircraftGroundOps.AutoYieldTarget"/>, a give-way hold's
+/// <see cref="HoldDirective.YieldTarget"/> and a deferred order's <see cref="DeferredDispatch.GiveWayTarget"/>), to find each aircraft its push
 /// reaches through any chain of waits (<see cref="Reach"/>), and never holds one of them, so no hold closes a cycle of waits.
 /// Brain memory: never snapshotted, cleared on reset.
 /// </summary>
@@ -204,8 +205,9 @@ public sealed class GroundWaitGraph
 
     /// <summary>
     /// Every aircraft reached from <paramref name="direct"/> through any chain of waits, <paramref name="direct"/> included: the
-    /// recorded edges, and each reached aircraft's physical yield as <paramref name="snapshot"/> shows it
-    /// (<see cref="AircraftGroundOps.AutoYieldTarget"/>: an aircraft the ground conflict detector holds for another waits on it).
+    /// recorded edges, and each reached aircraft's yields as <paramref name="snapshot"/> shows them: an aircraft the ground conflict
+    /// detector holds for another (<see cref="AircraftGroundOps.AutoYieldTarget"/>) or one ordered to give way to another
+    /// (<see cref="HoldDirective.YieldTarget"/>, <see cref="DeferredDispatch.GiveWayTarget"/>) waits on it.
     /// Walked breadth first in ordinal callsign order with a visited set, so the set is the same on every run and a cycle ends
     /// the walk.
     /// </summary>
@@ -243,24 +245,28 @@ public sealed class GroundWaitGraph
             }
         }
 
-        if (YieldTargetOf(waiter, snapshot) is { } yieldsTo)
+        foreach (string yieldsTo in YieldTargetsOf(waiter, snapshot))
         {
             yield return yieldsTo;
         }
     }
 
-    /// <summary>The callsign of the aircraft <paramref name="callsign"/> yields to as <paramref name="snapshot"/> shows it, or null.</summary>
-    private static string? YieldTargetOf(string callsign, IReadOnlyList<AircraftState> snapshot)
+    /// <summary>
+    /// The callsigns <paramref name="callsign"/> yields to as <paramref name="snapshot"/> shows it: the ground conflict detector's
+    /// yield, its give-way hold's target, then each deferred order's, in that order.
+    /// </summary>
+    private static IEnumerable<string> YieldTargetsOf(string callsign, IReadOnlyList<AircraftState> snapshot)
     {
-        foreach (AircraftState aircraft in snapshot)
+        AircraftState? aircraft = snapshot.FirstOrDefault(other => string.Equals(other.Callsign, callsign, StringComparison.Ordinal));
+        if (aircraft is null)
         {
-            if (string.Equals(aircraft.Callsign, callsign, StringComparison.Ordinal))
-            {
-                return aircraft.Ground.AutoYieldTarget is { Length: > 0 } target ? target : null;
-            }
+            return [];
         }
 
-        return null;
+        return new[] { aircraft.Ground.AutoYieldTarget, aircraft.Ground.Hold?.YieldTarget }
+            .Concat(aircraft.DeferredDispatches.Select(deferral => deferral.GiveWayTarget))
+            .Where(target => !string.IsNullOrEmpty(target))
+            .Select(target => target!);
     }
 
     /// <summary>One waiter's edges: the rule that wrote them and the callsigns it waits on.</summary>

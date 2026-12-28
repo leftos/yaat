@@ -9,7 +9,10 @@ public enum AiAnomalyKind
     /// <summary>An aircraft in a movement phase made no net progress for the watchdog window.</summary>
     StuckAircraft,
 
-    /// <summary>A pilot request addressed to this position stayed open past the follow-up horizon.</summary>
+    /// <summary>
+    /// A pilot request addressed to this position stayed open past the follow-up horizon, or a taxi request is held in a circle of
+    /// waits this Ground position cannot break.
+    /// </summary>
     UnansweredPilotRequest,
 
     /// <summary>A handoff to or from this position stayed pending past the auto-accept delay plus a grace period.</summary>

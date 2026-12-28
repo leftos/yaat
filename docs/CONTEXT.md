@@ -316,6 +316,10 @@ _Avoid_: determinism (determinism is the same-seed, same-world property of the s
 **Break-off** (of a follow):
 A `HOLD` given to a `FOLLOWG` follower ends the follow: the aircraft brakes to rest and holds in position, and `RES` does not resume the follow. A follower inside a runway's holding position marking holds on the crossing it was cleared across and finishes it at rest; one that comes to rest with its tail still inside a runway reports not clear of it (`FollowingPhase.BreakOff`, `HoldingInPositionPhase.AfterFollowBreakOff`, docs/ground/navigator.md).
 
+**Circle of waits** (AI Ground):
+A taxi request whose blocking traffic waits, through any chain of the **Wait graph**, a physical yield or a give-way order, on the asker itself, so a standby would never end (`TaxiChooser`).
+_Avoid_: wait cycle (aircraft already stopped, found by the ground conflict detector)
+
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
@@ -351,6 +355,9 @@ _Avoid_: step (a member of the spine)
 
 **Ground priority order**:
 The one order that decides who holds and who goes between two ground aircraft: relations, then global keys, then pair-local keys, then the callsign (`GroundConflictDetector.PriorityHolder`, docs/conflict-and-visual-detection.md).
+
+**Head-on** (AI Ground):
+Two routes driving the same pavement in opposite directions at overlapping times, or at a time that cannot be told; AI Ground never issues a taxi with one (`TaxiRouteConflicts`).
 
 **Inactive runway** (AI Ground):
 A runway AI Ground crosses without asking a staffed Local: the room's active runways for the airport are listed (not empty) and name neither end, and no takeoff or landing on it is still ahead (`RunwayCrossingRule`).

@@ -1,3 +1,6 @@
+using Yaat.Sim.ControllerAi.Rules;
+using Yaat.Sim.Data.Airport;
+
 namespace Yaat.Sim.ControllerAi;
 
 /// <summary>What a tower-cab brain (Ground or Local) last did for an aircraft, and what it is waiting on.</summary>
@@ -12,6 +15,16 @@ public enum GroundIntent
     TaxiInIssued,
     HandedToDeparture,
 }
+
+/// <summary>
+/// A taxi clearance the Ground brain issued: the route its text resolves to and where it goes. Read only until the aircraft
+/// drives a route of its own (<see cref="TaxiRouteConflicts.TrafficFor"/>).
+/// </summary>
+/// <param name="Route">The route the issued text resolves to from where the aircraft stood.</param>
+/// <param name="Destination">Where the clearance goes.</param>
+/// <param name="IssuedAtSeconds">When it was issued, scenario seconds.</param>
+/// <param name="AssignedBefore">The route the aircraft had assigned when it was issued: any other one since is a newer taxi's.</param>
+public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, double IssuedAtSeconds, TaxiRoute? AssignedBefore);
 
 /// <summary>
 /// What a brain remembers about one aircraft between ticks: the watchdog's movement anchor, the last command it issued
@@ -65,6 +78,30 @@ public sealed class AiAircraftMemo
 
     public double CoordinationRequestedAtSeconds { get; set; }
 
+    /// <summary>
+    /// The taxi clearance the brain issued the aircraft that it does not drive yet; null before one, after one the host rejected,
+    /// and once the aircraft has a newer route (<see cref="ForgetInstalledTaxi"/>).
+    /// </summary>
+    public IssuedTaxi? IssuedTaxi { get; set; }
+
+    /// <summary>The first ask of the taxi request held in a circle of waits nothing breaks; null when none is.</summary>
+    public double? CircleOfWaitsAskedAtSeconds { get; set; }
+
+    /// <summary>Forgets the issued taxi once <paramref name="aircraft"/> has been assigned its route or another's.</summary>
+    public void ForgetInstalledTaxi(AircraftState aircraft)
+    {
+        if ((IssuedTaxi is { } issued) && (aircraft.Ground.AssignedTaxiRoute is { } assigned) && !ReferenceEquals(assigned, issued.AssignedBefore))
+        {
+            IssuedTaxi = null;
+        }
+    }
+
+    /// <summary>
+    /// The last judgement that left the aircraft's taxi request waiting for traffic; null when none stands. It is not made again
+    /// before <see cref="TaxiChooser.HeldRecheckSeconds"/> are over.
+    /// </summary>
+    internal HeldTaxi? HeldTaxi { get; set; }
+
     public bool CanAct(double now) => (InFlight is null) && !GaveUp && (now >= NextAttemptAtSeconds);
 
     /// <summary>Starts the think-time clock for <paramref name="rule"/> unless it is already running for it.</summary>
@@ -108,6 +145,7 @@ public sealed class AiAircraftMemo
 
         Rejections++;
         Intent = GroundIntent.None;
+        IssuedTaxi = null;
         NextAttemptAtSeconds = now + (RetryBackoffSeconds * Rejections);
         if (Rejections > MaxRetries)
         {

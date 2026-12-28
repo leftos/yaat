@@ -8,7 +8,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// Ground rule 4: a landed aircraft that has called clear of the runway asking for taxi to a parking spot gets
 /// <c>TAXIAUTO @spot</c> to that spot — or, when the spot has been taken in the meantime, to the pilot's next choice
 /// (the readback tells the pilot where it is actually going). A taxi-in request that names no spot is left unanswered
-/// for the instructor to assign one.
+/// for the instructor to assign one. A route that meets other traffic head-on is replaced by an explicit <c>TAXI</c> or a
+/// standby (<see cref="TaxiChooser"/>).
 /// </summary>
 public sealed class AnswerTaxiInRule : IQueueServingRule
 {
@@ -80,14 +81,15 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
             return;
         }
 
-        if (scope.TryAnswer(aircraft, memo, $"TAXIAUTO @{parking}", new AiIntent(Name, why), request))
+        TaxiAnswerOutcome outcome = TaxiChooser.Answer(scope, ask, TaxiDestination.ToParking(parking), why);
+        if (outcome == TaxiAnswerOutcome.Issued)
         {
-            scope.Waits.Clear(Name, aircraft.Callsign);
             memo.Intent = GroundIntent.TaxiInIssued;
-            return;
         }
-
-        _deferrals.NoteUnanswered(scope, ask);
+        else if (outcome == TaxiAnswerOutcome.NotSaid)
+        {
+            _deferrals.NoteUnanswered(scope, ask);
+        }
     }
 
     /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>

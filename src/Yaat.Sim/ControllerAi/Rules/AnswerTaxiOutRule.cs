@@ -6,7 +6,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// <summary>
 /// Ground rule 1: a parked (or pushed-back) departure with an open ready-to-taxi request gets <c>TAXIAUTO</c> to the
 /// airport's runway in use (7110.65 §3-7-2; the pathfinder routes, the phases hold short of every runway on the way) — the
-/// runway the facility's assignment policy gives this aircraft when the airport has a knowledge file.
+/// runway the facility's assignment policy gives this aircraft when the airport has a knowledge file. A route that meets other
+/// traffic head-on is replaced by an explicit <c>TAXI</c> or a standby (<see cref="TaxiChooser"/>).
 /// </summary>
 public sealed class AnswerTaxiOutRule : IQueueServingRule
 {
@@ -65,15 +66,16 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
             return;
         }
 
-        var intent = new AiIntent(Name, $"ready to taxi answered with runway {runway} ({decision.Rationale})");
-        if (scope.TryAnswer(aircraft, memo, $"TAXIAUTO {runway}", intent, request))
+        string why = $"ready to taxi answered with runway {runway} ({decision.Rationale})";
+        TaxiAnswerOutcome outcome = TaxiChooser.Answer(scope, ask, TaxiDestination.ToRunway(runway), why);
+        if (outcome == TaxiAnswerOutcome.Issued)
         {
-            scope.Waits.Clear(Name, aircraft.Callsign);
             memo.Intent = GroundIntent.TaxiIssued;
-            return;
         }
-
-        _deferrals.NoteUnanswered(scope, ask);
+        else if (outcome == TaxiAnswerOutcome.NotSaid)
+        {
+            _deferrals.NoteUnanswered(scope, ask);
+        }
     }
 
     /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>
