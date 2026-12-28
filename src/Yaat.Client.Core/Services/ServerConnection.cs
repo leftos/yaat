@@ -2328,7 +2328,11 @@ public record TimersChangedDto(List<TimerDto> Timers);
 
 /// <summary>One shared timeline bookmark. <see cref="CreatorInitials"/> identifies the RPO who placed
 /// it (null when unknown, e.g. a legacy recording).</summary>
-public record TimelineBookmarkDto(string Id, double TimeSeconds, string? Name, string? CreatorInitials);
+public record TimelineBookmarkDto(string Id, double TimeSeconds, string? Name, string? CreatorInitials)
+{
+    /// <summary>Callsign of the aircraft a <c>FLAG</c> is about; null for a flag about none and for every other bookmark.</summary>
+    public string? Callsign { get; init; }
+}
 
 /// <summary>Pushed whenever the room's shared bookmark set changes (add/rename/delete or recording load).</summary>
 public record BookmarksChangedDto(List<TimelineBookmarkDto> Bookmarks);

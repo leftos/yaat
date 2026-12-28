@@ -38,6 +38,11 @@ python tools/bug_bundle.py snapshot <bundle.zip> --at 182 --callsign UAL238 --ou
 python tools/bug_bundle.py actions <bundle.zip> > .tmp/bb-actions.log 2>&1; tail -n 20 .tmp/bb-actions.log
 ```
 
+**What the room bookmarked or flagged, by time:**
+```bash
+python tools/bug_bundle.py bookmarks <bundle.zip>
+```
+
 **Per-callsign chronological story (commands + phase / route / target / approach changes):**
 ```bash
 python tools/bug_bundle.py history <bundle.zip> --callsign N42416 --out .tmp/bb-hist-N42416.log
@@ -167,12 +172,13 @@ python tools/bug_bundle.py validate <bundle.zip>
 
 | Command | Purpose |
 |---------|---------|
-| `info` | Manifest summary + aircraft callsigns at t=0 (`--json`); a `ScenarioSidecar:` line says whether the bundle stored a Test in Room sidecar |
+| `info` | Manifest summary + aircraft callsigns at t=0 and the bookmark count (`--json`); a `ScenarioSidecar:` line says whether the bundle stored a Test in Room sidecar |
 | `snapshot` | Snapshot nearest to `--at <seconds>`, optional `--callsign X` |
 | `track` | Time-series per callsign across snapshots. Columns via `--fields` (keys or presets `default`/`nav`/`vert`/`pos`/`proc`/`full`; `--json` emits all). Also `--callsigns A B`, `--pair A B`, `--start/--end` |
 | `proximity` | All-pairs minimum-separation scan, interpolated between snapshots — ranks pairs by closest approach in feet with phase/speed at that moment (`--callsign X`, `--start/--end`, `--top N`, `--max-gap-ft F`, `--airborne`, `--json`) |
 | `actions` | Recorded user actions timeline (`--json`) |
 | `terminal-log` | Room broadcast terminal log (commands, responses, SAY, warnings, chat) with each line's sim-elapsed `t=`. Filters: `--callsign X` / `--kind K` (repeatable, case-insensitive), `--from/--to S`. `--json` dumps the filtered entries verbatim; `--srt` prints SubRip captions (`--hold S` default 4.0, `--offset S`) for burning over a replay video; `--exclude-kind K` drops kinds; `--captions` is the caption preset (no command/response/strip echoes or solo notices, 30 s repeat skip, reading-speed cue timing). An archive without one prints `no terminal log in …` and exits 1 |
+| `bookmarks` | Timeline bookmarks and `FLAG` notes by time: time, callsign, name, creator (`--json`, `--out`). An archive without `bookmarks.json` prints `no bookmarks in …` and exits 1 |
 | `history` | Per-callsign chronological events: commands + phase / route / target / approach / track / runway changes (`--callsign X`, `--start/--end`, `--include-global`, `--json`) |
 | `live-status` | Live-traffic feed health over the session (`LiveTrafficStatus` actions: wall clock, connected, message age, in-scope count) and the real-world UTC window to slice the SWIM raw log by (`--callsign X` narrows it to that shadow's observations and names the feed facility; `--pad` minutes, `--all`, `--start/--end`). Prints the `swim-slice.ps1` line to run (yaat `docs/live-traffic.md`, *Reproducing a report*) |
 | `phases` | Per-callsign phase-transition timeline only (`--callsign X`, `--start/--end`, `--json`) |

@@ -139,7 +139,7 @@ public partial class MainViewModel
 
         foreach (TimelineBookmarkVm b in Bookmarks)
         {
-            string name = string.IsNullOrWhiteSpace(b.Name) ? "(unnamed)" : b.Name;
+            string name = b.Label ?? "(unnamed)";
             string creator = string.IsNullOrWhiteSpace(b.CreatorInitials) ? "" : $" — {b.CreatorInitials}";
             AddSystemEntry($"{b.Id}  {b.TimeText}  {name}{creator}");
         }
@@ -147,7 +147,7 @@ public partial class MainViewModel
 
     /// <summary>Snapshot the current bookmarks for embedding into a recording archive on save.</summary>
     public IReadOnlyList<TimelineBookmark> SnapshotBookmarks() =>
-        [.. Bookmarks.Select(b => new TimelineBookmark(b.Id, b.TimeSeconds, b.Name, b.CreatorInitials))];
+        [.. Bookmarks.Select(b => new TimelineBookmark(b.Id, b.TimeSeconds, b.Name, b.CreatorInitials) { Callsign = b.Callsign })];
 
     private void OnBookmarksChanged(BookmarksChangedDto dto) => Dispatcher.UIThread.Post(() => ApplyBookmarks(dto.Bookmarks));
 
@@ -159,7 +159,7 @@ public partial class MainViewModel
         {
             foreach (TimelineBookmarkDto? b in bookmarks.OrderBy(b => b.TimeSeconds).Take(MaxBookmarks))
             {
-                Bookmarks.Add(NewBookmarkVm(b.Id, b.TimeSeconds, b.Name, b.CreatorInitials));
+                Bookmarks.Add(NewBookmarkVm(b));
             }
         }
         OnPropertyChanged(nameof(HasBookmarks));
@@ -235,14 +235,15 @@ public partial class MainViewModel
         }
     }
 
-    private TimelineBookmarkVm NewBookmarkVm(string id, double timeSeconds, string? name, string? creatorInitials)
+    private TimelineBookmarkVm NewBookmarkVm(TimelineBookmarkDto bookmark)
     {
         return new TimelineBookmarkVm
         {
-            Id = id,
-            TimeSeconds = timeSeconds,
-            Name = name,
-            CreatorInitials = creatorInitials,
+            Id = bookmark.Id,
+            TimeSeconds = bookmark.TimeSeconds,
+            Name = bookmark.Name,
+            CreatorInitials = bookmark.CreatorInitials,
+            Callsign = bookmark.Callsign,
             RenameRequested = RequestRenameBookmark,
             DeleteRequested = bm => _ = SendDeleteBookmarkAsync(bm.Id),
             JumpRequested = bm => RewindToSeconds(bm.TimeSeconds),

@@ -1030,6 +1030,12 @@ public enum BookmarkAction
 /// </summary>
 public record BookmarkCommand(BookmarkAction Action, string? Id, string? Name) : ParsedCommand;
 
+/// <summary>
+/// <c>FLAG {note}</c>: a timeline bookmark at the current second named by <see cref="Note"/>. The aircraft it is about is the
+/// one the command is addressed to, which the dispatch callsign conveys; with none it is about no aircraft.
+/// </summary>
+public record FlagCommand(string Note) : ParsedCommand;
+
 public record CompoundCommand(List<ParsedBlock> Blocks)
 {
     /// <summary>

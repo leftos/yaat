@@ -11,6 +11,7 @@
 - An IFR aircraft cleared LA on an instrument approach climbs out on runway heading, or the airport's own climb-out, instead of joining the pattern.
 - LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
+- FLAG and a note, after a callsign or alone, bookmarks the moment on the timeline and names the aircraft.
 
 ### Fixed
 

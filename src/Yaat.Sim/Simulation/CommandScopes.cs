@@ -40,6 +40,7 @@ public static class CommandScopes
         [CanonicalCommandType.TaxiAll] = RecordedCommandKind.TaxiAll,
         [CanonicalCommandType.TdlsOpsConfig] = RecordedCommandKind.TdlsOps,
         [CanonicalCommandType.Bookmark] = RecordedCommandKind.Bookmark,
+        [CanonicalCommandType.Flag] = RecordedCommandKind.Flag,
         [CanonicalCommandType.HoldForRelease] = RecordedCommandKind.HoldForRelease,
         [CanonicalCommandType.DisarmHoldForRelease] = RecordedCommandKind.DisarmHoldForRelease,
         [CanonicalCommandType.ReleaseDeparture] = RecordedCommandKind.ReleaseDeparture,

@@ -150,6 +150,7 @@ public static class TowerPlanWriter
             CanonicalCommandType.WaitDistance => PlanWrite.Nothing,
             CanonicalCommandType.Timer => PlanWrite.Nothing,
             CanonicalCommandType.Bookmark => PlanWrite.Nothing,
+            CanonicalCommandType.Flag => PlanWrite.Nothing,
             CanonicalCommandType.LineUpAndWait => PlanWrite.Nothing,
             CanonicalCommandType.GoAround => PlanWrite.GoAround,
             CanonicalCommandType.CancelLandingClearance => PlanWrite.Nothing,

@@ -104,7 +104,7 @@ RecordingArchive.cs            # v4 ZIP archive reader: on-demand snapshot loadi
                                # static ReadWindGridEntry (one entry as a WindGridEntryRead) / RegisterWindGridEntries (register and pin a list of entries), which the room checkpoint shares; the limit policy stays with each caller
                                # ReadToweredAirportIds (towered-airports.json.br, manifest HasToweredAirports; null in an older recording, whose replay rebuilds the set from the bundled own config)
                                # ReadBookmarks / static WriteBookmarks (client-injected bookmarks.json; optional, manifest-untracked)
-TimelineBookmark.cs            # TimelineBookmark + RecordingBookmarks records (the bookmarks.json payload)
+TimelineBookmark.cs            # TimelineBookmark (Callsign: the aircraft a FLAG names) + RecordingBookmarks records (the bookmarks.json payload)
 RecordingArchiveWriter.cs      # v4 ZIP archive writer (an ILayoutBundleWriter): streaming snapshots + layouts/source GeoJSON + missing-map airport list + bundled ArtccConfig; WriteToweredAirports (towered-airports.json.br);
                                # static WriteLayoutEntry / WriteAirportGeoJsonEntry, which the room checkpoint writer shares
                                # WriteWindGrid(hash, grib2): one Brotli wind-grids/ entry per distinct hash, listed in the manifest's WindGridHashes (over the static WriteWindGridEntry, which the room checkpoint shares); public static WriteReferencedWindGrids(writer, initialWeatherJson, actions, snapshotWeatherJsons) writes every grid the weather names (a server export and the soak sink call it)
@@ -148,7 +148,7 @@ CoordinationListProjection.cs  # Read-only projection of the channels into the l
 
 # Simulation/Bookmarks/ — timeline-bookmark verb logic, engine-owned (SimulationEngine.Bookmarks.cs owns the bodies + dirty flag)
 BookmarkCommandHandler.cs      # Static dispatch of BM ADD / RENAME / DELETE / DEL ALL (HandleAdd/HandleRename/HandleDelete/HandleDeleteAll) onto the engine bodies;
-                               # ADD stamps the scenario's ElapsedSeconds. Sim arm
+                               # ADD stamps the scenario's ElapsedSeconds. HandleFlag (FLAG) resolves the dispatch callsign and adds through SimulationEngine.AddFlag. Sim arms
 
 # Simulation/Transport/ — session-clock verb logic, engine-owned (SimulationEngine.Transport.cs owns the bodies + dirty flag)
 TransportCommandHandler.cs     # Static dispatch of PAUSE / UNPAUSE / SIMRATE onto SimulationEngine.Pause/Resume/SetSimRate. Sim arm

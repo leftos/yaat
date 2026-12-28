@@ -843,6 +843,7 @@ These mutate ASDE-X display state only; they never change the underlying scenari
 | Wait (distance) | `WAITD 4` | — | `WAIT 4NM` and `DELAY 4NM` mean `WAITD 4` |
 | Timer | `TIMER 5:00 text` | `TMR` | Countdown reminder; on expiry posts a green SAY (`text`, or `timer expired`). Global, or prefix a callsign. `TIMER CANCEL <id\|ALL>` cancels |
 | Bookmark | `BM Go-around 28R` | `BOOKMARK` | Marks the current timeline position (global). `BM LIST`, `BM REN <id> <name>`, `BM DEL <id\|ALL>`, `BM GO <id>`, `BM NEXT`, `BM PREV` |
+| Flag | `FLAG took the long way` | — | Bookmarks the current second with a note. Global, or prefix a callsign to name the aircraft (`SWA12 FLAG took the long way`) |
 | Add aircraft | `ADD IFR H J ...` | — | — |
 | Force heading | `FHN 270` | — | — |
 | Force altitude | `CMN 240` / `DMN 240` | — | — |
@@ -2733,6 +2734,10 @@ you really want that name.
 
 `BM LIST`, `BM GO`, `BM NEXT` and `BM PREV` act on your own client — the listing goes to your
 terminal only, and seeking moves your timeline. Adds, renames and deletes are shared with the room.
+
+**`FLAG <note>`** adds a shared bookmark at the current second, named by the note. Prefix a callsign to say which aircraft it is about: `SWA12 FLAG took the long way` shows as `SWA12: took the long way` in the **Bookmarks ▾** list, the timeline tooltip and `BM LIST`. `FLAG ramp is gridlocked` names no aircraft, even with one selected.
+
+The rest of the line is the note, commas and semicolons included, with or without a callsign. Any room member may flag any aircraft, whoever controls it. `FLAG` works in every room and is never part of the recorded actions; a bare `FLAG` is refused.
 
 ### Add Aircraft (ADD)
 

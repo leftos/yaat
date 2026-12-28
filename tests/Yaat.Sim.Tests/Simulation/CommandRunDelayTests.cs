@@ -303,6 +303,7 @@ public class CommandRunDelayTests
             CanonicalCommandType.Cfr,
             CanonicalCommandType.Delete,
             CanonicalCommandType.DisarmHoldForRelease,
+            CanonicalCommandType.Flag,
             CanonicalCommandType.ForceAltitude,
             CanonicalCommandType.ForceHeading,
             CanonicalCommandType.ForceSpeed,

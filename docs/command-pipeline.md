@@ -125,6 +125,7 @@ log and the router ignores it from a record.
 | `Cfr` | `CFR` | Aircraft | Sim: `CfrDepartureService.Apply` | Text |
 | `SetActivePosition` | bare `AS` | Position | Sim: `SimulationEngine.SelectPosition` | Text |
 | `Bookmark` | `BM` | Global | Sim: `BookmarkCommandHandler.Handle` | Never |
+| `Flag` | `FLAG` | Global | Sim: `BookmarkCommandHandler.HandleFlag` (the dispatch callsign, when not empty, is the aircraft the flag names) | Never |
 | `Transport` | `PAUSE` / `UNPAUSE` / `SIMRATE` | Global | Sim: `TransportCommandHandler.Handle` (`SimulationEngine.Pause` / `Resume` / `SetSimRate`) | Never |
 | `MalformedGlobal` | a verb sent without a selection (see below) whose arguments the parser rejects, e.g. `HFROFF` with no airport | Global | Sim: `ActionArms.MalformedGlobal` (answers the parser's reason) | Never |
 
@@ -137,7 +138,9 @@ through their Sim applier; see [snapshots-and-replay.md](snapshots-and-replay.md
 
 #### Verbs sent without a selection
 
-`CommandScopes.SendsWithoutSelection(CanonicalCommandType)` (`Yaat.Sim`) names the typed verbs the desktop client sends with an empty callsign whatever is selected: every verb whose recorded kind has `Global` or `Position` scope (read off `RecordedCommandClassifier.ScopeOf`, so the client and the router cannot disagree), plus `GHOST` (its callsign rides in the argument) and `TIMER` (an empty callsign is the room timer). `CFR` and the other aircraft-scoped verbs are not in it.
+`CommandScopes.SendsWithoutSelection(CanonicalCommandType)` (`Yaat.Sim`) names the typed verbs the desktop client sends with an empty callsign whatever is selected: every verb whose recorded kind has `Global` or `Position` scope (read off `RecordedCommandClassifier.ScopeOf`, so the client and the router cannot disagree), plus `GHOST` (its callsign rides in the argument) and `TIMER` (an empty callsign is the room timer).
+
+`FLAG` is Global, so a selected aircraft never attaches to it; only a typed callsign prefix names one. `CFR` and the other aircraft-scoped verbs are not in it.
 
 `AGAINU` (the unaddressed say again) and `STBYU` (the unaddressed stand by) are Global verbs students need not type: `MainViewModel.AsUnaddressedAnswer` rewrites to `AGAINU` a typed `AGAIN CS` (always), a bare `AGAIN` (only with nothing selected) and a whole-line "BLOCKED, SAY AGAIN" (always), and to `STBYU` a bare `STBY` / `STANDBY` with nothing selected, before the global check. Each arm picks its pilots from snapshotted state, so the callsign-free record replays onto the same ones.
 
@@ -157,7 +160,9 @@ The connection id also says **who** issued the command: an AI-controller positio
 contact) and `ApplyPostDispatch` skips two-way-comms registration and evaluator scoring. Because the origin is derived
 from the recorded connection id, a reconstruction or tape playback (the router's `Apply` under the server's `RoomHost`) replays an AI command exactly as it ran live.
 
-`RecordingPolicy.Never` keeps four kinds out of the action log — `PAUSE`/`UNPAUSE`/`SIMRATE` (transport state, not simulation state), `BM` (bookmarks are timeline-global metadata that the rewind paths carry over verbatim, so replaying an add would duplicate every bookmark on each rewind), `SHOWAT`/`SHOWCOND` (a read-only query the host shows the issuing connection alone) and `MalformedGlobal` (a refusal that changes nothing) — and the router never applies any of them from a record, so the legacy records older recordings carry stay inert.
+`RecordingPolicy.Never` keeps these kinds out of the action log. They include `PAUSE`/`UNPAUSE`/`SIMRATE` (transport state, not simulation state), `BM` (bookmarks are timeline-global metadata that the rewind paths carry over verbatim, so replaying an add would duplicate every bookmark on each rewind) and `FLAG` (a bookmark, for the same reason).
+
+It also keeps out `SHOWAT`/`SHOWCOND` (a read-only query the host shows the issuing connection alone) and `MalformedGlobal` (a refusal that changes nothing). The router never applies any of them from a record, so the legacy records older recordings carry stay inert.
 
 ### 5. CommandDispatcher.DispatchCompound
 
@@ -335,7 +340,7 @@ One combined `Command` echo + one combined `Response` is emitted, joined with `"
 
 **Non-compoundable rejection.** A genuinely multi-command compound containing a rejection-set command (PAUSE, spawn, flight-plan ops, room-wide commands — `CompoundPolicy.IsNonCompoundable` in Yaat.Sim, the single predicate shared with the client's pre-send check in `MainViewModel`) is rejected outright with *"{verb} cannot be part of a chained command"* instead of falling through to the single-command router, where the queued unit would no-op at fire time. `SQALL` / `SNALL` / `SSALL` are the exception (`CompoundPolicy.IsChainableGlobal`): `CompoundPolicy.FindRefusedInChain` refuses them only beside a scoped special (a track, coordination, strip or TDLS verb), whose units the router would split apart from the scripted route.
 
-Only a line whose whole-line parse is a genuinely free-text command (`NOTE`/`RMK`, or a coordination special carrying text) is exempt from the chain walk; a structured verb whose parser accepts any tail (`HO 3G; PAUSE`, `SP1 ABC; PAUSE`, `ACCEPT 3G; PAUSE`) no longer counts as "accepted whole" and is refused like any other chain.
+Only a line whose whole-line parse is a genuinely free-text command (`NOTE`/`RMK`/`FLAG`, or a coordination special carrying text) is exempt from the chain walk; a structured verb whose parser accepts any tail (`HO 3G; PAUSE`, `SP1 ABC; PAUSE`, `ACCEPT 3G; PAUSE`) no longer counts as "accepted whole" and is refused like any other chain.
 
 The walk runs over the `NormalizeSeparatorAliases` output — `THEN`→`;`, `AND`→`,`, one alias table in `CommandSchemeParser.SeparatorAliases` — and maps unit offsets back onto the typed line so a free-text tail keeps its spacing (`CompoundPolicy.MapNormalizedToOriginal`; a line it cannot reconcile is logged and routed as a single command), so `HO 3G THEN ACCEPT` splits like `HO 3G; ACCEPT`.
 
@@ -417,7 +422,7 @@ A withdrawal also returns the satisfied pushback request to standby with the usu
 
   Commands carrying explicit timing (leading `WAIT`/`WAITD`/`BEHIND`) are not additionally reaction-delayed.
 
-  **Instructor verbs are never delayed:** a compound containing *any* command whose `CommandRegistry` category is `"Sim Control"` (`FHN`/`CMN`/`SPDN`/`WARP`/`WARPG`/`TRATE`, a chained `DEL`/`NODEL`, and the rest of that category — `ASSUME`/`UNASSUME`, `TIMER`, `BM`, `SPAWN`/`SPAWNDELAY`, `CFR`/`HFR`/`REL`, `ARWY`) dispatches immediately as a whole (`FHN 270; SPD 210` included) — the instructor sets the state, no pilot is in the loop.
+  **Instructor verbs are never delayed:** a compound containing *any* command whose `CommandRegistry` category is `"Sim Control"` (`FHN`/`CMN`/`SPDN`/`WARP`/`WARPG`/`TRATE`, a chained `DEL`/`NODEL`, and the rest of that category — `ASSUME`/`UNASSUME`, `TIMER`, `BM`, `FLAG`, `SPAWN`/`SPAWNDELAY`, `CFR`/`HFR`/`REL`, `ARWY`) dispatches immediately as a whole (`FHN 270; SPD 210` included) — the instructor sets the state, no pilot is in the loop.
 
   The category is therefore a sim-timing decision, not just a menu grouping: `CommandRunDelayTests.SimControlCategory_MembershipIsPinned` fails when a verb joins or leaves it, so the change is made deliberately. A compound carrying an `UnsupportedCommand` (a mistyped `MLS 99`, `PS abc`) is also dispatched at once so `DispatchCompound` refuses it immediately instead of after a "Pilot complying in Ns" acknowledgement (it has no canonical type, so the check runs before the category lookup).
 
@@ -592,7 +597,7 @@ ActionRouter.cs                # SimulationEngine.Actions. Issue(ActionInput, ho
                                # It is what the server gates its implicit take-control on, so pressing play on a rewound timeline replays the tape instead of
                                # truncating it (RoomEngine.IssueLive); the client asks it before prompting.
 ArmTable.cs (in ActionArm.cs)  # ActionArm (kind, scope, RecordingPolicy, Run) + ArmTable.For(kind) — one row per
-                               # RecordedCommandKind, scope asserted equal to the classifier's at construction; RecordingPolicy.Never = ShowQueued + Bookmark + Transport;
+                               # RecordedCommandKind, scope asserted equal to the classifier's at construction; RecordingPolicy.Never = ShowQueued + Bookmark + Flag + Transport + MalformedGlobal;
                                # ArmContext is what a body sees (engine, host, input, remainder, parsed, resolved aircraft/identity) and writes its draws
                                # (ReactionDelaySeconds, SpawnJitterSeconds, SpawnedAircraft, IssuedAtUtc, StripId — the id a creating strip verb minted) into,
                                # so the router bakes them onto the record

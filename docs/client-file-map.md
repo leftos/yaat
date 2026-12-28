@@ -190,7 +190,7 @@ ViewModels/
   VStripsDockEntryViewModel.cs  # One strips tab/window entry: facility-scoped VStripsViewModel + pop-out flag + TabTitle (facility name + duplicate suffix) + split state (SplitMode / SplitRatio / SecondaryVm)
   StripsSplitMode.cs            # Split layout of a strips entry: None / SideBySide / Stacked — named by pane arrangement because "split horizontally" is ambiguous
   TimelineMarkerVm.cs           # Per-marker view-model: timestamp, kind, severity, title, callsign, canonical command (commands only).
-  TimelineBookmarkVm.cs         # Per-bookmark view-model (editable Name, gold rail tick, Rename/Delete/Jump commands delegating to MainViewModel callbacks).
+  TimelineBookmarkVm.cs         # Per-bookmark view-model (editable Name, Label = a FLAG's callsign then the name, gold rail tick, Rename/Delete/Jump commands delegating to MainViewModel callbacks).
   AutoClearedToLandSync.cs      # Subscribes to UserPreferences.AutoClearedToLand changes; pushes the new value to every aircraft (local + room-broadcast) so the toggle takes effect mid-session without a scenario reload.
   DataBlockViewState.cs         # Session-persistent per-callsign datablock state (manual offsets, highlights, hide/show, minified, z-order) owned by Ground/ScopeViewModel and bound into the canvases — survives tab switches and pop-outs (#350); SetMenuHighlight/HighlightsChanged carry the context menu's traffic-row hover highlight
   AutoDeleteModes.cs            # The auto-delete modes in picker order (default, Never, OnLanding, Parked) with their picker index, shared by the session flyout and the Scenario Editor's General tab

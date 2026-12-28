@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
@@ -229,5 +230,118 @@ public class MainViewModelBookmarksTests
 
         Assert.NotNull(prompted);
         Assert.Equal("First", prompted!.InitialName);
+    }
+
+    [AvaloniaFact]
+    public void SnapshotBookmarks_KeepsAFlagsCallsign()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+
+        vm.ApplyBookmarks([Bm("bm-0", 10, "took the long way", "JD") with { Callsign = "SWA12" }, Bm("bm-1", 20, "ramp is gridlocked")]);
+
+        Assert.Equal(["SWA12", null], vm.SnapshotBookmarks().Select(b => b.Callsign));
+    }
+
+    [AvaloniaFact]
+    public void AFlagsCallsign_IsShownBeforeItsNote()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+
+        vm.ApplyBookmarks([Bm("bm-0", 10, "took the long way") with { Callsign = "SWA12" }, Bm("bm-1", 20, "ramp is gridlocked")]);
+
+        Assert.Equal("bm-0  0:00:10  SWA12: took the long way", vm.Bookmarks[0].ListLabel);
+        Assert.Equal("0:00:10 — SWA12: took the long way", vm.Bookmarks[0].ToolTipText);
+        Assert.Equal("bm-1  0:00:20  ramp is gridlocked", vm.Bookmarks[1].ListLabel);
+        Assert.Equal("0:00:20 — ramp is gridlocked", vm.Bookmarks[1].ToolTipText);
+    }
+
+    [AvaloniaFact]
+    public async Task BmList_ShowsAFlagsCallsign()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        vm.ApplyBookmarks([Bm("bm-0", 10, "took the long way") with { Callsign = "SWA12" }]);
+        vm.TerminalEntries.Clear();
+
+        await vm.HandleBookmarkGlobalCommand("LIST");
+
+        Assert.Contains("SWA12: took the long way", Assert.Single(vm.TerminalEntries).Message);
+    }
+
+    /// <summary>A view model with SWA12 in the room whose sends are captured as "{callsign}/{command}" and accepted.</summary>
+    private static async Task<(MainViewModel Vm, List<string> Sent)> FlagVmAsync()
+    {
+        var sent = new List<string>();
+        var vm = new MainViewModel(new FakeFilePickerService())
+        {
+            CommandSubmitter = (callsign, command) =>
+            {
+                sent.Add($"{callsign}/{command}");
+                return Task.FromResult(new CommandResultDto(true, null));
+            },
+        };
+        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        vm.OnAircraftUpdated(
+            new AircraftDto
+            {
+                Callsign = "SWA12",
+                AircraftType = "B737",
+                Latitude = 37.62,
+                Longitude = -122.22,
+                Heading = 90,
+                Altitude = 1500,
+                GroundSpeed = 90,
+                BeaconCode = 1200,
+                TransponderMode = "ModeC",
+                IsIdenting = false,
+                VerticalSpeed = 0,
+                AssignedHeading = null,
+                AssignedAltitude = null,
+                AssignedSpeed = null,
+                Departure = "OAK",
+                Destination = "SFO",
+                Route = "",
+                FlightRules = "IFR",
+                Status = "Active",
+            }
+        );
+        Dispatcher.UIThread.RunJobs();
+        return (vm, sent);
+    }
+
+    private static async Task TypeAsync(MainViewModel vm, string text)
+    {
+        vm.CommandText = text;
+        await vm.SendCommandCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The line is sent upper case, as every typed command is.</summary>
+    [AvaloniaTheory]
+    [InlineData("SWA12 FLAG took the long way", "SWA12/FLAG TOOK THE LONG WAY")]
+    [InlineData("FLAG ramp is gridlocked", "/FLAG RAMP IS GRIDLOCKED")]
+    [InlineData("SWA12 FLAG slow; FH 270", "SWA12/FLAG SLOW; FH 270")]
+    [InlineData("SWA12 FLAG stopped, at the ramp", "SWA12/FLAG STOPPED, AT THE RAMP")]
+    [InlineData("SWA12 FLAG slow; turned late", "SWA12/FLAG SLOW; TURNED LATE")]
+    [InlineData("FLAG ramp is full, then it cleared", "/FLAG RAMP IS FULL, THEN IT CLEARED")]
+    public async Task TypedFlag_IsSentWithTheCallsignInFront(string typed, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await FlagVmAsync();
+
+        await TypeAsync(vm, typed);
+
+        Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("SWA12 FH 270; FLAG slow")]
+    [InlineData("SWA12 AT SUNOL FLAG slow")]
+    public async Task TypedFlag_InAChainOrBehindACondition_IsRefused(string typed)
+    {
+        (MainViewModel vm, List<string> sent) = await FlagVmAsync();
+
+        await TypeAsync(vm, typed);
+
+        Assert.Empty(sent);
+        Assert.Contains("FLAG SLOW", vm.StatusText);
     }
 }

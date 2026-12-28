@@ -16,7 +16,7 @@ public enum RecordingPolicy
     Text,
 
     /// <summary>
-    /// Never recorded: transport verbs (the session clock), bookmarks (timeline metadata the rewind paths carry over
+    /// Never recorded: transport verbs (the session clock), bookmarks and flags (timeline metadata the rewind paths carry over
     /// verbatim), the <c>SHOW</c> query (read-only) and the parse refusal of a malformed verb sent without a selection
     /// (it changes nothing).
     /// </summary>
@@ -163,6 +163,11 @@ public static class ArmTable
                 RecordedCommandKind.Bookmark,
                 RecordingPolicy.Never,
                 static ctx => BookmarkCommandHandler.Handle(ctx.Engine, (BookmarkCommand)ctx.Parsed!, ctx.Input.Initials)
+            ),
+            Sim(
+                RecordedCommandKind.Flag,
+                RecordingPolicy.Never,
+                static ctx => BookmarkCommandHandler.HandleFlag(ctx.Engine, (FlagCommand)ctx.Parsed!, ctx.Input)
             ),
             Sim(RecordedCommandKind.Transport, RecordingPolicy.Never, static ctx => TransportCommandHandler.Handle(ctx.Engine, ctx.Parsed!)),
             Sim(RecordedCommandKind.AsdexEnableAllAlerts, RecordingPolicy.Text, static ctx => ctx.Engine.EnableAllAsdexAlerts()),

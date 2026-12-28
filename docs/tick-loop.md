@@ -113,7 +113,9 @@ Only the consumers a Sim arm or applier notifies remain: a spawned or deleted ai
 
 Those last are `OnStripsChanged` / `OnTdlsChanged` / `OnCoordinationChanged` / `OnBookmarksChanged` / `OnSimStateChanged` / `OnEramCrrGroupsChanged` / `OnAsdexAlertsChanged`, declared on `IStateChangeConsumer` so the router's action view and the spine's consumer view share one implementation.
 
-Bookmarks and the session clock are engine bodies too (`BookmarkCommandHandler` / `SimulationEngine.Bookmarks.cs`, `TransportCommandHandler` / `SimulationEngine.Transport.cs`; `RecordingPolicy.Never` on both verbs is unchanged — a recorded `BM` or `PAUSE` stays inert, the body's home has nothing to do with whether it is replayed — and the server's bookmark RPC wrappers call the engine bodies then drain, so a bookmark added on a paused room still broadcasts).
+Bookmarks and the session clock are engine bodies too (`BookmarkCommandHandler` / `SimulationEngine.Bookmarks.cs`, `TransportCommandHandler` / `SimulationEngine.Transport.cs`).
+
+`FLAG` adds through the same bookmark handler. `BM`, `FLAG` and the clock verbs are `RecordingPolicy.Never`: a recorded `BM` or `PAUSE` stays inert, and the body's home has nothing to do with whether it is replayed. The server's bookmark RPC wrappers call the engine bodies then drain, so a bookmark added on a paused room still broadcasts.
 
 Strips, TDLS and coordination are no slots at all: their bodies are the engine's (`SimulationEngine.Strips.cs` / `.Tdls.cs`, `StripCommandHandler`, `StripRequests`, `TdlsCommandHandler`), the engine's spawn hook (`AfterAircraftSpawned`: the push plan while AI Ground is active, the PDC auto-queue, then the strip auto-print; `AfterLoadedAircraftPlaced` skips the plan) runs before the host's spawn consumer, and the amendment reprint is the engine's.
 

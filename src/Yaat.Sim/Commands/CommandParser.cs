@@ -535,13 +535,14 @@ public static class CommandParser
 
     private static List<ParsedCommand>? ParseCommandList(string input, string? aircraftRoute, FixResolutionContext ctx, TextWriter? debugLog = null)
     {
-        // SAY, TIMER and BM consume their entire remainder as literal text, ARWY's runway list may be
+        // SAY, TIMER, BM and FLAG consume their entire remainder as literal text, ARWY's runway list may be
         // comma-separated, and STBY/STANDBY absorb the rest of the line as their reason — don't split on comma
         string trimmedInput = input.TrimStart();
         if (
             StartsWithRegisteredAlias(trimmedInput, Say)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Timer)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Bookmark)
+            || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Flag)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.ActiveRunways)
             || StartsWithAlias(trimmedInput, "STBY")
             || StartsWithAlias(trimmedInput, "STANDBY")
@@ -957,6 +958,7 @@ public static class CommandParser
             WaitDistance => ParseWaitDistance(arg),
             CanonicalCommandType.Timer => ParseTimer(arg),
             CanonicalCommandType.Bookmark => ParseBookmark(arg),
+            CanonicalCommandType.Flag => ParseFlag(arg),
             SpawnNow when arg is null => PR.Ok(new SpawnNowCommand()),
             SpawnDelay => ParseInt(arg, s => new SpawnDelayCommand(s)),
             HoldForRelease when arg is { Length: > 0 } => PR.Ok(new HoldForReleaseCommand(arg.Trim().ToUpperInvariant())),
@@ -3544,6 +3546,9 @@ public static class CommandParser
             _ => PR.Ok(new BookmarkCommand(BookmarkAction.Add, null, trimmed)),
         };
     }
+
+    /// <summary>Parses the FLAG argument: the whole remainder is the note, and there must be one.</summary>
+    private static PR ParseFlag(string? arg) => string.IsNullOrWhiteSpace(arg) ? PR.Fail("FLAG requires a note") : PR.Ok(new FlagCommand(arg.Trim()));
 
     private static PR ParseBookmarkDelete(string rest)
     {

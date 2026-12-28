@@ -3024,6 +3024,7 @@ public partial class MainViewModel : ObservableObject
             CanonicalCommandType.Add => SendAddAsync,
             CanonicalCommandType.Timer => SendTimerAsync,
             CanonicalCommandType.Bookmark => SendBookmarkAsync,
+            CanonicalCommandType.Flag => (p, sink) => SendGlobalVerbAsync("FLAG", p.Argument, sink),
             CanonicalCommandType.Consolidate => (p, sink) => SendGlobalVerbAsync("CONS", p.Argument, sink),
             CanonicalCommandType.ConsolidateFull => (p, sink) => SendGlobalVerbAsync("CONS+", p.Argument, sink),
             CanonicalCommandType.Deconsolidate => (p, sink) => SendGlobalVerbAsync("DECON", p.Argument, sink),

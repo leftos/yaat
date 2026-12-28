@@ -16,6 +16,18 @@ public class CommandSchemeParserAliasTests
         Assert.Equal("SAY HELLO, WORLD", result.CanonicalString);
     }
 
+    [Theory]
+    [InlineData("FLAG x", "FLAG X")]
+    [InlineData("flag a THEN b", "FLAG A THEN B")]
+    [InlineData("FLAG a, b", "FLAG A, B")]
+    [InlineData("FLAG a; b", "FLAG A; B")]
+    [InlineData("FLAG slow AND late", "FLAG SLOW AND LATE")]
+    [InlineData("AS 3G FLAG a, b", "AS 3G FLAG A, B")]
+    [InlineData("FLAGS x", null)]
+    [InlineData("FLAG", null)]
+    public void ParseCompound_FlagLine_IsOneNote(string typed, string? canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
     // --- NormalizeSeparatorAliases: direct helper coverage ---
 
     [Theory]

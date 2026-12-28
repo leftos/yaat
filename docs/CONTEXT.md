@@ -224,6 +224,9 @@ The altitude a climb via is capped at (`AircraftState.ClimbViaCruiseCapFt`), rec
 A direct or `CFIX` whose aircraft has sequenced its typed fix (`TrackedCommand.HasReachedFix`), whatever route is still ahead. The part queued behind it starts there, not when the route is flown out; a fix cut from the route unflown never finishes it, and cutting it drops what waits behind the direct.
 _Avoid_: completed direct (a direct also completes when no route is left to fly)
 
+**Flag**:
+A timeline bookmark the `FLAG <note>` command places at the current second, about the aircraft typed before the verb or about none. It is never recorded in the action log.
+
 **Latent restriction**:
 A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom.
 

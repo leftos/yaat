@@ -36,6 +36,11 @@ public static partial class CommandSchemeParser
     )
     {
         failure = null;
+        if (ParseFlagLine(input, scheme) is { } flagLine)
+        {
+            return flagLine;
+        }
+
         string aliasNormalized = SplitTrailingGiveWay(NormalizeSeparatorAliases(input.Trim()));
         string trimmed = ExpandMultiCommand(ExpandWait(ExpandSpeedUntil(aliasNormalized, scheme)), ctx);
         trimmed = CommaBeforeCondition().Replace(trimmed, ";");
@@ -126,6 +131,22 @@ public static partial class CommandSchemeParser
         }
 
         return new CompoundParseResult(string.Join("; ", canonicalBlocks));
+    }
+
+    /// <summary>
+    /// A line whose verb, after an optional <c>AS {tcp}</c>, is FLAG: one note whose separators, THEN and AND are words, so it is
+    /// read whole, ahead of any split or expansion. Null for every other line, a bare <c>FLAG</c> included.
+    /// </summary>
+    private static CompoundParseResult? ParseFlagLine(string input, CommandScheme scheme)
+    {
+        (string remainder, string? asTcp) = TrackResolver.ExtractAsPrefix(input.Trim());
+        if (!StartsWithSchemeAlias(remainder, scheme, CanonicalCommandType.Flag) || (Parse(remainder, scheme) is not { } flag))
+        {
+            return null;
+        }
+
+        string prefix = (asTcp is null) ? "" : $"AS {asTcp} ";
+        return new CompoundParseResult(prefix + ToCanonical(flag));
     }
 
     /// <summary>
@@ -662,13 +683,14 @@ public static partial class CommandSchemeParser
     private static string? ParseCommandList(string remaining, CommandScheme scheme, FixResolutionContext ctx, out ParseFailure? failure)
     {
         failure = null;
-        // SAY, TIMER and BM consume their entire remainder as literal text, ARWY's runway list may be
+        // SAY, TIMER, BM and FLAG consume their entire remainder as literal text, ARWY's runway list may be
         // comma-separated, and STBY/STANDBY absorb the rest of the line as their reason — don't split on comma
         string trimmedRemaining = remaining.TrimStart();
         if (
             StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Say)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Timer)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Bookmark)
+            || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.Flag)
             || StartsWithSchemeAlias(trimmedRemaining, scheme, CanonicalCommandType.ActiveRunways)
             || StartsWithSchemeAlias(trimmedRemaining, "STBY")
             || StartsWithSchemeAlias(trimmedRemaining, "STANDBY")
@@ -817,6 +839,7 @@ public static partial class CommandSchemeParser
         CanonicalCommandType.Say,
         CanonicalCommandType.Timer,
         CanonicalCommandType.Bookmark,
+        CanonicalCommandType.Flag,
         CanonicalCommandType.CreateFlightPlan,
         CanonicalCommandType.CreateVfrFlightPlan,
         CanonicalCommandType.CreateAbbreviatedFlightPlan,
@@ -1029,7 +1052,7 @@ public static partial class CommandSchemeParser
     /// Substitutes the word aliases <c>THEN</c> for <c>;</c> and <c>AND</c> for <c>,</c> so users can
     /// write human-readable compounds like <c>H180 AND D250 THEN CTO 28R</c>. Case-insensitive.
     /// Skips text inside a free-text argument (<see cref="IsFreeTextArgVerb"/>: SAY/SAYF, TIMER/BOOKMARK
-    /// labels, and the coordination message RDTXT) so messages like <c>SAYF READING YOU LOUD AND
+    /// labels, FLAG notes, and the coordination message RDTXT) so messages like <c>SAYF READING YOU LOUD AND
     /// CLEAR</c> and <c>RDTXT /1 fly direct THEN accept</c> are preserved verbatim. Such a verb at block
     /// start (after <c>;</c> or input start) consumes the whole block per the parser's literal-SAY rule;
     /// after a <c>,</c> it consumes only until the next
@@ -1163,7 +1186,7 @@ public static partial class CommandSchemeParser
 
     /// <summary>
     /// A verb whose argument is a free-text message running to the end of its block: SAY/SAYF, the labelled
-    /// TIMER/BOOKMARK verbs, the coordination message RDTXT, and STBY/STANDBY, whose optional reason is free text. The
+    /// TIMER/BOOKMARK/FLAG verbs, the coordination message RDTXT, and STBY/STANDBY, whose optional reason is free text. The
     /// words THEN and AND inside one are message content, so the substitution is suspended until the block ends.
     /// <c>RDH</c> is deliberately absent: its text is optional, so <c>RDH 1 THEN SQVFR</c> stays the chain
     /// <c>RDH 1; SQVFR</c> is, and an alias word typed inside an RDH message fails loudly on the unknown tail rather
@@ -1176,6 +1199,7 @@ public static partial class CommandSchemeParser
         || token.Equals("TMR", StringComparison.OrdinalIgnoreCase)
         || token.Equals("BM", StringComparison.OrdinalIgnoreCase)
         || token.Equals("BOOKMARK", StringComparison.OrdinalIgnoreCase)
+        || token.Equals("FLAG", StringComparison.OrdinalIgnoreCase)
         || token.Equals("RDTXT", StringComparison.OrdinalIgnoreCase)
         || token.Equals("STBY", StringComparison.OrdinalIgnoreCase)
         || token.Equals("STANDBY", StringComparison.OrdinalIgnoreCase);

@@ -1,4 +1,5 @@
 using Yaat.Sim.Commands;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Simulation.Bookmarks;
 
@@ -9,6 +10,7 @@ namespace Yaat.Sim.Simulation.Bookmarks;
 /// <see cref="SimulationEngine.DeleteBookmark"/> / <see cref="SimulationEngine.DeleteAllBookmarks"/> bodies the room's
 /// bookmark RPCs call, so both paths mark the set dirty alike and the host broadcasts once. The message is the
 /// terminal response. The remaining actions (<c>LIST</c>, <c>GO</c>, <c>NEXT</c>, <c>PREV</c>) are the client's.
+/// <c>FLAG</c> adds through <see cref="SimulationEngine.AddFlag"/>, a bookmark that names the addressed aircraft.
 ///
 /// <para>
 /// What the bodies touched reaches the host as <see cref="Spine.IStateChangeConsumer.OnBookmarksChanged"/>.
@@ -42,6 +44,37 @@ public static class BookmarkCommandHandler
                 ? $"Bookmark {added.Message} added at {FormatBookmarkTime(scenario.ElapsedSeconds)}"
                 : added.Message ?? "Add bookmark failed"
         );
+    }
+
+    /// <summary>
+    /// <c>FLAG</c>: bookmarks the current second with the note, about the aircraft the command was addressed to. A callsign
+    /// that names no aircraft is refused as an aircraft command is; an empty one flags the moment alone.
+    /// </summary>
+    public static CommandResult HandleFlag(SimulationEngine engine, FlagCommand command, ActionInput input)
+    {
+        if (engine.Scenario is not { } scenario)
+        {
+            return new CommandResult(false, "No active scenario");
+        }
+
+        string? callsign = null;
+        if (input.Callsign.Length > 0)
+        {
+            callsign = engine.FindAircraft(input.Callsign)?.Callsign;
+            if (callsign is null)
+            {
+                return ActionRefusals.AircraftNotFound(input.Callsign);
+            }
+        }
+
+        CommandResult added = engine.AddFlag(command.Note, callsign, input.Initials);
+        if (!added.Success)
+        {
+            return added;
+        }
+
+        string subject = callsign is null ? "" : $" {callsign}";
+        return new CommandResult(true, $"Flagged{subject} at {FormatBookmarkTime(scenario.ElapsedSeconds)}: {command.Note}");
     }
 
     private static CommandResult HandleRename(SimulationEngine engine, BookmarkCommand command)

@@ -107,6 +107,9 @@ public enum RecordedCommandKind
     /// <summary>BM — timeline bookmarks; deliberately never recorded.</summary>
     Bookmark,
 
+    /// <summary>FLAG — a timeline bookmark about the addressed aircraft or none; deliberately never recorded.</summary>
+    Flag,
+
     /// <summary>PAUSE / UNPAUSE / SIMRATE — the room's clock; deliberately never recorded.</summary>
     Transport,
 
@@ -232,6 +235,7 @@ public static class RecordedCommandClassifier
             RecordedCommandKind.Cfr => ActionScope.Aircraft,
             RecordedCommandKind.SetActivePosition => ActionScope.Position,
             RecordedCommandKind.Bookmark => ActionScope.Global,
+            RecordedCommandKind.Flag => ActionScope.Global,
             RecordedCommandKind.Transport => ActionScope.Global,
             RecordedCommandKind.MalformedGlobal => ActionScope.Global,
             RecordedCommandKind.SayAgainUnaddressed => ActionScope.Global,
@@ -279,6 +283,7 @@ public static class RecordedCommandClassifier
             AddAircraftCommand => RecordedCommandKind.AddAircraft,
             CfrDepartureCommand => RecordedCommandKind.Cfr,
             BookmarkCommand => RecordedCommandKind.Bookmark,
+            FlagCommand => RecordedCommandKind.Flag,
             PauseCommand or UnpauseCommand or SimRateCommand => RecordedCommandKind.Transport,
             SayAgainUnaddressedCommand => RecordedCommandKind.SayAgainUnaddressed,
             SayStandByUnaddressedCommand => RecordedCommandKind.SayStandByUnaddressed,

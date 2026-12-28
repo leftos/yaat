@@ -460,7 +460,7 @@ wind-grids/{hash}.grib2.br   # a GFS wind grid's raw GRIB2 bytes, Brotli, named 
 weather.json                 # plain JSON (optional; gated by HasWeather)
 artcc-config.json.br         # ARTCC config JSON (optional; HasArtccConfig; the room's pinned config of the scenario's ARTCC)
 towered-airports.json.br     # Brotli JSON list of the towered airport ids (optional; HasToweredAirports)
-bookmarks.json               # plain JSON (optional; user-authored timeline bookmarks)
+bookmarks.json               # plain JSON (optional; user-authored timeline bookmarks and flags)
 ```
 
 **`scenario-sidecar.json.br`** is written by `RecordingArchiveWriter.WriteScenarioSidecar` (a no-op for null) from `SessionRecording.ScenarioSidecarJson` (the legacy JSON recording's field of the same name), which the server fills from the room's `CarriedSidecarJson`, and read by `RecordingArchive.ReadScenarioSidecarJson` (`ScenarioSidecarEntry`). A recording without it ran on the bundled sidecar. The manifest and its Version are unchanged. A load runs on the stored text in place of the bundled sidecar (`ScenarioLifecycleService.WithRecordingSidecar`), and a later save, bug report or checkpoint carries it again; anonymized exports keep it, it being scenario data.
@@ -513,7 +513,7 @@ Since the hosted server and a user's client can be on different builds, the two 
 
 `ServerName` is the deployment's name (`Yaat:ServerName`, e.g. `yaat1.leftos.dev`; in the docker-compose deployment `YAAT_SERVER_NAME`, defaulting to `YAAT_DOMAIN`), stamped by the server's `RecordingManager` at export, trimmed and left out when the server has none. It names which host's full server log to read. Adding it did not change the manifest `Version`, which stays 4.
 
-**`bookmarks.json`** persists the room's shared timeline bookmarks (GitHub issue #288). Bookmarks are server-authoritative per-room state (`SimScenarioState.Bookmarks`), synced to every RPO via the `BookmarksChanged` broadcast and the `RoomStateDto.Bookmarks` join seed.
+**`bookmarks.json`** persists the room's shared timeline bookmarks (GitHub issue #288). Bookmarks are server-authoritative per-room state (`SimScenarioState.Bookmarks`), synced to every RPO via the `BookmarksChanged` broadcast and the `RoomStateDto.Bookmarks` join seed. A `FLAG` is one of these bookmarks, its note the name, with `TimelineBookmark.Callsign` set when it names an aircraft.
 
 The client still injects `bookmarks.json` at save time via `RecordingArchive.WriteBookmarks(bytes, …)` (a copy-into-fresh-`Create` rebuild, not Update mode) from `SaveRecording`/`SaveBugReportBundle` — its `Bookmarks` mirror equals the server's list.
 
@@ -653,7 +653,7 @@ With it, `RecordingPseudonymizer` (Yaat.Sim `Logging/`, pure) rewrites the actio
 
 `""`, `AI`, `CRC`, `YAAT`, a CRC flight plan's `[CRC] {TCP}`, the ERAM `SECTOR {id}` and `SIGWX` senders and position callsigns are kept. The free text inside an action (SAY-family commands, ERAM SM/WX entries, bookmark names) stays as recorded.
 
-Nothing the simulation replays reads the initials, so the pseudonymised recording replays to the same states. The client rewrites `bookmarks.json` so each bookmark's creator carries the pseudonym. LADD-listed callsigns are pseudonymised on every export by the separate `LaddRecordingScrubber`.
+Nothing the simulation replays reads the initials, so the pseudonymised recording replays to the same states. The client rewrites `bookmarks.json` so each bookmark's creator carries the pseudonym. The separate `LaddRecordingScrubber` pseudonymises LADD-listed callsigns in the action and terminal logs on every export; it does not read `bookmarks.json`, where a flag keeps its `Callsign` and note.
 
 Tests: `RoomLogStoreTests`, `FileLoggerRoomScopeTests`, `SessionLogAnonymizerTests`, `RecordingPseudonymizerTests`, `ClientLogScrubberTests`, `MainViewModelBugBundleTests`, and yaat-server's `RecordingExportPseudonymTests` and `CrcJoinSessionTests.SessionLog`.
 
@@ -679,7 +679,7 @@ Tests: `RoomLogStoreTests`, `FileLoggerRoomScopeTests`, `SessionLogAnonymizerTes
 
   The gate is the routed arm's `RecordingPolicy`, asked ahead of the arm through `ActionRouter.WouldRecord(command)` — the mirror of `Route`'s decomposition, and the two must change together.
 
-  `RecordingPolicy.Never` (`Transport` — PAUSE/UNPAUSE/SIMRATE, `Bookmark`, `ShowQueued`) records nothing and so leaves the tape alone, which is what makes the timeline's play button replay the tape instead of discarding it: the button sends the text `UNPAUSE` through the ordinary command path, and before the gate existed pressing play deleted the rest of the session.
+  `RecordingPolicy.Never` (`Transport` — PAUSE/UNPAUSE/SIMRATE, `Bookmark`, `Flag`, `ShowQueued`, `MalformedGlobal`) records nothing and so leaves the tape alone, which is what makes the timeline's play button replay the tape instead of discarding it: the button sends the text `UNPAUSE` through the ordinary command path, and before the gate existed pressing play deleted the rest of the session.
 
   The same reason keeps the automatic CRC position sync off the truncating entry — `SyncCrcPositionToRpo` goes through `IssueAutomatic`, because a CRC client binding to the room or changing position is not the instructor taking control. This is the mirror of the rule at `ActionRouter.Route` that a never-recorded kind is never applied *from* a record.
 

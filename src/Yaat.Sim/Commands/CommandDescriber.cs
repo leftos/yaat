@@ -183,6 +183,7 @@ public static class CommandDescriber
             WaitDistanceCommand => CanonicalCommandType.WaitDistance,
             TimerCommand => CanonicalCommandType.Timer,
             BookmarkCommand => CanonicalCommandType.Bookmark,
+            FlagCommand => CanonicalCommandType.Flag,
             DeleteQueuedCommand => CanonicalCommandType.DeleteQueuedCommands,
             ShowQueuedCommand => CanonicalCommandType.ShowQueuedCommands,
             ChangeDestinationCommand => CanonicalCommandType.ChangeDestination,
@@ -953,6 +954,7 @@ public static class CommandDescriber
             ReRouteTaxiCommand cmd => FormatReRouteTaxiCanonical(cmd),
             TimerCommand cmd => FormatTimerCanonical(cmd),
             BookmarkCommand cmd => FormatBookmarkCanonical(cmd),
+            FlagCommand cmd => $"FLAG {cmd.Note}",
             // Sim control
             PauseCommand => "PAUSE",
             UnpauseCommand => "UNPAUSE",
@@ -1326,6 +1328,7 @@ public static class CommandDescriber
             WaitDistanceCommand cmd => $"Wait {cmd.DistanceNm} nm",
             TimerCommand timer => DescribeTimerNatural(timer),
             BookmarkCommand bookmark => DescribeBookmarkNatural(bookmark),
+            FlagCommand flag => $"Flag \"{flag.Note}\"",
             AirTaxiCommand atxi => DescribeAirTaxiNatural(atxi),
             LandCommand land => land.IsTaxiway ? $"Land on taxiway {land.SpotName}"
             : land.IsTaxiSpot ? $"Land at spot {land.SpotName}"

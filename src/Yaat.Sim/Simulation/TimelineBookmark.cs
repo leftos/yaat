@@ -12,6 +12,9 @@ namespace Yaat.Sim.Simulation;
 /// <param name="CreatorInitials">Initials of the RPO who created the bookmark; null when unknown.</param>
 public sealed record TimelineBookmark(string Id, double TimeSeconds, string? Name, string? CreatorInitials)
 {
+    /// <summary>Callsign of the aircraft a <c>FLAG</c> is about; null for a flag about none and for every other bookmark.</summary>
+    public string? Callsign { get; init; }
+
     /// <summary>Prefix of every minted <see cref="Id"/>.</summary>
     public const string IdPrefix = "bm-";
 

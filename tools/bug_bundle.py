@@ -14,6 +14,7 @@ Subcommands:
     terminal-log  Room broadcast terminal log (commands, responses, SAY, warnings, chat);
                   filter by --callsign / --kind / --from / --to, dump as --json, or burn
                   --srt SubRip captions (--hold, --offset) for a replay video.
+    bookmarks  Timeline bookmarks and FLAG notes by time: time, callsign, name, creator.
     history   Per-callsign chronological events: commands + phase / route / target / approach changes.
     phases    Per-callsign phase-transition timeline (subset of history).
     phase-state  Per-callsign current-phase DTO over time: its type and fields, one block per change.
@@ -37,6 +38,7 @@ V4 bundle layout (ZIP at root):
     scenario.json.br            Brotli-compressed scenario JSON
     actions.json.br             Brotli-compressed user actions list
     terminal-log.json.br        Brotli-compressed broadcast terminal log (optional; HasTerminalLog in manifest)
+    bookmarks.json              plain JSON (optional; the room's timeline bookmarks and flags, not in the manifest)
     snapshots/NNN.json.br       one Brotli-compressed snapshot per index
     layouts/<airport>.json.br   deduplicated ground layouts (optional)
     airport-geojson/<airport>.geojson.br
@@ -227,6 +229,13 @@ class BundleReader:
             return None
         return json.loads(self.read_brotli_text("terminal-log.json.br"))
 
+    def read_bookmarks(self) -> list[dict[str, Any]] | None:
+        """The room's timeline bookmarks and flags by time, or None when the archive carries no ``bookmarks.json``."""
+        if "bookmarks.json" not in self.archive_entries:
+            return None
+        bookmarks = json.loads(self.read_plain("bookmarks.json").decode("utf-8")).get("Bookmarks") or []
+        return sorted(bookmarks, key=lambda b: b["TimeSeconds"])
+
     def read_weather(self) -> str | None:
         if not self.manifest.get("HasWeather"):
             return None
@@ -338,6 +347,7 @@ def cmd_info(args: argparse.Namespace) -> int:
         logs = reader.log_entries
         layouts = m.get("LayoutAirportIds") or []
         airport_geojsons = m.get("AirportGeoJsonIds") or []
+        bookmark_count = len(reader.read_bookmarks() or [])
         try:
             callsigns = _aircraft_callsigns_at_t0(reader)
         except _BUNDLE_READ_ERRORS as e:
@@ -353,6 +363,7 @@ def cmd_info(args: argparse.Namespace) -> int:
                 "logs": logs,
                 "layouts": layouts,
                 "airport_geojsons": airport_geojsons,
+                "bookmarks": bookmark_count,
                 "aircraft_callsigns_t0": callsigns,
             }
             if callsign_err:
@@ -382,6 +393,7 @@ def cmd_info(args: argparse.Namespace) -> int:
         stored_sidecar = "scenario-sidecar.json.br" in reader.archive_entries
         lines.append(f"  ScenarioSidecar:     {'stored (Test in Room)' if stored_sidecar else '(none: the bundled sidecar)'}")
         lines.append(f"  HasTerminalLog:      {m.get('HasTerminalLog', False)}")
+        lines.append(f"  Bookmarks:           {bookmark_count}")
         lines.append(f"  Layouts ({len(layouts)}):         {', '.join(layouts) if layouts else '(none)'}")
         lines.append(f"  Airport GeoJSON ({len(airport_geojsons)}): {', '.join(airport_geojsons) if airport_geojsons else '(none)'}")
         if "LayoutFormatVersion" in m:
@@ -1050,6 +1062,29 @@ def cmd_terminal_log(args: argparse.Namespace) -> int:
             write_output(_format_srt(matched, args.from_seconds or 0.0, args.hold, args.offset, args.captions), args.out)
         else:
             lines = [f"t={e.get('ElapsedSeconds', 0):.1f}  {e.get('Kind', '?')}  {e.get('Callsign', '')}  {e.get('Message', '')}" for e in matched]
+            write_output("\n".join(lines), args.out)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: bookmarks
+# ---------------------------------------------------------------------------
+
+
+def cmd_bookmarks(args: argparse.Namespace) -> int:
+    with BundleReader(args.bundle) as reader:
+        bookmarks = reader.read_bookmarks()
+        if bookmarks is None:
+            print(f"no bookmarks in {args.bundle}", file=sys.stderr)
+            return 1
+
+        if args.json:
+            write_output(json.dumps(bookmarks, indent=2), args.out)
+        else:
+            lines = [
+                f"t={b['TimeSeconds']:.1f}  {b.get('Callsign') or '-'}  {b.get('Name') or '(unnamed)'}  {b.get('CreatorInitials') or '-'}"
+                for b in bookmarks
+            ]
             write_output("\n".join(lines), args.out)
     return 0
 
@@ -2441,6 +2476,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_term.add_argument("--hold", type=float, default=4.0, help="caption hold seconds when no cue follows (default 4.0; --srt only)")
     p_term.add_argument("--offset", type=float, default=0.0, help="seconds added to every caption start (default 0; --srt only)")
     p_term.set_defaults(func=cmd_terminal_log)
+
+    p_bm = sub.add_parser("bookmarks", help="timeline bookmarks and FLAG notes by time: time, callsign, name, creator")
+    _add_bundle_arg(p_bm)
+    _add_out_arg(p_bm)
+    p_bm.add_argument("--json", action="store_true", help="structured JSON output")
+    p_bm.set_defaults(func=cmd_bookmarks)
 
     p_hist = sub.add_parser("history", help="per-callsign chronological events (commands + phase / route / target / approach changes)")
     _add_bundle_arg(p_hist)

@@ -1365,6 +1365,15 @@ public static class CommandRegistry
                 ]
             ),
             Cmd(
+                CanonicalCommandType.Flag,
+                "Flag",
+                "Sim Control",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["FLAG"],
+                [O(null, [R("note", "free text")], "Bookmark this moment with a note, about the aircraft named before FLAG if any")]
+            ),
+            Cmd(
                 Add,
                 "Add Aircraft",
                 "Sim Control",

@@ -6,8 +6,8 @@ namespace Yaat.Sim.Simulation;
 // host's one broadcast. The verb bodies live in Simulation/Bookmarks/BookmarkCommandHandler.cs; the room's bookmark
 // RPCs — the client's bookmark buttons, which place a bookmark at a time of their choosing rather than at the current
 // second — call the bodies here directly. Bookmarks are timeline-global metadata rather than per-tick simulation
-// state, deliberately outside the snapshot (see SimScenarioState.Bookmarks), and the BM verb is never recorded: a
-// rewind carries the list over verbatim instead of replaying the adds.
+// state, deliberately outside the snapshot (see SimScenarioState.Bookmarks), and the BM and FLAG verbs are never
+// recorded: a rewind carries the list over verbatim instead of replaying the adds.
 public sealed partial class SimulationEngine
 {
     /// <summary>Cap on the number of shared timeline bookmarks per scenario.</summary>
@@ -37,7 +37,20 @@ public sealed partial class SimulationEngine
     /// Adds a shared timeline bookmark. The id is minted here; <paramref name="initials"/> records who created it.
     /// The message carries the new id.
     /// </summary>
-    public CommandResult AddBookmark(double timeSeconds, string? name, string? initials)
+    public CommandResult AddBookmark(double timeSeconds, string? name, string? initials) =>
+        AppendBookmark(id => new TimelineBookmark(id, timeSeconds, NormalizeBookmarkText(name), NormalizeBookmarkText(initials)));
+
+    /// <summary>
+    /// Adds a bookmark named by <paramref name="note"/> at the scenario's current second, about the aircraft
+    /// <paramref name="callsign"/> names (null for none). It counts against the same cap; the message carries the new id.
+    /// </summary>
+    public CommandResult AddFlag(string note, string? callsign, string? initials) =>
+        AppendBookmark(id => new TimelineBookmark(id, Scenario!.ElapsedSeconds, NormalizeBookmarkText(note), NormalizeBookmarkText(initials))
+        {
+            Callsign = callsign,
+        });
+
+    private CommandResult AppendBookmark(Func<string, TimelineBookmark> create)
     {
         if (Scenario is not { } scenario)
         {
@@ -50,7 +63,7 @@ public sealed partial class SimulationEngine
         }
 
         string id = $"bm-{scenario.NextBookmarkId++}";
-        scenario.Bookmarks.Add(new TimelineBookmark(id, timeSeconds, NormalizeBookmarkText(name), NormalizeBookmarkText(initials)));
+        scenario.Bookmarks.Add(create(id));
         MarkBookmarksChanged();
         return new CommandResult(true, id);
     }
