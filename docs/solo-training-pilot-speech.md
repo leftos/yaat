@@ -174,7 +174,9 @@ A stand by answers a call, so with neither it is refused (`Stand by: no pilot ha
 
 **Heard requests.** `PilotRequestTracker.RecordRequest` sets `PilotPendingRequest.AwaitingAir` when the request's line is queued, and its first clean airing stamps `HeardAtSeconds` with the second that airing ends (its start plus `FrequencyState.EstimateAirtimeSeconds`); a later re-ask does not move it.
 
-The controller AI neither answers a request nor counts it as unanswered until `IsHeardBy` holds: not unheard, not awaiting the air, and the airing over. A request that waits for no airing, a monitoring pilot's silent call among them, counts as heard from when it was asked.
+The controller AI does not answer a request until `IsHeardBy` holds: not unheard, not awaiting the air, and the airing over. A request that waits for no airing, a monitoring pilot's silent call among them, counts as heard from when it was asked.
+
+`PilotPendingRequest.HasBeenHeardBy` says whether a controller has heard the request at least once, whatever became of a later repeat. AI Ground's warnings about an unanswered or a long-waiting pilot (`UnansweredPilotRequestRule`, `LongWaitRule`) go by it, so a garbled repeat neither closes nor reopens one.
 
 The training DTO hides what the student has not heard: `PendingPilotRequest` is null while the request is unheard, and `HasMadeInitialContact` is false for an unacknowledged contact while `AircraftState.HasQueuedRecall` is set ([training-hub-contract.md](training-hub-contract.md)).
 

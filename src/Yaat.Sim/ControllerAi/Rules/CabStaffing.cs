@@ -16,7 +16,7 @@ public static class CabStaffing
             return false;
         }
 
-        if (scope.Tick.Staffing.ActivePositions.Any(p => (p.Role == ControlRole.Local) && Covers(p, airport)))
+        if (ActivePosition(scope, ControlRole.Local, airport) is not null)
         {
             return true;
         }
@@ -24,6 +24,21 @@ public static class CabStaffing
         IReadOnlyList<AiPositionConfig> catalog = LocalCatalog(scope, airport);
         return (scope.Tick.Staffing.PersonWorksUnstaffedTower && (catalog.Count > 0)) || catalog.Any(p => scope.Tick.Staffing.IsHumanHeld(p));
     }
+
+    /// <summary>
+    /// Whether a person works the airport's tower: its Local is staffed (<see cref="LocalIsStaffed"/>) and no AI Local position covers it.
+    /// </summary>
+    public static bool PersonWorksTower(AiRuleScope scope, string? airport) =>
+        !string.IsNullOrWhiteSpace(airport) && ActivePosition(scope, ControlRole.Local, airport) is null && LocalIsStaffed(scope, airport);
+
+    /// <summary>
+    /// Whether the scope's position is the one AI position that watches the airport's departure queues: its AI Local, else, with none,
+    /// its AI Ground.
+    /// </summary>
+    public static bool WatchesDepartureQueues(AiRuleScope scope, string? airport) =>
+        !string.IsNullOrWhiteSpace(airport)
+        && (ActivePosition(scope, ControlRole.Local, airport) ?? ActivePosition(scope, ControlRole.Ground, airport)) is { } watcher
+        && string.Equals(watcher.PositionId, scope.Position.PositionId, StringComparison.Ordinal);
 
     /// <summary>
     /// The Local position a pilot at the airport is told to contact, by callsign: the catalog's first, while somebody works one.
@@ -47,6 +62,9 @@ public static class CabStaffing
             scope.Tick.Scenario.ControllerAi?.RoleOverrides ?? new Dictionary<string, ControlRole>(StringComparer.Ordinal);
         return [.. AiPositionResolver.Catalog(config, airport, overrides).Where(p => (p.Role == ControlRole.Local) && Covers(p, airport))];
     }
+
+    private static AiPositionConfig? ActivePosition(AiRuleScope scope, ControlRole role, string airport) =>
+        scope.Tick.Staffing.ActivePositions.FirstOrDefault(p => (p.Role == role) && Covers(p, airport));
 
     private static bool Covers(AiPositionConfig position, string airport) =>
         position.AirportIds.Any(id => NavigationDatabase.AirportIdsMatch(id, airport));

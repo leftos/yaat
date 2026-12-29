@@ -24,11 +24,20 @@ public sealed partial class SimulationWorld
         }
     }
 
+    private static void StampUnrecordedHearing(PilotPendingRequest request)
+    {
+        if (request is { HeardAtSeconds: null, Unheard: false, AwaitingAir: false })
+        {
+            request.HeardAtSeconds = request.FirstRequestedAtSeconds;
+        }
+    }
+
     /// <summary>
     /// Marks the speaking aircraft's pending request unheard when the line that voices it went out garbled, and heard again
     /// when it goes out clean (its re-call, or a later re-ask of the same words), so a controller AI answers only what it
     /// heard. The first clean airing of a request still awaiting the air, keyed at <paramref name="elapsedSeconds"/>, also
-    /// records the second it ends (<see cref="PilotPendingRequest.HeardAtSeconds"/>).
+    /// records the second it ends (<see cref="PilotPendingRequest.HeardAtSeconds"/>). A garbled line first stamps a request
+    /// already heard with no airing recorded, so the hearing outlives it.
     /// </summary>
     private void MarkRequestHeard(PilotTransmission transmission, double elapsedSeconds)
     {
@@ -37,6 +46,11 @@ public sealed partial class SimulationWorld
             && string.Equals(transmission.Text, request.LastPilotLine, StringComparison.Ordinal)
         )
         {
+            if (transmission.IsGarbled)
+            {
+                StampUnrecordedHearing(request);
+            }
+
             request.Unheard = transmission.IsGarbled;
             if (!transmission.IsGarbled && (request is { AwaitingAir: true, HeardAtSeconds: null }))
             {

@@ -187,6 +187,11 @@ public sealed class PilotPendingRequest
     /// <summary>Whether a controller has heard the request at <paramref name="nowSeconds"/>: a call still queued or garbled is not heard.</summary>
     public bool IsHeardBy(double nowSeconds) => !Unheard && !AwaitingAir && (nowSeconds >= ControllerHeardAtSeconds);
 
+    /// <summary>
+    /// Whether a controller has heard the request at least once by <paramref name="nowSeconds"/>, whatever became of a later repeat.
+    /// </summary>
+    public bool HasBeenHeardBy(double nowSeconds) => HeardAtSeconds is { } heardAt ? (nowSeconds >= heardAt) : IsHeardBy(nowSeconds);
+
     public bool IsOpen => ResponseState is PilotPendingRequestResponseState.None or PilotPendingRequestResponseState.Standby;
 
     /// <summary>

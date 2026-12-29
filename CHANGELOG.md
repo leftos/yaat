@@ -12,6 +12,7 @@
 - LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 - FLAG and a note, or Flag… in an aircraft's or terminal line's right-click menu, bookmarks the moment on the timeline and names the aircraft.
+- With AI Ground on, a stalled departure queue gives one warning for the whole queue, and a taxi request left waiting for minutes gives its own.
 - With only AI Ground staffed, somebody in the room works Tower: Ground asks in the terminal before crossing a runway in use, and you answer with CROSS.
 
 ### Changed

@@ -85,6 +85,74 @@ public sealed class HeardRequestTests
     }
 
     [Fact]
+    public void UnansweredRequest_StaysOneWarningThroughAGarbledRepeat()
+    {
+        (SimulationEngine engine, AiPositionConfig ground) = Loaded(AiTestFixture.ParkedAtOak);
+        AircraftState aircraft = Aircraft(engine, AiTestFixture.Callsign);
+        PilotPendingRequest request = Call(aircraft, PilotPendingRequestKind.Taxi, 0);
+        DrainUntilHeard(engine, request, 0);
+        ReAsk(aircraft, request.NextFollowUpDueSeconds);
+        double askedAgain = request.LastRequestedAtSeconds;
+        var probe = new RuleProbe(engine, ground);
+        var rule = new UnansweredPilotRequestRule();
+
+        rule.Evaluate(probe.Scope([aircraft], askedAgain + 1));
+        Assert.Equal(AiAnomalyEventKind.Opened, Assert.Single(UnansweredEvents(engine)).Event);
+
+        request.Unheard = true;
+        rule.Evaluate(probe.Scope([aircraft], askedAgain + 2));
+
+        Assert.Empty(UnansweredEvents(engine));
+        Assert.True(Unanswered(engine, ground), "the garbled repeat closed the warning");
+    }
+
+    [Fact]
+    public void RequestWithNoRecordedAiring_StaysHeardThroughAGarbledRepeat()
+    {
+        (SimulationEngine engine, AiPositionConfig ground) = Loaded(TwoParked);
+        AircraftState aircraft = Aircraft(engine, AiTestFixture.Callsign);
+        AircraftState other = Aircraft(engine, Other);
+        PilotPendingRequest request = RecordUnqueued(aircraft);
+        RecordUnqueued(other);
+        double askedAgain = request.NextFollowUpDueSeconds;
+        ReAsk(aircraft, askedAgain);
+        ReAsk(other, askedAgain);
+        var probe = new RuleProbe(engine, ground);
+        var unanswered = new UnansweredPilotRequestRule();
+        unanswered.Evaluate(probe.Scope([aircraft], askedAgain));
+        Assert.Equal(AiAnomalyEventKind.Opened, Assert.Single(UnansweredEvents(engine)).Event);
+
+        int seed = CollisionSeed([.. aircraft.PendingPilotTransmissions, .. other.PendingPilotTransmissions], askedAgain, aircraft);
+        engine.World.DrainReadyPilotTransmissions(askedAgain, seed, studentPosition: null, radioCollisions: true);
+        Assert.True(request.Unheard);
+
+        Assert.True(request.HasBeenHeardBy(askedAgain + 1));
+        unanswered.Evaluate(probe.Scope([aircraft], askedAgain + 1));
+        Assert.Empty(UnansweredEvents(engine));
+        Assert.True(Unanswered(engine, ground), "the garbled repeat closed the warning");
+        new LongWaitRule().Evaluate(probe.Scope([aircraft], LongWaitRule.WaitSeconds));
+        Assert.True(engine.Scenario!.AiAnomalies.IsOpen(AiAnomalyKind.LongWait, ground.PositionId, AiTestFixture.Callsign));
+    }
+
+    [Fact]
+    public void RequestGarbledEveryTimeSoFar_OpensNoUnansweredWarning()
+    {
+        (SimulationEngine engine, AiPositionConfig ground) = Loaded(AiTestFixture.ParkedAtOak);
+        AircraftState aircraft = Aircraft(engine, AiTestFixture.Callsign);
+        PilotPendingRequest request = Call(aircraft, PilotPendingRequestKind.Taxi, 0);
+        // As a garbled airing leaves it: the line off the pilot's queue, the request still unheard.
+        aircraft.PendingPilotTransmissions.Clear();
+        request.Unheard = true;
+        ReAsk(aircraft, request.NextFollowUpDueSeconds);
+        var probe = new RuleProbe(engine, ground);
+
+        new UnansweredPilotRequestRule().Evaluate(probe.Scope([aircraft], request.LastRequestedAtSeconds + 1));
+
+        Assert.Null(request.HeardAtSeconds);
+        Assert.Empty(UnansweredEvents(engine));
+    }
+
+    [Fact]
     public void HeldPushback_IsFlaggedByItsAgeFromWhenItWasHeard()
     {
         (SimulationEngine engine, AiPositionConfig ground) = Loaded(JetOnS7);
@@ -236,6 +304,36 @@ public sealed class HeardRequestTests
         return PilotRequestTracker.RecordRequest(aircraft, kind, now, line, PilotRequestContext.Facility(Facility));
     }
 
+    /// <summary>A taxi request made at second 0 with no line queued for it, so no airing is ever recorded.</summary>
+    private static PilotPendingRequest RecordUnqueued(AircraftState aircraft) =>
+        PilotRequestTracker.RecordRequest(
+            aircraft,
+            PilotPendingRequestKind.Taxi,
+            0,
+            PilotResponder.BuildReadyToTaxi(aircraft, Facility, "A"),
+            PilotRequestContext.Facility(Facility)
+        );
+
+    private static int CollisionSeed(IReadOnlyList<PilotTransmission> lines, double at, AircraftState aircraft)
+    {
+        var collisions = new RadioCollisionSettings(true, SimulationWorld.FrequencyKeyFor(aircraft.TunedPosition));
+        for (int seed = 0; seed <= 999; seed++)
+        {
+            var replica = new FrequencyState();
+            foreach (PilotTransmission line in lines)
+            {
+                replica.Enqueue(line);
+            }
+
+            if (replica.DequeueReady(at, seed, collisions).Count == 2)
+            {
+                return seed;
+            }
+        }
+
+        throw new InvalidOperationException("No seed from 0 to 999 makes the two calls collide.");
+    }
+
     private static void ReAsk(AircraftState aircraft, double now) =>
         Assert.True(PilotRequestTracker.TryQueueFollowUp(aircraft, now, studentPosition: null, _ => null));
 
@@ -266,6 +364,9 @@ public sealed class HeardRequestTests
 
     private static bool Unanswered(SimulationEngine engine, AiPositionConfig ground) =>
         engine.Scenario!.AiAnomalies.IsOpen(AiAnomalyKind.UnansweredPilotRequest, ground.PositionId, AiTestFixture.Callsign);
+
+    private static List<AiAnomalyEvent> UnansweredEvents(SimulationEngine engine) =>
+        [.. engine.Scenario!.AiAnomalies.Drain().Where(e => e.Kind == AiAnomalyKind.UnansweredPilotRequest)];
 
     private static bool Held(SimulationEngine engine, AiPositionConfig ground) =>
         engine.Scenario!.AiAnomalies.IsOpen(AiAnomalyKind.PushbackHeld, ground.PositionId, AiTestFixture.Callsign);

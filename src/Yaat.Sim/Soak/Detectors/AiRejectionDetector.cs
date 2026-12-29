@@ -8,7 +8,8 @@ namespace Yaat.Sim.Soak.Detectors;
 /// is deduplicated by (position, verb, reason template) with the callsigns attached as occurrences; the reason
 /// template drops a trailing parenthesized suffix and replaces every digit run with '#'. PushbackHeld,
 /// CoordinationTimeout and UnansweredPilotRequest map one-to-one as open/close episodes owning their callsign.
-/// StuckAircraft stays in the anomaly log only (the stuck-aircraft detector owns that condition).
+/// StuckAircraft stays in the anomaly log only (the stuck-aircraft detector owns that condition), as do
+/// DepartureQueueStalled and LongWait, which make no finding.
 /// </summary>
 public sealed class AiRejectionDetector(FindingAggregator aggregator) : ISoakDetector
 {

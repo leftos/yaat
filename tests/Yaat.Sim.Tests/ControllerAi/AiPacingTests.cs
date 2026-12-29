@@ -48,6 +48,7 @@ public class AiPacingTests
             new RunwayCrossingRule(),
             new StuckAircraftRule(),
             new UnansweredPilotRequestRule(),
+            new LongWaitRule(),
         ];
         Assert.Equal(
             typeof(IDecisionRule).Assembly.GetTypes().Count(type => type.IsClass && !type.IsAbstract && type.IsAssignableTo(typeof(IDecisionRule))),

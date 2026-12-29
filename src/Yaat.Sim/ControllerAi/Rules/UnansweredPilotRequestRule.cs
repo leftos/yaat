@@ -23,8 +23,8 @@ public sealed class UnansweredPilotRequestRule : IDecisionRule
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
             PilotPendingRequest? request = aircraft.PendingPilotRequest;
-            // A call still queued, on the air or garbled is not heard, so it is not one the controller left unanswered.
-            if (request is not { IsOpen: true } || !request.IsHeardBy(scope.Now) || !Answers(scope.Position.Role, request.Kind))
+            // A call never yet heard (queued, on the air or garbled) is not one left unanswered; a garbled repeat does not undo a hearing.
+            if (request is not { IsOpen: true } || !request.HasBeenHeardBy(scope.Now) || !Answers(scope.Position.Role, request.Kind))
             {
                 continue;
             }

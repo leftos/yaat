@@ -109,6 +109,16 @@ public sealed class RequestHeardAtTests
     }
 
     [Fact]
+    public void CallGarbledTheFirstTime_WasNeverHeard()
+    {
+        (SimulationEngine engine, PilotPendingRequest request, _, _) = GarbledPair();
+
+        Assert.True(request.AwaitingAir);
+        Assert.Null(request.HeardAtSeconds);
+        Assert.False(request.HasBeenHeardBy(engine.Scenario!.ElapsedSeconds + 1000));
+    }
+
+    [Fact]
     public void GarbledCall_IsHeardFromTheEndOfItsRecall()
     {
         (SimulationEngine engine, PilotPendingRequest request, AircraftState aircraft, int seed) = GarbledPair();

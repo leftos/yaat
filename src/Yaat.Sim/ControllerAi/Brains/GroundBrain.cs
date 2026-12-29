@@ -18,6 +18,7 @@ public sealed class GroundBrain : IPositionBrain
     [
         new StuckAircraftRule(),
         new UnansweredPilotRequestRule(),
+        new LongWaitRule(),
         new ConflictAlertInAiJurisdictionRule(),
     ];
     private readonly HandToLocalRule _handToLocal = new();

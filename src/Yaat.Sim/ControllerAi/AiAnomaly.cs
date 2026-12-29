@@ -15,6 +15,17 @@ public enum AiAnomalyKind
     /// </summary>
     UnansweredPilotRequest,
 
+    /// <summary>
+    /// A departure queue's front aircraft has stood at the departure bar past the watchdog window with others behind it. The subject is
+    /// the runway end: one episode for the queue, in place of one for each aircraft in it.
+    /// </summary>
+    DepartureQueueStalled,
+
+    /// <summary>
+    /// A taxi request this Ground position has heard is still without a taxi long after its first ask, whatever was answered.
+    /// </summary>
+    LongWait,
+
     /// <summary>A handoff to or from this position stayed pending past the auto-accept delay plus a grace period.</summary>
     HandoffUnaccepted,
 
@@ -144,7 +155,7 @@ public sealed record AiAnomalyReport
         Callsign = callsign;
     }
 
-    /// <summary>The aircraft the anomaly is about; null for one about a pair, an airport or a rule.</summary>
+    /// <summary>The aircraft the anomaly is about; null for one about a pair, a queue, an airport or a rule.</summary>
     public string? Callsign { get; }
 
     public static AiAnomalyReport Of(AiAnomalyEvent anomaly) =>
@@ -153,6 +164,8 @@ public sealed record AiAnomalyReport
             AiAnomalyKind.CommandRejected => new(anomaly, "command refused", anomaly.SubjectKey, null),
             AiAnomalyKind.StuckAircraft => new(anomaly, "aircraft not moving", anomaly.SubjectKey, null),
             AiAnomalyKind.UnansweredPilotRequest => new(anomaly, "pilot waiting without an answer", anomaly.SubjectKey, null),
+            AiAnomalyKind.DepartureQueueStalled => new(anomaly, "departure queue not moving", null, anomaly.SubjectKey),
+            AiAnomalyKind.LongWait => new(anomaly, "pilot waiting too long", anomaly.SubjectKey, null),
             AiAnomalyKind.HandoffUnaccepted => new(anomaly, "handoff not accepted", anomaly.SubjectKey, null),
             AiAnomalyKind.ConflictAlertInAiJurisdiction => new(anomaly, "conflict alert", null, anomaly.Detail),
             AiAnomalyKind.CoordinationTimeout => new(anomaly, "no answer from Tower", anomaly.SubjectKey, null),
