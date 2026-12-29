@@ -74,7 +74,11 @@ public static class PilotWords
             or ClosedTrafficRequestItem
             or OnFinalApproachItem
             or OnFinalMilesItem => new CallFraming(true, CallsignPlace.First, CallsignPlace.Left),
-            InitialContactRecallItem => new CallFraming(true, CallsignPlace.First, CallsignPlace.First),
+            InitialContactRecallItem or TowerCheckInItem or RadarCheckInItem or VfrCheckInItem => new CallFraming(
+                true,
+                CallsignPlace.First,
+                CallsignPlace.First
+            ),
             ApproachAssignmentRequestItem => new CallFraming(false, CallsignPlace.Last, CallsignPlace.Left),
             NothingToRepeatItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
             CallsignOnlyItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.First),
@@ -119,14 +123,18 @@ public static class PilotWords
             ApproachAssignmentRequestItem => Phrase.Plain("request approach assignment."),
             NothingToRepeatItem => Phrase.Plain("I didn't say anything"),
             CallsignOnlyItem => Phrase.None,
+            TowerCheckInItem checkIn => CheckInWords.Tower(checkIn),
+            RadarCheckInItem checkIn => CheckInWords.Radar(checkIn),
+            VfrCheckInItem checkIn => CheckInWords.Vfr(checkIn),
             _ => throw new ArgumentException($"Unknown pilot call {item.GetType().Name}", nameof(item)),
         };
 
+    // A check-in's words start with their own comma, since every part of them can be missing.
     private static string Joiner(PilotCallItem item) =>
         item switch
         {
             RequestItem or HoldingShortReadyItem or LinedUpReadyItem or OnFinalMilesItem => " ",
-            CallsignOnlyItem => "",
+            CallsignOnlyItem or TowerCheckInItem or RadarCheckInItem or VfrCheckInItem => "",
             _ => ", ",
         };
 
@@ -164,7 +172,7 @@ public static class PilotWords
         return Phrase.Plain(", ") + words;
     }
 
-    private static Phrase Altitude(int feet) => new(Compact.Altitude(feet), NumberWords.Altitude(feet));
+    internal static Phrase Altitude(int feet) => new(Compact.Altitude(feet), NumberWords.Altitude(feet));
 
     private static Phrase ReleaseRequest(ReleaseRequestItem item) =>
         Phrase.Runway(item.Runway)
@@ -190,12 +198,17 @@ public static class PilotWords
 
     private static Phrase ClosedTrafficRequest(ClosedTrafficRequestItem item)
     {
-        string unit = item.Miles == 1 ? "mile" : "miles";
-        var distance = new Phrase($"{item.Miles.ToString(CultureInfo.InvariantCulture)} {unit}", $"{NumberWords.Digits(item.Miles, 0)} {unit}");
-        return distance
-            + Phrase.Plain($" {Compass.Word(item.Direction)} at ")
+        return Position(item.Miles, item.Direction)
+            + Phrase.Plain(" at ")
             + Altitude(item.AltitudeFt)
             + Phrase.Plain($", request closed traffic{AtisClause(item.Atis)}.");
+    }
+
+    /// <summary>A position from a field: "5 miles south", "five miles south".</summary>
+    internal static Phrase Position(int miles, CompassPoint direction)
+    {
+        string rest = $" {(miles == 1 ? "mile" : "miles")} {Compass.Word(direction)}";
+        return new Phrase(miles.ToString(CultureInfo.InvariantCulture), NumberWords.Digits(miles, 0)) + Phrase.Plain(rest);
     }
 
     private static Phrase RequestWords(RequestItem request)

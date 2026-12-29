@@ -846,18 +846,6 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Terminal (compact, ICAO) form of the aircraft's own callsign with the "heavy"/"super"
-    /// wake-class suffix appended when applicable — the terminal counterpart to
-    /// <see cref="SpokenOwnCallsign"/>, used where a builder echoes the callsign inline in the
-    /// terminal SAY text (the airborne check-in).
-    /// </summary>
-    private static string TerminalOwnCallsign(AircraftState aircraft)
-    {
-        string? suffix = WakeClassSuffix(aircraft);
-        return suffix is null ? aircraft.Callsign : $"{aircraft.Callsign} {suffix}";
-    }
-
-    /// <summary>
     /// The wake-class identification word a pilot appends to its own call sign per AIM 4-2-4.a.5:
     /// "heavy" for the Heavy weight class, "super" for the Super class, or <see langword="null"/>
     /// for Large/Small aircraft that carry no suffix.
@@ -890,14 +878,7 @@ public static partial class PilotResponder
         return scenario.ArtccConfig.AirportHasAtis(scenario.PrimaryAirportId) ? letter : null;
     }
 
-    /// <summary>
-    /// The ", with information X" ATIS clause a pilot appends on initial contact, or empty when
-    /// <paramref name="atisLetter"/> is null/empty (the field has no ATIS — clause suppressed). The
-    /// leading comma is included so the clause inserts mid-sentence or appends before the period;
-    /// the terminal and spoken forms are identical.
-    /// </summary>
-    private static string AtisInfoClause(string? atisLetter) => PilotWords.AtisClause(AtisLetterOf(atisLetter));
-
+    /// <summary>The letter as the shared library takes it; null when none is stated (the field has no ATIS).</summary>
     private static char? AtisLetterOf(string? atisLetter) => string.IsNullOrEmpty(atisLetter) ? null : atisLetter[0];
 
     /// <summary>
@@ -905,6 +886,12 @@ public static partial class PilotResponder
     /// </summary>
     private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item) =>
         SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left), item);
+
+    /// <summary>
+    /// Words a pilot's first call in the air to <paramref name="facility"/>, or its re-call: the written text carries the callsign too.
+    /// </summary>
+    private static PilotSpeechText SayCheckIn(AircraftState aircraft, string facility, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.First), item);
 
     /// <summary>Words a pilot's own call in the shared phraseology library.</summary>
     private static PilotSpeechText SayCall(AircraftState aircraft, Framing framing, PilotCallItem item)
@@ -4705,18 +4692,13 @@ public static partial class PilotResponder
             return null;
         }
 
-        string spoken = SpokenOwnCallsign(aircraft);
-        string? atisLetter = ResolvePrimaryFieldAtisLetter(scenario);
         // Pilots state altitudes to the nearest 100 ft — there is no phraseology for tens/units.
         // Rounding here also makes the FL gate (% 100 == 0) pass for every airborne check-in.
         int altitudeFt = (int)(Math.Round(aircraft.Altitude / 100.0) * 100);
-
-        if (aircraft.FlightPlan.IsVfr)
-        {
-            var voice = new VfrCheckInVoice(positionType, facilityCallName, spoken, altitudeFt, atisLetter);
-            return BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, new VfrCheckInAirspace(airspace, airportLookup), voice);
-        }
-        return BuildIfrAirborne(aircraft, positionType, facilityCallName, spoken, altitudeFt, atisLetter);
+        var call = new AirborneCheckInCall(positionType, facilityCallName, altitudeFt, AtisLetterOf(ResolvePrimaryFieldAtisLetter(scenario)));
+        return aircraft.FlightPlan.IsVfr
+            ? BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, new VfrCheckInAirspace(airspace, airportLookup), call)
+            : BuildIfrAirborne(aircraft, call);
     }
 
     /// <summary>
@@ -4746,146 +4728,93 @@ public static partial class PilotResponder
     /// the terminal form carries the callsign inline, the spoken form spells it.
     /// </summary>
     internal static PilotSpeechText BuildInitialContactRecall(AircraftState aircraft, string facilityCallName) =>
-        SayCall(
-            aircraft,
-            new Framing(new Name(facilityCallName, facilityCallName), CallsignPlace.First, CallsignPlace.First),
-            new InitialContactRecallItem()
-        );
+        SayCheckIn(aircraft, facilityCallName, new InitialContactRecallItem());
 
-    /// <summary>The spoken parts of a VFR airborne check-in that <see cref="BuildAirborneCheckIn"/> resolves for the student.</summary>
-    private sealed record VfrCheckInVoice(string PositionType, string FacilityCallName, string Spoken, int AltitudeFt, string? AtisLetter);
+    /// <summary>What <see cref="BuildAirborneCheckIn"/> resolves for the student, whatever the flight rules.</summary>
+    private sealed record AirborneCheckInCall(string PositionType, string FacilityCallName, int AltitudeFt, char? AtisLetter);
 
     /// <summary>What a VFR airborne check-in reads the Class B ahead and its destination from.</summary>
-    private readonly record struct VfrCheckInAirspace(AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
+    internal readonly record struct VfrCheckInAirspace(AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
 
     // Climb/descent vs level deadband for the check-in vertical-state verb — below this the
     // aircraft is reported "level" rather than "leaving X climbing/descending".
     private const double VerticalTrendThresholdFt = 200;
 
-    private static PilotSpeechText BuildIfrAirborne(
-        AircraftState aircraft,
-        string positionType,
-        string facilityCallName,
-        string spoken,
-        int altitudeFt,
-        string? atisLetter
-    )
+    private static PilotSpeechText BuildIfrAirborne(AircraftState aircraft, AirborneCheckInCall call)
     {
-        string callsign = TerminalOwnCallsign(aircraft);
-        string info = AtisInfoClause(atisLetter);
-        (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
-        if (positionType == "TWR")
+        AssignedVector assigned = AssignedVectorOf(aircraft.Targets);
+        if (call.PositionType == "TWR")
         {
-            // Direct-to-tower IFR is rare. Mention destination runway if known; otherwise drop the runway clause.
-            string? rwy = aircraft.Procedure.DestinationRunway;
-            string rwyClauseTts = !string.IsNullOrEmpty(rwy) ? ", runway " + PhraseologyVerbalizer.SpellRunway(rwy) : "";
-            string rwyClauseTerm = !string.IsNullOrEmpty(rwy) ? ", runway " + PhraseologyVerbalizer.CompactRunway(rwy) : "";
-            return new PilotSpeechText(
-                $"{facilityCallName}, {callsign}{rwyClauseTerm}{assignedTermPart}{info}.",
-                $"{facilityCallName}, {spoken}{rwyClauseTts}{assignedTtsPart}{info}."
-            );
+            // Direct-to-tower IFR is rare. The destination runway is named if known.
+            return SayCheckIn(aircraft, call.FacilityCallName, new TowerCheckInItem(aircraft.Procedure.DestinationRunway, assigned, call.AtisLetter));
         }
 
-        (string? clauseTerm, string? clauseTts, bool isDeparture) = BuildVerticalStateClause(aircraft, altitudeFt);
-        bool isFlightLevel = altitudeFt >= 18000;
-        // Departures (climbing / climb-via) reference the departure ATIS via the tower, not arrival
-        // ATIS — drop the suffix. Class A enroute (CTR ≥ FL180) has no airport ATIS reference.
-        bool dropAtis = isDeparture || (positionType == "CTR" && isFlightLevel);
-        string atisSuffix = dropAtis ? "" : info;
-
-        string clauseTermPart = clauseTerm.Length == 0 ? "" : ", " + clauseTerm;
-        string clauseTtsPart = clauseTts.Length == 0 ? "" : ", " + clauseTts;
-
-        return new PilotSpeechText(
-            $"{facilityCallName}, {callsign}{clauseTermPart}{assignedTermPart}{atisSuffix}.",
-            $"{facilityCallName}, {spoken}{clauseTtsPart}{assignedTtsPart}{atisSuffix}."
-        );
+        VerticalState? vertical = VerticalStateOf(aircraft, call.AltitudeFt);
+        bool statesAtis = CheckInStatesAtis(call.PositionType, call.AltitudeFt, IsDepartureCheckIn(aircraft, vertical));
+        return SayCheckIn(aircraft, call.FacilityCallName, new RadarCheckInItem(vertical, assigned, statesAtis ? call.AtisLetter : null));
     }
 
     /// <summary>
-    /// The assigned-heading and assigned-speed clause a pilot states on initial contact, each part already carrying
-    /// its leading ", " (and empty when nothing stands). AIM 4-4-12.l has the pilot state an ATC-assigned speed on
-    /// initial contact (e.g. "level one two thousand, assigned two five zero knots"); a vector takes the same
-    /// courtesy ("heading two seven zero"). Heading first when both stand.
+    /// Whether an IFR check-in to approach or center states the ATIS. A departure references the departure ATIS via the tower,
+    /// not the arrival one, and a center check-in in Class A (at or above FL180) has no airport ATIS to reference.
     /// </summary>
-    private static (string Term, string Tts) AssignedVectorClause(AircraftState aircraft)
-    {
-        (string speedTerm, string speedTts) = AssignedSpeedClause(aircraft.Targets);
-        if (aircraft.Targets.AssignedMagneticHeading is not { } heading)
-        {
-            return Claused(speedTerm, speedTts);
-        }
-
-        string headingTerm = "heading " + PhraseologyVerbalizer.HeadingNumber(heading);
-        string headingTts = "heading " + PhraseologyVerbalizer.HeadingDigits(heading);
-        if (speedTerm.Length == 0)
-        {
-            return Claused(headingTerm, headingTts);
-        }
-        return Claused(headingTerm + ", " + speedTerm, headingTts + ", " + speedTts);
-    }
-
-    /// <summary>A clause prefixed with the comma that joins it to the sentence, or empty when there is no clause.</summary>
-    private static (string Term, string Tts) Claused(string term, string tts) => term.Length == 0 ? ("", "") : (", " + term, ", " + tts);
+    internal static bool CheckInStatesAtis(string positionType, int altitudeFt, bool isDeparture) =>
+        !isDeparture && !((positionType == "CTR") && (altitudeFt >= 18000));
 
     /// <summary>
-    /// The assigned-speed clause of an initial contact for whatever speed assignment stands in
-    /// <see cref="ControlTargets"/>: "assigned 250 knots" with its floor ("or greater") and ceiling ("or less")
-    /// forms, "assigned maximum forward speed" under SMAX, and the Mach form ("assigned Mach .78"). Empty when no
-    /// explicit speed is in force, and for one that names neither speed nor Mach. A scenario-preset speed counts:
-    /// the pilot states what stands, whoever put it there.
+    /// The heading and speed a pilot states as assigned on initial contact. AIM 4-4-12.l has the pilot state an ATC-assigned
+    /// speed on initial contact (e.g. "level one two thousand, assigned two five zero knots"); a vector takes the same
+    /// courtesy ("heading two seven zero").
     /// </summary>
-    private static (string Term, string Tts) AssignedSpeedClause(ControlTargets targets)
+    internal static AssignedVector AssignedVectorOf(ControlTargets targets) =>
+        new(targets.AssignedMagneticHeading is { } heading ? (int)Math.Round(heading.Degrees) : null, AssignedSpeedOf(targets));
+
+    /// <summary>
+    /// Whatever speed assignment stands in <see cref="ControlTargets"/>: maximum forward speed under SMAX, else knots with
+    /// their floor or ceiling, else a Mach number. Null when no explicit speed is in force, and for one that names neither
+    /// speed nor Mach. A scenario-preset speed counts: the pilot states what stands, whoever put it there.
+    /// </summary>
+    internal static AssignedSpeed? AssignedSpeedOf(ControlTargets targets)
     {
         if (!targets.HasExplicitSpeedCommand)
         {
-            return ("", "");
+            return null;
         }
 
         if (targets.SpeedMaxHeld)
         {
-            return ("assigned maximum forward speed", "assigned maximum forward speed");
+            return new AssignedSpeed.MaximumForward();
         }
 
         if (targets.AssignedSpeed is { } speed)
         {
-            int knots = (int)Math.Round(speed);
-            string bound =
-                (targets.SpeedFloor == speed) ? " or greater"
-                : (targets.SpeedCeiling == speed) ? " or less"
-                : "";
-            return ($"assigned {knots} knots{bound}", $"assigned {PhraseologyVerbalizer.SpeedWords(knots)} knots{bound}");
+            SpeedBound bound =
+                (targets.SpeedFloor == speed) ? SpeedBound.OrGreater
+                : (targets.SpeedCeiling == speed) ? SpeedBound.OrLess
+                : SpeedBound.None;
+            return new AssignedSpeed.Knots((int)Math.Round(speed), bound);
         }
 
-        if (targets.TargetMach is { } mach)
-        {
-            string machText = mach.ToString(".00", CultureInfo.InvariantCulture);
-            return ($"assigned Mach {machText}", $"assigned Mach {PhraseologyVerbalizer.MachWords(mach)}");
-        }
-
-        return ("", "");
+        return targets.TargetMach is { } mach ? new AssignedSpeed.Mach(mach) : null;
     }
 
     /// <summary>
-    /// Builds the vertical-state clause for an IFR airborne check-in. AIM 5-3-1.b.2.a gives the
-    /// "level" / "leaving (altitude), climbing to|descending to (altitude)" forms; descend-via / climb-via
-    /// (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID. Returns the terminal + TTS clause and whether
-    /// the aircraft is departing (climbing / climb-via) so the caller can drop the arrival ATIS.
-    /// Empty clause when the altitude is sub-reportable (rounds below 100 ft).
+    /// What an IFR check-in reports of the aircraft's altitude. AIM 5-3-1.b.2.a gives the "level" / "leaving (altitude),
+    /// climbing to|descending to (altitude)" forms; descend-via / climb-via (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID.
+    /// Null when the altitude is sub-reportable (rounds below 100 ft).
     /// </summary>
-    private static (string Term, string Tts, bool IsDeparture) BuildVerticalStateClause(AircraftState aircraft, int altitudeFt)
+    internal static VerticalState? VerticalStateOf(AircraftState aircraft, int altitudeFt)
     {
-        string altTerm = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
-        string altTts = AtcNumberParser.AltitudeToWords(altitudeFt);
-        if (altTerm.Length == 0 || altTts.Length == 0)
+        if (altitudeFt <= 0)
         {
-            return ("", "", false);
+            return null;
         }
 
-        if (aircraft.Procedure.StarViaMode && !string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId))
+        if (aircraft.Procedure.StarViaMode && (aircraft.Procedure.ActiveStarId is { Length: > 0 } starId))
         {
-            return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveStarId, "descending via", "arrival", isDeparture: false);
+            return Via(starId, altitudeFt, aircraft.Targets.AssignedAltitude, climbing: false);
         }
+
         // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): a bare "maintain" on a SID is a plain
         // climb to the altitude held, and a radar-vector SID under a TDLS-default climb via is cleared "maintain
         // (altitude)" instead (AIM 5-2-9.h.5).
@@ -4894,35 +4823,63 @@ public static partial class PilotResponder
             // Level at a top a lower filed cruise held below the cleared one vacates nothing: "level" (AIM 5-3-1.b.2.a),
             // never "for" an altitude already reached, which AIM 5-2-9.h.9 keeps for a top still being climbed to.
             return LevelBelowClimbViaTop(aircraft, altitudeFt)
-                ? LevelClause(altTerm, altTts, altitudeFt, isDeparture: true)
-                : BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
+                ? new VerticalState.Level(altitudeFt)
+                : Via(aircraft.Procedure.ActiveSidId!, altitudeFt, ViaClimbToAltitude(aircraft), climbing: true);
         }
 
+        return PlainVerticalState(aircraft, altitudeFt);
+    }
+
+    /// <summary>The climb, descent or level flight of an aircraft whose check-in names no procedure.</summary>
+    private static VerticalState PlainVerticalState(AircraftState aircraft, int altitudeFt)
+    {
         // A SID departure under a "maintain" is held at its TDLS initial altitude, which is no assigned altitude, and, under
         // a TDLS-default climb via on a radar-vector SID, at the climb-via target the clearance set; that is the altitude
         // the aircraft reports: the step-climb planner's target may be a lower restricted leg.
         double? clearedAltitude = aircraft.Targets.AssignedAltitude ?? SidHeldAltitudeFt(aircraft);
         double? trend = clearedAltitude ?? aircraft.Targets.TargetAltitude;
-        if (trend is { } target && Math.Abs(target - altitudeFt) > VerticalTrendThresholdFt)
-        {
-            bool climbing = target > altitudeFt;
-            string verb = climbing ? "climbing" : "descending";
-            (string toTerm, string toTts) = AltitudeClause(clearedAltitude);
-            // AIM 5-3-1.b.2.a: "leaving (altitude), climbing to|descending to (altitude)"; with none, the verb stands bare.
-            string towardsTerm = toTerm.Length == 0 ? "" : $" to{toTerm}";
-            string towardsTts = toTts.Length == 0 ? "" : $" to{toTts}";
-            return ($"leaving {altTerm}, {verb}{towardsTerm}", $"leaving {altTts}, {verb}{towardsTts}", climbing);
-        }
-
-        return LevelClause(altTerm, altTts, altitudeFt, isDeparture: false);
+        return (trend is { } target) && (Math.Abs(target - altitudeFt) > VerticalTrendThresholdFt)
+            ? new VerticalState.Leaving(altitudeFt, target > altitudeFt, ReportedAltitudeFt(clearedAltitude))
+            : new VerticalState.Level(altitudeFt);
     }
 
     /// <summary>
-    /// The level form of the vertical-state clause, "level (altitude)"; the FL form already reads as a maintained level, so
-    /// the "level" verb is dropped at and above FL180.
+    /// The via form. "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except
+    /// maintain" altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
+    /// Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
+    /// (<see cref="ViaClimbToAltitude"/>). Under a descend via it is the assigned altitude.
     /// </summary>
-    private static (string Term, string Tts, bool IsDeparture) LevelClause(string altTerm, string altTts, int altitudeFt, bool isDeparture) =>
-        altitudeFt >= 18000 ? (altTerm, altTts, isDeparture) : ($"level {altTerm}", $"level {altTts}", isDeparture);
+    private static VerticalState.Via Via(string procedureId, int altitudeFt, double? forAltitude, bool climbing)
+    {
+        (string written, string spoken) = PhraseologyVerbalizer.ProcedureName(procedureId);
+        return new VerticalState.Via(altitudeFt, ReportedAltitudeFt(forAltitude), climbing, new Name(written, spoken));
+    }
+
+    /// <summary>An altitude to the nearest 100 ft, as a pilot states it; null for none, and for one that rounds to 0 or less.</summary>
+    private static int? ReportedAltitudeFt(double? altitude)
+    {
+        if (altitude is not { } feet)
+        {
+            return null;
+        }
+
+        int rounded = (int)(Math.Round(feet / 100.0) * 100);
+        return rounded > 0 ? rounded : null;
+    }
+
+    /// <summary>
+    /// Whether an IFR check-in is a departure's: climbing, by the SID or not, or level under a climb via at a top below the
+    /// cleared one.
+    /// </summary>
+    internal static bool IsDepartureCheckIn(AircraftState aircraft, VerticalState? vertical) =>
+        vertical switch
+        {
+            null => false,
+            VerticalState.Level => SpeaksClimbVia(aircraft),
+            VerticalState.Leaving leaving => leaving.Climbing,
+            VerticalState.Via via => via.Climbing,
+            _ => throw new ArgumentException($"Unknown vertical state {vertical.GetType().Name}", nameof(vertical)),
+        };
 
     /// <summary>
     /// Whether the aircraft is level under a climb via at the top it holds (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>)
@@ -4984,50 +4941,6 @@ public static partial class PilotResponder
         int? exceptMaintain = aircraft.Procedure.SidViaCeiling;
         int? clearedTop = exceptMaintain ?? aircraft.Procedure.ClimbViaTargetFt;
         return ((FlightPhysics.HeldClimbViaTopFt(aircraft) is { } held) && (clearedTop is { } top) && (held < top)) ? held : exceptMaintain;
-    }
-
-    private static (string Term, string Tts, bool IsDeparture) BuildViaClause(
-        AircraftState aircraft,
-        string altTerm,
-        string altTts,
-        string procedureId,
-        string verb,
-        string procType,
-        bool isDeparture
-    )
-    {
-        (string? procTerm, string? procTts) = PhraseologyVerbalizer.ProcedureName(procedureId);
-        // "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except maintain"
-        // altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
-        // Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
-        // (ViaClimbToAltitude). Otherwise it is the assigned altitude.
-        bool climbVia = isDeparture && (aircraft.Procedure.ClimbViaTargetFt is not null);
-        double? forAltitude = climbVia ? ViaClimbToAltitude(aircraft) : aircraft.Targets.AssignedAltitude;
-        (string? forTerm, string? forTts) = AltitudeClause(forAltitude);
-        string leadTerm = forTerm.Length == 0 ? $"leaving {altTerm}" : $"leaving {altTerm} for{forTerm}";
-        string leadTts = forTts.Length == 0 ? $"leaving {altTts}" : $"leaving {altTts} for{forTts}";
-        return ($"{leadTerm}, {verb} the {procTerm} {procType}", $"{leadTts}, {verb} the {procTts} {procType}", isDeparture);
-    }
-
-    /// <summary>
-    /// The " (altitude)" suffix naming the cleared altitude for a climb/descent check-in (AIM 5-3-1.b.2.a
-    /// "climbing to|descending to (altitude)"). Empty when <paramref name="altitude"/> is null (no discrete altitude
-    /// cleared, e.g. a descend-via aircraft following published crossings).
-    /// </summary>
-    private static (string Term, string Tts) AltitudeClause(double? altitude)
-    {
-        if (altitude is not { } assigned)
-        {
-            return ("", "");
-        }
-        int rounded = (int)(Math.Round(assigned / 100.0) * 100);
-        string term = PhraseologyVerbalizer.CompactAltitude(rounded);
-        string tts = AtcNumberParser.AltitudeToWords(rounded);
-        if (term.Length == 0 || tts.Length == 0)
-        {
-            return ("", "");
-        }
-        return ($" {term}", $" {tts}");
     }
 
     /// <summary>
@@ -5165,7 +5078,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// "descend via the SERFR4 arrival" and its "except" clause (7110.65 4-5-7.h, h.9, h.11 NOTE 2), naming the active STAR as
-    /// the descend-via check-in does (<see cref="BuildViaClause"/>), else the STAR the flight plan files, which the descend via
+    /// the descend-via check-in does (<see cref="Via"/>), else the STAR the flight plan files, which the descend via
     /// activates when it applies (a DVIA queued behind another block reads back before it does). Null with neither.
     /// </summary>
     private static PilotSpeechText? BuildDescendViaClause(AircraftState aircraft, (string Term, string Tts) except)
@@ -5284,43 +5197,47 @@ public static partial class PilotResponder
         SimScenarioState scenario,
         LatLon primaryAirportPosition,
         VfrCheckInAirspace context,
-        VfrCheckInVoice voice
+        AirborneCheckInCall call
     )
     {
-        string callsignTerm = TerminalOwnCallsign(aircraft);
-        int distMiles = Math.Max(1, (int)Math.Round(GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position)));
-        string direction = BearingToCardinal8(GeoMath.BearingTo(primaryAirportPosition, aircraft.Position));
-        string miles = MilesWord(distMiles);
-        string distWords = SpellDistanceDigits(distMiles);
-        string distTerm = distMiles.ToString(CultureInfo.InvariantCulture);
-        (string typeTerm, string typeTts) = CheckInTypeClause(aircraft.AircraftType);
-        (string atAltTerm, string atAltTts) = CheckInAtAltitudeClause(voice.AltitudeFt);
-        (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
-        bool landing = IsVfrLandingCheckIn(aircraft, scenario);
-        string intent = landing
-            ? (voice.PositionType == "TWR" ? "inbound for landing" : "request landing")
-            : VfrTransitIntent(aircraft, scenario, context);
-        string facility = voice.FacilityCallName;
-        string anchor = PhraseologyVerbalizer.SpellAirportName(scenario.PrimaryAirportId ?? "");
-
-        if (voice.PositionType == "CTR")
-        {
-            return new PilotSpeechText(
-                $"{facility}, {callsignTerm}{typeTerm}{atAltTerm}, {distTerm} {miles} {direction} of {anchor}{assignedTermPart}, {intent}.",
-                $"{facility}, {voice.Spoken}{typeTts}{atAltTts}, {distWords} {miles} {direction} of {anchor}{assignedTtsPart}, {intent}."
-            );
-        }
-
-        string ofAnchor = (landing || (voice.PositionType == "TWR")) ? "" : $" of {anchor}";
-        string atisSuffix = landing ? AtisInfoClause(voice.AtisLetter) : "";
-        return new PilotSpeechText(
-            $"{facility}, {callsignTerm}{typeTerm}, {distTerm} {miles} {direction}{ofAnchor}{atAltTerm}{assignedTermPart}, {intent}{atisSuffix}.",
-            $"{facility}, {voice.Spoken}{typeTts}, {distWords} {miles} {direction}{ofAnchor}{atAltTts}{assignedTtsPart}, {intent}{atisSuffix}."
+        (int miles, CompassPoint direction) = CheckInPosition(
+            GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position),
+            GeoMath.BearingTo(primaryAirportPosition, aircraft.Position)
+        );
+        VfrIntent intent = VfrIntentOf(aircraft, scenario, context);
+        bool landing = intent is VfrIntent.InboundForLanding or VfrIntent.RequestLanding;
+        return SayCheckIn(
+            aircraft,
+            call.FacilityCallName,
+            new VfrCheckInItem
+            {
+                ToCenter = call.PositionType == "CTR",
+                Type = CheckInTypeName(aircraft.AircraftType),
+                Miles = miles,
+                Direction = direction,
+                Anchor = (landing || (call.PositionType == "TWR")) ? null : AirportName(scenario.PrimaryAirportId ?? ""),
+                AltitudeFt = call.AltitudeFt,
+                Assigned = AssignedVectorOf(aircraft.Targets),
+                Intent = intent,
+                Atis = landing ? call.AtisLetter : null,
+            }
         );
     }
 
-    /// <summary>"mile" for one, "miles" for any other distance.</summary>
-    private static string MilesWord(int miles) => miles == 1 ? "mile" : "miles";
+    /// <summary>The position a VFR check-in states from the primary airport: whole miles, never below one, and the direction.</summary>
+    internal static (int Miles, CompassPoint Direction) CheckInPosition(double distanceNm, double bearingDeg) =>
+        (Math.Max(1, (int)Math.Round(distanceNm)), CompassPointOf(BearingToCardinal8(bearingDeg)));
+
+    /// <summary>What a VFR check-in asks for: a landing at the primary airport, else what a transit asks for.</summary>
+    internal static VfrIntent VfrIntentOf(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
+    {
+        if (!IsVfrLandingCheckIn(aircraft, scenario))
+        {
+            return VfrTransitIntent(aircraft, scenario, context);
+        }
+
+        return scenario.StudentPositionType == "TWR" ? new VfrIntent.InboundForLanding() : new VfrIntent.RequestLanding();
+    }
 
     /// <summary>
     /// Whether the VFR check-in states a landing intent: the aircraft is bound for the primary airport and calls tower or
@@ -5343,23 +5260,26 @@ public static partial class PilotResponder
     /// 3-2-3.d.2.a/c), else "request flight following to (destination)", or "request flight following, VFR (northbound)"
     /// with no destination.
     /// </summary>
-    private static string VfrTransitIntent(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
+    private static VfrIntent VfrTransitIntent(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
     {
         string dest = aircraft.FlightPlan.Destination;
-        string toDest = string.IsNullOrEmpty(dest) ? "" : $" to {PhraseologyVerbalizer.SpellAirportName(dest)}";
-        string bound = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
+        Name? to = string.IsNullOrEmpty(dest) ? null : AirportName(dest);
+        CompassPoint bound = BoundPointOf(aircraft.TrueHeading.Degrees);
         if (scenario.StudentPositionType == "TWR")
         {
-            return $"request transition {bound}{toDest}";
+            return new VfrIntent.Transition(bound, to);
         }
 
         if ((CheckInBravoEntry(aircraft, scenario, context.Airspace) is { } crossing) && !IsDestinationInBravo(dest, crossing, context))
         {
-            return $"request Bravo transition {bound}{toDest}";
+            return new VfrIntent.BravoTransition(bound, to);
         }
 
-        return toDest.Length == 0 ? $"request flight following, VFR {bound}" : $"request flight following{toDest}";
+        return to is null ? new VfrIntent.FollowingVfr(bound) : new VfrIntent.FollowingTo(to);
     }
+
+    /// <summary>The compass point of <see cref="HeadingToBoundCardinal"/>'s word: north for "northbound".</summary>
+    private static CompassPoint BoundPointOf(double headingDeg) => CompassPointOf(HeadingToBoundCardinal(headingDeg)[..^"bound".Length]);
 
     /// <summary>
     /// Whether <paramref name="destination"/> is the primary airport of the Class B <paramref name="crossing"/> enters, or
@@ -5388,34 +5308,20 @@ public static partial class PilotResponder
             : PilotProactive.FindRequestableBravoEntry(aircraft, airspace, ImplicitBravoClearance.WaitingEntryLookaheadSeconds);
 
     /// <summary>
-    /// The check-in's type clause, its leading ", " included: the terminal form shows the ICAO designator, the spoken form
-    /// says the type's first spoken name (<see cref="AircraftTypeNames.GetSpokenNames"/>, "skyhawk") or, with none, spells
-    /// the designator. Empty when the aircraft has no type.
+    /// The type a VFR check-in names: written as the ICAO designator, spoken as the type's first spoken name
+    /// (<see cref="AircraftTypeNames.GetSpokenNames"/>, "skyhawk") or, with none, the designator spelled out. Null when the
+    /// aircraft has no type.
     /// </summary>
-    private static (string Term, string Tts) CheckInTypeClause(string? aircraftType)
+    internal static Name? CheckInTypeName(string? aircraftType)
     {
         if (string.IsNullOrWhiteSpace(aircraftType))
         {
-            return ("", "");
+            return null;
         }
 
         string designator = aircraftType.Trim().ToUpperInvariant();
         IReadOnlyList<string> names = AircraftTypeNames.GetSpokenNames(designator);
-        string spoken = names.Count > 0 ? names[0] : string.Join(' ', designator.Select(NatoPhoneticAlphabet.SpellChar));
-        return ($", {designator}", $", {spoken}");
-    }
-
-    /// <summary>
-    /// The " at (altitude)" clause of a VFR check-in. Sub-100 ft altitudes render as empty, so the clause is dropped rather
-    /// than a dangling "at , ": a pilot who just lifted off a low-elevation field still keeps the sentence shape.
-    /// </summary>
-    private static (string Term, string Tts) CheckInAtAltitudeClause(int altitudeFt)
-    {
-        string altitudeWords = AtcNumberParser.AltitudeToWords(altitudeFt);
-        string altitudeCompact = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
-        string term = string.IsNullOrEmpty(altitudeCompact) ? "" : " at " + altitudeCompact;
-        string tts = string.IsNullOrEmpty(altitudeWords) ? "" : " at " + altitudeWords;
-        return (term, tts);
+        return new Name(designator, names.Count > 0 ? names[0] : string.Join(' ', designator.Select(NatoPhoneticAlphabet.SpellChar)));
     }
 
     public static string? ResolveStudentRadioName(SimScenarioState? scenario)
@@ -5548,35 +5454,6 @@ public static partial class PilotResponder
         }
         return "westbound";
     }
-
-    private static string SpellDistanceDigits(int miles)
-    {
-        if (miles < 0)
-        {
-            miles = 0;
-        }
-        if (miles < 10)
-        {
-            return SingleDigitWord(miles);
-        }
-        return string.Join(' ', miles.ToString(CultureInfo.InvariantCulture).Select(c => SingleDigitWord(c - '0')));
-    }
-
-    private static string SingleDigitWord(int digit) =>
-        digit switch
-        {
-            0 => "zero",
-            1 => "one",
-            2 => "two",
-            3 => "three",
-            4 => "four",
-            5 => "five",
-            6 => "six",
-            7 => "seven",
-            8 => "eight",
-            9 => "nine",
-            _ => digit.ToString(CultureInfo.InvariantCulture),
-        };
 
     private static string StripBracketedPrefix(AircraftState aircraft, string text)
     {

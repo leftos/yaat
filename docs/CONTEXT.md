@@ -948,7 +948,7 @@ The lowest position type a solo student works (`SimScenarioState.StudentLowestWo
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
 **Phraseology library**:
-`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their on-final, approach-assignment, re-call and say-again calls (`PilotWords`).
+`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins and on-final, approach-assignment, re-call and say-again calls (`PilotWords`).
 
 One transmission is an `Utterance` of items. The library references no other project.
 

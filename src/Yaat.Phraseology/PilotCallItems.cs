@@ -112,3 +112,46 @@ public sealed record NothingToRepeatItem : PilotCallItem;
 
 /// <summary>The callsign alone, the answer to a say-again of the callsign.</summary>
 public sealed record CallsignOnlyItem : PilotCallItem;
+
+/// <summary>An instrument arrival's first call to the tower.</summary>
+/// <param name="Runway">The runway it expects; null or empty when none is known.</param>
+/// <param name="Assigned">The heading and speed it was assigned.</param>
+/// <param name="Atis">The ATIS information letter; null when none is stated.</param>
+public sealed record TowerCheckInItem(string? Runway, AssignedVector Assigned, char? Atis) : PilotCallItem;
+
+/// <summary>An instrument flight's first call to approach or center.</summary>
+/// <param name="Vertical">What it reports of its altitude; null when it reports none.</param>
+/// <param name="Assigned">The heading and speed it was assigned.</param>
+/// <param name="Atis">The ATIS information letter; null when none is stated.</param>
+public sealed record RadarCheckInItem(VerticalState? Vertical, AssignedVector Assigned, char? Atis) : PilotCallItem;
+
+/// <summary>A visual flight's first call in the air: its type, position, altitude and request.</summary>
+public sealed record VfrCheckInItem : PilotCallItem
+{
+    /// <summary>True when the call is to a center, which hears the altitude before the position.</summary>
+    public required bool ToCenter { get; init; }
+
+    /// <summary>The aircraft type, its designator written and its name spoken; null when it is not known.</summary>
+    public required Name? Type { get; init; }
+
+    /// <summary>The distance from the field in whole nautical miles.</summary>
+    public required int Miles { get; init; }
+
+    /// <summary>The direction from the field.</summary>
+    public required CompassPoint Direction { get; init; }
+
+    /// <summary>The field the position is given from; null when it is not named.</summary>
+    public required Name? Anchor { get; init; }
+
+    /// <summary>The altitude in feet MSL; no altitude is said at 0 or less.</summary>
+    public required int AltitudeFt { get; init; }
+
+    /// <summary>The heading and speed it was assigned.</summary>
+    public required AssignedVector Assigned { get; init; }
+
+    /// <summary>What it asks for.</summary>
+    public required VfrIntent Intent { get; init; }
+
+    /// <summary>The ATIS information letter; null when none is stated.</summary>
+    public required char? Atis { get; init; }
+}

@@ -227,6 +227,205 @@ public class PilotWordsTests
     public void CallsignOnly_SaysNothingElse(WakeWord wake, string written, string spoken) =>
         AssertSays(Say(new CallsignOnlyItem(), CallsignAlone, wake), written, spoken);
 
+    private static readonly AssignedVector NoVector = new(null, null);
+
+    private static void AssertChecksIn(PilotCallItem item, string written, string spoken) =>
+        AssertSays(Say(item, Recall, WakeWord.None), $"Oakland Ground, N5{written}", $"Oakland Ground, november five{spoken}");
+
+    [Fact]
+    public void TowerCheckIn_NamesTheRunwayAssignmentAndAtis() =>
+        AssertChecksIn(
+            new TowerCheckInItem("08R", new AssignedVector(90, new AssignedSpeed.Knots(210, SpeedBound.None)), 'k'),
+            ", runway 8R, heading 090, assigned 210 knots, with information Kilo.",
+            ", runway eight right, heading zero nine zero, assigned two one zero knots, with information Kilo."
+        );
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void TowerCheckIn_WithNothingToReport_IsTheCallsignAlone(string? runway) =>
+        AssertChecksIn(new TowerCheckInItem(runway, NoVector, null), ".", ".");
+
+    [Fact]
+    public void CheckIn_PutsTheWakeWordAfterBothCallsigns() =>
+        AssertSays(
+            Say(new RadarCheckInItem(new VerticalState.Level(6000), NoVector, 'A'), Recall, WakeWord.Heavy),
+            "Oakland Ground, N5 heavy, level 6000, with information Alpha.",
+            "Oakland Ground, november five heavy, level six thousand, with information Alpha."
+        );
+
+    private static readonly Name Razrr = new("RAZRR5", "razor five");
+    private static readonly Name Cndel = new("CNDEL5", "candle five");
+
+    public static TheoryData<VerticalState, string, string> VerticalStates() =>
+        new()
+        {
+            { new VerticalState.Level(17900), "level 17900", "level one seven thousand nine hundred" },
+            { new VerticalState.Level(18000), "FL180", "flight level one eight zero" },
+            {
+                new VerticalState.Leaving(8000, true, 14000),
+                "leaving 8000, climbing to 14000",
+                "leaving eight thousand, climbing to one four thousand"
+            },
+            {
+                new VerticalState.Leaving(24000, false, 9000),
+                "leaving FL240, descending to 9000",
+                "leaving flight level two four zero, descending to nine thousand"
+            },
+            { new VerticalState.Leaving(8000, true, null), "leaving 8000, climbing", "leaving eight thousand, climbing" },
+            { new VerticalState.Leaving(8000, false, null), "leaving 8000, descending", "leaving eight thousand, descending" },
+            {
+                new VerticalState.Via(15000, null, false, Razrr),
+                "leaving 15000, descending via the RAZRR5 arrival",
+                "leaving one five thousand, descending via the razor five arrival"
+            },
+            {
+                new VerticalState.Via(3000, 12000, true, Cndel),
+                "leaving 3000 for 12000, climbing via the CNDEL5 departure",
+                "leaving three thousand for one two thousand, climbing via the candle five departure"
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(VerticalStates))]
+    public void RadarCheckIn_ReportsTheVerticalState(VerticalState state, string written, string spoken) =>
+        AssertChecksIn(new RadarCheckInItem(state, NoVector, null), $", {written}.", $", {spoken}.");
+
+    [Fact]
+    public void RadarCheckIn_WithNoAltitude_KeepsTheAssignmentAndAtis() =>
+        AssertChecksIn(
+            new RadarCheckInItem(null, new AssignedVector(270, null), 'A'),
+            ", heading 270, with information Alpha.",
+            ", heading two seven zero, with information Alpha."
+        );
+
+    public static TheoryData<AssignedSpeed, string, string> AssignedSpeeds() =>
+        new()
+        {
+            { new AssignedSpeed.MaximumForward(), "assigned maximum forward speed", "assigned maximum forward speed" },
+            { new AssignedSpeed.Knots(210, SpeedBound.None), "assigned 210 knots", "assigned two one zero knots" },
+            { new AssignedSpeed.Knots(210, SpeedBound.OrGreater), "assigned 210 knots or greater", "assigned two one zero knots or greater" },
+            { new AssignedSpeed.Knots(250, SpeedBound.OrLess), "assigned 250 knots or less", "assigned two five zero knots or less" },
+            { new AssignedSpeed.Mach(0.78), "assigned Mach .78", "assigned Mach point seven eight" },
+            { new AssignedSpeed.Mach(0.8), "assigned Mach .80", "assigned Mach point eight zero" },
+        };
+
+    [Theory]
+    [MemberData(nameof(AssignedSpeeds))]
+    public void CheckIn_StatesTheAssignedSpeed(AssignedSpeed speed, string written, string spoken) =>
+        AssertChecksIn(
+            new RadarCheckInItem(new VerticalState.Level(6000), new AssignedVector(null, speed), null),
+            $", level 6000, {written}.",
+            $", level six thousand, {spoken}."
+        );
+
+    [Theory]
+    [InlineData(1, "001", "zero zero one")]
+    [InlineData(360, "000", "zero zero zero")]
+    public void CheckIn_StatesTheAssignedHeading(int heading, string written, string spoken) =>
+        AssertChecksIn(new TowerCheckInItem(null, new AssignedVector(heading, null), null), $", heading {written}.", $", heading {spoken}.");
+
+    private static VfrCheckInItem VfrCheckIn(VfrIntent intent) =>
+        new()
+        {
+            ToCenter = false,
+            Type = new Name("C172", "skyhawk"),
+            Miles = 12,
+            Direction = CompassPoint.Southwest,
+            Anchor = null,
+            AltitudeFt = 2500,
+            Assigned = NoVector,
+            Intent = intent,
+            Atis = null,
+        };
+
+    public static TheoryData<VfrIntent, string> VfrIntents() =>
+        new()
+        {
+            { new VfrIntent.InboundForLanding(), "inbound for landing" },
+            { new VfrIntent.RequestLanding(), "request landing" },
+            { new VfrIntent.Transition(CompassPoint.North, Napa), "request transition northbound to Napa Airport" },
+            { new VfrIntent.Transition(CompassPoint.South, null), "request transition southbound" },
+            { new VfrIntent.BravoTransition(CompassPoint.East, Napa), "request Bravo transition eastbound to Napa Airport" },
+            { new VfrIntent.BravoTransition(CompassPoint.West, null), "request Bravo transition westbound" },
+            { new VfrIntent.FollowingTo(Napa), "request flight following to Napa Airport" },
+            { new VfrIntent.FollowingVfr(CompassPoint.West), "request flight following, VFR westbound" },
+        };
+
+    [Theory]
+    [MemberData(nameof(VfrIntents))]
+    public void VfrCheckIn_StatesTheRequest(VfrIntent intent, string words) =>
+        AssertChecksIn(
+            VfrCheckIn(intent),
+            $", C172, 12 miles southwest at 2500, {words}.",
+            $", skyhawk, one two miles southwest at two thousand five hundred, {words}."
+        );
+
+    [Fact]
+    public void VfrCheckIn_NamesTheFieldBeforeTheAltitude() =>
+        AssertChecksIn(
+            VfrCheckIn(new VfrIntent.RequestLanding()) with
+            {
+                Miles = 1,
+                Anchor = Napa,
+                Assigned = new AssignedVector(270, null),
+                Atis = 'B',
+            },
+            ", C172, 1 mile southwest of Napa Airport at 2500, heading 270, request landing, with information Bravo.",
+            ", skyhawk, one mile southwest of Napa Airport at two thousand five hundred, heading two seven zero, request landing,"
+                + " with information Bravo."
+        );
+
+    [Fact]
+    public void VfrCheckIn_ToCenter_SaysTheAltitudeBeforeThePosition() =>
+        AssertChecksIn(
+            VfrCheckIn(new VfrIntent.FollowingTo(Napa)) with
+            {
+                ToCenter = true,
+                Anchor = Napa,
+                Assigned = new AssignedVector(null, new AssignedSpeed.Knots(110, SpeedBound.None)),
+            },
+            ", C172 at 2500, 12 miles southwest of Napa Airport, assigned 110 knots, request flight following to Napa Airport.",
+            ", skyhawk at two thousand five hundred, one two miles southwest of Napa Airport, assigned one one zero knots,"
+                + " request flight following to Napa Airport."
+        );
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, -100)]
+    [InlineData(true, 0)]
+    public void VfrCheckIn_WithNoTypeOrAltitude_SaysNeither(bool toCenter, int altitudeFt) =>
+        AssertChecksIn(
+            VfrCheckIn(new VfrIntent.RequestLanding()) with
+            {
+                ToCenter = toCenter,
+                Type = null,
+                AltitudeFt = altitudeFt,
+            },
+            ", 12 miles southwest, request landing.",
+            ", one two miles southwest, request landing."
+        );
+
+    [Fact]
+    public void EveryCheckInFamilyMember_IsCovered()
+    {
+        Assert.Equal(Kinds(typeof(VerticalState)), VerticalStates().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+        Assert.Equal(Kinds(typeof(AssignedSpeed)), AssignedSpeeds().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+        Assert.Equal(Kinds(typeof(VfrIntent)), VfrIntents().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+        Assert.Equal(
+            Enum.GetValues<SpeedBound>(),
+            AssignedSpeeds().Select(row => row.Data.Item1).OfType<AssignedSpeed.Knots>().Select(knots => knots.Bound).Distinct().Order()
+        );
+    }
+
+    [Fact]
+    public void AnUnknownSpeedBound_IsRefused()
+    {
+        var item = new TowerCheckInItem(null, new AssignedVector(null, new AssignedSpeed.Knots(210, (SpeedBound)99)), null);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Say(item, Recall, WakeWord.None));
+    }
+
     [Fact]
     public void EveryDepartureAndExitSpot_IsCovered()
     {
@@ -301,6 +500,9 @@ public class PilotWordsTests
             { new ApproachAssignmentRequestItem(), CallsignLast },
             { new NothingToRepeatItem(), NoStation },
             { new CallsignOnlyItem(), CallsignAlone },
+            { new TowerCheckInItem("28R", NoVector, null), Recall },
+            { new RadarCheckInItem(new VerticalState.Level(6000), NoVector, null), Recall },
+            { VfrCheckIn(new VfrIntent.RequestLanding()), Recall },
         };
 
     [Fact]

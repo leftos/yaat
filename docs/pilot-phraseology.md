@@ -52,7 +52,7 @@ A readback of two or more commands (a CAPP with a route or crossing before it in
 
 A `CVA` naming its runway, an airborne `FOLLOW` and a `PTAC`/`PTACF` are built from the command alone (`VariedBuilderClause`); the airport-level `CVA` rides on its `HandlerReadback`, as does the runway form's first block (`ApproachCommandHandler.RunwayVisualReadback`) and the `PTAC` readback of `TryPtac`. A `PTAC` takes the set of its heading kind (turn direction or fly heading) and its vertical verb (climb, descend, maintain), chosen by `ApproachCommandHandler.PtacVariants`.
 
-The visual's pattern side and follow tail are comma-led captures (`{side}`, `{follow}`: ", left traffic", ", follow the traffic", or empty) that the renderer attaches without a space and that keep the next comma when empty; a set's pattern token may carry a trailing comma (`{apt},`). Pilot-only utterances that have no controller-side rule (check-ins, "going around", in-sight/follow calls) are built directly in `PilotResponder`.
+The visual's pattern side and follow tail are comma-led captures (`{side}`, `{follow}`: ", left traffic", ", follow the traffic", or empty) that the renderer attaches without a space and that keep the next comma when empty; a set's pattern token may carry a trailing comma (`{apt},`). Pilot-only utterances that have no controller-side rule ("going around", in-sight/follow calls) are built directly in `PilotResponder`; check-ins are worded by the library ([First call-up wording](#first-call-up-wording)).
 
 ## Routing the forms by mode
 
@@ -70,7 +70,7 @@ Three routers in `PilotResponder` send a `PilotSpeechText` to the right channel,
 
 No router uses a student-position list. `HoldingShortPhase` uses both routers: the 5-arg `RouteRpoTransmission` for its hold-short calls and `RouteByTunedPosition` for the follow-lead wait.
 
-An airborne first-contact call also states an assigned vector and speed that stand (`AssignedVectorClause`, `AssignedSpeedClause`), heading first, after the altitude or runway clause and before the ATIS suffix (IFR) or the intent (VFR): "heading 270" (spoken "heading two seven zero"), "assigned 250 knots" with " or greater" for a floor and " or less" for a ceiling, "assigned maximum forward speed" under SMAX, "assigned Mach .78" (spoken "Mach point seven eight"). Nothing is added when no explicit speed or heading stands; a scenario-preset one counts.
+An airborne first-contact call also states an assigned vector and speed that stand (`PilotResponder.AssignedVectorOf`, `AssignedSpeedOf`), heading first, after the altitude or runway clause and before the ATIS suffix (IFR) or the intent (VFR): "heading 270" (spoken "heading two seven zero"), "assigned 250 knots" with " or greater" for a floor and " or less" for a ceiling, "assigned maximum forward speed" under SMAX, "assigned Mach .78" (spoken "Mach point seven eight"). Nothing is added when no explicit speed or heading stands; a scenario-preset one counts.
 
 ## Conventions
 
@@ -84,7 +84,7 @@ House rules every builder follows. **These are intentional — don't "correct" t
   `AtcNumberParser.AltitudeToWords` (TTS) / `PhraseologyVerbalizer.CompactAltitude` (terminal).
 - **Distances.** Cardinal group form for an "N-mile final" report (`AtcNumberParser.CardinalWord`
   → "three mile final", "ten mile final"). **Digit-by-digit** for position-relative distances in
-  check-ins (`SpellDistanceDigits` → "one zero miles west"). These are different on purpose; see
+  check-ins (`PilotWords.Position` → "one zero miles west"). These are different on purpose; see
   [Number & identifier spelling](#number--identifier-spelling).
 - **Deliberate GA colloquialisms (NOT errors).** "short final", "inbound", "passing {fix}",
   "clear of runway X" (binary, no "fully"), paired airline flight numbers, "november …" for US GA
@@ -240,7 +240,7 @@ The decisions established by the phraseology audit, with the authority. Local co
 | An uncleared solo VFR pilot whose pattern or approach would take it into a Class B starts an orbit in front of its phase and advises it: **"that'll take us into the bravo; we'll orbit left here, request bravo clearance."** (spoken "{callsign}, that'll take us into the bravo; …"). Told to remain outside (`RMOB`) it asks nothing: **"that'll take us into the bravo; we'll orbit right here."** The advisory is owed until the pilot can speak to the student, and dropped unsaid if the orbit ends first | `PilotResponder.BuildBravoOrbitAdvisory` (direction, `requestClearance`) from `PilotProactive.TickInPhaseBoundaryHold` | AIM 4-3-5 (advise before a 360); 7110.65 7-9-2.a NOTE 1 |
 | An obstacle departure reaching a crossing fix below the crossing altitude with no hold published there climbs in a hold at the fix, and the pilot says so: **"unable to cross GLL at or above 7,000, entering the hold at GLL to climb, leaving 6,600 for 7,000."** (the present altitude rounded to 100 ft), then on leaving **"leaving GLL at 7,000, proceeding on course."** or **"proceeding to {next fix}."**. Routed by tuned position | `DepartureProcedurePhase.InsertCrossingHoldIfLow` → `PilotResponder.BuildUnableCrossingEnteringHold`; `ReportLeavingCrossingHold` → `BuildLeavingCrossingHold` | P/CG UNABLE; AIM 4-4-7.c |
 | Below 400 ft AGL the same pilot will not orbit and says **"unable to hold, continuing."** (spoken "{callsign}, unable to hold, continuing."), once per encounter, then flies on beneath the Class B | `PilotResponder.BuildUnableToHold` from `PilotProactive.TickInPhaseBoundaryHold` | 7110.65 7-9-2.a NOTE 1 |
-| A solo VFR pilot's airborne check-in is the full initial call: facility, callsign, type, position ("N miles {direction} of {primary}"), altitude and the request. To a tower: **"request transition {direction}bound[ to {destination}]"**. To approach or center, **"request Bravo transition {direction}bound[ to {destination}]"** when its track enters a Class B within 300 s, but **"request flight following to {destination}"** when it lands at or inside that Class B, else **"request flight following[ to {destination}]"** or, with no destination, **"request flight following, VFR {direction}bound"**. Landing calls (tower "inbound for landing", approach "request landing") are unchanged, and "one mile" is singular. A Bravo check-in is recorded as that Class B's request, so the pilot asks for it once | `PilotResponder.BuildVfrAirborne` (`VfrTransitIntent`, `CheckInBravoEntry`, `CheckInTypeClause`, `MilesWord`); `PilotProactive.RecordVfrCheckIn` | AIM 4-1-18.a.5.c, 3-2-3.d.2, 3-2-5.b.3 |
+| A solo VFR pilot's airborne check-in is the full initial call: facility, callsign, type, position ("N miles {direction} of {primary}"), altitude and the request. To a tower: **"request transition {direction}bound[ to {destination}]"**. To approach or center, **"request Bravo transition {direction}bound[ to {destination}]"** when its track enters a Class B within 300 s, but **"request flight following to {destination}"** when it lands at or inside that Class B, else **"request flight following[ to {destination}]"** or, with no destination, **"request flight following, VFR {direction}bound"**. Landing calls (tower "inbound for landing", approach "request landing") are unchanged, and "one mile" is singular. A Bravo check-in is recorded as that Class B's request, so the pilot asks for it once | `PilotResponder.BuildVfrAirborne` (`VfrTransitIntent`, `CheckInBravoEntry`, `CheckInTypeName`), worded by `CheckInWords.Vfr`; `PilotProactive.RecordVfrCheckIn` | AIM 4-1-18.a.5.c, 3-2-3.d.2, 3-2-5.b.3 |
 | A check-in no controller answers draws one re-call 45 s later: **"{facility}, {callsign}, how do you hear me?"**. Any controller transmission answers it, `STBY` and `ROGER` included; a scripted timed preset does not. After the re-call it closes silently, and it never holds back the Class B request or "unable to hold" | `PilotResponder.BuildInitialContactRecall`; `PilotRequestTracker` (`InitialContactFollowUpDelaySeconds`, `RefreshInitialContactLine`, `ApplyScriptedResponse`) | AIM 4-2-3.a.3; Pilot/Controller Glossary "HOW DO YOU HEAR ME?" |
 
 Note the arrival check-in vs approach-request distinction: an IFR arrival checks in with its
@@ -502,7 +502,7 @@ The words of a pilot's first call-ups to ground and tower (pushback and its re-a
 
 The library also words these calls of a pilot's own: the clearance request, the release request, the taxi-in call and the closed-traffic request. `BuildClearanceRequest`, `BuildReleaseRequest`, `BuildTaxiInRequest` and `BuildClosedTrafficRequest` only fill their items, and `PilotResponder.ExitSpotOf` decides whether an aircraft that left the runway is on a taxiway or on another runway.
 
-So are the check-in on final (naming the approach, or the miles to the runway), the approach-assignment request, the "how do you hear me?" re-call and the two say-again replies (nothing to repeat, callsign only): `BuildOnFinal`, `BuildArrivalApproachRequest`, `BuildInitialContactRecall`, `BuildNothingToRepeat` and `BuildCallsignOnlyRepeat` fill the items. The airborne check-ins (`BuildAirborneCheckIn`) are worded in `PilotResponder`.
+So are the check-in on final (naming the approach, or the miles to the runway), the approach-assignment request, the "how do you hear me?" re-call and the two say-again replies (nothing to repeat, callsign only): `BuildOnFinal`, `BuildArrivalApproachRequest`, `BuildInitialContactRecall`, `BuildNothingToRepeat` and `BuildCallsignOnlyRepeat` fill the items. The library words the airborne check-ins too (`CheckInWords`): `PilotResponder` decides what is said (`VerticalStateOf`, `AssignedVectorOf`, `VfrIntentOf`, `CheckInStatesAtis`) and fills a `TowerCheckInItem`, `RadarCheckInItem` or `VfrCheckInItem`.
 
 Each kind of item takes one framing (whether a station is named, and where each text puts the callsign), and `PilotWords.Say` refuses any other.
 
@@ -515,7 +515,7 @@ The spellers that read no data live in `src/Yaat.Phraseology/`; the `Phraseology
 | Helper | Output | Used for |
 |--------|--------|----------|
 | `AtcNumberParser.CardinalWord(n)` | cardinal: 5 → "five", 12 → "twelve" | "N-mile final" reports |
-| `PilotResponder.SpellDistanceDigits(n)` | digit-by-digit: 10 → "one zero" | position-relative check-in distance ("one zero miles west") — pinned by `M102AirborneCheckInTests` |
+| `NumberWords.Digits(n, 0)` (`PilotWords.Position`) | digit-by-digit: 10 → "one zero" | position-relative check-in distance ("one zero miles west") — pinned by `M102AirborneCheckInTests` |
 | `PhraseologyVerbalizer.SpellRunway` | drops the padding leading zero: `08R` → "runway eight right" | runway designators (7110.65 §2-4-18.10) |
 | `AtcNumberParser.AltitudeToWords` / `CompactAltitude` | "five thousand" / `5000` | altitudes |
 | `PhraseologyVerbalizer.SpellMilitaryRoute` | letters then group form: `IR531` → "i-r five thirty one" | military **training** route designators (§2-5-1.f) |
@@ -538,7 +538,7 @@ path; don't route headings through the distance/cardinal helpers.
   readback is a separate call: for a `TAXI` (not `TAXIAUTO`) with a route the handler builds it from the *resolved* route, cut at the first stopping hold short (`GroundCommandHandler.RouteReadback` → `PhraseologyVerbalizer.RenderTaxiRouteReadback`, returned as `CommandResult.PilotReadback`); otherwise (a path-less or node-only clearance, `TAXIAUTO`) `PilotResponder.BuildReadback` → `PhraseologyVerbalizer` builds it from the *parsed*
   `TaxiCommand`. Either way a turn hint renders as "right on J" / "left on J" (`TaxiTurn`), never "right turn"/"onto".
   Changing one does not change the other.
-- **Don't merge `SpellDistanceDigits` into `CardinalWord`.** They're different phraseology
+- **Don't merge `PilotWords.Position`'s digit-by-digit miles into `CardinalWord`.** They're different phraseology
   (digit-by-digit position distance vs cardinal mile-final) and the airborne-check-in form is
   test-pinned.
 - **Cross-repo:** `BuildTrafficInSight` / `BuildLostSightOfField` are also called from yaat-server's
@@ -564,7 +564,7 @@ Pilot/AirlinerModelNames.cs    # Static: TypeWords, the model a controller names
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
 Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule); its written and spoken forms come from Yaat.Phraseology's TrafficWords. Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
 Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push.
-                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" / airborne-spawn check-ins live here directly; the first call-ups, the clearance, release, taxi-in and closed-traffic requests, and the on-final, approach-assignment, re-call and say-again calls are gathered here and worded by Yaat.Phraseology's PilotWords
+                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" lives here directly; the airborne check-ins, the first call-ups, the clearance, release, taxi-in and closed-traffic requests, and the on-final, approach-assignment, re-call and say-again calls are gathered here and worded by Yaat.Phraseology's PilotWords
                                # Adds light seeded Quiet-frequency flavor (ApplyQuietFlavor, picked by VariantPick over the canonical Terminal body, never added to safety-critical wording) to the spoken form only; the Terminal stays canonical.
                                # Also: BuildTrafficInSight / BuildFieldInSight / BuildHoldingShortTaxi (requestFurtherTaxi appends "request further taxi" at a route-incomplete hold, issue #461) / BuildHoldingShortCrossing / BuildClearOfRunway / BuildGoingAround / BuildApproachingMinimumsNoLandingClearance / BuildUnable / BuildUnablePatternSize / BuildLostSightOf*
                                # / BuildUnableTo* / BuildUnableHoldShortClause (gated by IsUnmakeableHoldShort on HoldShortPoint.Unable) — the PilotSpeechText builders whose Tts form is voiced in solo and whose TerminalForRpo form is shown by RPO PilotSpeech routing.
@@ -605,7 +605,9 @@ Name.cs                    # Record: a name no rule spells, with both forms from
 Compass.cs                 # CompassPoint and Compass: the eight points a direction is said by
 StandNoun.cs               # Enum: the noun before a stand's name, picked by the host
 SpokenText.cs              # Static: Normalize, the voice-only fixups of a spoken text
-PilotCallItems.cs          # The pilot call items: the first call-ups (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem; RequestKind, FlightTo) and ClearanceRequestItem, ReleaseRequestItem, TaxiInRequestItem, ClosedTrafficRequestItem (DepartureAsked, ExitSpot) and InitialContactRecallItem, OnFinalApproachItem, OnFinalMilesItem, ApproachAssignmentRequestItem, NothingToRepeatItem, CallsignOnlyItem
+PilotCallItems.cs          # The pilot call items: the first call-ups (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem; RequestKind, FlightTo) and ClearanceRequestItem, ReleaseRequestItem, TaxiInRequestItem, ClosedTrafficRequestItem (DepartureAsked, ExitSpot) and InitialContactRecallItem, OnFinalApproachItem, OnFinalMilesItem, ApproachAssignmentRequestItem, NothingToRepeatItem, CallsignOnlyItem and TowerCheckInItem, RadarCheckInItem, VfrCheckInItem
+CheckInParts.cs            # What a check-in item states: the closed families VerticalState, AssignedVector (AssignedSpeed, SpeedBound) and VfrIntent
+CheckInWords.cs            # Static (internal): the words of the airborne check-ins after the callsign
 CallPlace.cs               # Where a pilot calls from (ramp, stand or spot, pushed back from, taxiway, hold short) and HoldTarget
 PilotWords.cs              # Static: the words of pilots' own calls, one framing per item kind (Say, PlaceWords, AtisClause)
 BannedSymbols.txt          # APIs that would make a text differ between runs or machines, failing the build

@@ -354,5 +354,5 @@ Same spoken text in every band, number form included (no busy group-form altitud
   - `BuildHoldingShortTaxi` speaks raw ids: its label comes from `HoldShortTarget.Describe` and the taxiway unspelled (`HoldingShortPhase.cs:75-79`, `PilotResponder.cs:1934`), so TTS says "holding short of C at E".
   - `BuildClearOfRunwayText` speaks the taxiway unspelled (`PilotResponder.cs:2014`).
   - `BuildHoldingShortNotClear` and `BuildHoldingPositionNotClear` drop "runway" in the spoken form ("not clear of two eight left", `PilotResponder.cs:2291`, `:2320`) while the Terminal keeps it.
-  - The descend-via check-in names no runway transition or landing direction (`BuildViaClause`, `PilotResponder.cs:2571-2591`); AIM 5-4-1.a.2(b) asks for it when assigned. The docs cite this paragraph as "5-4-1.b.2"; the lettering is a.2(b).
+  - The descend-via check-in names no runway transition or landing direction (`PilotResponder.Via`, worded by `CheckInWords.Via`); AIM 5-4-1.a.2(b) asks for it when assigned. The docs cite this paragraph as "5-4-1.b.2"; the lettering is a.2(b).
   - The VFR transit check-in says only "request transition", with no route or destination (`PilotResponder.cs:2676`); AIM 4-1-18.a.5.c asks a transiting pilot for destination and/or route.
