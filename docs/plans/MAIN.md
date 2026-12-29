@@ -15,7 +15,6 @@
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
-    - [ ] YAAT-4481 Terminal shows the AI's reason under each command it gives
     - [ ] YAAT-4484 Every problem the AI notices itself becomes a timeline bookmark in its room
     - [ ] YAAT-4490 The AI's reasons say in one short line what it weighed
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
@@ -57,21 +56,15 @@
   - [ ] YAAT-4462 Shared AI core step 5: the wait graph and taxi route conflicts move
   - [ ] YAAT-4463 Shared AI core step 6: the route service and the taxi choice move
   - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
-  - [ ] YAAT-4465 Shared AI core step 8: the push service and the choice among push targets move
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4469 Shared AI core step 11: crossing requests, approvals and claims move, then the Local brain
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
   - [ ] YAAT-4466 AI Tower crossings: a waiting departure can be passed over for ever by newer crossing requests
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
-  - [ ] YAAT-4488 AI Tower's takeoff gate charges the intersection wake interval to a departure at full length
-  - [ ] YAAT-4489 AI Tower's gate holds a light aircraft behind an opposite-direction 757 on a parallel even when paths do not cross
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
-  - [ ] YAAT-4494 Two departures at two bars of one runway can be cleared in the same second by the simulated tower
-  - [ ] YAAT-4495 An aircraft warped to the ground after flying can hold a solo departure for ever
   - [ ] YAAT-4496 A controller-AI rule that throws leaves its commands queued and stops every room's tick
   - [ ] YAAT-4498 A pilot still leaving the runway reads back a crossing of it that the controller never said
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
-    - [ ] YAAT-4503 Shared words 1: design of the shared phraseology library
     - [ ] YAAT-4504 Shared words 2: controllers' instructions, written and spoken
     - [ ] YAAT-4505 Shared words 3: pilots' read-backs
     - [ ] YAAT-4506 Shared words 4: pilots' own calls
@@ -1820,6 +1813,9 @@
 - [ ] YAAT-4455 A scenario preset's queued contact fired inside a student's command holds the student's frequency for its read-back
 - [ ] YAAT-4476 After a go-around, a queued OTG climb-out lowers the missed approach altitude, and its heading is announced but not flown
 - [ ] YAAT-4501 Solo evaluation reads the wake intervals from the shared core's table
+- [ ] YAAT-4507 The simulated tower clears a departure while another taxis to a different bar of the runway with a stored takeoff clearance
+- [ ] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
+- [ ] YAAT-4509 The simulated tower clears two departures at once off crossing runways
 
 ## Solo training: simulated controllers and call-ups
 
@@ -2395,6 +2391,7 @@
 - [ ] YAAT-4225 Some vNAS ground maps author parking headings magnetic; yaat reads them all as true
 - [ ] YAAT-4485 Typed NOTE and BM lose or refuse text after a comma or semicolon when a callsign is in front
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
+- [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
 
 ## No project
 
