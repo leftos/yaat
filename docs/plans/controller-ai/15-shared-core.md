@@ -330,6 +330,8 @@ public sealed record LeaderDeparture(
 
 `WakeOwed.Behind` answers from `LeaderWake` rows alone, for a tower that judges the use of the runway in its own way: the simulated tower asks it.
 
+A landing is asked about with a `LandingQuestion`, which `LandingGate.Judge` reads: a `LandingRow` for the arrival, and lists of `LandingLeader` (`ClearedDeparture`, `RollingDeparture`, `ArrivalAhead`, `InPosition`), `SurfaceUse`, crossing claimants and, for traffic from the other end, `LeaderRow`. `JudgedOperation` tells `OppositeDirection` whether a takeoff or a landing is judged. `Yaat.Sim` does not fill it yet.
+
 `ArrivalRow` is filled from the host's arrival estimate. Which leg the arrival is on, its latest time and its landing clearance come with their first reader, as do a departure's runway end, its roll's start point and its time to airborne. A host may call the core's public separation tables (`SameRunwayMinima`) to work out `LeaderSpacing.DistanceSeconds`.
 
 **Left out until something reads it:** wind (the runway in use already reflects it), release windows, ceiling and visibility, and which runways cross. YAAT-4457 adds the last.
@@ -581,6 +583,7 @@ Notes on single steps:
 - **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.
 - **The crossing-runway rows** are built (`Host/{CrossingTrafficRows, CrossingPrecedingRows, CrossingWakeRows}`), and an open gate names the traffic to tell (`GateResult.TrafficToTell`). No controller calls the takeoff gate yet.
+- **The landing gate** is built in the core (`Runways/{LandingGate, LandingTraffic}`) for same-runway traffic, traffic from the other end and crossing claims. Traffic on crossing runways, full core alert and the `Yaat.Sim` rows are not built, and nothing calls it.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
 - Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
 

@@ -327,7 +327,7 @@ _Avoid_: wait cycle (aircraft already stopped, found by the ground conflict dete
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
 **Crossing claim**:
-A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`CrossingSafety`, which leaves some claimants out). The takeoff gate stays closed while another aircraft's crossing claims the departure's runway.
+A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`CrossingSafety`, which leaves some claimants out). The takeoff and landing gates stay closed while another aircraft's crossing claims the judged runway.
 
 **Crossing ledger**:
 The record of the runway crossings the positions of one run have asked of each other and approved, held in the controller AI's core (`CrossingLedger`).
@@ -1574,17 +1574,23 @@ The number the core gives each instruction, from one counter shared by a run's p
 **Instruction report**:
 The host's answer to one instruction number: accepted, carried, refused or dropped (`InstructionReport`).
 
+**Landing gate**:
+The check of whether an arrival may be cleared to land to a full stop now, giving every reason it may not and when each ends (`LandingGate`, docs/plans/controller-ai/14-tower-gates.md).
+
+**Landing leader**:
+Another aircraft that uses the runway in a judged arrival's direction, or may do so before it: a departure, another arrival or an aircraft in position (`LandingLeader`).
+
 **Last runway use**:
 What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
 
 **Leader row**:
-Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
+Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure or arrival sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
 
 **Leg (taxi route)**:
 One stretch of a taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
 
 **Picture**:
-The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
+The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff, `LandingQuestion` for one landing), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
 
 **Place (controller AI)**:
 What an aircraft is doing where it is, as the picture says it: parked, pushing, taxiing, holding short and so on (`Place`, `PlaceKind`).
@@ -1623,7 +1629,7 @@ An instruction a core rule gave at the desk and that keeps the rule from acting 
 What an AI position may issue: only what a student on it could say on the frequency or enter at the scope. An RPO shortcut, a forced verb or an instructor verb is refused by every AI command sink (`StudentSpeech`).
 
 **Surface use**:
-One aircraft's use of a runway's surface as a departure from that runway sees it (`SurfaceUse`): what the takeoff gate judges. The crossing gate's counterpart is the **Runway user**.
+One aircraft's use of a runway's surface as a departure from that runway or an arrival to it sees it (`SurfaceUse`): what the takeoff and landing gates judge. The crossing gate's counterpart is the **Runway user**.
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).

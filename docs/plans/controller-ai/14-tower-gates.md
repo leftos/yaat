@@ -56,7 +56,13 @@ The sum for a jet from the hold short (26 + 31 = 57 s to airborne) agrees with N
 - The regulation gives no seconds. It asks for "reasonable assurance" at the start of the roll (3-9-5) and that separation "will exist" at the threshold (3-10-6.a). What must exist is REG: 3,000, 4,500 or 6,000 ft, the runway end, or clear of the runway.
 - 10 s is chosen because it reproduces K2: rolling at 2.0 NM and 140 kt leaves 51.4 s, and the B738 needs 41.5 s, so 9.9 s is spare.
 - The cut-offs are distances for jet finals. For a Category I or II arrival use time alone (NT15): a C172 at 2 NM and 65 kt is 111 s away.
-- A departure not yet cleared is not anticipated by the landing gate. One holding in position closes it (decision 2).
+- A departure not yet cleared is not anticipated by the landing gate. An aircraft in position, or taxiing to it, closes it, cleared for takeoff or not, until it starts its takeoff roll or leaves the runway (3-10-5.e.1).
+
+**What the landing gate has of this.** It is built in the core (`Runways/LandingGate`, `Runways/LandingTraffic`) for a full-stop landing behind traffic of its own runway, traffic from the other end and crossings that claim the runway. It has the three margins above, and it tests every aircraft ahead, not the nearest alone.
+
+- **A cleared departure** that has not rolled closes it when held for release, when it has a crossing left, or once its latest roll start is past.
+- **Traffic to tell** is `GateResult.TrafficToTell`, on an open gate: the aircraft ahead that will be out of the way in time, soonest first.
+- **Not built:** traffic on crossing runways, the anticipation full core alert would allow over an aircraft in position (section 2), and the `Yaat.Sim` rows that fill its question. Nothing calls it.
 
 **Worked case, SFO 28R.** B738 in position, B738 arrival at 140 kt. Needed: 5 + 41.5 + 10 = 56.5 s, which is 2.2 NM. At 2.5 NM (64 s): clear it; it rolls as the arrival passes 2.3 NM. At 2.0 NM (51 s): closed. From the hold short: 82.5 s, 3.2 NM. 05's 5 NM would waste that gap.
 
@@ -120,7 +126,7 @@ The FAA references do not mention SAID. Code the switch as one required input, `
 
 In practice 4 leaves a takeoff clearance from the hold short only when the lander will be clear within 5 s. That is intended.
 
-**Ruling, for a landing clearance.** Conditions 2 and 3, with the margins of decision 1. A lander on the centreline with a resolved exit counts, and so does an airborne leader through the 75/75/70 s interval. 3-10-6.a's own example clears "number two following a United Seven-Thirty-Seven two mile final".
+**Ruling, for a landing clearance.** Conditions 2 and 3, with the margins of decision 1. A lander on the centreline with a resolved exit counts, and so does an airborne leader that holds a landing clearance, through the 75/75/70 s interval. 3-10-6.a's own example clears "number two following a United Seven-Thirty-Seven two mile final".
 
 **What "clear" means** (AIM 4-3-21.b): all parts past the runway edge and no restriction to continued movement past the hold line. Stopped or restricted, the tail must be past the hold line. `RunwayOccupancy.Classify` returning `Fouling` is therefore a blocker with no opening time. The rollout helper measures to the hold line, which is later and safe.
 
@@ -145,6 +151,8 @@ In practice 4 leaves a takeoff clearance from the hold short only when the lande
 An aircraft speeding up on a leg reads up to about 2 s late at present ground speed, which the 10 s spare of decision 1 covers (measured: a C172 at 70 kt on the downwind).
 
 **Worked case, SFO 28L.** A leader at 5 NM doing 170 kt reads 106 s. At 140 kt for the whole distance it takes 129 s. With the first figure the follower's landing clearance opens up to 23 s too soon.
+
+**Who is ahead of a follower.** Another arrival to the same runway end is ahead if the path it has left is shorter **or** its present-speed time is less, or if the two cannot be compared. A slow aircraft on a short path and a fast one on a long path are so ahead of each other, which is a conflict for the planner. Of two level in both, the lower aircraft id is ahead.
 
 ## 6. Arrivals not yet on final
 
@@ -205,7 +213,7 @@ A leader on a parallel that has not started its roll counts only once it holds a
 3. **Go-around.** A lander on the other runway that goes around is airborne through the intersection. Treat it as a departure.
 4. **Traffic both ways** (3-9-8.a, 3-10-4, 3-9-4.j). The result carries the callsign.
 
-**What the takeoff gate has of this.** It is built (`Host/CrossingTrafficRows`, core `Runways/CrossingRunways`); the landing and line-up gates are not. No controller calls it.
+**What the takeoff gate has of this.** It is built (`Host/CrossingTrafficRows`, core `Runways/CrossingRunways`); the landing gate does not judge crossing runways yet, and the line-up gate is not built. No controller calls either gate.
 
 - **Still on the ground at the crossing** (for wake) is judged by the liftoff place in its last runway use. A touch-and-go or stop-and-go that touched down past the crossing flew over it and was not. With neither a roll nor a touchdown recorded, it is judged by where it is seen now, else its type's ground run from where its roll began.
 - **A departure in the air** is judged by its track, straight on. While that meets the judged departure's path it is in the way, until its tail is past. Off the path it is out of the way once it is past it, or once it has turned away short of it; short of it and not turned, it is in the way.
@@ -253,8 +261,10 @@ A leader on a parallel that has not started its roll counts only once it holds a
 
 - **Intersection departures.** Full length cannot be assumed: K7 and ND12 put aircraft at 28R/E. There the interval is 3 min, not 2, behind B, C or D, and a category I waits 3 min behind E, F, G or H, all timed from the lead being airborne (3-9-7.a). The same intervals apply between parallels under 2,500 ft whose starts are more than 500 ft apart (3-9-7.a.3; 3-9-7.b.2 owes no intersection interval at 500 ft or less): SFO 19L/19R and OAK 10L/10R at full length. A start more than 500 ft from the full length counts as an intersection. Behind a category E only a departure from an intersection owes these (3-9-7.a.2), on a parallel too; behind the other categories, offset thresholds under 2,500 ft owe them at full length (a.3).
 - **Touch-and-go and stop-and-go leads and followers** count as intersection departures for wake (3-9-7.a.4 NOTE). The gate does not owe the intersection interval for a lead's lack of a takeoff roll alone: a departure at full length owes the full-length interval (3-9-6), timed from the lead's liftoff or threshold crossing, unless offset thresholds bring in a.3.
-- **Opposite direction**, same runway or parallels under 2,500 ft: 4 min behind A, 3 min behind B, C or D as listed (3-9-6.j), I behind E 3 min (3-9-6.k), I behind F or G 3 min on the same runway only (3-9-6.m). On a parallel of 700 ft or more, I behind E waits only when the projected flight paths cross (3-9-6.k). Slice 1: block opposite-direction traffic outright.
-- **A low approach or go-around ahead** has no takeoff roll time. For distance it is a departure once past the threshold (3-8-2).
+- **Opposite direction**, same runway or parallels under 2,500 ft: 4 min behind A, 3 min behind B, C or D as listed (3-9-6.j), I behind E 3 min (3-9-6.k), I behind F or G 3 min on the same runway only (3-9-6.m). On a parallel of 700 ft or more, I behind E waits only when the projected flight paths cross (3-9-6.k).
+
+  A landing is bound by the departed wake as a takeoff is (3-9-6.j and .k), but owes neither the 3-9-6.m interval, which names takeoffs, nor the one behind a category H from an intersection (3-9-7.a.1). Slice 1: block opposite-direction traffic outright.
+- **A low approach or go-around ahead** has no takeoff roll time. For distance it is a departure once past the threshold (3-8-2). Until then an arrival ahead that is going around, or means to do something other than land to a full stop, closes the landing gate with no opening time.
 - **Displaced thresholds** (3-9-6.i): only if flight paths cross between an arrival and a departure. State it as not modelled. It should not arise at SFO's 300 ft on the 28s.
 - **Go-around protection across runways** (NT4) is not in these gates. 13 makes it a planner constraint; slice 2's brief must carry it, or the AI repeats the notes' most frequent disqualifying error.
 - **OAK 10 and 12 count as one runway for jet departures** (SOP 4-1.f), so "same runway" needs a facility lookup.

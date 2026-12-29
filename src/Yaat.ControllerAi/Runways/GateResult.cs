@@ -17,7 +17,7 @@ public enum GateBlockKind
     /// <summary>Another aircraft off the pavement is past the runway's holding position marking.</summary>
     RunwayFouled,
 
-    /// <summary>A preceding departure has not yet reached the same-runway separation.</summary>
+    /// <summary>A preceding departure has not reached the same-runway separation, or will not have it in time.</summary>
     PrecedingDeparture,
 
     /// <summary>A preceding departure's wake turbulence interval has not run.</summary>
@@ -29,7 +29,7 @@ public enum GateBlockKind
     /// <summary>Traffic using the runway, or a close parallel, from the other end.</summary>
     OppositeDirection,
 
-    /// <summary>An arrival to the runway.</summary>
+    /// <summary>An arrival to the runway: the next one behind a takeoff, or one ahead of a landing.</summary>
     Arrival,
 
     /// <summary>Traffic on a runway whose pavement or flight path crosses this one's.</summary>
@@ -65,6 +65,12 @@ public sealed record GateBlock(GateBlockKind Kind, string? AircraftId, string Ru
     /// <param name="other">The other block.</param>
     /// <returns>The block.</returns>
     internal GateBlock OrLaterEnding(GateBlock other) => (OpensAtSeconds is { } opens) && !(other.OpensAtSeconds <= opens) ? other : this;
+
+    /// <summary>Of each aircraft's blocks the one that ends last, and the first given of those that end together.</summary>
+    /// <param name="blocks">The blocks, each with an aircraft.</param>
+    /// <returns>One block for each aircraft, in the order the aircraft are first met.</returns>
+    internal static IEnumerable<GateBlock> OnePerAircraft(IEnumerable<GateBlock> blocks) =>
+        blocks.GroupBy(block => block.AircraftId, StringComparer.Ordinal).Select(ofOne => ofOne.Aggregate((held, next) => held.OrLaterEnding(next)));
 }
 
 /// <summary>A gate's answer: every reason it is closed, and when it opens and closes. Times are seconds on the host's clock.</summary>
@@ -82,13 +88,14 @@ public sealed record GateResult
     /// <summary>Every reason the gate is closed, in <see cref="GateBlockKind"/> order, then ordinal aircraft id.</summary>
     public IReadOnlyList<GateBlock> Blocks { get; }
 
-    /// <summary>The latest second an open gate stays open; null when none is known.</summary>
+    /// <summary>The latest second an open gate stays open; null when none is known, as always for a landing.</summary>
     public double? ClosesAtSeconds { get; }
 
     /// <summary>
-    /// The aircraft on crossing runways that the departure is told about with its clearance, and that are told about it (7110.65 3-9-8.a):
-    /// those still to arrive there, those ahead that are not out of the way yet, and those lined up there with no takeoff clearance or landed
-    /// and staying short. Sorted ordinal, each once; empty when the gate is closed.
+    /// The aircraft the pilot is told about with the clearance, each once; empty when the gate is closed. For a takeoff: those on crossing
+    /// runways, which are told about the departure too (7110.65 3-9-8.a), that are still to arrive there, are ahead and not out of the way
+    /// yet, or are lined up there with no takeoff clearance or landed and staying short; sorted ordinal. For a landing: those ahead on its
+    /// own runway that will be out of the way in time (3-10-6), in the order they are out of the way, then ordinal.
     /// </summary>
     public IReadOnlyList<string> TrafficToTell { get; init; } = [];
 

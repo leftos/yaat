@@ -22,7 +22,7 @@ public static class WakeOwed
         foreach (LeaderWake leader in leaders)
         {
             longest = EndingLater(longest, DepartureWake.BlockBehind(leader, nowSeconds));
-            longest = EndingLater(longest, OppositeDirection.WakeBlockBy(leader, nowSeconds));
+            longest = EndingLater(longest, OppositeDirection.WakeBlockBy(leader, JudgedOperation.Takeoff, nowSeconds));
         }
 
         return longest;

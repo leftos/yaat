@@ -69,7 +69,14 @@ public class LeaderRulesTests
                 bool noneFromOtherEnd = (table is null) || (behindE && (follower == WakeCategory.I));
                 Assert.Equal(
                     noneFromOtherEnd ? null : Opposite(behindE ? "3-9-6.k" : "3-9-6.j", Now + table!.Seconds + 60),
-                    OppositeDirection.WakeBlockBy(wake with { Departed = Leaders.FromOtherEnd(Leaders.Parallel(1000), Now) }, Now)
+                    OppositeDirection.WakeBlockBy(
+                        wake with
+                        {
+                            Departed = Leaders.FromOtherEnd(Leaders.Parallel(1000), Now),
+                        },
+                        JudgedOperation.Takeoff,
+                        Now
+                    )
                 );
             }
         }
@@ -83,8 +90,8 @@ public class LeaderRulesTests
 
         Assert.NotNull(DepartureWake.BlockBehind(sameWay, Now + 119.5));
         Assert.Null(DepartureWake.BlockBehind(sameWay, Now + 120));
-        Assert.NotNull(OppositeDirection.WakeBlockBy(otherWay, Now + 179.5));
-        Assert.Null(OppositeDirection.WakeBlockBy(otherWay, Now + 180));
+        Assert.NotNull(OppositeDirection.WakeBlockBy(otherWay, JudgedOperation.Takeoff, Now + 179.5));
+        Assert.Null(OppositeDirection.WakeBlockBy(otherWay, JudgedOperation.Takeoff, Now + 180));
     }
 
     /// <summary>The spacing of the centrelines, with the rolls starting abeam: 3-9-6.f to .h on both sides of 700 and 2,500 ft.</summary>
@@ -374,7 +381,7 @@ public class LeaderRulesTests
             AwaitedFromOtherEnd = Leaders.Parallel(700) with { PathsCross = cross },
         };
 
-        Assert.Equal(rule is null ? null : Opposite(rule, null), OppositeDirection.WakeBlockBy(wake, Now));
+        Assert.Equal(rule is null ? null : Opposite(rule, null), OppositeDirection.WakeBlockBy(wake, JudgedOperation.Takeoff, Now));
         Assert.Equal(rule is null ? null : Opposite(rule, null), WakeOwed.Behind([wake], Now));
     }
 
@@ -386,9 +393,9 @@ public class LeaderRulesTests
         LeaderWake light = heavy with { Category = WakeCategory.F };
         LeaderWake lightNow = light with { Departed = Leaders.FromOtherEnd(Leaders.Parallel(1000), Now) };
 
-        Assert.Equal(Opposite("3-9-6.j", null), OppositeDirection.WakeBlockBy(heavy, Now));
-        Assert.Null(OppositeDirection.WakeBlockBy(light, Now));
-        Assert.Null(OppositeDirection.WakeBlockBy(lightNow, Now));
+        Assert.Equal(Opposite("3-9-6.j", null), OppositeDirection.WakeBlockBy(heavy, JudgedOperation.Takeoff, Now));
+        Assert.Null(OppositeDirection.WakeBlockBy(light, JudgedOperation.Takeoff, Now));
+        Assert.Null(OppositeDirection.WakeBlockBy(lightNow, JudgedOperation.Takeoff, Now));
         Assert.Empty(Judge(Leaders.Row(heavy), InPosition));
     }
 

@@ -119,7 +119,7 @@ file, the generic rules above stand alone.
 - LAHSO; opposite-direction operations.
 - Pattern management (TG, closed traffic, EF/ERB entries) — a large rule family of its own; v1.1.
 - Helicopters (3-11); overhead maneuvers; runway change mid-session; ATIS management.
-- Anticipated separation for landings (§3-10-6). The takeoff gate predicts, by [14-tower-gates.md](14-tower-gates.md).
+- Clearing anything but a full-stop landing on anticipated separation (§3-10-6). The takeoff and landing gates predict, by [14-tower-gates.md](14-tower-gates.md).
 - The §3-9-10.e combined cross-and-clear form.
 - Full-core-alert safety-logic relaxations (§3-9-4.c.2, §3-10-5.e.2).
 

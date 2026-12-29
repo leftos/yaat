@@ -76,6 +76,47 @@ internal static class PictureCheck
         }
     }
 
+    /// <summary>
+    /// Checks that the question's lists are sorted by aircraft id, ordinal, with no aircraft twice in one, that the arrival is in none of
+    /// them and no aircraft ahead is on the surface as well, that no cleared departure is in position and done lining up, that its numbers are
+    /// finite, and that no distance or wait is negative.
+    /// </summary>
+    /// <param name="question">The question.</param>
+    /// <exception cref="ArgumentException">
+    /// A list is unsorted, repeats an aircraft or holds the arrival itself, an aircraft is both ahead and on the surface, a cleared departure
+    /// is in position and done lining up, or a number is not finite or is negative where it cannot be.
+    /// </exception>
+    public static void Check(LandingQuestion question)
+    {
+        CheckLandingIds(question);
+        CheckNumber(nameof(LandingQuestion.NowSeconds), question.NowSeconds);
+        CheckNotNegative(nameof(LandingQuestion.LagSeconds), question.LagSeconds);
+        string follower = question.Follower.AircraftId;
+        CheckNotNegative($"{nameof(LandingRow.SecondsToThreshold)} of {follower}", question.Follower.SecondsToThreshold);
+        CheckNotNegative($"{nameof(LandingRow.DistanceNm)} of {follower}", question.Follower.DistanceNm);
+        foreach (LandingLeader leader in question.Ahead)
+        {
+            CheckNumbers(leader);
+        }
+
+        foreach (SurfaceUse use in question.Surface)
+        {
+            CheckNotNegative($"{nameof(SurfaceUse.ClearSeconds)} of {use.AircraftId}", use.ClearSeconds);
+        }
+
+        foreach (LeaderRow row in question.Opposite)
+        {
+            CheckNumber($"{nameof(LeaderSpacing.DistanceSeconds)} of {row.AircraftId}", row.Ahead?.DistanceSeconds);
+            CheckNumbers(row.Wake);
+            CheckNotNegative($"{nameof(LeaderWake.Awaited)} centreline spacing of {row.AircraftId}", row.Wake.Awaited?.CentrelineFt);
+            CheckNotNegative(
+                $"{nameof(LeaderWake.AwaitedFromOtherEnd)} centreline spacing of {row.AircraftId}",
+                row.Wake.AwaitedFromOtherEnd?.CentrelineFt
+            );
+            CheckNotNegative($"{nameof(LeaderWake.Departed)} centreline spacing of {row.AircraftId}", row.Wake.Departed?.Runway.CentrelineFt);
+        }
+    }
+
     /// <summary>Checks that the aircraft a runway may be claimed by are sorted by id, ordinal, each once, and their distances finite.</summary>
     /// <param name="aircraft">The aircraft.</param>
     /// <exception cref="ArgumentException">They are unsorted or repeat one, or a distance is not finite.</exception>
@@ -194,6 +235,83 @@ internal static class PictureCheck
         if (value is { } number && !double.IsFinite(number))
         {
             throw new ArgumentException($"{name} is {number}; give a finite number, or null when it is not known");
+        }
+    }
+
+    private static void CheckLandingIds(LandingQuestion question)
+    {
+        string follower = question.Follower.AircraftId;
+        (string Name, IEnumerable<string> Ids)[] lists =
+        [
+            (nameof(LandingQuestion.Ahead), question.Ahead.Select(leader => leader.AircraftId)),
+            (nameof(LandingQuestion.Surface), question.Surface.Select(use => use.AircraftId)),
+            (nameof(LandingQuestion.CrossingClaimants), question.CrossingClaimants),
+            (nameof(LandingQuestion.Opposite), question.Opposite.Select(row => row.AircraftId)),
+        ];
+        foreach ((string name, IEnumerable<string> ids) in lists)
+        {
+            CheckIds($"{name} on runway {question.RunwayEnd}", ids);
+            if (ids.Contains(follower, StringComparer.Ordinal))
+            {
+                throw new ArgumentException($"{name} on runway {question.RunwayEnd} holds the arrival '{follower}' itself; give other aircraft only");
+            }
+        }
+
+        if (lists[0].Ids.Intersect(lists[1].Ids, StringComparer.Ordinal).FirstOrDefault() is { } both)
+        {
+            throw new ArgumentException($"'{both}' is both ahead and on the surface of runway {question.RunwayEnd}; give it one row");
+        }
+    }
+
+    private static void CheckNumbers(LandingLeader leader)
+    {
+        string id = leader.AircraftId;
+        switch (leader)
+        {
+            case LandingLeader.ClearedDeparture cleared:
+                CheckCleared(cleared);
+                break;
+            case LandingLeader.RollingDeparture rolling:
+                CheckNotNegative($"{nameof(LandingLeader.RollingDeparture.SeparationSeconds)} of {id}", rolling.SeparationSeconds);
+                break;
+            case LandingLeader.ArrivalAhead arrival:
+                CheckNotNegative($"{nameof(LandingLeader.ArrivalAhead.DistanceNm)} of {id}", arrival.DistanceNm);
+                CheckNotNegative($"{nameof(LandingLeader.ArrivalAhead.SecondsToThreshold)} of {id}", arrival.SecondsToThreshold);
+                CheckNotNegative($"{nameof(LandingLeader.ArrivalAhead.LatestSeconds)} of {id}", arrival.LatestSeconds);
+                CheckNotNegative($"{nameof(LandingLeader.ArrivalAhead.LandingIntervalSeconds)} of {id}", arrival.LandingIntervalSeconds);
+                break;
+            case LandingLeader.InPosition:
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(leader), leader, "Not a defined LandingLeader kind");
+        }
+    }
+
+    private static void CheckCleared(LandingLeader.ClearedDeparture cleared)
+    {
+        DepartureRow departure = cleared.Departure;
+        string id = departure.AircraftId;
+        if (departure is { InPosition: true, LiningUp: false })
+        {
+            throw new ArgumentException(
+                $"{id} is in position and not lining up, so it is no {nameof(LandingLeader.ClearedDeparture)}; "
+                    + $"give it as {nameof(LandingLeader.InPosition)}"
+            );
+        }
+
+        CheckNotNegative($"{nameof(LandingLeader.ClearedDeparture.SecondsSinceCleared)} of {id}", cleared.SecondsSinceCleared);
+        CheckNotNegative($"{nameof(DepartureRow.SecondsToBar)} of {id}", departure.SecondsToBar);
+        CheckNotNegative($"{nameof(SeparationAfterRoll.CategoryI)} separation of {id}", departure.SeparationAfterRoll.CategoryI);
+        CheckNotNegative($"{nameof(SeparationAfterRoll.CategoryII)} separation of {id}", departure.SeparationAfterRoll.CategoryII);
+        CheckNotNegative($"{nameof(SeparationAfterRoll.CategoryIII)} separation of {id}", departure.SeparationAfterRoll.CategoryIII);
+    }
+
+    private static void CheckNotNegative(string name, double? value)
+    {
+        CheckNumber(name, value);
+        if (value < 0)
+        {
+            throw new ArgumentException($"{name} is {value}; give a number of 0 or more, or null when it is not known");
         }
     }
 

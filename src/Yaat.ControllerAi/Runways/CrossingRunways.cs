@@ -84,7 +84,7 @@ internal static class CrossingRunways
         if (
             (arrival is not { EarliestSeconds: { } earliest, ThresholdSeconds: { } toThreshold, ThresholdDistanceNm: { } distanceNm })
             || (arrival.PassAfterRollSeconds is not { } passSeconds)
-            || (ArrivalSpacing.LatestRollStart(question) is not { } latestStart)
+            || (ArrivalSpacing.LatestRollStart(question.Departure, question.LagSeconds) is not { } latestStart)
         )
         {
             return null;

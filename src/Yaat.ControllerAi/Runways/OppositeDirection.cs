@@ -2,10 +2,21 @@ using Yaat.ControllerAi.Picture;
 
 namespace Yaat.ControllerAi.Runways;
 
+/// <summary>What is judged behind traffic from the other end.</summary>
+public enum JudgedOperation
+{
+    /// <summary>A takeoff.</summary>
+    Takeoff,
+
+    /// <summary>A landing.</summary>
+    Landing,
+}
+
 /// <summary>
 /// Traffic using the runway, or a parallel under <see cref="DepartureWake.CloseParallelFt"/> away, from the other end. All of it
 /// blocks outright, a departure already gone until its opposite-direction wake interval has run (7110.65 3-9-6.j, .k and .m). A
-/// departure off a wider parallel counts for its wake alone (3-9-6.k.2).
+/// departure off a wider parallel counts for its wake alone (3-9-6.k.2). A landing is judged as a takeoff is, but for the intervals
+/// that only a takeoff owes (3-9-6.m and 3-9-7.a.1).
 /// </summary>
 public static class OppositeDirection
 {
@@ -17,17 +28,18 @@ public static class OppositeDirection
     /// departing from there, until its interval has run; null when it makes neither.
     /// </summary>
     /// <param name="leader">The other aircraft.</param>
+    /// <param name="judged">What is judged behind it.</param>
     /// <param name="nowSeconds">The time now, on the host's clock.</param>
     /// <returns>The block, or null.</returns>
-    public static GateBlock? BlockBy(LeaderRow leader, double nowSeconds)
+    public static GateBlock? BlockBy(LeaderRow leader, JudgedOperation judged, double nowSeconds)
     {
         if (leader.UsesFromOtherEnd == OtherEndUse.None)
         {
-            return DepartedWakeBlockBy(leader.Wake, nowSeconds);
+            return DepartedWakeBlockBy(leader.Wake, judged, nowSeconds);
         }
 
         bool sameRunway = leader.UsesFromOtherEnd == OtherEndUse.SameRunway;
-        WakeInterval? wake = CloseInterval(leader.Wake, sameRunway, sameRunway ? null : CloseParallelOf(leader.Wake));
+        WakeInterval? wake = CloseInterval(leader.Wake, judged, sameRunway, sameRunway ? null : CloseParallelOf(leader.Wake));
         return new GateBlock(GateBlockKind.OppositeDirection, leader.AircraftId, wake?.Rule ?? AnyOppositeRule, null);
     }
 
@@ -35,17 +47,18 @@ public static class OppositeDirection
     /// The wake block alone that the leader makes as a departure from the other end: with no opening time while it is cleared for takeoff
     /// there and not rolling, and by the wake it left once it has departed, until the interval has run. Null when it makes none.
     /// </summary>
-    /// <param name="leader">The other aircraft and the judged departure.</param>
+    /// <param name="leader">The other aircraft and the one judged behind it.</param>
+    /// <param name="judged">What is judged behind it.</param>
     /// <param name="nowSeconds">The time now, on the host's clock.</param>
     /// <returns>The block, or null.</returns>
-    public static GateBlock? WakeBlockBy(LeaderWake leader, double nowSeconds)
+    public static GateBlock? WakeBlockBy(LeaderWake leader, JudgedOperation judged, double nowSeconds)
     {
-        if ((leader.AwaitedFromOtherEnd is { } awaited) && (IntervalBehind(leader, awaited) is { } owed))
+        if ((leader.AwaitedFromOtherEnd is { } awaited) && (IntervalBehind(leader, judged, awaited) is { } owed))
         {
             return new GateBlock(GateBlockKind.OppositeDirection, leader.AircraftId, owed.Rule, null);
         }
 
-        return DepartedWakeBlockBy(leader, nowSeconds);
+        return DepartedWakeBlockBy(leader, judged, nowSeconds);
     }
 
     /// <summary>
@@ -69,9 +82,9 @@ public static class OppositeDirection
     }
 
     /// <summary>The block by a departure already made from the other end; with its liftoff not known yet it has no opening time.</summary>
-    private static GateBlock? DepartedWakeBlockBy(LeaderWake leader, double nowSeconds)
+    private static GateBlock? DepartedWakeBlockBy(LeaderWake leader, JudgedOperation judged, double nowSeconds)
     {
-        if ((leader.Departed is not { FromOtherEnd: true } departed) || (IntervalBehind(leader, departed.Runway) is not { } wake))
+        if ((leader.Departed is not { FromOtherEnd: true } departed) || (IntervalBehind(leader, judged, departed.Runway) is not { } wake))
         {
             return null;
         }
@@ -85,21 +98,21 @@ public static class OppositeDirection
     /// On a parallel closer than <see cref="DepartureWake.CloseParallelFt"/> a heavier lead counts whatever the flight paths do (3-9-6.j).
     /// Farther out only a category E lead counts, and only when they cross (3-9-6.k.2).
     /// </summary>
-    private static WakeInterval? IntervalBehind(LeaderWake leader, LeaderRunway runway)
+    private static WakeInterval? IntervalBehind(LeaderWake leader, JudgedOperation judged, LeaderRunway runway)
     {
         if (runway.SamePavement || (runway.CentrelineFt < DepartureWake.CloseParallelFt))
         {
-            return CloseInterval(leader, runway.SamePavement, runway);
+            return CloseInterval(leader, judged, runway.SamePavement, runway);
         }
 
         return IsCategoryIBehindE(leader, runway) ? new WakeInterval(DepartureWake.SmallBehindLargeSeconds, "3-9-6.k") : null;
     }
 
     /// <summary>
-    /// A minute more than the same-direction interval (3-9-6.j and .k), and on the same runway 3 minutes for a category I behind a category F
-    /// or G (3-9-6.m), or behind a category H when it starts from an intersection (3-9-7.a.1).
+    /// A minute more than the same-direction interval (3-9-6.j and .k), and on the same runway 3 minutes for a category I taking off behind a
+    /// category F or G (3-9-6.m), or behind a category H when it starts from an intersection (3-9-7.a.1).
     /// </summary>
-    private static WakeInterval? CloseInterval(LeaderWake leader, bool sameRunway, LeaderRunway? runway)
+    private static WakeInterval? CloseInterval(LeaderWake leader, JudgedOperation judged, bool sameRunway, LeaderRunway? runway)
     {
         bool asOneRunway = sameRunway || IsCategoryIBehindE(leader, runway);
         if (WakeIntervals.BehindDeparture(leader.Category, leader.DepartureCategory, asOneRunway) is { } interval)
@@ -110,10 +123,10 @@ public static class OppositeDirection
             );
         }
 
-        return sameRunway ? HeadOnIntervalBehindLight(leader) : null;
+        return (sameRunway && (judged == JudgedOperation.Takeoff)) ? HeadOnIntervalBehindLight(leader) : null;
     }
 
-    /// <summary>What a category I, and nobody else, waits behind a category F, G or H off the other end of its own runway.</summary>
+    /// <summary>What a category I taking off, and nobody else, waits behind a category F, G or H off the other end of its own runway.</summary>
     private static WakeInterval? HeadOnIntervalBehindLight(LeaderWake leader) =>
         leader.Category switch
         {

@@ -15,7 +15,10 @@ public static class TakeoffTiming
     /// <summary>What taxiing into position adds, at the latest, to the roll start of an aircraft at the hold short.</summary>
     public const double LatestLineUpSeconds = 26;
 
-    /// <summary>How long before the follower's earliest roll start the preceding traffic must already meet its separation.</summary>
+    /// <summary>
+    /// How long before the follower's earliest roll start the preceding traffic must already meet its separation, and before an arrival
+    /// reaches the landing threshold a lander ahead of it must be clear of the runway.
+    /// </summary>
     public const double PrecedingTrafficSpareSeconds = 5;
 
     /// <summary>How long before the next arrival reaches the landing threshold the departure must already have its separation from it.</summary>

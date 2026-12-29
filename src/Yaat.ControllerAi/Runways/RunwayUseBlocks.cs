@@ -25,7 +25,7 @@ internal static class RunwayUseBlocks
 
     private static GateBlock? BlockBy(LeaderRow? leader, SurfaceUse? use, TakeoffQuestion question)
     {
-        if ((leader is not null) && (OppositeDirection.BlockBy(leader, question.NowSeconds) is { } opposite))
+        if ((leader is not null) && (OppositeDirection.BlockBy(leader, JudgedOperation.Takeoff, question.NowSeconds) is { } opposite))
         {
             return opposite;
         }

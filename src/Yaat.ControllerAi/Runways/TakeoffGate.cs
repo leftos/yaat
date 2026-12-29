@@ -89,7 +89,7 @@ public static class TakeoffGate
         List<GateBlock> blocks =
         [
             .. OwnBlocks(question.Departure),
-            .. OnePerAircraft([.. byUse, .. ClaimBlocks(question), .. CrossingRunways.TrafficBlocks(question)]),
+            .. GateBlock.OnePerAircraft([.. byUse, .. ClaimBlocks(question), .. CrossingRunways.TrafficBlocks(question)]),
             .. CrossingRunways.WakeBlocks(question),
             .. question.Leaders.Select(leader => DepartureWake.BlockBehind(leader.Wake, question.NowSeconds)).OfType<GateBlock>(),
             .. behind.Where(next => next.Spare is not >= 0).Select(next => ArrivalSpacing.Block(next.Arrival)),
@@ -121,10 +121,6 @@ public static class TakeoffGate
 
     private static IEnumerable<GateBlock> ClaimBlocks(TakeoffQuestion question) =>
         question.Runway.CrossingClaimants.Where(id => !IsTheDeparture(id, question)).Select(SurfaceBlocks.CrossingBlock);
-
-    /// <summary>Of each aircraft's blocks the one that ends last, and the first given of those that end together.</summary>
-    private static IEnumerable<GateBlock> OnePerAircraft(IEnumerable<GateBlock> blocks) =>
-        blocks.GroupBy(block => block.AircraftId, StringComparer.Ordinal).Select(ofOne => ofOne.Aggregate((held, next) => held.OrLaterEnding(next)));
 
     private static bool IsTheDeparture(string aircraftId, TakeoffQuestion question) =>
         string.Equals(aircraftId, question.Departure.AircraftId, StringComparison.Ordinal);

@@ -32,7 +32,7 @@ public static class ArrivalSpacing
     {
         if (
             (arrival is not { EarliestSeconds: { } arrivalSeconds, DistanceNm: { } distanceNm })
-            || (LatestRollStart(question) is not { } latestStart)
+            || (LatestRollStart(question.Departure, question.LagSeconds) is not { } latestStart)
             || (question.Departure.SeparationAfterRoll.For(arrival.Category) is not { } separationSeconds)
         )
         {
@@ -53,12 +53,12 @@ public static class ArrivalSpacing
     /// Seconds from the clearance to the latest start of the roll; null when the departure's way to the runway is not known. One still
     /// lining up can take as long as from the hold short, and one not at its bar yet has the taxi to it as well.
     /// </summary>
-    /// <param name="question">The departure and the lag.</param>
+    /// <param name="departure">The departure.</param>
+    /// <param name="lagSeconds">Seconds from the clearance to the pilot acting on it.</param>
     /// <returns>The seconds, or null.</returns>
-    internal static double? LatestRollStart(TakeoffQuestion question)
+    internal static double? LatestRollStart(DepartureRow departure, double lagSeconds)
     {
-        DepartureRow departure = question.Departure;
         bool established = departure.InPosition && !departure.LiningUp;
-        return TakeoffTiming.LatestRollStartSeconds(established, question.LagSeconds) + departure.SecondsToBar;
+        return TakeoffTiming.LatestRollStartSeconds(established, lagSeconds) + departure.SecondsToBar;
     }
 }

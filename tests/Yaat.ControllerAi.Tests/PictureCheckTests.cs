@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Runways;
 
 namespace Yaat.ControllerAi.Tests;
 
@@ -21,6 +22,40 @@ public class PictureCheckTests
         Kind = Taxiing.Kind with { LengthFt = 129, WingspanFt = 117, TaxiSpeedKts = 30 },
         Position = new FieldPoint(100, -200),
         Facing = new FieldDirection(0, 1),
+    };
+
+    private static readonly DepartureRow ClearedDeparture = new()
+    {
+        AircraftId = "A",
+        HeldForRelease = false,
+        SuperOrHeavyInMotion = false,
+        CrossingLeft = false,
+        InPosition = false,
+        LiningUp = false,
+        SecondsToBar = 0,
+        SeparationAfterRoll = new SeparationAfterRoll(30, 35, 40),
+    };
+
+    private static readonly LandingLeader.ArrivalAhead LandingAhead = new(
+        "A",
+        DistanceNm: 2,
+        SecondsToThreshold: 50,
+        LatestSeconds: 60,
+        LandingIntervalSeconds: 75,
+        ClearedToLand: true,
+        WillNotLandFullStop: false
+    );
+
+    private static readonly LandingQuestion Landing = new()
+    {
+        NowSeconds = 1000,
+        LagSeconds = 5,
+        Follower = new LandingRow("FOLLOWER", RunwayCategory.III, SecondsToThreshold: 100, DistanceNm: 4),
+        RunwayEnd = "28R",
+        Ahead = [new LandingLeader.ClearedDeparture(ClearedDeparture, SecondsSinceCleared: 0)],
+        Surface = [OnSurface("S")],
+        CrossingClaimants = [],
+        Opposite = [],
     };
 
     [Fact]
@@ -156,6 +191,105 @@ public class PictureCheckTests
     [InlineData(double.PositiveInfinity)]
     public void ReactionThatIsNoNumber_Throws(double seconds) =>
         Assert.Throws<ArgumentException>(() => PictureCheck.Check(Pictures.Traffic(600, [], []) with { ReactionSeconds = seconds }));
+
+    [Fact]
+    public void SoundLandingQuestion_Passes()
+    {
+        PictureCheck.Check(Landing);
+        PictureCheck.Check(Landing with { NowSeconds = -10, Follower = Landing.Follower with { SecondsToThreshold = null, DistanceNm = null } });
+        PictureCheck.Check(Landing with { CrossingClaimants = ["A", "S"], Opposite = [Opposite("A"), Opposite("S")] });
+    }
+
+    [Theory]
+    [InlineData("B", "A")]
+    [InlineData("A", "A")]
+    public void LandingListThatIsUnsortedOrRepeatsAnAircraft_Throws(string first, string second)
+    {
+        LandingQuestion empty = Landing with { Ahead = [], Surface = [] };
+
+        AssertRefused(empty with { Ahead = [new LandingLeader.InPosition(first), new LandingLeader.InPosition(second)] });
+        AssertRefused(empty with { Surface = [OnSurface(first), OnSurface(second)] });
+        AssertRefused(empty with { CrossingClaimants = [first, second] });
+        AssertRefused(empty with { Opposite = [Opposite(first), Opposite(second)] });
+    }
+
+    [Fact]
+    public void FollowerInAListOfItsOwnLanding_ThrowsNamingIt()
+    {
+        string id = Landing.Follower.AircraftId;
+        LandingQuestion empty = Landing with { Ahead = [], Surface = [] };
+
+        Assert.Contains(id, AssertRefused(empty with { Ahead = [new LandingLeader.InPosition(id)] }).Message, StringComparison.Ordinal);
+        Assert.Contains(id, AssertRefused(empty with { Surface = [OnSurface(id)] }).Message, StringComparison.Ordinal);
+        Assert.Contains(id, AssertRefused(empty with { CrossingClaimants = [id] }).Message, StringComparison.Ordinal);
+        Assert.Contains(id, AssertRefused(empty with { Opposite = [Opposite(id)] }).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AircraftAheadThatIsAlsoOnTheSurface_Throws() => AssertRefused(Landing with { Surface = [OnSurface("A")] });
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(-1)]
+    public void LandingFigureThatIsNoNumberOrBelowZero_Throws(double number)
+    {
+        AssertRefused(Landing with { LagSeconds = number });
+        AssertRefused(Landing with { Follower = Landing.Follower with { SecondsToThreshold = number } });
+        AssertRefused(Landing with { Follower = Landing.Follower with { DistanceNm = number } });
+        AssertRefused(Landing with { Surface = [OnSurface("S") with { ClearSeconds = number }] });
+        AssertRefused(WithAhead(new LandingLeader.RollingDeparture("A", number)));
+        AssertRefused(WithAhead(LandingAhead with { DistanceNm = number }));
+        AssertRefused(WithAhead(LandingAhead with { SecondsToThreshold = number }));
+        AssertRefused(WithAhead(LandingAhead with { LatestSeconds = number }));
+        AssertRefused(WithAhead(LandingAhead with { LandingIntervalSeconds = number }));
+        AssertRefused(WithDeparture(ClearedDeparture with { SecondsToBar = number }));
+        AssertRefused(WithDeparture(ClearedDeparture with { SeparationAfterRoll = new SeparationAfterRoll(number, 35, 40) }));
+        AssertRefused(WithDeparture(ClearedDeparture with { SeparationAfterRoll = new SeparationAfterRoll(30, number, 40) }));
+        AssertRefused(WithDeparture(ClearedDeparture with { SeparationAfterRoll = new SeparationAfterRoll(30, 35, number) }));
+        AssertRefused(WithAhead(new LandingLeader.ClearedDeparture(ClearedDeparture, number)));
+        LeaderWake wake = Opposite("O").Wake;
+        AssertRefused(WithOpposite(wake with { Awaited = Leaders.Parallel(number) }));
+        AssertRefused(WithOpposite(wake with { AwaitedFromOtherEnd = Leaders.Parallel(number) }));
+        AssertRefused(WithOpposite(wake with { Departed = Leaders.FromOtherEnd(Leaders.Parallel(number), 0) }));
+    }
+
+    [Fact]
+    public void ClearedDepartureInPositionAndNotLiningUp_ThrowsNamingInPosition()
+    {
+        DepartureRow inPosition = ClearedDeparture with { InPosition = true };
+
+        ArgumentException refused = AssertRefused(WithDeparture(inPosition));
+
+        Assert.Contains(nameof(LandingLeader.InPosition), refused.Message, StringComparison.Ordinal);
+        PictureCheck.Check(WithDeparture(inPosition with { LiningUp = true }));
+    }
+
+    /// <summary>These may be below zero: they are times on the host's clock, or say how long ago something was.</summary>
+    [Fact]
+    public void LandingTimeOnTheHostsClock_ThrowsOnlyWhenItIsNoNumber()
+    {
+        LeaderWake wake = Opposite("O").Wake;
+
+        AssertRefused(Landing with { NowSeconds = double.NaN });
+        AssertRefused(WithOpposite(wake with { Departed = Leaders.FromOtherEnd(Leaders.Same, double.NaN) }));
+        AssertRefused(Landing with { Opposite = [Opposite("O") with { Ahead = new LeaderSpacing(double.NaN) }] });
+        PictureCheck.Check(WithOpposite(wake with { Departed = Leaders.FromOtherEnd(Leaders.Same, -1) }));
+        PictureCheck.Check(Landing with { Opposite = [Opposite("O") with { Ahead = new LeaderSpacing(-1) }] });
+    }
+
+    private static LandingQuestion WithAhead(LandingLeader leader) => Landing with { Ahead = [leader] };
+
+    private static LandingQuestion WithDeparture(DepartureRow departure) =>
+        WithAhead(new LandingLeader.ClearedDeparture(departure, SecondsSinceCleared: 0));
+
+    private static LandingQuestion WithOpposite(LeaderWake wake) => Landing with { Opposite = [Leaders.Row(wake)] };
+
+    private static SurfaceUse OnSurface(string id) => new(id, SurfaceUseKind.LanderOnPavement, TurningOff: false, ClearSeconds: 20);
+
+    private static LeaderRow Opposite(string id) => Leaders.Row(Leaders.Wake(id, WakeCategory.F));
+
+    private static ArgumentException AssertRefused(LandingQuestion question) => Assert.Throws<ArgumentException>(() => PictureCheck.Check(question));
 
     private static List<RouteLeg> WithSecondLegTo(FieldRoute route, double endFt) => [route.Legs[0], new RouteLeg(20, endFt), route.Legs[2]];
 

@@ -1,6 +1,6 @@
 # Controller AI
 
-The controller AI (`src/Yaat.ControllerAi/` and `src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, the coordination bus between AI positions, the Local brain with its crossing approvals and departure transfer, and the Tower's takeoff gate.
+The controller AI (`src/Yaat.ControllerAi/` and `src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver, the coordination bus between AI positions, the Local brain with its crossing approvals and departure transfer, and the Tower's takeoff and landing gates.
 
 An AI position issues only what a student on it could say or enter at the scope: every command sink asks `StudentSpeech` before it dispatches.
 
@@ -32,7 +32,7 @@ A rule that throws costs that tick its AI commands, the brains their memory and 
 
 ## Core and host
 
-The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, `RunwayPicture` for a runway, `TakeoffQuestion` for a takeoff, `PushQuestion` for the choice among a stand's push targets, graded by the host's `IPushCheck`) and answers with structured instructions given at a position's desk (`Desk`), for a crossing with a `CrossingAnswer`, for Ground's crossing of a `CrossingAsk` with a `CrossingServed` (which may carry a `Finding`), between positions with `CoordinationSaid`, for a takeoff with a `GateResult`, or for a push with a `PushChoice`; it references nothing of `Yaat.Sim`.
+The core, `src/Yaat.ControllerAi/`, decides from a plain picture of the traffic (`TrafficPicture`, `RunwayPicture` for a runway, `TakeoffQuestion` for a takeoff, `LandingQuestion` for a landing, `PushQuestion` for the choice among a stand's push targets, graded by the host's `IPushCheck`) and answers with structured instructions given at a position's desk (`Desk`), for a crossing with a `CrossingAnswer`, for Ground's crossing of a `CrossingAsk` with a `CrossingServed` (which may carry a `Finding`), between positions with `CoordinationSaid`, for a takeoff or a landing with a `GateResult`, or for a push with a `PushChoice`; it references nothing of `Yaat.Sim`.
 
 The core asks the host for taxi routes through `IRouteSearch`, which `Host/RouteService` answers for one tick. The core's choice of taxi (`Rules/TaxiChoice`) asks through it; only tests call that choice, and AI Ground decides a taxi in `TaxiChooser`.
 
@@ -168,11 +168,13 @@ Picture/RunwayPicture.cs  # RunwayPicture (one runway and the aircraft using it,
 Picture/CrossingTrafficRow.cs  # CrossingTrafficRow, CrossingPreceding, CrossingPrecedingKind, CrossingArrival, CrossingWake: another aircraft on a runway whose pavement or flight path crosses the departure's, as the takeoff gate judges it or only tells of it
 Picture/DepartureRow.cs  # DepartureRow (one departure as the takeoff gate judges it) and SeparationAfterRoll (the seconds of its roll after which an arrival of each category has its separation)
 Picture/ArrivalRow.cs     # One arrival to the runway end in use: category, least time and remaining path to the threshold
+Picture/LandingRow.cs     # The arrival judged for a landing clearance: category, time and remaining path to the threshold
+Picture/LandingLeader.cs  # LandingLeader: a departure or another arrival ahead, or an aircraft in position (ClearedDeparture, RollingDeparture, ArrivalAhead, InPosition)
 Picture/SurfaceUse.cs     # SurfaceUse and SurfaceUseKind: one aircraft's use of the runway surface as a departure from it sees it
 Picture/LeaderRow.cs      # LeaderRow, OtherEndUse, LeaderSpacing, LeaderWake, LeaderRunway, LeaderDeparture: another aircraft that is, was or will be a departure, or uses the runway from the other end, as the judged departure sees it
 Picture/WakeCategory.cs   # The consolidated wake turbulence category (A to I)
 Picture/RunwayCategory.cs  # The same-runway separation category (I, II, III)
-Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id, an aircraft at a field it does not hold, a place whose bar does not match HoldingShort, an unsound route, held-up entries out of order and a number that is not finite; for a TakeoffQuestion also a leader or a row of crossing traffic that is the departure itself, and a number that is not finite; also checks the claim rows and the crossing check
+Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id, an aircraft at a field it does not hold, a place whose bar does not match HoldingShort, an unsound route, held-up entries out of order and a number that is not finite; for a TakeoffQuestion also a leader or a row of crossing traffic that is the departure itself, and a number that is not finite; also checks the claim rows and the crossing check; for a LandingQuestion its lists (the arrival in none, no aircraft both ahead and on the surface, no cleared departure in position and done lining up) and no number not finite or negative where it cannot be
 Routes/RouteAhead.cs     # The bar an aircraft stops at next: the next runway crossing, or the departure bar, with its distance along the route
 Coordination/CrossingAsk.cs  # One aircraft whose next stop is an uncleared crossing, as Ground weighs it
 Routes/RerouteBounds.cs   # How much worse than the shortest route a reroute may be: the cost bounds and the turn-about test
@@ -192,17 +194,19 @@ Rules/RunwayCrossing.cs  # Ground rule (7110.65 §3-1-3.a), run as a pass (Begin
 Rules/LocalConductor.cs  # The tower's rules in the order they run at one desk over one LocalTick (ApproveCrossing, then HandToDeparture): instructions are left on the desk, and what was said to other controllers is returned
 Rules/IControllerRule.cs  # One decision rule of a controller; its name feeds the think-time draw
 Runways/TakeoffGate.cs   # TakeoffRunway, TakeoffQuestion and Judge: the departure's own state, the surface of its runway, the crossings that claim it, the departures ahead and their wake, traffic from the other end, the next arrivals to its end and the traffic on runways that cross its path; of another aircraft's runway-use, claim and crossing-traffic blocks only the one that ends last is listed, with any wake block beside it; an open gate with an arrival behind it or on a crossing runway says when it closes
+Runways/LandingGate.cs   # LandingQuestion and Judge: whether an arrival may be cleared to land to a full stop, by every aircraft ahead, the surface, crossing claims and traffic from the other end, one block per aircraft; an open gate names the traffic ahead to tell (nothing calls it)
+Runways/LandingTraffic.cs  # What each aircraft ahead or on the surface means for a landing (3-10-3, 3-10-5.e.1, 3-10-6): a block, or traffic that will be out of the way in time
 Runways/CrossingRunways.cs  # Traffic on runways that cross the departure's path: one still in its way (3-9-8.b.1 departure, .b.2 lander), the next arrivals there (3-10-4.a), the wake where the paths cross (3-9-8.b.4) and the traffic an open gate names (3-9-8.a)
 Runways/RunwayUseBlocks.cs  # At most one block per other aircraft for its use of the runway: from the other end first, then lining up or landed, then a departure ahead, then the rest
 Runways/DepartureSpacing.cs  # 3-9-6.a behind a departure ahead: when the distance must exist, and the block until it does
 Runways/DepartureWake.cs  # Wake intervals behind an earlier departure on the same runway or a parallel in the same direction, from its roll start or its liftoff (3-9-6.f to .h, 3-9-7)
-Runways/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals (3-9-6.j, .k, .m)
+Runways/OppositeDirection.cs  # Traffic on the runway or a parallel under 2,500 ft from the other end (blocks outright) and the opposite-direction wake intervals (3-9-6.j, .k, .m), judged for a takeoff or a landing (JudgedOperation; a landing owes no .m or 3-9-7.a.1 interval)
 Runways/WakeOwed.cs      # Behind: the wake interval that ends last behind the leaders' departures, either direction, and nothing else of the traffic
 Runways/WakeIntervals.cs  # WakeInterval and the interval table between two departures by category (3-9-6.f, .g)
 Runways/SameRunwayMinima.cs  # The same-runway distance minima by category and their satisfied tests (3-9-6.a, 3-10-3.a)
 Runways/SurfaceBlocks.cs  # The block each surface use makes: a departure at the hold short may be cleared behind a lander turning off that will be clear 5 s before its earliest roll start, one in position waits until it is clear
 Runways/ArrivalSpacing.cs  # The time test against the next arrival (3-10-3.a.2 from the latest roll start, 10 s to spare, and a category III cut-off distance) and the block it makes, which has no opening time
-Runways/TakeoffTiming.cs  # Earliest and latest roll start, and the spares behind preceding traffic and ahead of the next arrival
+Runways/TakeoffTiming.cs  # Earliest and latest roll start, and the spares behind preceding traffic (and for a lander ahead of an arrival) and ahead of the next arrival
 Runways/GateResult.cs    # GateResult (every block, ordered by kind then aircraft id; IsOpen, OpensAtSeconds, ClosesAtSeconds, TrafficToTell), GateBlock (kind, aircraft, 7110.65 paragraph, opening time) and GateBlockKind
 Runways/CrossingGate.cs  # Judge: whether a crossing is clear (7110.65 3-7-2.a.7), else the blocking aircraft and its cause (CrossingQuestion, CrossingBars per runway end, CrossingAnswer, CrossingBlock); releases for departures, landers, turn-offs and back-taxis; the final gate (3 NM or 90 s)
 Rules/HandToDeparture.cs  # Decides the transfer to departure: IFR non-helicopter at its transfer point, watched out to 10 NM, not yet with the next position; a military turbine waits for 2,500 ft above the runway (3-9-3.b.2)
