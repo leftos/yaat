@@ -107,7 +107,7 @@ dotnet build -p:TreatWarningsAsErrors=true           # Verify the build still pa
 
 Unused usings (IDE0005) are a `warning`, so they fail the build; the compiler reports them only because every project builds an XML doc file, whose doc-comment warnings are suppressed in `Directory.Build.props`. A pre-push hook (`dotnet-format-ide0005`) runs the same check as CI.
 
-Both repos build at `AnalysisLevel=latest-recommended`: every rule that level raises is held at `suggestion` in `.editorconfig`, in one sorted block, until its YAAT-116 part clears it, and CA1707 is off under `[tests/**.cs]`. A pre-push hook (`dotnet-format-analyzers`) runs the analyzer check as CI does.
+Both repos build at `AnalysisLevel=latest-recommended`: every rule that level raises is held at `suggestion` in `.editorconfig`, in one sorted block, until its YAAT-116 part clears it, and CA1707 is off under `[tests/**.cs]`. A pre-push hook (`dotnet-format-analyzers`) runs the analyzer check as CI does, and `dotnet-format-style` the info-level style check. A push of a branch other than `main` and `feat/*` skips these checks and the build.
 
 What CI checks: `dotnet csharpier check .`, `dotnet format style yaat.slnx --verify-no-changes --severity info`, `dotnet format style yaat.slnx --diagnostics IDE0005 --severity warn --verify-no-changes`, and `dotnet format analyzers yaat.slnx --verify-no-changes --severity info --no-restore`.
 

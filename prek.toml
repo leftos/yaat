@@ -51,15 +51,6 @@ types = ["text"]
 stages = ["pre-commit"]
 
 [[repos.hooks]]
-id = "dotnet-format-style"
-name = "dotnet format style (info)"
-entry = "pwsh -NoProfile -File tools/gate.ps1 csharp format"
-language = "system"
-types = ["c#"]
-require_serial = true
-stages = ["pre-commit"]
-
-[[repos.hooks]]
 id = "csharpier"
 name = "dotnet csharpier format (C#, XAML, MSBuild)"
 entry = "pwsh -NoProfile -File tools/hooks/csharpier-wrapper.ps1"
@@ -81,37 +72,50 @@ files = '^(docs/command-cheatsheet\.(json|html)|tools/build-cheatsheet\.mjs)$'
 pass_filenames = false
 stages = ["pre-commit"]
 
-# `files` limits the build to pushes that can change its output: compile inputs,
-# project/solution files, analyzer config, and every extension a csproj `Include`s
-# as content or a resource (embedded JSON/geojson/tsv/ttf/png, Avalonia .axaml,
-# LayoutInspector's html/css/js). Docs-, plan- or recording-only pushes skip it.
-# Warn-level analyzer diagnostics fail this build; dotnet-format-analyzers below also verifies the info-level ones as CI does.
+# The checks of a push read the whole solution, as CI does: the build with warnings as errors, and three `dotnet format`
+# verifications (unused usings, info-level style, info-level analyzers). They share one priority, so prek runs them at once,
+# and push-check.ps1 lets a backup push of a work-in-progress branch through. A style finding is fixed with
+# `pwsh tools/gate.ps1 csharp format <file>`.
+#
+# `files` limits them to pushes that can change the output: compile inputs, project/solution files, analyzer config, and every
+# extension a csproj `Include`s as content or a resource (embedded JSON/geojson/tsv/ttf/png, Avalonia .axaml, LayoutInspector's
+# html/css/js). Docs-, plan- or recording-only pushes skip them.
 [[repos.hooks]]
 id = "dotnet-build"
 name = "dotnet build (warnings as errors)"
-entry = "pwsh -NoProfile -File tools/gate.ps1 -Log .tmp/prek-dotnet-build.log -TimeoutSeconds 900 -Slot heavy -- dotnet build -p:TreatWarningsAsErrors=true"
+entry = "pwsh -NoProfile -File tools/hooks/push-check.ps1 build"
 language = "system"
 files = '\.(cs|csproj|slnx?|props|targets|axaml|xaml|resx|razor|cshtml|proto|json|geojson|cifp|tsv|br|ttf|otf|png|ico|svg|html|css|js|onnx|pem|txt|config|editorconfig|globalconfig|ruleset|baseline)$'
 pass_filenames = false
 stages = ["pre-push"]
+priority = 1000
 
-# Unused usings (IDE0005) across the whole solution, as CI checks them; pre-push because it
-# reads every project, where pre-commit hooks stay scoped to the staged files.
 [[repos.hooks]]
 id = "dotnet-format-ide0005"
 name = "dotnet format style (unused usings, IDE0005)"
-entry = "pwsh -NoProfile -File tools/gate.ps1 -Log .tmp/prek-ide0005.log -TimeoutSeconds 900 -Slot heavy -- dotnet format style yaat.slnx --diagnostics IDE0005 --severity warn --verify-no-changes"
+entry = "pwsh -NoProfile -File tools/hooks/push-check.ps1 unused-usings"
 language = "system"
 files = '\.(cs|csproj|slnx?|props|targets|axaml|xaml|resx|razor|cshtml|proto|json|geojson|cifp|tsv|br|ttf|otf|png|ico|svg|html|css|js|onnx|pem|txt|config|editorconfig|globalconfig|ruleset|baseline)$'
 pass_filenames = false
 stages = ["pre-push"]
+priority = 1000
 
-# Info-level analyzer diagnostics across the whole solution, as CI checks them; pre-push for the same reason.
+[[repos.hooks]]
+id = "dotnet-format-style"
+name = "dotnet format style (info)"
+entry = "pwsh -NoProfile -File tools/hooks/push-check.ps1 style"
+language = "system"
+files = '\.(cs|csproj|slnx?|props|targets|axaml|xaml|resx|razor|cshtml|proto|json|geojson|cifp|tsv|br|ttf|otf|png|ico|svg|html|css|js|onnx|pem|txt|config|editorconfig|globalconfig|ruleset|baseline)$'
+pass_filenames = false
+stages = ["pre-push"]
+priority = 1000
+
 [[repos.hooks]]
 id = "dotnet-format-analyzers"
 name = "dotnet format analyzers (info)"
-entry = "pwsh -NoProfile -File tools/gate.ps1 -Log .tmp/prek-analyzers.log -TimeoutSeconds 900 -Slot heavy -- dotnet format analyzers yaat.slnx --verify-no-changes --severity info --no-restore"
+entry = "pwsh -NoProfile -File tools/hooks/push-check.ps1 analyzers"
 language = "system"
 files = '\.(cs|csproj|slnx?|props|targets|axaml|xaml|resx|razor|cshtml|proto|json|geojson|cifp|tsv|br|ttf|otf|png|ico|svg|html|css|js|onnx|pem|txt|config|editorconfig|globalconfig|ruleset|baseline)$'
 pass_filenames = false
 stages = ["pre-push"]
+priority = 1000
