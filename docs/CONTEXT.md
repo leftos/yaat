@@ -1575,7 +1575,7 @@ What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, s
 Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
 
 **Leg (taxi route)**:
-One stretch of an assigned taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
+One stretch of a taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
 
 **Picture**:
 The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
@@ -1588,6 +1588,12 @@ The trace of an AI position's plan versions, steps, repairs and the runner-up it
 
 **Reflex**:
 An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
+
+**Route conflict (controller AI)**:
+Where a taxi route about to be issued meets another aircraft: a head-on, an occupied taxiway or a junction reached at about the same time (`RouteConflictKind`, `Routes/RouteConflicts`).
+
+**Route number**:
+The name the picture gives the taxi route an aircraft is assigned, which may be another than the one it drives: kept while the route is, extensions included, 0 for none, and compared for equality only (`AircraftPicture.RouteNumber`, `RouteRows.NumberOf`).
 
 **Runway user**:
 One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is doing on or over it and where, from which the crossing gate decides.

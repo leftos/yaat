@@ -8,6 +8,21 @@ public class PictureCheckTests
 {
     private static readonly AircraftPicture Taxiing = Pictures.Taxiing("AAL1", 2500);
 
+    /// <summary>The taxiing aircraft with everything given that a host may leave out.</summary>
+    private static readonly AircraftPicture Whole = Taxiing.WithRoute(route =>
+        route with
+        {
+            StartsInSeconds = 0,
+            LegLeftFt = 500,
+            CornerLeftFt = 100,
+        }
+    ) with
+    {
+        Kind = Taxiing.Kind with { LengthFt = 129, WingspanFt = 117, TaxiSpeedKts = 30 },
+        Position = new FieldPoint(100, -200),
+        Facing = new FieldDirection(0, 1),
+    };
+
     [Fact]
     public void SoundRoute_Passes()
     {
@@ -82,6 +97,65 @@ public class PictureCheckTests
     [Fact]
     public void HoldShortWithNoBar_Throws() =>
         Assert.Throws<ArgumentException>(() => Check(Taxiing with { Place = new Place(PlaceKind.HoldingShort, null) }));
+
+    [Fact]
+    public void WholeAircraft_Passes()
+    {
+        Check(Whole);
+        Check(Whole with { HeldUpBy = [new HeldUp("DAL2", HoldCause.Yields), new HeldUp("DAL2", HoldCause.ToldToGiveWay)] });
+    }
+
+    [Theory]
+    [InlineData("held up by ids out of order")]
+    [InlineData("held up by causes out of order")]
+    [InlineData("held up by one twice")]
+    [InlineData("a length that is no number")]
+    [InlineData("a wingspan that is no number")]
+    [InlineData("a taxi speed that is no number")]
+    [InlineData("a place that is no number east")]
+    [InlineData("a place that is no number north")]
+    [InlineData("a facing that is no number east")]
+    [InlineData("a facing that is no number north")]
+    [InlineData("a start that is no number")]
+    [InlineData("a leg left that is no number")]
+    [InlineData("a corner left that is no number")]
+    [InlineData("a place and no facing")]
+    [InlineData("a facing and no place")]
+    [InlineData("a place and a route and no taxi speed")]
+    [InlineData("a route and a taxi speed below zero")]
+    public void UnsoundAircraft_Throws(string why)
+    {
+        var yields = new HeldUp("DAL2", HoldCause.Yields);
+        AircraftPicture aircraft = why switch
+        {
+            "held up by ids out of order" => Whole with { HeldUpBy = [yields, yields with { By = "AAL2" }] },
+            "held up by causes out of order" => Whole with { HeldUpBy = [yields with { Cause = HoldCause.ToldToGiveWay }, yields] },
+            "held up by one twice" => Whole with { HeldUpBy = [yields, yields] },
+            "a length that is no number" => Whole with { Kind = Whole.Kind with { LengthFt = double.NaN } },
+            "a wingspan that is no number" => Whole with { Kind = Whole.Kind with { WingspanFt = double.PositiveInfinity } },
+            "a taxi speed that is no number" => Whole with { Kind = Whole.Kind with { TaxiSpeedKts = double.NaN } },
+            "a place that is no number east" => Whole with { Position = new FieldPoint(double.NaN, 0) },
+            "a place that is no number north" => Whole with { Position = new FieldPoint(0, double.NegativeInfinity) },
+            "a facing that is no number east" => Whole with { Facing = new FieldDirection(double.NaN, 0) },
+            "a facing that is no number north" => Whole with { Facing = new FieldDirection(0, double.NaN) },
+            "a start that is no number" => Whole.WithRoute(route => route with { StartsInSeconds = double.PositiveInfinity }),
+            "a leg left that is no number" => Whole.WithRoute(route => route with { LegLeftFt = double.NaN }),
+            "a corner left that is no number" => Whole.WithRoute(route => route with { CornerLeftFt = double.NaN }),
+            "a place and no facing" => Whole with { Facing = null },
+            "a facing and no place" => Whole with { Position = null },
+            "a place and a route and no taxi speed" => Whole with { Kind = Whole.Kind with { TaxiSpeedKts = 0 } },
+            "a route and a taxi speed below zero" => Taxiing with { Kind = Taxiing.Kind with { TaxiSpeedKts = -1 } },
+            _ => throw new ArgumentOutOfRangeException(nameof(why), why, "Not a case of this test"),
+        };
+
+        Assert.Throws<ArgumentException>(() => Check(aircraft));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ReactionThatIsNoNumber_Throws(double seconds) =>
+        Assert.Throws<ArgumentException>(() => PictureCheck.Check(Pictures.Traffic(600, [], []) with { ReactionSeconds = seconds }));
 
     private static List<RouteLeg> WithSecondLegTo(FieldRoute route, double endFt) => [route.Legs[0], new RouteLeg(20, endFt), route.Legs[2]];
 

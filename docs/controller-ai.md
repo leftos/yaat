@@ -30,6 +30,8 @@ The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk'
 
 A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule`, `HandToLocalRule`, `TaxiRouteProgress`, `RunwayCrossingGate`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingRule`, `AiCoordinationBus` and the takeoff gate (`Gates/TakeoffGate`) do. `PushOffStandRule` calls the core for the choice of push target (`PushChoice`), with `Host/PushService` answering its push check, and keeps the ramp and alley holds, the re-check and the rest itself. The other rules are still decided in `Yaat.Sim`. `GroundWaitGraph` is such a shell over the core's `WaitGraph`, and reads each aircraft's yields for it.
 
+The picture carries what a route check needs, and the core finds route conflicts from it (`Routes/RouteConflicts`). Nothing in `Yaat.Sim` calls the core's check yet: AI Ground judges a taxi route with `TaxiRouteConflicts`.
+
 Geometry in the core is flat: the host projects each ground layout around its airport reference point (`Host/FieldFrame`), and `FieldMath` measures in feet there. The order of the moves is in [plans/controller-ai/15-shared-core.md](plans/controller-ai/15-shared-core.md).
 
 ## File map
@@ -109,8 +111,8 @@ ControllerAi/Gates/LeadDeparture.cs  # The departure an aircraft made (runway an
 ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether the flight paths off two parallels cross
 ControllerAi/Gates/OppositeDirection.cs  # Which runway, the one in use or a parallel under 2,500 ft, an aircraft uses or is cleared to take off from at the other end, and parallel centreline spacing
 ControllerAi/Host/TransmissionWords.cs  # What an AI position says for a command it is about to give: gathers ControllerSpeech's context from the aircraft as it stands (route, runways ahead of a CROSS, CT target, first transmission); null when there are no words, and a failure is logged
-ControllerAi/Host/PictureBuilder.cs  # Fills the core's TrafficPicture from a rule scope (aircraft by callsign, active AI tower-cab positions by id, the fields with an aircraft on their surface and their tower's callsign), with each aircraft's kind (the military turbine types included), field, responsible position, place and route
-ControllerAi/Host/RouteRows.cs  # An aircraft's place from its phase (with the bar it holds short at) and its assigned taxi route: the legs (built once per route, each with its ends, length, shape in the field's frame and the corner it cuts), the bars and how much is driven
+ControllerAi/Host/PictureBuilder.cs  # Fills the core's TrafficPicture from a rule scope (the pilot's longest reaction time, aircraft by callsign, active AI tower-cab positions by id, the fields with an aircraft on their surface and their tower's callsign), with each aircraft's kind (the military turbine types, size and taxi speed included), field (from its layout), responsible position, place, driven route and assigned route's number, who holds it up, the orders it has not begun, its position and facing in the field's frame, and whether it is on the movement area or using a runway
+ControllerAi/Host/RouteRows.cs  # An aircraft's place from its phase (with the bar it holds short at) its assigned route's number (`NumberOf`), whether it uses a runway (`UsesARunway`) and the taxi route it drives (`FollowingPhase.DrivenRouteOf`; `RowOf` for any route seen from a position): the legs (built once per route, each with its ends, length, shape in the field's frame and the corner it cuts), the bars, how much is driven, the straight distance left to the leg's end and its corner, and whether something holds the aircraft
 ControllerAi/Host/FieldFrame.cs  # An airport's flat frame: feet east and north of its navdata reference point (the lowest-numbered node, with a warning, when navdata has no such airport), one per ground layout
 ControllerAi/Host/DepartureRows.cs  # An aircraft's departure row (null on the ground, for a shadow, one assigned to a human, or any role but Departure) and the transfer-point geometry (the half mile clear of the runway, a missed approach past the threshold)
 ControllerAi/Host/TakeoffRows.cs  # The core's takeoff question: the departure row, each other aircraft's surface use on the runway, and the leader rows
@@ -139,10 +141,10 @@ InstructionNumbers.cs    # The counter every position of a run shares
 InstructionReport.cs     # InstructionReport and ReportKind (Accepted, Carried, Refused, Dropped)
 Instruction.cs           # Instruction (Contact, Cross), Reason, IssuedInstruction
 Finding.cs               # Something wrong a controller sees, found again on every tick it lasts (CoordinationTimeout); the host opens and closes the episode and words it
-Picture/TrafficPicture.cs  # The picture at one instant: now, aircraft, tower-cab positions, fields
-Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place and route), AircraftKind, DepartureOut
+Picture/TrafficPicture.cs  # The picture at one instant: now, the pilot's longest reaction time, aircraft, tower-cab positions, fields
+Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing and runway use), AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
 Picture/Place.cs         # Place and PlaceKind (what an aircraft is doing where it is), HoldBar and BarKind
-Picture/FieldRoute.cs    # RouteLeg, RouteBar and FieldRoute: the whole assigned taxi route (each leg with its ends, length, shape and the corner a curve cuts), its bars beside the legs, and how much is driven
+Picture/FieldRoute.cs    # RouteLeg, RouteBar and FieldRoute: a whole taxi route of an aircraft (each leg with its ends, length, shape and the corner a curve cuts), its bars beside the legs, how much is driven, when it starts and the straight distance left on the leg in progress
 Picture/FieldPoint.cs     # FieldPoint (feet east and north in a field's flat frame) and FieldDirection (a unit vector there)
 Picture/FieldMath.cs      # Flat geometry by arithmetic and square roots alone: distances to a segment and a polyline, the nearest leg of a route, the dot product of two directions
 Waits/WaitGraph.cs        # Who waits on whom, by aircraft id: the edges each rule records until it clears them; Reach follows them and the yields the host answers, breadth first in ordinal order
@@ -156,9 +158,11 @@ Picture/SurfaceUse.cs     # SurfaceUse and SurfaceUseKind: one aircraft's use of
 Picture/LeaderRow.cs      # LeaderRow, OtherEndUse, LeaderSpacing, LeaderWake, LeaderRunway, LeaderDeparture: another aircraft that is, was or will be a departure, or uses the runway from the other end, as the judged departure sees it
 Picture/WakeCategory.cs   # The consolidated wake turbulence category (A to I)
 Picture/RunwayCategory.cs  # The same-runway separation category (I, II, III)
-Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id, an aircraft at a field it does not hold, a place whose bar does not match HoldingShort, and an unsound route; for a TakeoffQuestion also a leader or a row of crossing traffic that is the departure itself, and a number that is not finite; also checks the claim rows and the crossing check
+Picture/PictureCheck.cs  # Refuses a picture whose lists are unsorted or repeat an id, an aircraft at a field it does not hold, a place whose bar does not match HoldingShort, an unsound route, held-up entries out of order and a number that is not finite; for a TakeoffQuestion also a leader or a row of crossing traffic that is the departure itself, and a number that is not finite; also checks the claim rows and the crossing check
 Routes/RouteAhead.cs     # The bar an aircraft stops at next: the next runway crossing, or the departure bar, with its distance along the route
 Coordination/CrossingAsk.cs  # One aircraft whose next stop is an uncleared crossing, as Ground weighs it
+Routes/RouteConflicts.cs  # TrafficFor (driven, issued-not-yet-driven and standing aircraft on the asker's field, not those using a runway), Find (HeadOn, Occupied, Junction, one per aircraft) and TaxiSeconds; RouteTraffic, RouteConflict, RouteConflictKind, IssuedRoute
+Routes/TimedRoute.cs      # A route from where its aircraft is now, with the distance and time at each place it passes (NodePass), at the aircraft's taxi speed
 Coordination/CrossingRequest.cs  # One crossing one position has asked another for, per aircraft and bar, and its approval once given
 Coordination/CrossingLedger.cs  # The requests and approvals of one run: Request / Approve / WithdrawApproval / Use / KeepRequests / Prune / Clear; lists ordered by request time, aircraft, bar
 Coordination/CoordinationSaid.cs  # CoordinationStep and CoordinationSaid: one line of the talk between positions

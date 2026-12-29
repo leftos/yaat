@@ -20,7 +20,7 @@ The dividing question is: would a different game's controller need this decision
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
-| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells) |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), and the route conflicts (`Routes/RouteConflicts`), which nothing in Yaat.Sim calls yet |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built (Yaat.Sim keeps all four as shells) |
@@ -100,18 +100,22 @@ public sealed record AircraftPicture
     public required string? FieldId { get; init; }                             // 4
     public required string? ResponsiblePositionId { get; init; }               // 4
     public required Place Place { get; init; }                                 // 4
-    public required FieldRoute? Route { get; init; }                           // 4  whole, with how much of it is driven
-    public required int RouteNumber { get; init; }                             // 5  changes with every newly assigned route
+    public required FieldRoute? Route { get; init; }                           // 4  the one it drives, whole, with how much of it is driven
+    public required int RouteNumber { get; init; }                             // 5  the assigned route's; changes with every new one, 0 = none
     public required IReadOnlyList<HeldUp> HeldUpBy { get; init; }              // 5  by (By, Cause)
     public required IReadOnlyList<PendingOrder> Told { get; init; }            // 5  issued, not done; in issue order
     public required PilotAsk? Ask { get; init; }                               // 6
     public required PushUnderWay? Push { get; init; }                          // 9
+    public required FieldPoint? Position { get; init; }                        // 5  null in the air, or with no map of the field
+    public required FieldDirection? Facing { get; init; }                      // 5  null when Position is
+    public required bool? OnMovementArea { get; init; }                         // 5
+    public required bool UsingRunway { get; init; }                            // 5  to land, roll out, line up or take off
     public required bool HeldForRelease { get; init; }                         // 11
 }
 
 public sealed record AircraftKind(
     bool IsIfr, bool IsHelicopter, bool IsMilitaryTurbine,                     // 1
-    double LengthFt, double WingspanFt,                                        // 5
+    double LengthFt, double WingspanFt, double TaxiSpeedKts,                   // 5
     WakeCategory Wake, RunwayCategory Category, bool IsSuperOrHeavy);          // 12
 
 public sealed record DepartureOut(
@@ -124,19 +128,19 @@ public enum PlaceKind
     CrossingRunway, OnRunwayExit, OnRunway, Airborne, Other,
 }
 public sealed record Place(PlaceKind Kind, HoldBar? Bar);                      // 4  a bar exactly when HoldingShort
-// Each with its first reader: Position and Facing (null only when Airborne), GroundSpeedKts (a size, never negative,
-// a push included), Stand, Taxiway, OnMovementArea, TailInsideRunway, StoppedOnRunwayExit.
+// Each with its first reader: GroundSpeedKts (a size, never negative, a push included), Stand, Taxiway,
+// TailInsideRunway, StoppedOnRunwayExit.
 
 public enum AskKind { Pushback, TaxiOut, TaxiIn }
 public sealed record PilotAsk(
     AskKind Kind, double FirstAskedAtSeconds, bool Heard, bool StoodBy,
     TaxiGoal? Goal, string? GoalWhy);                                          // the runway in use, or the stand asked for
 
-public enum HoldCause { Yields, Follows, ToldToGiveWay, StoppedFor }
+public enum HoldCause { Yields, ToldToGiveWay }                                // Follows and StoppedFor: with their first reader
 public sealed record HeldUp(string By, HoldCause Cause);
 
-public enum OrderKind { Push, Taxi, Cross, LineUp, Takeoff, Land, Other }
-public sealed record PendingOrder(OrderKind Kind, string? RunwayEnd, string? WaitsForAircraft, bool FromAi);
+public enum OrderKind { Taxi, Other }                                          // Push, Cross, LineUp, Takeoff, Land: with their first reader
+public sealed record PendingOrder(OrderKind Kind, string? WaitsForAircraft, bool FromAi);   // RunwayEnd: with its first reader
 ```
 
 `FieldPicture` is listed for each field with an aircraft on its surface.
@@ -154,21 +158,26 @@ public sealed record RouteLeg(int To, double EndFt)                             
 {
     public int From { get; init; }                                              // 5
     public double LengthFt { get; init; }                                       // 5  its own length
-    public IReadOnlyList<FieldPoint> Shape { get; init; }                       // 5  the line driven, an arc as a polyline
+    public IReadOnlyList<FieldPoint> Shape { get; init; }                       // 5  the line driven: an arc as a polyline, a straight edge through its intermediate points
     public int? CornerNode { get; init; }                                       // 5  the corner a fillet arc cuts
     public double? CornerFt { get; init; }                                      // 5  from the leg's start to that corner
 }
 public sealed record RouteBar(int Leg, HoldBar Bar);                            // 4  at the end of that leg
 public sealed record FieldRoute(
     IReadOnlyList<RouteLeg> Legs, IReadOnlyList<RouteBar> Bars,                 // 4  bars by leg, at most one to a leg
-    int LegsDriven, double DrivenFt);                                           // 4  how much is behind the aircraft
+    int LegsDriven, double DrivenFt)                                            // 4  how much is behind the aircraft
+{
+    public double? StartsInSeconds { get; init; }                               // 5  0 = moving; null = nothing says
+    public double? LegLeftFt { get; init; }                                     // 5  straight to the end of the leg in progress
+    public double? CornerLeftFt { get; init; }                                  // 5  straight to the corner that leg cuts
+}
 public sealed record FieldPicture(string Id, string? TowerPosition);            // 4  null while nobody works the tower
 
 public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
 // Each with its first reader:
 //   HoldBar: RunwayId, NameEnd, RunwayAlongFt
 //   RouteLeg: Taxiway
-//   FieldRoute: Goal, StartsInSeconds (5: when a standing aircraft will move; null = nothing says)
+//   FieldRoute: Goal
 //   FieldPicture: Map (FieldMap), Runways (RunwayPicture)
 
 public sealed record FieldMap                     // built once per layout, shared by every tick
@@ -194,7 +203,7 @@ public sealed record PushUnderWay(string? FromStand, string? Lane, IReadOnlyList
 
 **Flat frame, not earth positions.** airport-life's field is already flat. For yaat the host projects around the airport reference point navdata gives (`Host/FieldFrame`), one frame per ground layout; a layout navdata has no airport for is framed on its lowest-numbered node, with a warning logged.
 
-Lengths and times along routes and runways arrive as numbers that yaat has already worked out, so route sums do not change. Only point-to-route clearance and the 600 ft ramp radius are computed in the flat frame.
+Lengths along routes and runways, and times along runways, arrive as numbers that yaat has already worked out. Times along a route are the core's own, distance over `AircraftKind.TaxiSpeedKts` (`Routes/TimedRoute`). Point-to-route clearance, the 600 ft ramp radius, and the distance left on a leg the host gave none for are computed in the flat frame.
 
 ### Runways
 
@@ -546,6 +555,8 @@ Notes on single steps:
 - **Step 3** changes the jitter's values, so the soak comparison restarts from its commit.
 - **Step 4** keeps `HandToLocalRule` and `TaxiRouteProgress` as shells: the picture carries each aircraft's place and assigned route (`Host/RouteRows`), and the core reads the next bar (`Routes/RouteAhead`). `CabStaffing` stays in Yaat.Sim. The Ground request queue still ranks the transfer among the position's other work, so `HandToLocal` runs in parts: a pass over the position's aircraft, then each due transfer at its turn.
 - **Step 5** is built in parts. Part 1 is done: the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`. Those leg members are filled ahead of their readers, which come with the route conflicts and the issued taxi in the next parts.
+
+  Part 2 is done: the picture carries what the route check needs, and the core finds route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`) beside `TaxiRouteConflicts`, which still serves every caller. Part 3 switches the callers to the core.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
@@ -602,8 +613,8 @@ Fake services are tables from question to answer, and they fail on a question th
 | Risk | Answer |
 |---|---|
 | The picture is shaped by yaat's rules and does not fit airport-life | Before step 4, airport-life's session reads sections 3 to 7 and fills one picture by hand from a saved run |
-| A flat projection moves a value across a threshold | Lengths and times come in as numbers. The comparison shows the rest |
-| An arc as a polyline gives another clearance than `GroundConflictDetector.EdgeClearanceFt` | Compared on every OAK and SFO edge and along router routes (`FieldFrameComparisonTests`): the core is within the frame's scale error of the true distance. Today's clearance is off by up to about 0.07% of the way along a segment, because `GeoMath` projects and measures with different Earth sizes (YAAT-4510), so the nearest leg now and then differs near a shared node |
+| A flat projection moves a value across a threshold | Lengths come in as numbers. The comparison shows the rest |
+| The core's flat polyline gives another clearance than `GroundConflictDetector.EdgeClearanceFt`, which itself walks an arc as chords (`ArcClearanceSamples`) | Compared on every OAK and SFO edge and along router routes (`FieldFrameComparisonTests`): the core is within the frame's scale error of the true distance. Today's clearance is off by up to about 0.07% of the way along a segment, because `GeoMath` projects and measures with different Earth sizes (YAAT-4510), so the nearest leg now and then differs near a shared node |
 | Two brains' worth of shells and `IAircraftMemories` outlive the migration | Step 14 removes them and `InternalsVisibleTo`. It is not optional |
 | Parallel steps collide in `AircraftPicture` and `PictureBuilder` | One row file per step. A property is added only with its reader |
 | The crossing gate loses a case when phases become rows | Its existing lander, back-taxi and holder tests run through the shell unchanged |

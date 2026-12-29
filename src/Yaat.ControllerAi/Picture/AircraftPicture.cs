@@ -22,15 +22,89 @@ public sealed record AircraftPicture
 
     public required Place Place { get; init; }
 
-    /// <summary>The taxi route it is assigned; null in the air, or when it has none.</summary>
+    /// <summary>
+    /// The taxi route it drives: the one it is assigned, or behind another aircraft its way after that one. Null in the air, or when it
+    /// drives none.
+    /// </summary>
     public required FieldRoute? Route { get; init; }
+
+    /// <summary>
+    /// The number of the taxi route it is assigned, which may be another than <see cref="Route"/>; 0 when it has none. Another route has
+    /// another number, and a route that is extended keeps its own. A name, not an order.
+    /// </summary>
+    public int RouteNumber { get; init; }
+
+    /// <summary>The aircraft it waits for, sorted by <see cref="HeldUp.By"/>, ordinal, then <see cref="HeldUp.Cause"/>, each pair once.</summary>
+    public IReadOnlyList<HeldUp> HeldUpBy { get; init; } = [];
+
+    /// <summary>What it was told and has not begun, in the order it was told.</summary>
+    public IReadOnlyList<PendingOrder> Told { get; init; } = [];
+
+    /// <summary>Where it is in its field's frame; null in the air, or when the host has no map of the field.</summary>
+    public FieldPoint? Position { get; init; }
+
+    /// <summary>Which way its nose points; null when <see cref="Position"/> is.</summary>
+    public FieldDirection? Facing { get; init; }
+
+    /// <summary>
+    /// It is on the movement area, or its wing reaches over it, and not on the ramp or at a stand. Read only of an aircraft that may be in
+    /// the way where it is: one that drives no route now, or has an order that waits for another aircraft. Null for any other.
+    /// </summary>
+    public bool? OnMovementArea { get; init; }
+
+    /// <summary>
+    /// It is on or over a runway to land, roll out, line up or take off. False for one that has left the centreline for its exit, and for
+    /// one that crosses the runway.
+    /// </summary>
+    public bool UsingRunway { get; init; }
 }
+
+/// <summary>Why an aircraft waits for another.</summary>
+public enum HoldCause
+{
+    /// <summary>It gives way, or keeps its distance behind, by itself.</summary>
+    Yields,
+
+    /// <summary>It was told to give way and holds for it.</summary>
+    ToldToGiveWay,
+}
+
+/// <summary>An aircraft another one waits for.</summary>
+/// <param name="By">The id of the aircraft waited for.</param>
+/// <param name="Cause">Why.</param>
+public sealed record HeldUp(string By, HoldCause Cause);
+
+/// <summary>What an aircraft was told to do.</summary>
+public enum OrderKind
+{
+    /// <summary>To taxi along a route.</summary>
+    Taxi,
+
+    /// <summary>Anything else.</summary>
+    Other,
+}
+
+/// <summary>An order given to an aircraft that it has not begun to carry out.</summary>
+/// <param name="Kind">What it was told to do.</param>
+/// <param name="WaitsForAircraft">The id of the aircraft that has to pass first; null when the order waits for none.</param>
+/// <param name="FromAi">A controller of the AI's gave it.</param>
+public sealed record PendingOrder(OrderKind Kind, string? WaitsForAircraft, bool FromAi);
 
 /// <summary>What kind of aircraft and flight it is.</summary>
 /// <param name="IsIfr">Filed under instrument flight rules.</param>
 /// <param name="IsHelicopter">A helicopter.</param>
 /// <param name="IsMilitaryTurbine">A military turboprop or turbojet other than a transport or cargo type (7110.65 §3-9-3.b.2).</param>
-public sealed record AircraftKind(bool IsIfr, bool IsHelicopter, bool IsMilitaryTurbine);
+public sealed record AircraftKind(bool IsIfr, bool IsHelicopter, bool IsMilitaryTurbine)
+{
+    /// <summary>Its length, in feet.</summary>
+    public double LengthFt { get; init; }
+
+    /// <summary>Its wingspan, in feet; a helicopter's rotor counts as one.</summary>
+    public double WingspanFt { get; init; }
+
+    /// <summary>The speed it taxis at on a straight, in knots.</summary>
+    public double TaxiSpeedKts { get; init; }
+}
 
 /// <summary>An airborne departure and where it goes next.</summary>
 /// <param name="FieldId">The field it left, as normalised by the host.</param>

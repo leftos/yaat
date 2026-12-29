@@ -9,6 +9,9 @@ public sealed record TrafficPicture
     /// <summary>The instant the picture shows, on the host's clock.</summary>
     public required double NowSeconds { get; init; }
 
+    /// <summary>The longest time a pilot takes from being told something to acting on it.</summary>
+    public double ReactionSeconds { get; init; }
+
     /// <summary>Every aircraft, sorted by <see cref="AircraftPicture.Id"/>, ordinal, each once.</summary>
     public required IReadOnlyList<AircraftPicture> Aircraft { get; init; }
 

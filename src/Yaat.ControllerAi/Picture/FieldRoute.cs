@@ -27,7 +27,7 @@ public sealed record RouteLeg(int To, double EndFt)
 public sealed record RouteBar(int Leg, HoldBar Bar);
 
 /// <summary>
-/// The whole taxi route an aircraft is assigned, with how much of it is driven. Driving does not change the legs: a host builds them
+/// A whole taxi route of an aircraft, with how much of it is driven. Driving does not change the legs: a host builds them
 /// once, and again when the route is extended or changed.
 /// </summary>
 /// <param name="Legs">The legs, in the order they are driven.</param>
@@ -39,4 +39,17 @@ public sealed record RouteBar(int Leg, HoldBar Bar);
 /// How far along the route the aircraft is: the end of the leg it is on, less the straight distance to there. Before the leg's
 /// start for an aircraft that far from it. On a finished route it is the last leg's end.
 /// </param>
-public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, IReadOnlyList<RouteBar> Bars, int LegsDriven, double DrivenFt);
+public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, IReadOnlyList<RouteBar> Bars, int LegsDriven, double DrivenFt)
+{
+    /// <summary>When the aircraft moves along it, seconds from now; 0 when it does already. Null when nothing says: it is stopped or held.</summary>
+    public double? StartsInSeconds { get; init; }
+
+    /// <summary>
+    /// The straight distance from the aircraft to the end of the leg it is on, in feet. Null on a finished route, and when the host does
+    /// not work it out: the core then measures it in the field's frame.
+    /// </summary>
+    public double? LegLeftFt { get; init; }
+
+    /// <summary>The straight distance from the aircraft to the corner the leg it is on cuts, in feet; null when that leg cuts none.</summary>
+    public double? CornerLeftFt { get; init; }
+}

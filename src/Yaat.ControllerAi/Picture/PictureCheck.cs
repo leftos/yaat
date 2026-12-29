@@ -8,7 +8,8 @@ internal static class PictureCheck
 {
     /// <summary>
     /// Checks that the picture's lists are sorted by id, ordinal, with no id twice, that every aircraft's field is in the picture,
-    /// that a place has a bar exactly when it is a hold short, and that every route is sound.
+    /// that a place has a bar exactly when it is a hold short, that every route is sound, and that what is given of the rest is finite and
+    /// in order.
     /// </summary>
     /// <param name="picture">The picture.</param>
     /// <exception cref="ArgumentException">
@@ -19,15 +20,20 @@ internal static class PictureCheck
         CheckIds(nameof(TrafficPicture.Aircraft), picture.Aircraft.Select(aircraft => aircraft.Id));
         CheckIds(nameof(TrafficPicture.Positions), picture.Positions.Select(position => position.Id));
         CheckIds(nameof(TrafficPicture.Fields), picture.Fields.Select(field => field.Id));
+        CheckNumber(nameof(TrafficPicture.ReactionSeconds), picture.ReactionSeconds);
         var fieldIds = picture.Fields.Select(field => field.Id).ToHashSet(StringComparer.Ordinal);
         foreach (AircraftPicture aircraft in picture.Aircraft)
         {
             CheckField(aircraft, fieldIds);
             CheckPlace(aircraft.Id, aircraft.Place);
+            CheckNumbers(aircraft);
+            CheckGivenTogether(aircraft);
+            CheckHeldUp(aircraft);
             if (aircraft.Route is { } route)
             {
                 CheckLegs(aircraft.Id, route);
                 CheckBars(aircraft.Id, route);
+                CheckNumbers(aircraft.Id, route);
             }
         }
     }
@@ -205,6 +211,54 @@ internal static class PictureCheck
         {
             string bar = (place.Bar is null) ? "no bar" : "a bar";
             throw new ArgumentException($"The place of {aircraftId} is {place.Kind} with {bar}; give a bar to a hold short and to nothing else");
+        }
+    }
+
+    private static void CheckNumbers(AircraftPicture aircraft)
+    {
+        CheckNumber($"{nameof(AircraftKind.LengthFt)} of {aircraft.Id}", aircraft.Kind.LengthFt);
+        CheckNumber($"{nameof(AircraftKind.WingspanFt)} of {aircraft.Id}", aircraft.Kind.WingspanFt);
+        CheckNumber($"{nameof(AircraftKind.TaxiSpeedKts)} of {aircraft.Id}", aircraft.Kind.TaxiSpeedKts);
+        CheckNumber($"{nameof(FieldPoint.EastFt)} of {aircraft.Id}", aircraft.Position?.EastFt);
+        CheckNumber($"{nameof(FieldPoint.NorthFt)} of {aircraft.Id}", aircraft.Position?.NorthFt);
+        CheckNumber($"{nameof(AircraftPicture.Facing)} east of {aircraft.Id}", aircraft.Facing?.East);
+        CheckNumber($"{nameof(AircraftPicture.Facing)} north of {aircraft.Id}", aircraft.Facing?.North);
+    }
+
+    private static void CheckNumbers(string aircraftId, FieldRoute route)
+    {
+        CheckNumber($"{nameof(FieldRoute.StartsInSeconds)} of the route of {aircraftId}", route.StartsInSeconds);
+        CheckNumber($"{nameof(FieldRoute.LegLeftFt)} of the route of {aircraftId}", route.LegLeftFt);
+        CheckNumber($"{nameof(FieldRoute.CornerLeftFt)} of the route of {aircraftId}", route.CornerLeftFt);
+    }
+
+    private static void CheckGivenTogether(AircraftPicture aircraft)
+    {
+        if ((aircraft.Position is null) != (aircraft.Facing is null))
+        {
+            string given = (aircraft.Position is null) ? "a facing and no position" : "a position and no facing";
+            throw new ArgumentException($"{aircraft.Id} has {given}; give both or neither");
+        }
+
+        // A picture made for a rule that times nothing may leave out both the position and the speed.
+        double speedKts = aircraft.Kind.TaxiSpeedKts;
+        if ((aircraft.Route is not null) && ((speedKts < 0) || ((speedKts == 0) && (aircraft.Position is not null))))
+        {
+            throw new ArgumentException($"{aircraft.Id} has a route and taxis at {speedKts} kt; give a speed above zero");
+        }
+    }
+
+    private static void CheckHeldUp(AircraftPicture aircraft)
+    {
+        for (int i = 1; i < aircraft.HeldUpBy.Count; i++)
+        {
+            HeldUp before = aircraft.HeldUpBy[i - 1];
+            HeldUp next = aircraft.HeldUpBy[i];
+            int order = string.CompareOrdinal(before.By, next.By);
+            if ((order > 0) || ((order == 0) && (before.Cause >= next.Cause)))
+            {
+                throw new ArgumentException($"{aircraft.Id} is held up by {next} after {before}; sort them by id, ordinal, then cause, each once");
+            }
         }
     }
 

@@ -1,6 +1,10 @@
+using System.Runtime.CompilerServices;
 using Yaat.ControllerAi.Picture;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.ControllerAi.Host;
@@ -49,6 +53,12 @@ internal static class PictureBuilder
         "U2",
     };
 
+    /// <summary>
+    /// Each aircraft's last answer to whether it is on the movement area, with what it was asked for: finding it walks the whole
+    /// layout, and most aircraft on the ground stand still.
+    /// </summary>
+    private static readonly ConditionalWeakTable<AircraftState, MovementAreaAnswer> MovementAreaAnswers = [];
+
     /// <summary>The tick's traffic and its active AI tower-cab positions.</summary>
     /// <param name="scope">The rule scope of the tick.</param>
     /// <param name="nextPositions">Finds the position that works a departure next.</param>
@@ -64,6 +74,7 @@ internal static class PictureBuilder
         return new TrafficPicture
         {
             NowSeconds = scope.Now,
+            ReactionSeconds = scope.Tick.Scenario.CommandRunDelayMaxSeconds,
             Aircraft = traffic,
             Positions =
             [
@@ -92,22 +103,105 @@ internal static class PictureBuilder
             IsIfr: string.Equals(aircraft.FlightPlan.FlightRules, "IFR", StringComparison.OrdinalIgnoreCase),
             IsHelicopter: AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter,
             IsMilitaryTurbine: MilitaryTurbojetAndTurbopropTypes.Contains(aircraft.AircraftType)
-        );
+        )
+        {
+            LengthFt = AircraftLength.ResolveFt(aircraft.AircraftType),
+            WingspanFt = AircraftFootprint.ResolveWingspanFt(aircraft.AircraftType),
+            TaxiSpeedKts = CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(aircraft.AircraftType)),
+        };
 
-    private static AircraftPicture AircraftOf(AiRuleScope scope, AircraftState aircraft, DeparturePosition nextPositions) =>
-        new()
+    private static AircraftPicture AircraftOf(AiRuleScope scope, AircraftState aircraft, DeparturePosition nextPositions)
+    {
+        AirportGroundLayout? layout = aircraft.IsOnGround ? scope.Tick.LayoutFor(aircraft) : null;
+        FieldRoute? route = RouteRows.RouteOf(aircraft, layout);
+        bool usesARunway = RouteRows.UsesARunway(aircraft);
+        return new AircraftPicture
         {
             Id = aircraft.Callsign,
             Kind = KindOf(aircraft),
             Departing = DepartureRows.RowFor(scope, aircraft, nextPositions),
-            FieldId = FieldOf(aircraft),
+            FieldId = FieldOf(aircraft, layout),
             ResponsiblePositionId = scope.Tick.View.ResponsiblePosition(aircraft)?.PositionId,
             Place = RouteRows.PlaceOf(aircraft),
-            Route = aircraft.IsOnGround ? RouteRows.RouteOf(aircraft, scope.Tick.LayoutFor(aircraft)) : null,
+            Route = route,
+            RouteNumber = RouteRows.NumberOf(aircraft),
+            HeldUpBy = HeldUpByOf(aircraft),
+            Told = [.. aircraft.DeferredDispatches.Select(OrderOf)],
+            Position = (layout is null) ? null : FieldFrame.Of(layout).Project(aircraft.Position),
+            Facing = (layout is null) ? null : DirectionOf(aircraft.TrueHeading),
+            OnMovementArea =
+                ((layout is null) || usesARunway || !MayBeInTheWayWhereItIs(aircraft, route)) ? null : IsOnMovementArea(aircraft, layout),
+            UsingRunway = usesARunway,
         };
+    }
 
-    private static string? FieldOf(AircraftState aircraft) =>
-        (aircraft.IsOnGround && (PilotContactRoster.SurfaceAirportOf(aircraft) is { } airport)) ? NavigationDatabase.NormalizeAirport(airport) : null;
+    /// <summary>
+    /// The field of the layout the aircraft is on, so that two aircraft are at one field exactly when they are on one layout; without
+    /// a layout, the airport its state names.
+    /// </summary>
+    private static string? FieldOf(AircraftState aircraft, AirportGroundLayout? layout)
+    {
+        string? airport = layout?.AirportId ?? (aircraft.IsOnGround ? PilotContactRoster.SurfaceAirportOf(aircraft) : null);
+        return (airport is null) ? null : NavigationDatabase.NormalizeAirport(airport);
+    }
+
+    private static List<HeldUp> HeldUpByOf(AircraftState aircraft)
+    {
+        var heldUpBy = new List<HeldUp>();
+        if (aircraft.Ground.AutoYieldTarget is { Length: > 0 } yieldsTo)
+        {
+            heldUpBy.Add(new HeldUp(yieldsTo, HoldCause.Yields));
+        }
+
+        if (aircraft.Ground.Hold?.YieldTarget is { Length: > 0 } givesWayTo)
+        {
+            heldUpBy.Add(new HeldUp(givesWayTo, HoldCause.ToldToGiveWay));
+        }
+
+        return [.. heldUpBy.OrderBy(held => held.By, StringComparer.Ordinal).ThenBy(held => held.Cause)];
+    }
+
+    private static PendingOrder OrderOf(DeferredDispatch deferral) =>
+        new(
+            deferral.Payload.Blocks.Exists(block => block.Commands.Exists(command => command is TaxiCommand or TaxiAutoCommand))
+                ? OrderKind.Taxi
+                : OrderKind.Other,
+            deferral.GiveWayTarget,
+            deferral.IsControllerAi
+        );
+
+    private static FieldDirection DirectionOf(TrueHeading heading)
+    {
+        (double east, double north) = Math.SinCos(heading.ToRadians());
+        return new FieldDirection(east, north);
+    }
+
+    /// <summary>
+    /// Whether the route check may judge the aircraft by where it is: it drives no route now, or an order of its waits for another
+    /// aircraft, which stands for the route it was issued, or for all it drives when that other aircraft asks.
+    /// </summary>
+    private static bool MayBeInTheWayWhereItIs(AircraftState aircraft, FieldRoute? route)
+    {
+        bool drives = route is { StartsInSeconds: not null } && (route.LegsDriven < route.Legs.Count);
+        return !drives || aircraft.DeferredDispatches.Exists(deferral => deferral.GiveWayTarget is not null);
+    }
+
+    private static bool IsOnMovementArea(AircraftState aircraft, AirportGroundLayout layout)
+    {
+        if (
+            !MovementAreaAnswers.TryGetValue(aircraft, out MovementAreaAnswer? answer)
+            || !ReferenceEquals(answer.Layout, layout)
+            || (answer.Position != aircraft.Position)
+            || !string.Equals(answer.AircraftType, aircraft.AircraftType, StringComparison.Ordinal)
+        )
+        {
+            bool isOn = !RampLaneReposition.StartsOffMovementArea(layout, aircraft.Position, atParking: false, aircraft.AircraftType);
+            answer = new MovementAreaAnswer(layout, aircraft.Position, aircraft.AircraftType, isOn);
+            MovementAreaAnswers.AddOrUpdate(aircraft, answer);
+        }
+
+        return answer.IsOn;
+    }
 
     private static PositionPicture PositionOf(AiPositionConfig position) =>
         new(
@@ -124,4 +218,6 @@ internal static class PictureBuilder
             ControlRole.Local => CabRoles.Local,
             _ => CabRoles.None,
         };
+
+    private sealed record MovementAreaAnswer(AirportGroundLayout Layout, LatLon Position, string AircraftType, bool IsOn);
 }

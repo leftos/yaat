@@ -86,7 +86,11 @@ public static class FieldMath
     /// <returns>1 the same way, -1 opposite ways, 0 square to each other.</returns>
     public static double Dot(FieldDirection first, FieldDirection second) => (first.East * second.East) + (first.North * second.North);
 
-    private static double DistanceFt(FieldPoint first, FieldPoint second)
+    /// <summary>The straight distance between two points.</summary>
+    /// <param name="first">One point.</param>
+    /// <param name="second">The other.</param>
+    /// <returns>Feet.</returns>
+    public static double DistanceFt(FieldPoint first, FieldPoint second)
     {
         double east = second.EastFt - first.EastFt;
         double north = second.NorthFt - first.NorthFt;
