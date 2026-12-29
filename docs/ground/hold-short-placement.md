@@ -180,18 +180,11 @@ Where no intersecting-taxiway marking is painted (the layout carries none), AIM 
 
 ## Placement is not selection
 
-This file covers where the bars **are**. Which one a *route* binds its `HoldShortPoint` to is a separate
-decision, made by `RouteMaterialiser.AnnotateHoldShorts` — see
-[pathfinder.md](./pathfinder.md#hold-short-handling--truncation). Both bars of a crossing are placed
-correctly and carry the same combined `RunwayId` (`10R/28L`), so a name match alone cannot tell them
-apart; the route must bind the bar on the side the aircraft approaches from.
+This file covers where the bars **are**. Which one a *route* binds its `HoldShortPoint` to is a separate decision, made by `RouteMaterialiser.AnnotateHoldShorts` — see [pathfinder.md](./pathfinder.md#hold-short-handling--truncation). Both bars of a crossing are placed correctly and carry the same combined `RunwayId` (`10R/28L`), so a name match alone cannot tell them apart; the route must bind the bar on the side the aircraft approaches from.
 
-The shape that breaks a naive pairing: **the crossing point can also be a taxiway junction**, which puts
-the two bars of one crossing on differently-named taxiways. At SFO the F/C junction sits exactly on the
-28L centerline, so 10R/28L's near bar is on `F` and its far bar is on `C`. Any pairing walk that stops at
-a taxiway change misses the pair — that was issue #316, where a departure told to hold short of 10R drove
-over an occupied 28L to reach the Charlie bar. Pair by *"does the route pass over the runway in between"*
-(`HoldShortAnnotator.RouteCrossesRunwayAfterStart`), never by taxiway name.
+The shape that breaks a naive pairing: **the crossing point can also be a taxiway junction**, which puts the two bars of one crossing on differently-named taxiways. At SFO the F/C junction sits exactly on the 28L centerline, so 10R/28L's near bar is on `F` and its far bar is on `C`. Any pairing walk that stops at a taxiway change misses the pair — that was issue #316, where a departure told to hold short of 10R drove over an occupied 28L to reach the Charlie bar.
+
+Pair by which side of the runway's centreline the route comes from and goes to at each bar (`RouteRunwayBars.Of`), never by taxiway name.
 
 The runtime half of the same case: a bar on the route's **own start node** (`segments[0].FromNodeId`) is invisible to `ArriveAtNode` — it is no segment's ToNode — so `TaxiingPhase` takes that stop itself, in one of two ways.
 
@@ -213,7 +206,9 @@ The finding is latched on the bar's node (`TaxiingPhaseDto.PassedStartBarNodeId`
 
 **A start bar is a hold or a runway entry only for a route leading toward its runway.** The holding position marking stops traffic not cleared onto the runway; for traffic leaving the runway it marks the point where the aircraft is clear (AIM 2-3-5.a.1, 4-3-21.a). So a start bar whose route's first leg leads away from the runway (its far node farther from the runway centreline than the bar; `HoldShortAnnotator.FirstLegLeadsTowardRunway` is the test for the opposite) is neither a hold nor a crossing.
 
-A start on a runway's bar whose route crosses that runway on a straight-over leg ([pathfinder.md](./pathfinder.md), offset runway crossings) is a crossing too: the leg's virtual edges touch no centreline node, so `HoldShortAnnotator.VirtualSegmentCrossesRunway` recognises the crossing by a virtual segment with its ends on opposite sides of the centreline and its crossing point inside the runway's length (counted in `RouteCrossesRunwayAfterStart`). Without it the far bar reads as a new entry and the aircraft crosses unheld. The client's Taxi-here menu uses the same test (`GroundViewModel.TravelsOnRunway`) so a route that crosses the runway on such a leg is not offered as an entry to it.
+A start on a runway's bar whose route crosses that runway on a straight-over leg ([pathfinder.md](./pathfinder.md), offset runway crossings) is a crossing too: the leg's virtual edges touch no centreline node, so `RouteRunwayBars` also counts a leg from the bar with its ends on opposite sides of the centreline and its crossing point inside the runway's length as leading toward the runway (`LegCrossesRunway`, which `HoldShortAnnotator.VirtualSegmentCrossesRunway` shares).
+
+The client's Taxi-here menu uses the same test (`GroundViewModel.TravelsOnRunway`) so a route that crosses the runway on such a leg is not offered as an entry to it.
 
 An arrival's `TAXI` off the runway adds no "(cross 28R/10L)" for the exit bar it leaves by, and a second `TAXI` given off the pavement short of the far marking holds at no 28R point.
 

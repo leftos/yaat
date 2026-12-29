@@ -259,85 +259,28 @@ public static class RouteMaterialiser
         // such a runway is authorized, so no hold-short is placed at its boundary — the route flows
         // straight onto and along it. A DIFFERENT runway merely crossed is not in this set and still
         // pairs/annotates below. The destination runway (handled first) keeps its own terminus stop.
-        var clearedRunways = new List<string>();
-        foreach (string token in ctx.WaypointSequence)
+        List<string> clearedRunways = [.. ctx.WaypointSequence.Where(token => ctx.Layout.TryGetRunwayCenterlineName(token, out _))];
+
+        // Which side of which crossing each runway bar is; a crossing's far bar is dropped, so the aircraft doesn't stop on the far
+        // side of a runway it is cleared through. When the route begins ON a bar (e.g. re-routed from a runway hold-short), that
+        // bar is judged like any other.
+        IReadOnlyList<RouteRunwayBar> bars = RouteRunwayBars.Of(ctx.Layout, segments);
+        if (bars is [{ SegmentIndex: RouteRunwayBar.StartSegmentIndex } start, ..])
         {
-            if (ctx.Layout.TryGetRunwayCenterlineName(token, out _))
-            {
-                clearedRunways.Add(token);
-            }
+            AnnotateStartCrossing(segments, ctx, clearedRunways, holdShorts, start);
         }
 
-        // Entry/exit pairing by encounter order (ported from HoldShortAnnotator): the first
-        // RunwayHoldShort node for a runway is the entry side (annotate); the second distinct
-        // node for that runway is the exit side of the same crossing (skip). The destination
-        // runway is exempt — it is the route terminus, always annotated. When the route begins
-        // ON a bar (e.g. re-routed from a runway hold-short), that bar is the entry side.
-        var enteredRunways = new Dictionary<RunwayIdentifier, int>();
-        AnnotateStartCrossing(segments, ctx, clearedRunways, holdShorts, seen, enteredRunways);
-
-        foreach (TaxiRouteSegment seg in segments)
+        for (int i = 0; i < segments.Count; i++)
         {
-            int nodeId = seg.ToNodeId;
-            if (!seen.Add(nodeId))
+            int nodeId = segments[i].ToNodeId;
+            if (bars.FirstOrDefault(row => row.SegmentIndex == i) is { } bar)
             {
+                AnnotateRunwayBar(bar, ctx, clearedRunways, holdShorts);
                 continue;
             }
 
-            if (!ctx.Layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
+            if (!seen.Add(nodeId) || !ctx.Layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
             {
-                continue;
-            }
-
-            if (node.Type == GroundNodeType.RunwayHoldShort && node.RunwayId is { } runwayId)
-            {
-                // Precedence: DestinationRunway (taxiing TO this runway — hold for departure, never
-                // auto-cross) > ExplicitHoldShort (controller named it in the HS list) > RunwayCrossing.
-                // Reciprocal matching: a node's RunwayId is the combined "28R/10L"; clearances name a
-                // single end ("28R"), so match via RunwayIdentifier.Contains, not literal string equality.
-                if (DestinationRunwayOf(node, runwayId, ctx) is { } destRwy)
-                {
-                    holdShorts.Add(
-                        new HoldShortPoint
-                        {
-                            NodeId = nodeId,
-                            Reason = HoldShortReason.DestinationRunway,
-                            TargetName = destRwy,
-                        }
-                    );
-                    continue;
-                }
-
-                // Cleared to taxi along this runway: no hold-short at its boundary (taxi straight
-                // on) — unless the controller ALSO named it in the HS list. An explicit HS overrides
-                // the straight-on entry: the aircraft holds at the entry-side bar until cleared, then
-                // proceeds onto/along the runway (the exit side pairs away below like any crossing).
-                if (clearedRunways.Exists(d => runwayId.Contains(d)) && !MatchesExplicitHoldShort(node, runwayId, ctx.ExplicitHoldShorts))
-                {
-                    continue;
-                }
-
-                // Non-destination runway: pair the crossing's entry and exit sides. The second
-                // distinct hold-short node for a runway is the exit side — drop it so the aircraft
-                // doesn't stop on the far side of a runway it is cleared through.
-                if (enteredRunways.Remove(runwayId))
-                {
-                    continue;
-                }
-
-                enteredRunways[runwayId] = nodeId;
-
-                holdShorts.Add(
-                    new HoldShortPoint
-                    {
-                        NodeId = nodeId,
-                        Reason = MatchesExplicitHoldShort(node, runwayId, ctx.ExplicitHoldShorts)
-                            ? HoldShortReason.ExplicitHoldShort
-                            : HoldShortReason.RunwayCrossing,
-                        TargetName = runwayId.ToString(),
-                    }
-                );
-
                 continue;
             }
 
@@ -345,7 +288,7 @@ public static class RouteMaterialiser
             // target at most once, at the first route node adjacent to it. A hold-short of a
             // taxiway the route runs ALONG (e.g. "TAXI G B HS B") is adjacent to every node on
             // that taxiway; without this per-target guard the summary echoes "HS B" once per node
-            // ("G B HS B HS B HS B …"). Mirrors the per-runway enteredRunways guard above.
+            // ("G B HS B HS B HS B …").
             // A located target ("HS C@J") additionally requires the node to sit ON the location
             // taxiway, so only the J-side crossing of C binds — not an earlier crossing the route
             // happens to pass first (issue #358). A spot target ("HS $17") binds the named Spot node
@@ -400,6 +343,53 @@ public static class RouteMaterialiser
         }
 
         return holdShorts;
+    }
+
+    /// <summary>
+    /// Adds the hold-short point of <paramref name="bar"/>, a runway bar the route meets, unless its node has one already.
+    /// Precedence: DestinationRunway (taxiing TO this runway: hold for departure, never auto-cross), ExplicitHoldShort (the
+    /// controller named it in the HS list), RunwayCrossing. The destination runway's bar is the route's terminus and is always
+    /// annotated.
+    /// </summary>
+    private static void AnnotateRunwayBar(RouteRunwayBar bar, SearchContext ctx, List<string> clearedRunways, List<HoldShortPoint> holdShorts)
+    {
+        if (HoldShortAnnotator.HoldShortExists(holdShorts, bar.NodeId))
+        {
+            return;
+        }
+
+        GroundNode node = ctx.Layout.Nodes[bar.NodeId];
+        // Reciprocal matching: a node's RunwayId is the combined "28R/10L"; clearances name a single end ("28R").
+        if (DestinationRunwayOf(node, bar.RunwayId, ctx) is { } destRwy)
+        {
+            holdShorts.Add(
+                new HoldShortPoint
+                {
+                    NodeId = bar.NodeId,
+                    Reason = HoldShortReason.DestinationRunway,
+                    TargetName = destRwy,
+                }
+            );
+            return;
+        }
+
+        // Cleared to taxi along this runway: no hold-short at its boundary (taxi straight on), unless the controller ALSO named it
+        // in the HS list: the aircraft then holds at the entry bar until cleared, and proceeds onto and along the runway.
+        bool isExplicit = MatchesExplicitHoldShort(node, bar.RunwayId, ctx.ExplicitHoldShorts);
+        bool clearedAlong = clearedRunways.Exists(d => bar.RunwayId.Contains(d)) && !isExplicit;
+        if (clearedAlong || !bar.IsHoldPoint)
+        {
+            return;
+        }
+
+        holdShorts.Add(
+            new HoldShortPoint
+            {
+                NodeId = bar.NodeId,
+                Reason = isExplicit ? HoldShortReason.ExplicitHoldShort : HoldShortReason.RunwayCrossing,
+                TargetName = bar.RunwayId.ToString(),
+            }
+        );
     }
 
     /// <summary>
@@ -663,45 +653,26 @@ public static class RouteMaterialiser
     }
 
     /// <summary>
-    /// When the route begins ON a runway hold-short bar and goes on to cross that runway, annotate
-    /// the start bar as the crossing's entry side and seed it so the far-side bar is dropped as its
-    /// exit pair. The aircraft may be standing at the holding position or up to an edge length short
-    /// of it, so that bar — not the one across the runway — is where "hold short of X" applies;
-    /// binding the far bar instead would send the aircraft over the runway to reach its own hold-short.
+    /// When the route begins ON a runway hold-short bar that is an entry (<paramref name="start"/>), annotate it: "hold short of X"
+    /// applies at that bar and not at the one across the runway, which the aircraft would have to cross to reach. The aircraft may
+    /// be standing at the holding position or up to an edge length short of it.
     ///
-    /// A route that begins at a single-sided exit bar (just vacated the runway and never crosses it
-    /// again) is not a crossing: its next hold-short is a genuine new entry. Its start bar is still the route's hold for
-    /// that runway while the route's first leg leads toward the runway and the aircraft has not yet passed the bar along it
-    /// (<see cref="HoldShortAnnotator.StartBarHolds"/>, from <see cref="SearchContext.StartPose"/>); a route leading away
-    /// from the runway is leaving it, and the bar marks where it is clear, not a hold.
+    /// An entry the route goes on to cross is always annotated; one it only enters by is while the aircraft has not yet passed
+    /// the bar along the route's first leg (<see cref="HoldShortAnnotator.StartBarHolds"/>, from <see cref="SearchContext.StartPose"/>).
+    /// A route leading away from the runway is leaving it, and the bar marks where it is clear, not a hold.
     /// </summary>
     private static void AnnotateStartCrossing(
         List<TaxiRouteSegment> segments,
         SearchContext ctx,
         List<string> clearedRunways,
         List<HoldShortPoint> holdShorts,
-        HashSet<int> seen,
-        Dictionary<RunwayIdentifier, int> enteredRunways
+        RouteRunwayBar start
     )
     {
-        if (segments.Count == 0)
-        {
-            return;
-        }
-
-        int startNodeId = segments[0].FromNodeId;
-        if (
-            !ctx.Layout.Nodes.TryGetValue(startNodeId, out GroundNode? startNode)
-            || startNode.Type != GroundNodeType.RunwayHoldShort
-            || startNode.RunwayId is not { } startRwyId
-        )
-        {
-            return;
-        }
-
-        bool crossesAfterStart = HoldShortAnnotator.RouteCrossesRunwayAfterStart(ctx.Layout, segments, startNodeId, startRwyId);
+        GroundNode startNode = ctx.Layout.Nodes[start.NodeId];
+        RunwayIdentifier startRwyId = start.RunwayId;
         bool barAhead = (ctx.StartPose is { } pose) && HoldShortAnnotator.StartBarHolds(ctx.Layout, startNode, segments[0].Edge.ToNode, pose);
-        if (!crossesAfterStart && !barAhead)
+        if (!start.IsEntry || ((start.PartnerRow is null) && !barAhead))
         {
             return;
         }
@@ -721,18 +692,10 @@ public static class RouteMaterialiser
             return;
         }
 
-        // Only a bar the route goes on to cross pairs with the far bar; a start bar the aircraft is leaving the runway by
-        // pairs with nothing, so a later bar of the same runway is a new entry.
-        seen.Add(startNodeId);
-        if (crossesAfterStart)
-        {
-            enteredRunways[startRwyId] = startNodeId;
-        }
-
         holdShorts.Add(
             new HoldShortPoint
             {
-                NodeId = startNodeId,
+                NodeId = start.NodeId,
                 Reason = MatchesExplicitHoldShort(startNode, startRwyId, ctx.ExplicitHoldShorts)
                     ? HoldShortReason.ExplicitHoldShort
                     : HoldShortReason.RunwayCrossing,
@@ -861,7 +824,7 @@ public static class RouteMaterialiser
                     // lies further along the route), it is an en-route restriction, not the terminus: extend
                     // through the crossing and stop at the far-side bar so a later CROSS leaves the aircraft
                     // just clear. Truncating one segment past the near bar would strand it on the runway.
-                    int farExitIdx = FindPairedFarSideRunwayHoldShortIndex(segments, ctx, hs.NodeId, i);
+                    int farExitIdx = FindPairedFarSideRunwayHoldShortIndex(segments, ctx, i);
                     if (farExitIdx >= 0)
                     {
                         crossHoldTruncateAt = Math.Max(crossHoldTruncateAt, farExitIdx);
@@ -992,46 +955,17 @@ public static class RouteMaterialiser
     }
 
     /// <summary>
-    /// Index of the segment whose <c>ToNodeId</c> is the far-side (exit) hold-short of the SAME runway as
-    /// the near-side runway hold-short at <paramref name="nearNodeId"/> (= <c>segments[nearIdx].ToNodeId</c>).
-    /// Returns -1 when the near node is not a runway hold-short, or no later same-runway
-    /// <see cref="GroundNodeType.RunwayHoldShort"/> node exists — the taxiway dead-ends at the runway rather
-    /// than crossing it. Matched value-equal on the combined "28R/10L" id (both bars of one crossing share
-    /// it), mirroring <c>TaxiingPhase.FindRunwayCrossingExitNode</c>. Used by the explicit-hold-short
+    /// Index of the segment that ends at the far bar of the crossing whose near bar segment <paramref name="nearIdx"/> ends at
+    /// (<see cref="RouteRunwayBar.PartnerRow"/>). Returns -1 when that segment ends at no runway bar the route enters by, or the route
+    /// does not leave the runway again: the taxiway dead-ends at the runway rather than crossing it. Used by the explicit-hold-short
     /// truncation so a hold-short of a runway the cleared taxiway crosses and continues past extends the
     /// route through to the exit bar instead of stopping one segment past the near bar, on the runway.
     /// </summary>
-    private static int FindPairedFarSideRunwayHoldShortIndex(List<TaxiRouteSegment> segments, SearchContext ctx, int nearNodeId, int nearIdx)
+    private static int FindPairedFarSideRunwayHoldShortIndex(List<TaxiRouteSegment> segments, SearchContext ctx, int nearIdx)
     {
-        if (
-            !ctx.Layout.Nodes.TryGetValue(nearNodeId, out GroundNode? nearNode)
-            || nearNode.Type != GroundNodeType.RunwayHoldShort
-            || nearNode.RunwayId is not { } nearRwy
-        )
-        {
-            return -1;
-        }
-
-        for (int j = nearIdx + 1; j < segments.Count; j++)
-        {
-            int toId = segments[j].ToNodeId;
-            if (toId == nearNodeId)
-            {
-                continue;
-            }
-
-            if (
-                ctx.Layout.Nodes.TryGetValue(toId, out GroundNode? node)
-                && node.Type == GroundNodeType.RunwayHoldShort
-                && node.RunwayId is { } rwy
-                && rwy.Equals(nearRwy)
-            )
-            {
-                return j;
-            }
-        }
-
-        return -1;
+        IReadOnlyList<RouteRunwayBar> bars = RouteRunwayBars.Of(ctx.Layout, segments);
+        RouteRunwayBar? near = bars.FirstOrDefault(row => row.SegmentIndex == nearIdx);
+        return (near is { IsEntry: true, PartnerRow: { } far }) ? bars[far].SegmentIndex : -1;
     }
 
     private static List<string> BuildWarnings(List<TaxiRouteSegment> segments, SearchContext ctx, IReadOnlyList<ConnectorInsertion> insertions)

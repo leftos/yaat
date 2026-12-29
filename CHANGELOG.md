@@ -9,6 +9,10 @@
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 
+### Changed
+
+- After landing, TAXI clears only the exit hold line; in solo or from AI Ground, TAXI from a hold short no longer crosses the runway.
+
 ### Fixed
 
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.

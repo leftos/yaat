@@ -24,7 +24,7 @@ namespace Yaat.Sim.Commands;
 /// instead of the pavement or stand the controller named; null when the command applied as issued.
 /// </para>
 /// </summary>
-public record CommandResult(
+public partial record CommandResult(
     bool Success,
     string? Message = null,
     CanonicalCommandType? RejectedCommandType = null,
@@ -1117,11 +1117,10 @@ public static partial class CommandDispatcher
                         SetMessageSlot(messages, bi - firstNewBlockIdx - insertedFollowOns, modResult.Message ?? block.NaturalDescription);
                     }
                 }
-                // A clearance in a transmission whose pattern entry is still QUEUED (e.g.
-                // "DCT VPCOL; ERD 28R; CLAND") never gets its turn either: the entry installs a phase
-                // the moment it fires, and the queue stops advancing from there. Pre-issue it against
-                // the queued entry now. Unlike the loop above this steps over the intervening entry
-                // block, which must stay queued to fire at its fix.
+                // A clearance in a transmission whose pattern entry is still QUEUED (e.g. "DCT VPCOL; ERD 28R; CLAND") never gets its
+                // turn either: the entry installs a phase the moment it fires, and the queue stops advancing from there. Pre-issue it
+                // against the queued entry now. Unlike the loop above this steps over the intervening entry block, which must stay
+                // queued to fire at its fix.
                 else if (aircraft.Phases is null && PatternCommandHandler.HasQueuedPatternEntry(aircraft))
                 {
                     for (int bi = firstNewBlockIdx + 1; bi < aircraft.Queue.Blocks.Count; bi++)
@@ -1161,6 +1160,7 @@ public static partial class CommandDispatcher
             EffectiveCommand = firstBlockResult.EffectiveCommand,
             ReRouteAppliedAs = firstBlockResult.ReRouteAppliedAs,
             CrossingUnables = firstBlockResult.CrossingUnables,
+            CarriedCrossingLabel = firstBlockResult.CarriedCrossingLabel,
             PilotRemark = firstBlockResult.PilotRemark,
         };
     }

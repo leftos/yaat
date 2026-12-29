@@ -51,8 +51,7 @@ public sealed record ScenarioEditIssue(
 /// the position checks.
 /// </param>
 /// <param name="Layouts">
-/// The airport ground layouts TAXI presets are routed on; null reports the TAXI of each aircraft that starts on the ground as
-/// not checked.
+/// The airport ground layouts TAXI presets are routed on; null reports the TAXI of each aircraft that starts on the ground as not checked.
 /// </param>
 /// <param name="ArtccConfig">
 /// The scenario ARTCC's configuration the strip checks read (bays, the student position); null reports the strip steps of
@@ -217,7 +216,10 @@ public static partial class ScenarioEditChecks
         ResultReachesController: false,
         () => [],
         GroundCommandHandler.DepartureRunwayClearance.Taxi
-    );
+    )
+    {
+        ClearsHeldCrossing = false,
+    };
 
     /// <summary>Runs every check on <paramref name="scenario"/>, in document order. Never throws on a scenario it can read.</summary>
     /// <param name="scenario">The scenario as the editor holds it; left unchanged.</param>
@@ -267,9 +269,8 @@ public static partial class ScenarioEditChecks
     }
 
     /// <summary>
-    /// The scenario validator's findings on one aircraft, as <see cref="Run"/> reports them: preset parse failures, procedure
-    /// issues, transition fix substitutions and filed-type mismatches. Reads <see cref="NavigationDatabase.Instance"/>, so
-    /// navdata must be loaded.
+    /// The scenario validator's findings on one aircraft, as <see cref="Run"/> reports them: preset parse failures, procedure issues, transition
+    /// fix substitutions and filed-type mismatches. Reads <see cref="NavigationDatabase.Instance"/>, so navdata must be loaded.
     /// </summary>
     /// <param name="scenario">The aircraft's scenario, read for its id and name; left unchanged.</param>
     /// <param name="aircraft">The aircraft validated alone; left unchanged.</param>
@@ -677,8 +678,7 @@ public static partial class ScenarioEditChecks
     private static string? AirportKey(string? airportId) =>
         string.IsNullOrWhiteSpace(airportId) ? null : NavigationDatabase.NormalizeAirport(airportId);
 
-    // One stand an aircraft names, compacted and upper-cased, as written (trimmed), at its normalized airport, keyed to the field
-    // that names it.
+    // One stand an aircraft names, compacted and upper-cased, as written (trimmed), at its normalized airport, keyed to the field that names it.
     private sealed record StandClaim(
         ScenarioAircraft Aircraft,
         string Airport,

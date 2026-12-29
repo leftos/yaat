@@ -955,7 +955,7 @@ With scenario auto-cross on (All runways, or Inactive runways only for the runwa
 
 **Taxiing from where the aircraft already is.** A `TAXI` clearance need not name the taxiway the aircraft currently occupies — issue just the continuation (`TAXI W` to an aircraft sitting on W5, `TAXI E RWY 28R` to one on C) and the current taxiway is added to the route automatically when it joins the first cleared taxiway directly.
 
-The aircraft is never warned about the taxiway it is already on, and a `TAXI` issued just after a runway exit also clears finishing the crossing of that same runway. See [Command Reference](COMMANDS.md) for details and the across-a-runway exception.
+The aircraft is never warned about the taxiway it is already on, and a `TAXI` issued just after a runway exit also clears the aircraft past the hold-short bar it leaves that runway by; the same runway met again later on the route still needs `CROSS`. A route that turns straight back across the runway before the nose reaches that hold line crosses at once, and the response names the crossing. See [Command Reference](COMMANDS.md) for details and the across-a-runway exception.
 
 **Where an open-ended taxi stops.** A `TAXI` clearance that ends on a taxiway with no destination and no turn hint (e.g. `TAXI C D`) taxis to where the route meets that final taxiway and **holds short of it**, not in the intersection — the clearance gave no onward direction, so the aircraft doesn't commit down the taxiway in a guessed direction. A bare `TAXI B` to an aircraft on C does the same: it stays on C and holds short of B.
 
@@ -989,7 +989,9 @@ When the route you gave falls one taxiway short — `TAXI D @NEW1` to an aircraf
 
 A `TAXI` that names only the taxiway the aircraft is already on (`TAXI B` on B, with at most `EXP`) gives it nowhere to go and is refused: `TAXI B rejected: already on B; give a destination or a further taxiway`. The aircraft stays where it is and the pilot says nothing.
 
-A bare `TAXI B` to an aircraft holding short of B at the end of an open-ended taxi is refused the same way (`holding short of B: give a direction (>B or <B) or a destination`). An aircraft holding short of a runway that gets a directed `TAXI` (`TAXI B C` from the 28L bar) is cleared across that runway by it, and the pilot reads the crossing back; the readback stops at the first hold short that stops the aircraft, and says nothing past it.
+A bare `TAXI B` to an aircraft holding short of B at the end of an open-ended taxi is refused the same way (`holding short of B: give a direction (>B or <B) or a destination`). In a room with an RPO, an aircraft holding short of a runway that gets a directed `TAXI` or a `TAXIAUTO` (`TAXI B C` from the 28L bar) is cleared across that runway by it at the bar it is holding at (the same runway at another bar is held short of), and the response and the pilot's readback name the crossing.
+
+In a solo session, and from an AI controller, it clears nothing there: give `CROSS`. A delayed or queued `TAXI` that carries a crossing adds a `[Deferred] cross 28R/10L` terminal line, and a scenario preset a `[Preset] cross 28R/10L` line. The readback stops at the first hold short that stops the aircraft, and says nothing past it.
 
 **The readback is the clearance as issued.** The echo and the pilot name the taxiways you cleared (plus the one the aircraft is on, when the route drives it). Ramp taxilanes the route adds on the way to a stand, and the numbered runway-entry connector a runway clearance implies at the runway's approach end (W → W1 to runway 30 at OAK), are not named.
 

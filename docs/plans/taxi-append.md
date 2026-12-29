@@ -23,7 +23,7 @@ A taxi command that extends the aircraft's current taxi route instead of replaci
     - The fresh sub-route annotates its own.
     - Merge them, skipping nodes that already have a hold-short.
     - Then run `ComputeHoldShortPositions` on the whole route.
-    - Keep `AddImplicitRunwayHoldShorts` and the materialiser on one `RouteCrossesRunwayAfterStart`.
+    - Keep `AddImplicitRunwayHoldShorts` and the materialiser on one `RouteRunwayBars`.
 - **What a plain `TAXI` drops** (`TryTaxiCore` ~:632-654): a new `PhaseList`, so stored `CTO`/`LUAW`, the landing clearance, `Ground.Hold`, `CommandedTaxiSpeedKts` and every cleared crossing. An in-place append keeps all of these, which is its main value over re-issuing `TAXI`.
 - **Grammar.**
   - Use a new verb that reuses `TaxiCommand`'s parse (path tokens, `HS`, `CROSS`, `RWY`, `@`, `$`), not a `TAXI` modifier. Every ground phase answers `Taxi` with `ClearsPhase`, and `CanAcceptCommand` cannot see a modifier.

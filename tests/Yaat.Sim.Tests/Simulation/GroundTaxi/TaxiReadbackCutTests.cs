@@ -13,7 +13,8 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// The TAXI readback is read off the resolved route: the taxiways up to the first hold short that stops the aircraft, the
 /// runways crossed before it (implicitly or by auto-cross) as "cross runway X and runway Y", then that hold short, and
 /// nothing past it (7110.65 3-7-2.b order: route, crossings, hold short). A runway assignment still leads. At KOAK the
-/// aircraft holds short of 28L at the south B bar, facing the runway, so a directed TAXI crosses 28L implicitly.
+/// aircraft holds short of 28L at the south B bar, facing the runway. The room is a solo session, where a TAXI clears no crossing of
+/// its own, so a CROSS 28L has just released the bar and the directed TAXI keeps that crossing.
 /// </summary>
 public class TaxiReadbackCutTests(ITestOutputHelper output)
 {
@@ -757,7 +758,7 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
         return (engine, aircraft);
     }
 
-    /// <summary>An engine with the aircraft holding short of 28L at the south B bar, facing it.</summary>
+    /// <summary>An engine with the aircraft holding short of 28L at the south B bar, facing it, just cleared to cross 28L.</summary>
     private (SimulationEngine Engine, AircraftState Aircraft) StageAt28LBar(AutoCrossRunwayMode autoCross)
     {
         TestVnasData.EnsureInitialized();
@@ -773,6 +774,8 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
         BareTaxiFirstStepHeadingTests.BareTaxiStart start = BareTaxiFirstStepHeadingTests.HoldingShortOf28LOnB(layout, output);
         AircraftState aircraft = BareTaxiFirstStepHeadingTests.SpawnAt(layout, start.Position, start.Heading, start.Phase);
         engine.World.AddAircraft(aircraft);
+        CommandResult cross = engine.SendCommand(aircraft.Callsign, "CROSS 28L");
+        Assert.True(cross.Success, $"CROSS 28L was refused: {cross.Message}");
         return (engine, aircraft);
     }
 

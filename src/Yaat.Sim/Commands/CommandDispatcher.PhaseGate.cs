@@ -461,6 +461,7 @@ public static partial class CommandDispatcher
         private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _siblingReRouteAs;
         private PilotSpeechText? _siblingRemark;
+        private string? _siblingCrossing;
 
         /// <summary>Starts the collection with the driver's result: its message, when it has one, its handler readbacks and its taxi readback.</summary>
         public TowerSiblingMessages(CommandResult towerResult)
@@ -474,7 +475,9 @@ public static partial class CommandDispatcher
             _taxiReadback.Observe(towerResult);
         }
 
-        /// <summary>Collects an applied sibling's message, re-route, remark and taxi readback; null (nothing applied) is skipped.</summary>
+        /// <summary>
+        /// Collects an applied sibling's message, re-route, remark, carried crossing and taxi readback; null (nothing applied) is skipped.
+        /// </summary>
         public void Observe(CommandResult? subResult)
         {
             if (subResult is null)
@@ -490,6 +493,7 @@ public static partial class CommandDispatcher
             // A sibling RTAXI's applied TAXI rides out with the transmission's result, so the pilot reads the route back.
             _siblingReRouteAs ??= subResult.ReRouteAppliedAs;
             _siblingRemark ??= subResult.PilotRemark;
+            _siblingCrossing ??= subResult.CarriedCrossingLabel;
             _taxiReadback.Observe(subResult);
         }
 
@@ -509,6 +513,7 @@ public static partial class CommandDispatcher
                     Message = _messages.Count <= 1 ? towerResult.Message : string.Join(", ", _messages),
                     ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
                     PilotRemark = towerResult.PilotRemark ?? _siblingRemark,
+                    CarriedCrossingLabel = towerResult.CarriedCrossingLabel ?? _siblingCrossing,
                 }
             ).WithPilotReadbacks(_taxiReadback.Settle(_readbacks, gateBlock.Commands, aircraft));
     }

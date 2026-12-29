@@ -26,7 +26,10 @@ internal static class TestDispatch
             ResultReachesController: true,
             ListAircraft: null,
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
 
     public static DispatchContext Context(
         Random rng,

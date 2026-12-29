@@ -615,12 +615,11 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// Runs a queued block's <see cref="CommandBlock.ApplyAction"/>. Returns <see cref="BlockApplyOutcome.Applied"/> on success.
-    /// On failure (<see cref="BlockApplyOutcome.Failed"/>) the remainder of the block's own chain is discarded
-    /// (<see cref="CommandQueue.DiscardChainRemainder"/>) — the follow-on instructions were premised
-    /// on the failed one — and one warning names both the failure and the discarded blocks. Every
-    /// fire-time apply path funnels through here so the abort covers all of them; callers must stop
-    /// scanning the (now mutated) queue for the rest of the tick on a failure.
+    /// Runs a queued block's <see cref="CommandBlock.ApplyAction"/>. Returns <see cref="BlockApplyOutcome.Applied"/> on success. On failure
+    /// (<see cref="BlockApplyOutcome.Failed"/>) the remainder of the block's own chain is discarded
+    /// (<see cref="CommandQueue.DiscardChainRemainder"/>) — the follow-on instructions were premised on the failed one — and one warning names
+    /// both the failure and the discarded blocks. Every fire-time apply path funnels through here so the abort covers all of them; callers must
+    /// stop scanning the (now mutated) queue for the rest of the tick on a failure.
     /// </summary>
     private static BlockApplyOutcome FireBlock(AircraftState aircraft, CommandBlock block)
     {
@@ -656,6 +655,10 @@ public static partial class FlightPhysics
         {
             aircraft.PendingNotifications.Add($"[Executing] {ExecutingLine(block)}");
         }
+        else if (result?.CarriedCrossingLine("Deferred") is { } crossingLine)
+        {
+            aircraft.PendingNotifications.Add(crossingLine);
+        }
 
         DiscardSupersededByFiring(aircraft, block, lostWithRoute);
 
@@ -672,13 +675,10 @@ public static partial class FlightPhysics
     {
         Log.TriggeredBlockFailedDuringApply(result.Message);
 
-        // CommandDispatcher.DryRunValidate only validates the first
-        // immediately-applied block — deferred blocks reach their handler
-        // at trigger fire time. Surface failures so the RPO sees them
-        // in the terminal log rather than having them swallowed. The source text
-        // is quoted verbatim: the runway de-padder strips the leading zero from
-        // every 0-led token, and in an argument slot where a runway and an
-        // altitude compete a de-padded "015" reads back as runway 15.
+        // CommandDispatcher.DryRunValidate only validates the first immediately-applied block — deferred blocks reach their handler at trigger
+        // fire time. Surface failures so the RPO sees them in the terminal log rather than having them swallowed. The source text is quoted
+        // verbatim: the runway de-padder strips the leading zero from every 0-led token, and in an argument slot where a runway and an altitude
+        // compete a de-padded "015" reads back as runway 15.
         string src = !string.IsNullOrEmpty(block.SourceCommandText)
             ? block.SourceCommandText
             : (!string.IsNullOrEmpty(block.Description) ? block.Description : block.NaturalDescription);

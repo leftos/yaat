@@ -1138,13 +1138,19 @@ A `TAXI` clearance does not need to name the taxiway the aircraft is already on.
 
 An aircraft whose current taxiway was never set occupies the movement-area taxiway nearest it, within 150 ft — except on a stand, where it occupies none however close a taxiway runs. When the current taxiway and the first cleared taxiway meet only across a runway, the inference does not apply and the runway crossing must still be cleared explicitly.
 
-An aircraft that has just exited a runway is implicitly cleared to finish crossing that same runway's hold-short bars when it receives a `TAXI`; any subsequent crossing of a different runway still requires `CROSS`.
+An aircraft that is leaving or has just left a runway is implicitly cleared, when it receives a `TAXI` or `TAXIAUTO`, only past the hold-short bar it leaves that runway by; the same runway met again later on the route is held short of, and like a different runway still requires `CROSS`.
 
-The same holds for an aircraft holding short of a runway: a directed `TAXI` (one naming a destination or a further taxiway, such as `TAXI B C` from the 28L bar on B) keeps the implied crossing of the held runway, and the pilot reads it (*taxi via bravo, cross runway two eight left, hold short of runway two eight right*). A bare `TAXI` on the aircraft's own taxiway is refused instead (the `TAXI B` row of the Quick Reference).
+In a room with an RPO, the same holds for an aircraft holding short of a runway: a directed `TAXI` (one naming a destination or a further taxiway, such as `TAXI B C` from the 28L bar on B) keeps the implied crossing of the held runway only at the bar the aircraft is holding at (the same runway at another bar is held short of until `CROSS`), and the pilot reads it (*taxi via bravo, cross runway two eight left, hold short of runway two eight right*).
+
+`TAXIAUTO` carries it too, and the response and read-back name it.
+
+In a solo session, and for a `TAXI` from an AI controller, it clears nothing at a hold short: give `CROSS`. A bare `TAXI` on the aircraft's own taxiway is refused instead (the `TAXI B` row of the Quick Reference).
 
 The pilot's readback of a `TAXI` stops at the first hold short that stops the aircraft and says nothing past it, in the order route, crossings, hold short (7110.65 §3-7-2.b). A `CROSS` or `RES` in the same transmission as the `TAXI` that names only crossings the readback already reads adds no clause of its own. See [`docs/pilot-phraseology.md`](docs/pilot-phraseology.md).
 
-The same holds for an aircraft partway across a runway: a `TAXI` given when its nose is past the runway's entry marking, or it is between the runway's bars, keeps that runway cleared, and the aircraft finishes crossing instead of stopping on it. Short of the marking the new route holds short as written.
+The same holds for an aircraft partway across a runway: a `TAXI` given when its nose is past the runway's entry marking, or it is between the runway's bars, keeps that runway cleared, and the aircraft finishes crossing instead of stopping on it; a `TAXI` repeated during the crossing names it again (`(cross 28R/10L)`). Short of the marking the new route holds short as written.
+
+A `TAXI` back over the runway just left, given once the nose is past the hold line with the tail still inside it, holds short of the runway. One that turns straight back across before the nose reaches that line crosses at once, and the response and read-back name the crossing.
 
 A `TAXI` or `TAXIAUTO` to a stand another aircraft is parked on is still accepted, but the response ends with a bracketed note naming the occupant (`[stand FDX1 occupied by FDX440]`), and the aircraft holds short of the stand until it is free.
 

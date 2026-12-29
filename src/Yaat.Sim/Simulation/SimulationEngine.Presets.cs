@@ -858,16 +858,16 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Tells the instructor what a scripted preset actually did. A preset that fails when it fires — a TAXI
-    /// whose route cannot be resolved from the gate, a DVIA with no STAR — used to leave only a server-log
-    /// line behind the optimistic "[Preset] …" echo, so the instructor saw an aircraft that never moved and
-    /// no reason (issue #396). A TAXI's route advisories are not echoed here: a preset's result reaches no
+    /// Tells the instructor what a scripted preset actually did. A preset that fails when it fires — a TAXI whose route cannot be resolved from
+    /// the gate, a DVIA with no STAR — used to leave only a server-log line behind the optimistic "[Preset] …" echo, so the instructor saw an
+    /// aircraft that never moved and no reason (issue #396). A TAXI's route advisories are not echoed here: a preset's result reaches no
     /// controller, so its handler puts them on the amber line (<see cref="AircraftState.PendingWarnings"/>).
     /// </summary>
     private void ReportPresetOutcome(AircraftState aircraft, string command, CommandResult outcome)
     {
         if (outcome.Success)
         {
+            SayCarriedCrossing(aircraft, "Preset", outcome);
             return;
         }
 

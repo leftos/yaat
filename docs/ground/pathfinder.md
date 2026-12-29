@@ -116,7 +116,7 @@ So there are **two modes**, both reaching the same internal machinery:
 
   Empty-path runway destinations use `FindRunwayRoute`: it evaluates runway hold-shorts in the full-length lineup order (below), materializes each as a runway destination, and prefers the first route that stops at a real near-side destination hold-short without traversing the destination runway surface. This prevents the full-length target choice from crossing the departure runway to a geometrically closer opposite-side hold-short.
 
-After the route returns, `GroundCommandHandler` owns everything the pathfinder does **not**: dynamic hold-short stop positions (`HoldShortAnnotator.ComputeHoldShortPositions`), implicit first-crossing clearance (only for a directed `TAXI`: a bare `TAXI` naming just the taxiway the aircraft is on is refused before the route is built, `IsBareTaxiOnOwnTaxiway`), `TaxiRouteAutoCross`, `CROSS`-keyword pre-clearing, runway auto-detection, and phase handoff to `TaxiingPhase`.
+After the route returns, `GroundCommandHandler` owns everything the pathfinder does **not**: dynamic hold-short stop positions (`HoldShortAnnotator.ComputeHoldShortPositions`), the crossing carried over from the runway the aircraft is at (`CarryPriorRunwayCrossing`; a bare `TAXI` naming just the taxiway the aircraft is on is refused before the route is built, `IsBareTaxiOnOwnTaxiway`), `TaxiRouteAutoCross`, `CROSS`-keyword pre-clearing, runway auto-detection, and phase handoff to `TaxiingPhase`.
 
 The pathfinder produces the *unauthorized-baseline* route; clearance flagging is downstream.
 
@@ -253,20 +253,13 @@ A **spot** target (`HoldShortTarget.IsSpot`, the `$17` command form from issue #
 
 The route is then **truncated** by `FindTruncationIndex`, discarding trailing pavement. `IsCleared`/`ClearedByAutoCross` start false (downstream owns them).
 
-**Entry/exit pairing, and the bar the aircraft is already parked on.** For each crossed runway the first
-`RunwayHoldShort` node encountered is the crossing's **entry** side and gets the point; the second
-distinct node for that runway is the **exit** side and is dropped, so the aircraft never stops on the far
-side of a runway it is cleared through. A route can also *begin* on a bar — the common case is an
-aircraft holding short of its departure runway that gets re-routed to a different one. `AnnotateStartCrossing`
-handles that: `segments[0].FromNodeId` is never any segment's `ToNodeId`, so the main loop cannot see it,
-and without this pass the *far* bar becomes the "entry" and the aircraft taxis over the runway to reach
-its own hold-short (issue #316 — SFO `TAXI F C HS 10R RWY 28R` sent a departure across 28L with another
-aircraft lined up on it). Pairing is decided by `HoldShortAnnotator.RouteCrossesRunwayAfterStart`: the
-route must actually pass over the runway between the two bars. It must **not** be decided by taxiway name
-— where a crossing point doubles as a taxiway junction the two bars carry different names (SFO 10R/28L:
-near bar on `F`, far bar on `C`), which is exactly what the old same-taxiway walk missed. That predicate is
-shared with `HoldShortAnnotator.AddImplicitRunwayHoldShorts`, the older twin that annotates appended
-parking extensions and runway-exit routes — keep them on one definition, they have drifted before.
+**Entry/exit pairing, and the bar the aircraft is already parked on.** `RouteRunwayBars.Of` says what each runway bar on a route is: an **entry**, met from outside its runway; an **exit**, where the route leaves the runway; or **both**, where the route turns back over it.
+
+It judges this from where the route's nodes lie against the runway's centreline, not from the order the bars come in; only a runway the layout has no geometry for is paired by order. Each crossing's entry gets the point and its far bar is dropped, so the aircraft never stops on the far side of a runway it is cleared through. A route that starts on a runway also holds at the bar it leaves it by (`RouteRunwayBar.IsHoldPoint`).
+
+A route can also *begin* on a bar — the common case is an aircraft holding short of its departure runway that gets re-routed to a different one. `segments[0].FromNodeId` is never any segment's `ToNodeId`, so `AnnotateStartCrossing` handles that row; without it the aircraft taxis over the runway to reach its own hold-short (issue #316 — SFO `TAXI F C HS 10R RWY 28R` sent a departure across 28L with another aircraft lined up on it).
+
+Pairing must **not** be decided by taxiway name: where a crossing point doubles as a taxiway junction the two bars carry different names (SFO 10R/28L: near bar on `F`, far bar on `C`). `HoldShortAnnotator.AddImplicitRunwayHoldShorts`, which annotates appended parking extensions and runway-exit routes, reads the same rows.
 
 Truncation keys hold-shorts on segment `ToNodeId`s **plus** `segments[0].FromNodeId`, so a start-node bar
 survives. `TaxiingPhase.TryHoldAtRouteStartNode` takes the stop, since `ArriveAtNode` never fires for a
@@ -297,7 +290,7 @@ Without the bias, `TAXI C D J HS C@J` never commits down J at all — the no-des
 
 `HS <target>` and `RES HS <target>` land on an already-resolved, possibly already-cleared route, so they take a different path: `HoldShortAnnotator.PlanExplicitHoldShort` (classify, pure) + `ApplyExplicitHoldShort` (commit). It is the **only** post-hoc writer — `GroundCommandHandler.TryHoldShort` and `TryApplyRouteCrossingsAndHoldShorts` both funnel through it, and planning every target before committing any keeps a multi-target `RES HS 28R 09L` atomic.
 
-Because `AnnotateHoldShorts` keeps exactly one `HoldShortPoint` per crossed runway, on the **entry side**, an existing point *is* the authoritative near-side bar — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across. Rules:
+Because `AnnotateHoldShorts` keeps exactly one `HoldShortPoint` per runway crossing, on the **entry side**, an existing point *is* the authoritative near-side bar — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across. Rules:
 
 - An existing point for the target is **re-armed**: `ExplicitHoldShort`, `IsCleared = false`, `ClearedByAutoCross = false`. The clearance is revoked whatever set it (AutoCross via `TaxiRouteAutoCross.Apply`, an earlier `CROSS`, the implicit first-crossing clearance) — the controller's hold-short is the most recent instruction. Re-arming only the `Reason` and leaving `IsCleared` set is what let an aircraft taxi straight across a runway it had just been told to hold short of.
 - A bar is **behind** the aircraft only if `IsCleared && segmentIndex < CurrentSegmentIndex`. Testing `IsCleared` first is load-bearing: `TaxiingPhase.BuildResumePhases` bumps `CurrentSegmentIndex` past the bar the aircraft is *stopped at*, so the index alone would read a legitimate hold as "already passed". If every candidate bar is behind, the outcome is `AlreadyEntered` and the command is rejected.

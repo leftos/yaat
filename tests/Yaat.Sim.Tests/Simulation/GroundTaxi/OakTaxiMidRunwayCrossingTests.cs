@@ -128,7 +128,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         }
 
         // The bar's target as the route carries it: the combined centreline id (28R/10L).
-        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout);
+        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout)?.RunwayId;
         Assert.NotNull(underway);
         Assert.Contains("28R", underway);
         CommandResult second = staged.Rig.Engine.SendCommand(Callsign, TaxiToSig7);
@@ -168,7 +168,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         }
 
         Assert.Contains(staged.Route.HoldShortPoints, h => (h.TargetName == "D") && !h.IsCleared);
-        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout);
+        string? underway = TaxiingPhase.CrossingUnderwayRunway(staged.Rig.Aircraft, staged.Rig.Layout)?.RunwayId;
         Assert.NotNull(underway);
         Assert.Contains("28R", underway);
     }

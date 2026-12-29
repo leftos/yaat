@@ -465,8 +465,9 @@ public static partial class CommandDispatcher
         private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _reRouteAs;
         private PilotSpeechText? _remark;
+        private string? _carriedCrossing;
 
-        /// <summary>Collects an applied command's message, readback, re-route, remark, crossing unables and taxi readback.</summary>
+        /// <summary>Collects what an applied command's result tells the controller and the pilot reads back.</summary>
         public void Observe(CommandResult result)
         {
             if (result.Message is not null)
@@ -477,6 +478,7 @@ public static partial class CommandDispatcher
             _readbacks.AddRange(result.PilotReadbacks);
             _reRouteAs ??= result.ReRouteAppliedAs;
             _remark ??= result.PilotRemark;
+            _carriedCrossing ??= result.CarriedCrossingLabel;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
             _taxiReadback.Observe(result);
         }
@@ -488,6 +490,7 @@ public static partial class CommandDispatcher
                 ReRouteAppliedAs = _reRouteAs,
                 CrossingUnables = _crossingUnables,
                 PilotRemark = _remark,
+                CarriedCrossingLabel = _carriedCrossing,
             }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
     }
 }

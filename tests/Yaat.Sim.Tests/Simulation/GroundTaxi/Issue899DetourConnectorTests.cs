@@ -192,14 +192,11 @@ public partial class Issue899DetourConnectorTests(ITestOutputHelper output)
             aircraft,
             taxi,
             start.Layout,
-            new GroundCommandHandler.TaxiDispatch(
-                AutoCrossRunwayMode.Off,
-                ActiveRunways.Empty,
-                IsScenarioScripted: true,
-                ResultReachesController: false,
-                ListAircraft: null,
-                GroundCommandHandler.DepartureRunwayClearance.Taxi
-            )
+            TestDispatch.EmptyTaxi with
+            {
+                IsScenarioScripted = true,
+                ResultReachesController = false,
+            }
         );
         foreach (string line in warnings.Warnings)
         {

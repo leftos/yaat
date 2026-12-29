@@ -104,6 +104,9 @@ The runway ends a room is using, per airport, each for departures, arrivals or b
 **Carried answer** (of the active runways):
 The mentor's answer to the load prompt, or the last live `ARWY`, kept on the room per scenario (an answer of `NONE` is an empty list). A load of the same scenario starts on it; a restart starts on the list in use, and a rewind on what the session started on (`InitialActiveRunways`).
 
+**Carried crossing**:
+The runway-crossing hold short a new `TAXI` or `TAXIAUTO` route starts with already cleared, because of the runway the aircraft is at, on or crossing (`GroundCommandHandler.CarriedCrossing`): the bar it leaves by, a crossing under way or released, or, in a room with an RPO, the bar it holds short of. A later bar of the same runway takes its own `CROSS`.
+
 **ScenarioAnswers**:
 The room's store of per-scenario answers (`TrainingRoom.ScenarioAnswers`): the carried active runways and the lowest position worked, each keyed by normalized scenario id; only a load reads them.
 

@@ -748,17 +748,31 @@ With the nose short of the start bar, the start-node hold is `TryHoldAtRouteStar
 
 ### A re-route mid-crossing keeps the crossing
 
-A `TAXI` given while the aircraft is partway across a runway keeps that runway cleared, so the aircraft finishes clearing it rather than stopping on it or holding short of the bar it is leaving. `GroundCommandHandler` takes the runway as the implicit first-crossing clearance (the `priorRwy` switch in `TryTaxiCore`) from the phase the aircraft is in: a `CrossingRunwayPhase` with its nose past the near marking (`NosePastNearMarkingFt`), or a `TaxiingPhase` for which `TaxiingPhase.CrossingUnderwayRunway` names a runway.
+A `TAXI` given while the aircraft is partway across a runway keeps that runway cleared, so the aircraft finishes clearing it rather than stopping on it or holding short of the bar it is leaving.
 
-`CrossingUnderwayRunway` reads the assigned route in two steps. First, the cleared crossing ahead (`CrossingAhead`) the aircraft has reached (`HasReachedCrossing`): its nose past the near holding-position marking, and either the crossing starts on the route's start node or its centre is within half a length of the painted stop along the route, so the taxi has not yet handed over to `CrossingRunwayPhase`. A nose past the marking's line drawn on across the airport, with the crossing itself still round a corner, is not reached; that re-route holds short as written.
+`GroundCommandHandler` takes the runway as already cleared (`CarryPriorRunwayCrossing`, reading `PriorRunwayOf`) from the phase the aircraft is in: a `CrossingRunwayPhase` with its nose past the near marking (`NosePastNearMarkingFt`), or a `TaxiingPhase` for which `TaxiingPhase.CrossingUnderwayRunway` names a runway.
 
-Second, `RunwayBeingLeft`: the first runway bar ahead is cleared and has no far bar after it on the route, and the aircraft is not yet clear of the runway. The route's start is read through the first segment's from-node (`route.Segments[0].Edge.FromNode`), which can be the approach leg's virtual start node. It counts as on it while the route's start node, its nose or its tail is on the runway's pavement, or its centre is past the edge with its tail still short of that bar's marking (`IsPastEdgeShortOfMarking`: over the runway's length, with half a width of slack past each threshold). An uncleared bar coming first ends the question.
+Only the first bar of that runway on the new route is carried (`CarriedCrossing`): the bar the route leaves the runway by, or the entry bar of the crossing the aircraft is at (`IsAtEntry`). A runway the aircraft is only getting clear of is at no entry, so a `TAXI` back over it, given once the nose is past the hold line with the tail still inside, holds short.
 
-Before that second step, `RunwayJustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedRunwayBar` walks back from the segment before the cursor over segments whose end node lies within one aircraft length of the aircraft (so a short fillet segment after the bar does not hide it) to the nearest runway bar, which must be cleared with no far bar after it. The runway stays reported while the tail is on the runway's pavement or inside that bar's holding position marking (`RunwayHoldBars.DepthPastMarkingFt` above zero, no tolerance), and no longer (AIM 2-3-5.a.1: not clear until all parts have crossed the marking). Pinned by `OakTaxiMidRunwayCrossingTests`.
+`TaxiingPhase.CrossingUnderwayRunway` asks `RouteCrossings.Underway`, which reads the assigned route against its `RouteRunwayBars` rows.
+
+First, the cleared crossing ahead (`RouteCrossings.Ahead`, the first cleared bar the route enters a crossing by, `RouteRunwayBars.FarBarOf`) that the aircraft has reached (`HasReached`): its nose past the near holding-position marking, and either the crossing starts on the route's start node or its centre is within half a length of the painted stop along the route, so the taxi has not yet handed over to `CrossingRunwayPhase`.
+
+While the route is on its first segment, a cleared near bar on its start node counts as ahead until the tail is past the far bar's marking. A nose past the marking's line drawn on across the airport, with the crossing itself still round a corner, is not reached; that re-route holds short as written.
+
+Second, `PastNearBar`: the crossing whose cleared near bar is behind the route's cursor and whose far bar is still ahead.
+
+Third, `JustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedBar` walks back from the segment before the cursor over segments whose end node lies within one aircraft length of the aircraft (so a short fillet segment after the bar does not hide it) to the nearest runway bar, which must be one the route leaves the runway by, cleared or the far bar of a cleared crossing.
+
+The runway stays reported while the tail is on the runway's pavement or inside that bar's holding position marking (`RunwayHoldBars.DepthPastMarkingFt` above zero, no tolerance), and no longer (AIM 2-3-5.a.1: not clear until all parts have crossed the marking).
+
+Last, `BeingLeft`: the first runway bar ahead is cleared and is one the route leaves the runway by, and the aircraft is not yet clear of the runway. The route's start is read through the first segment's from-node (`route.Segments[0].Edge.FromNode`), which can be the approach leg's virtual start node.
+
+The aircraft counts as on the runway while the route's start node, its nose or its tail is on the pavement, or it is between the bars (`IsBetweenBars`, over the runway's length with half a width of slack past each threshold): on the exit bar's side with its tail short of that bar's marking, or on the other side with its centre nearer the centreline than the bar on that side. An uncleared bar coming first ends the question. Pinned by `OakTaxiMidRunwayCrossingTests`.
 
 Short of the entry marking the re-route is a new route like any other, and `HOLD` or `HS` still stop the aircraft. A `HOLD` on a crossing that starts on the route's start node is met while the nose is past the marking (`HoldAtCrossingAhead`), since no painted stop lies ahead to measure to. An explicit `CROSS` clearance stands until used.
 
-Pins: `OakTaxiMidRunwayCrossingTests` (KOAK 28R, re-routed on the runway between its bars and off its pavement short of the north marking), `SeaCrossingNotYetReachedTests` (KSEA D and 34R: past the marking's line but short of the crossing), and the cleared-crossing cases of `HoldInsideStoppingDistanceOfBarTests`.
+Pins: `OakTaxiMidRunwayCrossingTests` (KOAK 28R, re-routed on the runway between its bars and off its pavement short of the north marking), `CarriedCrossingAfterExitTests` and `TaxiRepeatedOnTheRunwayTests` (a `TAXI` given leaving or crossing a runway), `SeaCrossingNotYetReachedTests` (KSEA D and 34R: past the marking's line but short of the crossing), and the cleared-crossing cases of `HoldInsideStoppingDistanceOfBarTests`.
 
 ### A crossing brakes onto the next stop
 
@@ -969,6 +983,7 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 | `src/Yaat.Sim/Phases/Ground/PathPrimitiveBuilder.cs` | Segment → primitive compilation (GroundArc Bézier → PathPrimitiveBezier) |
 | `src/Yaat.Sim/Phases/Ground/TaxiingPhase.cs` | Owns the navigator; route management, hold-short / crossing / clearance / parking |
 | `src/Yaat.Sim/Phases/Ground/TaxiingPhase.Log.cs` | `TaxiingPhase`'s `[LoggerMessage]` methods (`TaxiingPhaseLog`), in a sibling file because the class is large ([logging.md](../logging.md)) |
+| `src/Yaat.Sim/Phases/Ground/RouteCrossings.cs` | Where a taxiing aircraft is against its route's runway bars: the cleared crossing ahead, and the runway it is crossing or getting clear of |
 | `src/Yaat.Sim/Phases/Ground/GroundStopBraking.cs` | Stop-braking choice (taxi rate, firm rate, backstop) and the led stop curve, shared by `FOLLOWG`, `GIVEWAY` and the uncleared-bar cap |
 | `src/Yaat.Sim/Phases/Ground/RunwayExitPhase.cs` | Owns a navigator over the virtual exit route |
 | `src/Yaat.Sim/Phases/Ground/CrossingRunwayPhase.cs` | Owns a navigator over the crossing route |

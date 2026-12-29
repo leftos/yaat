@@ -77,7 +77,10 @@ public static partial class CommandDispatcher
             ResultReachesController: true,
             ListAircraft: null,
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = false,
+        };
         IReadOnlyList<string>? carried = ctx.CrossingsClearedInTransmission;
         foreach (ParsedCommand cmd in compound.Blocks.SelectMany(static b => b.Commands))
         {
@@ -351,7 +354,10 @@ public static partial class CommandDispatcher
             ResultReachesController(ctx, firedFromQueue),
             ctx.ListAircraft,
             GroundCommandHandler.DepartureRunwayClearance.Taxi
-        );
+        )
+        {
+            ClearsHeldCrossing = !ctx.SoloTrainingMode && !ctx.IsControllerAi,
+        };
         switch (command)
         {
             case ClearedForTakeoffCommand given:
