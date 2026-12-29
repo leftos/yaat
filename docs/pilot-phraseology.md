@@ -500,6 +500,8 @@ In words, traffic is its airline's telephony, else its model or manufacturer (`A
 
 The words of a pilot's first call-ups to ground and tower (pushback and its re-ask, ready to taxi, taxi to parking, holding short of the departure runway, lined up) live in `src/Yaat.Phraseology/`. `PilotResponder`'s `BuildPushbackRequest`, `BuildPushbackReAsk`, `BuildReadyToTaxi`, `BuildHoldingShortReady` and `BuildLinedUpReady` only gather what the call states: callsign forms, wake word, station, place and destination.
 
+The library also words these calls of a pilot's own: the clearance request, the release request, the taxi-in call and the closed-traffic request. `BuildClearanceRequest`, `BuildReleaseRequest`, `BuildTaxiInRequest` and `BuildClosedTrafficRequest` only fill their items, and `PilotResponder.ExitSpotOf` decides whether an aircraft that left the runway is on a taxiway or on another runway.
+
 `PilotWords.Say` words the `Utterance` into a `Said` (written and spoken, built together), which becomes the `PilotSpeechText`. `PilotWords.PlaceWords` words where the pilot calls from, and `PilotWords.AtisClause` is the one home of the ", with information X" clause.
 
 ## Number & identifier spelling
@@ -558,7 +560,7 @@ Pilot/AirlinerModelNames.cs    # Static: TypeWords, the model a controller names
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
 Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule); its written and spoken forms come from Yaat.Phraseology's TrafficWords. Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
 Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push.
-                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" / airborne-spawn / VFR closed-traffic check-ins live here directly; the first call-ups are gathered here and worded by Yaat.Phraseology's PilotWords
+                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" / airborne-spawn check-ins live here directly; the first call-ups and the clearance, release, taxi-in and closed-traffic requests are gathered here and worded by Yaat.Phraseology's PilotWords
                                # Adds light seeded Quiet-frequency flavor (ApplyQuietFlavor, picked by VariantPick over the canonical Terminal body, never added to safety-critical wording) to the spoken form only; the Terminal stays canonical.
                                # Also: BuildTrafficInSight / BuildFieldInSight / BuildHoldingShortTaxi (requestFurtherTaxi appends "request further taxi" at a route-incomplete hold, issue #461) / BuildHoldingShortCrossing / BuildClearOfRunway / BuildGoingAround / BuildApproachingMinimumsNoLandingClearance / BuildUnable / BuildUnablePatternSize / BuildLostSightOf*
                                # / BuildUnableTo* / BuildUnableHoldShortClause (gated by IsUnmakeableHoldShort on HoldShortPoint.Unable) — the PilotSpeechText builders whose Tts form is voiced in solo and whose TerminalForRpo form is shown by RPO PilotSpeech routing.
@@ -599,8 +601,8 @@ Name.cs                    # Record: a name no rule spells, with both forms from
 Compass.cs                 # CompassPoint and Compass: the eight points a direction is said by
 StandNoun.cs               # Enum: the noun before a stand's name, picked by the host
 SpokenText.cs              # Static: Normalize, the voice-only fixups of a spoken text
-PilotCallItems.cs          # The first call-up items (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem), RequestKind and FlightTo
+PilotCallItems.cs          # The pilot call items: the first call-ups (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem; RequestKind, FlightTo) and ClearanceRequestItem, ReleaseRequestItem, TaxiInRequestItem, ClosedTrafficRequestItem (DepartureAsked, ExitSpot)
 CallPlace.cs               # Where a pilot calls from (ramp, stand or spot, pushed back from, taxiway, hold short) and HoldTarget
-PilotWords.cs              # Static: the words of the first call-ups (Say, PlaceWords, AtisClause)
+PilotWords.cs              # Static: the words of the first call-ups and the clearance, release, taxi-in and closed-traffic requests (Say, PlaceWords, AtisClause)
 BannedSymbols.txt          # APIs that would make a text differ between runs or machines, failing the build
 ```

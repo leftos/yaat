@@ -84,6 +84,102 @@ public class PilotWordsTests
         Assert.Equal("Oakland Ground, runway 1, ready.", said.Written);
     }
 
+    private static ClearanceRequestItem Clearance(char? atis, DepartureAsked departure) =>
+        new(new CallPlace.AtStand(new StandName(StandNoun.Gate, "F8")), atis, departure);
+
+    private static readonly Name Napa = new("Napa Airport", "Napa Airport");
+
+    public static TheoryData<DepartureAsked, string, string> Departures() =>
+        new()
+        {
+            { new DepartureAsked.IfrTo(Napa), ", IFR to Napa Airport", ", IFR to Napa Airport" },
+            { new DepartureAsked.IfrTo(null), ", IFR", ", IFR" },
+            { new DepartureAsked.Vfr(null, null), ", VFR departure", ", VFR departure" },
+            { new DepartureAsked.Vfr(CompassPoint.North, null), ", VFR departure to the north", ", VFR departure to the north" },
+            {
+                new DepartureAsked.Vfr(CompassPoint.West, 4500),
+                ", VFR departure to the west, at 4500",
+                ", VFR departure to the west, at four thousand five hundred"
+            },
+            { new DepartureAsked.Vfr(null, 18000), ", VFR departure, at FL180", ", VFR departure, at flight level one eight zero" },
+        };
+
+    [Theory]
+    [MemberData(nameof(Departures))]
+    public void ClearanceRequest_NamesThePlaceAtisAndDeparture(DepartureAsked departure, string written, string spoken) =>
+        AssertSays(
+            Clearance('A', departure),
+            $"Oakland Ground, at gate F8, with information Alpha{written}.",
+            $"Oakland Ground, november five, at gate foxtrot eight, with information Alpha{spoken}."
+        );
+
+    [Fact]
+    public void ClearanceRequest_WithNoAtis_SaysNone() =>
+        AssertSays(
+            Clearance(null, new DepartureAsked.IfrTo(null)),
+            "Oakland Ground, at gate F8, IFR.",
+            "Oakland Ground, november five, at gate foxtrot eight, IFR."
+        );
+
+    [Fact]
+    public void ReleaseRequest_NamesTheRunwayAndTheField() =>
+        AssertSays(
+            new ReleaseRequestItem("08R", Napa),
+            "Oakland Ground, runway 8R at Napa Airport, ready for departure, request release.",
+            "Oakland Ground, november five, runway eight right at Napa Airport, ready for departure, request release."
+        );
+
+    public static TheoryData<ExitSpot, string, string> ExitSpots() =>
+        new() { { new ExitSpot.OnTaxiway("B6"), "at B6", "at bravo six" }, { new ExitSpot.OnRunway("01L"), "on runway 1L", "on runway one left" } };
+
+    [Theory]
+    [MemberData(nameof(ExitSpots))]
+    public void TaxiInRequest_NamesTheRunwayPlaceAndParking(ExitSpot spot, string written, string spoken) =>
+        AssertSays(
+            new TaxiInRequestItem("28R", spot, new StandName(StandNoun.Gate, "29")),
+            $"Oakland Ground, clear of runway 28R {written}, taxi to gate 29.",
+            $"Oakland Ground, november five, clear of runway two eight right {spoken}, taxi to gate two nine."
+        );
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void TaxiInRequest_WithNoRunwayPlaceOrParking_SaysTheRunwayAndParking(string? runway) =>
+        AssertSays(
+            new TaxiInRequestItem(runway, null, null),
+            "Oakland Ground, clear of the runway, taxi to parking.",
+            "Oakland Ground, november five, clear of the runway, taxi to parking."
+        );
+
+    [Theory]
+    [InlineData(StandNoun.None, "SPOT7", "SPOT7", "spot seven")]
+    [InlineData(StandNoun.Parking, "SIG1", "parking SIG1", "parking sierra india golf one")]
+    public void TaxiInRequest_SaysTheParkingAsNamed(StandNoun noun, string name, string written, string spoken)
+    {
+        Said said = Say(new TaxiInRequestItem(null, null, new StandName(noun, name)), WakeWord.None);
+
+        Assert.Equal($"Oakland Ground, clear of the runway, taxi to {written}.", said.Written);
+        Assert.Equal($"Oakland Ground, november five, clear of the runway, taxi to {spoken}.", said.Spoken);
+    }
+
+    [Theory]
+    [InlineData(1, 1400, "1 mile south at 1400", "one mile south at one thousand four hundred")]
+    [InlineData(12, 18000, "12 miles south at FL180", "one two miles south at flight level one eight zero")]
+    [InlineData(2, 0, "2 miles south at ", "two miles south at ")]
+    public void ClosedTrafficRequest_NamesDistanceDirectionAndAltitude(int miles, int altitude, string written, string spoken) =>
+        AssertSays(
+            new ClosedTrafficRequestItem(miles, CompassPoint.South, altitude, 'A'),
+            $"Oakland Ground, {written}, request closed traffic, with information Alpha.",
+            $"Oakland Ground, november five, {spoken}, request closed traffic, with information Alpha."
+        );
+
+    [Fact]
+    public void EveryDepartureAndExitSpot_IsCovered()
+    {
+        Assert.Equal(Kinds(typeof(DepartureAsked)), Departures().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+        Assert.Equal(Kinds(typeof(ExitSpot)), ExitSpots().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+    }
+
     public static TheoryData<CallPlace, string, string> Places() =>
         new()
         {
@@ -142,6 +238,10 @@ public class PilotWordsTests
             new StillWaitingOnPushbackItem(new CallPlace.Ramp()),
             new HoldingShortReadyItem("28R"),
             new LinedUpReadyItem("28R"),
+            Clearance(null, new DepartureAsked.IfrTo(null)),
+            new ReleaseRequestItem("28R", Napa),
+            new TaxiInRequestItem(null, null, null),
+            new ClosedTrafficRequestItem(1, CompassPoint.North, 1000, null),
         ];
 
         Assert.Equal(Kinds(typeof(PilotCallItem)), items.Select(i => i.GetType().Name).Order());

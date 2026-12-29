@@ -901,7 +901,7 @@ public static partial class PilotResponder
 
     private static char? AtisLetterOf(string? atisLetter) => string.IsNullOrEmpty(atisLetter) ? null : atisLetter[0];
 
-    /// <summary>Words a first call-up to <paramref name="facility"/> in the shared phraseology library.</summary>
+    /// <summary>Words a pilot's own call to <paramref name="facility"/> in the shared phraseology library.</summary>
     private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item)
     {
         var callsign = new CallsignForms(
@@ -2302,33 +2302,28 @@ public static partial class PilotResponder
         string? vfrDirection
     )
     {
-        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(location);
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "clearance");
-        string info = AtisInfoClause(atisLetter);
-        (string intent, string intentSpoken) = aircraft.FlightPlan.IsVfr ? VfrDepartureClause(aircraft, vfrDirection) : IfrClearanceClause(aircraft);
-        return new PilotSpeechText($"{facility}, {place}{info}{intent}.", $"{facility}, {spoken}, {placeSpoken}{info}{intentSpoken}.");
+        var request = new ClearanceRequestItem(PlaceOf(location), AtisLetterOf(atisLetter), DepartureOf(aircraft, vfrDirection));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "clearance"), request);
     }
 
-    private static (string Terminal, string Spoken) IfrClearanceClause(AircraftState aircraft)
+    // A VFR departure names a direction and the filed altitude, never the destination; an IFR one the destination alone.
+    private static DepartureAsked DepartureOf(AircraftState aircraft, string? vfrDirection)
     {
-        string dest = aircraft.FlightPlan.Destination;
-        string clause = string.IsNullOrWhiteSpace(dest) ? ", IFR" : $", IFR to {PhraseologyVerbalizer.SpellAirportName(dest)}";
-        return (clause, clause);
-    }
-
-    private static (string Terminal, string Spoken) VfrDepartureClause(AircraftState aircraft, string? vfrDirection)
-    {
-        string direction = vfrDirection is { Length: > 0 } dir ? $" to the {dir}" : "";
-        if (aircraft.FlightPlan.Altitude.CruiseFeet is not { } cruise || (cruise <= 0))
+        if (!aircraft.FlightPlan.IsVfr)
         {
-            return ($", VFR departure{direction}", $", VFR departure{direction}");
+            string destination = aircraft.FlightPlan.Destination;
+            return new DepartureAsked.IfrTo(string.IsNullOrWhiteSpace(destination) ? null : AirportName(destination));
         }
 
-        return (
-            $", VFR departure{direction}, at {PhraseologyVerbalizer.CompactAltitude(cruise)}",
-            $", VFR departure{direction}, at {PhraseologyVerbalizer.AltitudeWords(cruise)}"
-        );
+        CompassPoint? toward = vfrDirection is { Length: > 0 } word ? CompassPointOf(word) : null;
+        int? altitude = aircraft.FlightPlan.Altitude.CruiseFeet is { } cruise and > 0 ? cruise : null;
+        return new DepartureAsked.Vfr(toward, altitude);
+    }
+
+    private static Name AirportName(string airportId)
+    {
+        string name = PhraseologyVerbalizer.SpellAirportName(airportId);
+        return new Name(name, name);
     }
 
     /// <summary>
@@ -2337,13 +2332,8 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildReleaseRequest(AircraftState aircraft, string runwayId, string airportId, string facilityCallName)
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "approach");
-        string airport = PhraseologyVerbalizer.SpellAirportName(airportId);
-        return new PilotSpeechText(
-            $"{facility}, runway {PhraseologyVerbalizer.CompactRunway(runwayId)} at {airport}, ready for departure, request release.",
-            $"{facility}, {spoken}, runway {PhraseologyVerbalizer.SpellRunway(runwayId)} at {airport}, ready for departure, request release."
-        );
+        var request = new ReleaseRequestItem(runwayId, AirportName(airportId));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "approach"), request);
     }
 
     /// <summary>The location clause of a ready-to-taxi call, terminal and spoken.</summary>
@@ -2388,9 +2378,6 @@ public static partial class PilotResponder
             },
             name
         );
-
-    /// <summary>A name with its noun in front when it has one (<c>gate F8</c>, <c>parking GA13</c>, <c>KILO RAMP</c>).</summary>
-    private static string WithNoun(string name, string noun) => noun.Length > 0 ? $"{noun} {name}" : name;
 
     /// <summary>
     /// The flight rules and destination a departing pilot states on the ready-to-taxi call
@@ -2607,21 +2594,14 @@ public static partial class PilotResponder
         string? atisLetter
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
         double distNm = GeoMath.DistanceNm(airportPosition, aircraft.Position);
         int distMiles = Math.Max(1, (int)Math.Round(distNm));
         double bearingFromAirport = GeoMath.BearingTo(airportPosition, aircraft.Position);
-        string direction = BearingToCardinal8(bearingFromAirport);
-        string facility = CleanFacilityCallName(facilityCallName, "tower");
-        string info = AtisInfoClause(atisLetter);
+        CompassPoint direction = CompassPointOf(BearingToCardinal8(bearingFromAirport));
         // Pilots state altitude to the nearest 100 ft — there is no phraseology for tens/units.
         int reportedAltitude = (int)(Math.Round(altitudeFt / 100.0) * 100);
-        return new PilotSpeechText(
-            $"{facility}, {distMiles} {MilesWord(distMiles)} {direction} "
-                + $"at {PhraseologyVerbalizer.CompactAltitude(reportedAltitude)}, request closed traffic{info}.",
-            $"{facility}, {spoken}, {SpellDistanceDigits(distMiles)} {MilesWord(distMiles)} {direction} "
-                + $"at {AtcNumberParser.AltitudeToWords(reportedAltitude)}, request closed traffic{info}."
-        );
+        var request = new ClosedTrafficRequestItem(distMiles, direction, reportedAltitude, AtisLetterOf(atisLetter));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), request);
     }
 
     /// <summary>
@@ -3701,32 +3681,56 @@ public static partial class PilotResponder
         );
     }
 
+    /// <summary>The exit place of the clear-of-runway reports, terminal and spoken: "at E", or "on runway 1L" / "on runway one left".</summary>
+    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway) =>
+        ExitSpotOf(aircraft, clearedRunway, taxiway) switch
+        {
+            ExitSpot.OnRunway on => RunwayPlace(on.Runway),
+            ExitSpot.OnTaxiway on => ($"at {on.Taxiway}", $"at {on.Taxiway}"),
+            { } spot => throw new InvalidOperationException($"no words for the exit spot {spot.GetType().Name}"),
+        };
+
     /// <summary>
-    /// Where the aircraft is after its exit, as the pilot names it, terminal and spoken: "at E" (<paramref name="taxiwaySpoken"/>
-    /// spoken), or, for an exit onto another runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the
-    /// aircraft's layout), "on runway 1L" / "on runway one left". A runway centreline name passed as the place
-    /// (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit instruction used
-    /// (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's first end.
+    /// Where the aircraft is after its exit: on the taxiway, or, for an exit onto another runway
+    /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the aircraft's layout), on that runway. A runway centreline
+    /// name passed as the place (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit
+    /// instruction used (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's
+    /// first end.
     /// </summary>
-    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken)
+    internal static ExitSpot ExitSpotOf(AircraftState aircraft, string? clearedRunway, string taxiway)
     {
         if (aircraft.Ground.Layout is not { } layout)
         {
-            return ($"at {taxiway}", $"at {taxiwaySpoken}");
+            return new ExitSpot.OnTaxiway(taxiway);
         }
 
         if (layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _))
         {
-            return RunwayPlace(taxiway);
+            return new ExitSpot.OnRunway(taxiway);
         }
 
         if (GroundEdge.IsRunwayCenterlineName(taxiway))
         {
-            return RunwayPlace(HeldRunwayEnd(aircraft, taxiway));
+            return new ExitSpot.OnRunway(HeldRunwayEnd(aircraft, taxiway));
         }
 
-        return ($"at {taxiway}", $"at {taxiwaySpoken}");
+        return new ExitSpot.OnTaxiway(taxiway);
     }
+
+    /// <summary>The compass point of one of <see cref="BearingToCardinal8"/>'s words.</summary>
+    internal static CompassPoint CompassPointOf(string word) =>
+        word switch
+        {
+            "north" => CompassPoint.North,
+            "northeast" => CompassPoint.Northeast,
+            "east" => CompassPoint.East,
+            "southeast" => CompassPoint.Southeast,
+            "south" => CompassPoint.South,
+            "southwest" => CompassPoint.Southwest,
+            "west" => CompassPoint.West,
+            "northwest" => CompassPoint.Northwest,
+            _ => throw new ArgumentException($"Unknown direction word '{word}'", nameof(word)),
+        };
 
     /// <summary>The pilot's "on runway 1L" / "on runway one left" for a runway designator.</summary>
     private static (string Terminal, string Spoken) RunwayPlace(string runway) =>
@@ -3735,7 +3739,7 @@ public static partial class PilotResponder
     /// <summary>
     /// The display end of the runway whose centreline (<paramref name="centreline"/>, <c>RWY01L/19R</c>) the aircraft holds on: the
     /// one its exit instruction named (<c>EXIT 1L</c>, <see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>), else the
-    /// centreline's first end. Shared by <see cref="ExitPlace"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
+    /// centreline's first end. Shared by <see cref="ExitSpotOf"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
     /// </summary>
     internal static string HeldRunwayEnd(AircraftState aircraft, string centreline)
     {
@@ -3757,7 +3761,7 @@ public static partial class PilotResponder
     {
         string spoken = SpokenOwnCallsign(aircraft);
         string runwaySpoken = PhraseologyVerbalizer.SpellRunway(runwayId);
-        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway, taxiway);
+        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway);
         string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} {place}.";
         string tts = $"{spoken}, clear of runway {runwaySpoken} {placeSpoken}.";
         return new PilotSpeechText(terminal, tts);
@@ -3780,7 +3784,7 @@ public static partial class PilotResponder
         string clearingCompact = PhraseologyVerbalizer.CompactRunway(clearingRunway);
         string otherSpelled = PhraseologyVerbalizer.SpellRunway(otherRunway);
         string clearingSpelled = PhraseologyVerbalizer.SpellRunway(clearingRunway);
-        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway, taxiway);
+        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway);
         string terminal = $"holding short of runway {otherCompact} {place}, not clear of runway {clearingCompact}.";
         string tts = $"{spoken}, holding short of runway {otherSpelled} {placeSpoken}, not clear of runway {clearingSpelled}.";
         return new PilotSpeechText(terminal, tts);
@@ -3803,38 +3807,11 @@ public static partial class PilotResponder
         string? parking
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "ground");
-        string runwayTerminal = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.CompactRunway(runwayId)}" : "the runway";
-        string runwaySpoken = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.SpellRunway(runwayId)}" : "the runway";
-        (string at, string atSpoken) = taxiway is { Length: > 0 }
-            ? ExitPlace(aircraft, runwayId, taxiway, PhraseologyVerbalizer.SpellTaxiway(taxiway)) is var (place, placeSpoken)
-                ? ($" {place}", $" {placeSpoken}")
-                : ("", "")
-            : ("", "");
-        (string destination, string destinationSpoken) = TaxiInDestination(parking);
-        return new PilotSpeechText(
-            $"{facility}, clear of {runwayTerminal}{at}, taxi to {destination}.",
-            $"{facility}, {spoken}, clear of {runwaySpoken}{atSpoken}, taxi to {destinationSpoken}."
-        );
+        ExitSpot? at = taxiway is { Length: > 0 } ? ExitSpotOf(aircraft, runwayId, taxiway) : null;
+        var request = new TaxiInRequestItem(runwayId, at, parking is null ? null : StandNamed(parking));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
-    /// <summary>The taxi-in call's destination, terminal and spoken: the named parking with its noun, or plain "parking".</summary>
-    private static (string Terminal, string Spoken) TaxiInDestination(string? parking)
-    {
-        if (parking is null)
-        {
-            return ("parking", "parking");
-        }
-
-        string noun = StandNoun(parking);
-        return (WithNoun(parking, noun), WithNoun(PhraseologyVerbalizer.SpellDestinationName(parking, noun), noun));
-    }
-
-    /// <summary>
-    /// Pilot transmission when an instructed taxi exit cannot be made (overshoot, wrong-side, etc.).
-    /// Pilot phraseology: "negative" for no-can-do, target taxiway for context.
-    /// </summary>
     /// <summary>
     /// Pilot refusal when an assigned altitude would put a VFR aircraft inside Class B/C it has not been
     /// cleared into. AIM 5-5-6.a.3 requires the pilot to advise ATC rather than comply, and 7110.65 7-9-2
@@ -4085,7 +4062,7 @@ public static partial class PilotResponder
     /// <summary>
     /// Whether <paramref name="taxiway"/>, an exit instruction's argument, names another runway of the aircraft's airport
     /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on its layout, against its assigned runway), as
-    /// <see cref="ExitPlace"/> tells one.
+    /// <see cref="ExitSpotOf"/> tells one.
     /// </summary>
     public static bool IsRunwayExit(AircraftState aircraft, string? taxiway) =>
         (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, aircraft.Phases?.AssignedRunway?.Designator, out _);

@@ -1,6 +1,8 @@
+using System.Globalization;
+
 namespace Yaat.Phraseology;
 
-/// <summary>The words of a pilot's first call-ups to ground and tower: "{station}, {callsign} {call}".</summary>
+/// <summary>The words of a pilot's own calls: "{station}, {callsign} {call}", with a comma after the callsign for the calls that take one.</summary>
 public static class PilotWords
 {
     /// <summary>
@@ -23,7 +25,7 @@ public static class PilotWords
         }
 
         Phrase body = Body(item);
-        string joiner = item is StillWaitingOnPushbackItem ? ", " : " ";
+        string joiner = Joiner(item);
         string callsign = utterance.Callsign.Full.Spoken + TrafficWords.WakeSuffix(utterance.Callsign.Wake);
         return new Said($"{station.Written}, {body.Written}", $"{station.Spoken}, {callsign}{joiner}{body.Spoken}");
     }
@@ -65,8 +67,79 @@ public static class PilotWords
             StillWaitingOnPushbackItem waiting => Phrase.Plain("still waiting on pushback ") + Place(waiting.At) + Phrase.Plain("."),
             HoldingShortReadyItem holding => Phrase.Plain("holding short ") + Phrase.Runway(holding.Runway) + Phrase.Plain(", ready for departure."),
             LinedUpReadyItem linedUp => Phrase.Runway(linedUp.Runway) + Phrase.Plain(", ready."),
+            ClearanceRequestItem clearance => ClearanceRequest(clearance),
+            ReleaseRequestItem release => ReleaseRequest(release),
+            TaxiInRequestItem taxiIn => TaxiInRequest(taxiIn),
+            ClosedTrafficRequestItem closed => ClosedTrafficRequest(closed),
             _ => throw new ArgumentException($"Unknown pilot call {item.GetType().Name}", nameof(item)),
         };
+
+    private static string Joiner(PilotCallItem item) =>
+        item is StillWaitingOnPushbackItem or ClearanceRequestItem or ReleaseRequestItem or TaxiInRequestItem or ClosedTrafficRequestItem
+            ? ", "
+            : " ";
+
+    private static Phrase ClearanceRequest(ClearanceRequestItem item) =>
+        Place(item.At) + Phrase.Plain(AtisClause(item.Atis)) + Departure(item.Departure) + Phrase.Plain(".");
+
+    private static Phrase Departure(DepartureAsked departure) =>
+        departure switch
+        {
+            DepartureAsked.IfrTo { Airport: null } => Phrase.Plain(", IFR"),
+            DepartureAsked.IfrTo { Airport: { } airport } => Phrase.Plain(", IFR to ") + new Phrase(airport.Written, airport.Spoken),
+            DepartureAsked.Vfr vfr => VfrDeparture(vfr),
+            _ => throw new ArgumentException($"Unknown departure {departure.GetType().Name}", nameof(departure)),
+        };
+
+    private static Phrase VfrDeparture(DepartureAsked.Vfr vfr)
+    {
+        var words = Phrase.Plain("VFR departure");
+        if (vfr.Toward is { } toward)
+        {
+            words += Phrase.Plain($" to the {Compass.Word(toward)}");
+        }
+
+        if (vfr.AltitudeFt is { } altitude)
+        {
+            words += Phrase.Plain(", at ") + Altitude(altitude);
+        }
+
+        return Phrase.Plain(", ") + words;
+    }
+
+    private static Phrase Altitude(int feet) => new(Compact.Altitude(feet), NumberWords.Altitude(feet));
+
+    private static Phrase ReleaseRequest(ReleaseRequestItem item) =>
+        Phrase.Runway(item.Runway)
+        + Phrase.Plain(" at ")
+        + new Phrase(item.Airport.Written, item.Airport.Spoken)
+        + Phrase.Plain(", ready for departure, request release.");
+
+    private static Phrase TaxiInRequest(TaxiInRequestItem item)
+    {
+        Phrase runway = item.Runway is { Length: > 0 } id ? Phrase.Runway(id) : Phrase.Plain("the runway");
+        Phrase at = item.At is { } spot ? Phrase.Plain(" ") + Exit(spot) : Phrase.None;
+        Phrase to = item.To is { } stand ? Phrase.Stand(stand) : Phrase.Plain("parking");
+        return Phrase.Plain("clear of ") + runway + at + Phrase.Plain(", taxi to ") + to + Phrase.Plain(".");
+    }
+
+    private static Phrase Exit(ExitSpot spot) =>
+        spot switch
+        {
+            ExitSpot.OnTaxiway on => Phrase.Plain("at ") + Phrase.Taxiway(on.Taxiway),
+            ExitSpot.OnRunway on => Phrase.Plain("on ") + Phrase.Runway(on.Runway),
+            _ => throw new ArgumentException($"Unknown exit spot {spot.GetType().Name}", nameof(spot)),
+        };
+
+    private static Phrase ClosedTrafficRequest(ClosedTrafficRequestItem item)
+    {
+        string unit = item.Miles == 1 ? "mile" : "miles";
+        var distance = new Phrase($"{item.Miles.ToString(CultureInfo.InvariantCulture)} {unit}", $"{NumberWords.Digits(item.Miles, 0)} {unit}");
+        return distance
+            + Phrase.Plain($" {Compass.Word(item.Direction)} at ")
+            + Altitude(item.AltitudeFt)
+            + Phrase.Plain($", request closed traffic{AtisClause(item.Atis)}.");
+    }
 
     private static Phrase RequestWords(RequestItem request)
     {

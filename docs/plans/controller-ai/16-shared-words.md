@@ -94,9 +94,9 @@ With them go the variant sets, the test that guards what a variant may drop, `Va
 
 The old classes keep their names in Yaat.Sim as thin shells that fill items and call the library, as the core's steps do. Existing tests stay unedited.
 
-**Built so far:** parts 1, 2 and 3. The built types have no `Key` (on `CallsignForms`) and no `Part` yet: an `Utterance` holds its items directly, so the types of section 2 are the design, not the code.
+**Built so far:** parts 1, 2 and 3, and the first family of part 5: the clearance, release, taxi-in and closed-traffic requests. The built types have no `Key` (on `CallsignForms`) and no `Part` yet: an `Utterance` holds its items directly, so the types of section 2 are the design, not the code.
 
-`ControllerWords.Say` words controllers' items and `PilotWords.Say` the call-ups (`RequestItem`, `StillWaitingOnPushbackItem`, `HoldingShortReadyItem`, `LinedUpReadyItem`), and a `CallPlace` at or off a stand holds a `StandName`. Neither `Say` prepares its spoken text for a voice: the host passes it through `SpokenText.Normalize`.
+`ControllerWords.Say` words controllers' items and `PilotWords.Say` the call-ups (`RequestItem`, `StillWaitingOnPushbackItem`, `HoldingShortReadyItem`, `LinedUpReadyItem`) and the requests of part 5 (`ClearanceRequestItem`, `ReleaseRequestItem`, `TaxiInRequestItem`, `ClosedTrafficRequestItem`), and a `CallPlace` at or off a stand holds a `StandName`. Neither `Say` prepares its spoken text for a voice: the host passes it through `SpokenText.Normalize`.
 
 **What proves it:** before a family moves, a temporary test writes every text of that family (written, spoken, instructor's) for its test inputs and for three recorded sessions. After the move the two lists are equal.
 
@@ -107,7 +107,7 @@ The old classes keep their names in Yaat.Sim as thin shells that fill items and 
 | **2. Controllers on the ground** (YAAT-4504), built | `ControllerSpeech`, standby reasons, `TrafficName`'s sentences, model names | `feat/controller-ai`: they exist only there |
 | **3. Pilots' call-ups** (YAAT-4506), built | Request to push, ready to taxi, holding short, lined up: no variants, no traffic names | `main`, merged the same day; may run beside part 2 |
 | **4. Sentences and read-backs** (YAAT-4505) | `Phrases` with every controller sentence, the verbalizer, the read-back builders, handler-made read-backs, SAY answers | `main`, after the feature branch has merged |
-| **5. The other own calls** (YAAT-4506) | One family a landing: position reports, runway and exit reports, go-arounds and unables, follow and spacing, airspace | `main`, one builder on one branch at a time |
+| **5. The other own calls** (YAAT-4506) | One family a landing: the clearance, release, taxi-in and closed-traffic requests (built), then the groups in the comment on YAAT-4506 | `main`, one builder on one branch at a time |
 
 **Why read-backs wait for the merge.** The feature branch changed the assembly of a read-back itself, and `main` changes the same code nearly every day. The own calls differ between the branches in one place, so they need not wait.
 
