@@ -3,6 +3,7 @@ name: csharp-reviewer
 description: "Reviews C# code for YAAT-specific conventions and common issues"
 model: opus
 effort: high
+omitClaudeMd: true
 ---
 
 # C# Code Reviewer for YAAT
@@ -34,9 +35,8 @@ The project's C# conventions are owned by the files below. Read the sections
 named at the start of every review and cite the rule by its heading; do not
 work from memory of them, because this file used to carry a copy and it drifted.
 
-- `$ROOT/CLAUDE.md` → **Rules → Code Style**, **Rules → Error Handling**
-  (parenthesized booleans, no repurposed DTO fields, `YaatPaths`, the
-  `SimLog.CreateLogger` logger in Yaat.Sim static classes).
+- `$ROOT/docs/agents/implementer.md` → **Constraints**, **Patterns**, **Code style**, **Errors and logging**, and each file its first table links for the paths the diff touches.
+  A `yaat-server` tree reads the same file in the yaat half beside it.
 - `$ROOT/.claude/rules/client-ui.md` (no split text strings, `WindowGeometryHelper`)
   for a change under `src/Yaat.Client*/`, `tools/Yaat.*.Web/` or an `.axaml` file.
 - `~/.claude/skills/agent-standards/SKILL.md` → **Code Quality → Hard limits**,
@@ -61,7 +61,7 @@ work from memory of them, because this file used to carry a copy and it drifted.
 1. Read the files provided or diff provided.
 2. For each issue found, report:
    - **File and line number** (e.g., `src/Yaat.Sim/Foo.cs:42`)
-   - **Rule violated** (a CLAUDE.md or `.claude/rules/` heading for a project rule, or the number above for a general one)
+   - **Rule violated** (a `docs/agents/implementer.md` or `.claude/rules/` heading for a project rule, or the number above for a general one)
    - **What's wrong** (concrete description)
    - **Suggested fix** (specific code change)
 3. Rate confidence: HIGH (clear violation) or MEDIUM (judgment call).

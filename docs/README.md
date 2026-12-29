@@ -100,4 +100,4 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 
 ---
 
-*Agents: the user-level `Explore` agent explores the codebase — it follows this docs-first protocol automatically.*
+*Agents: the user-level `Explore` agent explores the codebase — it follows this docs-first protocol automatically. An implementer reads [`agents/implementer.md`](./agents/implementer.md) first, the rules it applies in both repositories; the C# reviewer checks against the same file.*
