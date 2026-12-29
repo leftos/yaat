@@ -2,32 +2,42 @@ using System.Globalization;
 
 namespace Yaat.Phraseology;
 
-/// <summary>The words of a pilot's own calls: "{station}, {callsign} {call}", with a comma after the callsign for the calls that take one.</summary>
+/// <summary>
+/// The words of a pilot's own calls: mostly "{station}, {callsign} {call}", with a comma after the callsign for the calls that take one.
+/// </summary>
 public static class PilotWords
 {
     /// <summary>
-    /// Words one call. The station is named first in both texts, then the callsign in the spoken one only. A host that sends the spoken
-    /// text to a voice passes it through <see cref="SpokenText.Normalize"/>; the library never does.
+    /// Words one call. Each kind of call takes one framing: whether it names a station first, and where each text puts the callsign. A
+    /// host that sends the spoken text to a voice passes it through <see cref="SpokenText.Normalize"/>; the library never does.
     /// </summary>
-    /// <param name="utterance">A single <see cref="PilotCallItem"/>, framed with a station.</param>
+    /// <param name="utterance">A single <see cref="PilotCallItem"/>, in the framing its kind takes.</param>
     /// <returns>The written and the spoken text.</returns>
-    /// <exception cref="ArgumentException">The framing is not the one above, or the items are not one pilot call.</exception>
+    /// <exception cref="ArgumentException">The framing is not the item's own, or the items are not one pilot call.</exception>
     public static Said Say(Utterance utterance)
     {
-        if (utterance.Framing is not { Station: { } station, Spoken: CallsignPlace.First, Written: CallsignPlace.Left })
-        {
-            throw new ArgumentException("A pilot call names a station, then the callsign in the spoken text only", nameof(utterance));
-        }
-
         if (utterance.Items is not [PilotCallItem item])
         {
             throw new ArgumentException("A pilot call says exactly one pilot call item", nameof(utterance));
         }
 
+        Framing framing = utterance.Framing;
+        var given = new CallFraming(framing.Station is not null, framing.Spoken, framing.Written);
+        CallFraming own = FramingOf(item);
+        if (given != own)
+        {
+            throw new ArgumentException($"{item.GetType().Name} takes {own}, not {given}", nameof(utterance));
+        }
+
+        Phrase station = framing.Station is { } name ? new Phrase(name.Written, name.Spoken) + Phrase.Plain(", ") : Phrase.None;
+        Said full = utterance.Callsign.Full;
+        Phrase callsign = new Phrase(full.Written, full.Spoken) + Phrase.Plain(TrafficWords.WakeSuffix(utterance.Callsign.Wake));
         Phrase body = Body(item);
         string joiner = Joiner(item);
-        string callsign = utterance.Callsign.Full.Spoken + TrafficWords.WakeSuffix(utterance.Callsign.Wake);
-        return new Said($"{station.Written}, {body.Written}", $"{station.Spoken}, {callsign}{joiner}{body.Spoken}");
+        return new Said(
+            station.Written + WithCallsign(framing.Written, callsign.Written, joiner, body.Written),
+            station.Spoken + WithCallsign(framing.Spoken, callsign.Spoken, joiner, body.Spoken)
+        );
     }
 
     /// <summary>The words for where a pilot calls from: "at gate F8", "holding short of C at T41W".</summary>
@@ -48,6 +58,38 @@ public static class PilotWords
         string word = NatoPhoneticAlphabet.TryGetWord(upper, out string? nato) ? nato : upper.ToString();
         return $", with information {char.ToUpperInvariant(word[0])}{word[1..]}";
     }
+
+    private readonly record struct CallFraming(bool NamesStation, CallsignPlace Spoken, CallsignPlace Written);
+
+    private static CallFraming FramingOf(PilotCallItem item) =>
+        item switch
+        {
+            RequestItem
+            or StillWaitingOnPushbackItem
+            or HoldingShortReadyItem
+            or LinedUpReadyItem
+            or ClearanceRequestItem
+            or ReleaseRequestItem
+            or TaxiInRequestItem
+            or ClosedTrafficRequestItem
+            or OnFinalApproachItem
+            or OnFinalMilesItem => new CallFraming(true, CallsignPlace.First, CallsignPlace.Left),
+            InitialContactRecallItem => new CallFraming(true, CallsignPlace.First, CallsignPlace.First),
+            ApproachAssignmentRequestItem => new CallFraming(false, CallsignPlace.Last, CallsignPlace.Left),
+            NothingToRepeatItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
+            CallsignOnlyItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.First),
+            _ => throw new ArgumentException($"No framing for pilot call {item.GetType().Name}", nameof(item)),
+        };
+
+    // A callsign placed last goes inside the sentence, before the period the call ends with.
+    private static string WithCallsign(CallsignPlace place, string callsign, string joiner, string body) =>
+        place switch
+        {
+            CallsignPlace.Left => body,
+            CallsignPlace.First => callsign + joiner + body,
+            CallsignPlace.Last => $"{body.TrimEnd('.')}{joiner}{callsign}.",
+            _ => throw new ArgumentOutOfRangeException(nameof(place), place, "a callsign place without a text"),
+        };
 
     private static Phrase Place(CallPlace place) =>
         place switch
@@ -71,13 +113,28 @@ public static class PilotWords
             ReleaseRequestItem release => ReleaseRequest(release),
             TaxiInRequestItem taxiIn => TaxiInRequest(taxiIn),
             ClosedTrafficRequestItem closed => ClosedTrafficRequest(closed),
+            InitialContactRecallItem => Phrase.Plain("how do you hear me?"),
+            OnFinalApproachItem final => new Phrase(final.Approach.Written, final.Approach.Spoken) + Phrase.Plain("."),
+            OnFinalMilesItem final => OnFinalMiles(final),
+            ApproachAssignmentRequestItem => Phrase.Plain("request approach assignment."),
+            NothingToRepeatItem => Phrase.Plain("I didn't say anything"),
+            CallsignOnlyItem => Phrase.None,
             _ => throw new ArgumentException($"Unknown pilot call {item.GetType().Name}", nameof(item)),
         };
 
     private static string Joiner(PilotCallItem item) =>
-        item is StillWaitingOnPushbackItem or ClearanceRequestItem or ReleaseRequestItem or TaxiInRequestItem or ClosedTrafficRequestItem
-            ? ", "
-            : " ";
+        item switch
+        {
+            RequestItem or HoldingShortReadyItem or LinedUpReadyItem or OnFinalMilesItem => " ",
+            CallsignOnlyItem => "",
+            _ => ", ",
+        };
+
+    private static Phrase OnFinalMiles(OnFinalMilesItem item) =>
+        new Phrase(item.Miles.ToString(CultureInfo.InvariantCulture), NumberWords.Cardinal(item.Miles))
+        + Phrase.Plain("-mile final ")
+        + Phrase.Runway(item.Runway)
+        + Phrase.Plain($"{AtisClause(item.Atis)}.");
 
     private static Phrase ClearanceRequest(ClearanceRequestItem item) =>
         Place(item.At) + Phrase.Plain(AtisClause(item.Atis)) + Departure(item.Departure) + Phrase.Plain(".");

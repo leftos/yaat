@@ -52,7 +52,7 @@ Subsystem docs: before exploring or editing a subsystem, open its doc from [docs
 
 **Yaat.Sim** is shared by every client project and by yaat-server.
 
-- **Yaat.Phraseology** (`src/Yaat.Phraseology/`) — the words controllers and pilots say: the spellers that read no data (numbers, names, compact written forms, NATO alphabet, facility short names), controllers' ground words, pilots' first call-ups, and their clearance, release, taxi-in and closed-traffic requests. References no project, so no `Yaat.Sim` type gets in.
+- **Yaat.Phraseology** (`src/Yaat.Phraseology/`) — the words controllers and pilots say: the spellers that read no data (numbers, names, compact written forms, NATO alphabet, facility short names), controllers' ground words, pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their on-final, approach-assignment, re-call and say-again calls. References no project, so no `Yaat.Sim` type gets in.
 - **Yaat.Sim** (`src/Yaat.Sim/`) — Shared simulation library. All aviation logic: flight physics, phases, pattern geometry, performance constants, command dispatch, command queue. No UI deps.
 - **Yaat.ControllerAi** (`src/Yaat.ControllerAi/`) — The controller AI's core: picture, instructions, rules. References no project in the repo; `Yaat.Sim` is its host.
 - **Yaat.Client** (`src/Yaat.Client/`) — Avalonia desktop app: radar/ground rendering, `MainViewModel`, command input, the windows the instructor drives. MVVM (CommunityToolkit.Mvvm), SkiaSharp rendering. **Sole owner of the LM-Kit.NET dependency** (speech) — nothing else in `src/` may reference it.

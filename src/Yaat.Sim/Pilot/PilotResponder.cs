@@ -425,22 +425,21 @@ public static partial class PilotResponder
     private static bool HasNoReadbackClause(ParsedCommand cmd) =>
         cmd is AcknowledgePilotContactCommand or SayExitFixEstimateCommand or SayAltitudeCommand or SayAgainCommand;
 
-    /// <summary>The terminal form of the pilot's answer to a say again when it has said nothing (the SAY column carries the callsign).</summary>
-    public const string NothingToRepeatTerminal = "I didn't say anything";
-
     /// <summary>
     /// The pilot's answer to a say again (<c>AGAIN</c> or <c>AGAIN CS</c>) when it has not transmitted: "I didn't say
     /// anything" on the terminal, "{callsign}, I didn't say anything" spoken, with the full callsign.
     /// </summary>
     public static PilotSpeechText BuildNothingToRepeat(AircraftState aircraft) =>
-        new(NothingToRepeatTerminal, NormalizeForTts($"{SpokenOwnCallsign(aircraft)}, {NothingToRepeatTerminal}"));
+        ForVoice(SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.Left), new NothingToRepeatItem()));
 
     /// <summary>
     /// The pilot's answer to <c>AGAIN CS</c>: its callsign alone, in full (no abbreviation draw), with the wake-class word
     /// a heavy or super adds (AIM 4-2-4.a.5).
     /// </summary>
     public static PilotSpeechText BuildCallsignOnlyRepeat(AircraftState aircraft) =>
-        new(TerminalOwnCallsign(aircraft), NormalizeForTts(SpokenOwnCallsign(aircraft)));
+        ForVoice(SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.First), new CallsignOnlyItem()));
+
+    private static PilotSpeechText ForVoice(PilotSpeechText line) => line with { Tts = NormalizeForTts(line.Tts) };
 
     /// <summary>
     /// The context a clause of a chained readback picks its variant in: a chained readback is never chatty, so a quiet
@@ -901,17 +900,22 @@ public static partial class PilotResponder
 
     private static char? AtisLetterOf(string? atisLetter) => string.IsNullOrEmpty(atisLetter) ? null : atisLetter[0];
 
-    /// <summary>Words a pilot's own call to <paramref name="facility"/> in the shared phraseology library.</summary>
-    private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item)
+    /// <summary>
+    /// Words a pilot's own call to <paramref name="facility"/>, whose written text leaves the callsign out.
+    /// </summary>
+    private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left), item);
+
+    /// <summary>Words a pilot's own call in the shared phraseology library.</summary>
+    private static PilotSpeechText SayCall(AircraftState aircraft, Framing framing, PilotCallItem item)
     {
         var callsign = new CallsignForms(
             new Said(aircraft.Callsign, CallsignParser.IcaoToSpoken(aircraft.Callsign)),
             null,
             TrafficName.WakeOf(aircraft.AircraftType)
         );
-        var framing = new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left);
         Said said = PilotWords.Say(new Utterance(callsign, framing, [item]));
-        // The text is stored as it is, since a changed word would move later calls in a replay.
+        // Returned as the library words it, since a changed word would move later calls in a replay. ForVoice changes two replies.
         return new PilotSpeechText(said.Written, said.Spoken);
     }
 
@@ -2402,7 +2406,7 @@ public static partial class PilotResponder
     /// Pilot check-in fired by <c>HoldingShortPhase</c> on entry (DestinationRunway reason only —
     /// the aircraft's assigned departure runway, never an intermediate runway crossing) in
     /// solo-training mode. Output:
-    /// <c>"[N123AB] tower, november one two three alpha bravo holding short runway two eight right, ready for departure."</c>
+    /// <c>"tower, november one two three alpha bravo holding short runway two eight right, ready for departure."</c>
     /// </summary>
     public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId) =>
         BuildHoldingShortReady(aircraft, runwayId, "tower");
@@ -2413,7 +2417,7 @@ public static partial class PilotResponder
     /// <summary>
     /// Pilot reminder fired by <c>LinedUpAndWaitingPhase</c> 90 seconds after entry when no
     /// takeoff clearance has been issued — the "did you forget me?" call. Output:
-    /// <c>"[N123AB] tower, november one two three alpha bravo runway two eight right, ready."</c>
+    /// <c>"tower, november one two three alpha bravo runway two eight right, ready."</c>
     /// </summary>
     public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId) => BuildLinedUpReady(aircraft, runwayId, "tower");
 
@@ -2424,10 +2428,11 @@ public static partial class PilotResponder
     /// Pilot check-in fired by <c>FinalApproachPhase</c> on entry for aircraft that
     /// <em>spawned</em> on final (gated by <c>!HasMadeInitialContact</c>). Two branches:
     /// <list type="bullet">
-    ///   <item><description>IFR with active approach: <c>"[N123AB] tower, american one twenty three, ILS two eight right."</c></description></item>
-    ///   <item><description>VFR / IFR-no-approach: <c>"[N123AB] tower, american one twenty three three-mile final runway
+    ///   <item><description>IFR with active approach: <c>"tower, american one twenty three, ILS two eight right."</c></description></item>
+    ///   <item><description>VFR / IFR-no-approach: <c>"tower, american one twenty three three-mile final runway
     ///   two eight right, with information Alpha."</c></description></item>
     /// </list>
+    /// The written line leaves the callsign out: <c>"tower, ILS 28R."</c>
     /// </summary>
     public static PilotSpeechText BuildOnFinal(
         AircraftState aircraft,
@@ -2447,33 +2452,22 @@ public static partial class PilotResponder
         string? atisLetter
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
         string facility = CleanFacilityCallName(facilityCallName, "tower");
         if (ifrWithActiveApproach && !string.IsNullOrEmpty(approachId))
         {
-            return new PilotSpeechText(
-                $"{facility}, {CompactApproachName(approachId, runwayId)}.",
-                $"{facility}, {spoken}, {SpokenApproachName(approachId, runwayId)}."
-            );
+            var approach = new Name(CompactApproachName(approachId, runwayId), SpokenApproachName(approachId, runwayId));
+            return SayCallUp(aircraft, facility, new OnFinalApproachItem(approach));
         }
 
-        int miles = Math.Max(1, distanceMilesForVfr);
-        string info = AtisInfoClause(atisLetter);
-        return new PilotSpeechText(
-            $"{facility}, {miles}-mile final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}{info}.",
-            $"{facility}, {spoken} {AtcNumberParser.CardinalWord(miles)}-mile final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}{info}."
-        );
+        return SayCallUp(aircraft, facility, new OnFinalMilesItem(Math.Max(1, distanceMilesForVfr), runwayId, AtisLetterOf(atisLetter)));
     }
 
-    public static PilotSpeechText BuildArrivalApproachRequest(AircraftState aircraft)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        // A reminder fired when an arrival nearing the field still has no approach: the pilot prompts
-        // the controller for an approach assignment. The pilot names neither a runway nor an approach
-        // type — ATC assigns both for the airport's current configuration — so the call needs only
-        // the callsign (the old "{N} miles to land runway X" was invented phraseology).
-        return new PilotSpeechText("request approach assignment.", $"request approach assignment, {spoken}.");
-    }
+    /// <summary>
+    /// The reminder of an arrival nearing the field with no approach yet. The pilot names neither a runway nor an approach
+    /// type, since ATC assigns both for the airport's current configuration.
+    /// </summary>
+    public static PilotSpeechText BuildArrivalApproachRequest(AircraftState aircraft) =>
+        SayCall(aircraft, new Framing(null, CallsignPlace.Last, CallsignPlace.Left), new ApproachAssignmentRequestItem());
 
     /// <summary>
     /// An IFR arrival's request for lower at its top of descent, with no descent clearance in force: facility and callsign
@@ -4752,9 +4746,10 @@ public static partial class PilotResponder
     /// the terminal form carries the callsign inline, the spoken form spells it.
     /// </summary>
     internal static PilotSpeechText BuildInitialContactRecall(AircraftState aircraft, string facilityCallName) =>
-        new(
-            $"{facilityCallName}, {TerminalOwnCallsign(aircraft)}, how do you hear me?",
-            $"{facilityCallName}, {SpokenOwnCallsign(aircraft)}, how do you hear me?"
+        SayCall(
+            aircraft,
+            new Framing(new Name(facilityCallName, facilityCallName), CallsignPlace.First, CallsignPlace.First),
+            new InitialContactRecallItem()
         );
 
     /// <summary>The spoken parts of a VFR airborne check-in that <see cref="BuildAirborneCheckIn"/> resolves for the student.</summary>

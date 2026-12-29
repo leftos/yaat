@@ -90,3 +90,25 @@ public sealed record TaxiInRequestItem(string? Runway, ExitSpot? At, StandName? 
 /// <param name="AltitudeFt">The altitude in feet MSL; no altitude is said at 0 or less.</param>
 /// <param name="Atis">The ATIS information letter; null when none is stated.</param>
 public sealed record ClosedTrafficRequestItem(int Miles, CompassPoint Direction, int AltitudeFt, char? Atis) : PilotCallItem;
+
+/// <summary>The re-call after an initial call that was not answered: "how do you hear me?".</summary>
+public sealed record InitialContactRecallItem : PilotCallItem;
+
+/// <summary>On final for an instrument approach, naming it.</summary>
+/// <param name="Approach">The approach's name with its runway: "ILS 28R", "ILS two eight right".</param>
+public sealed record OnFinalApproachItem(Name Approach) : PilotCallItem;
+
+/// <summary>On final with no approach to name, stating the distance from the runway.</summary>
+/// <param name="Miles">The distance in whole nautical miles, 0 or above.</param>
+/// <param name="Runway">The runway designator, "28R".</param>
+/// <param name="Atis">The ATIS information letter; null when none is stated.</param>
+public sealed record OnFinalMilesItem(int Miles, string Runway, char? Atis) : PilotCallItem;
+
+/// <summary>An arrival asking which approach to expect. It names neither a runway nor an approach, since the controller assigns both.</summary>
+public sealed record ApproachAssignmentRequestItem : PilotCallItem;
+
+/// <summary>The answer to a say-again from a pilot that has not transmitted.</summary>
+public sealed record NothingToRepeatItem : PilotCallItem;
+
+/// <summary>The callsign alone, the answer to a say-again of the callsign.</summary>
+public sealed record CallsignOnlyItem : PilotCallItem;

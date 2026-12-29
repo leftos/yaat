@@ -9,13 +9,21 @@ public class PilotWordsTests
     private static readonly Said Callsign = new("N5", "november five");
     private static readonly FlightTo ToNapa = new(true, new Name("Napa Airport", "Napa Airport"));
 
-    private static Said Say(PilotCallItem item, WakeWord wake) =>
-        PilotWords.Say(new Utterance(new CallsignForms(Callsign, null, wake), new Framing(Station, CallsignPlace.First, CallsignPlace.Left), [item]));
+    private static readonly Framing CallUp = new(Station, CallsignPlace.First, CallsignPlace.Left);
+    private static readonly Framing Recall = new(Station, CallsignPlace.First, CallsignPlace.First);
+    private static readonly Framing CallsignLast = new(null, CallsignPlace.Last, CallsignPlace.Left);
+    private static readonly Framing NoStation = new(null, CallsignPlace.First, CallsignPlace.Left);
+    private static readonly Framing CallsignAlone = new(null, CallsignPlace.First, CallsignPlace.First);
 
-    private static void AssertSays(PilotCallItem item, string written, string spoken)
+    private static Said Say(PilotCallItem item, WakeWord wake) => Say(item, CallUp, wake);
+
+    private static Said Say(PilotCallItem item, Framing framing, WakeWord wake) =>
+        PilotWords.Say(new Utterance(new CallsignForms(Callsign, null, wake), framing, [item]));
+
+    private static void AssertSays(PilotCallItem item, string written, string spoken) => AssertSays(Say(item, WakeWord.None), written, spoken);
+
+    private static void AssertSays(Said said, string written, string spoken)
     {
-        Said said = Say(item, WakeWord.None);
-
         Assert.Equal(written, said.Written);
         Assert.Equal(spoken, said.Spoken);
         Assert.Null(said.WrittenForInstructor);
@@ -174,6 +182,52 @@ public class PilotWordsTests
         );
 
     [Fact]
+    public void OnFinalApproach_NamesTheApproach() =>
+        AssertSays(
+            new OnFinalApproachItem(new Name("RNAV Y 28R", "RNAV Yankee two eight right")),
+            "Oakland Ground, RNAV Y 28R.",
+            "Oakland Ground, november five, RNAV Yankee two eight right."
+        );
+
+    [Theory]
+    [InlineData(1, "28R", 'A', "1-mile final runway 28R, with information Alpha", "one-mile final runway two eight right, with information Alpha")]
+    [InlineData(12, "08R", null, "12-mile final runway 8R", "twelve-mile final runway eight right")]
+    [InlineData(3, "the runway", null, "3-mile final runway THE RUNWAY", "three-mile final runway t h e   right u n w a y")]
+    public void OnFinalMiles_NamesDistanceRunwayAndAtis(int miles, string runway, char? atis, string written, string spoken) =>
+        AssertSays(new OnFinalMilesItem(miles, runway, atis), $"Oakland Ground, {written}.", $"Oakland Ground, november five {spoken}.");
+
+    [Theory]
+    [InlineData("Oakland Ground", WakeWord.None, "Oakland Ground, N5,", "Oakland Ground, november five,")]
+    [InlineData("Oakland Ground", WakeWord.Super, "Oakland Ground, N5 super,", "Oakland Ground, november five super,")]
+    [InlineData("", WakeWord.None, ", N5,", ", november five,")]
+    public void InitialContactRecall_NamesTheCallsignInBothTexts(string station, WakeWord wake, string written, string spoken) =>
+        AssertSays(
+            Say(new InitialContactRecallItem(), Recall with { Station = new Name(station, station) }, wake),
+            $"{written} how do you hear me?",
+            $"{spoken} how do you hear me?"
+        );
+
+    [Theory]
+    [InlineData(WakeWord.None, "november five")]
+    [InlineData(WakeWord.Heavy, "november five heavy")]
+    public void ApproachAssignmentRequest_EndsWithTheSpokenCallsign(WakeWord wake, string callsign) =>
+        AssertSays(
+            Say(new ApproachAssignmentRequestItem(), CallsignLast, wake),
+            "request approach assignment.",
+            $"request approach assignment, {callsign}."
+        );
+
+    [Fact]
+    public void NothingToRepeat_TakesNoPeriod() =>
+        AssertSays(Say(new NothingToRepeatItem(), NoStation, WakeWord.None), "I didn't say anything", "november five, I didn't say anything");
+
+    [Theory]
+    [InlineData(WakeWord.None, "N5", "november five")]
+    [InlineData(WakeWord.Heavy, "N5 heavy", "november five heavy")]
+    public void CallsignOnly_SaysNothingElse(WakeWord wake, string written, string spoken) =>
+        AssertSays(Say(new CallsignOnlyItem(), CallsignAlone, wake), written, spoken);
+
+    [Fact]
     public void EveryDepartureAndExitSpot_IsCovered()
     {
         Assert.Equal(Kinds(typeof(DepartureAsked)), Departures().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
@@ -229,33 +283,49 @@ public class PilotWordsTests
     [InlineData('3', ", with information 3")]
     public void AtisClause_NamesTheLetter(char? letter, string expected) => Assert.Equal(expected, PilotWords.AtisClause(letter));
 
+    /// <summary>One item of every kind, with the framing it takes.</summary>
+    public static TheoryData<PilotCallItem, Framing> FramedItems() =>
+        new()
+        {
+            { new RequestItem(RequestKind.Pushback, new CallPlace.Ramp(), null, null), CallUp },
+            { new StillWaitingOnPushbackItem(new CallPlace.Ramp()), CallUp },
+            { new HoldingShortReadyItem("28R"), CallUp },
+            { new LinedUpReadyItem("28R"), CallUp },
+            { Clearance(null, new DepartureAsked.IfrTo(null)), CallUp },
+            { new ReleaseRequestItem("28R", Napa), CallUp },
+            { new TaxiInRequestItem(null, null, null), CallUp },
+            { new ClosedTrafficRequestItem(1, CompassPoint.North, 1000, null), CallUp },
+            { new OnFinalApproachItem(new Name("ILS 28R", "ILS two eight right")), CallUp },
+            { new OnFinalMilesItem(3, "28R", null), CallUp },
+            { new InitialContactRecallItem(), Recall },
+            { new ApproachAssignmentRequestItem(), CallsignLast },
+            { new NothingToRepeatItem(), NoStation },
+            { new CallsignOnlyItem(), CallsignAlone },
+        };
+
     [Fact]
     public void EveryPilotCallItem_HasWords()
     {
-        PilotCallItem[] items =
-        [
-            new RequestItem(RequestKind.Pushback, new CallPlace.Ramp(), null, null),
-            new StillWaitingOnPushbackItem(new CallPlace.Ramp()),
-            new HoldingShortReadyItem("28R"),
-            new LinedUpReadyItem("28R"),
-            Clearance(null, new DepartureAsked.IfrTo(null)),
-            new ReleaseRequestItem("28R", Napa),
-            new TaxiInRequestItem(null, null, null),
-            new ClosedTrafficRequestItem(1, CompassPoint.North, 1000, null),
-        ];
+        List<(PilotCallItem Item, Framing Framing)> rows = [.. FramedItems().Select(row => (row.Data.Item1, row.Data.Item2))];
 
-        Assert.Equal(Kinds(typeof(PilotCallItem)), items.Select(i => i.GetType().Name).Order());
-        Assert.All(items, AssertSaysMoreThanItsFrame);
-        Assert.All(Enum.GetValues<RequestKind>(), kind => AssertSaysMoreThanItsFrame(new RequestItem(kind, new CallPlace.Ramp(), null, null)));
+        Assert.Equal(Kinds(typeof(PilotCallItem)), rows.Select(row => row.Item.GetType().Name).Order());
+        Assert.All(rows.Where(row => row.Item is not CallsignOnlyItem), row => AssertSaysMoreThanItsFrame(row.Item, row.Framing));
+        Assert.All(
+            Enum.GetValues<RequestKind>(),
+            kind => AssertSaysMoreThanItsFrame(new RequestItem(kind, new CallPlace.Ramp(), null, null), CallUp)
+        );
     }
 
-    private static void AssertSaysMoreThanItsFrame(PilotCallItem item)
+    private static void AssertSaysMoreThanItsFrame(PilotCallItem item, Framing framing)
     {
-        Said said = Say(item, WakeWord.None);
+        Said said = Say(item, framing, WakeWord.None);
 
-        Assert.Matches("^Oakland Ground, \\w", said.Written);
-        Assert.Matches("^Oakland Ground, november five,? \\w", said.Spoken);
+        string station = framing.Station is null ? "" : "Oakland Ground, ";
+        Assert.Matches($"^{station}{Lead(framing.Written, "N5")}\\w", said.Written);
+        Assert.Matches($"^{station}{Lead(framing.Spoken, "november five")}\\w", said.Spoken);
     }
+
+    private static string Lead(CallsignPlace place, string callsign) => (place == CallsignPlace.First) ? $"{callsign},? " : "";
 
     [Fact]
     public void EveryPlace_IsCoveredAndHasWords()
@@ -267,18 +337,27 @@ public class PilotWordsTests
     }
 
     [Theory]
-    [InlineData(false, CallsignPlace.First, CallsignPlace.Left)]
-    [InlineData(true, CallsignPlace.Last, CallsignPlace.Left)]
-    [InlineData(true, CallsignPlace.First, CallsignPlace.First)]
-    public void Say_RefusesAFramingThisFamilyDoesNotUse(bool named, CallsignPlace spoken, CallsignPlace written)
+    [MemberData(nameof(FramedItems))]
+    public void Say_RefusesEveryFramingButTheItemsOwn(PilotCallItem item, Framing own)
     {
-        var utterance = new Utterance(
-            new CallsignForms(Callsign, null, WakeWord.None),
-            new Framing(named ? Station : null, spoken, written),
-            [new LinedUpReadyItem("1")]
-        );
+        CallsignPlace[] places = Enum.GetValues<CallsignPlace>();
+        IEnumerable<Framing> others =
+            from station in new[] { Station, null }
+            from spoken in places
+            from written in places
+            select new Framing(station, spoken, written) into framing
+            where framing != own
+            select framing;
 
-        Assert.Throws<ArgumentException>(() => PilotWords.Say(utterance));
+        Assert.NotNull(Say(item, own, WakeWord.None));
+        Assert.All(
+            others,
+            framing =>
+            {
+                ArgumentException refused = Assert.Throws<ArgumentException>(() => Say(item, framing, WakeWord.None));
+                Assert.Contains(item.GetType().Name, refused.Message, StringComparison.Ordinal);
+            }
+        );
     }
 
     [Theory]
