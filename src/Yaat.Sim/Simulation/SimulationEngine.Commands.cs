@@ -134,6 +134,7 @@ public sealed partial class SimulationEngine
                 IsScenarioScripted = origin == DispatchOrigin.ControllerAi,
                 IsControllerAi = origin == DispatchOrigin.ControllerAi,
                 FacilityHint = facilityHint,
+                GivenInTransmission = aircraft.Queue.NextTransmissionId(),
                 // The pilot's answer to each first-block REPORT REACHING / LEAVING, decided now: the readback says it and the
                 // handler obeys it when the delay fires.
                 ReportPledges = PilotProactive.PledgesAtIssue(aircraft, compound),

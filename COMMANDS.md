@@ -656,7 +656,18 @@ After the low approach ends at 1500 ft AGL it flies its climb-out: the airport s
 
 7110.65 §4-8-12 has the controller issue climb-out instructions before the final descent. Give them with the `OTG` condition, with the clearance (`LA; OTG FH 270, CM 30`) or later on final (`LA`, then `OTG TR 270, CM 60`). The heading and altitude replace the climb-out's own once the low approach ends; with nothing said, the aircraft flies the climb-out above.
 
-The instruction also fires after a go-around: the aircraft stays on the published missed approach and takes only the altitude.
+**A go-around flies the instruction.** For IFR traffic that is not in a traffic pattern, a go-around, commanded or pilot-started, flies the `OTG` heading and altitude from its start, in place of the published missed approach. A VFR aircraft, or an IFR one in closed traffic, keeps the instruction waiting for the climb-out after it.
+
+- With a heading, it holds the final approach course to the missed approach point and turns there, or at 400 ft above the field if that is later; on a visual approach, which has no missed approach point, the runway threshold takes its place. The approach clearance ends. A relative turn is counted from the runway heading.
+- Heading only: it climbs to the highest of its present altitude, the published missed approach altitude and 2,000 ft above the field. Altitude only: it flies the published missed approach at that altitude.
+- An altitude under 500 ft above the airport is not used, with a warning. An aircraft above the altitude levels off where it is.
+- `GA` with its own heading, `RH` or `MLT`/`MRT` drops the waiting heading and altitude given before it, with a warning `queue cleared by … (lost: on the go: …)`. With `CM xxx, GA` the aircraft keeps the `OTG` heading and flies the later of the two altitudes.
+- A second `GA` with no heading, `RH` or circuit keeps the instruction the go-around is flying; an altitude given with it replaces an instructed one given earlier. A bare one also keeps an altitude given by a plain `CM` or `DM` since the go-around began.
+- Instructions count from when you gave them, not from when a reaction delay or `WAIT` lets one take effect. Several waiting `OTG` instructions add up in the order given.
+- An `OTG` heading or altitude given during the go-around climb applies to it at once. A heading alone keeps the climb altitude in force; the turn still waits for the missed approach point and 400 ft.
+- `CLAND`, `CLANDF` and `LAHSO` drop every `OTG` instruction given before them, on any aircraft, with the rest of its transmission and the same warning.
+- An approach clearance drops the `OTG` headings, altitudes and directs given before it, with the same warning. One given with the clearance or after it stays, as do speeds, frequency changes and squawks.
+- Other parts of the instruction (a speed, a frequency change, a direct) and anything behind a `WAIT` stay queued.
 
 `LA` with `MLT`/`MRT`, `LA` off a visual approach, a VFR `LA`, and `LA` followed by `CIFR` fly the pattern and stay with the tower.
 
@@ -1477,7 +1488,9 @@ After a takeoff clearance, an on-ground `MRT`/`MLT` re-states the clearance as c
 
 **Published missed approach** — When an aircraft on an instrument approach goes around — either automatically or via `GA` — it flies the published missed approach procedure from CIFP data. This includes climbing to the missed approach altitude, the final holding altitude (the highest "at" or at-or-above altitude over the missed fixes, hold included; with at-or-below altitudes only, the last one), held under an earlier "at" or at-or-below altitude until its fix and never descending to it, navigating through the MAP fix sequence, and entering a holding pattern at the final MAP fix if the procedure defines one.
 
-A go-around on a published missed approach first tracks the final approach course, wind-corrected, to the missed approach point (the MAP fix, or the threshold when the MAP is a runway fix) and climbs meanwhile; it turns only past the MAP. A first leg to a fix hands over at the MAP or 400 ft above the field, whichever is later; a coded CA/VA/FA altitude turns at that altitude past the MAP, a CA or FA course held as a track in the wind and a VA heading flown as it is. A go-around with a heading, `RH` or `MLT`/`MRT` waits for no MAP.
+A go-around on a published missed approach first tracks the final approach course, wind-corrected, to the missed approach point (the MAP fix, or the threshold when the MAP is a runway fix) and climbs meanwhile; it turns only past the MAP. A first leg to a fix hands over at the MAP or 400 ft above the field, whichever is later; a coded CA/VA/FA altitude turns at that altitude past the MAP, a CA or FA course held as a track in the wind and a VA heading flown as it is.
+
+A go-around with its own heading, `RH` or `MLT`/`MRT` waits for no MAP; one flying an [`OTG` heading](#low-approach-by-ifr-traffic) does.
 
 A coded VI or CI leg flies its heading or course until it intercepts the course into the next fix, then tracks it to the fix (one that can never intercept goes direct to the fix); a closing VM or FM leg after the last fix is flown until you vector the aircraft. A `DCT` to a missed fix flies direct to it.
 
@@ -1485,7 +1498,9 @@ Each missed-approach leg turns the way the procedure codes it, the long way roun
 
 The aircraft holds indefinitely until given further instructions. If the procedure has no holding leg, the aircraft completes the MAP fix sequence and awaits vectors. Visual approaches and pattern traffic have no published missed approach and use the generic go-around behavior instead.
 
-**ATC override** — A `GA` with a heading (`GA 270`, `GA 270 50`), `RH` or `MLT`/`MRT` replaces the published missed approach: the aircraft flies the assigned heading or pattern instead. An altitude alone (`CM 050, GA`) does not cancel it; the aircraft flies the published missed approach and levels at that altitude. A `CM`, `DM` or other altitude command issued while the aircraft is flying the missed approach keeps it; a heading command cancels it.
+**ATC override** — A `GA` with a heading (`GA 270`, `GA 270 50`), `RH` or `MLT`/`MRT` replaces the published missed approach: the aircraft flies the assigned heading or pattern instead, as it does a waiting [`OTG` heading](#low-approach-by-ifr-traffic).
+
+An altitude alone (`CM 050, GA`) does not cancel it; the aircraft flies the published missed approach and levels at that altitude. A `CM`, `DM` or other altitude command issued while the aircraft is flying the missed approach keeps it; a heading command cancels it. A second bare `GA` keeps an altitude given by a plain `CM` or `DM` since the go-around began; one assigned before it began does not count.
 
 **`GA` outside the final approach fix** — a `GA` is never refused for position. On an instrument approach outside the published final approach fix (in the procedure turn, in the hold-in-lieu, or beyond the FAF distance along the final course) it ends the approach and the pilot reads back "Go around": the aircraft flies the given heading (`RH`: runway heading), else its present heading, to the given altitude, else the higher of its present altitude and 2,000 ft above the field.
 

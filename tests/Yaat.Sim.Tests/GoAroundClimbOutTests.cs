@@ -250,7 +250,8 @@ public class GoAroundClimbOutTests
         CommandResult result = PatternCommandHandler.TryGoAround(
             new GoAroundCommand(null, null, null, RunwayHeading: false),
             aircraft,
-            groundLayout: null
+            groundLayout: null,
+            1
         );
 
         Assert.True(result.Success, result.Message);
@@ -279,7 +280,8 @@ public class GoAroundClimbOutTests
         CommandResult result = PatternCommandHandler.TryGoAround(
             new GoAroundCommand(new MagneticHeading(270), null, null, RunwayHeading: false),
             aircraft,
-            groundLayout: null
+            groundLayout: null,
+            1
         );
 
         Assert.True(result.Success, result.Message);

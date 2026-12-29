@@ -380,7 +380,13 @@ Older snapshots read them as `TaxiTurnAboutShape.None` and null.
 
 `DeferredDispatchDto.ReportPledges` (additive, no schema bump, written only when non-empty) is an array of `ReportPledgeDto` (trigger, altitude, answer, issue altitude): the answers a reaction-delay deferral read back at issue for the altitude `REPORT`s in its first part. They restore onto `DeferredDispatch.ReportPledges` and ride the dispatch when the delay fires; absent, the deferral judges them afresh.
 
-`DeferredDispatchDto.OvertakenBy` (additive, no schema bump, written only when non-empty) is an array of `OvertakeDto` (the queue and WAIT axes, the superseding command's name, its blocks and commands, and `CutsImmediatePart` and `KeptLegAxes`, each omitted when default): the later commands that superseded this deferral's eventual work while it was inside its reaction delay. They restore onto `DeferredDispatch.OvertakenBy` and apply when it fires.
+`DeferredDispatchDto.OvertakenBy` (additive, no schema bump, written only when non-empty) is an array of `OvertakeDto` (the queue and WAIT axes, the superseding command's name, its blocks and commands, and `CutsImmediatePart`, `KeptLegAxes` and `KeepsOnTheGo`, each omitted when default): the later commands that superseded this deferral's eventual work while it was inside its reaction delay. They restore onto `DeferredDispatch.OvertakenBy` and apply when it fires.
+
+`DeferredDispatchDto.GivenInTransmission` and `CommandBlockDto.GivenInTransmission` (int?, additive, no schema bump, omitted when null) keep the transmission the controller gave a delayed instruction in, which orders it against other `OTG` instructions. Absent, a block counts as given in its `TransmissionId`, and a deferral's payload as given when it fires.
+
+`DeferredDispatchDto.KeptOfPayload` (additive, no schema bump, omitted for an uncut deferral) is an array of `KeptOfBlockDto` (`CommandCount`, and `Indices`, omitted for a block that went): what cuts have left of the payload that `SourceText`, kept whole, parses to.
+
+A restore applies it to the parsed payload. When the counts no longer match the text, it drops the first on-the-go block and all after it, the whole payload when it has none, and logs a warning.
 
 `DeferredDispatchDto.FacilityHint` (additive, no schema bump, omitted when null) is the creating dispatch's resolved facility; it restores onto `DeferredDispatch.FacilityHint`, and absent, the deferral fires under the student position's facility.
 
@@ -412,7 +418,15 @@ A restore applies the stored decision instead of deciding again, a snapshot with
 
 `ApproachClearanceDto.TransitionName` (string?) is `ApproachClearance.TransitionName`, the procedure transition the clearance selected when it was issued; `ClearedApproachSpeeds` reads that transition's legs and then the common legs. It is written only when set (a clearance with no transition, a lateral intercept or a visual approach has none) and absent on older snapshots, within schema 37 and with no migration step.
 
-`ApproachClearanceDto.MissedApproachTurnTriggerFt` and `MissedApproachFirstLegCourseDeg` (both optional) record the published missed approach's fix-less first leg (its turn altitude and course), and `GoAroundPhaseDto` carries optional `ClimbBeyondTriggerFt`, `MapFixLat`, `MapFixLon`, `MapInboundCourseDeg`, `LegTrueCourseDeg` and `LegIsCourse` (written only when true: the first leg is a CA or FA course flown wind-corrected; absent reads as a heading flown as it is), the climb and the hold of the final course to the missed approach point (a named MAP fix, or the runway threshold for a runway-fix MAP), and `HandsOverAtMissedApproachPoint`, written only when true, for a go-around that hands over to the missed navigation at the MAP. Absent on older snapshots, which read false; no schema bump.
+`ApproachClearanceDto.MissedApproachTurnTriggerFt` and `MissedApproachFirstLegCourseDeg` (both optional) record the published missed approach's fix-less first leg (its turn altitude and course).
+
+`GoAroundPhaseDto` carries optional `ClimbBeyondTriggerFt`, `MapFixLat`, `MapFixLon`, `MapInboundCourseDeg`, `LegTrueCourseDeg` and `LegIsCourse` (written only when true: the first leg is a CA or FA course flown wind-corrected; absent reads as a heading flown as it is), the climb and the hold of the final course to the missed approach point (a named MAP fix, or the runway threshold for a runway-fix MAP).
+
+It also carries `HandsOverAtMissedApproachPoint`, written only when true, for a go-around that hands over to the missed navigation at the MAP. Absent on older snapshots, which read false; no schema bump.
+
+`GoAroundPhaseDto` also carries `AssignedTurn` (written only when a side was said), `FliesOnTheGo` (written only when true), and `HeadingGivenIn` and `AltitudeGivenIn` (int?, the transmissions the flown path and altitude were given in; written only when set, and absent reads as a published or default one). The path is a heading, the runway heading or a traffic pattern.
+
+`TurnsPastMissedApproachPoint` is not written: a restore sets it when the go-around flies on the go and has a heading and a `MapInboundCourseDeg`. All are additive, with no schema bump.
 
 An older snapshot's `GoAroundPhaseDto.MapDistanceNm` (removed) is ignored: a go-around carrying `MapInboundCourseDeg` with no `MapFixLat` takes the runway threshold as its MAP on its first tick after the restore.
 

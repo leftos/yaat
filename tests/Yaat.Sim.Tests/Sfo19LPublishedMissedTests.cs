@@ -146,7 +146,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void AltitudeOnlyGoAround_AboveTheTrigger_TurnsAtTheTriggerAndLevelsAtTheAssignedAltitude()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(GoAroundDistanceNm);
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null, 1);
         Assert.True(result.Success, result.Message);
         AssertMissedQueued(aircraft);
 
@@ -173,7 +173,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void AltitudeOnlyGoAround_BelowTheTrigger_HoldsTheCaCourseLevelAndDoesNotTurn()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(GoAroundDistanceNm);
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 1000, null, RunwayHeading: false), aircraft, null);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 1000, null, RunwayHeading: false), aircraft, null, 1);
         Assert.True(result.Success, result.Message);
         AssertMissedQueued(aircraft);
 

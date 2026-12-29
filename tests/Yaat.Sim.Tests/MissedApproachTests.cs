@@ -353,7 +353,7 @@ public class MissedApproachTests
         aircraft.Phases.Start(startCtx);
 
         var ga = new GoAroundCommand(null, null, null, RunwayHeading: false);
-        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         Assert.True(result.Success);
 
@@ -389,7 +389,7 @@ public class MissedApproachTests
 
         // ATC override: explicit heading
         var ga = new GoAroundCommand(new MagneticHeading(090), null, null, RunwayHeading: false);
-        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         Assert.True(result.Success);
 
@@ -423,7 +423,7 @@ public class MissedApproachTests
         aircraft.Phases.Start(startCtx);
 
         var ga = new GoAroundCommand(null, 5000, null, RunwayHeading: false);
-        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         Assert.True(result.Success);
 
@@ -458,7 +458,7 @@ public class MissedApproachTests
         aircraft.Phases.Start(startCtx);
 
         var ga = new GoAroundCommand(null, null, null, RunwayHeading: false);
-        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        CommandResult result = PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         Assert.True(result.Success);
 
@@ -491,7 +491,7 @@ public class MissedApproachTests
         aircraft.Phases.Start(startCtx);
 
         var ga = new GoAroundCommand(null, null, null, RunwayHeading: false);
-        PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         GoAroundPhase? goAroundPhase = aircraft.Phases.Phases.OfType<GoAroundPhase>().FirstOrDefault();
         Assert.NotNull(goAroundPhase);
@@ -618,7 +618,7 @@ public class MissedApproachTests
         aircraft.Phases.Start(startCtx);
 
         var ga = new GoAroundCommand(null, null, null, RunwayHeading: false);
-        PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null);
+        PatternCommandHandler.TryGoAround(ga, aircraft, groundLayout: null, 1);
 
         var phaseTypes = aircraft.Phases.Phases.Select(p => p.GetType()).ToList();
         Assert.Contains(typeof(GoAroundPhase), phaseTypes);

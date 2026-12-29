@@ -14,6 +14,10 @@
 - FLAG and a note, or Flag… in an aircraft's or terminal line's right-click menu, bookmarks the moment on the timeline and names the aircraft.
 - With only AI Ground staffed, somebody in the room works Tower: Ground asks in the terminal before crossing a runway in use, and you answer with CROSS.
 
+### Changed
+
+- An IFR aircraft that goes around outside the pattern flies its OTG heading and altitude; a heading replaces the published missed approach.
+
 ### Fixed
 
 - Two YAAT programs starting at the same moment no longer fail on the data cache they share.

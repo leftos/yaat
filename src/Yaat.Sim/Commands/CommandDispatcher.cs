@@ -387,7 +387,7 @@ public static partial class CommandDispatcher
         // runway-spawn CTO-preset departure handed to the student via auto-track still makes its
         // post-takeoff check-in.
         bool wasOnGround = aircraft.IsOnGround;
-        CommandResult result = DispatchCompoundCore(compound, aircraft, ctx);
+        CommandResult result = DispatchWithOnTheGo(compound, aircraft, ctx);
         if (!result.Success)
         {
             RewindTransmission(aircraft, lastTransmissionId);

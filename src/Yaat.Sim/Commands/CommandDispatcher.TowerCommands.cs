@@ -432,13 +432,13 @@ public static partial class CommandDispatcher
             }
 
             case ClearedToLandCommand ctl:
-                return PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx), ctl, aircraft, ctx);
 
-            case ForceLandingCommand:
-                return PatternCommandHandler.TryForceLanding(aircraft, ctx);
+            case ForceLandingCommand force:
+                return EndingOnTheGo(PatternCommandHandler.TryForceLanding(aircraft, ctx), force, aircraft, ctx);
 
             case LandAndHoldShortCommand lahso:
-                return PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, groundLayout, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, groundLayout, ctx), lahso, aircraft, ctx);
 
             case CancelLandingClearanceCommand:
                 return PatternCommandHandler.TryCancelLandingClearance(aircraft);
@@ -454,7 +454,7 @@ public static partial class CommandDispatcher
                     return new CommandResult(false, gaGate.Reason ?? "unable to go around from the current phase");
                 }
 
-                return PatternCommandHandler.TryGoAround(ga, aircraft, ctx.GroundLayout);
+                return GoAround(ga, aircraft, ctx);
 
             // Pattern entry commands
             case EnterLeftDownwindCommand eld:

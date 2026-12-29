@@ -909,6 +909,14 @@ Chain the delete onto the crossing instead — `CROSS 19R; DEL` — and the airc
 
 **Pattern changes on the go.** `OTG` ("on the go") is a condition prefix like `ONHS`: `OTG MLT 28L` against an aircraft on final for 28R lets it fly the option it was cleared for and then, once it is climbing out again after the touch-and-go (or after a go-around), makes left traffic for 28L.
 
+**Climb-out instructions for IFR.** Given `OTG FH 270, CM 30`, an IFR aircraft that goes around, on your `GA` or on its own, flies that heading and altitude in place of the published missed approach, turning at the missed approach point or 400 ft above the field, whichever is later (on a visual approach, at the runway threshold or 400 ft, whichever is later).
+
+A second `GA` with no heading or circuit keeps it, as it keeps an altitude you gave with a plain `CM` or `DM` since the go-around began, and an `OTG` given during the go-around applies to it.
+
+Of an altitude given with `GA` and one given with `OTG`, the one you gave later is flown, even if a delay let the other take effect last; the heading stays the `OTG` one.
+
+A `GA` with its own heading, runway heading or circuit drops the instruction and warns you. A later `CLAND`, `CLANDF` or `LAHSO` drops any `OTG` instruction, on VFR traffic too. A later approach clearance drops the `OTG` headings, altitudes and directs given before it. VFR aircraft and IFR closed traffic do not fly the instruction on a go-around; it waits for the climb-out after it. The full rules are in [COMMANDS.md](COMMANDS.md#low-approach-by-ifr-traffic).
+
 Any command can follow `OTG`. The option clearances take the same modifier directly — `COPT MLT 28L`, `TG MLT 28L 15`, `SG MRT 28R`, `LA MLT 28L` — flying the clearance on the current runway and then the named runway's pattern. A runway given before the modifier (`TG 28L`) must be the one the aircraft is established for; another is refused, as `CLAND 30` is, so change the runway with `MLT`/`MRT 30` first. `LA` also takes a leading altitude (`LA 006 MLT 28L`, 600 ft) for a restricted low approach; see the `LA` row in the command reference.
 
 `MLT`/`MRT` to a departure on the ground before its takeoff clearance is refused; give `CTO MLT 28L`. `CTO, MLT 28L` is flown as that.

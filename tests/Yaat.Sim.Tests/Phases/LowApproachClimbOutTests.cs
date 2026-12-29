@@ -551,25 +551,20 @@ public class LowApproachClimbOutTests
     }
 
     /// <summary>
-    /// OTG also fires after a go-around. The published missed approach keeps the lateral path, so of the instruction only the
-    /// altitude is flown.
+    /// A go-around flies the on-the-go instruction whole, its heading and altitude, in place of the published missed approach.
     /// </summary>
     [Fact]
-    public void GoAroundWithAnOnTheGoInstruction_TakesItsAltitudeAndStaysOnTheMissedApproach()
+    public void GoAroundWithAnOnTheGoInstruction_FliesItInPlaceOfTheMissedApproach()
     {
         SimulationEngine engine = OnTheIls30();
         Send(engine, Ifr, "LA; OTG FH 270, CM 30");
         TickToShortFinal(engine);
         Send(engine, Ifr, "GA");
 
-        AircraftState aircraft = AiTestFixture.TickUntil(engine, Ifr, ac => !HasQueuedInstruction(ac), 600);
-        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
-        AiTestFixture.Tick(engine, 200);
-
-        aircraft = Aircraft(engine, Ifr);
-        Assert.IsType<ApproachNavigationPhase>(aircraft.Phases?.CurrentPhase);
-        Assert.Equal(3000, aircraft.Altitude, 20.0);
-        Assert.True(aircraft.TrueHeading.AbsAngleTo(ClimbOutHeading(engine, 270)) > 15, "the go-around left the missed approach");
+        AircraftState aircraft = Aircraft(engine, Ifr);
+        Assert.False(HasQueuedInstruction(aircraft));
+        Assert.DoesNotContain(aircraft.Phases!.Phases, phase => phase is ApproachNavigationPhase { Status: PhaseStatus.Pending });
+        AssertClimbsOut(engine, ClimbOutHeading(engine, 270), 3000);
     }
 
     [Fact]

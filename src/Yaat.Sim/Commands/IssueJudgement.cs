@@ -65,6 +65,12 @@ public sealed record Overtake(CommandDimension QueueAxes, CommandDimension WaitA
     /// <summary>The later command's <see cref="SupersededAxes.KeptLegAxes"/>, judged with the earlier one applied.</summary>
     public CommandDimension? KeptLegAxes { get; init; }
 
+    /// <summary>
+    /// Whether the later command goes around (<see cref="CommandDispatcher.SupersedeAtIssue"/>), so the on-the-go blocks the earlier
+    /// one queues are left for that go-around.
+    /// </summary>
+    public bool KeepsOnTheGo { get; init; }
+
     /// <summary>What the later command takes from the earlier one's queued blocks and deferrals.</summary>
     internal SupersededAxes Axes => new(QueueAxes, WaitAxes) { KeptLegAxes = KeptLegAxes };
 
@@ -78,6 +84,7 @@ public sealed record Overtake(CommandDimension QueueAxes, CommandDimension WaitA
             ByCommands = [.. By.Commands],
             CutsImmediatePart = CutsImmediatePart,
             KeptLegAxes = KeptLegAxes,
+            KeepsOnTheGo = KeepsOnTheGo,
         };
 
     public static Overtake FromSnapshot(OvertakeDto dto) =>
@@ -85,6 +92,7 @@ public sealed record Overtake(CommandDimension QueueAxes, CommandDimension WaitA
         {
             CutsImmediatePart = dto.CutsImmediatePart,
             KeptLegAxes = dto.KeptLegAxes,
+            KeepsOnTheGo = dto.KeepsOnTheGo,
         };
 }
 

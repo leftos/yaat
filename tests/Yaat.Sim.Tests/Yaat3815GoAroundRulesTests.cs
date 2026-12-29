@@ -348,7 +348,7 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
         AircraftState ac = ClearedOnFinal(engine, new ApproachAt("KSJC", "30L", "I30L", overDisplaced, rwy.AirportElevationFt + 100), layout);
         ApproachClearance approach = ac.Phases!.ActiveApproach!;
 
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, null, null, RunwayHeading: false), ac, layout);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, null, null, RunwayHeading: false), ac, layout, 1);
 
         AssertKeepsThePublishedMissed(ac, result, approach);
     }
@@ -399,14 +399,14 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
             null
         );
         ApproachClearance approach = inside.Phases!.ActiveApproach!;
-        AssertKeepsThePublishedMissed(inside, PatternCommandHandler.TryGoAround(ga, inside, null), approach);
+        AssertKeepsThePublishedMissed(inside, PatternCommandHandler.TryGoAround(ga, inside, null, 1), approach);
 
         AircraftState outside = ClearedOnFinal(
             DctKeepsApproachTestKit.NewEngine(airport[1..]),
             new ApproachAt(airport, runwayId, nearer, between, altitudeFt),
             null
         );
-        CommandResult ended = PatternCommandHandler.TryGoAround(ga, outside, null);
+        CommandResult ended = PatternCommandHandler.TryGoAround(ga, outside, null, 1);
         Assert.True(ended.Success, ended.Message);
         GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(outside.Phases!.CurrentPhase);
         Assert.Null(outside.Phases.ActiveApproach);
@@ -449,7 +449,7 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
         );
         ApproachClearance approach = ac.Phases!.ActiveApproach!;
 
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, null, null, RunwayHeading: false), ac, layout);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, null, null, RunwayHeading: false), ac, layout, 1);
 
         if (inside)
         {

@@ -237,6 +237,10 @@ _Avoid_: inactive restriction, cancelled restriction (a maintain does not delete
 The block a `JRADO`, `JRADI`, `JAWY` or `DEPART` dispatch inserts directly behind itself (`CommandQueue.InsertFollowUp`, flagged `CommandBlock.IsNavigationFollowUp`) to fire at the intercept or the fix, so the next `;` block waits behind it. A later lateral instruction discards it with its chain; a block the controller typed in the same shape is an ordinary conditional.
 _Avoid_: conditional (a typed `AT OAK120 JRADO OAK120` is one; a follow-on is part of its immediate instruction)
 
+**On the go**:
+Climbing out again after a touch-and-go, stop-and-go, low approach or go-around, which an `OTG` instruction waits for. An IFR go-around outside a traffic pattern flies the waiting heading and altitude from its start (`OnTheGoClimbOut`).
+_Avoid_: on the missed (the published missed approach, which those replace)
+
 **On the published path**:
 A kept DCT's skip of fixes on a cleared approach's published path: every skipped leg is within 5 degrees of the direct track and every skipped fix within 1 NM of it (a YAAT convention, `ApproachOnPath.OnPublishedPath`). A direct on the path keeps descending by the published altitudes; one off it holds the present altitude to the DCT fix (AIM 5-4-7.f).
 _Avoid_: on course, on the final course (that is the final approach course, not the published path)

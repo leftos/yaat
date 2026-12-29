@@ -229,6 +229,7 @@ A queued `CommandBlock` carries:
 - `ApplyAction` — closure `(AircraftState, bool firedFromQueue) → CommandResult` that runs when the trigger fires; the bool is false when the dispatch applies the block on the spot and true when `FlightPhysics.ApplyBlock` fires it from the queue, where no one reads the result line.
 - `SourceCommandText` — the canonical compound string (snapshot/replay support).
 - `TransmissionId` — the transmission that queued the block; its blocks form one chain with its own frontier. `IsPassed` — the queue has advanced past the block. `IsNavigationFollowUp` — the block a `JRADO`/`JRADI`/`JAWY`/`DEPART` dispatch inserted behind itself. All three are snapshotted (`CommandBlockDto`, the last two only when true, no schema bump).
+- `GivenInTransmission` — the transmission a delayed instruction was given in, kept when it fires (null without a delay); `GivenTransmissionId` orders instructions by it. Snapshotted.
 
 Each tick, the `UpdateCommandQueue` step of `FlightPhysics.Update` checks each transmission's frontier block (its first block not passed; see [command-chaining.md](command-chaining.md)): an unapplied one's trigger, and when met the closure runs. `ReadyToAdvance` gates lateral changes until they're complete; altitude/speed continue in parallel when paired with lateral work.
 
@@ -368,7 +369,7 @@ The canonical forms round-trip through the parser (`CoordinationCanonicalRoundTr
 
 ## Deferred dispatch — WAIT, BEHIND, and the command-run delay
 
-(`DeferredDispatch` in `src/Yaat.Sim/CommandQueue.cs`; ticked by `SimulationEngine.ProcessDeferredDispatches`)
+(`DeferredDispatch` in `src/Yaat.Sim/DeferredDispatch.cs`; ticked by `SimulationEngine.ProcessDeferredDispatches`)
 
 Distinct from the CommandQueue (§6): a queued `CommandBlock` holds *part* of an already-dispatched compound behind a trigger and writes `ControlTargets` when the trigger fires. A `DeferredDispatch` instead holds the **entire un-dispatched compound** and re-runs it through `DispatchCompound` from scratch when its timer/condition expires — phases, queue clearing, and validation all happen fresh at fire time, not at issue time (a command-run delay also gets the issue-time check below). Each aircraft owns a `DeferredDispatches` list (snapshot-serialized). A scenario preset that leads with `AS {tcp}` (`WAIT n AS 2B RD …`) carries the position as `DeferredDispatch.ActingAs`; `FireDeferredDispatch` dispatches the payload acting as it, and the snapshot restores it. A typed line's deferral carries the issuer's identity there the same way (the aviation arm sets `DispatchContext.ActingAs`), and the payloads that read it act as the controller who typed it: one unconditional block of track verbs (`WAIT 30; TRACK`, `WAIT 30; HO 4U, SP1 ABC`) and a sole coordination verb (`WAIT 30; RD POAK`). Track verbs in a mixed payload infer their position from the track instead.
 

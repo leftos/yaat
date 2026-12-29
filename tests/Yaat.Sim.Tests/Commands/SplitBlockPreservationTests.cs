@@ -53,6 +53,7 @@ public sealed class SplitBlockPreservationTests : IDisposable
         ["IsControllerAi"] = "CreateBlock",
         // CreateBlock re-derives it from a ctx carrying the split block's own id (YAAT-956)
         ["TransmissionId"] = "CreateBlock",
+        ["GivenInTransmission"] = "CreateBlock",
         // The split passes the block's own facts through the ctx CreateBlock reads
         ["CrossingsClearedInTransmission"] = "CreateBlock",
         ["CrossFeedsFollowingClearance"] = "CreateBlock",

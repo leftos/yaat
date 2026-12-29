@@ -1614,6 +1614,26 @@ public sealed class GoAroundPhaseDto : PhaseDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegIsCourse { get; init; }
 
+    /// <summary>The side the go-around turns to its assigned heading (<see cref="Phases.Tower.GoAroundPhase.AssignedTurn"/>); written
+    /// only when one was said, and absent turns the shorter way.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedTurn { get; init; }
+
+    /// <summary>The transmission the path flown was given in (<see cref="Phases.Tower.GoAroundPhase.HeadingGivenIn"/>);
+    /// written only when set, and absent reads as a published or default path.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HeadingGivenIn { get; init; }
+
+    /// <summary>The go-around flies an on-the-go heading or altitude (<see cref="Phases.Tower.GoAroundPhase.FliesOnTheGo"/>);
+    /// written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FliesOnTheGo { get; init; }
+
+    /// <summary>The transmission the altitude flown was given in (<see cref="Phases.Tower.GoAroundPhase.AltitudeGivenIn"/>);
+    /// written only when set, and absent reads as a published or default altitude.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AltitudeGivenIn { get; init; }
+
     /// <summary>The runway gone around from; null with none, and in a snapshot taken before it existed, which then writes no
     /// last runway use for the go-around.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
