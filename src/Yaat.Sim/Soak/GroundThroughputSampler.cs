@@ -1,4 +1,5 @@
 using Yaat.Sim.ControllerAi.Rules;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
@@ -21,10 +22,14 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
     private readonly SortedDictionary<string, Track> _tracks = new(StringComparer.Ordinal);
     private readonly int[] _stoppedByCause = new int[Enum.GetValues<GroundStopCause>().Length];
     private readonly List<string> _newlyAtTheBar = [];
+    private readonly List<BarHoldRun> _barHolds = [];
     private int _sampledSeconds;
 
     /// <summary>Gets the callsigns that reached their departure bar in the last sample.</summary>
     public IReadOnlyList<string> NewlyAtTheBar => _newlyAtTheBar;
+
+    /// <summary>Gets the callsigns the controller AI has an aircraft wait for, by callsign; none unless a host gives them.</summary>
+    public Func<string, IEnumerable<string>> AiWaits { get; init; } = _ => [];
 
     /// <summary>Takes one sample of the world.</summary>
     /// <param name="aircraft">The world snapshot.</param>
@@ -47,6 +52,8 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
             ObserveMovements(a, track);
             ObserveGate(track, onStand, elapsedSeconds);
             ObserveStop(a, track, byCallsign, onStand, elapsedSeconds);
+            ObserveBarHold(a, track, elapsedSeconds);
+            track.StandWaitSeconds = StandPresence.PushWaitsOnStandForAircraft(a) ? track.StandWaitSeconds + 1 : 0;
         }
 
         CloseMissing(byCallsign);
@@ -57,6 +64,8 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
     public GroundThroughputReport Build()
     {
         List<(string Callsign, StopRun Stop)> longest = [.. _tracks.Where(t => t.Value.Longest is not null).Select(t => (t.Key, t.Value.Longest!))];
+        List<StandingAircraft> standing = [.. _tracks.Select(t => t.Value.Standing(t.Key)).OfType<StandingAircraft>()];
+        List<WaitCircle> circles = GroundStandstill.Circles([.. _tracks.Values.Select(t => t.Waiting()).OfType<WaitingAircraft>()], AiWaits);
         return new GroundThroughputReport
         {
             SampledSeconds = _sampledSeconds,
@@ -74,6 +83,9 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
                     .Take(LongestStopsListed)
                     .Select(s => s.Stop.ToRecord(s.Callsign)),
             ],
+            StuckAtEnd = GroundStandstill.StuckAtEnd(standing, circles, AiWaits),
+            Circles = circles,
+            BarHolds = [.. _barHolds.Select(h => h.ToRecord()).OrderBy(h => h.Callsign, StringComparer.Ordinal).ThenBy(h => h.StartSeconds)],
             AiDrivenGateDelay = GateDelays(presetDriven: false),
             PresetGateDelay = GateDelays(presetDriven: true),
             StillAtGate = _tracks.Values.Count(t => (t.OnStandSince is not null) && (t.GateDelaySeconds is null)),
@@ -94,6 +106,8 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
             }
 
             track.Current = null;
+            track.BarHold = null;
+            track.StandWaitSeconds = 0;
             track.GatedIn |= track.TouchedDown && (track.LastSeen?.Phases?.CurrentPhase is AtParkingPhase);
             track.LastSeen = null;
             if (track.GateDelaySeconds is null)
@@ -150,6 +164,23 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
         {
             track.Longest = track.Current;
         }
+    }
+
+    private void ObserveBarHold(AircraftState aircraft, Track track, double elapsedSeconds)
+    {
+        if (GroundStandstill.ExplicitBar(aircraft) is not { } bar)
+        {
+            track.BarHold = null;
+            return;
+        }
+
+        if (track.BarHold?.NodeId != bar.NodeId)
+        {
+            track.BarHold = new BarHoldRun(aircraft.Callsign, bar, elapsedSeconds);
+            _barHolds.Add(track.BarHold);
+        }
+
+        track.BarHold.Seconds++;
     }
 
     private static bool IsStopped(AircraftState aircraft, bool onStand) =>
@@ -234,6 +265,32 @@ public sealed class GroundThroughputSampler(IReadOnlyCollection<string> presetDr
         public StopRun? Current { get; set; }
 
         public StopRun? Longest { get; set; }
+
+        public BarHoldRun? BarHold { get; set; }
+
+        /// <summary>Gets or sets the seconds its push has waited on its stand for an aircraft, unbroken; 0 when it does not.</summary>
+        public int StandWaitSeconds { get; set; }
+
+        /// <summary>The aircraft and its open stop; null when it is moving or has left the world.</summary>
+        public StandingAircraft? Standing(string callsign) =>
+            (LastSeen is { } aircraft) && (Current is { } stop) ? new StandingAircraft(aircraft, stop.ToRecord(callsign)) : null;
+
+        /// <summary>The aircraft and how long it has stood or its push has waited on its stand; null when it does neither.</summary>
+        public WaitingAircraft? Waiting()
+        {
+            int seconds = Current?.Seconds ?? StandWaitSeconds;
+            return (LastSeen is { } aircraft) && (seconds > 0) ? new WaitingAircraft(aircraft, seconds) : null;
+        }
+    }
+
+    /// <summary>One unbroken wait at an explicit hold short, counted a second per sample.</summary>
+    private sealed class BarHoldRun(string callsign, HoldShortPoint bar, double startSeconds)
+    {
+        public int NodeId => bar.NodeId;
+
+        public int Seconds { get; set; }
+
+        public BarHoldRecord ToRecord() => new(callsign, bar.TargetName, startSeconds, Seconds);
     }
 
     /// <summary>One unbroken stop, counted a second per sample.</summary>

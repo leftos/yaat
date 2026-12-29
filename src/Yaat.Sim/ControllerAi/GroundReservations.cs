@@ -161,6 +161,9 @@ public sealed class GroundWaitGraph
     /// <inheritdoc cref="WaitGraph.KeepOnly"/>
     public void KeepOnly(IReadOnlySet<string> present) => _graph.KeepOnly(present);
 
+    /// <inheritdoc cref="WaitGraph.WaitsOf"/>
+    public IEnumerable<string> WaitsOf(string waiter) => _graph.WaitsOf(waiter);
+
     /// <summary>Forgets every edge: a snapshot restore resets the brain.</summary>
     public void Reset() => _graph.Reset();
 

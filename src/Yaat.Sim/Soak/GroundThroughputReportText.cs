@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Yaat.Sim.Soak.Detectors;
 
 namespace Yaat.Sim.Soak;
 
@@ -18,6 +19,8 @@ internal static class GroundThroughputReportText
         text.Append(Inv, $"GROUND THROUGHPUT  {header}\nsampled {report.SampledSeconds} s\n");
         AppendMovements(text, report);
         AppendStops(text, report);
+        AppendStandstill(text, report);
+        AppendBarHolds(text, report);
         AppendGate(text, report);
         return text.ToString();
     }
@@ -45,6 +48,53 @@ internal static class GroundThroughputReportText
         foreach (GroundStopRecord stop in report.LongestStops)
         {
             text.Append(Inv, $"{stop.Callsign, -12} {stop.StartSeconds, 8:F0} {stop.LengthSeconds, 7}  {stop.Taxiway ?? "-", -7}  {stop.Cause}\n");
+        }
+    }
+
+    private static void AppendStandstill(StringBuilder text, GroundThroughputReport report)
+    {
+        text.Append(Inv, $"\nSTUCK AT THE END  stopped {GroundStandstill.StuckAtEndSeconds} s or more: {report.StuckAtEnd.Count}\n");
+        if (report.StuckAtEnd.Count > 0)
+        {
+            text.Append("callsign      length  taxiway  cause                 waits for / circle / phase\n");
+        }
+
+        foreach (StuckAircraftRecord stuck in report.StuckAtEnd)
+        {
+            text.Append(Inv, $"{stuck.Callsign, -12} {stuck.StoppedSeconds, 7}  {stuck.Taxiway ?? "-", -7}  {stuck.Cause, -20}  ");
+            text.Append(Inv, $"{Names(stuck.WaitsFor)} / {Names(stuck.CircleMembers)} / {stuck.Phase ?? "-"}\n");
+        }
+
+        text.Append(Inv, $"\nCIRCLES OF WAITS  every member stopped {GridlockDetector.GridlockAfterSeconds:F0} s or more: {report.Circles.Count}\n");
+        foreach (WaitCircle circle in report.Circles)
+        {
+            text.Append(Inv, $"{KindName(circle.Kind), -5}  {string.Join(" -> ", circle.Members.Append(circle.Members[0]))}\n");
+        }
+    }
+
+    private static string KindName(WaitCircleKind kind) =>
+        kind switch
+        {
+            WaitCircleKind.Alley => "alley",
+            WaitCircleKind.Stand => "stand",
+            WaitCircleKind.Other => "other",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "no name for this kind of circle"),
+        };
+
+    private static string Names(IReadOnlyList<string> callsigns) => callsigns.Count == 0 ? "-" : string.Join(", ", callsigns);
+
+    private static void AppendBarHolds(StringBuilder text, GroundThroughputReport report)
+    {
+        int longest = report.BarHolds.Select(h => h.LengthSeconds).DefaultIfEmpty(0).Max();
+        text.Append(Inv, $"\nHOLDS AT AN EXPLICIT BAR  {report.BarHolds.Count}, longest {longest} s\n");
+        if (report.BarHolds.Count > 0)
+        {
+            text.Append("callsign      start@s  length  target\n");
+        }
+
+        foreach (BarHoldRecord hold in report.BarHolds)
+        {
+            text.Append(Inv, $"{hold.Callsign, -12} {hold.StartSeconds, 8:F0} {hold.LengthSeconds, 7}  {hold.Target ?? "-"}\n");
         }
     }
 

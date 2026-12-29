@@ -49,14 +49,31 @@ The report holds:
 
 - **Movements**, as counts and per sim-hour: departures reaching the departure bar, touchdowns and gate-ins. An arrival that the Parked auto-delete mode removes as it parks still counts as a gate-in.
 - **Stops**: stopped seconds by cause (`GroundStopCause`, judged by `GroundStopClassifier`), the median and longest of each aircraft's longest stop, and the longest stops listed one per aircraft.
+- **Stuck at the end** (`stuckAtEnd`): each aircraft whose stop still open at the last sample is 900 s or longer (`GroundStandstill.StuckAtEndSeconds`), with its callsign, the stop's length, taxiway and cause, whom it waits for, the circle it is in and its phase.
+- **Circles of waits** (`circles`): aircraft waiting for each other in a circle at the last sample, each stopped, or waiting with its push on its stand for another aircraft, 120 s or longer (`GridlockDetector.GridlockAfterSeconds`). A circle's `kind` is `Alley` when a member stands where its push ended (`HoldingAfterPushbackPhase`), else `Stand` when a member is such a waiting push, else `Other`.
+
+  A wait is the aircraft's yield target or follow lead, its give-way hold's target, the ground conflict detector's blockers, what its tow or its taxi past a tow waits for, or what AI Ground has it wait for (`GroundBrain.WaitsOf`, handed to the sampler as `AiWaits`).
+
+  For each aircraft the shortest circle through it is taken, and each set of members is listed once. A chain of waits that ends is no circle.
+- **Holds at an explicit bar** (`barHolds`): every unbroken wait at an explicit hold short the aircraft is not cleared past, with its callsign, what it holds short of, its start and its length, whoever set the bar.
 - **Gate delay**, from the first second on the stand to leaving it, apart for departures whose scenario presets push or taxi them (`GroundThroughputPresets`) and for all others, which the AI drives; and the number still at the gate.
-- **The clean-run verdict** and its reasons (`GroundThroughputCleanRun`). It does not change the runner's exit code.
+- **The clean-run verdict** and its reasons (`GroundThroughputCleanRun`). It does not change the runner's exit code, and the stuck aircraft, circles and bar holds do not change the verdict.
 
 A stop is an aircraft on the ground, off its stand, below the held-aircraft speed. It does not include landing, takeoff or line-up pauses, a push or tug release that nothing holds up, or anything after the aircraft leaves the world.
 
 `--command-delay <min>-<max>` sets the room's command run delay in whole seconds (at most `SimControlService.MaxCommandRunDelaySeconds`), recorded as a setting change so a replay draws the same delays. It works with or without the report. `WAIT` and `BEHIND` lines, pure communication lines, instructor verbs and scenario presets are not delayed.
 
 `pwsh tools/soak-ground-throughput.ps1`, from the yaat-server root, runs S1-OAK-2/3/4 and S1-SFO-P (2) (runway 1R) with Ground alone staffed, over fixed seeds, with the delay off and at 0-15 s. Cases run side by side, and the roll-up is `.tmp/soak-ground/<stamp>/rollup.txt`. It gates itself.
+
+Each roll-up row has `Stuck900` (how many aircraft are stuck at the end), `Circle` (`alley` if any circle is one, else `stand`, else `other`, else `none`) and `LongestBarHold` (its seconds and callsign). Under the table come the runs with an alley gridlock, the runs with an aircraft stopped 900 s or more, the runs with a push on its stand in a circle (also those whose `Circle` says `alley`), and every circle by run.
+
+The Oakland matrix that counts alley gridlocks, from the yaat-server root:
+
+```
+pwsh tools/soak-ground-throughput.ps1 -Scenario OAK -Hours 0.7 -Seeds "1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012,1013,1014,1015,1016,1017,1018,1019,1020,1021,1023,1024,1025,1026,1027,1028,1029,1030,1031,1032,1033,1034,1035,1036,1037,1038,1039,1040"
+```
+
+It is 78 cases. The baseline figure, `runs with an alley gridlock: 37 of 76`, counts the runs ending with at least one `Alley` circle, out of the runs that wrote a report; a case the runner fails has no report and is left out of both numbers.
 
 `pwsh tools/soak-compare.ps1 -Base <pair root> -Branch <pair root>` shows whether a change kept the AI's behaviour: it runs the same cases in two checkout pairs and names the first recorded action or anomaly that differs. yaat-server `docs/server-tools.md` has its options.
 

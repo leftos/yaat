@@ -2016,8 +2016,15 @@ A kind of scenario part the vNAS format has no place for, which YAAT keeps in th
 
 ## Soak testing
 
+**Alley gridlock** (ground throughput):
+A **Circle of waits** (ground throughput) with a member standing where its push ended, as when an arrival and a departure just pushed into its ramp alley wait for each other (`WaitCircleKind.Alley`).
+
 **Baseline (soak)**:
 A run of a scenario with no known pathology, whose findings are each checked to measure the detectors' false-positive rate.
+
+**Circle of waits** (ground throughput):
+Aircraft standing at a run's last sample, each stopped, or waiting with its push on its stand for another aircraft, 120 s or more, that wait for each other in a circle, through the sim's ground waits or AI Ground's (`GroundStandstill.Circles`).
+_Avoid_: **Gridlock** (the soak detector's cycle of yield targets alone)
 
 **Clean run** (ground throughput):
 A run with no tick exception, script failure, HardFailure or Progress finding, and no `WARP`, `WARPG`, `DEL`, `BREAK` or push sent by anyone but the controller AI or the soak runner (`GroundThroughputCleanRun`).
@@ -2044,6 +2051,9 @@ An airborne aircraft holding its altitude, heading and speed while it flies ever
 
 **Positive control**:
 A run or test with a known real pathology, which a detector must report to show it can fire.
+
+**Stuck at the end** (ground throughput):
+An aircraft whose stop still open at a run's last sample is 900 s or longer (`GroundStandstill.StuckAtEndSeconds`).
 
 **Verdict**:
 A soak run's pass or fail: fail on a tick exception, a script line that threw, or a finding whose tier reaches `--fail-on`.

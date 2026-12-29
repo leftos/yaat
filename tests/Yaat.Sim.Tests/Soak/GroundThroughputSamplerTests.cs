@@ -35,12 +35,14 @@ public class GroundThroughputSamplerTests
     }
 
     /// <summary>A push away from any stand, as one stands partway through.</summary>
-    private static PushbackPhase MidPush() =>
+    private static PushbackPhase MidPush() => Push(startsAtStand: false);
+
+    private static PushbackPhase Push(bool startsAtStand) =>
         new()
         {
             Move = TugMove.Straight(PushbackLegKind.Push, 100),
             PlannedEnd = GroundStagings.BesideBar,
-            StartsAtStand = false,
+            StartsAtStand = startsAtStand,
             ContinuesIntoNextMove = false,
             ContinuesStandPushOff = false,
         };
@@ -262,6 +264,150 @@ public class GroundThroughputSamplerTests
         Sample(sampler, 1, 5, pausing);
 
         Assert.Empty(sampler.Build().LongestStops);
+    }
+
+    /// <summary>A pushed aircraft with no way out, and a taxier that yields to it.</summary>
+    private static (AircraftState Taxier, AircraftState Pushed) TaxierBehindAPush() =>
+        (GroundStagings.Taxier("AAL1", "SWA2"), GroundStagings.OnGround("SWA2", GroundStagings.BesideBar, new HoldingAfterPushbackPhase()));
+
+    [Fact]
+    public void ARunEndingWithTwoStuckAircraft_ReportsBothFromTheNineHundredthSecond()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        (AircraftState taxier, AircraftState pushed) = TaxierBehindAPush();
+
+        Sample(sampler, 1, 899, taxier, pushed);
+        Assert.Empty(sampler.Build().StuckAtEnd);
+        Sample(sampler, 900, 900, taxier, pushed);
+
+        IReadOnlyList<StuckAircraftRecord> stuck = sampler.Build().StuckAtEnd;
+        Assert.Equal([("AAL1", 900), ("SWA2", 900)], stuck.Select(s => (s.Callsign, s.StoppedSeconds)));
+        Assert.Equal(["SWA2"], stuck[0].WaitsFor);
+        Assert.Equal(taxier.Phases!.CurrentPhase!.Name, stuck[0].Phase);
+        Assert.Equal(GroundStopCause.GroundConflict, stuck[0].Cause);
+        Assert.Empty(stuck[1].WaitsFor);
+        Assert.Equal(GroundStopCause.WaitingForController, stuck[1].Cause);
+        Assert.All(stuck, s => Assert.Empty(s.CircleMembers));
+    }
+
+    [Fact]
+    public void AWaitThroughTheAiGraph_ClosesTheCircle()
+    {
+        var blind = new GroundThroughputSampler([]);
+        var sampler = new GroundThroughputSampler([]) { AiWaits = callsign => callsign == "SWA2" ? ["AAL1"] : [] };
+        (AircraftState taxier, AircraftState pushed) = TaxierBehindAPush();
+
+        Sample(blind, 1, 900, taxier, pushed);
+        Sample(sampler, 1, 900, taxier, pushed);
+
+        Assert.Empty(blind.Build().Circles);
+        GroundThroughputReport report = sampler.Build();
+        WaitCircle circle = Assert.Single(report.Circles);
+        Assert.Equal(["AAL1", "SWA2"], circle.Members);
+        Assert.Equal(WaitCircleKind.Alley, circle.Kind);
+        Assert.All(report.StuckAtEnd, s => Assert.Equal(["AAL1", "SWA2"], s.CircleMembers));
+        string text = GroundThroughputReportText.Format(report, "circle");
+        Assert.Contains("alley  AAL1 -> SWA2 -> AAL1\n", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACircleOfTaxiers_IsNoAlleyCircle()
+    {
+        var sampler = new GroundThroughputSampler([]);
+
+        Sample(sampler, 1, 120, GroundStagings.Taxier("UAL3", "AAL1"), GroundStagings.Taxier("SWA2", "UAL3"), GroundStagings.Taxier("AAL1", "SWA2"));
+
+        WaitCircle circle = Assert.Single(sampler.Build().Circles);
+        Assert.Equal(["AAL1", "SWA2", "UAL3"], circle.Members);
+        Assert.Equal(WaitCircleKind.Other, circle.Kind);
+    }
+
+    [Fact]
+    public void APushOnItsStandWaitingForTheTaxierThatYieldsToIt_IsAStandCircleUntilItLeavesTheStand()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState taxier = GroundStagings.Taxier("QXE2225", "SWA924");
+        AircraftState pushing = GroundStagings.OnGround("SWA924", GroundStagings.BesideBar, Push(startsAtStand: true));
+        pushing.Ground.SetTowWaitsFor(["QXE2225"]);
+
+        Sample(sampler, 1, 119, taxier, pushing);
+        Assert.Empty(sampler.Build().Circles);
+
+        Sample(sampler, 120, 900, taxier, pushing);
+        GroundThroughputReport report = sampler.Build();
+        WaitCircle circle = Assert.Single(report.Circles);
+        Assert.Equal(["QXE2225", "SWA924"], circle.Members);
+        Assert.Equal(WaitCircleKind.Stand, circle.Kind);
+        Assert.Equal("QXE2225", Assert.Single(report.StuckAtEnd).Callsign);
+        Assert.Equal("QXE2225", Assert.Single(report.LongestStops).Callsign);
+        Assert.Equal(1, report.StillAtGate);
+        Assert.Contains("stand  QXE2225 -> SWA924 -> QXE2225\n", GroundThroughputReportText.Format(report, "stand"), StringComparison.Ordinal);
+
+        GroundStagings.Enter(pushing, MidPush());
+        Sample(sampler, 901, 901, taxier, pushing);
+        Assert.Empty(sampler.Build().Circles);
+    }
+
+    [Fact]
+    public void AChain_IsNoCircle()
+    {
+        var sampler = new GroundThroughputSampler([]);
+
+        Sample(sampler, 1, 900, GroundStagings.Taxier("AAL1", "SWA2"), GroundStagings.Taxier("SWA2", "UAL3"), GroundStagings.Taxier("UAL3", null));
+
+        GroundThroughputReport report = sampler.Build();
+        Assert.Equal(3, report.StuckAtEnd.Count);
+        Assert.Empty(report.Circles);
+    }
+
+    [Fact]
+    public void AnAircraftThatLeft_IsNotStuck()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState stays = GroundStagings.Taxier("AAL1", "SWA2");
+        AircraftState leaves = GroundStagings.Taxier("SWA2", "AAL1");
+
+        Sample(sampler, 1, 1000, stays, leaves);
+        Sample(sampler, 1001, 1001, stays);
+
+        GroundThroughputReport report = sampler.Build();
+        Assert.Equal("AAL1", Assert.Single(report.StuckAtEnd).Callsign);
+        Assert.Empty(report.Circles);
+    }
+
+    [Fact]
+    public void AStopUnder120Seconds_MakesNoCircle()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState first = GroundStagings.Taxier("AAL1", "SWA2");
+        AircraftState second = GroundStagings.Taxier("SWA2", "AAL1");
+
+        Sample(sampler, 1, 1, first);
+        Sample(sampler, 2, 120, first, second);
+        Assert.Empty(sampler.Build().Circles);
+
+        Sample(sampler, 121, 121, first, second);
+        Assert.Single(sampler.Build().Circles);
+    }
+
+    [Fact]
+    public void AHoldAtAnExplicitBar_IsTimedUntilItIsCleared()
+    {
+        var sampler = new GroundThroughputSampler([]);
+        AircraftState holding = GroundStagings.HoldingShort("AAL1", HoldShortReason.ExplicitHoldShort, "B");
+        AircraftState departure = GroundStagings.HoldingShort("UAL3", HoldShortReason.DestinationRunway);
+
+        Sample(sampler, 1, 5, holding, departure);
+        ((HoldingShortPhase)holding.Phases!.CurrentPhase!).HoldShort.IsCleared = true;
+        Sample(sampler, 6, 9, holding, departure);
+
+        GroundThroughputReport report = sampler.Build();
+        Assert.Equal([new BarHoldRecord("AAL1", "B", 1, 5)], report.BarHolds);
+        Assert.Contains(
+            "\nHOLDS AT AN EXPLICIT BAR  1, longest 5 s\ncallsign      start@s  length  target\nAAL1                1       5  B\n",
+            GroundThroughputReportText.Format(report, "bar"),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

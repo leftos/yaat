@@ -42,6 +42,9 @@ public sealed class GroundBrain : IPositionBrain
     /// <summary>The per-aircraft memos, for tests and the decision log.</summary>
     public IReadOnlyDictionary<string, AiAircraftMemo> Memos => _memos.ByCallsign;
 
+    /// <summary>The callsigns the position has <paramref name="callsign"/> wait for now, in no order, for reports.</summary>
+    public IEnumerable<string> WaitsOf(string callsign) => _waitGraph.WaitsOf(callsign);
+
     public void Tick(AiTickContext context)
     {
         IReadOnlySet<string> present = _memos.KeepPresent(context);
