@@ -866,17 +866,27 @@ public static partial class PilotResponder
     /// leading comma is included so the clause inserts mid-sentence or appends before the period;
     /// the terminal and spoken forms are identical.
     /// </summary>
-    private static string AtisInfoClause(string? atisLetter)
+    private static string AtisInfoClause(string? atisLetter) => PilotCallWording.AtisClause(AtisLetterOf(atisLetter));
+
+    private static char? AtisLetterOf(string? atisLetter) => string.IsNullOrEmpty(atisLetter) ? null : atisLetter[0];
+
+    /// <summary>Words a first call-up to <paramref name="facility"/> in the shared phraseology library.</summary>
+    private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item)
     {
-        if (string.IsNullOrEmpty(atisLetter))
-        {
-            return "";
-        }
-        char letter = char.ToUpperInvariant(atisLetter[0]);
-        string word = NatoPhoneticAlphabet.TryGetWord(letter, out string? w) ? w : letter.ToString();
-        string display = char.ToUpperInvariant(word[0]) + word[1..];
-        return $", with information {display}";
+        var callsign = new CallsignForms(new Said(aircraft.Callsign, CallsignParser.IcaoToSpoken(aircraft.Callsign)), null, WakeWordOf(aircraft));
+        var framing = new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left);
+        Said said = PilotCallWording.Say(new Utterance(callsign, framing, [item]));
+        return new PilotSpeechText(said.Written, said.Spoken);
     }
+
+    private static WakeWord WakeWordOf(AircraftState aircraft) =>
+        WakeClassSuffix(aircraft) switch
+        {
+            null => WakeWord.None,
+            "heavy" => WakeWord.Heavy,
+            "super" => WakeWord.Super,
+            { } other => throw new InvalidOperationException($"No wake word for the suffix '{other}'"),
+        };
 
     /// <summary>
     /// Pairs a clause's compact terminal form with its spoken form. Returns <see langword="null"/>
@@ -2205,14 +2215,9 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildReadyToTaxi(AircraftState aircraft, string facilityCallName, string? atisLetter, ReadyToTaxiLocation location)
     {
-        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(location);
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "ground");
-        string info = AtisInfoClause(atisLetter);
-        string tail = RequestsTaxiToParking(aircraft, location)
-            ? $"{info}, request taxi to parking."
-            : $"{info}{ReadyToTaxiIntentClause(aircraft)}, ready to taxi.";
-        return new PilotSpeechText($"{facility}, {place}{tail}", $"{facility}, {spoken} {placeSpoken}{tail}");
+        RequestKind kind = RequestsTaxiToParking(aircraft, location) ? RequestKind.TaxiToParking : RequestKind.ReadyToTaxi;
+        var request = new Request(kind, PlaceOf(location), AtisLetterOf(atisLetter), ReadyToTaxiIntent(aircraft));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
     /// <summary>
@@ -2229,11 +2234,8 @@ public static partial class PilotResponder
         ReadyToTaxiLocation location
     )
     {
-        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(location);
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "ground");
-        string tail = $"{AtisInfoClause(atisLetter)}, request pushback.";
-        return new PilotSpeechText($"{facility}, {place}{tail}", $"{facility}, {spoken} {placeSpoken}{tail}");
+        var request = new Request(RequestKind.Pushback, PlaceOf(location), AtisLetterOf(atisLetter), null);
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
     /// <summary>
@@ -2245,13 +2247,8 @@ public static partial class PilotResponder
     /// </summary>
     internal static PilotSpeechText BuildPushbackReAsk(AircraftState aircraft, string facilityCallName)
     {
-        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(ReadyToTaxiLocation.ForStandCall(aircraft));
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "ground");
-        return new PilotSpeechText(
-            $"{facility}, still waiting on pushback {place}.",
-            $"{facility}, {spoken}, still waiting on pushback {placeSpoken}."
-        );
+        var reAsk = new StillWaitingOnPushback(PlaceOf(ReadyToTaxiLocation.ForStandCall(aircraft)));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), reAsk);
     }
 
     /// <summary>
@@ -2323,32 +2320,32 @@ public static partial class PilotResponder
     /// <summary>The location clause of a ready-to-taxi call, terminal and spoken.</summary>
     internal static (string Terminal, string Spoken) DescribeReadyToTaxiLocation(ReadyToTaxiLocation location)
     {
-        switch (location.Kind)
-        {
-            case ReadyToTaxiLocationKind.Stand:
-            case ReadyToTaxiLocationKind.Spot:
-            case ReadyToTaxiLocationKind.PushedBackFrom:
-                string noun = SpotNoun(location);
-                string preposition = location.Kind == ReadyToTaxiLocationKind.PushedBackFrom ? "pushed back from" : "at";
-                string name = noun == "spot" ? DropLeadingSpotWord(location.Name) : location.Name;
-                return (
-                    $"{preposition} {WithNoun(name, noun)}",
-                    $"{preposition} {WithNoun(PhraseologyVerbalizer.SpellDestinationName(location.Name, noun), noun)}"
-                );
-            case ReadyToTaxiLocationKind.Taxiway:
-                return ($"on taxiway {location.Name}", $"on taxiway {PhraseologyVerbalizer.SpellTaxiway(location.Name)}");
-            case ReadyToTaxiLocationKind.HoldingShort:
-                string spokenTarget = CommandParser.IsRunwayArg(location.Name)
-                    ? PhraseologyVerbalizer.SpellRunway(location.Name)
-                    : PhraseologyVerbalizer.SpellTaxiway(location.Name);
-                return (
-                    $"holding short of {HoldShortTarget.Describe(location.Name)} at {location.Taxiway}",
-                    $"holding short of {spokenTarget} at {PhraseologyVerbalizer.SpellTaxiway(location.Taxiway)}"
-                );
-            default:
-                return ("at the ramp", "at the ramp");
-        }
+        Said said = PilotCallWording.PlaceWords(PlaceOf(location));
+        return (said.Written, said.Spoken);
     }
+
+    private static Place PlaceOf(ReadyToTaxiLocation location) =>
+        location.Kind switch
+        {
+            ReadyToTaxiLocationKind.Ramp => new Place.Ramp(),
+            ReadyToTaxiLocationKind.Stand or ReadyToTaxiLocationKind.Spot => new Place.AtStand(NounOf(location), location.Name),
+            ReadyToTaxiLocationKind.PushedBackFrom => new Place.PushedBackFrom(NounOf(location), location.Name),
+            ReadyToTaxiLocationKind.Taxiway => new Place.OnTaxiway(location.Name),
+            ReadyToTaxiLocationKind.HoldingShort => new Place.HoldingShortAt(HoldTargetOf(location.Name), location.Taxiway),
+            _ => throw new ArgumentOutOfRangeException(nameof(location), location.Kind, "Unknown location kind"),
+        };
+
+    private static Yaat.Phraseology.StandNoun NounOf(ReadyToTaxiLocation location) =>
+        SpotNoun(location) switch
+        {
+            "" => Yaat.Phraseology.StandNoun.None,
+            "gate" => Yaat.Phraseology.StandNoun.Gate,
+            "parking" => Yaat.Phraseology.StandNoun.Parking,
+            "spot" => Yaat.Phraseology.StandNoun.Spot,
+            { } other => throw new InvalidOperationException($"No stand noun for '{other}'"),
+        };
+
+    private static HoldTarget HoldTargetOf(string name) => new(CommandParser.IsRunwayArg(name), name, HoldShortTarget.Describe(name));
 
     /// <summary>
     /// The noun a pilot puts before a place it names: <c>spot</c> for a ramp spot; for a stand none when the name reads
@@ -2362,43 +2359,26 @@ public static partial class PilotResponder
     private static string StandNoun(string name) =>
         PhraseologyVerbalizer.ContainsPronounceableWord(name) ? "" : (ArrivalParkingPicker.IsGateName(name) ? "gate" : "parking");
 
-    /// <summary>
-    /// A spot name without a leading "SPOT" that would repeat the noun ("SPOT7" → "7"), as
-    /// <see cref="PhraseologyVerbalizer.SpellDestinationName(string, string)"/> drops it when spoken; a name that is
-    /// only the word keeps it.
-    /// </summary>
-    private static string DropLeadingSpotWord(string name)
-    {
-        string trimmed = name.Trim();
-        if ((trimmed.Length > 4) && trimmed.StartsWith("SPOT", StringComparison.OrdinalIgnoreCase) && !char.IsLetter(trimmed[4]))
-        {
-            return trimmed[4..].TrimStart(' ', '-');
-        }
-
-        return trimmed;
-    }
-
     /// <summary>A name with its noun in front when it has one (<c>gate F8</c>, <c>parking GA13</c>, <c>KILO RAMP</c>).</summary>
     private static string WithNoun(string name, string noun) => noun.Length > 0 ? $"{noun} {name}" : name;
 
     /// <summary>
-    /// Op-type + destination clause a departing pilot states on the ready-to-taxi call
-    /// ("IFR to Chicago" / "VFR to Napa", AIM 4-2-3.a.3 / 4-3-18), or empty when no destination is
-    /// filed (e.g. a VFR local flight). Leading ", " so it inserts before ", ready to taxi"; the
-    /// destination airport is spoken by name so the terminal and spoken forms match. An IFR departure that already has its
-    /// clearance (<see cref="AircraftGroundOps.ClearanceObtainedAtSeconds"/>) states neither: the clearance request named them
-    /// (AIM 5-2-1.a.5).
+    /// The flight rules and destination a departing pilot states on the ready-to-taxi call
+    /// ("IFR to Chicago" / "VFR to Napa", AIM 4-2-3.a.3 / 4-3-18), or null when no destination is
+    /// filed (e.g. a VFR local flight). The destination airport is named, so the terminal and spoken forms match. An IFR
+    /// departure that already has its clearance (<see cref="AircraftGroundOps.ClearanceObtainedAtSeconds"/>) states neither:
+    /// the clearance request named them (AIM 5-2-1.a.5).
     /// </summary>
-    private static string ReadyToTaxiIntentClause(AircraftState aircraft)
+    private static FlightTo? ReadyToTaxiIntent(AircraftState aircraft)
     {
         string dest = aircraft.FlightPlan.Destination;
         bool ifrWithItsClearance = !aircraft.FlightPlan.IsVfr && (aircraft.Ground.ClearanceObtainedAtSeconds is not null);
         if (string.IsNullOrWhiteSpace(dest) || ifrWithItsClearance)
         {
-            return "";
+            return null;
         }
-        string opType = aircraft.FlightPlan.IsVfr ? "VFR" : "IFR";
-        return $", {opType} to {PhraseologyVerbalizer.SpellAirportName(dest)}";
+        string airport = PhraseologyVerbalizer.SpellAirportName(dest);
+        return new FlightTo(aircraft.FlightPlan.IsVfr, new Name(airport, airport));
     }
 
     /// <summary>
@@ -2410,32 +2390,18 @@ public static partial class PilotResponder
     public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId) =>
         BuildHoldingShortReady(aircraft, runwayId, "tower");
 
-    public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId, string facilityCallName)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "tower");
-        return new PilotSpeechText(
-            $"{facility}, holding short runway {PhraseologyVerbalizer.CompactRunway(runwayId)}, ready for departure.",
-            $"{facility}, {spoken} holding short runway {PhraseologyVerbalizer.SpellRunway(runwayId)}, ready for departure."
-        );
-    }
+    public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId, string facilityCallName) =>
+        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new HoldingShortReady(runwayId));
 
     /// <summary>
-    /// Pilot reminder fired by <c>LinedUpAndWaitingPhase</c> 10 seconds after entry when no
+    /// Pilot reminder fired by <c>LinedUpAndWaitingPhase</c> 90 seconds after entry when no
     /// takeoff clearance has been issued — the "did you forget me?" call. Output:
     /// <c>"[N123AB] tower, november one two three alpha bravo runway two eight right, ready."</c>
     /// </summary>
     public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId) => BuildLinedUpReady(aircraft, runwayId, "tower");
 
-    public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId, string facilityCallName)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "tower");
-        return new PilotSpeechText(
-            $"{facility}, runway {PhraseologyVerbalizer.CompactRunway(runwayId)}, ready.",
-            $"{facility}, {spoken} runway {PhraseologyVerbalizer.SpellRunway(runwayId)}, ready."
-        );
-    }
+    public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId, string facilityCallName) =>
+        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new LinedUpReady(runwayId));
 
     /// <summary>
     /// Pilot check-in fired by <c>FinalApproachPhase</c> on entry for aircraft that

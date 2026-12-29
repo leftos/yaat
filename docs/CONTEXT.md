@@ -881,7 +881,7 @@ The lowest position type a solo student works (`SimScenarioState.StudentLowestWo
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
 **Phraseology library**:
-`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and references no other project.
+`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and the words of pilots' first call-ups, and references no other project.
 
 **Pilot trait**:
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
