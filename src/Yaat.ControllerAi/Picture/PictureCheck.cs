@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Coordination;
 using Yaat.ControllerAi.Runways;
 
 namespace Yaat.ControllerAi.Picture;
@@ -65,6 +66,58 @@ internal static class PictureCheck
         {
             CheckNumber($"{nameof(SurfaceUse.ClearSeconds)} of {use.AircraftId}", use.ClearSeconds);
         }
+    }
+
+    /// <summary>Checks that the aircraft a runway may be claimed by are sorted by id, ordinal, each once, and their distances finite.</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <exception cref="ArgumentException">They are unsorted or repeat one, or a distance is not finite.</exception>
+    public static void Check(IReadOnlyList<ClaimRow> aircraft)
+    {
+        CheckIds("The list of aircraft that may claim a runway", aircraft.Select(row => row.AircraftId));
+        foreach (ClaimRow row in aircraft)
+        {
+            CheckNumbers(row);
+        }
+    }
+
+    /// <summary>
+    /// Checks that each list of the crossing is sorted by aircraft id, ordinal, with no aircraft twice in one, and that its distances are
+    /// finite. The runway's users are checked where they are judged.
+    /// </summary>
+    /// <param name="check">The crossing.</param>
+    /// <exception cref="ArgumentException">A list is unsorted or repeats an aircraft, or a distance is not finite.</exception>
+    public static void Check(CrossingCheck check)
+    {
+        CheckNumber(nameof(CrossingCheck.CrosserToBarFt), check.CrosserToBarFt);
+        CheckIds(nameof(CrossingCheck.Holders), check.Holders.Select(holder => holder.AircraftId));
+        foreach (TakeoffHolder holder in check.Holders)
+        {
+            CheckNumber($"{nameof(TakeoffHolder.ToCrossersBarFt)} of {holder.AircraftId}", holder.ToCrossersBarFt);
+        }
+
+        foreach (OtherTakeoffRunway runway in check.OtherRunways)
+        {
+            CheckIds(nameof(OtherTakeoffRunway.Others), runway.Others.Select(other => other.Claim.AircraftId));
+            foreach (Claimant other in runway.Others)
+            {
+                CheckClaimant(other);
+            }
+        }
+    }
+
+    private static void CheckClaimant(Claimant claimant)
+    {
+        string id = claimant.Claim.AircraftId;
+        CheckNumbers(claimant.Claim);
+        CheckNumber($"{nameof(Claimant.ToCrossersBarFt)} of {id}", claimant.ToCrossersBarFt);
+        CheckNumber($"{nameof(OwnBar.ToItFt)} of {id}", claimant.OwnBar?.ToItFt);
+        CheckIds($"{nameof(OwnBar.HeldBy)} of {id}", claimant.OwnBar?.HeldBy ?? []);
+    }
+
+    private static void CheckNumbers(ClaimRow row)
+    {
+        CheckNumber($"{nameof(ClaimRow.ClearedBarFt)} of {row.AircraftId}", row.ClearedBarFt);
+        CheckNumber($"{nameof(ClaimRow.NextBarFt)} of {row.AircraftId}", row.NextBarFt);
     }
 
     private static void CheckLeaders(TakeoffQuestion question)

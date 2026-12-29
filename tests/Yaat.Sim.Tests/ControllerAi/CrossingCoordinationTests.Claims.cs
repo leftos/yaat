@@ -138,6 +138,73 @@ public partial class CrossingCoordinationTests
     }
 
     [Fact]
+    public void ATowerOfTwoAirports_AnswersTheFirstOnesRequestFirst_AndThatApprovalClosesTheSecondOnes()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        AircraftState holder = HeldAt28LWithItsTakeoffInItsPhases(stage);
+        double thought = AskAtTwoAirports(stage, holder);
+        RuleProbe tower = TowerOf(stage, "OAK", "SFO");
+
+        new ApproveCrossingRule().Evaluate(tower.Scope([stage.Aircraft, holder], thought));
+
+        Assert.Equal(["[AI-COORD] OAK_TWR approves crossing runway 28R at B for N152SP"], stage.Aircraft.PendingWarnings);
+        Assert.Empty(holder.PendingWarnings);
+        Assert.Null(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+
+        stage.Bus.KeepRequests(stage.Ground.PositionId, new HashSet<string>([Holder], StringComparer.Ordinal));
+        new ApproveCrossingRule().Evaluate(tower.Scope([stage.Aircraft, holder], thought + 1));
+
+        Assert.Equal(["[AI-COORD] OAK_TWR approves crossing runway 28L at B for N9DP"], holder.PendingWarnings);
+        Assert.Single(stage.Aircraft.PendingWarnings);
+    }
+
+    [Fact]
+    public void ATowerOfTwoAirports_WithdrawsTheFirstOnesApproval_WhenTheSecondOnesClosesItInTheSamePass()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        AircraftState holder = HeldAt28LWithItsTakeoffInItsPhases(stage);
+        double thought = AskAtTwoAirports(stage, holder);
+
+        new ApproveCrossingRule().Evaluate(TowerOf(stage, "SFO", "OAK").Scope([stage.Aircraft, holder], thought));
+
+        Assert.Equal(
+            [
+                "[AI-COORD] OAK_TWR approves crossing runway 28L at B for N9DP",
+                "[AI-COORD] OAK_TWR withdraws the crossing of runway 28L at B for N9DP",
+            ],
+            holder.PendingWarnings
+        );
+        Assert.Equal(["[AI-COORD] OAK_TWR approves crossing runway 28R at B for N152SP"], stage.Aircraft.PendingWarnings);
+        Assert.Null(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+        Assert.NotNull(stage.Approval);
+    }
+
+    /// <summary>
+    /// Asks for the holder's crossing of 28L first, booked at SFO, then for the staged C172's crossing of 28R at OAK, whose approval
+    /// claims the runway the holder would take off from. Returns when both are thought over.
+    /// </summary>
+    private static double AskAtTwoAirports(Stage stage, AircraftState holder)
+    {
+        double asked = stage.Engine.Scenario!.ElapsedSeconds;
+        stage.Bus.Request(CrossingOf(stage, Holder, HeldBar(holder), "28L", asked) with { Airport = "SFO" });
+        stage.Bus.Request(CrossingOf(stage, AiTestFixture.Callsign, stage.Bar.NodeId, "28R", asked + 1));
+        return asked + 1 + AiPacing.ThinkMaxSeconds;
+    }
+
+    private static RuleProbe TowerOf(Stage stage, params string[] airports) =>
+        new(stage.Engine, stage.Tower with { AirportIds = airports }, stage.Ground) { Coordination = stage.Bus };
+
+    [Fact]
     public void AClaimMadeAfterTheHoldersApproval_StopsGround_AndLocalWithdrawsTheApproval()
     {
         if (_zoa is null)

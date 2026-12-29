@@ -19,11 +19,11 @@ The dividing question is: would a different game's controller need this decision
 |---|---|---|
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved |
-| `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) |
+| `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
 | `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
-| `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows |
+| `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built: all but `RunwayCrossingRule` (Yaat.Sim keeps the others as shells) |
 | `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: the takeoff gate's decision with every rule it holds (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. `DepartureSpacing`, `LeadDeparture` and `OppositeDirection` stay in Yaat.Sim as the code that fills leader rows |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
 | `Rules/HandToDepartureRule` | Split | The decision moves, with the 10 NM watch radius and the 2,500 ft military minimum. The half-mile transfer-point geometry stays in the host, because `PilotProactive` calls it |
@@ -229,7 +229,7 @@ public sealed record RunwayUser(
 
 `MayTurnBack` covers a lander that is coming back or is forced and may backtrack on its own, and an aircraft departing or low over the runway with no end of this runway that it operates from, so nothing says where it goes next. It keeps either from releasing a crossing.
 
-`ClearSeconds` on `RunwayUser` and `InUseEnds` on `RunwayPicture` come with their first reader in a later step.
+`ClearSeconds` on `RunwayUser`, and `InUseEnds`, `OneAtATime` and `TurningToEnd` on `RunwayPicture`, are not in the code: each comes with its first reader in a later step.
 
 A takeoff is asked about with a question of its own, which `TakeoffGate.Judge` reads:
 
@@ -379,7 +379,7 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
-**As built so far:** `Contact` is the one instruction. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `Finding`, `CoordinationSaid` and `TickResult` are not built yet.
+**As built so far:** `Contact` is the one instruction. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core, without the `Requested` step. `Finding` and `TickResult` are not built yet.
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -435,7 +435,7 @@ public sealed record WaitEdge(string Rule, string Waiter, IReadOnlyList<string> 
 - the held taxi judgement, the circle-of-waits mark and the taxi deferral;
 - the push wait: unflyable keys, blockers, and what it reserves.
 
-`CrossingRequest` is today's `CoordinatedCrossing`. The request queue and the reservations are worked out each tick and never saved.
+`CrossingRequest` is in the core, held by `CrossingLedger`; `CoordinatedCrossing` is the host's form of it. The request queue and the reservations are worked out each tick and never saved.
 
 **Save** gives a `TeamState` with sorted lists, fit for JSON. All its types and constructors are public, and a `ControllerTeam` built from a state that cannot be throws with the reason. Restoring it and going on gives the same decisions as not stopping.
 
@@ -527,6 +527,7 @@ Notes on single steps:
 - **Step 5** is built in parts. Part 1 is done: the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`. Those leg members are filled ahead of their readers, which come with the route conflicts and the issued taxi in the next parts.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
+- **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Ground's asking rule (`RunwayCrossingRule`) and then the Local conductor follow.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
 - **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.

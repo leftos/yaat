@@ -294,6 +294,31 @@ public partial class CrossingCoordinationTests
         Assert.Equal(["N2", "N3", "N1"], bus.OpenRequests("OAK").Select(crossing => crossing.Callsign));
     }
 
+    [Theory]
+    [InlineData("8r", true)]
+    [InlineData("08R", true)]
+    [InlineData("8R", true)]
+    [InlineData("26l", true)]
+    [InlineData("8L", false)]
+    public void Claims_AnApprovalClaimsItsRunway_HoweverItsEndIsWritten(string end, bool claims)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo pavement = RunwayCrossingGate.PavementFor("08R/26L", RunwayOccupancy.AirportRunways("ATL"))!;
+        var probe = new RuleProbe(engine, TestAiPositions.OakTower(_zoa));
+        CoordinatedCrossing crossing = Asked(aircraft.Callsign, "ATL", 10) with { RunwayEnd = end };
+        probe.Coordination.Request(crossing);
+        probe.Coordination.Approve(crossing, "LC", 20);
+
+        Assert.Equal(claims ? [aircraft.Callsign] : [], RunwayClaims.Of(probe.Scope([aircraft], 30).Tick, "KATL", pavement));
+        Assert.Equal(end, Assert.Single(probe.Coordination.Approvals("ATL")).RunwayEnd);
+    }
+
     [Fact]
     public void Claims_AnApprovalClaims_ThenTheAircraftCrossing_AndNothingOnceAcross()
     {

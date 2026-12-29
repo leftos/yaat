@@ -42,7 +42,11 @@ public static class RunwayCrossingGate
     /// </summary>
     public const double OverRunwayMaxAglFt = 1500;
 
-    /// <summary>Whether <paramref name="crosser"/> may cross <paramref name="pavement"/> now.</summary>
+    /// <summary>
+    /// Whether <paramref name="crosser"/> may cross <paramref name="pavement"/> now, by the gate alone and with the reason in words. The AI's
+    /// crossing rules ask the gate over the same rows (<see cref="CrossingRows.GateOf"/>), as a part of
+    /// <see cref="Yaat.ControllerAi.Coordination.CrossingSafety"/>.
+    /// </summary>
     /// <param name="crosser">The aircraft that wants to cross.</param>
     /// <param name="pavement">The runway.</param>
     /// <param name="traffic">All traffic, the crosser included or not.</param>
@@ -51,27 +55,21 @@ public static class RunwayCrossingGate
     /// <returns>True when the crossing is clear.</returns>
     public static bool IsClear(AircraftState crosser, RunwayInfo pavement, IReadOnlyList<AircraftState> traffic, CrossingSite site, out string reason)
     {
-        if (crosser.Ground.Hold is not null)
+        CrossingGateRows rows = CrossingRows.GateOf(crosser, pavement, traffic, site);
+        if (rows.CrosserHeld)
         {
             reason = $"{crosser.Callsign} is under a hold";
             return false;
         }
 
-        List<AircraftState> others =
-        [
-            .. traffic.Where(other => !string.Equals(other.Callsign, crosser.Callsign, StringComparison.OrdinalIgnoreCase)),
-        ];
-        CrossingAnswer answer = CrossingGate.Judge(
-            RunwayUserRows.QuestionOf(crosser, pavement, site),
-            RunwayUserRows.PictureOf(pavement, others, site.Layout)
-        );
+        CrossingAnswer answer = CrossingGate.Judge(rows.Question, rows.Runway);
         if ((answer.BlockedBy is not { } blocker) || (answer.Cause is not { } cause))
         {
             reason = "";
             return true;
         }
 
-        AircraftState blocking = others.First(other => string.Equals(other.Callsign, blocker, StringComparison.Ordinal));
+        AircraftState blocking = traffic.First(other => string.Equals(other.Callsign, blocker, StringComparison.Ordinal));
         reason = $"{blocker} {WhatItDoes(blocking, pavement, site.Layout, cause)}";
         return false;
     }

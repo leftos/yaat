@@ -1,3 +1,5 @@
+using Yaat.ControllerAi.Coordination;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
@@ -41,64 +43,67 @@ public sealed record CoordinatedCrossing
 }
 
 /// <summary>
-/// What the AI positions have asked of and approved for each other: the runway crossings Ground requests and Local approves.
-/// The asking rule keeps its own retry and timeout record; this is all the approving position reads. It is brain memory, never
-/// recorded or snapshotted: the commands an approval leads to are recorded, and a request lost to a rewind is made again.
+/// What the AI positions have asked of and approved for each other: the runway crossings Ground requests and Local approves. It hands
+/// the core's ledger (<see cref="CrossingLedger"/>) each crossing with the ids of its airport and its runway end normalised, so either may
+/// be written in any usual form, and reads the traffic for it. The asking rule keeps its own retry and timeout record; this is all the approving
+/// position reads. It is brain memory, never recorded or snapshotted: the commands an approval leads to are recorded, and a request lost
+/// to a rewind is made again.
 /// </summary>
 public sealed class AiCoordinationBus
 {
-    private readonly Dictionary<(string Callsign, int BarNodeId), CoordinatedCrossing> _crossings = [];
+    /// <summary>The crossings themselves, for the core's rules.</summary>
+    internal CrossingLedger Ledger { get; } = new();
 
-    /// <summary>
-    /// Posts a request. A repeat of one that still stands keeps the first one's time and place in line; one whose approval was
-    /// used starts over.
-    /// </summary>
-    public void Request(CoordinatedCrossing crossing)
-    {
-        (string Callsign, int BarNodeId) key = (crossing.Callsign, crossing.BarNodeId);
-        if (!_crossings.TryGetValue(key, out CoordinatedCrossing? standing) || standing.IsUsed)
-        {
-            _crossings[key] = crossing;
-        }
-    }
+    /// <inheritdoc cref="CrossingLedger.Request"/>
+    public void Request(CoordinatedCrossing crossing) =>
+        Ledger.Request(
+            new CrossingRequest
+            {
+                AircraftId = crossing.Callsign,
+                BarNode = crossing.BarNodeId,
+                FieldId = NavigationDatabase.NormalizeAirport(crossing.Airport),
+                RunwayEndId = CrossingRows.EndIdOf(crossing.RunwayEnd),
+                RunwayEnd = crossing.RunwayEnd,
+                At = crossing.PointName,
+                RequestedBy = crossing.RequestedByPositionId,
+                RequestedAtSeconds = crossing.RequestedAtSeconds,
+                ApprovedBy = crossing.ApprovedByPositionId,
+                ApprovedAtSeconds = crossing.ApprovedAtSeconds,
+                IsUsed = crossing.IsUsed,
+            }
+        );
 
     /// <summary>Whether the crossing has been asked for and the request, approved or not, still stands.</summary>
-    public bool IsRequested(string callsign, int barNodeId) => _crossings.ContainsKey((callsign, barNodeId));
+    public bool IsRequested(string callsign, int barNodeId) => Ledger.IsRequested(callsign, barNodeId);
 
     /// <summary>Approves an open request.</summary>
-    public void Approve(CoordinatedCrossing open, string positionId, double now) =>
-        Replace(open, standing => standing with { ApprovedByPositionId = positionId, ApprovedAtSeconds = now });
+    public void Approve(CoordinatedCrossing open, string positionId, double now) => Ledger.Approve(open.Callsign, open.BarNodeId, positionId, now);
 
     /// <summary>Takes back an approval not used yet; the request is open again.</summary>
-    public void WithdrawApproval(CoordinatedCrossing approved) =>
-        Replace(approved, standing => standing.IsUsed ? standing : standing with { ApprovedByPositionId = null, ApprovedAtSeconds = null });
+    public void WithdrawApproval(CoordinatedCrossing approved) => Ledger.WithdrawApproval(approved.Callsign, approved.BarNodeId);
 
     /// <summary>The approval that lets the aircraft cross at the bar; null when there is none or it has been used.</summary>
     public CoordinatedCrossing? ApprovalFor(string callsign, int barNodeId) =>
-        _crossings.TryGetValue((callsign, barNodeId), out CoordinatedCrossing? crossing) && crossing is { IsApproved: true, IsUsed: false }
-            ? crossing
-            : null;
+        Ledger.ApprovalFor(callsign, barNodeId) is { } approval ? CrossingOf(approval) : null;
 
     /// <summary>
     /// Uses the approval up. It goes on claiming the runway until the clearance shows on the bar (<see cref="Prune"/>) or is refused.
     /// </summary>
-    public void Use(CoordinatedCrossing approved) => Replace(approved, standing => standing with { IsUsed = true });
+    public void Use(CoordinatedCrossing approved) => Ledger.Use(approved.Callsign, approved.BarNodeId);
 
     /// <summary>The requests at an airport nobody has approved, in (time, callsign) order.</summary>
-    public IReadOnlyList<CoordinatedCrossing> OpenRequests(string airport) => InOrder(crossing => !crossing.IsApproved && IsAt(crossing, airport));
+    public IReadOnlyList<CoordinatedCrossing> OpenRequests(string airport) =>
+        CrossingsOf(Ledger.OpenRequests(NavigationDatabase.NormalizeAirport(airport)));
 
     /// <summary>The approvals a position has given that have not been used, in (time, callsign) order.</summary>
-    public IReadOnlyList<CoordinatedCrossing> UnusedApprovalsBy(string positionId) =>
-        InOrder(crossing => !crossing.IsUsed && string.Equals(crossing.ApprovedByPositionId, positionId, StringComparison.Ordinal));
+    public IReadOnlyList<CoordinatedCrossing> UnusedApprovalsBy(string positionId) => CrossingsOf(Ledger.UnusedApprovalsBy(positionId));
 
     /// <summary>Every approval at an airport, used ones included, in (time, callsign) order.</summary>
-    public IReadOnlyList<CoordinatedCrossing> Approvals(string airport) => InOrder(crossing => crossing.IsApproved && IsAt(crossing, airport));
+    public IReadOnlyList<CoordinatedCrossing> Approvals(string airport) =>
+        CrossingsOf(Ledger.Approvals(NavigationDatabase.NormalizeAirport(airport)));
 
     /// <summary>Withdraws every request of a position, approved or not, for an aircraft not in <paramref name="stillAsking"/>.</summary>
-    public void KeepRequests(string positionId, IReadOnlySet<string> stillAsking) =>
-        RemoveWhere(crossing =>
-            string.Equals(crossing.RequestedByPositionId, positionId, StringComparison.Ordinal) && !stillAsking.Contains(crossing.Callsign)
-        );
+    public void KeepRequests(string positionId, IReadOnlySet<string> stillAsking) => Ledger.KeepRequests(positionId, stillAsking);
 
     /// <summary>
     /// Drops what no longer stands: a crossing whose aircraft is gone, whose bar is cleared or behind the aircraft, or whose asker
@@ -106,24 +111,15 @@ public sealed class AiCoordinationBus
     /// </summary>
     public void Prune(IReadOnlyList<AircraftState> aircraft, IReadOnlyList<AiPositionConfig> active)
     {
-        if (_crossings.Count == 0)
+        if (Ledger.IsEmpty)
         {
             return;
         }
 
-        var activeIds = active.Select(position => position.PositionId).ToHashSet(StringComparer.Ordinal);
-        RemoveWhere(crossing =>
-            !activeIds.Contains(crossing.RequestedByPositionId)
-            || (aircraft.FirstOrDefault(ac => string.Equals(ac.Callsign, crossing.Callsign, StringComparison.Ordinal)) is not { } crosser)
-            || (UnclearedBar(crosser, crossing.BarNodeId) is null)
-        );
-        foreach (CoordinatedCrossing crossing in InOrder(c => c.ApprovedByPositionId is { } approver && !activeIds.Contains(approver)))
-        {
-            WithdrawApproval(crossing);
-        }
+        Ledger.Prune(crossing => IsOver(crossing, aircraft), active.Select(position => position.PositionId).ToHashSet(StringComparer.Ordinal));
     }
 
-    public void Clear() => _crossings.Clear();
+    public void Clear() => Ledger.Clear();
 
     /// <summary>
     /// The uncleared crossing bar at a node that the aircraft holds short at or still has ahead on its taxi route; null when none
@@ -145,31 +141,24 @@ public sealed class AiCoordinationBus
     private static bool IsUnclearedCrossing(HoldShortPoint bar, int nodeId) =>
         (bar.NodeId == nodeId) && (bar.Reason == HoldShortReason.RunwayCrossing) && !bar.IsCleared;
 
-    private static bool IsAt(CoordinatedCrossing crossing, string airport) => NavigationDatabase.AirportIdsMatch(crossing.Airport, airport);
+    private static bool IsOver(CrossingRequest crossing, IReadOnlyList<AircraftState> aircraft) =>
+        (aircraft.FirstOrDefault(ac => string.Equals(ac.Callsign, crossing.AircraftId, StringComparison.Ordinal)) is not { } crosser)
+        || (UnclearedBar(crosser, crossing.BarNode) is null);
 
-    private void Replace(CoordinatedCrossing crossing, Func<CoordinatedCrossing, CoordinatedCrossing> change)
-    {
-        (string Callsign, int BarNodeId) key = (crossing.Callsign, crossing.BarNodeId);
-        if (_crossings.TryGetValue(key, out CoordinatedCrossing? standing))
+    private static List<CoordinatedCrossing> CrossingsOf(IReadOnlyList<CrossingRequest> requests) => [.. requests.Select(CrossingOf)];
+
+    private static CoordinatedCrossing CrossingOf(CrossingRequest request) =>
+        new()
         {
-            _crossings[key] = change(standing);
-        }
-    }
-
-    private void RemoveWhere(Func<CoordinatedCrossing, bool> gone)
-    {
-        foreach (CoordinatedCrossing crossing in _crossings.Values.Where(gone).ToList())
-        {
-            _crossings.Remove((crossing.Callsign, crossing.BarNodeId));
-        }
-    }
-
-    private List<CoordinatedCrossing> InOrder(Func<CoordinatedCrossing, bool> wanted) =>
-        [
-            .. _crossings
-                .Values.Where(wanted)
-                .OrderBy(crossing => crossing.RequestedAtSeconds)
-                .ThenBy(crossing => crossing.Callsign, StringComparer.Ordinal)
-                .ThenBy(crossing => crossing.BarNodeId),
-        ];
+            Callsign = request.AircraftId,
+            BarNodeId = request.BarNode,
+            Airport = request.FieldId,
+            RunwayEnd = request.RunwayEnd,
+            PointName = request.At,
+            RequestedByPositionId = request.RequestedBy,
+            RequestedAtSeconds = request.RequestedAtSeconds,
+            ApprovedByPositionId = request.ApprovedBy,
+            ApprovedAtSeconds = request.ApprovedAtSeconds,
+            IsUsed = request.IsUsed,
+        };
 }

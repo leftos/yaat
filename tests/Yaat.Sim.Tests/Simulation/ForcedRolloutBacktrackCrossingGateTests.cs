@@ -16,9 +16,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <summary>
 /// YAAT-4138, on SFO 28L with real navdata and layout: a forced (CLANDF) landing with every end turnoff occupied stops short of the
 /// end with no exit ahead, and the runway exit's backstop turns it about and back-taxis it along the runway to the exit behind
-/// (R). The AI crossing gate (<see cref="RunwayCrossingGate.IsClear"/>, which <see cref="RunwayCrossingRule"/> asks before it clears
-/// a crossing) must stay closed while that aircraft is on the runway: a back-taxi uses the runway's surface (P/CG BACK-TAXI,
-/// 7110.65 §3-1-3.d), it is not crossing it.
+/// (R). The AI crossing gate (<see cref="RunwayCrossingGate.IsClear"/>, over the same rows and rules that
+/// <see cref="RunwayCrossingRule"/> and <see cref="ApproveCrossingRule"/> judge a crossing by) must stay closed while that aircraft
+/// is on the runway: a back-taxi uses the runway's surface (P/CG BACK-TAXI, 7110.65 §3-1-3.d), it is not crossing it.
 /// </summary>
 public class ForcedRolloutBacktrackCrossingGateTests(ITestOutputHelper output)
 {

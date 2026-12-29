@@ -162,7 +162,7 @@ would obscure v1 signal.
   uncleared taxiway hold or the departure bar coming first means "not yet"); the rule acts when the aircraft is holding at it or within
   `PreClearDistanceFt` = 500 ft of it. **Nobody holds Local** (no active AI Local, no human on a Local position — `IAiStaffing.
   IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the runway's active end, else the end nearest the aircraft, `RunwayCrossingEnd.Spoken`)
-  once `RunwayCrossingGate.IsClear` — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
+  once `CrossingSafety.IsSafe` holds, which takes the crossing gate clear — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
   final gate (3 NM, or 90 s to the threshold within 10 NM, on the approach course and not climbing, below 2,500 ft AGL — an
   overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
   past the crossing point by its own length, or airborne and turned away, no longer closes it; a landing aircraft closes it until it has completed its landing roll and is past the farther crossing bar by the lander margin (its own length, or half its length plus the crosser's half wingspan when that is more), stopped or tracking within 90° of its landing heading, and never while it has reported no exit ahead. **Local staffed, runway not inactive**
@@ -171,7 +171,7 @@ would obscure v1 signal.
   Ground issues `CROSS` on the approval while the crossing is still safe: the gate clear, and no other aircraft holding a usable takeoff clearance for the runway without having started its roll, from the moment that clearance is issued ([02-positions-and-handoffs.md](02-positions-and-handoffs.md) says what makes it usable). A human Local answers by clearing the crossing. One crossing at a time falls out of "first uncleared bar": the next bar is only pending once the previous one is cleared.
   `AutoCrossRunway` pre-clears every bar at taxi time, so it is standing approval with no special case.
 
-  **Local staffed, inactive runway** ⇒ Ground issues the `CROSS` itself behind the same gate (blocked ⇒ hold and retry), with no request and so no `CoordinationTimeout`; the intent's rationale reads `runway {end} inactive, Local not asked; clear ({traffic}); cross at {taxiway or "the bar"}`.
+  **Local staffed, inactive runway** ⇒ Ground issues the `CROSS` itself behind the same gate (blocked ⇒ hold and retry), with no request and so no `CoordinationTimeout`; the intent's rationale reads `runway {end} inactive, Local not asked; clear (no traffic); cross at {taxiway or "the bar"}`.
 
   A runway is inactive when the room's active-runway list for the airport is non-empty, lists neither end, and no other aircraft has a takeoff or landing on it still ahead: on the ground, its departure or assigned runway (an arrival exiting, holding after its exit or clearing the runway excepted); airborne, a landing clearance, an approach, or the runway of the pattern, final or landing phase it is flying (a departure's climb excepted).
 

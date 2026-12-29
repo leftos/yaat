@@ -1,3 +1,5 @@
+using Yaat.ControllerAi.Coordination;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -16,8 +18,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// or with a takeoff or landing on it still ahead) and crosses an inactive one itself through the same gate; an empty
 /// active-runway list is unknown and every crossing is asked, and a crossing already asked for stays with Local. A crossing it
 /// clears itself also waits while another aircraft holds a takeoff clearance for the runway that it can use
-/// (<see cref="ApproveCrossingRule.AnotherMayTakeOffFromIt"/>), and while it would free the crosser's own takeoff clearance onto a
-/// runway another aircraft's crossing claims (<see cref="ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway"/>).
+/// (<see cref="CrossingSafety"/>), and while it would free the crosser's own takeoff clearance onto a
+/// runway another aircraft's crossing claims (<see cref="RunwayClaims"/>).
 /// It asks on the terminal and on the coordination bus (<see cref="AiCoordinationBus"/>), holding the aircraft short, and crosses
 /// it once an AI Local has approved and the crossing is still safe (<see cref="ApproveCrossingRule.IsSafe"/>); a human Local answers
 /// by clearing the crossing. One still not approved two minutes after the request is a
@@ -27,7 +29,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 public sealed class RunwayCrossingRule : IQueueServingRule
 {
     /// <summary>How far before an uncleared crossing bar Ground pre-clears it instead of letting the aircraft stop.</summary>
-    public const double PreClearDistanceFt = 500;
+    public const double PreClearDistanceFt = Yaat.ControllerAi.Coordination.RunwayClaims.PreClearDistanceFt;
 
     /// <summary>How much route distance (ft) after the near bar a same-runway hold-short still counts as the crossing's far bar.</summary>
     private const double FarBarMaxRouteFt = 1000;
@@ -92,18 +94,13 @@ public sealed class RunwayCrossingRule : IQueueServingRule
             return;
         }
 
-        CrossingSite site = CrossingSiteFor(aircraft, crossing.Bar, layout);
-        var asked = new ApproveCrossingRule.CrossingAsked(aircraft, crossing.Bar.NodeId, crossing.Pavement);
-        if (
-            !RunwayCrossingGate.IsClear(aircraft, crossing.Pavement, scope.Tick.Snapshot, site, out string? blocked)
-            || ApproveCrossingRule.AnotherMayTakeOffFromIt(scope.Tick, asked)
-            || ApproveCrossingRule.FreesATakeoffOntoAClaimedRunway(scope.Tick, asked)
-        )
+        var asked = new CrossingAsked(aircraft, crossing.Bar, crossing.Pavement);
+        if (!CrossingSafety.IsSafe(CrossingRows.CheckOf(scope.Tick, asked), scope.Tick.Coordination.Ledger))
         {
             return;
         }
 
-        TryCross(scope, aircraft, memo, crossing, CombinedClearWhy(aircraft, crossing.End, blocked, localStaffed));
+        TryCross(scope, aircraft, memo, crossing, CombinedClearWhy(aircraft, crossing.End, localStaffed));
     }
 
     /// <summary>Issues the crossing clearance once the think time and the pacing allow; false when it must wait.</summary>
@@ -244,11 +241,10 @@ public sealed class RunwayCrossingRule : IQueueServingRule
         return new CrossingAhead(pending.Point, pavement, end, airport);
     }
 
-    private static string CombinedClearWhy(AircraftState aircraft, string end, string blocked, bool localStaffed)
+    private static string CombinedClearWhy(AircraftState aircraft, string end, bool localStaffed)
     {
-        string traffic = blocked.Length == 0 ? "no traffic" : blocked;
         string reason = localStaffed ? $"runway {end} inactive, Local not asked; clear" : $"combined position, runway {end} clear";
-        return $"{reason} ({traffic}); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
+        return $"{reason} (no traffic); cross at {aircraft.Ground.CurrentTaxiway ?? "the bar"}";
     }
 
     public void EndPass(AiRuleScope scope) => scope.CloseVanished(AiAnomalyKind.CoordinationTimeout, _timedOut);
