@@ -96,6 +96,40 @@ public class DeskTests
     }
 
     [Fact]
+    public void AnswerWithAnInstruction_IsNotGivenOnTheTickThatNoticesIt_NorBeforeTheThinkTimeFromTheFirstAsk()
+    {
+        var instruction = new Instruction.Cross("28R");
+        var why = new Reason(Rule, "test");
+        double think = Pacing.ThinkSeconds("AAL1", Rule);
+        _desk.BeginTick(100, Window);
+        Assert.Null(_desk.TryAnswer("AAL1", instruction, why, 100 - Ample));
+
+        _desk.BeginTick(101, Window);
+        Assert.Null(_desk.TryAnswer("AAL1", instruction, why, 101.001 - think));
+        Assert.Empty(_desk.IssuedThisTick);
+
+        _desk.BeginTick(102, Window);
+        Assert.NotNull(_desk.TryAnswer("AAL1", instruction, why, 102 - think));
+    }
+
+    [Fact]
+    public void AnswerWithAnInstruction_IsNumberedAndListed_AndDoesNotStand()
+    {
+        var instruction = new Instruction.Cross("28R");
+        var why = new Reason(Rule, "test");
+        _desk.BeginTick(0, Window);
+        _desk.Notice(Rule, "AAL1");
+
+        _desk.BeginTick(Ample, Window);
+        IssuedInstruction issued = Assert.IsType<IssuedInstruction>(_desk.TryAnswer("AAL1", instruction, why, 0));
+
+        Assert.Equal(new IssuedInstruction(1, "OAK_TWR", "AAL1", instruction, why), issued);
+        Assert.Equal([issued], _desk.IssuedThisTick);
+        Assert.False(_desk.IsStanding(Rule, "AAL1"));
+        Assert.Equal(issued.Number, _memories.For("AAL1").InFlight);
+    }
+
+    [Fact]
     public void CallToAnotherPosition_TakesTheFrequency_AndPutsNothingInFlight()
     {
         AircraftMemory memory = _memories.For("AAL1");

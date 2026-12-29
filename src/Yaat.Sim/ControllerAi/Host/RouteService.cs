@@ -72,7 +72,7 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
 
         return new WordedRoute
         {
-            Ticket = TicketFor(new TicketedRoute(aircraft, layout, planned with { Route = resolved }, said) { Canonical = worded.Canonical }),
+            Ticket = TicketFor(new TicketedRoute(aircraft, layout, planned with { Route = resolved }, said)),
             Taxiways = worded.Taxiways,
             Route = said,
             AgainstTheFlow = IsAgainstTheFlow(asked, resolved),
@@ -86,13 +86,6 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     /// <returns>The route.</returns>
     /// <exception cref="ArgumentException">This service gave no such ticket.</exception>
     internal TaxiRoute RouteOf(int ticket) => Given(ticket).Planned.Route;
-
-    /// <summary>The command whose words give the route a ticket was given for.</summary>
-    /// <param name="ticket">A ticket of a route in words (<see cref="Word"/>) of this service.</param>
-    /// <returns>The command.</returns>
-    /// <exception cref="ArgumentException">This service gave no such ticket, or gave it for a route not in words.</exception>
-    internal string CanonicalOf(int ticket) =>
-        Given(ticket).Canonical ?? throw new ArgumentException($"Route ticket {ticket} is of a route not put into words", nameof(ticket));
 
     private bool CostsTooMuchLonger(AircraftState aircraft, FieldRoute routers, FieldRoute said)
     {
@@ -172,9 +165,6 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     {
         /// <summary>The router's route from where the aircraft stands, as it was found: neither a reroute nor what words give.</summary>
         public bool IsRoutersOwn { get; init; }
-
-        /// <summary>The command whose words give the route; null for a route not put into words.</summary>
-        public string? Canonical { get; init; }
 
         public AircraftCategory Category => AircraftCategorization.Categorize(Aircraft.AircraftType);
 

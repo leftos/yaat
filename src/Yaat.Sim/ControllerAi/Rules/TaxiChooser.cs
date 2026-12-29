@@ -13,10 +13,13 @@ namespace Yaat.Sim.ControllerAi.Rules;
 internal abstract record TaxiDecision
 {
     /// <summary>Issue the taxi.</summary>
-    /// <param name="Canonical">The command.</param>
     /// <param name="Route">The route its words resolve to.</param>
     /// <param name="Why">What to add to the rationale; empty for the first choice.</param>
-    internal sealed record Clear(string Canonical, TaxiRoute Route, string Why) : TaxiDecision;
+    internal sealed record Clear(TaxiRoute Route, string Why) : TaxiDecision
+    {
+        /// <summary>The core's taxi.</summary>
+        public required Instruction.Taxi Taxi { get; init; }
+    }
 
     /// <summary>Stand by: every route within the cost bound meets other traffic, or no route can be put into words.</summary>
     /// <param name="Said">The reason the crew hears, whose coded form the command carries.</param>
@@ -25,9 +28,15 @@ internal abstract record TaxiDecision
     /// <param name="NeverEnds">Why nothing the AI does ends the wait, the anomaly's detail; null for a wait that ends.</param>
     internal sealed record Hold(SaidReason Said, string Logged, IReadOnlySet<string> WaitsOn, string? NeverEnds) : TaxiDecision
     {
+        /// <summary>The core's standby as an instruction.</summary>
+        public required Instruction.Standby Standby { get; init; }
+
         /// <summary>The core's standby, with the reason the crew hears for it.</summary>
         internal static Hold Of(TaxiChoice.Standby standby, SaidReason said) =>
-            new(said, standby.Logged, standby.Blockers.ToHashSet(StringComparer.Ordinal), standby.NeverEnds);
+            new(said, standby.Logged, standby.Blockers.ToHashSet(StringComparer.Ordinal), standby.NeverEnds)
+            {
+                Standby = new Instruction.Standby(standby.Cause, standby.Blockers),
+            };
     }
 
     /// <summary>
@@ -103,7 +112,7 @@ internal static class TaxiChooser
 
         var clear = (TaxiDecision.Clear)decision;
         string rationale = (clear.Why.Length == 0) ? why : $"{why}; {clear.Why}";
-        if (!scope.TryAnswer(ask.Aircraft, ask.Memo, clear.Canonical, new AiIntent(ask.Rule, rationale), ask.Request))
+        if (!scope.TryAnswer(ask, clear.Taxi, rationale, standbySaid: null))
         {
             return TaxiAnswerOutcome.NotSaid;
         }
@@ -151,8 +160,7 @@ internal static class TaxiChooser
 
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
         {
-            var standby = new AiIntent(ask.Rule, $"taxi requested; standby: {hold.Logged}");
-            scope.TryStandBy(ask.Aircraft, ask.Memo, hold.Said, standby, ask.Request);
+            scope.TryAnswer(ask, hold.Standby, $"taxi requested; standby: {hold.Logged}", hold.Said);
         }
     }
 
@@ -196,16 +204,18 @@ internal static class TaxiChooser
         public TaxiDecision DecisionOf(TaxiChoice choice) =>
             choice switch
             {
-                TaxiChoice.Issue issue => new TaxiDecision.Clear(
-                    _routes.CanonicalOf(issue.Route.Ticket),
-                    _routes.RouteOf(issue.Route.Ticket),
-                    issue.Why
-                ),
+                TaxiChoice.Issue issue => ClearOf(issue),
                 TaxiChoice.Reserved => new TaxiDecision.Reserved(
                     _reservation ?? throw new InvalidOperationException($"{_ask.Aircraft.Callsign} is held for a reservation no route entered")
                 ),
                 _ => throw new UnreachableException($"{choice.GetType().Name} is neither a taxi to issue nor one held for a reservation"),
             };
+
+        private TaxiDecision.Clear ClearOf(TaxiChoice.Issue issue)
+        {
+            var taxi = new Instruction.Taxi(issue.Route.Taxiways, Question.Goal, issue.Route.Ticket);
+            return new TaxiDecision.Clear(_routes.RouteOf(taxi.Ticket), issue.Why) { Taxi = taxi };
+        }
 
         /// <summary>What the crew hears of the standby, with the traffic as it is now.</summary>
         public SaidReason Said(TaxiChoice.Standby standby) =>

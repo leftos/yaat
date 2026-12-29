@@ -27,7 +27,7 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     private double _nowSeconds;
     private double _effectWindowSeconds;
 
-    /// <summary>What <see cref="TryIssue"/> and <see cref="TryGive"/> gave out this tick, in order.</summary>
+    /// <summary>What <see cref="TryIssue"/>, <see cref="TryGive"/> and an instruction's answer gave out this tick, in order.</summary>
     public IReadOnlyList<IssuedInstruction> IssuedThisTick => _issued;
 
     /// <summary>The position's id.</summary>
@@ -128,17 +128,8 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// one that was refused or lost is given anew.
     /// </summary>
     /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
-    public IssuedInstruction? TryGive(string aircraftId, Instruction instruction, Reason why)
-    {
-        if (TryInstruct(memories.For(aircraftId), aircraftId, why.Rule) is not { } number)
-        {
-            return null;
-        }
-
-        var issued = new IssuedInstruction(number, positionId, aircraftId, instruction, why);
-        _issued.Add(issued);
-        return issued;
-    }
+    public IssuedInstruction? TryGive(string aircraftId, Instruction instruction, Reason why) =>
+        (TryInstruct(memories.For(aircraftId), aircraftId, why.Rule) is { } number) ? Record(number, aircraftId, instruction, why) : null;
 
     /// <summary>
     /// The number of an instruction the host words itself, once the rule's think time is over and the frequency is free. The
@@ -167,6 +158,20 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
         bool noticedEarlier = _nowSeconds > memory.ThinkingSinceSeconds;
         return (noticedEarlier && TryTransmitAfter(firstAskedAtSeconds, aircraftId, rule)) ? MarkIssued(memory) : null;
     }
+
+    /// <summary>
+    /// <see cref="TryAnswer(AircraftMemory, string, string, double)"/> for an answer the core words as an instruction. It does not
+    /// stand: once it is settled the rule may act for the aircraft again.
+    /// </summary>
+    /// <param name="aircraftId">The aircraft's id.</param>
+    /// <param name="instruction">The answer.</param>
+    /// <param name="why">Why, and the rule whose think time it is.</param>
+    /// <param name="firstAskedAtSeconds">When the pilot first asked.</param>
+    /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
+    public IssuedInstruction? TryAnswer(string aircraftId, Instruction instruction, Reason why, double firstAskedAtSeconds) =>
+        (TryAnswer(memories.For(aircraftId), aircraftId, why.Rule, firstAskedAtSeconds) is { } number)
+            ? Record(number, aircraftId, instruction, why)
+            : null;
 
     /// <summary>
     /// Takes the frequency for something that is no instruction to the aircraft, a call to another position about it, once the
@@ -199,6 +204,13 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
 
         pacing.MarkTransmitted(_nowSeconds);
         return true;
+    }
+
+    private IssuedInstruction Record(long number, string aircraftId, Instruction instruction, Reason why)
+    {
+        var issued = new IssuedInstruction(number, positionId, aircraftId, instruction, why);
+        _issued.Add(issued);
+        return issued;
     }
 
     private long MarkIssued(AircraftMemory memory)

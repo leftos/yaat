@@ -68,6 +68,9 @@ internal static class TaxiInstruction
             DispatchOf(scope)
         );
 
+    /// <summary>The <c>TAXI</c> naming <paramref name="taxiways"/> and then where it goes: <c>TAXI T U W 30</c>.</summary>
+    public static string CanonicalOf(IReadOnlyList<string> taxiways, TaxiDestination to) => $"TAXI {string.Join(' ', [.. taxiways, to.Token])}";
+
     /// <summary>
     /// The <c>TAXI</c> that names the taxiways of <paramref name="planned"/>, and the route it resolves to. To a runway, a last
     /// taxiway that is a numbered variant of the one before it is left out first (the connector onto the approach end, 7110.65
@@ -150,7 +153,7 @@ internal static class TaxiInstruction
     private static ExplicitTaxi? Resolve(TaxiWording wording, List<string> taxiways)
     {
         (AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned) = wording;
-        string canonical = $"TAXI {string.Join(' ', [.. taxiways, planned.Destination.Token])}";
+        string canonical = CanonicalOf(taxiways, planned.Destination);
         CompoundCommand? parsed = CommandParser.ParseCompound(canonical).Value;
         if (parsed?.Blocks.SelectMany(block => block.Commands).OfType<TaxiCommand>().FirstOrDefault() is not { } taxi)
         {

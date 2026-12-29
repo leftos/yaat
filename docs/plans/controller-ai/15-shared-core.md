@@ -424,9 +424,11 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
-**As built so far:** `Contact` and `Cross` are the instructions. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core. `Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
+**As built so far:** `Contact`, `Taxi`, `Standby` and `Cross` are the instructions; `Standby` has no `Stand` yet. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core.
 
-`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute` and `NoRoute`. `Taxi` and `Standby` are not instructions yet: `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`).
+`Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
+
+`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute` and `NoRoute`. `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`), from which `TaxiChooser` makes `Taxi` or `Standby` and gives it at the desk; `Host/InstructionWords` words it, `Standby` with the reason the host words (`ForStandby`).
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -461,7 +463,7 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), the bar and time of the crossing last cleared or asked for, the taxi issued that the aircraft has not been assigned yet (`RememberedTaxi`), the taxi request that waits (`RememberedStandby`) and when the request whose wait never ends was first made.
 
-A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The "handed to Local" intent is read from it. `Desk.TryGive` gives an instruction that does not stand, as Ground's `Cross` is.
+A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The "handed to Local" intent is read from it. `Desk.TryGive` gives an instruction that does not stand, as Ground's `Cross` is, and `Desk.TryAnswer` with an instruction gives one that answers a pilot's request, as `Taxi` and `Standby` do.
 
 Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read; the memo's `IssuedTaxi` keeps the route itself, and setting it is what writes the core's copy, and it keeps the words of the held taxi. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
 
@@ -578,7 +580,7 @@ Notes on single steps:
   Part 2 is the picture carrying what the route check needs, and the core finding route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`). Part 3 makes `TaxiRouteConflicts` a shell over them and moves the issued taxi into `AircraftMemory`; the taxi time is the core's `RouteConflicts.TaxiSeconds`, and the leg a stopped aircraft blocks is `RouteConflict.Leg`.
 - **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`. The second is built: the core's choice (`Rules/TaxiChoice` over `Rules/TaxiQuestion`), `StandbyCause`, the picture's `PilotAsk` and the waiting request in `AircraftMemory`.
 
-  The third is built: `TaxiChooser` is the shell over that choice, the held taxi and the wait that never ends are read from `AircraftMemory` while the memo keeps the words, and `Host/RouteService` words the routes. The fourth, the `Taxi` and `Standby` instructions, is left.
+  The third is built: `TaxiChooser` is the shell over that choice, the held taxi and the wait that never ends are read from `AircraftMemory` while the memo keeps the words, and `Host/RouteService` words the routes. The fourth is built: `Taxi` and `Standby` are core instructions, given at the desk and worded by `Host/InstructionWords`.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.

@@ -91,7 +91,27 @@ public sealed class AiRuleScope
     /// words go with the request (<see cref="AiCommandRequest.StandbyWords"/>), so what is said is what the command carries.
     /// </summary>
     internal bool TryStandBy(AircraftState aircraft, AiAircraftMemo memo, SaidReason? reason, AiIntent intent, PilotPendingRequest request) =>
-        Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null) : new Wording($"STBY {reason.Coded}", reason.Words), intent, request);
+        Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null) : WordingOf(InstructionWords.ForReason(reason)), intent, request);
+
+    /// <summary>
+    /// <see cref="TryAnswer"/> with a core instruction: <see cref="Desk"/> gives it, and its words are sent.
+    /// </summary>
+    /// <param name="ask">The request answered.</param>
+    /// <param name="instruction">The answer.</param>
+    /// <param name="detail">The rationale.</param>
+    /// <param name="standbySaid">The reason the crew hears of a standby; null for every other instruction.</param>
+    /// <returns>False when the rule must try again on a later tick.</returns>
+    internal bool TryAnswer(TaxiAsk ask, Instruction instruction, string detail, SaidReason? standbySaid)
+    {
+        var why = new Reason(ask.Rule, detail);
+        if (Desk.TryAnswer(ask.Aircraft.Callsign, instruction, why, ask.Request.FirstRequestedAtSeconds) is not { } issued)
+        {
+            return false;
+        }
+
+        Wording wording = WordingOf(instruction, standbySaid);
+        return Send(issued.AircraftId, ask.Memo, wording, new AiIntent(why.Rule, why.Detail), issued.Number);
+    }
 
     /// <summary>Words an instruction a core rule gave at <see cref="Desk"/> and issues it.</summary>
     internal void Send(IssuedInstruction issued) =>
@@ -113,6 +133,19 @@ public sealed class AiRuleScope
 
     /// <summary>A command's text, with the words of the reason a standby carries.</summary>
     private readonly record struct Wording(string Canonical, PilotSpeechText? StandbyWords);
+
+    private static Wording WordingOf(Instruction instruction, SaidReason? standbySaid)
+    {
+        if (instruction is not Instruction.Standby standby)
+        {
+            return new Wording(InstructionWords.For(instruction), null);
+        }
+
+        SaidReason said = standbySaid ?? throw new ArgumentNullException(nameof(standbySaid), "A standby is sent with its reason");
+        return WordingOf(InstructionWords.ForStandby(standby, said));
+    }
+
+    private static Wording WordingOf((string Canonical, PilotSpeechText Words) standby) => new(standby.Canonical, standby.Words);
 
     private bool Answer(AircraftState aircraft, AiAircraftMemo memo, Wording wording, AiIntent intent, PilotPendingRequest request) =>
         Send(aircraft.Callsign, memo, wording, intent, Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.FirstRequestedAtSeconds));
