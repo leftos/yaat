@@ -10,12 +10,6 @@ namespace Yaat.Sim.ControllerAi.Gates;
 /// <summary>What the tower gates read off one aircraft: the runway it uses and from which end.</summary>
 internal static class GateTraffic
 {
-    /// <summary>Track difference from the runway heading at which a departure has turned to avert any conflict (7110.65 3-9-6.a).</summary>
-    public const double TurnedAwayDeg = 30;
-
-    /// <summary>The longest wake turbulence interval there is (7110.65 3-9-6.j.1, 3-9-7.a.3(a)).</summary>
-    private const double LongestWakeSeconds = 240;
-
     /// <summary>Whether two runways are the same pavement, either end.</summary>
     public static bool IsSamePavement(RunwayInfo a, RunwayInfo b) =>
         NavigationDatabase.AirportIdsMatch(a.AirportId, b.AirportId) && a.Id.Overlaps(b.Id);
@@ -42,7 +36,7 @@ internal static class GateTraffic
         {
             LowApproachPhase pass => pass.OverRunway,
             GoAroundPhase goAround => goAround.OverRunway,
-            TouchAndGoPhase or StopAndGoPhase when aircraft.LastRunwayUse is { } use => RecordedRunway(use, inputs),
+            TouchAndGoPhase or StopAndGoPhase when aircraft.LastRunwayUse is { IsBrokenOff: false } use => RecordedRunway(use, inputs),
             _ => null,
         };
 
@@ -74,7 +68,7 @@ internal static class GateTraffic
     /// </summary>
     public static bool IsDepartingOver(AircraftState aircraft, RunwayInfo runway, GateInputs inputs)
     {
-        if (aircraft.LastRunwayUse is not null)
+        if (aircraft.LastRunwayUse is { IsBrokenOff: false })
         {
             return (DepartedRunway(aircraft, inputs) is { } departed) && IsSameEnd(departed, runway);
         }
@@ -95,13 +89,13 @@ internal static class GateTraffic
     /// <summary>
     /// The runway the aircraft's recorded use names (7110.65 3-8-2), while the aircraft is still departing over it: at any height,
     /// climbing or level, over the pavement or beside it, until it is past the runway end or has turned away. Null for a use older than
-    /// <see cref="LongestWakeSeconds"/>, after which an aircraft along the runway is there on another task.
+    /// <see cref="LastRunwayUse.LongestWakeSeconds"/>, after which an aircraft along the runway is there on another task.
     /// </summary>
     private static RunwayInfo? DepartedRunway(AircraftState aircraft, GateInputs inputs)
     {
         if (
-            (aircraft.LastRunwayUse is not { AirborneAtSeconds: { } airborneAt } use)
-            || (inputs.NowSeconds - airborneAt > LongestWakeSeconds)
+            (aircraft.LastRunwayUse is not { AirborneAtSeconds: { } airborneAt, IsBrokenOff: false } use)
+            || (inputs.NowSeconds - airborneAt > LastRunwayUse.LongestWakeSeconds)
             || (RecordedRunway(use, inputs) is not { } runway)
         )
         {
@@ -124,9 +118,9 @@ internal static class GateTraffic
         return (alongFt >= 0) && (alongFt <= runway.PavementLengthFt);
     }
 
-    /// <summary>Whether an airborne aircraft's track has left the runway heading by <see cref="TurnedAwayDeg"/> or more.</summary>
+    /// <summary>Whether an airborne aircraft's track has left the runway heading by <see cref="LastRunwayUse.TurnedAwayDeg"/> or more.</summary>
     public static bool HasTurnedAway(AircraftState aircraft, RunwayInfo runway) =>
-        !aircraft.IsOnGround && (aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) >= TurnedAwayDeg);
+        !aircraft.IsOnGround && (aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) >= LastRunwayUse.TurnedAwayDeg);
 
     /// <summary>
     /// The steady headwind on the runway in use in knots, negative for a tailwind; none in still air or when the wind's direction is

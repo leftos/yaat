@@ -301,14 +301,25 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     }
 
     /// <summary>
-    /// A go-around ended short of its landing threshold and still flying along the runway writes its use for when it gets there at
-    /// its present ground speed; one that turned away never uses the runway.
+    /// A go-around ended short of its landing threshold and still flying along the runway writes its use as still to come, for
+    /// when it gets there at its present ground speed; one that turned away never uses the runway.
     /// </summary>
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
-        if ((PastThresholdNm(ctx) is { } pastNm) && (_tickedAtSeconds is { } now) && (ctx.Aircraft.GroundSpeed > 0))
+        if ((PastThresholdNm(ctx) is not { } pastNm) || (_tickedAtSeconds is not { } now) || (ctx.Aircraft.GroundSpeed <= 0))
         {
-            WriteRunwayUse(ctx, now + (Math.Max(0, -pastNm) / ctx.Aircraft.GroundSpeed * 3600.0));
+            return;
+        }
+
+        if (pastNm >= 0)
+        {
+            WriteRunwayUse(ctx, now);
+        }
+        else if (!_runwayUseWritten && (_runway is { } runway))
+        {
+            _runwayUseWritten = true;
+            LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+            GroundFrame.RecordExpectedRunwayUse(ctx.Aircraft, runway, threshold, now - (pastNm / ctx.Aircraft.GroundSpeed * 3600.0));
         }
     }
 

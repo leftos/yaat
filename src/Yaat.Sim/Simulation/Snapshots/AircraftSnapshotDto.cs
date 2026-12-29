@@ -477,27 +477,6 @@ public sealed class TowerPlanDto
     public int? ClosedTraffic { get; init; }
 }
 
-/// <summary>A <see cref="Yaat.Sim.LastRunwayUse"/>.</summary>
-public sealed class LastRunwayUseDto
-{
-    public required string AirportId { get; init; }
-    public required string Designator { get; init; }
-    public double? RollStartedAtSeconds { get; init; }
-    public double? AirborneAtSeconds { get; init; }
-
-    /// <summary>Feet from the pavement end in use to where the takeoff roll began; left out of the JSON while null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? RollStartedAlongFt { get; init; }
-
-    /// <summary>Feet from the pavement end in use to where the aircraft lifted off; left out of the JSON while null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? AirborneAlongFt { get; init; }
-
-    /// <summary>Feet from the pavement end in use to where a touch-and-go or stop-and-go touched down; left out of the JSON while null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? TouchedDownAlongFt { get; init; }
-}
-
 public sealed class TrackOwnerDto
 {
     public required string Callsign { get; init; }

@@ -1642,6 +1642,9 @@ public sealed class LowApproachPhaseDto : PhaseDto
     public required double RunwayHeadingDeg { get; init; }
     public required bool ClimbingOut { get; init; }
 
+    /// <summary>Scenario seconds of the low approach's latest tick; absent reads as not yet ticked.</summary>
+    public double? TickedAtSeconds { get; init; }
+
     /// <summary>The low approach has crossed the landing threshold and counted its runway operation; written only when true,
     /// and absent reads as not yet crossed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

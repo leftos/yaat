@@ -32,14 +32,14 @@ internal sealed record LeadDeparture(RunwayInfo Runway, double? RollStartedAtSec
 
     /// <summary>
     /// The departure <paramref name="lead"/> has made, or null when it made none. The runway and times are those of its
-    /// <see cref="AircraftState.LastRunwayUse"/>, wherever it flies now. An aircraft with no recorded use counts only while it
+    /// <see cref="AircraftState.LastRunwayUse"/>, wherever it flies now. An aircraft with no recorded use, or a broken-off one, counts only while it
     /// rolls for takeoff or climbs over a runway, with no times.
     /// </summary>
     /// <param name="lead">The aircraft ahead.</param>
     /// <param name="inputs">The gate's inputs.</param>
     public static LeadDeparture? MadeBy(AircraftState lead, GateInputs inputs)
     {
-        if (lead.LastRunwayUse is { } use)
+        if (lead.LastRunwayUse is { IsBrokenOff: false } use)
         {
             return (GateTraffic.RecordedRunway(use, inputs) is { } runway)
                 ? new LeadDeparture(runway, use.RollStartedAtSeconds, use.AirborneAtSeconds, use.RollStartedAlongFt ?? 0)

@@ -54,6 +54,7 @@ The sum for a jet from the hold short (26 + 31 = 57 s to airborne) agrees with N
 **Ruling, takeoff behind a departure or a lander.** The preceding traffic must meet 3-9-6 at the *earliest* roll start, with 5 s to spare (JUDGEMENT).
 
 - The regulation gives no seconds. It asks for "reasonable assurance" at the start of the roll (3-9-5) and that separation "will exist" at the threshold (3-10-6.a). What must exist is REG: 3,000, 4,500 or 6,000 ft, the runway end, or clear of the runway.
+- A flying leader is projected along the runway at only the part of its ground speed that lies along it, never backwards.
 - 10 s is chosen because it reproduces K2: rolling at 2.0 NM and 140 kt leaves 51.4 s, and the B738 needs 41.5 s, so 9.9 s is spare.
 - The cut-offs are distances for jet finals. For a Category I or II arrival use time alone (NT15): a C172 at 2 NM and 65 kt is 111 s away.
 - A departure not yet cleared is not anticipated by the landing gate. An aircraft in position, or taxiing to it, closes it, cleared for takeoff or not, until it starts its takeoff roll or leaves the runway (3-10-5.e.1).
@@ -254,6 +255,7 @@ A leader on a parallel that has not started its roll counts only once it holds a
 - `IsReactionDelay` entries count as issued: a pending LUAW is an aircraft taxiing to line up, and a pending landing clearance closes LUAW at OAK.
 - A pending cancel or go-around does **not** release anything until the aircraft complies.
 - A controller-authored WAIT or BEHIND is not a clearance yet; do not count it. Its own check runs when it fires.
+- An aircraft still at the bar in the second its line-up or takeoff clearance takes effect counts as lining up, for the takeoff and landing gates and from the other end.
 - Commands still in the transmit queue are invisible on the aircraft. The executor must pass them in, so slice 2's brief has to say so.
 
 **Worked case, OAK 28R.** `CLAND` is issued to an arrival with 4 s of reaction delay left. In that window the LUAW gate must report `LandingClearanceOutstanding`. Reading phases alone, it would line someone up in front of a cleared arrival.
@@ -266,6 +268,8 @@ A leader on a parallel that has not started its roll counts only once it holds a
 
   A landing is bound by the departed wake as a takeoff is (3-9-6.j and .k), but owes neither the 3-9-6.m interval, which names takeoffs, nor the one behind a category H from an intersection (3-9-7.a.1). Slice 1: block opposite-direction traffic outright.
 - **A low approach or go-around ahead** has no takeoff roll time. For distance it is a departure once past the threshold (3-8-2). Until then an arrival ahead that is going around, or means to do something other than land to a full stop, closes the landing gate with no opening time.
+
+  From the other end, a go-around or low approach is opposite-direction traffic short of its landing threshold too, however slowly it flies, until it passes the threshold or turns 30° away. One that ended short of the threshold (a use still to come) counts on the same terms, at most 240 s past the predicted crossing. A turn toward a close parallel is no turn away until that centreline is crossed, and an aircraft holding its place has not turned.
 - **Displaced thresholds** (3-9-6.i): only if flight paths cross between an arrival and a departure. State it as not modelled. It should not arise at SFO's 300 ft on the 28s.
 - **Go-around protection across runways** (NT4) is not in these gates. 13 makes it a planner constraint; slice 2's brief must carry it, or the AI repeats the notes' most frequent disqualifying error.
 - **OAK 10 and 12 count as one runway for jet departures** (SOP 4-1.f), so "same runway" needs a facility lookup.

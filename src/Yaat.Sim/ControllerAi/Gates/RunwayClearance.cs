@@ -35,6 +35,13 @@ internal static class RunwayClearance
     }
 
     /// <summary>
+    /// Whether the aircraft is lining up on <paramref name="runway"/>'s end (<see cref="IsLiningUp"/>) or going onto it from its bar
+    /// (<see cref="IsGoingOnFromTheBar"/>).
+    /// </summary>
+    public static bool IsLiningUpOrGoingOn(AircraftState aircraft, RunwayInfo runway) =>
+        IsLiningUp(aircraft, runway) || ((EndGoingOnFromTheBar(aircraft, runway) is { } end) && GateTraffic.IsSameEnd(end, runway));
+
+    /// <summary>
     /// Whether the aircraft is cleared for takeoff on <paramref name="runway"/>'s end and not rolling yet: at the hold short, taxiing,
     /// lining up, lined up, or running up its engines on the centreline.
     /// </summary>
@@ -55,18 +62,18 @@ internal static class RunwayClearance
     }
 
     /// <summary>
-    /// The end of <paramref name="pavement"/> the aircraft lines up on or is cleared onto, the end it is oriented to first; null when it
-    /// is neither.
+    /// The end of <paramref name="pavement"/> the aircraft lines up on, is cleared onto or goes onto from its bar
+    /// (<see cref="IsLiningUpOrGoingOn"/>), the end it is oriented to first; null when it is none.
     /// </summary>
     public static RunwayInfo? ClearedEnd(AircraftState aircraft, RunwayInfo pavement)
     {
-        if (IsLiningUp(aircraft, pavement))
+        if (IsLiningUpOrGoingOn(aircraft, pavement))
         {
             return pavement;
         }
 
         RunwayInfo otherEnd = OtherEndOf(pavement);
-        return IsLiningUp(aircraft, otherEnd) ? otherEnd : null;
+        return IsLiningUpOrGoingOn(aircraft, otherEnd) ? otherEnd : null;
     }
 
     /// <summary><paramref name="pavement"/> oriented to its other end.</summary>

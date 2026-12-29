@@ -46,7 +46,7 @@ internal static class CrossingWakeRows
     /// <summary>Cleared for takeoff with no roll recorded, or giving its takeoff up.</summary>
     private static bool HasNotFlown(AircraftState other, CrossedRunway runway) =>
         (other.Phases?.CurrentPhase is RejectedTakeoffPhase)
-        || ((other.LastRunwayUse is null) && RunwayClearance.IsClearedForTakeoff(other, runway.Runway));
+        || ((other.LastRunwayUse is null or { IsBrokenOff: true }) && RunwayClearance.IsClearedForTakeoff(other, runway.Runway));
 
     /// <summary>One that made no takeoff roll flew in over the path, wherever that lies.</summary>
     private static bool BeganPastThePath(AircraftState other, LeadDeparture made, CrossedRunway runway) =>
@@ -54,7 +54,7 @@ internal static class CrossingWakeRows
 
     /// <summary>Whether it came to the runway in the air: by its record, or with none by its phase.</summary>
     private static bool FlewIn(AircraftState other) =>
-        other.LastRunwayUse is { } use
+        other.LastRunwayUse is { IsBrokenOff: false } use
             ? use.RollStartedAtSeconds is null
             : other.Phases?.CurrentPhase is GoAroundPhase or LowApproachPhase or TouchAndGoPhase or StopAndGoPhase;
 

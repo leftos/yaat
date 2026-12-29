@@ -113,8 +113,6 @@ internal static class LandingRows
             return false;
         }
 
-        return RunwayClearance.IsClearedForTakeoff(other, inputs.Runway)
-            || ((RunwayClearance.EndGoingOnFromTheBar(other, inputs.Runway) is { } end) && GateTraffic.IsSameEnd(end, inputs.Runway))
-            || RunwayClearance.IsLiningUp(other, inputs.Runway);
+        return RunwayClearance.IsClearedForTakeoff(other, inputs.Runway) || RunwayClearance.IsLiningUpOrGoingOn(other, inputs.Runway);
     }
 }

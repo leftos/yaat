@@ -95,7 +95,7 @@ internal static class ArrivalTraffic
 
     /// <summary>Lifted off this runway and still over it, whatever its phase says: the departure rules judge it.</summary>
     private static bool IsRecordedDeparture(AircraftState aircraft, GateInputs inputs) =>
-        (aircraft.LastRunwayUse is not null) && GateTraffic.IsDepartingOver(aircraft, inputs.Runway, inputs);
+        (aircraft.LastRunwayUse is { IsBrokenOff: false }) && GateTraffic.IsDepartingOver(aircraft, inputs.Runway, inputs);
 
     private static bool IsAssigned(AircraftState aircraft, GateInputs inputs) =>
         ((GateTraffic.KeptRunway(aircraft, inputs) ?? aircraft.Phases?.AssignedRunway) is { } own) && GateTraffic.IsSameEnd(own, inputs.Runway);

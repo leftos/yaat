@@ -1929,12 +1929,11 @@ public sealed partial class SimulationEngine
 
     private void PreTick(AircraftState aircraft, double deltaSeconds)
     {
-        if (aircraft.Phases is null || aircraft.Phases.IsComplete)
+        GroundFrame.SettleExpectedUse(aircraft, Scenario?.ElapsedSeconds ?? 0);
+        if (aircraft.Phases is { IsComplete: false })
         {
-            return;
+            PhaseRunner.Tick(aircraft, BuildPhaseContext(aircraft, deltaSeconds));
         }
-
-        PhaseRunner.Tick(aircraft, BuildPhaseContext(aircraft, deltaSeconds));
     }
 
     /// <summary>The field elevation the phase context carries: the assigned runway's, else the field the aircraft is at or bound for.</summary>

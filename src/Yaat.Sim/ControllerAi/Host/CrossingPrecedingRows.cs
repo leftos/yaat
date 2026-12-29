@@ -189,7 +189,7 @@ internal static class CrossingPrecedingRows
 
     /// <summary>
     /// Released when its tail was past or when it lifted off, whichever came later; not at all when its roll began past the path, since it
-    /// never crossed it.
+    /// never crossed it. The second of a use broken off is a prediction that never came true, and no liftoff.
     /// </summary>
     private static CrossingPreceding? PastAndFlying(AircraftState other, double feetToClear, CrossedRunway runway)
     {
@@ -200,7 +200,7 @@ internal static class CrossingPrecedingRows
 
         double? pastIn = SecondsToFly(other, feetToClear);
         return Departing(
-            (pastIn is { } seconds) && (other.LastRunwayUse?.AirborneAtSeconds is { } liftoff)
+            (pastIn is { } seconds) && (other.LastRunwayUse is { IsBrokenOff: false, AirborneAtSeconds: { } liftoff })
                 ? Math.Max(seconds, liftoff - runway.Inputs.NowSeconds)
                 : pastIn
         );
@@ -208,7 +208,9 @@ internal static class CrossingPrecedingRows
 
     /// <summary>
     /// Whether an aircraft in the air took off from the crossing runway, or passes over it, and does not come back to land yet. A go-around or
-    /// low approach is on the runway it flies over (<see cref="GateTraffic.KeptRunway"/>), and a recorded use counts beyond the runway's end too.
+    /// low approach is on the runway it flies over (<see cref="GateTraffic.KeptRunway"/>), and a recorded use counts beyond the runway's end too. One
+    /// broken off counts as well, since it says from which runway's final the aircraft flies out, but it was never a use: the aircraft is also
+    /// looked for as one with no record is.
     /// </summary>
     private static bool IsClimbingOutFrom(AircraftState other, CrossedRunway runway)
     {
@@ -220,14 +222,21 @@ internal static class CrossingPrecedingRows
         Phase? phase = other.Phases?.CurrentPhase;
         if (other.LastRunwayUse is { } use)
         {
-            return (runway.Inputs.NowSeconds - use.AirborneAtSeconds <= CrossingTrafficRows.HorizonSeconds)
-                && !IsComingBack(phase)
-                && IsOnEnd(GateTraffic.RecordedRunway(use, runway.Inputs), runway);
+            bool climbsOutByUse = IsClimbingOutByUse(use, phase, runway);
+            if (climbsOutByUse || !use.IsBrokenOff)
+            {
+                return climbsOutByUse;
+            }
         }
 
         return (IsClimbOut(phase) && IsOnEnd(GateTraffic.NamedRunway(other, runway.Inputs), runway))
             || GateTraffic.IsDepartingOver(other, runway.Runway, runway.Inputs);
     }
+
+    private static bool IsClimbingOutByUse(LastRunwayUse use, Phase? phase, CrossedRunway runway) =>
+        (runway.Inputs.NowSeconds - use.AirborneAtSeconds <= CrossingTrafficRows.HorizonSeconds)
+        && !IsComingBack(phase)
+        && IsOnEnd(GateTraffic.RecordedRunway(use, runway.Inputs), runway);
 
     private static bool IsClimbOut(Phase? phase) =>
         phase

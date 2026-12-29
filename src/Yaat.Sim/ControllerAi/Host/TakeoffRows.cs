@@ -69,7 +69,7 @@ internal static class TakeoffRows
     /// then landed, then the rest. Null when it does not use it, or only departs over it.
     /// </summary>
     private static SurfaceUse? SurfaceUseOf(AircraftState other, RunwayUseKind? kind, GateInputs inputs) =>
-        RunwayClearance.IsLiningUp(other, inputs.Runway) ? Untimed(other, SurfaceUseKind.LiningUp) : PresentUseOf(other, kind, inputs);
+        RunwayClearance.IsLiningUpOrGoingOn(other, inputs.Runway) ? Untimed(other, SurfaceUseKind.LiningUp) : PresentUseOf(other, kind, inputs);
 
     /// <summary>
     /// What <paramref name="other"/> does on the surface of the runway in use now, whatever clearance it holds to line up there: landed,

@@ -36,6 +36,12 @@ public sealed class LowApproachPhase : Phase
     /// </summary>
     private bool _thresholdCrossed;
 
+    /// <summary>The largest angle between track and runway heading at which a low approach still flies along its runway, in degrees.</summary>
+    private const double AlongRunwayMaxDeg = 30.0;
+
+    /// <summary>Scenario seconds of the latest tick; null before the first. A command ends the phase with a context that has no clock.</summary>
+    private double? _tickedAtSeconds;
+
     /// <summary>
     /// The runway this low approach is flown over, taken from the context at <see cref="OnStart"/> and kept, so a runway change
     /// to a diverging runway (<see cref="EnableRetargetToDifferentRunway"/>) never moves the threshold it counts at.
@@ -129,6 +135,7 @@ public sealed class LowApproachPhase : Phase
             RunwayHeadingDeg = _runwayHeading.Degrees,
             ClimbingOut = _climbingOut,
             ThresholdCrossed = _thresholdCrossed,
+            TickedAtSeconds = _tickedAtSeconds,
             Runway = _runway?.ToSnapshot(),
             AtOrAboveFt = AtOrAboveFt,
             RetargetToDifferentRunway = _retargetToDifferentRunway,
@@ -151,6 +158,7 @@ public sealed class LowApproachPhase : Phase
         phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);
         phase._climbingOut = dto.ClimbingOut;
         phase._thresholdCrossed = dto.ThresholdCrossed;
+        phase._tickedAtSeconds = dto.TickedAtSeconds;
         phase._runway = dto.Runway is null ? null : RunwayInfo.FromSnapshot(dto.Runway);
         phase._retargetToDifferentRunway = dto.RetargetToDifferentRunway;
         phase._retargetGateLat = dto.RetargetGateLat;
@@ -193,6 +201,7 @@ public sealed class LowApproachPhase : Phase
 
     public override bool OnTick(PhaseContext ctx)
     {
+        _tickedAtSeconds = ctx.ScenarioElapsedSeconds;
         CountThresholdCrossing(ctx);
         double agl = ctx.Aircraft.Altitude - _fieldElevation;
 
@@ -281,6 +290,34 @@ public sealed class LowApproachPhase : Phase
         }
 
         return complete;
+    }
+
+    /// <summary>
+    /// A low approach ended short of its landing threshold and still flying along the runway writes its use as still to come, for when
+    /// it gets there at its present ground speed; one that turned away never uses the runway. It is not counted as a runway operation.
+    /// </summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if (
+            _thresholdCrossed
+            || (_runway is not { } runway)
+            || (_tickedAtSeconds is not { } now)
+            || (ctx.Aircraft.GroundSpeed <= 0)
+            || (ctx.Aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) > AlongRunwayMaxDeg)
+        )
+        {
+            return;
+        }
+
+        LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+        double pastNm = GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, threshold, runway.TrueHeading);
+        if (pastNm >= 0)
+        {
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, runway, null, now, null);
+            return;
+        }
+
+        GroundFrame.RecordExpectedRunwayUse(ctx.Aircraft, runway, threshold, now - (pastNm / ctx.Aircraft.GroundSpeed * 3600.0));
     }
 
     /// <summary>

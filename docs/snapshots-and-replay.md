@@ -96,6 +96,8 @@ The table lists only the steps with a data *transform*; the authoritative full c
 
 `AircraftSnapshotDto.RunwayOperationCount` (left out of the JSON while 0) and `TowerPlan` (a `TowerPlanDto`, its two enums as numbers, left out while null) restore as none from an earlier snapshot, as do `LowApproachPhaseDto.ThresholdCrossed` (written only when true) and `LowApproachPhaseDto.Runway` (written only when there is one), with no schema bump. A low approach restored with no runway and not yet crossed counts its runway operation on its next tick.
 
+`LowApproachPhaseDto.TickedAtSeconds` is optional with no schema bump; absent, it reads as not yet ticked, and a low approach ended before its next tick writes no runway use.
+
 **A field left out while empty keeps old snapshots byte-identical.**
 
 `PhaseListDto.GivenUpExitTaxiways` (the taxiways the crew has said "unable" to on this landing — [landing-and-runway-exit.md](landing-and-runway-exit.md) § The given-up set) is `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`: written only when the set is non-empty, and then sorted (`StringComparer.OrdinalIgnoreCase`) so two runs holding the same set in a different hash order serialize identically; absent on read means none given up.
@@ -427,6 +429,8 @@ The restore plans again from the start pose and resumes the playback (`LineUpRes
 A follow restores its navigator (`FollowingPhaseDto.Navigator`) only when its follow route or clearing route resolved, and the playback resumes at that route's first `SetupSegment` after the restore (`FollowGroundOnGraphTests`). Snapshots written before the playback existed rebuild the primitive from the aircraft's pose, and such a reconstruction can trail the original on the same path.
 
 `AircraftSnapshotDto.LastRunwayUse` (`LastRunwayUseDto`) and `GoAroundPhaseDto.Runway`, `RunwayUseWritten` and `TickedAtSeconds` are additive and written only when set (no schema bump). An older snapshot restores no last runway use, and its go-around writes none. `LastRunwayUseDto.AirborneAlongFt` and `TouchedDownAlongFt` are optional: a use saved without them restores with neither place.
+
+`LastRunwayUseDto.ToCome` (a `RunwayUseToComeDto`: `ThresholdLatitude`, `ThresholdLongitude`, `RunwayTrueHeadingDeg`) is written only while the use is still to come or broken off, with no schema bump; its `BrokenOff` is optional, written only when true. A use saved without `ToCome` restores as already made.
 
 ## Phase polymorphism
 
@@ -808,6 +812,7 @@ ConsolidationState.cs          # Thread-safe manual consolidation overrides
 StateSnapshotDto.cs            # Top-level snapshot DTO + TimedSnapshot (elapsed + action index + state)
 LiveCheckpoint.cs              # A live room's compressed checkpoint (ElapsedSeconds, ActionIndex, Brotli JSON of a StateSnapshotDto); Capture / ToTimedSnapshot. Held on SimScenarioState.LiveCheckpoints
 AircraftSnapshotDto.cs         # Aircraft state DTO (~100 fields) + nested DTOs (TrackOwner, Tcp, Pointout, SharedState, student-frequency eligibility, etc.); AppliedTurnRateDegPerSec (ramp turn rate, omitted while null)
+LastRunwayUseDto.cs            # LastRunwayUseDto (AircraftSnapshotDto.LastRunwayUse) and RunwayUseToComeDto (its ToCome, for a use still to come or broken off)
 ControlTargetsDto.cs           # Control targets + NavigationTarget + altitude/speed restriction DTOs; AssignedSpeedFromMach and RevertAssignedSpeedFromMach, written only when true
 CommandQueueDto.cs             # CommandBlock/TrackedCommand/BlockTrigger/DeferredDispatch DTOs
 PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for all ~35 Phase subclasses; GroundNavigatorDto.Playback (GroundNavigatorPlaybackDto + PathPrimitiveDto: Straight/Bezier/SlowTurn) carries the navigator's mid-turn state

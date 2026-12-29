@@ -1542,6 +1542,9 @@ A pilot's request to the ground controller that is still open, as the picture sa
 **Bar (controller AI)**:
 A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
 
+**Broken-off use**:
+What a **Use to come** becomes when its aircraft turns away short of the threshold (`LastRunwayUse.IsBrokenOff`). It leaves no wake and is no traffic from the other end; only the crossing-runway rows still see the aircraft by it.
+
 **Coded form**:
 The text of an AI standby's reason as the command carries it after `STBY`, with airlines and types as codes (`traffic SWA on W`), beside its written and spoken words (`SaidReason`).
 
@@ -1591,7 +1594,7 @@ The check of whether an arrival may be cleared to land to a full stop now, givin
 Another aircraft that uses the runway in a judged arrival's direction, or may do so before it: a departure, another arrival or an aircraft in position (`LandingLeader`).
 
 **Last runway use**:
-What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these.
+What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these. It may be a **Use to come** or a **Broken-off use**.
 
 **Leader row**:
 Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure or arrival sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
@@ -1649,6 +1652,9 @@ The core's answer to a taxi request: a route to issue, a standby, or a wait for 
 
 **Ticket** (controller AI):
 The number the route service gives a route it found, good only with the service that gave it, so within one tick, and never saved or given twice (`RouteInMind.Ticket`).
+
+**Use to come**:
+A **Last runway use** not yet made: a go-around or low approach that ended short of its landing threshold and flies on toward it (`LastRunwayUse.IsToCome`).
 
 **Watch mode**:
 A person watching the controller AI work a room in the client, reading each command's reason and flagging moments for feedback (docs/plans/controller-ai/09-live-attach.md).

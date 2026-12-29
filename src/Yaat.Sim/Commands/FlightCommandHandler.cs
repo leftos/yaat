@@ -2661,7 +2661,6 @@ internal static class FlightCommandHandler
         int altitude = cmd.Altitude ?? (int)Math.Round(aircraft.Altitude);
         int speed = cmd.Speed ?? (int)Math.Round(aircraft.IndicatedAirspeed);
 
-        DropOpenRunwayUse(aircraft);
         ClearActiveProcedure(aircraft);
         aircraft.Targets.NavigationRoute.Clear();
         aircraft.Targets.ClearSequencedFixes();
@@ -2673,6 +2672,7 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
+        DropOpenRunwayUse(aircraft);
         aircraft.Ground.AssignedTaxiRoute = null;
         aircraft.Ground.TaxiEdgeTrail.Clear();
         aircraft.Targets.TurnRateOverride = null;
@@ -2707,12 +2707,12 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>
-    /// Drops a recorded runway use that has not got airborne: a warp ends the takeoff roll, and nothing would ever time the wake
-    /// behind it from a liftoff.
+    /// Drops a recorded runway use not made yet: a warp ends the takeoff roll, whose wake no liftoff would then time, and the flight toward
+    /// the threshold, which the new position says nothing of. After the phases are cleared, since a go-around writes such a use as it ends.
     /// </summary>
     private static void DropOpenRunwayUse(AircraftState aircraft)
     {
-        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null })
+        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null } or { ToCome: not null })
         {
             aircraft.LastRunwayUse = null;
         }
@@ -2774,7 +2774,6 @@ internal static class FlightCommandHandler
         }
 
         // Clear stale state from prior operations
-        DropOpenRunwayUse(aircraft);
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.
@@ -2783,6 +2782,7 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
+        DropOpenRunwayUse(aircraft);
         aircraft.Ground.AssignedTaxiRoute = null;
         aircraft.Ground.TaxiEdgeTrail.Clear();
         aircraft.Queue.Blocks.Clear();

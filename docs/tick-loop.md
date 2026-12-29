@@ -58,7 +58,7 @@ Physics ×4     sim TickPhysics(0.25)                                 (fixed cod
                └─ SimulationWorld.Tick(0.25, PreTick)
                    ├─ GroundConflictDetector.ApplySpeedLimits
                    ├─ [IsShadow] LiveTrafficKinematics.Advance + airborne latch, then continue (no PreTick, no physics — live-traffic.md)
-                   ├─ PreTick → PhaseRunner.Tick   (per aircraft)
+                   ├─ PreTick → GroundFrame.SettleExpectedUse, then PhaseRunner.Tick   (per aircraft)
                    └─ FlightPhysics.Update         (per aircraft)
 PostPhysics    SpineOrder.PostPhysics — the live server's 40-step order
                ├─ sim TickTaxiEdgeTrails                              each moving ground aircraft's TaxiEdgeTrail: the taxi edges it drove, oldest dropped past ~3,000 ft; nothing recorded on a runway roll (line-up, takeoff, rejected takeoff, landing, touch-and-go, stop-and-go); emptied when airborne or warped
@@ -190,7 +190,7 @@ For each aircraft, `FlightPhysics.Update(ac, deltaSeconds, …)` first refreshes
 
 ## Phases run **before** physics
 
-Inside `SimulationWorld.Tick(delta, preTick, …)`, the `preTick` callback constructs a `PhaseContext` and calls `PhaseRunner.Tick(phases, ctx)`. So per sub-tick:
+Inside `SimulationWorld.Tick(delta, preTick, …)`, the `preTick` callback calls `GroundFrame.SettleExpectedUse` (a runway use still to come is made, marked broken off or removed), then, for a running phase list, constructs a `PhaseContext` and calls `PhaseRunner.Tick(phases, ctx)`. So per sub-tick:
 
 1. `PhaseRunner.Tick` — phases write to `ControlTargets`.
 2. `GroundConflictDetector.ApplySpeedLimits` — caps target speed for proximity; ranks aircraft per runway first (runway user, then vacating, then the rest) so the lower rank yields.

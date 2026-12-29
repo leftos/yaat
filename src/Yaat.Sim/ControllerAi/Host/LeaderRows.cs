@@ -127,7 +127,7 @@ internal static class LeaderRows
     /// an aircraft still over a runway with no record is using it.
     /// </summary>
     private static LeaderDeparture? FromOtherEnd(AircraftState other, LeadDeparture made, RunwayInfo runway, Func<RunwayInfo, bool> pathsCross) =>
-        other.LastRunwayUse is null
+        other.LastRunwayUse is null or { IsBrokenOff: true }
             ? null
             : new LeaderDeparture(HeadOn(made.Runway, runway, pathsCross), FromOtherEnd: true, made.RollStartedAtSeconds, made.AirborneAtSeconds);
 

@@ -1,6 +1,8 @@
 using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Runways;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi.Gates;
@@ -69,7 +71,7 @@ internal static class OppositeDirection
 
     private static bool IsUsing(AircraftState other, RunwayInfo pavement, GateInputs inputs)
     {
-        if (IsClearedToLandFromTheOtherEnd(other, pavement))
+        if (IsClearedToLandFromTheOtherEnd(other, pavement) || IsComingFromTheOtherEnd(other, pavement, inputs))
         {
             return true;
         }
@@ -80,7 +82,7 @@ internal static class OppositeDirection
         }
 
         return IsUsingSurface(other, end, inputs)
-            || RunwayClearance.IsLiningUp(other, end)
+            || RunwayClearance.IsLiningUpOrGoingOn(other, end)
             || GateTraffic.IsDepartingOver(other, end, inputs)
             || IsArriving(other, end, inputs);
     }
@@ -94,6 +96,48 @@ internal static class OppositeDirection
         && (other.Phases is { LandingClearance: not null, CurrentPhaseRunway: { } cleared })
         && GateTraffic.IsSamePavement(cleared, pavement)
         && !cleared.IsActiveEnd(pavement.Designator);
+
+    /// <summary>
+    /// An airborne aircraft still on its way to the landing threshold of <paramref name="pavement"/>'s other end
+    /// (<see cref="ComingTo"/>) that has not left it (<see cref="HasLeft"/>): a head-on conflict (7110.65 3-9-6.a, 3-10-3.a.2). From the
+    /// threshold on, its recorded use says (<see cref="GateTraffic.IsDepartingOver"/>).
+    /// </summary>
+    private static bool IsComingFromTheOtherEnd(AircraftState other, RunwayInfo pavement, GateInputs inputs) =>
+        !other.IsOnGround
+        && (ComingTo(other, inputs) is { } end)
+        && GateTraffic.IsSamePavement(end, pavement)
+        && !end.IsActiveEnd(pavement.Designator)
+        && (GeoMath.AlongTrackDistanceNm(other.Position, LandingThreshold.Resolve(end, inputs.Layout), end.TrueHeading) <= 0)
+        && !HasLeft(other, end, inputs.Runway);
+
+    /// <summary>
+    /// The runway a go-around or low approach flies to, else the one of a recorded use still to come
+    /// (<see cref="LastRunwayUse.IsToCome"/>): that of a go-around or low approach that ended short of the threshold. Null for neither.
+    /// </summary>
+    private static RunwayInfo? ComingTo(AircraftState other, GateInputs inputs)
+    {
+        if (other.Phases?.CurrentPhase is GoAroundPhase or LowApproachPhase)
+        {
+            return GateTraffic.NamedRunway(other, inputs);
+        }
+
+        return (other.LastRunwayUse is { IsToCome: true } use) ? GateTraffic.RecordedRunway(use, inputs) : null;
+    }
+
+    /// <summary>
+    /// Whether the aircraft has turned away from <paramref name="end"/> (<see cref="GateTraffic.HasTurnedAway"/>). Off a close parallel
+    /// of <paramref name="inUse"/>, a turn toward that runway's centreline is none until the aircraft has crossed it.
+    /// One that holds its place (<see cref="GroundFrame.IsHoldingItsPlace"/>) has no track to judge and has not left.
+    /// </summary>
+    private static bool HasLeft(AircraftState other, RunwayInfo end, RunwayInfo inUse)
+    {
+        if (GroundFrame.IsHoldingItsPlace(other) || !GateTraffic.HasTurnedAway(other, end))
+        {
+            return false;
+        }
+
+        return GateTraffic.IsSamePavement(end, inUse) || !GroundFrame.IsTrackingToward(other, inUse);
+    }
 
     private static bool IsUsingSurface(AircraftState other, RunwayInfo end, GateInputs inputs)
     {

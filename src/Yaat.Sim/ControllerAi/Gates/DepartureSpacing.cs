@@ -102,22 +102,22 @@ internal static class DepartureSpacing
     /// <summary>Where the leader will be in <paramref name="aheadSeconds"/>, and whether it flies then.</summary>
     private static Projection Projected(AircraftState leader, RunwayInfo runway, double aheadSeconds)
     {
-        double alongFt = GateTraffic.AlongFt(leader.Position, runway) + ProjectedFt(leader, aheadSeconds);
+        double alongFt = GateTraffic.AlongFt(leader.Position, runway) + ProjectedFt(leader, runway, aheadSeconds);
         bool airborne = SameRunwaySeparation.WillBeFlying(leader, Math.Max(0, aheadSeconds));
         return new Projection(alongFt, airborne, CrossedEnd: airborne && (alongFt >= runway.PavementLengthFt));
     }
 
     /// <summary>
-    /// How far the leader moves in <paramref name="seconds"/>, back when negative: at its present ground speed once flying, else on
-    /// its takeoff roll up to liftoff speed. Both are slower than the climb-out it will fly.
-    /// A flying leader is moved along the runway whatever its track, so for one turned by less than <see cref="GateTraffic.TurnedAwayDeg"/>
-    /// the time can be up to 6 s early. The landing gate's spare of 10 s covers that; the takeoff gate's of 5 s does not cover all of it.
+    /// How far the leader moves along <paramref name="runway"/> in <paramref name="seconds"/>, back when negative: once flying at the
+    /// part of its present ground speed that lies along the runway, never backwards, else on its takeoff roll up to liftoff speed. Both
+    /// are slower than the climb-out it will fly.
     /// </summary>
-    private static double ProjectedFt(AircraftState leader, double seconds)
+    private static double ProjectedFt(AircraftState leader, RunwayInfo runway, double seconds)
     {
         if (!leader.IsOnGround)
         {
-            return leader.GroundSpeed * seconds * GateTiming.KtSecondsToFt;
+            double offRunwayRad = leader.TrueTrack.AbsAngleTo(runway.TrueHeading) * Math.PI / 180;
+            return leader.GroundSpeed * Math.Max(0, Math.Cos(offRunwayRad)) * seconds * GateTiming.KtSecondsToFt;
         }
 
         return seconds <= 0 ? 0 : PrecedingDepartureBlock.ProjectedGroundRunFt(leader, seconds);
