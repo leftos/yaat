@@ -48,7 +48,8 @@ internal sealed record GroundTraffic
 /// <param name="Traffic">The other aircraft.</param>
 /// <param name="Kind">How they meet.</param>
 /// <param name="AlongFt">How far along the candidate the meeting begins, feet.</param>
-internal sealed record TaxiConflict(AircraftState Traffic, TaxiConflictKind Kind, double AlongFt);
+/// <param name="Leg">The index of the candidate's segment it is about (<see cref="RouteConflict.Leg"/>).</param>
+internal sealed record TaxiConflict(AircraftState Traffic, TaxiConflictKind Kind, double AlongFt, int Leg);
 
 /// <summary>
 /// Asks the core how a taxi route about to be issued meets what is left of every other ground aircraft's route
@@ -111,7 +112,15 @@ internal static class TaxiRouteConflicts
             [.. traffic.Select(entry => entry.Entry)],
             askerStartsInSeconds
         );
-        return [.. conflicts.Select(conflict => new TaxiConflict(AircraftOf(traffic, conflict.AircraftId), KindOf(conflict.Kind), conflict.AlongFt))];
+        return
+        [
+            .. conflicts.Select(conflict => new TaxiConflict(
+                AircraftOf(traffic, conflict.AircraftId),
+                KindOf(conflict.Kind),
+                conflict.AlongFt,
+                conflict.Leg
+            )),
+        ];
     }
 
     /// <summary>
@@ -129,16 +138,6 @@ internal static class TaxiRouteConflicts
 
         return feet / (CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(aircraft.AircraftType)) * FeetPerSecondPerKnot);
     }
-
-    /// <summary>
-    /// The index of the segment of <paramref name="route"/> nearest <paramref name="position"/>, the first on a tie, and its distance
-    /// in feet.
-    /// </summary>
-    public static (int Index, double ClearanceFt) NearestSegment(TaxiRoute route, LatLon position) =>
-        Enumerable
-            .Range(0, route.Segments.Count)
-            .Select(i => (Index: i, ClearanceFt: GroundConflictDetector.TrackClearanceFt([route.Segments[i].Edge], position)))
-            .MinBy(near => near.ClearanceFt);
 
     /// <summary>The asker's row of the picture, or one made for it alone when the tick's traffic does not list it.</summary>
     private static AircraftPicture AskerOf(AiRuleScope scope, AircraftState asker) =>

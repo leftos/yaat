@@ -11,7 +11,7 @@ namespace Yaat.ControllerAi.Tests;
 public class RouteConflictTests
 {
     private const string Field = "OAK";
-    private const double FeetPerSecond = 20;
+    internal const double FeetPerSecond = 20;
     private const double Now = 1000;
 
     private static readonly FieldDirection West = new(-1, 0);
@@ -220,6 +220,39 @@ public class RouteConflictTests
         AssertOne(RouteConflictKind.Junction, 1000, Find(near, far));
     }
 
+    /// <summary>The asker's legs run from 0 ft to 1,000 ft, on to 2,000 ft and on to 3,000 ft; places 2 and 3 are where they meet.</summary>
+    [Theory]
+    [InlineData(1990, 1)]
+    [InlineData(2000, 1)]
+    [InlineData(2010, 2)]
+    public void OccupiedTaxiway_IsAboutTheLegTheTrafficStandsNearest(double eastFt, int leg)
+    {
+        RouteConflict conflict = Assert.Single(Find(new RouteTraffic(At("UAL1", eastFt, 5), null)));
+
+        Assert.Equal((RouteConflictKind.Occupied, leg), (conflict.Kind, conflict.Leg));
+        Assert.Equal(1000.0 * leg, conflict.AlongFt, 1e-9);
+    }
+
+    [Fact]
+    public void HeadOn_IsAboutTheFirstLegDrivenTheOtherWay()
+    {
+        RouteTraffic overTwoLegs = Driving("UAL1", Route((4, 3000, 0), (3, 2000, 0), (2, 1000, 0)));
+        RouteTraffic overTheLast = Driving("UAL1", Route((4, 3000, 0), (3, 2000, 0), (8, 2000, 900)));
+
+        Assert.Equal((RouteConflictKind.HeadOn, 1), KindAndLeg(Find(overTwoLegs)));
+        Assert.Equal((RouteConflictKind.HeadOn, 2), KindAndLeg(Find(overTheLast)));
+    }
+
+    [Fact]
+    public void Junction_IsAboutTheLegThatEntersThePlace()
+    {
+        RouteTraffic atPlace3 = Driving("UAL1", Route((5, 2000, 1000), (3, 2000, 0), (6, 2000, -1000)));
+        RouteTraffic atTheCorner = Driving("UAL1", Route((5, 1100, 1100), (9, 1100, 0), (6, 1100, -1000)));
+
+        Assert.Equal((RouteConflictKind.Junction, 1), KindAndLeg(Find(atPlace3)));
+        Assert.Equal((RouteConflictKind.Junction, 1), KindAndLeg(Find(WithCorner(Candidate, leg: 1), atTheCorner)));
+    }
+
     /// <summary>The second time round comes 2,000 s later, long after the asker has gone.</summary>
     [Fact]
     public void TrafficThatComesByTwice_CountsTheFirstTime()
@@ -406,6 +439,12 @@ public class RouteConflictTests
         return RouteConflicts.TrafficFor(picture, Asker, _ => issued);
     }
 
+    private static (RouteConflictKind Kind, int Leg) KindAndLeg(IReadOnlyList<RouteConflict> found)
+    {
+        RouteConflict conflict = Assert.Single(found);
+        return (conflict.Kind, conflict.Leg);
+    }
+
     private static void AssertOne(RouteConflictKind kind, double alongFt, IReadOnlyList<RouteConflict> found)
     {
         RouteConflict conflict = Assert.Single(found);
@@ -436,7 +475,7 @@ public class RouteConflictTests
     }
 
     /// <summary>An aircraft standing on the movement area, facing west: against the asker's route.</summary>
-    private static AircraftPicture At(string id, double eastFt, double northFt)
+    internal static AircraftPicture At(string id, double eastFt, double northFt)
     {
         AircraftPicture aircraft = Pictures.Aircraft(id);
         return aircraft with
@@ -455,7 +494,7 @@ public class RouteConflictTests
     private static AircraftPicture Long(AircraftPicture aircraft) => aircraft with { Kind = aircraft.Kind with { LengthFt = 800 } };
 
     /// <summary>A route of straight legs through these places.</summary>
-    private static FieldRoute Route(params (int Node, double EastFt, double NorthFt)[] places)
+    internal static FieldRoute Route(params (int Node, double EastFt, double NorthFt)[] places)
     {
         var legs = new List<RouteLeg>();
         double endFt = 0;

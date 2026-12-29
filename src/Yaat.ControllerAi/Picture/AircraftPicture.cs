@@ -52,6 +52,9 @@ public sealed record AircraftPicture
     /// </summary>
     public bool? OnMovementArea { get; init; }
 
+    /// <summary>The aircraft's open taxi request; null when it has none, whatever else it asks for.</summary>
+    public PilotAsk? Ask { get; init; }
+
     /// <summary>
     /// It is on or over a runway to land, roll out, line up or take off. False for one that has left the centreline for its exit, and for
     /// one that crosses the runway.
@@ -89,6 +92,20 @@ public enum OrderKind
 /// <param name="WaitsForAircraft">The id of the aircraft that has to pass first; null when the order waits for none.</param>
 /// <param name="FromAi">A controller of the AI's gave it.</param>
 public sealed record PendingOrder(OrderKind Kind, string? WaitsForAircraft, bool FromAi);
+
+/// <summary>What a pilot asks for.</summary>
+public enum AskKind
+{
+    /// <summary>To taxi out to depart.</summary>
+    TaxiOut,
+
+    /// <summary>To taxi in to park.</summary>
+    TaxiIn,
+}
+
+/// <summary>A pilot's request that is still open, whether or not the controller has heard it.</summary>
+/// <param name="Kind">What is asked for.</param>
+public sealed record PilotAsk(AskKind Kind);
 
 /// <summary>What kind of aircraft and flight it is.</summary>
 /// <param name="IsIfr">Filed under instrument flight rules.</param>

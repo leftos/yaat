@@ -7,6 +7,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.ControllerAi;
@@ -78,6 +79,46 @@ public class PictureBuilderTests
 
         Assert.Equal(2, sorted.Count);
         Assert.Equal(sorted, shuffled);
+    }
+
+    /// <summary>A taxi is asked for until it is answered, a standby being no answer, and whether or not the AI heard the pilot.</summary>
+    [Theory]
+    [InlineData(PilotPendingRequestKind.Taxi, false, false, PilotPendingRequestResponseState.None, AskKind.TaxiOut)]
+    [InlineData(PilotPendingRequestKind.Taxi, true, false, PilotPendingRequestResponseState.None, AskKind.TaxiIn)]
+    [InlineData(PilotPendingRequestKind.Taxi, false, true, PilotPendingRequestResponseState.None, AskKind.TaxiOut)]
+    [InlineData(PilotPendingRequestKind.Taxi, true, false, PilotPendingRequestResponseState.Standby, AskKind.TaxiIn)]
+    [InlineData(PilotPendingRequestKind.Taxi, false, false, PilotPendingRequestResponseState.Satisfied, null)]
+    [InlineData(PilotPendingRequestKind.Pushback, false, false, PilotPendingRequestResponseState.None, null)]
+    public void PendingRequest_IsTheAsk_WhileATaxiIsAskedFor(
+        PilotPendingRequestKind kind,
+        bool taxiIn,
+        bool unheard,
+        PilotPendingRequestResponseState answer,
+        AskKind? expected
+    )
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
+        AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
+        aircraft.PendingPilotRequest = new PilotPendingRequest
+        {
+            Kind = kind,
+            TaxiIn = taxiIn,
+            Unheard = unheard,
+            ResponseState = answer,
+            FirstRequestedAtSeconds = 0,
+            LastPilotLine = "request",
+            LastPilotLineTts = "request",
+        };
+
+        TrafficPicture picture = new RuleProbe(engine, ground).Scope([aircraft], 1000).Picture;
+
+        Assert.Equal(expected, Assert.Single(picture.Aircraft).Ask?.Kind);
     }
 
     /// <summary>What Ground's transfer rule issued over 40 s, with the snapshot in exactly the given order.</summary>

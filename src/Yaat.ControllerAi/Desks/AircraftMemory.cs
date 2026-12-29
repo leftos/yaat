@@ -16,10 +16,17 @@ internal sealed record RememberedTaxi(FieldRoute Route, int RouteNumberBefore, d
     public bool IsInstalled(int routeNumber) => (routeNumber != 0) && (routeNumber != RouteNumberBefore);
 }
 
+/// <summary>A taxi request judged to wait, and what it was judged for: another first ask or goal is another request.</summary>
+/// <param name="FirstAskedAtSeconds">When the request was first made, on the host's clock.</param>
+/// <param name="Goal">Where the aircraft was to taxi.</param>
+/// <param name="JudgedAtSeconds">When its routes were compared with the traffic.</param>
+/// <param name="Standby">The standby decided.</param>
+internal sealed record RememberedStandby(double FirstAskedAtSeconds, TaxiGoal Goal, double JudgedAtSeconds, TaxiChoice.Standby Standby);
+
 /// <summary>
 /// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
-/// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about and the taxi
-/// issued that it does not drive yet.
+/// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about, the taxi
+/// issued that it does not drive yet and the taxi request that waits.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -72,6 +79,9 @@ internal sealed class AircraftMemory
 
     /// <summary>The taxi last issued that the aircraft has not been assigned yet; null when there is none.</summary>
     public RememberedTaxi? IssuedTaxi { get; set; }
+
+    /// <summary>The last judgement that left its taxi request waiting (<see cref="TaxiChoice.ForRequest"/>); null when none stands.</summary>
+    public RememberedStandby? HeldTaxi { get; set; }
 
     /// <summary>
     /// <see cref="IssuedTaxi"/> as the route check asks for it: in flight while nothing has been reported on the instruction given at

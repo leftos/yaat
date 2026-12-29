@@ -20,7 +20,7 @@ The dividing question is: would a different game's controller need this decision
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved. Built: Local's conductor (`Rules/LocalConductor`); `LocalBrain` runs the watchdogs, calls it, and words and sends what it returns |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
-| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), and the route conflicts (`Routes/RouteConflicts`; `TaxiRouteConflicts` is its shell, keeping the nearest segment and the taxi time until the taxi choice moves) |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), the route conflicts (`Routes/RouteConflicts`; `TaxiRouteConflicts` is its shell, keeping the taxi time until the taxi choice moves) and the choice of taxi (`Rules/TaxiChoice`, which only tests call; `TaxiChooser` decides for AI Ground) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built (Yaat.Sim keeps all four as shells) |
@@ -104,7 +104,7 @@ public sealed record AircraftPicture
     public required int RouteNumber { get; init; }                             // 5  the assigned route's; changes with every new one, 0 = none
     public required IReadOnlyList<HeldUp> HeldUpBy { get; init; }              // 5  by (By, Cause)
     public required IReadOnlyList<PendingOrder> Told { get; init; }            // 5  issued, not done; in issue order
-    public required PilotAsk? Ask { get; init; }                               // 6
+    public required PilotAsk? Ask { get; init; }                               // 6  open and unanswered; null when it asks for nothing
     public required PushUnderWay? Push { get; init; }                          // 9
     public required FieldPoint? Position { get; init; }                        // 5  null in the air, or with no map of the field
     public required FieldDirection? Facing { get; init; }                      // 5  null when Position is
@@ -131,10 +131,9 @@ public sealed record Place(PlaceKind Kind, HoldBar? Bar);                      /
 // Each with its first reader: GroundSpeedKts (a size, never negative, a push included), Stand, Taxiway,
 // TailInsideRunway, StoppedOnRunwayExit.
 
-public enum AskKind { Pushback, TaxiOut, TaxiIn }
-public sealed record PilotAsk(
-    AskKind Kind, double FirstAskedAtSeconds, bool Heard, bool StoodBy,
-    TaxiGoal? Goal, string? GoalWhy);                                          // the runway in use, or the stand asked for
+public enum AskKind { TaxiOut, TaxiIn }
+public sealed record PilotAsk(AskKind Kind);
+// Pushback, and when it was first asked, heard, stood by, its goal and why that goal: with their first reader
 
 public enum HoldCause { Yields, ToldToGiveWay }                                // Follows and StoppedFor: with their first reader
 public sealed record HeldUp(string By, HoldCause Cause);
@@ -375,9 +374,9 @@ public interface IPushCheck
 public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
 
-**As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; nothing calls it yet. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
+**As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; the core's `Rules/TaxiChoice` asks through it, and only tests call that. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
 
-`StandbyCause` (section 5) still needs a cause for "no route in words"; neither the cause nor the enum is built. `FieldServices` is not built.
+`StandbyCause` (section 5) is built with the causes the taxi choice gives. `FieldServices` is not built.
 
 - **Deterministic:** a service answers for the picture's instant, changes nothing, and gives the same answer to the same question within a tick. The core asks in a fixed order on one thread.
 - **Tickets** name a host route for the current tick only and are never saved. A `Taxi` instruction carries the one that was chosen, good for the tick in which the host applies it, for a host that cannot find a route from names. What the core remembers is the `FieldRoute`.
@@ -403,7 +402,7 @@ public abstract record Instruction
     public sealed record HoldPosition : Instruction;                                             // 9
     public sealed record Cross(string RunwayEnd) : Instruction;                                  // 11
 }
-public enum StandbyCause { NotSaid, TrafficOnRoute, SeveralOnRoute, PushingBehind, PushingAhead, TaxiingInAlley }
+public enum StandbyCause { NotSaid, TrafficOnRoute, SeveralOnRoute, NoRoute, PushingBehind, PushingAhead, TaxiingInAlley }
 
 public sealed record Reason(string Rule, string Detail);          // for the developer, never spoken
 public sealed record IssuedInstruction(long Number, string PositionId, string AircraftId, Instruction Instruction, Reason Why);
@@ -422,6 +421,8 @@ public sealed record TickResult(
 ```
 
 **As built so far:** `Contact` and `Cross` are the instructions. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core. `Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
+
+`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute` and `NoRoute`. `Taxi` and `Standby` are not instructions yet: `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`).
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -454,7 +455,7 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 **As built so far:** a `Desk` per position holds its `Pacing` and reaches its `AircraftMemory` records through `IAircraftMemories`.
 
-An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), the bar and time of the crossing last cleared or asked for, and the taxi issued that the aircraft has not been assigned yet (`RememberedTaxi`).
+An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), the bar and time of the crossing last cleared or asked for, the taxi issued that the aircraft has not been assigned yet (`RememberedTaxi`) and the taxi request that waits (`RememberedStandby`).
 
 A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The "handed to Local" intent is read from it. `Desk.TryGive` gives an instruction that does not stand, as Ground's `Cross` is.
 
@@ -570,8 +571,8 @@ Notes on single steps:
 - **Step 4** keeps `HandToLocalRule` and `TaxiRouteProgress` as shells: the picture carries each aircraft's place and assigned route (`Host/RouteRows`), and the core reads the next bar (`Routes/RouteAhead`). `CabStaffing` stays in Yaat.Sim. The Ground request queue still ranks the transfer among the position's other work, so `HandToLocal` runs in parts: a pass over the position's aircraft, then each due transfer at its turn.
 - **Step 5** is built, in parts. Part 1 is the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`.
 
-  Part 2 is the picture carrying what the route check needs, and the core finding route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`). Part 3 makes `TaxiRouteConflicts` a shell over them and moves the issued taxi into `AircraftMemory`; `NearestSegment` and `TaxiSeconds` keep their bodies until the taxi choice moves.
-- **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`, with no caller yet.
+  Part 2 is the picture carrying what the route check needs, and the core finding route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`). Part 3 makes `TaxiRouteConflicts` a shell over them and moves the issued taxi into `AircraftMemory`; `TaxiSeconds` keeps its body until the taxi choice moves, and the leg a stopped aircraft blocks is `RouteConflict.Leg`.
+- **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`. The second is built: the core's choice (`Rules/TaxiChoice` over `Rules/TaxiQuestion`), `StandbyCause`, the picture's `PilotAsk` and the waiting request in `AircraftMemory`. It stands beside `TaxiChooser`, and only tests call it.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.

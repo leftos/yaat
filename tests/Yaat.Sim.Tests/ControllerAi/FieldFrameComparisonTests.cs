@@ -1,6 +1,5 @@
 using Xunit;
 using Yaat.ControllerAi.Picture;
-using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 
@@ -103,7 +102,7 @@ public class FieldFrameComparisonTests
                 LatLon point in route.Segments.Select(segment => segment.Edge.ToNode).Prepend(route.Segments[0].Edge.FromNode).SelectMany(Around)
             )
             {
-                int today = TaxiRouteConflicts.NearestSegment(route, point).Index;
+                int today = NearestSegment(route, point);
                 int flat = FieldMath.NearestLeg(frame.Project(point), legs);
                 counts.Judge(route, point, (lines, chords), (flat, today));
             }
@@ -113,6 +112,10 @@ public class FieldFrameComparisonTests
         Assert.NotEqual(0, counts.Routes);
         Assert.True(counts.Broken.Count == 0, $"{counts.Broken.Count} cases, first: {string.Join("; ", counts.Broken.Take(20))}");
     }
+
+    /// <summary>The segment nearest the point by the ground conflict detector's clearance, the first on a tie.</summary>
+    private static int NearestSegment(TaxiRoute route, LatLon position) =>
+        Enumerable.Range(0, route.Segments.Count).MinBy(i => GroundConflictDetector.TrackClearanceFt([route.Segments[i].Edge], position));
 
     /// <summary>The least great-circle distance from the point to the line through these points, chord by chord.</summary>
     private static double TrueDistanceFt(LatLon point, List<LatLon> line)

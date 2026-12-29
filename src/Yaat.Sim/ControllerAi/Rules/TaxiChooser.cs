@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.ControllerAi.Routes;
+using Yaat.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Phases.Ground;
@@ -64,7 +65,7 @@ internal static class TaxiChooser
     private static readonly ILogger Log = SimLog.CreateLogger("TaxiChooser");
 
     /// <summary>A request that waits is judged again this long after its last judgement, seconds.</summary>
-    public const double HeldRecheckSeconds = 5.0;
+    public const double HeldRecheckSeconds = TaxiChoice.HeldRecheckSeconds;
 
     /// <summary>A reroute costing at most this much more than the shortest route is taken, seconds.</summary>
     public const double RerouteMaxExtraSeconds = RerouteBounds.MaxExtraSeconds;
@@ -352,7 +353,7 @@ internal static class TaxiChooser
         {
             if (blocker.Kind == TaxiConflictKind.Occupied)
             {
-                TaxiRouteSegment under = candidate.Segments[TaxiRouteConflicts.NearestSegment(candidate, blocker.Traffic.Position).Index];
+                TaxiRouteSegment under = candidate.Segments[blocker.Leg];
                 forbidden.Add((under.FromNodeId, under.ToNodeId));
                 forbidden.Add((under.ToNodeId, under.FromNodeId));
                 continue;

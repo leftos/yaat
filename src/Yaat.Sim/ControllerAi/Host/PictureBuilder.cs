@@ -137,6 +137,7 @@ internal static class PictureBuilder
             OnMovementArea =
                 ((layout is null) || usesARunway || !MayBeInTheWayWhereItIs(aircraft, route)) ? null : IsOnMovementArea(aircraft, layout),
             UsingRunway = usesARunway,
+            Ask = AskOf(aircraft),
         };
     }
 
@@ -149,6 +150,12 @@ internal static class PictureBuilder
         string? airport = layout?.AirportId ?? (aircraft.IsOnGround ? PilotContactRoster.SurfaceAirportOf(aircraft) : null);
         return (airport is null) ? null : NavigationDatabase.NormalizeAirport(airport);
     }
+
+    /// <summary>The aircraft's open taxi request; null for one answered and for any other kind, which no core rule reads.</summary>
+    private static PilotAsk? AskOf(AircraftState aircraft) =>
+        (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi } request)
+            ? new PilotAsk(request.TaxiIn ? AskKind.TaxiIn : AskKind.TaxiOut)
+            : null;
 
     private static List<HeldUp> HeldUpByOf(AircraftState aircraft)
     {

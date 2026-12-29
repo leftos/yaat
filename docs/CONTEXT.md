@@ -1529,6 +1529,9 @@ A controller holding a VATUSA mentor (MTR), facility engineer (FE), training adm
 
 ## Controller AI
 
+**Ask (controller AI)**:
+A pilot's request to the ground controller that is still open, as the picture says it (`PilotAsk`, `AskKind`): to taxi out or to taxi in.
+
 **Bar (controller AI)**:
 A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
 
@@ -1610,6 +1613,9 @@ The AI Local's plan: per runway, the arrival order and the departure, crossing a
 **Shared words**:
 The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers, controllers' ground words, pilots' first call-ups and their clearance, release, taxi-in and closed-traffic requests, the rest planned (docs/plans/controller-ai/16-shared-words.md).
 
+**Standby cause**:
+Why the controller AI's core leaves a request waiting, as far as the crew is told (`StandbyCause`).
+
 **Standing instruction**:
 An instruction a core rule gave at the desk and that keeps the rule from acting for the aircraft again, until it is refused, dropped or cleared (`AircraftMemory.MarkStanding`).
 
@@ -1621,6 +1627,9 @@ One aircraft's use of a runway's surface as a departure from that runway sees it
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
+
+**Taxi choice**:
+The core's answer to a taxi request: a route to issue, a standby, or a wait for a reserved alley (`TaxiChoice`).
 
 **Ticket** (controller AI):
 The number the route service gives a route it found, good only with the service that gave it, so within one tick, and never saved or given twice (`RouteInMind.Ticket`).

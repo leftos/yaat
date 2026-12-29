@@ -24,7 +24,11 @@ internal sealed record RouteTraffic(AircraftPicture Aircraft, FieldRoute? Route)
 /// <param name="AircraftId">The other aircraft.</param>
 /// <param name="Kind">How they meet.</param>
 /// <param name="AlongFt">How far along the route the meeting begins, in feet.</param>
-internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt);
+/// <param name="Leg">
+/// The index of the leg it is about: the first one driven the other way, the one the standing aircraft is nearest, or the one that
+/// enters the place both pass.
+/// </param>
+internal sealed record RouteConflict(string AircraftId, RouteConflictKind Kind, double AlongFt, int Leg);
 
 /// <summary>A taxi the controller issued, as long as it may not be the route the aircraft drives.</summary>
 /// <param name="Route">The route issued, none of it driven; each leg with its shape. How far the aircraft is from it is not read.</param>
@@ -179,7 +183,7 @@ internal static class RouteConflicts
             (double In, double Out) askerSeconds = (asker.SecondsAtFt(alongFt), asker.SecondsAtFt(asker.StartFt(stretch.AskerLast + 1)));
             if (Overlap(askerSeconds, (traffic.SecondsAtStart(stretch.TrafficFirst), traffic.SecondsAtStart(stretch.TrafficLast + 1))))
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.HeadOn, alongFt, stretch.AskerFirst);
             }
         }
 
@@ -250,7 +254,7 @@ internal static class RouteConflicts
         IReadOnlyList<FieldPoint> shape = asker.Legs[index].Shape;
         double halfSpansFt = (asker.Aircraft.Kind.WingspanFt + other.Kind.WingspanFt) / 2;
         bool isClear = FieldMath.DistanceToPolylineFt(position, shape) >= halfSpansFt + WingtipBufferFt;
-        return (isClear || !FacesAgainst(other, shape)) ? null : new RouteConflict(other.Id, RouteConflictKind.Occupied, asker.StartFt(index));
+        return (isClear || !FacesAgainst(other, shape)) ? null : new RouteConflict(other.Id, RouteConflictKind.Occupied, asker.StartFt(index), index);
     }
 
     private static bool IsOnMovementArea(AircraftPicture standing) =>
@@ -290,7 +294,7 @@ internal static class RouteConflicts
                 && MeetsAt(asker, asker.SecondsAtFt(pass.AlongFt), traffic, trafficSeconds)
             )
             {
-                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt);
+                return new RouteConflict(entry.Aircraft.Id, RouteConflictKind.Junction, pass.AlongFt, pass.Leg);
             }
         }
 
