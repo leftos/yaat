@@ -23,7 +23,7 @@ The dividing question is: would a different game's controller need this decision
 | `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
-| `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built: all but `RunwayCrossingRule` (Yaat.Sim keeps the others as shells) |
+| `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built (Yaat.Sim keeps all four as shells) |
 | `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: the takeoff gate's decision with every rule it holds (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. `DepartureSpacing`, `LeadDeparture` and `OppositeDirection` stay in Yaat.Sim as the code that fills leader rows |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
 | `Rules/HandToDepartureRule` | Split | The decision moves, with the 10 NM watch radius and the 2,500 ft military minimum. The half-mile transfer-point geometry stays in the host, because `PilotProactive` calls it |
@@ -205,10 +205,10 @@ public enum RunwayCategory { I, II, III }
 public sealed record RunwayPicture
 {
     public required string Id { get; init; }                                   // 10
-    public required IReadOnlyList<string> InUseEnds { get; init; }             // 11 empty = not known
+    public required IReadOnlyList<string> InUseEnds { get; init; }             // 11 empty = not known; not built
     public required IReadOnlyList<RunwayUser> Users { get; init; }             // 10 by AircraftId
-    public required bool OneAtATime { get; init; }                             // one user from hold line to hold line; false in yaat
-    public required string? TurningToEnd { get; init; }                        // 11 nobody new starts for the old end; null = no turn
+    public required bool OneAtATime { get; init; }                             // one user from hold line to hold line; false in yaat; not built
+    public required string? TurningToEnd { get; init; }                        // 11 nobody new starts for the old end; null = no turn; not built
 }
 
 public enum RunwayUserKind
@@ -381,7 +381,7 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
-**As built so far:** `Contact` is the one instruction. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core, without the `Requested` step. `Finding` and `TickResult` are not built yet.
+**As built so far:** `Contact` and `Cross` are the instructions. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core. `Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -397,7 +397,7 @@ A rule that has not moved words its own command. It takes a number from the desk
 |---|---|---|
 | `Accepted` | The pilot has it and has not acted | No longer in flight, now awaited. The retry count is unchanged |
 | `Carried` | It took effect | Retry count cleared |
-| `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared |
+| `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared. A refusal of the one in flight clears the last intent |
 | `Dropped` | Superseded or cancelled before it took effect | Neutral |
 
 This is what YAAT-4448 needs: a refusal when the delay ends is a second report on the same number. Until it lands, yaat reports every accepted command as `Carried`, which is today's behaviour.
@@ -414,7 +414,9 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 **As built so far:** a `Desk` per position holds its `Pacing` and reaches its `AircraftMemory` records through `IAircraftMemories`.
 
-An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction and the rules that have seen the aircraft. A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The host's "handed to Local" intent is read from it.
+An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), and the bar and time of the crossing last cleared or asked for.
+
+A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The "handed to Local" intent is read from it. `Desk.TryGive` gives an instruction that does not stand, as Ground's `Cross` is.
 
 Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
 
@@ -530,7 +532,7 @@ Notes on single steps:
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
-- **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Ground's asking rule (`RunwayCrossingRule`) and then the Local conductor follow.
+- **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Part 2 is built: Ground's asking rule is in the core (`Rules/RunwayCrossing`), with `Host/CrossingAskRows` and `Host/TickCrossingChecks` reading the traffic for it, and `RunwayCrossingRule` as its shell. The Local conductor follows.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
 - **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.

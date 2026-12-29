@@ -30,9 +30,9 @@ public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, do
 
 /// <summary>
 /// What a brain remembers about one aircraft between ticks. The core's <see cref="AircraftMemory"/> holds the think time, the
-/// instruction in flight, the bounded-retry ledger and the mark of an instruction that stands; this class adds what only the
-/// rules outside the core read: the watchdog's movement anchor, the last intent, the crossing asked for, the issued and the
-/// held taxi, and the text of the last command. Never snapshotted; every field is re-derivable from world state or safe to
+/// instruction in flight, the bounded-retry ledger, the mark of an instruction that stands, the last intent and the crossing asked
+/// for; this class adds what only the rules outside the core read: the watchdog's movement anchor, the issued and the held taxi,
+/// and the text of the last command. Never snapshotted; every field is re-derivable from world state or safe to
 /// reset — a reset costs timing (a think time restarts, a transfer may be repeated), never correctness.
 /// </summary>
 public sealed class AiAircraftMemo
@@ -44,7 +44,6 @@ public sealed class AiAircraftMemo
     public const double RetryBackoffSeconds = AircraftMemory.RetryBackoffSeconds;
 
     private AiCommandRequest? _lastRequest;
-    private GroundIntent _intent;
 
     /// <summary>The core's memory of the aircraft.</summary>
     internal AircraftMemory Memory { get; } = new();
@@ -58,22 +57,13 @@ public sealed class AiAircraftMemo
     public bool YieldedDuringStall { get; set; }
 
     /// <summary>
-    /// What was last done for the aircraft. <see cref="GroundIntent.HandedToLocal"/> is read from the core, where the transfer stands
-    /// (<see cref="HandToLocal"/>); setting any other lets the transfer be made again.
+    /// What was last done for the aircraft, as the core remembers it. <see cref="GroundIntent.HandedToLocal"/> is read while the transfer
+    /// stands (<see cref="HandToLocal"/>) and cannot be set; setting any other lets the transfer be made again.
     /// </summary>
     public GroundIntent Intent
     {
-        get => Memory.IsStanding(HandToLocal.RuleName) ? GroundIntent.HandedToLocal : _intent;
-        set
-        {
-            if (value == GroundIntent.HandedToLocal)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The core marks a transfer to Local when it gives the instruction");
-            }
-
-            Memory.ClearStanding(HandToLocal.RuleName);
-            _intent = value;
-        }
+        get => IntentOf(Memory.Intent);
+        set => Memory.SetIntent(CoreIntentOf(value));
     }
 
     /// <summary>The command issued for this aircraft whose outcome the host has not reported yet.</summary>
@@ -95,11 +85,6 @@ public sealed class AiAircraftMemo
     public string? ObservedRule => Memory.ThinkingRule;
 
     public double ObservedAtSeconds => Memory.ThinkingSinceSeconds;
-
-    /// <summary>The hold-short node of the crossing the brain last cleared (or asked Local to approve).</summary>
-    public int? PendingCrossingNodeId { get; set; }
-
-    public double CoordinationRequestedAtSeconds { get; set; }
 
     /// <summary>
     /// The taxi clearance the brain issued the aircraft that it does not drive yet; null before one, after one the host rejected,
@@ -164,12 +149,37 @@ public sealed class AiAircraftMemo
     /// <summary>Keeps the text of the command the desk has just numbered.</summary>
     internal void RememberRequest(AiCommandRequest request) => _lastRequest = request;
 
-    /// <summary>Forgets what the refused command was to bring about.</summary>
+    /// <summary>Forgets the taxi the refused command was to bring about; the core has forgotten the intent.</summary>
     /// <returns>The last command issued for the aircraft; null when there was none.</returns>
     internal AiCommandRequest? ForgetRefused()
     {
-        Intent = GroundIntent.None;
         IssuedTaxi = null;
         return _lastRequest;
     }
+
+    private static GroundIntent IntentOf(AircraftIntent intent) =>
+        intent switch
+        {
+            AircraftIntent.None => GroundIntent.None,
+            AircraftIntent.PushIssued => GroundIntent.PushIssued,
+            AircraftIntent.TaxiIssued => GroundIntent.TaxiIssued,
+            AircraftIntent.CrossingRequested => GroundIntent.CrossingRequested,
+            AircraftIntent.CrossingIssued => GroundIntent.CrossingIssued,
+            AircraftIntent.HandedToLocal => GroundIntent.HandedToLocal,
+            AircraftIntent.TaxiInIssued => GroundIntent.TaxiInIssued,
+            _ => throw new ArgumentOutOfRangeException(nameof(intent), intent, "Not a defined AircraftIntent value"),
+        };
+
+    private static AircraftIntent CoreIntentOf(GroundIntent intent) =>
+        intent switch
+        {
+            GroundIntent.None => AircraftIntent.None,
+            GroundIntent.PushIssued => AircraftIntent.PushIssued,
+            GroundIntent.TaxiIssued => AircraftIntent.TaxiIssued,
+            GroundIntent.CrossingRequested => AircraftIntent.CrossingRequested,
+            GroundIntent.CrossingIssued => AircraftIntent.CrossingIssued,
+            GroundIntent.HandedToLocal => AircraftIntent.HandedToLocal,
+            GroundIntent.TaxiInIssued => AircraftIntent.TaxiInIssued,
+            _ => throw new ArgumentOutOfRangeException(nameof(intent), intent, "Not a defined GroundIntent value"),
+        };
 }

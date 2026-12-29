@@ -27,8 +27,14 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     private double _nowSeconds;
     private double _effectWindowSeconds;
 
-    /// <summary>What <see cref="TryIssue"/> gave out this tick, in order.</summary>
+    /// <summary>What <see cref="TryIssue"/> and <see cref="TryGive"/> gave out this tick, in order.</summary>
     public IReadOnlyList<IssuedInstruction> IssuedThisTick => _issued;
+
+    /// <summary>The position's id.</summary>
+    public string PositionId => positionId;
+
+    /// <summary>The time of the tick.</summary>
+    public double NowSeconds => _nowSeconds;
 
     /// <summary>Starts a tick.</summary>
     /// <param name="nowSeconds">The time of the tick.</param>
@@ -74,6 +80,9 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
         return new Settlement(refused, expired);
     }
 
+    /// <summary>What the position remembers of the aircraft, a new memory when there is none.</summary>
+    public AircraftMemory MemoryOf(string aircraftId) => memories.For(aircraftId);
+
     /// <summary>
     /// Whether the rule may act for the aircraft now: no instruction of its stands, nothing is in flight, no refusal is backing
     /// off and the controller has not given up.
@@ -105,15 +114,30 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// <returns>False when the rule must try again on a later tick.</returns>
     public bool TryIssue(string aircraftId, Instruction instruction, Reason why)
     {
-        AircraftMemory memory = memories.For(aircraftId);
-        if (TryInstruct(memory, aircraftId, why.Rule) is not { } number)
+        if (TryGive(aircraftId, instruction, why) is not { } issued)
         {
             return false;
         }
 
-        memory.MarkStanding(why.Rule, number);
-        _issued.Add(new IssuedInstruction(number, positionId, aircraftId, instruction, why));
+        memories.For(aircraftId).MarkStanding(why.Rule, issued.Number);
         return true;
+    }
+
+    /// <summary>
+    /// <see cref="TryIssue"/> for an instruction that does not stand: once it is settled the rule may act for the aircraft again, so
+    /// one that was refused or lost is given anew.
+    /// </summary>
+    /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
+    public IssuedInstruction? TryGive(string aircraftId, Instruction instruction, Reason why)
+    {
+        if (TryInstruct(memories.For(aircraftId), aircraftId, why.Rule) is not { } number)
+        {
+            return null;
+        }
+
+        var issued = new IssuedInstruction(number, positionId, aircraftId, instruction, why);
+        _issued.Add(issued);
+        return issued;
     }
 
     /// <summary>

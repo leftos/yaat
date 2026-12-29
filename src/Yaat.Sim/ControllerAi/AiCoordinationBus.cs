@@ -43,11 +43,12 @@ public sealed record CoordinatedCrossing
 }
 
 /// <summary>
-/// What the AI positions have asked of and approved for each other: the runway crossings Ground requests and Local approves. It hands
-/// the core's ledger (<see cref="CrossingLedger"/>) each crossing with the ids of its airport and its runway end normalised, so either may
-/// be written in any usual form, and reads the traffic for it. The asking rule keeps its own retry and timeout record; this is all the approving
-/// position reads. It is brain memory, never recorded or snapshotted: the commands an approval leads to are recorded, and a request lost
-/// to a rewind is made again.
+/// Owns the core's ledger (<see cref="CrossingLedger"/>) of what the AI positions have asked of and approved for each other: the runway
+/// crossings Ground requests and Local approves. The core's rules read and write <see cref="Ledger"/> itself; the host drops from it what
+/// the traffic shows is over (<see cref="Prune"/>) and empties it on a reset (<see cref="Clear"/>). The members that take or give a
+/// <see cref="CoordinatedCrossing"/>, and those that look one up, serve the tests: they normalise the ids of the airport and the runway
+/// end, so either may be written in any usual form. It is brain memory, never recorded or snapshotted: the commands an approval leads to
+/// are recorded, and a request lost to a rewind is made again.
 /// </summary>
 public sealed class AiCoordinationBus
 {
@@ -79,24 +80,13 @@ public sealed class AiCoordinationBus
     /// <summary>Approves an open request.</summary>
     public void Approve(CoordinatedCrossing open, string positionId, double now) => Ledger.Approve(open.Callsign, open.BarNodeId, positionId, now);
 
-    /// <summary>Takes back an approval not used yet; the request is open again.</summary>
-    public void WithdrawApproval(CoordinatedCrossing approved) => Ledger.WithdrawApproval(approved.Callsign, approved.BarNodeId);
-
     /// <summary>The approval that lets the aircraft cross at the bar; null when there is none or it has been used.</summary>
     public CoordinatedCrossing? ApprovalFor(string callsign, int barNodeId) =>
         Ledger.ApprovalFor(callsign, barNodeId) is { } approval ? CrossingOf(approval) : null;
 
-    /// <summary>
-    /// Uses the approval up. It goes on claiming the runway until the clearance shows on the bar (<see cref="Prune"/>) or is refused.
-    /// </summary>
-    public void Use(CoordinatedCrossing approved) => Ledger.Use(approved.Callsign, approved.BarNodeId);
-
     /// <summary>The requests at an airport nobody has approved, in (time, callsign) order.</summary>
     public IReadOnlyList<CoordinatedCrossing> OpenRequests(string airport) =>
         CrossingsOf(Ledger.OpenRequests(NavigationDatabase.NormalizeAirport(airport)));
-
-    /// <summary>The approvals a position has given that have not been used, in (time, callsign) order.</summary>
-    public IReadOnlyList<CoordinatedCrossing> UnusedApprovalsBy(string positionId) => CrossingsOf(Ledger.UnusedApprovalsBy(positionId));
 
     /// <summary>Every approval at an airport, used ones included, in (time, callsign) order.</summary>
     public IReadOnlyList<CoordinatedCrossing> Approvals(string airport) =>

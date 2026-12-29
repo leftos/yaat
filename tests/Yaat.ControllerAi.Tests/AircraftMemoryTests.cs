@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.ControllerAi.Desks;
+using Yaat.ControllerAi.Rules;
 
 namespace Yaat.ControllerAi.Tests;
 
@@ -119,6 +120,53 @@ public class AircraftMemoryTests
         memory.Settle(Report(1, ReportKind.Refused), 6);
 
         Assert.True(memory.IsStanding(Rule));
+    }
+
+    [Fact]
+    public void LastIntent_IsTheTransferToTheTowerWhileThatStands_AndANewOneLetsItBeMadeAgain()
+    {
+        var memory = new AircraftMemory();
+        memory.SetIntent(AircraftIntent.CrossingIssued);
+        memory.MarkStanding(HandToLocal.RuleName, 1);
+        Assert.Equal(AircraftIntent.HandedToLocal, memory.Intent);
+
+        memory.SetIntent(AircraftIntent.TaxiIssued);
+
+        Assert.Equal(AircraftIntent.TaxiIssued, memory.Intent);
+        Assert.False(memory.IsStanding(HandToLocal.RuleName));
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.SetIntent(AircraftIntent.HandedToLocal));
+    }
+
+    [Fact]
+    public void Refusal_OfAnInstructionAfterATransferToTheTower_LetsTheTransferBeMadeAgain()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 0, 15);
+        memory.MarkStanding(HandToLocal.RuleName, 1);
+        memory.Settle(Report(1, ReportKind.Carried), 1);
+        memory.MarkIssued(2, 5, 15);
+        Assert.Equal(AircraftIntent.HandedToLocal, memory.Intent);
+
+        memory.Settle(Report(2, ReportKind.Refused), 6);
+
+        Assert.Equal(AircraftIntent.None, memory.Intent);
+        Assert.False(memory.IsStanding(HandToLocal.RuleName));
+    }
+
+    [Fact]
+    public void Refusal_ForgetsWhatTheInstructionInFlightWasFor_AndNoNewerOne()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 0, 15);
+        memory.Settle(Report(1, ReportKind.Accepted), 1);
+        memory.MarkIssued(2, 5, 15);
+        memory.SetIntent(AircraftIntent.CrossingIssued);
+
+        memory.Settle(Report(1, ReportKind.Refused), 6);
+        Assert.Equal(AircraftIntent.CrossingIssued, memory.Intent);
+
+        memory.Settle(Report(2, ReportKind.Refused), 7);
+        Assert.Equal(AircraftIntent.None, memory.Intent);
     }
 
     [Fact]

@@ -41,6 +41,25 @@ public class DeskTests
     }
 
     [Fact]
+    public void InstructionGivenWithoutStanding_IsNumberedAndListed_AndLetsTheRuleActAgainOnceSettled()
+    {
+        var instruction = new Instruction.Cross("28R");
+        var why = new Reason(Rule, "test");
+        _desk.BeginTick(0, Window);
+        Assert.Null(_desk.TryGive("AAL1", instruction, why));
+
+        _desk.BeginTick(Ample, Window);
+        IssuedInstruction issued = Assert.IsType<IssuedInstruction>(_desk.TryGive("AAL1", instruction, why));
+
+        Assert.Equal(new IssuedInstruction(1, "OAK_TWR", "AAL1", instruction, why), issued);
+        Assert.Equal([issued], _desk.IssuedThisTick);
+        Assert.False(_desk.IsStanding(Rule, "AAL1"));
+        Assert.False(_desk.CanAct(Rule, "AAL1"));
+        _desk.Settle([new InstructionReport(issued.Number, ReportKind.Carried, null)]);
+        Assert.True(_desk.CanAct(Rule, "AAL1"));
+    }
+
+    [Fact]
     public void SecondAircraft_WaitsForTheNextTickAndTheGap()
     {
         _desk.BeginTick(0, Window);

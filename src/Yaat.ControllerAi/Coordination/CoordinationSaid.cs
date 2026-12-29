@@ -3,6 +3,9 @@ namespace Yaat.ControllerAi.Coordination;
 /// <summary>What one position says to another about a crossing.</summary>
 public enum CoordinationStep
 {
+    /// <summary>It asks for the crossing.</summary>
+    Requested,
+
     /// <summary>It approves the crossing.</summary>
     Approved,
 
@@ -10,7 +13,10 @@ public enum CoordinationStep
     Withdrawn,
 }
 
-/// <summary>One line of the talk between positions; it is said on the interphone, so it takes no transmission.</summary>
+/// <summary>
+/// One line of the talk between positions, said on the interphone. An answer takes no transmission; Ground's request waits for a free
+/// frequency like any other call.
+/// </summary>
 /// <param name="Step">What is said.</param>
 /// <param name="PositionId">The position that says it.</param>
 /// <param name="AircraftId">The aircraft that would cross.</param>

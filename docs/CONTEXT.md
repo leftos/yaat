@@ -374,7 +374,7 @@ The one order that decides who holds and who goes between two ground aircraft: r
 Two routes driving the same pavement in opposite directions at overlapping times, or at a time that cannot be told; AI Ground never issues a taxi with one (`TaxiRouteConflicts`).
 
 **Inactive runway** (AI Ground):
-A runway AI Ground crosses without asking a staffed Local: the room's active runways for the airport are listed (not empty) and name neither end, and no takeoff or landing on it is still ahead (`RunwayCrossingRule`).
+A runway AI Ground crosses without asking a staffed Local: the room's active runways for the airport are listed (not empty) and name neither end, and no takeoff or landing on it is still ahead (`RunwayCrossing`).
 
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
@@ -1534,6 +1534,9 @@ The text of an AI standby's reason as the command carries it after `STBY`, with 
 
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
+
+**Conductor**:
+The list of a position's rules in the order they run, which the core is to hold; until it moves, the brains in `Yaat.Sim` conduct (`GroundBrain`, `LocalBrain`; docs/plans/controller-ai/15-shared-core.md).
 
 **Coordination bus**:
 The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger**). Unrelated to the STARS coordination channels of the RD lists.

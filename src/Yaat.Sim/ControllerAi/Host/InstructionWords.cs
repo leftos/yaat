@@ -12,6 +12,7 @@ internal static class InstructionWords
         instruction switch
         {
             Instruction.Contact contact => $"CT {contact.Position}",
+            Instruction.Cross cross => $"CROSS {cross.RunwayEnd}",
             _ => throw new ArgumentOutOfRangeException(nameof(instruction), instruction, "No words for this kind of instruction"),
         };
 }

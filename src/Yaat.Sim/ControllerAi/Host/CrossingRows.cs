@@ -51,7 +51,7 @@ internal static class CrossingRows
     /// <param name="tick">The traffic.</param>
     /// <param name="asked">The crossing.</param>
     /// <returns>The check, its lists sorted as the core requires.</returns>
-    public static CrossingCheck CheckOf(AiTickContext tick, CrossingAsked asked)
+    private static CrossingCheck CheckOf(AiTickContext tick, CrossingAsked asked)
     {
         AircraftState crosser = asked.Crosser;
         CrossingSite site = RunwayCrossingRule.CrossingSiteFor(crosser, asked.Bar, tick.LayoutFor(crosser));

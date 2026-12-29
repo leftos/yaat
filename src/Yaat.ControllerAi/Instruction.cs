@@ -8,6 +8,10 @@ public abstract record Instruction
     /// <summary>Change to another position's frequency.</summary>
     /// <param name="Position">The position to contact.</param>
     public sealed record Contact(string Position) : Instruction;
+
+    /// <summary>Cross a runway.</summary>
+    /// <param name="RunwayEnd">The end the runway is named by.</param>
+    public sealed record Cross(string RunwayEnd) : Instruction;
 }
 
 /// <summary>Why an instruction was given, for the developer; it is never spoken.</summary>

@@ -1,8 +1,10 @@
+using Yaat.ControllerAi.Rules;
+
 namespace Yaat.ControllerAi.Desks;
 
 /// <summary>
 /// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
-/// rule whose instruction stands and the rules that have seen it.
+/// rule whose instruction stands, the rules that have seen it, what was last done for it and the crossing that was about.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -15,6 +17,7 @@ internal sealed class AircraftMemory
     private readonly HashSet<long> _awaited = [];
     private readonly HashSet<string> _seenBy = new(StringComparer.Ordinal);
     private (string Rule, long Number)? _standing;
+    private AircraftIntent _intent;
 
     /// <summary>The rule that is thinking about the aircraft; null when none is.</summary>
     public string? ThinkingRule { get; private set; }
@@ -39,6 +42,34 @@ internal sealed class AircraftMemory
 
     /// <summary>The retries are spent: the controller tells the aircraft nothing more.</summary>
     public bool GaveUp { get; private set; }
+
+    /// <summary>
+    /// What was last done for the aircraft. A transfer to the tower counts for as long as it stands. Once the instruction in flight is
+    /// refused it is nothing, whatever that instruction was, and a transfer that stood may be made again.
+    /// </summary>
+    public AircraftIntent Intent => IsStanding(HandToLocal.RuleName) ? AircraftIntent.HandedToLocal : _intent;
+
+    /// <summary>The bar of the crossing last cleared or asked for; null before one, and once none is.</summary>
+    public int? CrossingBarNode { get; set; }
+
+    /// <summary>When a crossing was last asked for; kept once it is settled.</summary>
+    public double CrossingAskedAtSeconds { get; set; }
+
+    /// <summary>Notes what was just done for the aircraft. A transfer to the tower that stood may then be made again.</summary>
+    /// <param name="intent">What was done.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// It is <see cref="AircraftIntent.HandedToLocal"/>, which the desk notes when it gives that instruction.
+    /// </exception>
+    public void SetIntent(AircraftIntent intent)
+    {
+        if (intent == AircraftIntent.HandedToLocal)
+        {
+            throw new ArgumentOutOfRangeException(nameof(intent), intent, "The desk marks a transfer to the tower when it gives the instruction");
+        }
+
+        ClearStanding(HandToLocal.RuleName);
+        _intent = intent;
+    }
 
     /// <summary>Whether the aircraft may be told something now.</summary>
     /// <param name="nowSeconds">The time.</param>
@@ -130,6 +161,11 @@ internal sealed class AircraftMemory
                 break;
             case ReportKind.Refused:
                 StopStanding(report.Number);
+                if (wasInFlight)
+                {
+                    SetIntent(AircraftIntent.None);
+                }
+
                 CountRefusal(nowSeconds);
                 break;
             case ReportKind.Dropped:

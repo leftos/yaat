@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -208,6 +209,62 @@ public partial class CrossingCoordinationTests
         Assert.Equal(2, stage.Aircraft.PendingWarnings.Count);
         Assert.Empty(stage.GroundProbe.Sink.Issued);
         Assert.Equal(asked, Assert.Single(stage.Bus.OpenRequests("OAK")).RequestedAtSeconds);
+    }
+
+    [Fact]
+    public void ACrossOnLocalsApproval_SaysSoInItsRationale()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        double approved = stage.GroundAsks() + AiPacing.ThinkMaxSeconds;
+        stage.LocalAt(approved);
+        stage.GroundAt(approved + 1);
+
+        AiCommandRequest cross = Assert.Single(stage.GroundProbe.Sink.Issued);
+        Assert.Equal(new AiIntent("runway-crossing", "Local approved, runway 28R clear (no traffic); cross at B"), cross.Intent);
+    }
+
+    [Fact]
+    public void ACrossOfACombinedPosition_SaysSoInItsRationale()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        var alone = new RuleProbe(stage.Engine, stage.Ground);
+        var rule = new RunwayCrossingRule();
+        double now = stage.Engine.Scenario!.ElapsedSeconds;
+        rule.Evaluate(alone.Scope([stage.Aircraft], now));
+        rule.Evaluate(alone.Scope([stage.Aircraft], now + AiPacing.ThinkMaxSeconds));
+
+        AiCommandRequest cross = Assert.Single(alone.Sink.Issued);
+        Assert.Equal("CROSS 28R", cross.Canonical);
+        Assert.Equal(new AiIntent("runway-crossing", "combined position, runway 28R clear (no traffic); cross at B"), cross.Intent);
+        Assert.Empty(stage.Aircraft.PendingWarnings);
+    }
+
+    [Fact]
+    public void ARequestPastItsTimeout_OpensAnAnomalyThatNamesTheRunwayAndTheTimeAsked()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        double asked = stage.GroundAsks();
+        stage.GroundAt(asked + RunwayCrossingRule.CoordinationTimeoutSeconds);
+
+        string seconds = asked.ToString("F0", CultureInfo.InvariantCulture);
+        AiAnomalyEvent opened = Assert.Single(stage.Engine.Scenario!.AiAnomalies.Drain());
+        Assert.Equal((stage.Ground.PositionId, AiTestFixture.Callsign), (opened.PositionId, opened.SubjectKey));
+        Assert.Equal($"crossing of runway 28R requested at {seconds}s is still not approved", opened.Detail);
     }
 
     [Fact]
