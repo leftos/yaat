@@ -194,7 +194,7 @@ A leader on a parallel that has not started its roll counts only once it holds a
 |---|---|---|
 | Departure | **airborne** and tail past the other runway's far edge, or turning to avoid any conflict | 3-9-8.b.1, 3-10-4.a.1 |
 | Lander | clear of its runway; or landing roll complete and turning off before the intersection; or tail past the intersection | 3-9-8.b.2, 3-10-4.a.2 |
-| Lander told to hold short | landing roll complete and hold short acknowledged | 3-9-8.b.2(b). Not LAHSO; that stays out |
+| Lander told to hold short | landing roll complete and hold short acknowledged | 3-9-8.b.2(b). Read from the hold-short instruction a lander has taken; the AI gives none itself, since land and hold short stays out |
 
 "Airborne" is my reading of "has departed and passed". For a prediction, a lander's clear-of-runway time is a safe stand-in for its passing time.
 
@@ -204,6 +204,14 @@ A leader on a parallel that has not started its roll counts only once it holds a
 2. **Wake.** Where flight paths cross: 3 min behind A, 2 min behind B or D, 2 min for E to I behind C, 2 min for I behind E (3-9-8.b.4 for takeoffs, 3-10-4.c for landings). It does not apply where the heavier aircraft is still on the ground at the crossing. If liftoff cannot be placed, apply it.
 3. **Go-around.** A lander on the other runway that goes around is airborne through the intersection. Treat it as a departure.
 4. **Traffic both ways** (3-9-8.a, 3-10-4, 3-9-4.j). The result carries the callsign.
+
+**What the takeoff gate has of this.** It is built (`Host/CrossingTrafficRows`, core `Runways/CrossingRunways`); the landing and line-up gates are not. No controller calls it.
+
+- **A departure in the air** is judged by its track, straight on. While that meets the judged departure's path it is in the way, until its tail is past. Off the path it is out of the way once it is past it, or once it has turned away short of it; short of it and not turned, it is in the way.
+- **An aircraft released by a turn, an exit or a hold short** has no row, since nothing records when that was. A lander that stays short is still named as traffic.
+- **The hold short** read for a lander is `PhaseList.LahsoHoldShort`, which only a `LAHSO` clearance sets.
+- **SFO's cut-offs** apply to a category III arrival at the clearance: 1.5 NM with the departure in position, 2.5 NM from the hold short or still lining up, and 2.5 NM for 10L or 10R against 19L.
+- **Traffic to tell** is `GateResult.TrafficToTell`, on an open gate: the arrivals, those ahead not out of the way yet, those lined up there with no takeoff clearance and landers staying short.
 
 **OAK 15/33 needs its own geometry.** 3-9-9.b applies the intersecting-runway rules when an extended centreline crosses within 1 NM of a departure end. 3-10-4.a covers a non-intersecting runway whose flight path crosses.
 

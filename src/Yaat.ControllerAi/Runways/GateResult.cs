@@ -85,6 +85,13 @@ public sealed record GateResult
     /// <summary>The latest second an open gate stays open; null when none is known.</summary>
     public double? ClosesAtSeconds { get; }
 
+    /// <summary>
+    /// The aircraft on crossing runways that the departure is told about with its clearance, and that are told about it (7110.65 3-9-8.a):
+    /// those still to arrive there, those ahead that are not out of the way yet, and those lined up there with no takeoff clearance or landed
+    /// and staying short. Sorted ordinal, each once; empty when the gate is closed.
+    /// </summary>
+    public IReadOnlyList<string> TrafficToTell { get; init; } = [];
+
     /// <summary>Whether nothing keeps the gate closed.</summary>
     public bool IsOpen => Blocks.Count == 0;
 

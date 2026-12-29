@@ -9,8 +9,8 @@ using Yaat.Sim.Training;
 namespace Yaat.Sim.ControllerAi.Host;
 
 /// <summary>
-/// Fills the core's takeoff question: the departure, the arrivals to its runway, what others do on the runway's surface, and the leaders: the
-/// departures ahead, those whose wake turbulence may count, and the traffic from the other end.
+/// Fills the core's takeoff question: the departure, the arrivals to its runway, what others do on the runway's surface, the leaders (the
+/// departures ahead, those whose wake turbulence may count, and the traffic from the other end), and the traffic on crossing runways.
 /// </summary>
 internal static class TakeoffRows
 {
@@ -54,6 +54,7 @@ internal static class TakeoffRows
                 CrossingClaimants = inputs.CrossingClaimants,
             },
             Leaders = leaders,
+            Crossing = CrossingTrafficRows.Of(OthersThan(departure, inputs), judged),
         };
     }
 

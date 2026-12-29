@@ -283,10 +283,14 @@ public sealed record TakeoffQuestion
 
 `Leaders` holds the other aircraft that are, were or will be a departure, or use the runway from the other end. The core judges departures ahead, their wake turbulence and traffic from the other end from these rows.
 
-`CrossingClaimants` closes the gate for each aircraft whose crossing claims the departure's runway. `Crossing` holds the other aircraft on runways whose pavement or flight path crosses the departure's; Yaat.Sim does not fill it yet. `Gates/CrossingPavements` finds which runway ends those are.
+`CrossingClaimants` closes the gate for each aircraft whose crossing claims the departure's runway. `Crossing` holds the other aircraft on runways whose pavement or flight path crosses the departure's; `Host/CrossingTrafficRows` fills it, with `Host/CrossingPrecedingRows` and `Host/CrossingWakeRows`, over the runway ends `Gates/CrossingPavements` finds.
 
 ```csharp
-public sealed record CrossingTrafficRow(string AircraftId, CrossingPreceding? Ahead, CrossingArrival? Arrival, CrossingWake? Wake);
+// IsThere: it holds nothing up, but the departure and it are told about each other.
+public sealed record CrossingTrafficRow(string AircraftId, CrossingPreceding? Ahead, CrossingArrival? Arrival, CrossingWake? Wake)
+{
+    public bool IsThere { get; init; }
+}
 public enum CrossingPrecedingKind { Departure, Lander }
 // Ahead stays for 5 s after the release, with a negative ReleasedInSeconds: one in position is cleared only then.
 public sealed record CrossingPreceding(CrossingPrecedingKind Kind, double? ReleasedInSeconds);
@@ -575,6 +579,7 @@ Notes on single steps:
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
 - **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.
+- **The crossing-runway rows** are built (`Host/{CrossingTrafficRows, CrossingPrecedingRows, CrossingWakeRows}`), and an open gate names the traffic to tell (`GateResult.TrafficToTell`). No controller calls the takeoff gate yet.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
 - Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
 

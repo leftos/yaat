@@ -33,6 +33,14 @@ internal static class CrossingRunways
     public static double? LeastSpareSeconds(TakeoffQuestion question) =>
         question.Crossing.Select(row => row.Arrival).OfType<CrossingArrival>().Min(arrival => SpareSeconds(arrival, question));
 
+    /// <summary>The aircraft the departure is told about when it is cleared, and that are told about it (7110.65 3-9-8.a).</summary>
+    /// <param name="question">The departure and the traffic.</param>
+    /// <returns>The arrivals, those ahead that are not out of the way yet and those that hold nothing up, in the order of the rows.</returns>
+    public static IEnumerable<string> TrafficToTell(TakeoffQuestion question) =>
+        question
+            .Crossing.Where(row => row.IsThere || (row.Arrival is not null) || (row.Ahead is { ReleasedInSeconds: null or > 0 }))
+            .Select(row => row.AircraftId);
+
     /// <summary>
     /// The departure goes before one that only arrives, so the wake it will leave is never in the departure's way. A wake whose clock has
     /// started was left on an earlier pass, and is.

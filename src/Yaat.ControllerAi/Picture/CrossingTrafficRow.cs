@@ -2,7 +2,8 @@ namespace Yaat.ControllerAi.Picture;
 
 /// <summary>
 /// Another aircraft that uses a runway whose pavement or flight path crosses the judged departure's. It holds up the departure by at most
-/// one of <paramref name="Ahead"/> and <paramref name="Arrival"/>, and by its wake turbulence beside that.
+/// one of <paramref name="Ahead"/> and <paramref name="Arrival"/>, and by its wake turbulence beside that. One with none of the three may
+/// still be traffic the departure is told about (<see cref="IsThere"/>).
 /// </summary>
 /// <param name="AircraftId">The aircraft.</param>
 /// <param name="Ahead">
@@ -12,11 +13,20 @@ namespace Yaat.ControllerAi.Picture;
 /// </param>
 /// <param name="Arrival">It is still to arrive on the crossing runway; null when it is not.</param>
 /// <param name="Wake">
-/// The wake it leaves, or will leave, where the flight paths cross; null when it leaves none there, and while it is only an arrival, which the
-/// departure goes before. An arrival that left wake on an earlier pass, by a go-around or a touch-and-go, still has it, with the time its
+/// The wake it leaves, or will leave, where the flight paths cross; null when it leaves none there, while its takeoff has not begun, since two
+/// departures would then wait for each other, and while it is only an arrival, which the departure goes before.
+/// An arrival that left wake on an earlier pass, by a go-around or a touch-and-go, still has it, with the time its
 /// clock started; beside an <paramref name="Arrival"/> with no <paramref name="Ahead"/> a wake without that time is not read.
 /// </param>
-public sealed record CrossingTrafficRow(string AircraftId, CrossingPreceding? Ahead, CrossingArrival? Arrival, CrossingWake? Wake);
+public sealed record CrossingTrafficRow(string AircraftId, CrossingPreceding? Ahead, CrossingArrival? Arrival, CrossingWake? Wake)
+{
+    /// <summary>
+    /// It is on the crossing runway and stays where it is or short of the departure's: lined up with no takeoff clearance, short of the
+    /// crossing or on it, or landed and sure to stay short of it. It holds nothing up, but each of the two is told about the other
+    /// (7110.65 3-9-8.a, 3-9-4.j).
+    /// </summary>
+    public bool IsThere { get; init; }
+}
 
 /// <summary>What an aircraft ahead on a crossing runway does there.</summary>
 public enum CrossingPrecedingKind

@@ -115,12 +115,11 @@ file, the generic rules above stand alone.
 
 ## Non-goals v1 (explicit)
 
-- Intersecting/converging runway operations (3-9-8/9, 3-10-4) — v1 treats runways independently and
-  files an anomaly (refusing to control) for scenarios whose geometry requires dependency logic.
+- Intersecting/converging runway operations (3-9-8/9, 3-10-4) outside the takeoff gate, whose rules are [14-tower-gates.md](14-tower-gates.md) section 9 — v1 otherwise treats runways independently and files an anomaly (refusing to control) for scenarios whose geometry requires dependency logic.
 - LAHSO; opposite-direction operations.
 - Pattern management (TG, closed traffic, EF/ERB entries) — a large rule family of its own; v1.1.
 - Helicopters (3-11); overhead maneuvers; runway change mid-session; ATIS management.
-- Anticipated separation (§3-9-5 permission / §3-10-6) beyond the fixed conservative gates above.
+- Anticipated separation for landings (§3-10-6). The takeoff gate predicts, by [14-tower-gates.md](14-tower-gates.md).
 - The §3-9-10.e combined cross-and-clear form.
 - Full-core-alert safety-logic relaxations (§3-9-4.c.2, §3-10-5.e.2).
 

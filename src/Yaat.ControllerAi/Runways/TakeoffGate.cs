@@ -95,7 +95,9 @@ public static class TakeoffGate
             .. behind.Where(next => next.Spare is not >= 0).Select(next => ArrivalSpacing.Block(next.Arrival)),
         ];
         double? leastSpare = new[] { behind.Min(next => next.Spare), CrossingRunways.LeastSpareSeconds(question) }.Min();
-        return new GateResult(blocks, (blocks.Count == 0) ? question.NowSeconds + leastSpare : null);
+        return blocks.Count > 0
+            ? new GateResult(blocks, null)
+            : new GateResult([], question.NowSeconds + leastSpare) { TrafficToTell = [.. CrossingRunways.TrafficToTell(question)] };
     }
 
     /// <summary>The reasons that lie in the departure itself. All wait on an event, so none has an opening time.</summary>

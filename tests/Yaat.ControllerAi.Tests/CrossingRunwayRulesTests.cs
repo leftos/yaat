@@ -318,6 +318,67 @@ public class CrossingRunwayRulesTests
         Assert.Equal(Now + 10, ClosesAt(crossingFirst with { Runway = crossingFirst.Runway with { Arrivals = [later] } }));
     }
 
+    /// <summary>From the hold short one that is out of the way in 4 s leaves the gate open, and is still traffic.</summary>
+    [Fact]
+    public void OpenGate_NamesTheTrafficToTell()
+    {
+        CrossingTrafficRow[] rows =
+        [
+            Arriving(FarOut) with
+            {
+                AircraftId = "A",
+            },
+            Ahead(CrossingPrecedingKind.Departure, 4) with
+            {
+                AircraftId = "B",
+            },
+            Ahead(CrossingPrecedingKind.Lander, 0) with
+            {
+                AircraftId = "C",
+            },
+            Ahead(CrossingPrecedingKind.Departure, -2) with
+            {
+                AircraftId = "D",
+            },
+            Ahead(CrossingPrecedingKind.Departure, -2) with
+            {
+                AircraftId = "E",
+                Arrival = FarOut,
+            },
+            Trailing(new CrossingWake(WakeCategory.F, WakeCategory.F, Now, OnGroundAtCrossing: false)) with
+            {
+                AircraftId = "F",
+            },
+        ];
+
+        GateResult result = TakeoffGate.Judge(Question(AtHoldShort, rows));
+
+        Assert.True(result.IsOpen);
+        Assert.Equal(["A", "B", "E"], result.TrafficToTell);
+    }
+
+    [Fact]
+    public void AircraftThatIsOnlyThere_IsToldAboutAndHoldsNothingUp()
+    {
+        CrossingTrafficRow there = new(Other, null, null, null) { IsThere = true };
+
+        AssertOpenWithNoEnd(Question(InPosition, there));
+        Assert.Equal([Other], TakeoffGate.Judge(Question(InPosition, there)).TrafficToTell);
+        Assert.Equal(
+            [Other],
+            TakeoffGate.Judge(Question(InPosition, Ahead(CrossingPrecedingKind.Lander, -10) with { IsThere = true })).TrafficToTell
+        );
+        Assert.Empty(TakeoffGate.Judge(Question(InPosition with { HeldForRelease = true }, there)).TrafficToTell);
+    }
+
+    [Fact]
+    public void ClosedGate_NamesNoTrafficToTell()
+    {
+        TakeoffQuestion question = Question(AtHoldShort, Arriving(FarOut));
+        Assert.Equal([Other], TakeoffGate.Judge(question).TrafficToTell);
+        Assert.Empty(TakeoffGate.Judge(question with { Departure = AtHoldShort with { HeldForRelease = true } }).TrafficToTell);
+    }
+
     [Fact]
     public void RowOfTheDepartureItself_IsRefusedByName()
     {

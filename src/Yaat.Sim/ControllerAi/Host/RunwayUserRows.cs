@@ -276,7 +276,7 @@ internal static class RunwayUserRows
     /// (<see cref="CategoryPerformance.RolloutCoastSpeed"/>) in <see cref="LandingPhase"/> or <see cref="RunwayExitPhase"/>,
     /// the sim's own can-stop-or-exit speed.
     /// </summary>
-    private static bool CompletedLandingRoll(AircraftState other, Phase? phase) =>
+    internal static bool CompletedLandingRoll(AircraftState other, Phase? phase) =>
         (phase is RunwayHoldingPhase or HoldingAfterExitPhase { StoppedInsideHoldingDistance: true })
         || (
             (phase is RunwayExitPhase or LandingPhase)

@@ -43,11 +43,14 @@ public partial class TakeoffGateTests
         Assert.Equal(fromHoldShort with { OpensAtSeconds = fromHoldShort.OpensAtSeconds + 10 }, inPosition);
     }
 
+    /// <summary>A B77W is airborne 4,775 ft down 1R, short of where it crosses 28R's path (3-9-8.b.4).</summary>
     [Fact]
-    public void LeaderOffARunwayThatIsNoParallel_OwesNoWake()
+    public void LeaderOffARunwayThatIsNoParallel_OwesWakeWhereThePathsCross()
     {
         RunwayInfo runway = Runway("SFO", "28R");
-        Assert.Empty(Evaluate(InPosition(runway, "B738"), runway, 60, Climbout(Runway("SFO", "1R"), "UAL1", "B77W", 0)).Blocks);
+        AircraftState leader = Climbout(Runway("SFO", "1R"), "UAL1", "B77W", 0);
+        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 60, leader), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-8.b.4", 120));
+        Assert.True(Evaluate(InPosition(runway, "B738"), runway, 120, leader).IsOpen);
     }
 
     /// <summary>
