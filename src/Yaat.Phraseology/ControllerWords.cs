@@ -8,8 +8,8 @@ public static class ControllerWords
     /// <summary>
     /// A controller's transmission: the callsign where the framing puts it, the station when it names itself (7110.65 2-4-8),
     /// then each instruction. The callsign is the short form whenever <see cref="CallsignForms.Short"/> is set, so a host leaves
-    /// it null in a transmission that owes the full one: the first, and beside a similar callsign (2-4-9). The spoken text is ready
-    /// for a voice (<see cref="SpokenText.Normalize"/>).
+    /// it null in a transmission that owes the full one: the first, and beside a similar callsign (2-4-9). A host that sends the
+    /// spoken text to a voice passes it through <see cref="SpokenText.Normalize"/>; the library never does.
     /// </summary>
     /// <exception cref="ArgumentException">An item is not a controller's.</exception>
     public static Said Say(Utterance utterance)
@@ -24,7 +24,7 @@ public static class ControllerWords
 
         return new Said(
             Framed(framing.Written, callsign.Written, said.Select(piece => piece.Written)),
-            SpokenText.Normalize(Framed(framing.Spoken, callsign.Spoken, said.Select(piece => piece.Spoken)))
+            Framed(framing.Spoken, callsign.Spoken, said.Select(piece => piece.Spoken))
         );
     }
 

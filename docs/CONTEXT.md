@@ -948,7 +948,7 @@ The lowest position type a solo student works (`SimScenarioState.StudentLowestWo
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
 **Phraseology library**:
-`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups (`PilotCallWording`), one transmission being an `Utterance` of items, and references no other project.
+`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups (`PilotWords`), one transmission being an `Utterance` of items, and references no other project.
 
 **Pilot trait**:
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
@@ -1605,7 +1605,7 @@ One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is do
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
 
 **Shared words**:
-The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers and controllers' ground words, the rest planned (docs/plans/controller-ai/16-shared-words.md).
+The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers, controllers' ground words and pilots' first call-ups, the rest planned (docs/plans/controller-ai/16-shared-words.md).
 
 **Standing instruction**:
 An instruction a core rule gave at the desk and that keeps the rule from acting for the aircraft again, until it is refused, dropped or cleared (`AircraftMemory.MarkStanding`).

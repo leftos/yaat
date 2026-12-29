@@ -260,7 +260,7 @@ or proactive timers (M10.4):
 Fired by phase entry hooks (or after a short delay) when `SoloTrainingMode` is on. Both IFR
 and VFR aircraft fire these — VFR ramp departures call ground too, etc. Templates live in
 `PilotResponder` (`BuildReadyToTaxi`, `BuildHoldingShortReady`, `BuildLinedUpReady`,
-`BuildOnFinal`); the ready-to-taxi, holding-short and lined-up words come from `PilotCallWording` in `src/Yaat.Phraseology/`.
+`BuildOnFinal`); the ready-to-taxi, holding-short and lined-up words come from `PilotWords` in `src/Yaat.Phraseology/`.
 
 The ATIS letter comes from `PilotResponder.ResolvePrimaryFieldAtisLetter` (the scenario's `AtisLetter`, defaulting to Alpha), and the ", with information X" clause is dropped when the ARTCC config has no ATIS position at the primary field.
 

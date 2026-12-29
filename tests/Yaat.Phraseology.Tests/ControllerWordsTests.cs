@@ -113,7 +113,7 @@ public class ControllerWordsTests
     [InlineData(StandNoun.None, "CARGO1", "taxi to CARGO1", "taxi to cargo one")]
     [InlineData(StandNoun.Gate, "29", "taxi to gate 29", "taxi to gate two nine")]
     [InlineData(StandNoun.Parking, "RON9", "taxi to parking RON9", "taxi to parking romeo oscar november nine")]
-    [InlineData(StandNoun.Spot, "SPOT7", "taxi to spot SPOT7", "taxi to spot seven")]
+    [InlineData(StandNoun.Spot, "SPOT7", "taxi to spot 7", "taxi to spot seven")]
     public void Stand_TakesItsNoun(StandNoun noun, string name, string written, string spoken) =>
         Assert.Equal(new Said(written, spoken), SayAlone(new TaxiItem(new ToStand(new StandName(noun, name)), [], NoRunways)));
 
@@ -221,11 +221,18 @@ public class ControllerWordsTests
     }
 
     [Fact]
-    public void Utterance_SpokenText_IsReadyForAVoice()
+    public void PushOntoSpot_DoesNotRepeatTheNounOfItsName() =>
+        Assert.Equal(
+            new Said("pushback onto spot 7 approved", "pushback onto spot seven approved"),
+            SayAlone(new PushbackItem(new OntoSpot("SPOT7"), null, false))
+        );
+
+    [Fact]
+    public void Utterance_SpokenText_IsNotPreparedForAVoice()
     {
         var item = new StandByItem(new HostReason(new Said("three-mile X-ray", "three-mile X-ray")));
 
-        Assert.Equal(new Said("stand by, three-mile X-ray", "stand by, three mile xray"), SayAlone(item));
+        Assert.Equal(new Said("stand by, three-mile X-ray", "stand by, three-mile X-ray"), SayAlone(item));
     }
 
     private static PathPiece Taxiway(string name) => new(PathPieceKind.Taxiway, name);

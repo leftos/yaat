@@ -311,6 +311,14 @@ public sealed partial class ControllerSpeechTests
         Assert.EndsWith("stand by, working on your route", typed.Tts);
     }
 
+    [Fact]
+    public void Standby_Reason_SpokenText_IsPreparedForAVoice()
+    {
+        ControllerSpeechContext context = Later("SWA919", "B738") with { StandbyReason = new("behind the 737", "behind the seven thirty-seven") };
+
+        Assert.EndsWith("behind the seven thirty seven", Said("STBY behind the 737", context).Tts);
+    }
+
     /// <summary>
     /// Each builder of a said reason, with traffic whose coded name, stand and taxiway differ from their spoken forms: the
     /// words name what the command's text names, with no code and no figure left in what is spoken.

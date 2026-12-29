@@ -18,8 +18,12 @@ internal readonly record struct Phrase(string Written, string Spoken)
         return (noun.Length == 0) ? StandAlone(stand) : Plain($"{noun} ") + StandAlone(stand);
     }
 
-    /// <summary>The stand's name without its noun, which the spoken form does not repeat.</summary>
-    internal static Phrase StandAlone(StandName stand) => new(stand.Name, NameWords.DestinationName(stand.Name, Noun(stand.Noun)));
+    /// <summary>The stand's name without its noun. Neither form of a spot's name repeats that noun.</summary>
+    internal static Phrase StandAlone(StandName stand)
+    {
+        string written = (stand.Noun == StandNoun.Spot) ? DropLeadingSpotWord(stand.Name) : stand.Name;
+        return new Phrase(written, NameWords.DestinationName(stand.Name, Noun(stand.Noun)));
+    }
 
     internal static string Noun(StandNoun noun) =>
         noun switch
@@ -32,6 +36,18 @@ internal readonly record struct Phrase(string Written, string Spoken)
         };
 
     internal Said ToSaid() => new(Written, Spoken);
+
+    // A spot name's leading "SPOT" would repeat the noun ("SPOT7" reads "7"); a name that is only the word keeps it.
+    private static string DropLeadingSpotWord(string name)
+    {
+        string trimmed = name.Trim();
+        if ((trimmed.Length > 4) && trimmed.StartsWith("SPOT", StringComparison.OrdinalIgnoreCase) && !char.IsLetter(trimmed[4]))
+        {
+            return trimmed[4..].TrimStart(' ', '-');
+        }
+
+        return trimmed;
+    }
 
     public static Phrase operator +(Phrase a, Phrase b) => new(a.Written + b.Written, a.Spoken + b.Spoken);
 }

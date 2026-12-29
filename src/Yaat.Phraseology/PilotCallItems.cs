@@ -24,16 +24,16 @@ public abstract record PilotCallItem : Item
 /// <param name="At">Where the pilot calls from.</param>
 /// <param name="Atis">The ATIS information letter; null when none is stated.</param>
 /// <param name="To">The destination; null when none is stated. Only a ready-to-taxi call says it.</param>
-public sealed record Request(RequestKind Kind, CallPlace At, char? Atis, FlightTo? To) : PilotCallItem;
+public sealed record RequestItem(RequestKind Kind, CallPlace At, char? Atis, FlightTo? To) : PilotCallItem;
 
 /// <summary>The re-ask of a request to push that was not answered.</summary>
 /// <param name="At">Where the pilot calls from.</param>
-public sealed record StillWaitingOnPushback(CallPlace At) : PilotCallItem;
+public sealed record StillWaitingOnPushbackItem(CallPlace At) : PilotCallItem;
 
 /// <summary>Holding short of the departure runway, ready for departure.</summary>
 /// <param name="Runway">The runway designator, "28R".</param>
-public sealed record HoldingShortReady(string Runway) : PilotCallItem;
+public sealed record HoldingShortReadyItem(string Runway) : PilotCallItem;
 
 /// <summary>Lined up on the runway, ready.</summary>
 /// <param name="Runway">The runway designator, "28R".</param>
-public sealed record LinedUpReady(string Runway) : PilotCallItem;
+public sealed record LinedUpReadyItem(string Runway) : PilotCallItem;

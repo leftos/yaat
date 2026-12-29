@@ -31,7 +31,7 @@ public static class ControllerSpeech
         Name? station = context.FirstTransmission ? RadioName(context.RadioName) : null;
         var framing = new Framing(station, CallsignPlace.First, CallsignPlace.First);
         Said said = ControllerWords.Say(new Utterance(Callsign(context.Aircraft, context.ShortenRegistration), framing, [instruction]));
-        return new PilotSpeechText(said.Written, said.Spoken);
+        return new PilotSpeechText(said.Written, SpokenText.Normalize(said.Spoken));
     }
 
     private static ControllerItem? Instruction(ParsedCommand command, ControllerSpeechContext context) =>
@@ -77,7 +77,7 @@ public static class ControllerSpeech
 
         ControllerTaxiRoute route =
             context.TaxiRoute ?? throw new ArgumentException("a TAXI needs the route it resolves to, for the runways on it", nameof(context));
-        TaxiTo to = taxi.DestinationRunway is { } runway ? new ToRunway(runway) : new ToStand(StandNamed(taxi.DestinationParking!));
+        TaxiTo to = taxi.DestinationRunway is { } runway ? new ToRunway(runway) : new ToStand(PilotResponder.StandNamed(taxi.DestinationParking!));
         return new TaxiItem(to, [.. taxi.Path.Select(PieceOf)], RunwayBars(taxi, route));
     }
 
@@ -240,17 +240,4 @@ public static class ControllerSpeech
         (standby.Reason is { Length: > 0 } typed)
             ? new HostReason((words is null) ? new Said(typed, typed) : new Said(words.Terminal, words.Tts))
             : null;
-
-    /// <summary>A stand with the noun the pilot reads it back with (<see cref="PilotResponder.StandNoun"/>).</summary>
-    internal static StandName StandNamed(string name) =>
-        new(
-            PilotResponder.StandNoun(name) switch
-            {
-                "" => StandNoun.None,
-                "gate" => StandNoun.Gate,
-                "parking" => StandNoun.Parking,
-                { } noun => throw new InvalidOperationException($"no stand noun for {noun}"),
-            },
-            name
-        );
 }
