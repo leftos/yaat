@@ -4,7 +4,6 @@
 
 ## Do first
 
-- [ ] YAAT-4519 EnsureSherpaNativesTests fails now and then: its loopback source is disposed under a pending accept — Urgent · Test fixtures and harness
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 - [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
 
@@ -31,8 +30,11 @@
   - [ ] YAAT-4250 Add rudimentary AI Approach and AI Center brains: vector RV-SID departures to the first fix, climb to cruise after handoff, space arrivals before the Local handoff · ships when ready
   - [ ] YAAT-4410 Controller AI plan layer: scan, plan, act, monitor (Local runway schedule first)
     - [ ] YAAT-4412 Plan layer slice 1: the 05 takeoff, landing and line-up-and-wait gates as pure predicates with anticipated separation
-      - [ ] YAAT-4440 Tower gates 2: takeoff gate against arrivals, landers and intersecting runways
       - [ ] YAAT-4441 Tower gates 3: landing gate with anticipated separation
+        - [ ] YAAT-4523 Tower gates 3a: landing gate against same-runway traffic, in the shared core, with departures filled by the sim · ships when ready
+        - [ ] YAAT-4524 Tower gates 3b: the landing gate times landers on their exit approach and airborne leaders · ships when ready
+        - [ ] YAAT-4525 Tower gates 3c: the landing gate and an aircraft in position, with and without full core safety logic · ships when ready
+        - [ ] YAAT-4526 Tower gates 3d: the landing gate against crossing runways and their wake · ships when ready
       - [ ] YAAT-4442 Tower gates 4: line-up-and-wait gate
     - [ ] YAAT-4413 Plan layer slice 2: picture, first-come-first-served RunwaySchedule, executor, reflex path and plan record
     - [ ] YAAT-4414 Plan layer slice 3: cost function, a bounded second strategy, and the plan record in recordings
@@ -61,8 +63,8 @@
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
     - [ ] YAAT-4505 Shared words 3: pilots' read-backs
     - [ ] YAAT-4506 Shared words 4: pilots' own calls
-  - [ ] YAAT-4520 Record where a departure lifts off, so its wake at a crossing runway is known and not computed
   - [ ] YAAT-4521 AI Tower: a departure waiting to cross can still be passed over when arrivals keep closing its runway
+  - [ ] YAAT-4528 Record where a departure turned away, so it owes no wake at a crossing it never reached · ships when ready
 
 ## Bug reports and feature requests
 
@@ -905,6 +907,7 @@
 - [ ] YAAT-3446 ASDE-X parity plan: stale "configured taxiways" row and line references
 - [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 - [ ] YAAT-4406 Solo scoring after YAAT-4270: exposure across a transfer gap, rejected-takeoff occupant, approach re-judged after a rewind
+- [ ] YAAT-4527 Solo evaluation: a takeoff clearance given while another aircraft still stands on the runway ahead is a finding
 
 ## Pushback, tug moves and stands
 
@@ -1810,13 +1813,13 @@
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
 - [ ] YAAT-4264 A garbled emergency call re-calls after about 3 s once emergency transmissions exist · ships when ready
 - [ ] YAAT-4476 After a go-around, a queued OTG climb-out lowers the missed approach altitude, and its heading is announced but not flown
-- [ ] YAAT-4507 The simulated tower clears a departure while another taxis to a different bar of the runway with a stored takeoff clearance
-- [ ] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
-- [ ] YAAT-4509 The simulated tower clears two departures at once off crossing runways
+- [/] YAAT-4507 The simulated tower clears a departure while another taxis to a different bar of the runway with a stored takeoff clearance
+- [/] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
+- [/] YAAT-4509 The simulated tower clears two departures at once off crossing runways
 - [ ] YAAT-4512 A released departure with an older stored takeoff clearance loses its release and holds for ever
 - [ ] YAAT-4513 A departure that spawns lined up is cleared for takeoff without a runway or wake check
 - [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
-- [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
+- [/] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
 
 ## Solo training: simulated controllers and call-ups
 
