@@ -81,8 +81,8 @@ House rules every builder follows. **These are intentional — don't "correct" t
   shows it; the message doesn't repeat it).
 - **Punctuation.** Terminal clauses are comma-separated; the commas double as TTS pacing hints.
 - **Altitudes.** Stated to the nearest 100 ft; flight-level form at/above FL180. Use
-  `AtcNumberParser.AltitudeToWords` (TTS) / `PhraseologyVerbalizer.CompactAltitude` (terminal).
-- **Distances.** Cardinal group form for an "N-mile final" report (`AtcNumberParser.CardinalWord`
+  `AtcNumberParser.AltitudeToWords` (TTS) / `PhraseologyVerbalizer.CompactAltitude` (terminal). A pilot's position and altitude reports write it grouped instead (`Compact.GroupedAltitude`).
+- **Distances.** Cardinal group form for an "N-mile final" report (`NumberWords.Cardinal`
   → "three mile final", "ten mile final"). **Digit-by-digit** for position-relative distances in
   check-ins (`PilotWords.Position` → "one zero miles west"). These are different on purpose; see
   [Number & identifier spelling](#number--identifier-spelling).
@@ -502,6 +502,8 @@ The words of a pilot's first call-ups to ground and tower (pushback and its re-a
 
 The library also words these calls of a pilot's own: the clearance request, the release request, the taxi-in call and the closed-traffic request. `BuildClearanceRequest`, `BuildReleaseRequest`, `BuildTaxiInRequest` and `BuildClosedTrafficRequest` only fill their items, and `PilotResponder.ExitSpotOf` decides whether an aircraft that left the runway is on a taxiway or on another runway.
 
+The position and altitude reports are worded there too: the midfield-downwind and short-final reminders, turning a leg, the midfield-downwind and mile-final reports, passing a fix, and level, passing and leaving an altitude. `PilotResponder`'s builders of these reports choose the item, and the host gives a fix's written and spoken name.
+
 So are the check-in on final (naming the approach, or the miles to the runway), the approach-assignment request, the "how do you hear me?" re-call and the two say-again replies (nothing to repeat, callsign only): `BuildOnFinal`, `BuildArrivalApproachRequest`, `BuildInitialContactRecall`, `BuildNothingToRepeat` and `BuildCallsignOnlyRepeat` fill the items. The library words the airborne check-ins too (`CheckInWords`): `PilotResponder` decides what is said (`VerticalStateOf`, `AssignedVectorOf`, `VfrIntentOf`, `CheckInStatesAtis`) and fills a `TowerCheckInItem`, `RadarCheckInItem` or `VfrCheckInItem`.
 
 Each kind of item takes one framing (whether a station is named, and where each text puts the callsign), and `PilotWords.Say` refuses any other.
@@ -514,10 +516,11 @@ The spellers that read no data live in `src/Yaat.Phraseology/`; the `Phraseology
 
 | Helper | Output | Used for |
 |--------|--------|----------|
-| `AtcNumberParser.CardinalWord(n)` | cardinal: 5 → "five", 12 → "twelve" | "N-mile final" reports |
+| `NumberWords.Cardinal(n)` | cardinal: 5 → "five", 12 → "twelve" | "N-mile final" reports |
 | `NumberWords.Digits(n, 0)` (`PilotWords.Position`) | digit-by-digit: 10 → "one zero" | position-relative check-in distance ("one zero miles west") — pinned by `M102AirborneCheckInTests` |
 | `PhraseologyVerbalizer.SpellRunway` | drops the padding leading zero: `08R` → "runway eight right" | runway designators (7110.65 §2-4-18.10) |
 | `AtcNumberParser.AltitudeToWords` / `CompactAltitude` | "five thousand" / `5000` | altitudes |
+| `NumberWords.Altitude` / `Compact.GroupedAltitude` | "five thousand" / `5,000`, `FL180` | altitudes in a pilot's position and altitude reports |
 | `PhraseologyVerbalizer.SpellMilitaryRoute` | letters then group form: `IR531` → "i-r five thirty one" | military **training** route designators (§2-5-1.f) |
 | `PhraseologyVerbalizer.SpellRefuelingTrack` | number only, no letters: `AR312` → "three twelve" | aerial **refueling** tracks (§9-2-13 says "REFUELING ALONG (number) TRACK") |
 | `PhraseologyVerbalizer.ProcedureName` | base name then the version as a cardinal: `NIMI5` → "nimitz five" (first registered `ProcedurePronunciations` form), else the base spelled like a fix: `RAZRR5` → "razrr five" | SID/STAR names in descend-via and climb-via check-ins (AIM 5-4-1.a.2.(b) / 5-2-9.h.9) |
@@ -538,7 +541,7 @@ path; don't route headings through the distance/cardinal helpers.
   readback is a separate call: for a `TAXI` (not `TAXIAUTO`) with a route the handler builds it from the *resolved* route, cut at the first stopping hold short (`GroundCommandHandler.RouteReadback` → `PhraseologyVerbalizer.RenderTaxiRouteReadback`, returned as `CommandResult.PilotReadback`); otherwise (a path-less or node-only clearance, `TAXIAUTO`) `PilotResponder.BuildReadback` → `PhraseologyVerbalizer` builds it from the *parsed*
   `TaxiCommand`. Either way a turn hint renders as "right on J" / "left on J" (`TaxiTurn`), never "right turn"/"onto".
   Changing one does not change the other.
-- **Don't merge `PilotWords.Position`'s digit-by-digit miles into `CardinalWord`.** They're different phraseology
+- **Don't merge `PilotWords.Position`'s digit-by-digit miles into `NumberWords.Cardinal`.** They're different phraseology
   (digit-by-digit position distance vs cardinal mile-final) and the airborne-check-in form is
   test-pinned.
 - **Cross-repo:** `BuildTrafficInSight` / `BuildLostSightOfField` are also called from yaat-server's
@@ -564,7 +567,7 @@ Pilot/AirlinerModelNames.cs    # Static: TypeWords, the model a controller names
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
 Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule); its written and spoken forms come from Yaat.Phraseology's TrafficWords. Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
 Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push.
-                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" lives here directly; the airborne check-ins, the first call-ups, the clearance, release, taxi-in and closed-traffic requests, and the on-final, approach-assignment, re-call and say-again calls are gathered here and worded by Yaat.Phraseology's PilotWords
+                               # Uses PhraseologyVerbalizer for rule-backed commands; "going around" lives here directly; the airborne check-ins, the first call-ups, the clearance, release, taxi-in and closed-traffic requests, the on-final, approach-assignment, re-call and say-again calls, and the position and altitude reports are gathered here and worded by Yaat.Phraseology's PilotWords
                                # Adds light seeded Quiet-frequency flavor (ApplyQuietFlavor, picked by VariantPick over the canonical Terminal body, never added to safety-critical wording) to the spoken form only; the Terminal stays canonical.
                                # Also: BuildTrafficInSight / BuildFieldInSight / BuildHoldingShortTaxi (requestFurtherTaxi appends "request further taxi" at a route-incomplete hold, issue #461) / BuildHoldingShortCrossing / BuildClearOfRunway / BuildGoingAround / BuildApproachingMinimumsNoLandingClearance / BuildUnable / BuildUnablePatternSize / BuildLostSightOf*
                                # / BuildUnableTo* / BuildUnableHoldShortClause (gated by IsUnmakeableHoldShort on HoldShortPoint.Unable) — the PilotSpeechText builders whose Tts form is voiced in solo and whose TerminalForRpo form is shown by RPO PilotSpeech routing.
@@ -587,7 +590,7 @@ Paths are relative to `src/Yaat.Phraseology/`.
 ```
 NumberWords.cs             # Static: digits, cardinals, degrees, headings, altitudes, speeds, miles, Mach, frequencies and flight numbers as spoken
 NameWords.cs               # Static: runways, taxiways, parking and spot names and military training routes as spoken
-Compact.cs                 # Static: the written forms of runways, headings and altitudes ("8R", "090", "FL350")
+Compact.cs                 # Static: the written forms of runways, headings and altitudes ("8R", "090", "FL350"; a report's grouped "5,000")
 NatoPhoneticAlphabet.cs    # Static: the one NATO letter ↔ word map, both directions
 FacilityShortname.cs       # Static: position callsign → the name a pilot says ("OAK_TWR" → "Tower")
 Said.cs                    # Record: one text in its written and spoken forms, with an optional instructor-only written form
@@ -605,7 +608,7 @@ Name.cs                    # Record: a name no rule spells, with both forms from
 Compass.cs                 # CompassPoint and Compass: the eight points a direction is said by
 StandNoun.cs               # Enum: the noun before a stand's name, picked by the host
 SpokenText.cs              # Static: Normalize, the voice-only fixups of a spoken text
-PilotCallItems.cs          # The pilot call items: the first call-ups (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem; RequestKind, FlightTo) and ClearanceRequestItem, ReleaseRequestItem, TaxiInRequestItem, ClosedTrafficRequestItem (DepartureAsked, ExitSpot) and InitialContactRecallItem, OnFinalApproachItem, OnFinalMilesItem, ApproachAssignmentRequestItem, NothingToRepeatItem, CallsignOnlyItem and TowerCheckInItem, RadarCheckInItem, VfrCheckInItem
+PilotCallItems.cs          # The pilot call items: the first call-ups (RequestItem, StillWaitingOnPushbackItem, HoldingShortReadyItem, LinedUpReadyItem; RequestKind, FlightTo) and ClearanceRequestItem, ReleaseRequestItem, TaxiInRequestItem, ClosedTrafficRequestItem (DepartureAsked, ExitSpot) and InitialContactRecallItem, OnFinalApproachItem, OnFinalMilesItem, ApproachAssignmentRequestItem, NothingToRepeatItem, CallsignOnlyItem and TowerCheckInItem, RadarCheckInItem, VfrCheckInItem; the position and altitude reports (MidfieldDownwindReminderItem, ShortFinalReminderItem, TurningLegItem, MidfieldDownwindItem, MileFinalItem, PassingFixItem, LevelItem, PassingAltitudeItem, LeavingAltitudeItem; PatternLeg, PatternSide, DownwindSpot)
 CheckInParts.cs            # What a check-in item states: the closed families VerticalState, AssignedVector (AssignedSpeed, SpeedBound) and VfrIntent
 CheckInWords.cs            # Static (internal): the words of the airborne check-ins after the callsign
 CallPlace.cs               # Where a pilot calls from (ramp, stand or spot, pushed back from, taxiway, hold short) and HoldTarget

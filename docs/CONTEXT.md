@@ -948,7 +948,9 @@ The lowest position type a solo student works (`SimScenarioState.StudentLowestWo
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
 **Phraseology library**:
-`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins and on-final, approach-assignment, re-call and say-again calls (`PilotWords`).
+`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them.
+
+It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins and on-final, approach-assignment, re-call and say-again calls, and their position and altitude reports (`PilotWords`).
 
 One transmission is an `Utterance` of items. The library references no other project.
 
@@ -1622,7 +1624,7 @@ One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is do
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
 
 **Shared words**:
-The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers, controllers' ground words, pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their on-final, approach-assignment, re-call and say-again calls, the rest planned (docs/plans/controller-ai/16-shared-words.md).
+The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers, controllers' ground words, pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins, on-final, approach-assignment, re-call and say-again calls and position and altitude reports, the rest planned (docs/plans/controller-ai/16-shared-words.md).
 
 **Standby cause**:
 Why the controller AI's core leaves a request waiting, as far as the crew is told (`StandbyCause`).

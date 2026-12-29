@@ -893,6 +893,10 @@ public static partial class PilotResponder
     private static PilotSpeechText SayCheckIn(AircraftState aircraft, string facility, PilotCallItem item) =>
         SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.First), item);
 
+    /// <summary>Words a report a pilot makes in the air: the spoken text opens with the callsign, the written text does not.</summary>
+    private static PilotSpeechText SayReport(AircraftState aircraft, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.Left), item);
+
     /// <summary>Words a pilot's own call in the shared phraseology library.</summary>
     private static PilotSpeechText SayCall(AircraftState aircraft, Framing framing, PilotCallItem item)
     {
@@ -2794,14 +2798,8 @@ public static partial class PilotResponder
     /// Output:
     /// <c>"[N123AB] november one two three alpha bravo, midfield downwind runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildMidfieldDownwindReminder(AircraftState aircraft, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"midfield downwind runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, midfield downwind runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildMidfieldDownwindReminder(AircraftState aircraft, string runwayId) =>
+        SayReport(aircraft, new MidfieldDownwindReminderItem(runwayId));
 
     /// <summary>
     /// Brief uncleared-traffic reminder fired by <c>FinalApproachPhase</c> at 1 NM from threshold
@@ -2811,14 +2809,8 @@ public static partial class PilotResponder
     /// Output:
     /// <c>"[N123AB] november one two three alpha bravo, short final runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildShortFinalReminder(AircraftState aircraft, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"short final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, short final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildShortFinalReminder(AircraftState aircraft, string runwayId) =>
+        SayReport(aircraft, new ShortFinalReminderItem(runwayId));
 
     /// <summary>
     /// Deferred pilot position report voiced when the controller armed it via <c>REPORT</c> and the
@@ -2827,19 +2819,15 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildTurningLegReport(AircraftState aircraft, ReportTrigger leg, string runwayId)
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string legWord = leg switch
+        PatternLeg turned = leg switch
         {
-            ReportTrigger.Crosswind => "crosswind",
-            ReportTrigger.Downwind => "downwind",
-            ReportTrigger.Base => "base",
-            ReportTrigger.Final => "final",
+            ReportTrigger.Crosswind => PatternLeg.Crosswind,
+            ReportTrigger.Downwind => PatternLeg.Downwind,
+            ReportTrigger.Base => PatternLeg.Base,
+            ReportTrigger.Final => PatternLeg.Final,
             _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, $"{leg} is not a turning-leg report"),
         };
-        return new PilotSpeechText(
-            $"turning {legWord} runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, turning {legWord} runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
+        return SayReport(aircraft, new TurningLegItem(turned, runwayId));
     }
 
     /// <summary>
@@ -2856,26 +2844,15 @@ public static partial class PilotResponder
         string runwayId
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string sideWord = side == PatternDirection.Right ? "right" : "left";
-        string compact = PhraseologyVerbalizer.CompactRunway(runwayId);
-        string spelled = PhraseologyVerbalizer.SpellRunway(runwayId);
-        return position switch
+        PatternSide patternSide = side == PatternDirection.Right ? PatternSide.Right : PatternSide.Left;
+        DownwindSpot spot = position switch
         {
-            MidfieldReportPosition.Midfield => new PilotSpeechText(
-                $"midfield {sideWord} downwind runway {compact}.",
-                $"{spoken}, midfield {sideWord} downwind runway {spelled}."
-            ),
-            MidfieldReportPosition.PastMidfield => new PilotSpeechText(
-                $"{sideWord} downwind runway {compact}, past midfield.",
-                $"{spoken}, {sideWord} downwind runway {spelled}, past midfield."
-            ),
-            MidfieldReportPosition.AbeamNumbers => new PilotSpeechText(
-                $"{sideWord} downwind runway {compact}, abeam the numbers.",
-                $"{spoken}, {sideWord} downwind runway {spelled}, abeam the numbers."
-            ),
+            MidfieldReportPosition.Midfield => DownwindSpot.Midfield,
+            MidfieldReportPosition.PastMidfield => DownwindSpot.PastMidfield,
+            MidfieldReportPosition.AbeamNumbers => DownwindSpot.AbeamNumbers,
             _ => throw new ArgumentOutOfRangeException(nameof(position), position, "unknown midfield report position"),
         };
+        return SayReport(aircraft, new MidfieldDownwindItem(patternSide, spot, runwayId));
     }
 
     /// <summary>
@@ -2883,14 +2860,8 @@ public static partial class PilotResponder
     /// the threshold. Output:
     /// <c>"[N123AB] november one two three alpha bravo, five mile final runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildMileFinalReport(AircraftState aircraft, int miles, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"{miles}-mile final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, {AtcNumberParser.CardinalWord(miles)} mile final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildMileFinalReport(AircraftState aircraft, int miles, string runwayId) =>
+        SayReport(aircraft, new MileFinalItem(miles, runwayId));
 
     /// <summary>
     /// Deferred pilot fix-passage report voiced when the aircraft reaches the armed fix. Uses the
@@ -2898,14 +2869,8 @@ public static partial class PilotResponder
     /// clearance limit). Output:
     /// <c>"[N123AB] november one two three alpha bravo, passing SUNOL."</c>
     /// </summary>
-    public static PilotSpeechText BuildAtFixReport(AircraftState aircraft, string fixName)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"passing {PhraseologyVerbalizer.FixDisplayText(fixName)}.",
-            $"{spoken}, passing {PhraseologyVerbalizer.SpellFix(fixName)}."
-        );
-    }
+    public static PilotSpeechText BuildAtFixReport(AircraftState aircraft, string fixName) =>
+        SayReport(aircraft, new PassingFixItem(new Name(PhraseologyVerbalizer.FixDisplayText(fixName), PhraseologyVerbalizer.SpellFix(fixName))));
 
     /// <summary>
     /// The pilot's call on reaching an obstacle departure's crossing fix below the crossing altitude, with no hold published there:
@@ -2962,36 +2927,16 @@ public static partial class PilotResponder
     /// 5-3-1.b.2(a)), else "passing {altitude} for {assigned}" (7110.65 6-6-2), with no "for" part when nothing is assigned.
     /// Output: <c>"[N123AB] november one two three alpha bravo, passing five thousand for niner thousand."</c>
     /// </summary>
-    public static PilotSpeechText BuildReachingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt, bool levelOnIt)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        if (levelOnIt || (assignedFt == altitudeFt))
-        {
-            return new PilotSpeechText(
-                $"level {PilotSayBuilder.PlainAltitude(altitudeFt)}.",
-                $"{spoken}, level {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}."
-            );
-        }
-
-        return new PilotSpeechText(
-            $"passing {PilotSayBuilder.PlainAltitude(altitudeFt)}{PlainForAltitude(assignedFt)}.",
-            $"{spoken}, passing {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}{SpokenForAltitude(assignedFt)}."
-        );
-    }
+    public static PilotSpeechText BuildReachingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt, bool levelOnIt) =>
+        SayReport(aircraft, (levelOnIt || (assignedFt == altitudeFt)) ? new LevelItem(altitudeFt) : new PassingAltitudeItem(altitudeFt, assignedFt));
 
     /// <summary>
     /// Deferred pilot report for <c>REPORT LEAVING {altitude}</c>, voiced once the aircraft has left it: "leaving {altitude}
     /// for {assigned}" (AIM 5-3-1.b.2), with no "for" part when nothing is assigned. Output:
     /// <c>"[N123AB] november one two three alpha bravo, leaving five thousand for niner thousand."</c>
     /// </summary>
-    public static PilotSpeechText BuildLeavingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"leaving {PilotSayBuilder.PlainAltitude(altitudeFt)}{PlainForAltitude(assignedFt)}.",
-            $"{spoken}, leaving {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}{SpokenForAltitude(assignedFt)}."
-        );
-    }
+    public static PilotSpeechText BuildLeavingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt) =>
+        SayReport(aircraft, new LeavingAltitudeItem(altitudeFt, assignedFt));
 
     /// <summary>
     /// The pilot's answer, in place of the wilco, to a REPORT REACHING / LEAVING for an altitude it has already passed:
@@ -3055,10 +3000,6 @@ public static partial class PilotResponder
     }
 
     private static string ClimbOrDescend(bool climb) => climb ? "climb" : "descend";
-
-    private static string PlainForAltitude(int? assignedFt) => assignedFt is { } a ? $" for {PilotSayBuilder.PlainAltitude(a)}" : "";
-
-    private static string SpokenForAltitude(int? assignedFt) => assignedFt is { } a ? $" for {PhraseologyVerbalizer.AltitudeWords(a)}" : "";
 
     /// <summary>Cardinal spelling of a final-report distance (1–20 NM) for TTS, falling back to digits.</summary>
     /// <summary>
@@ -5264,7 +5205,7 @@ public static partial class PilotResponder
     {
         string dest = aircraft.FlightPlan.Destination;
         Name? to = string.IsNullOrEmpty(dest) ? null : AirportName(dest);
-        CompassPoint bound = BoundPointOf(aircraft.TrueHeading.Degrees);
+        CompassPoint bound = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
         if (scenario.StudentPositionType == "TWR")
         {
             return new VfrIntent.Transition(bound, to);
@@ -5277,9 +5218,6 @@ public static partial class PilotResponder
 
         return to is null ? new VfrIntent.FollowingVfr(bound) : new VfrIntent.FollowingTo(to);
     }
-
-    /// <summary>The compass point of <see cref="HeadingToBoundCardinal"/>'s word: north for "northbound".</summary>
-    private static CompassPoint BoundPointOf(double headingDeg) => CompassPointOf(HeadingToBoundCardinal(headingDeg)[..^"bound".Length]);
 
     /// <summary>
     /// Whether <paramref name="destination"/> is the primary airport of the Class B <paramref name="crossing"/> enters, or
@@ -5433,26 +5371,25 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Quantizes a true heading to the 4-point compass "Xbound" form ("northbound", "eastbound",
-    /// "southbound", "westbound"). Each 90° sector is centered on its cardinal — northbound covers
-    /// [315°, 45°), eastbound [45°, 135°), etc.
+    /// Quantizes a true heading to the cardinal direction of flight a pilot calls "northbound". Each 90° sector is centered
+    /// on its cardinal — north covers [315°, 45°), east [45°, 135°), etc.
     /// </summary>
-    internal static string HeadingToBoundCardinal(double headingDeg)
+    internal static CompassPoint HeadingToBoundCardinal(double headingDeg)
     {
         double h = ((headingDeg % 360.0) + 360.0) % 360.0;
         if (h < 45.0 || h >= 315.0)
         {
-            return "northbound";
+            return CompassPoint.North;
         }
         if (h < 135.0)
         {
-            return "eastbound";
+            return CompassPoint.East;
         }
         if (h < 225.0)
         {
-            return "southbound";
+            return CompassPoint.South;
         }
-        return "westbound";
+        return CompassPoint.West;
     }
 
     private static string StripBracketedPrefix(AircraftState aircraft, string text)

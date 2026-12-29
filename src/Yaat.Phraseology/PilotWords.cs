@@ -80,7 +80,16 @@ public static class PilotWords
                 CallsignPlace.First
             ),
             ApproachAssignmentRequestItem => new CallFraming(false, CallsignPlace.Last, CallsignPlace.Left),
-            NothingToRepeatItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
+            NothingToRepeatItem
+            or MidfieldDownwindReminderItem
+            or ShortFinalReminderItem
+            or TurningLegItem
+            or MidfieldDownwindItem
+            or MileFinalItem
+            or PassingFixItem
+            or LevelItem
+            or PassingAltitudeItem
+            or LeavingAltitudeItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
             CallsignOnlyItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.First),
             _ => throw new ArgumentException($"No framing for pilot call {item.GetType().Name}", nameof(item)),
         };
@@ -126,6 +135,15 @@ public static class PilotWords
             TowerCheckInItem checkIn => CheckInWords.Tower(checkIn),
             RadarCheckInItem checkIn => CheckInWords.Radar(checkIn),
             VfrCheckInItem checkIn => CheckInWords.Vfr(checkIn),
+            MidfieldDownwindReminderItem reminder => Phrase.Plain("midfield downwind ") + Phrase.Runway(reminder.Runway) + Phrase.Plain("."),
+            ShortFinalReminderItem reminder => Phrase.Plain("short final ") + Phrase.Runway(reminder.Runway) + Phrase.Plain("."),
+            TurningLegItem turning => TurningLeg(turning),
+            MidfieldDownwindItem downwind => MidfieldDownwind(downwind),
+            MileFinalItem final => MileFinal(final),
+            PassingFixItem passing => Phrase.Plain("passing ") + new Phrase(passing.Fix.Written, passing.Fix.Spoken) + Phrase.Plain("."),
+            LevelItem level => Phrase.Plain("level ") + Reported(level.AltitudeFt) + Phrase.Plain("."),
+            PassingAltitudeItem passed => Phrase.Plain("passing ") + Reported(passed.AltitudeFt) + GoingTo(passed.ForFt) + Phrase.Plain("."),
+            LeavingAltitudeItem left => Phrase.Plain("leaving ") + Reported(left.AltitudeFt) + GoingTo(left.ForFt) + Phrase.Plain("."),
             _ => throw new ArgumentException($"Unknown pilot call {item.GetType().Name}", nameof(item)),
         };
 
@@ -143,6 +161,44 @@ public static class PilotWords
         + Phrase.Plain("-mile final ")
         + Phrase.Runway(item.Runway)
         + Phrase.Plain($"{AtisClause(item.Atis)}.");
+
+    private static Phrase TurningLeg(TurningLegItem item)
+    {
+        string leg = item.Leg switch
+        {
+            PatternLeg.Crosswind => "crosswind",
+            PatternLeg.Downwind => "downwind",
+            PatternLeg.Base => "base",
+            PatternLeg.Final => "final",
+            _ => throw new ArgumentException($"Unknown pattern leg {item.Leg}", nameof(item)),
+        };
+        return Phrase.Plain($"turning {leg} ") + Phrase.Runway(item.Runway) + Phrase.Plain(".");
+    }
+
+    private static Phrase MidfieldDownwind(MidfieldDownwindItem item)
+    {
+        string side = item.Side == PatternSide.Right ? "right" : "left";
+        var runway = Phrase.Runway(item.Runway);
+        return item.Spot switch
+        {
+            DownwindSpot.Midfield => Phrase.Plain($"midfield {side} downwind ") + runway + Phrase.Plain("."),
+            DownwindSpot.PastMidfield => Phrase.Plain($"{side} downwind ") + runway + Phrase.Plain(", past midfield."),
+            DownwindSpot.AbeamNumbers => Phrase.Plain($"{side} downwind ") + runway + Phrase.Plain(", abeam the numbers."),
+            _ => throw new ArgumentException($"Unknown downwind spot {item.Spot}", nameof(item)),
+        };
+    }
+
+    // Not the on-final call: its distance is said without a hyphen.
+    private static Phrase MileFinal(MileFinalItem item) =>
+        new Phrase(item.Miles.ToString(CultureInfo.InvariantCulture) + "-mile", NumberWords.Cardinal(item.Miles) + " mile")
+        + Phrase.Plain(" final ")
+        + Phrase.Runway(item.Runway)
+        + Phrase.Plain(".");
+
+    // A report writes its altitude grouped ("5,000"), unlike a request's.
+    private static Phrase Reported(int feet) => new(Compact.GroupedAltitude(feet), NumberWords.Altitude(feet));
+
+    private static Phrase GoingTo(int? feet) => feet is { } altitude ? Phrase.Plain(" for ") + Reported(altitude) : Phrase.None;
 
     private static Phrase ClearanceRequest(ClearanceRequestItem item) =>
         Place(item.At) + Phrase.Plain(AtisClause(item.Atis)) + Departure(item.Departure) + Phrase.Plain(".");

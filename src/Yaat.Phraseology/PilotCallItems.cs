@@ -155,3 +155,69 @@ public sealed record VfrCheckInItem : PilotCallItem
     /// <summary>The ATIS information letter; null when none is stated.</summary>
     public required char? Atis { get; init; }
 }
+
+/// <summary>The legs of a traffic pattern a pilot reports turning onto.</summary>
+public enum PatternLeg
+{
+    Crosswind,
+    Downwind,
+    Base,
+    Final,
+}
+
+/// <summary>The side of a traffic pattern.</summary>
+public enum PatternSide
+{
+    Left,
+    Right,
+}
+
+/// <summary>Where on the downwind an aircraft is when it makes its midfield-downwind report.</summary>
+public enum DownwindSpot
+{
+    Midfield,
+    PastMidfield,
+    AbeamNumbers,
+}
+
+/// <summary>The reminder at midfield downwind that the pilot has no landing clearance.</summary>
+/// <param name="Runway">The runway designator, "28R".</param>
+public sealed record MidfieldDownwindReminderItem(string Runway) : PilotCallItem;
+
+/// <summary>The reminder on short final that the pilot has no landing clearance.</summary>
+/// <param name="Runway">The runway designator, "28R".</param>
+public sealed record ShortFinalReminderItem(string Runway) : PilotCallItem;
+
+/// <summary>The report of turning onto a leg of the pattern.</summary>
+/// <param name="Leg">The leg.</param>
+/// <param name="Runway">The runway designator, "28R".</param>
+public sealed record TurningLegItem(PatternLeg Leg, string Runway) : PilotCallItem;
+
+/// <summary>The midfield-downwind report, worded by where the aircraft is when it is made.</summary>
+/// <param name="Side">The side of the pattern.</param>
+/// <param name="Spot">Where on the downwind the aircraft is.</param>
+/// <param name="Runway">The runway designator, "28R".</param>
+public sealed record MidfieldDownwindItem(PatternSide Side, DownwindSpot Spot, string Runway) : PilotCallItem;
+
+/// <summary>The report of a distance on final. Unlike <see cref="OnFinalMilesItem"/> it names no station and no ATIS.</summary>
+/// <param name="Miles">The distance in whole nautical miles, 0 or above.</param>
+/// <param name="Runway">The runway designator, "28R".</param>
+public sealed record MileFinalItem(int Miles, string Runway) : PilotCallItem;
+
+/// <summary>The report of passing a fix.</summary>
+/// <param name="Fix">The fix's name.</param>
+public sealed record PassingFixItem(Name Fix) : PilotCallItem;
+
+/// <summary>The report of being level at an altitude.</summary>
+/// <param name="AltitudeFt">The altitude in feet MSL.</param>
+public sealed record LevelItem(int AltitudeFt) : PilotCallItem;
+
+/// <summary>The report of passing an altitude.</summary>
+/// <param name="AltitudeFt">The altitude in feet MSL.</param>
+/// <param name="ForFt">The altitude it is going to; null when none is assigned.</param>
+public sealed record PassingAltitudeItem(int AltitudeFt, int? ForFt) : PilotCallItem;
+
+/// <summary>The report of having left an altitude.</summary>
+/// <param name="AltitudeFt">The altitude in feet MSL.</param>
+/// <param name="ForFt">The altitude it is going to; null when none is assigned.</param>
+public sealed record LeavingAltitudeItem(int AltitudeFt, int? ForFt) : PilotCallItem;

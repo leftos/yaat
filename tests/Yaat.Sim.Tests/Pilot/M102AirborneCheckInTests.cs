@@ -840,20 +840,20 @@ public class M102AirborneCheckInTests
         Assert.Equal(expected, PilotResponder.BearingToCardinal8(bearingDeg));
 
     [Theory]
-    [InlineData(0, "northbound")]
-    [InlineData(44.9, "northbound")]
-    [InlineData(45.1, "eastbound")]
-    [InlineData(90, "eastbound")]
-    [InlineData(134.9, "eastbound")]
-    [InlineData(135.1, "southbound")]
-    [InlineData(180, "southbound")]
-    [InlineData(224.9, "southbound")]
-    [InlineData(225.1, "westbound")]
-    [InlineData(270, "westbound")]
-    [InlineData(314.9, "westbound")]
-    [InlineData(315.1, "northbound")]
-    [InlineData(359.9, "northbound")]
-    public void HeadingToBoundCardinal_QuantizesCorrectly(double headingDeg, string expected) =>
+    [InlineData(0, CompassPoint.North)]
+    [InlineData(44.9, CompassPoint.North)]
+    [InlineData(45.1, CompassPoint.East)]
+    [InlineData(90, CompassPoint.East)]
+    [InlineData(134.9, CompassPoint.East)]
+    [InlineData(135.1, CompassPoint.South)]
+    [InlineData(180, CompassPoint.South)]
+    [InlineData(224.9, CompassPoint.South)]
+    [InlineData(225.1, CompassPoint.West)]
+    [InlineData(270, CompassPoint.West)]
+    [InlineData(314.9, CompassPoint.West)]
+    [InlineData(315.1, CompassPoint.North)]
+    [InlineData(359.9, CompassPoint.North)]
+    public void HeadingToBoundCardinal_QuantizesCorrectly(double headingDeg, CompassPoint expected) =>
         Assert.Equal(expected, PilotResponder.HeadingToBoundCardinal(headingDeg));
 
     // ─────────────────────────────────────────────────────────────────────

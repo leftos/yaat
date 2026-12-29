@@ -482,6 +482,74 @@ public class PilotWordsTests
     [InlineData('3', ", with information 3")]
     public void AtisClause_NamesTheLetter(char? letter, string expected) => Assert.Equal(expected, PilotWords.AtisClause(letter));
 
+    private static void AssertReports(PilotCallItem item, string written, string spoken) =>
+        AssertSays(Say(item, NoStation, WakeWord.None), written, spoken);
+
+    [Fact]
+    public void MidfieldDownwindReminder_NamesTheRunway() =>
+        AssertReports(
+            new MidfieldDownwindReminderItem("08R"),
+            "midfield downwind runway 8R.",
+            "november five, midfield downwind runway eight right."
+        );
+
+    [Fact]
+    public void ShortFinalReminder_NamesTheRunway() =>
+        AssertReports(new ShortFinalReminderItem("28R"), "short final runway 28R.", "november five, short final runway two eight right.");
+
+    [Theory]
+    [InlineData(PatternLeg.Crosswind, "crosswind")]
+    [InlineData(PatternLeg.Downwind, "downwind")]
+    [InlineData(PatternLeg.Base, "base")]
+    [InlineData(PatternLeg.Final, "final")]
+    public void TurningLeg_NamesTheLegAndRunway(PatternLeg leg, string word) =>
+        AssertReports(new TurningLegItem(leg, "28R"), $"turning {word} runway 28R.", $"november five, turning {word} runway two eight right.");
+
+    [Theory]
+    [InlineData(PatternSide.Left, DownwindSpot.Midfield, "midfield left downwind runway", "")]
+    [InlineData(PatternSide.Right, DownwindSpot.PastMidfield, "right downwind runway", ", past midfield")]
+    [InlineData(PatternSide.Left, DownwindSpot.AbeamNumbers, "left downwind runway", ", abeam the numbers")]
+    public void MidfieldDownwind_IsWordedBySideAndSpot(PatternSide side, DownwindSpot spot, string lead, string tail) =>
+        AssertReports(new MidfieldDownwindItem(side, spot, "9"), $"{lead} 9{tail}.", $"november five, {lead} nine{tail}.");
+
+    [Fact]
+    public void MileFinal_SaysNoHyphenAloud() =>
+        AssertReports(new MileFinalItem(5, "28R"), "5-mile final runway 28R.", "november five, five mile final runway two eight right.");
+
+    [Theory]
+    [InlineData("Oakland Coliseum (VPCOL)", "Oakland Colliseum")]
+    [InlineData("", "")]
+    public void PassingFix_SaysTheNameAsGiven(string written, string spoken) =>
+        AssertReports(new PassingFixItem(new Name(written, spoken)), $"passing {written}.", $"november five, passing {spoken}.");
+
+    [Theory]
+    [InlineData(5000, "5,000", "five thousand")]
+    [InlineData(18000, "FL180", "flight level one eight zero")]
+    [InlineData(18050, "FL180", "one eight thousand")]
+    [InlineData(0, "0", "")]
+    public void Level_GroupsTheWrittenAltitude(int feet, string written, string spoken) =>
+        AssertReports(new LevelItem(feet), $"level {written}.", $"november five, level {spoken}.");
+
+    [Fact]
+    public void PassingAltitude_NamesWhereItIsGoing() =>
+        AssertReports(new PassingAltitudeItem(5000, 9000), "passing 5,000 for 9,000.", "november five, passing five thousand for nine thousand.");
+
+    [Fact]
+    public void PassingAltitude_WithNothingAssigned_SaysNoForPart() =>
+        AssertReports(new PassingAltitudeItem(5000, null), "passing 5,000.", "november five, passing five thousand.");
+
+    [Fact]
+    public void LeavingAltitude_NamesWhereItIsGoing() =>
+        AssertReports(
+            new LeavingAltitudeItem(25000, 5000),
+            "leaving FL250 for 5,000.",
+            "november five, leaving flight level two five zero for five thousand."
+        );
+
+    [Fact]
+    public void LeavingAltitude_WithNothingAssigned_SaysNoForPart() =>
+        AssertReports(new LeavingAltitudeItem(5000, null), "leaving 5,000.", "november five, leaving five thousand.");
+
     /// <summary>One item of every kind, with the framing it takes.</summary>
     public static TheoryData<PilotCallItem, Framing> FramedItems() =>
         new()
@@ -499,6 +567,15 @@ public class PilotWordsTests
             { new InitialContactRecallItem(), Recall },
             { new ApproachAssignmentRequestItem(), CallsignLast },
             { new NothingToRepeatItem(), NoStation },
+            { new MidfieldDownwindReminderItem("28R"), NoStation },
+            { new ShortFinalReminderItem("28R"), NoStation },
+            { new TurningLegItem(PatternLeg.Base, "28R"), NoStation },
+            { new MidfieldDownwindItem(PatternSide.Left, DownwindSpot.Midfield, "28R"), NoStation },
+            { new MileFinalItem(5, "28R"), NoStation },
+            { new PassingFixItem(new Name("SUNOL", "sunol")), NoStation },
+            { new LevelItem(5000), NoStation },
+            { new PassingAltitudeItem(5000, null), NoStation },
+            { new LeavingAltitudeItem(5000, null), NoStation },
             { new CallsignOnlyItem(), CallsignAlone },
             { new TowerCheckInItem("28R", NoVector, null), Recall },
             { new RadarCheckInItem(new VerticalState.Level(6000), NoVector, null), Recall },
