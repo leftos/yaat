@@ -26,7 +26,8 @@ public static class OppositeDirection
             return DepartedWakeBlockBy(leader.Wake, nowSeconds);
         }
 
-        WakeInterval? wake = CloseInterval(leader.Wake, sameRunway: leader.UsesFromOtherEnd == OtherEndUse.SameRunway);
+        bool sameRunway = leader.UsesFromOtherEnd == OtherEndUse.SameRunway;
+        WakeInterval? wake = CloseInterval(leader.Wake, sameRunway, sameRunway ? null : CloseParallelOf(leader.Wake));
         return new GateBlock(GateBlockKind.OppositeDirection, leader.AircraftId, wake?.Rule ?? AnyOppositeRule, null);
     }
 
@@ -47,6 +48,26 @@ public static class OppositeDirection
         return DepartedWakeBlockBy(leader, nowSeconds);
     }
 
+    /// <summary>
+    /// The close parallel the leader is cleared for takeoff on at the other end, or departed from; null when the record holds neither,
+    /// as for one lined up without a takeoff clearance or arriving.
+    /// </summary>
+    private static LeaderRunway? CloseParallelOf(LeaderWake leader)
+    {
+        LeaderRunway? runway = leader.AwaitedFromOtherEnd ?? ((leader.Departed is { FromOtherEnd: true } departed) ? departed.Runway : null);
+        return runway is { SamePavement: false, CentrelineFt: < DepartureWake.CloseParallelFt } ? runway : null;
+    }
+
+    /// <summary>
+    /// Whether 3-9-6.k applies: a category I behind a category E on the same runway, on a parallel under 700 ft, or where the flight
+    /// paths cross. With the runway not known they are taken to cross.
+    /// </summary>
+    private static bool IsCategoryIBehindE(LeaderWake leader, LeaderRunway? runway)
+    {
+        bool categories = (leader.Category == WakeCategory.E) && (leader.DepartureCategory == WakeCategory.I);
+        return categories && ((runway is null) || runway.SamePavement || (runway.CentrelineFt < DepartureWake.NearParallelFt) || runway.PathsCross);
+    }
+
     /// <summary>The block by a departure already made from the other end; with its liftoff not known yet it has no opening time.</summary>
     private static GateBlock? DepartedWakeBlockBy(LeaderWake leader, double nowSeconds)
     {
@@ -61,27 +82,27 @@ public static class OppositeDirection
 
     /// <summary>
     /// The interval behind the leader once it has left <paramref name="runway"/> from the other end, from its liftoff; null when none is owed.
-    /// Head-on flight paths off a parallel closer than <see cref="DepartureWake.CloseParallelFt"/> are taken to cross. Farther out only a
-    /// category E lead counts, and only when they do (3-9-6.k.2).
+    /// On a parallel closer than <see cref="DepartureWake.CloseParallelFt"/> a heavier lead counts whatever the flight paths do (3-9-6.j).
+    /// Farther out only a category E lead counts, and only when they cross (3-9-6.k.2).
     /// </summary>
     private static WakeInterval? IntervalBehind(LeaderWake leader, LeaderRunway runway)
     {
         if (runway.SamePavement || (runway.CentrelineFt < DepartureWake.CloseParallelFt))
         {
-            return CloseInterval(leader, runway.SamePavement);
+            return CloseInterval(leader, runway.SamePavement, runway);
         }
 
-        bool smallBehindE = (leader.Category == WakeCategory.E) && (leader.DepartureCategory == WakeCategory.I);
-        return (smallBehindE && runway.PathsCross) ? new WakeInterval(DepartureWake.SmallBehindLargeSeconds, "3-9-6.k") : null;
+        return IsCategoryIBehindE(leader, runway) ? new WakeInterval(DepartureWake.SmallBehindLargeSeconds, "3-9-6.k") : null;
     }
 
     /// <summary>
     /// A minute more than the same-direction interval (3-9-6.j and .k), and on the same runway 3 minutes for a category I behind a category F
     /// or G (3-9-6.m), or behind a category H when it starts from an intersection (3-9-7.a.1).
     /// </summary>
-    private static WakeInterval? CloseInterval(LeaderWake leader, bool sameRunway)
+    private static WakeInterval? CloseInterval(LeaderWake leader, bool sameRunway, LeaderRunway? runway)
     {
-        if (WakeIntervals.BehindDeparture(leader.Category, leader.DepartureCategory, asOneRunway: true) is { } interval)
+        bool asOneRunway = sameRunway || IsCategoryIBehindE(leader, runway);
+        if (WakeIntervals.BehindDeparture(leader.Category, leader.DepartureCategory, asOneRunway) is { } interval)
         {
             return new WakeInterval(
                 interval.Seconds + DepartureWake.LongIntervalExtraSeconds,

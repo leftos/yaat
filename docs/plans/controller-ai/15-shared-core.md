@@ -288,7 +288,7 @@ public sealed record LeaderWake
     public required LeaderRunway? AwaitedFromOtherEnd { get; init; }
     public required LeaderDeparture? Departed { get; init; }
 }
-public sealed record LeaderRunway(bool SamePavement, double CentrelineFt, bool PathsCross, bool StartsApart);
+public sealed record LeaderRunway(bool SamePavement, double CentrelineFt, bool PathsCross, bool StartsApart, bool ThresholdsOffset);
 public sealed record LeaderDeparture(
     LeaderRunway Runway, bool FromOtherEnd, double? RollStartedAtSeconds, double? AirborneAtSeconds);
 ```

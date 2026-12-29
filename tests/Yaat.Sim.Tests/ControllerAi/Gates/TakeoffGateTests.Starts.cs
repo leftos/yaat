@@ -72,12 +72,12 @@ public partial class TakeoffGateTests
     }
 
     /// <summary>
-    /// Off parallels 3,000 ft apart with crossing paths and starts 1,000 ft apart, a category I behind a category E waits 3 minutes
-    /// from liftoff (3-9-7.a.2(b)); every other pair owes 3-9-6.h, since 3-9-7.a.3 ends at 2,500 ft.
+    /// Off parallels 3,000 ft apart with crossing paths and starts 1,000 ft apart, a departure at full length owes the full-length
+    /// interval from the roll: 3-9-6.g.2 behind a category E, else 3-9-6.h, since 3-9-7.a.3 ends at 2,500 ft.
     /// </summary>
     [Theory]
     [MemberData(nameof(CategoryPairs))]
-    public void OffsetStartsOnAWideParallel_OwesTheIntersectionIntervalOnlyBehindE(int lead, int follower)
+    public void OffsetStartsOnAWideParallel_OwesTheFullLengthInterval(int lead, int follower)
     {
         var pair = WidePair.Of(Runway("JFK", "04L"), Runway("JFK", "04R"));
         string leadType = TypeOf(lead);
@@ -86,12 +86,7 @@ public partial class TakeoffGateTests
         departure.Phases!.DepartureClearance = LinedUpWith(TurnToward(pair.Departure, pair.Lead));
         int seconds = RollSeconds[lead][follower];
         bool behindE = lead == E;
-        var expected = new GateBlock(
-            GateBlockKind.Wake,
-            "UAL1",
-            behindE ? "3-9-7.a.2" : "3-9-6.h",
-            behindE ? GateTiming.SecondsToAirborne(leadType, headwindKts: 0) + 180 : seconds
-        );
+        var expected = new GateBlock(GateBlockKind.Wake, "UAL1", behindE ? "3-9-6.g.2" : "3-9-6.h", seconds);
         AssertClosesOnly(seconds > 0, Evaluate(departure, pair.Departure, 30, leader), expected);
     }
 
@@ -120,6 +115,27 @@ public partial class TakeoffGateTests
 
         GateResult EvaluateStraightOut(AircraftState leader) =>
             Evaluate(InPosition(runway, TypeOf(follower), new RunwayHeadingDeparture()), runway, 60, leader);
+    }
+
+    /// <summary>
+    /// SFO 10R and 28R are 750 ft apart: head-on, a category I behind a category E waits only when a first turn is toward the other
+    /// runway (3-9-6.k.2).
+    /// </summary>
+    [Fact]
+    public void OppositeLeadOnAParallel700FtOrMore_OwesOnlyWithCrossingPaths()
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        RunwayInfo own = Runway("SFO", "10R");
+        Assert.InRange(RunwayGeometry.CenterlineSeparationNm(own, runway) * GeoMath.FeetPerNm, 700, 800);
+        double opensAt = GateTiming.SecondsToAirborne("B752", headwindKts: 0) + 180;
+        GateBlock expected = Opposite("UAL1") with { Rule = "3-9-6.k", OpensAtSeconds = opensAt };
+        AircraftState leader = Climbout(own, "UAL1", "B752", 0);
+
+        Assert.Empty(Evaluate(InPosition(runway, "C172", new RunwayHeadingDeparture()), runway, 100, leader).Blocks);
+        AssertOnly(Evaluate(InPosition(runway, "C172", TurnToward(runway, own)), runway, 100, leader), expected);
+
+        leader.Phases = WithPhase(own, new InitialClimbPhase { Departure = TurnToward(own, runway) });
+        AssertOnly(Evaluate(InPosition(runway, "C172", new RunwayHeadingDeparture()), runway, 100, leader), expected);
     }
 
     /// <summary>Head-on, the departure's own first turn toward the lead's runway crosses the paths too.</summary>

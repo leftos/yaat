@@ -243,7 +243,7 @@ public class SimulatedTowerRunwayGuardTests
         Assert.Null(Reason(departure, runway, [rejected, departure], 101));
     }
 
-    /// <summary>A touch-and-go has no roll: the interval runs from its liftoff, a minute longer (7110.65 3-9-7).</summary>
+    /// <summary>A touch-and-go has no roll: at full length the interval runs from its liftoff (7110.65 3-9-6.f).</summary>
     [Fact]
     public void TouchAndGoAhead_TimesFromAirborne()
     {
@@ -251,7 +251,7 @@ public class SimulatedTowerRunwayGuardTests
         AircraftState departure = Departure(runway, "B738");
         AircraftState heavy = Climbout(runway, "BAW1", "B77W", 0);
         GroundFrame.RecordRunwayUse(heavy, runway, null, 100, null);
-        double opensAt = 100 + WakeSeconds("B77W", "B738") + DepartureWake.LongIntervalExtraSeconds;
+        double opensAt = 100 + WakeSeconds("B77W", "B738");
 
         string? reason = Reason(departure, runway, [heavy, departure], opensAt - 1);
         Assert.NotNull(reason);
@@ -355,7 +355,15 @@ public class SimulatedTowerRunwayGuardTests
             Reason = HoldShortReason.DestinationRunway,
             TargetName = "28L",
         };
-        Stand(heavy.Phases, new HoldingShortPhase(bar, HoldShortArrival.HeldShort));
+        var hold = new HoldingShortPhase(bar, HoldShortArrival.HeldShort);
+        Stand(heavy.Phases, hold);
+        hold.SatisfyClearance(ClearanceType.RunwayCrossing);
+        heavy.Phases.DepartureClearance = null;
+        var wait = new LinedUpAndWaitingPhase();
+        wait.SatisfyClearance(ClearanceType.ClearedForTakeoff);
+        heavy.Phases.Add(new LineUpPhase());
+        heavy.Phases.Add(wait);
+        heavy.Phases.Add(new TakeoffPhase());
 
         string? reason = Reason(departure, runway, [heavy, departure], 0);
         Assert.NotNull(reason);
@@ -427,6 +435,69 @@ public class SimulatedTowerRunwayGuardTests
         Stand(light.Phases, new LinedUpAndWaitingPhase());
 
         Assert.Null(Reason(departure, runway, [light, departure], 0));
+    }
+
+    /// <summary>SFO 10R and 28R are over 700 ft apart: a B752 gone off 10R holds a C172 off 28R only when the paths cross (3-9-6.k.2).</summary>
+    [Fact]
+    public void OppositeParallelLead_HoldsOnlyWithCrossingPaths()
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        AircraftState departure = Departure(runway, "C172");
+        departure.FlightPlan.FlightRules = "VFR";
+        AircraftState b752 = Climbout(Runway("SFO", "10R"), "UAL1", "B752", 0);
+        var straight = new TowerTakeoff(departure, runway, new IntendedDeparture(new RunwayHeadingDeparture(), null));
+        TowerTakeoff across = straight with { Clearance = new IntendedDeparture(new RelativeTurnDeparture(90, TurnDirection.Left), null) };
+        TowerTakeoff away = straight with { Clearance = new IntendedDeparture(new RelativeTurnDeparture(90, TurnDirection.Right), null) };
+
+        Assert.Null(SimulatedTowerRunwayGuard.ReasonToWait(straight, [b752, departure], null, 100));
+        string?[] turned =
+        [
+            .. new[] { across, away }.Select(takeoff => SimulatedTowerRunwayGuard.ReasonToWait(takeoff, [b752, departure], null, 100)),
+        ];
+        Assert.Contains("3-9-6.k", Assert.Single(turned, reason => reason is not null), StringComparison.Ordinal);
+    }
+
+    /// <summary>An aircraft still on its way to its runway with a stored clearance holds nobody, whatever it did before.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StoredClearanceWhileTaxiing_HoldsNobody(bool flownBefore)
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState other = Departure(runway, "B738");
+        other.Callsign = "SWA2";
+        other.Position = GeoMath.ProjectPoint(other.Position, new TrueHeading(runway.TrueHeading.Degrees + 90), 0.3);
+        other.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+        Stand(other.Phases, new TaxiingPhase());
+        if (flownBefore)
+        {
+            GroundFrame.RecordRunwayUse(other, runway, 0, 40, null);
+        }
+
+        Assert.Null(Reason(departure, runway, [other, departure], 500));
+    }
+
+    /// <summary>
+    /// Flown off 28L, back on the ground and taxiing with a stored takeoff clearance: the departure waits out the use it made, and no
+    /// longer for the takeoff to come.
+    /// </summary>
+    [Fact]
+    public void FlownAircraftTaxiingAgain_HoldsForItsLastUseOnly()
+    {
+        RunwayInfo runway = Runway("OAK", "28R");
+        RunwayInfo parallel = Runway("OAK", "28L");
+        AircraftState departure = Departure(runway, "B738");
+        AircraftState heavy = Departure(parallel, "B77W");
+        heavy.Callsign = "BAW1";
+        heavy.Position = GeoMath.ProjectPoint(heavy.Position, new TrueHeading(parallel.TrueHeading.Degrees - 90), 0.3);
+        heavy.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+        Stand(heavy.Phases, new TaxiingPhase());
+        GroundFrame.RecordRunwayUse(heavy, parallel, 1000, 1040, null);
+        double opensAt = 1000 + WakeSeconds("B77W", "B738");
+
+        Assert.Equal("wake interval behind BAW1, 1 s left (7110.65 3-9-6.f)", Reason(departure, runway, [heavy, departure], opensAt - 1));
+        Assert.Null(Reason(departure, runway, [heavy, departure], opensAt));
     }
 
     private static string? Reason(AircraftState departure, RunwayInfo runway, IReadOnlyList<AircraftState> traffic, double nowSeconds) =>

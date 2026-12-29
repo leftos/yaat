@@ -98,7 +98,8 @@ internal static class LeaderRows
                 SamePavement: false,
                 OppositeDirection.SeparationFt(lead.Runway, runway),
                 PathsCross(other, lead.Runway, departure),
-                startsApart
+                startsApart,
+                ThresholdsOffset: RollStart.AreApart(lead.Runway, 0, runway, 0)
             )
             : null;
     }
@@ -113,11 +114,13 @@ internal static class LeaderRows
                 SamePavement: false,
                 OppositeDirection.SeparationFt(runway, own),
                 PathsCross(other, own, departure),
-                StartsApart: true
+                StartsApart: true,
+                ThresholdsOffset: false
             );
     }
 
-    private static LeaderRunway OnTheRunwayInUse(bool startsApart) => new(SamePavement: true, CentrelineFt: 0, PathsCross: true, startsApart);
+    private static LeaderRunway OnTheRunwayInUse(bool startsApart) =>
+        new(SamePavement: true, CentrelineFt: 0, PathsCross: true, startsApart, ThresholdsOffset: false);
 
     private static bool PathsCross(AircraftState other, RunwayInfo own, JudgedDeparture departure) =>
         DepartureTurn.PathsCross(other, own, departure.Aircraft, departure.Inputs.Runway, departure.Inputs.Intended);

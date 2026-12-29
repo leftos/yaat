@@ -52,7 +52,7 @@ public partial class TakeoffGateTests
         AircraftState arrival = FinalSecondsOut(runway, "B77W", 140, 30);
         arrival.LastRunwayUse = Use(runway, null, null);
         GateResult result = Evaluate(InPosition(runway, "B738"), runway, Now, arrival);
-        Assert.Equal([new GateBlock(GateBlockKind.Wake, "N9AR", "3-9-7.a.3", null), Arrival("N9AR")], result.Blocks);
+        Assert.Equal([new GateBlock(GateBlockKind.Wake, "N9AR", "3-9-6.f", null), Arrival("N9AR")], result.Blocks);
     }
 
     /// <summary>A headwind faster than the climb-out leaves the departure over the threshold: it never has the separation.</summary>

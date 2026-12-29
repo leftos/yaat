@@ -11,13 +11,13 @@ namespace Yaat.Sim.Tests.ControllerAi.Gates;
 /// <summary>Wake turbulence behind what a leader last did on a runway, whatever it does now.</summary>
 public partial class TakeoffGateTests
 {
-    /// <summary>A low approach or go-around has no takeoff roll: its interval is an intersection departure's, from the threshold.</summary>
+    /// <summary>A low approach or go-around has no takeoff roll: at full length the full-length interval runs from the threshold.</summary>
     [Theory]
-    [InlineData("28R", "B77W", "B738", "3-9-7.a.3", 180)]
-    [InlineData("28R", "A388", "B738", "3-9-7.a.3", 240)]
-    [InlineData("28L", "B77W", "B738", "3-9-7.a.3", 180)]
-    [InlineData("28R", "B752", "C172", "3-9-7.a.2", 180)]
-    [InlineData("28R", "B738", "C172", "3-9-7.a.1", 180)]
+    [InlineData("28R", "B77W", "B738", "3-9-6.f", 120)]
+    [InlineData("28R", "A388", "B738", "3-9-6.f", 180)]
+    [InlineData("28L", "B77W", "B738", "3-9-6.f", 120)]
+    [InlineData("28R", "B752", "C172", "3-9-6.g.1", 120)]
+    [InlineData("28R", "B738", "C172", null, 0)]
     [InlineData("28L", "B738", "C172", null, 0)]
     [InlineData("28R", "B738", "B738", null, 0)]
     public void LowApproachLeader_IsTimedFromTheThreshold(string leadRunway, string leadType, string type, string? rule, double seconds)
@@ -30,6 +30,30 @@ public partial class TakeoffGateTests
         double opensAt = 100 + seconds;
         AssertClosesOnly(rule is not null, Evaluate(departure, runway, 150, lead), new GateBlock(GateBlockKind.Wake, "UAL1", rule ?? "", opensAt));
         Assert.True(Evaluate(departure, runway, opensAt, lead).IsOpen);
+    }
+
+    /// <summary>From an intersection, a category I behind a go-around it would owe nothing at full length waits 3 minutes (3-9-7.a.1).</summary>
+    [Fact]
+    public void GoAroundLeader_HoldsOnlyTheIntersectionDeparture()
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        AircraftState lead = Climbout(runway, "UAL1", "B738", 0);
+        lead.LastRunwayUse = Use(runway, null, 100);
+
+        Assert.Empty(Evaluate(InPosition(runway, "C172"), runway, 150, lead).Blocks);
+        AssertOnly(Evaluate(InPositionAt(runway, "C172", 2500), runway, 150, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-7.a.1", 280));
+    }
+
+    /// <summary>Level thresholds: a full-length departure owes the roll interval behind a lead off the parallel from an intersection.</summary>
+    [Fact]
+    public void LevelParallelsBehindAnIntersectionLead_AreTimedFromTheRoll()
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        RunwayInfo own = Runway("SFO", "28L");
+        Assert.False(RollStart.AreApart(own, 0, runway, 0), "the 28L and 28R thresholds are offset");
+        AircraftState lead = RolledFrom(Climbout(own, "UAL1", "B77W", 0), 1500);
+
+        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 100, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-6.f", 120));
     }
 
     [Theory]
@@ -46,7 +70,7 @@ public partial class TakeoffGateTests
         lead.LastRunwayUse = Use(own, null, null);
         GateResult result = Evaluate(InPosition(runway, "B738"), runway, 100, lead);
         IEnumerable<GateBlock> wake = result.Blocks.Where(block => block.Kind == GateBlockKind.Wake);
-        Assert.Equal(closes ? [new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-7.a.3", null)] : [], wake);
+        Assert.Equal(closes ? [new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-6.f", null)] : [], wake);
         Assert.Equal(leadRunway == "28R", result.Blocks.Any(block => block.Kind == GateBlockKind.PrecedingDeparture));
         Assert.Null(result.OpensAtSeconds);
     }
@@ -79,6 +103,7 @@ public partial class TakeoffGateTests
     {
         RunwayInfo runway = Runway(airport, departureRunway);
         RunwayInfo own = Runway(airport, leadRunway);
+        Assert.True(RollStart.AreApart(own, 0, runway, 0), $"{airport} {leadRunway} and {departureRunway} have level thresholds");
         AircraftState lead = Climbout(own, "UAL1", "B77W", 0);
         double opensAt = GateTiming.SecondsToAirborne("B77W", headwindKts: 0) + 180;
         AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 130, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-7.a.3", opensAt));
@@ -148,9 +173,9 @@ public partial class TakeoffGateTests
     {
         RunwayInfo runway = Runway("SFO", "28R");
         AircraftState lead = JustAirborne(runway, "UAL1", "B77W", 9000);
-        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 100, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-7.a.3", null));
+        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 100, lead), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-6.f", null));
         AircraftState parallel = JustAirborne(Runway("SFO", "28L"), "UAL1", "B77W", 9000);
-        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 100, parallel), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-7.a.3", null));
+        AssertOnly(Evaluate(InPosition(runway, "B738"), runway, 100, parallel), new GateBlock(GateBlockKind.Wake, "UAL1", "3-9-6.f", null));
     }
 
     [Fact]

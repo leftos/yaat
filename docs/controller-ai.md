@@ -95,7 +95,7 @@ ControllerAi/Gates/ArrivalTraffic.cs  # The airborne arrivals to the runway end 
 ControllerAi/Gates/ArrivalPath.cs  # The path an arrival has left to the landing threshold: its own downwind measurement from where DownwindPhase turns base, and its base and base entry, all with turn arcs; an orbit or S-turns as if broken off now
 ControllerAi/Gates/SfoCutoffs.cs  # SFO's distance a category III arrival must still be out at the latest roll start (2 NM); no other airport has one
 ControllerAi/Gates/RunwaySurface.cs  # What the takeoff gate reads of the runway surface beside RunwayOccupancy.Classify (crossing until the crossing ends, any part over the pavement), and whether the departure has a crossing left to make
-ControllerAi/Gates/RunwayClearance.cs  # The line-up and takeoff clearances an aircraft on the ground holds, stored or still in the reaction delay, and the runway each is for
+ControllerAi/Gates/RunwayClearance.cs  # The line-up and takeoff clearances an aircraft on the ground holds, stored or still in the reaction delay, the runway each is for, and whether one holding short has just taken one and is going on from its bar
 ControllerAi/Gates/DepartureSpacing.cs  # Which aircraft is a departure ahead on the runway in use, and when its projection has the 3-9-6.a distance (the core's DepartureSpacing says what a departure waits for)
 ControllerAi/Gates/LeadDeparture.cs  # The departure an aircraft made (runway and times from AircraftState.LastRunwayUse, or a roll or climb over a runway with no record), or the takeoff it is cleared for on a parallel and has not begun
 ControllerAi/Gates/DepartureTurn.cs  # Each departure's first turn, and whether the flight paths off two parallels cross

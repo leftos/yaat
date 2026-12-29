@@ -20,12 +20,14 @@ internal sealed record TowerTakeoff(AircraftState Departure, RunwayInfo Runway, 
 /// <list type="bullet">
 /// <item>anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway, either end
 /// (7110.65 3-9-6.a/b, 3-1-3);</item>
+/// <item>anyone else is lining up on either end of it, or has a line-up or takeoff clearance there that it is about to act on;</item>
 /// <item>an arrival to that runway is inside the controller-AI crossing gate's final gate
 /// (<see cref="RunwayCrossingGate.FinalGateNm"/> or <see cref="RunwayCrossingGate.FinalGateSeconds"/> from the threshold,
 /// 7110.65 3-10-3.a);</item>
 /// <item>a wake turbulence interval behind any earlier departure from the same runway or a parallel, in either direction,
 /// has not run, by the controller-AI takeoff gate's own rules (7110.65 3-9-6, 3-9-7), judged by the departure instruction about to
-/// be given; a departure cleared but still on its way to its runway is not counted;</item>
+/// be given; the takeoff to come of one that is not about to make it (still on its way to its runway, or holding short with nothing
+/// just taken or pending) is not counted, while a departure it already made is;</item>
 /// <item>on a runway that physically crosses the departure runway, someone departing, landing or on it has not yet passed the
 /// intersection, or an arrival to it is inside the final gate (7110.65 3-9-8.b). An aircraft holding on the crossing runway
 /// only because it exited off another runway onto it (<see cref="RunwayOccupancy.IsOnExitRunway"/>) is not counted.</item>
@@ -54,7 +56,10 @@ internal static class SimulatedTowerRunwayGuard
                 continue;
             }
 
-            string? reason = SameRunwayReason(other, runway, layout) ?? CrossingRunwaysReason(other, runway, crossingRunways, layout);
+            string? reason =
+                SameRunwayReason(other, runway, layout)
+                ?? ClearedForTheRunwayReason(other, runway)
+                ?? CrossingRunwaysReason(other, runway, crossingRunways, layout);
             if (reason is not null)
             {
                 return reason;
@@ -83,6 +88,34 @@ internal static class SimulatedTowerRunwayGuard
         }
 
         return IsArrivalInsideTheGate(other, runway, layout) ? $"{other.Callsign} inside the final gate for runway {end.Designator}" : null;
+    }
+
+    /// <summary>
+    /// Someone lining up on either end of the runway, or cleared to line up or take off there, whose takeoff is about to happen
+    /// (<see cref="IsTakeoffAboutToHappen"/>): two in one queue must never wait for each other. A clearance just taken at the bar counts too.
+    /// </summary>
+    private static string? ClearedForTheRunwayReason(AircraftState other, RunwayInfo runway)
+    {
+        if (!IsTakeoffAboutToHappen(other))
+        {
+            return null;
+        }
+
+        RunwayInfo? end =
+            RunwayClearance.ClearedEnd(other, runway) ?? TakeoffClearedEnd(other, runway) ?? RunwayClearance.EndGoingOnFromTheBar(other, runway);
+        return end is null ? null : $"{other.Callsign} cleared for runway {end.Designator}";
+    }
+
+    /// <summary>The end of the runway <paramref name="other"/> is cleared to take off from and has not begun to; null when neither.</summary>
+    private static RunwayInfo? TakeoffClearedEnd(AircraftState other, RunwayInfo runway)
+    {
+        if (RunwayClearance.IsClearedForTakeoff(other, runway))
+        {
+            return runway;
+        }
+
+        RunwayInfo otherEnd = RunwayClearance.OtherEndOf(runway);
+        return RunwayClearance.IsClearedForTakeoff(other, otherEnd) ? otherEnd : null;
     }
 
     /// <summary>
@@ -196,8 +229,8 @@ internal static class SimulatedTowerRunwayGuard
         };
         var judged = JudgedDeparture.Of(departure, inputs);
         IEnumerable<LeaderWake> leaders = traffic
-            .Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase) && !IsShortOfItsRunway(other))
-            .Select(other => LeaderRows.WakeOf(other, judged));
+            .Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase))
+            .Select(other => WakeOwedBy(other, judged));
         GateBlock? longest = WakeOwed.Behind(leaders, nowSeconds);
         if (longest is null)
         {
@@ -209,15 +242,25 @@ internal static class SimulatedTowerRunwayGuard
     }
 
     /// <summary>
-    /// Whether <paramref name="other"/> has made no departure and is still on its way to its runway: taxiing, crossing, or holding
-    /// short elsewhere. A clearance it already has holds nobody, or two in one queue could wait for each other for ever.
+    /// What the wake rules read of <paramref name="other"/>: of one whose takeoff is not about to happen
+    /// (<see cref="IsTakeoffAboutToHappen"/>), the departure it made and not the takeoff to come.
     /// </summary>
-    private static bool IsShortOfItsRunway(AircraftState other) =>
-        (other.LastRunwayUse is null)
-        && other.Phases?.CurrentPhase switch
+    private static LeaderWake WakeOwedBy(AircraftState other, JudgedDeparture judged)
+    {
+        LeaderWake wake = LeaderRows.WakeOf(other, judged);
+        return IsTakeoffAboutToHappen(other) ? wake : wake with { Awaited = null, AwaitedFromOtherEnd = null };
+    }
+
+    /// <summary>
+    /// By the phase alone: not while taxiing or crossing; holding short, at whichever bar, only with a line-up or takeoff clearance just
+    /// taken there or waiting out the pilot's reaction delay, never by one merely stored on a hold nothing has satisfied; in any other
+    /// phase it may be.
+    /// </summary>
+    private static bool IsTakeoffAboutToHappen(AircraftState other) =>
+        other.Phases?.CurrentPhase switch
         {
-            TaxiingPhase or CrossingRunwayPhase => true,
-            HoldingShortPhase hold => (hold.HoldShort.Reason != HoldShortReason.DestinationRunway) && !RunwayClearance.IsClearedAtTheBar(other),
-            _ => false,
+            TaxiingPhase or CrossingRunwayPhase => false,
+            HoldingShortPhase => RunwayClearance.IsGoingOnFromTheBar(other) || RunwayClearance.HasPendingEntry(other),
+            _ => true,
         };
 }

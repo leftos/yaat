@@ -84,7 +84,11 @@ public sealed record LeaderWake
 /// <param name="CentrelineFt">Feet between the centrelines; read for a parallel.</param>
 /// <param name="PathsCross">The flight paths cross, or may as far as the host can tell; read for a parallel.</param>
 /// <param name="StartsApart">The two rolls start more than 500 ft apart along the runways; read for a roll in the departure's direction.</param>
-public sealed record LeaderRunway(bool SamePavement, double CentrelineFt, bool PathsCross, bool StartsApart);
+/// <param name="ThresholdsOffset">
+/// On a parallel, the full-length roll starts of the two runways lie more than 500 ft apart along them (7110.65 3-9-7.a.2(b) and a.3);
+/// read for a roll in the departure's direction.
+/// </param>
+public sealed record LeaderRunway(bool SamePavement, double CentrelineFt, bool PathsCross, bool StartsApart, bool ThresholdsOffset);
 
 /// <summary>A departure already made, a low approach, touch-and-go or go-around included. Times are on the host's clock.</summary>
 /// <param name="Runway">Where it was.</param>

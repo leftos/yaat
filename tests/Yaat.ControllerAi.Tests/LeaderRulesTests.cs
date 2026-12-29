@@ -65,8 +65,10 @@ public class LeaderRulesTests
                     table is null ? null : Wake(behindE ? "3-9-6.g.1" : "3-9-6.f", Now + table.Seconds),
                     DepartureWake.BlockBehind(wake with { Departed = Leaders.Rolled(Leaders.Same, Now, Now + 30) }, Now)
                 );
+                // 700 ft or more apart with paths that do not cross, a category I owes nothing behind an E from the other end.
+                bool noneFromOtherEnd = (table is null) || (behindE && (follower == WakeCategory.I));
                 Assert.Equal(
-                    table is null ? null : Opposite(behindE ? "3-9-6.k" : "3-9-6.j", Now + table.Seconds + 60),
+                    noneFromOtherEnd ? null : Opposite(behindE ? "3-9-6.k" : "3-9-6.j", Now + table!.Seconds + 60),
                     OppositeDirection.WakeBlockBy(wake with { Departed = Leaders.FromOtherEnd(Leaders.Parallel(1000), Now) }, Now)
                 );
             }
@@ -106,7 +108,7 @@ public class LeaderRulesTests
         Assert.Equal(rule is null ? null : Wake(rule, Now + 120), DepartureWake.BlockBehind(wake, Now));
     }
 
-    /// <summary>With the rolls starting apart: 3-9-7.a runs from the liftoff, a minute longer, wherever it applies.</summary>
+    /// <summary>Thresholds offset and rolls starting apart: 3-9-7.a runs from the liftoff, a minute longer, wherever it applies.</summary>
     [Theory]
     [InlineData(WakeCategory.B, WakeCategory.F, 2499.9, false, false, "3-9-7.a.3")]
     [InlineData(WakeCategory.B, WakeCategory.F, 2500, true, false, "3-9-6.h")]
@@ -114,9 +116,9 @@ public class LeaderRulesTests
     [InlineData(WakeCategory.B, WakeCategory.F, 2500, false, true, null)]
     [InlineData(WakeCategory.E, WakeCategory.I, 699.9, false, false, "3-9-6.g.1")]
     [InlineData(WakeCategory.E, WakeCategory.I, 699.9, false, true, "3-9-7.a.2")]
-    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, false, "3-9-7.a.2")]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, false, "3-9-6.g.2")]
     [InlineData(WakeCategory.E, WakeCategory.I, 700, false, true, null)]
-    [InlineData(WakeCategory.E, WakeCategory.I, 2500, true, false, "3-9-7.a.2")]
+    [InlineData(WakeCategory.E, WakeCategory.I, 2500, true, false, "3-9-6.g.2")]
     [InlineData(WakeCategory.F, WakeCategory.I, 100, true, true, null)]
     public void ParallelWithStartsApart_OwesFromTheLiftoffWhereAnIntersectionCounts(
         WakeCategory lead,
@@ -127,7 +129,7 @@ public class LeaderRulesTests
         string? rule
     )
     {
-        LeaderRunway runway = Leaders.Parallel(feet) with { PathsCross = cross, StartsApart = true };
+        LeaderRunway runway = Leaders.Parallel(feet) with { PathsCross = cross, StartsApart = true, ThresholdsOffset = true };
         LeaderWake wake = Leaders.Wake(Leader, lead) with
         {
             DepartureCategory = follower,
@@ -180,34 +182,105 @@ public class LeaderRulesTests
         Assert.Equal(Wake("3-9-6.f", Now + 120), DepartureWake.BlockBehind(wake, Now));
     }
 
+    /// <summary>At full length behind a leader that made no roll, the full-length interval runs from its liftoff.</summary>
     [Theory]
-    [InlineData(WakeCategory.B, WakeCategory.F, true, "3-9-7.a.3")]
-    [InlineData(WakeCategory.B, WakeCategory.F, false, "3-9-7.a.3")]
-    [InlineData(WakeCategory.E, WakeCategory.I, true, "3-9-7.a.2")]
+    [InlineData(WakeCategory.B, WakeCategory.F, true, "3-9-6.f")]
+    [InlineData(WakeCategory.B, WakeCategory.F, false, "3-9-6.f")]
+    [InlineData(WakeCategory.E, WakeCategory.I, true, "3-9-6.g.1")]
     [InlineData(WakeCategory.E, WakeCategory.I, false, null)]
-    [InlineData(WakeCategory.F, WakeCategory.I, true, "3-9-7.a.1")]
+    [InlineData(WakeCategory.F, WakeCategory.I, true, null)]
     [InlineData(WakeCategory.F, WakeCategory.I, false, null)]
     public void LeaderThatMadeNoRoll_IsTimedFromItsLiftoff(WakeCategory lead, WakeCategory follower, bool samePavement, string? rule)
     {
         LeaderRunway runway = samePavement ? Leaders.Same : Leaders.Parallel(1000);
         LeaderWake wake = Leaders.Wake(Leader, lead) with { DepartureCategory = follower, Departed = Leaders.Rolled(runway, null, Now) };
 
-        Assert.Equal(rule is null ? null : Wake(rule, Now + 180), DepartureWake.BlockBehind(wake, Now));
+        Assert.Equal(rule is null ? null : Wake(rule, Now + 120), DepartureWake.BlockBehind(wake, Now));
         Assert.Equal(
             rule is null ? null : Wake(rule, null),
             DepartureWake.BlockBehind(wake with { Departed = Leaders.Rolled(runway, null, null) }, Now)
         );
     }
 
+    /// <summary>
+    /// When the intersection interval is owed, by the runways (0 ft for the departure's own), where the departure starts, the thresholds,
+    /// the two starts and whether the leader rolled. It runs from the liftoff; the full-length one from the roll, or with none made from
+    /// the liftoff.
+    /// </summary>
+    [Theory]
+    [InlineData(WakeCategory.B, WakeCategory.F, 0, false, false, false, false, false, "3-9-6.f", 120)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 0, true, false, true, false, false, "3-9-7.a.3", 180)]
+    [InlineData(WakeCategory.F, WakeCategory.I, 0, false, false, false, false, false, null, 0)]
+    [InlineData(WakeCategory.F, WakeCategory.I, 0, true, false, true, false, false, "3-9-7.a.1", 180)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 0, false, false, false, false, false, "3-9-6.g.1", 120)]
+    [InlineData(WakeCategory.A, WakeCategory.B, 0, false, false, false, false, false, "3-9-6.f", 180)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, false, false, true, false, true, "3-9-6.f", 120)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, true, false, true, false, true, "3-9-7.a.3", 180)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, false, true, true, false, true, "3-9-7.a.3", 180)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, false, true, false, false, true, "3-9-6.f", 120)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, false, false, false, false, false, "3-9-6.f", 120)]
+    [InlineData(WakeCategory.B, WakeCategory.F, 1000, false, true, false, false, false, "3-9-7.a.3", 180)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 699, false, false, true, false, true, "3-9-6.g.1", 120)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, false, false, true, true, true, "3-9-6.g.2", 120)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, false, true, true, true, "3-9-7.a.2", 180)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, false, true, true, true, true, "3-9-6.g.2", 120)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, false, true, false, true, false, "3-9-6.g.2", 120)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, true, false, true, false, "3-9-7.a.2", 180)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, true, true, false, true, null, 0)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, false, false, false, false, false, null, 0)]
+    public void IntersectionInterval_FollowsTheRunwaysAndTheLeadsRoll(
+        WakeCategory lead,
+        WakeCategory follower,
+        double feet,
+        bool fromIntersection,
+        bool thresholdsOffset,
+        bool startsApart,
+        bool cross,
+        bool rolled,
+        string? rule,
+        double seconds
+    )
+    {
+        LeaderRunway runway =
+            feet > 0
+                ? Leaders.Parallel(feet) with
+                {
+                    PathsCross = cross,
+                    StartsApart = startsApart,
+                    ThresholdsOffset = thresholdsOffset,
+                }
+                : Leaders.Same with
+                {
+                    StartsApart = startsApart,
+                };
+        LeaderWake wake = Leaders.Wake(Leader, lead) with
+        {
+            DepartureCategory = follower,
+            FromIntersection = fromIntersection,
+            Departed = Leaders.Rolled(runway, rolled ? Now : null, Now + 30),
+        };
+        bool intersection = rule?.StartsWith("3-9-7", StringComparison.Ordinal) == true;
+        double opensAt = ((intersection || !rolled) ? Now + 30 : Now) + seconds;
+        GateBlockKind kind = (intersection && rolled && (feet == 0)) ? GateBlockKind.IntersectionDeparture : GateBlockKind.Wake;
+
+        Assert.Equal(rule is null ? null : new GateBlock(kind, Leader, rule, opensAt), DepartureWake.BlockBehind(wake, Now));
+        if (!rolled)
+        {
+            LeaderWake unknown = wake with { Departed = Leaders.Rolled(runway, null, null) };
+            Assert.Equal(rule is null ? null : new GateBlock(kind, Leader, rule, null), DepartureWake.BlockBehind(unknown, Now));
+        }
+    }
+
     /// <summary>A leader cleared and not rolling is judged by the takeoff to come, whatever it did before.</summary>
     [Theory]
-    [InlineData(false, "3-9-6.f")]
-    [InlineData(true, "3-9-7.a.3")]
-    public void LeaderAwaitingItsRoll_ClosesWithNoOpeningTime(bool startsApart, string rule)
+    [InlineData(false, false, "3-9-6.f")]
+    [InlineData(true, false, "3-9-6.f")]
+    [InlineData(true, true, "3-9-7.a.3")]
+    public void LeaderAwaitingItsRoll_ClosesWithNoOpeningTime(bool startsApart, bool thresholdsOffset, string rule)
     {
         LeaderWake wake = Leaders.Wake(Leader, WakeCategory.B) with
         {
-            Awaited = Leaders.Parallel(1000) with { StartsApart = startsApart },
+            Awaited = Leaders.Parallel(1000) with { StartsApart = startsApart, ThresholdsOffset = thresholdsOffset },
             Departed = Leaders.Rolled(Leaders.Same, Now, Now + 30),
         };
 
@@ -216,7 +289,10 @@ public class LeaderRulesTests
     }
 
     [Theory]
-    [InlineData(WakeCategory.E, WakeCategory.I, 2499.9, false, "3-9-6.k")]
+    [InlineData(WakeCategory.E, WakeCategory.I, 699.9, false, "3-9-6.k")]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, false, null)]
+    [InlineData(WakeCategory.E, WakeCategory.I, 700, true, "3-9-6.k")]
+    [InlineData(WakeCategory.E, WakeCategory.I, 2499.9, false, null)]
     [InlineData(WakeCategory.E, WakeCategory.I, 2500, true, "3-9-6.k")]
     [InlineData(WakeCategory.E, WakeCategory.I, 2500, false, null)]
     [InlineData(WakeCategory.E, WakeCategory.H, 2500, true, null)]
@@ -265,6 +341,41 @@ public class LeaderRulesTests
         LeaderWake wake = Leaders.Wake(Leader, lead) with { DepartureCategory = WakeCategory.I };
 
         Assert.Equal([Opposite(rule, null)], Judge(Leaders.Row(wake) with { UsesFromOtherEnd = OtherEndUse.CloseParallel }, InPosition));
+    }
+
+    /// <summary>The use still blocks outright where 3-9-6.k does not apply, by the general paragraph.</summary>
+    [Theory]
+    [InlineData(700, false, "3-9-6.j")]
+    [InlineData(700, true, "3-9-6.k")]
+    [InlineData(699.9, false, "3-9-6.k")]
+    public void UseOfACloseParallelByACategoryE_NamesKOnlyWhereItApplies(double feet, bool cross, string rule)
+    {
+        LeaderRunway runway = Leaders.Parallel(feet) with { PathsCross = cross };
+        LeaderWake wake = Leaders.Wake(Leader, WakeCategory.E) with { DepartureCategory = WakeCategory.I };
+        LeaderRow cleared = Leaders.Row(wake with { AwaitedFromOtherEnd = runway }) with { UsesFromOtherEnd = OtherEndUse.CloseParallel };
+        LeaderRow gone = Leaders.Row(wake with { Departed = Leaders.FromOtherEnd(runway, Now) }) with
+        {
+            UsesFromOtherEnd = OtherEndUse.CloseParallel,
+        };
+
+        Assert.Equal([Opposite(rule, null)], Judge(cleared, InPosition));
+        Assert.Equal([Opposite(rule, null)], Judge(gone, InPosition));
+    }
+
+    /// <summary>Cleared there and not rolling, a category E owes a category I its wake only where 3-9-6.k applies.</summary>
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "3-9-6.k")]
+    public void CategoryEAwaitingItsRollAtTheOtherEndOfAParallel700FtAway_OwesOnlyWithCrossingPaths(bool cross, string? rule)
+    {
+        LeaderWake wake = Leaders.Wake(Leader, WakeCategory.E) with
+        {
+            DepartureCategory = WakeCategory.I,
+            AwaitedFromOtherEnd = Leaders.Parallel(700) with { PathsCross = cross },
+        };
+
+        Assert.Equal(rule is null ? null : Opposite(rule, null), OppositeDirection.WakeBlockBy(wake, Now));
+        Assert.Equal(rule is null ? null : Opposite(rule, null), WakeOwed.Behind([wake], Now));
     }
 
     /// <summary>One cleared from the other end closes the gate by its use of the runway; the wake it will leave is a question of its own.</summary>

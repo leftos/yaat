@@ -268,8 +268,8 @@ public class SimulatedTowerTests
         engine.TickOneSecond();
 
         RunwayInfo left = SfoRunway("28L");
-        AircraftState heavy = HoldShortAt(engine, "UAL900", left, layout);
-        AircraftState narrow = HoldShortAt(engine, "SWA200", SfoRunway("28R"), layout);
+        AircraftState heavy = HoldShortAt(engine, "UAL900", left, layout, 0);
+        AircraftState narrow = HoldShortAt(engine, "SWA200", SfoRunway("28R"), layout, 0);
         AircraftState lead = OnFinal(left, "UAL1", -3.0);
         lead.AircraftType = "B77W";
         lead.AirportId = left.AirportId;
@@ -285,18 +285,151 @@ public class SimulatedTowerTests
         Assert.IsType<HoldingShortPhase>(narrow.Phases!.CurrentPhase);
     }
 
+    /// <summary>Two departures at two bars of 28R, due in the same second: one is cleared, and the other once that one is gone.</summary>
+    [Fact]
+    public void DeparturesAtTwoBarsOfOneRunway_AreNotClearedTogether()
+    {
+        if (LoadSfo() is not var (engine, layout))
+        {
+            return;
+        }
+
+        var terminal = new List<TerminalEntry>();
+        engine.TerminalEntryEmitted += entry => terminal.Add(entry);
+        SimScenarioState scenario = engine.Scenario!;
+
+        RunwayInfo runway = SfoRunway("28R");
+        AircraftState one = HoldShortAt(engine, "UAL900", runway, layout, 0);
+        AircraftState two = HoldShortAt(engine, "SWA200", runway, layout, 1);
+        one.AircraftType = "B738";
+        double dueAt = scenario.ElapsedSeconds + 25;
+        one.Ground.LeftStudentFrequencyAtSeconds = dueAt - SimulationEngine.SimulatedTowerCtoDelaySeconds(one.Callsign);
+        two.Ground.LeftStudentFrequencyAtSeconds = dueAt - SimulationEngine.SimulatedTowerCtoDelaySeconds(two.Callsign);
+
+        Assert.True(TickUntil(engine, () => terminal.Any(IsSimTowerNote), 60) > 0, "neither was cleared");
+        TerminalEntry first = Assert.Single(terminal, IsSimTowerNote);
+        AircraftState leader = (first.Callsign == one.Callsign) ? one : two;
+
+        Assert.True(TickUntil(engine, () => terminal.Count(IsSimTowerNote) == 2, 400) > 0, "the second was never cleared");
+        Assert.False(leader.IsOnGround, "the second was cleared before the first had left the runway");
+    }
+
+    /// <summary>
+    /// A line-up or takeoff clearance at another bar of 28R, either end, keeps the departure waiting from the moment it is issued:
+    /// while the pilot has yet to react, and taken, with the aircraft still in its hold.
+    /// </summary>
+    [Theory]
+    [InlineData("28R", "CTO", false)]
+    [InlineData("28R", "CTO", true)]
+    [InlineData("28R", "LUAW", false)]
+    [InlineData("28R", "LUAW", true)]
+    [InlineData("10L", "CTO", false)]
+    [InlineData("10L", "CTO", true)]
+    [InlineData("10L", "LUAW", false)]
+    [InlineData("10L", "LUAW", true)]
+    public void ClearedAtAnotherBarOfTheRunway_Waits(string end, string command, bool taken)
+    {
+        if (LoadSfo() is not var (engine, layout))
+        {
+            return;
+        }
+
+        RunwayInfo runway = SfoRunway("28R");
+        AircraftState departure = HoldShortAt(engine, "UAL900", runway, layout, 0);
+        AircraftState other = HoldShortAt(engine, "SWA200", SfoRunway(end), layout, end == "28R" ? 1 : 0);
+        Assert.Null(SfoReason(engine, departure, runway, layout));
+
+        if (taken)
+        {
+            CommandResult result = engine.SendCommand(other.Callsign, command);
+            Assert.True(result.Success, result.Message);
+        }
+        else
+        {
+            ParsedCommand pending = command == "CTO" ? new ClearedForTakeoffCommand(new DefaultDeparture()) : new LineUpAndWaitCommand();
+            var deferred = new DeferredDispatch(4, new CompoundCommand([new ParsedBlock(null, [pending])])) { IsReactionDelay = true };
+            other.DeferredDispatches.Add(deferred);
+        }
+
+        Assert.IsType<HoldingShortPhase>(other.Phases!.CurrentPhase);
+        Assert.Equal($"SWA200 cleared for runway {end}", SfoReason(engine, departure, runway, layout));
+    }
+
+    /// <summary>
+    /// A takeoff clearance stored on a hold nothing has satisfied, as after a hold for release, cannot be used: it keeps nobody waiting
+    /// on its runway, nor by its wake on the parallel.
+    /// </summary>
+    [Theory]
+    [InlineData("28R", 1)]
+    [InlineData("28L", 0)]
+    public void ClearanceStoredOnAnUnsatisfiedHold_HoldsNobody(string otherRunway, int bar)
+    {
+        if (LoadSfo() is not var (engine, layout))
+        {
+            return;
+        }
+
+        RunwayInfo runway = SfoRunway("28R");
+        AircraftState departure = HoldShortAt(engine, "SWA200", runway, layout, 0);
+        AircraftState heavy = HoldShortAt(engine, "UAL900", SfoRunway(otherRunway), layout, bar);
+        heavy.Ground.HeldForRelease = true;
+        heavy.Phases!.DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() };
+
+        Assert.Null(SfoReason(engine, departure, runway, layout));
+    }
+
+    private static string? SfoReason(SimulationEngine engine, AircraftState departure, RunwayInfo runway, AirportGroundLayout layout) =>
+        SimulatedTowerRunwayGuard.ReasonToWait(
+            new TowerTakeoff(departure, runway, null),
+            engine.World.GetSnapshot(),
+            layout,
+            engine.Scenario!.ElapsedSeconds
+        );
+
+    /// <summary>SFO_GND's solo room with UAL900 and SWA200 spawned; null when the ARTCC config or the layout is missing.</summary>
+    private (SimulationEngine Engine, AirportGroundLayout Layout)? LoadSfo()
+    {
+        var groundData = new TestAirportGroundData();
+        if ((_zoa is null) || (groundData.GetLayout("SFO") is not { } layout))
+        {
+            return null;
+        }
+
+        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+        engine.LoadScenario(SfoScenarioJson, 42, MagneticDeclination.EvaluationDateUtc);
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.ArtccConfig = _zoa;
+        scenario.SoloTrainingMode = true;
+        scenario.StudentPosition = _zoa.ResolvePosition(_zoa.FindPositionByCallsign("SFO_GND", facilityHint: null)!.Id);
+        scenario.StudentPositionType = "GND";
+        scenario.StudentLowestWorkedLevel = AtcPositionLevel.Ground;
+        engine.TickOneSecond();
+        return (engine, layout);
+    }
+
+    private static bool IsSimTowerNote(TerminalEntry entry) => entry.Message.StartsWith(SimTowerNote, StringComparison.Ordinal);
+
     private static RunwayInfo SfoRunway(string designator) =>
         NavigationDatabase.Instance.GetRunway("SFO", designator) ?? throw new InvalidOperationException($"no runway SFO {designator}");
 
-    /// <summary>Puts the spawned departure at <paramref name="runway"/>'s bar nearest its threshold, transferred to the tower.</summary>
-    private static AircraftState HoldShortAt(SimulationEngine engine, string callsign, RunwayInfo runway, AirportGroundLayout layout)
+    /// <summary>
+    /// Puts the spawned departure at the bar of <paramref name="runway"/> that is <paramref name="barFromThreshold"/> places from its
+    /// threshold, the nearest being 0, transferred to the tower.
+    /// </summary>
+    private static AircraftState HoldShortAt(
+        SimulationEngine engine,
+        string callsign,
+        RunwayInfo runway,
+        AirportGroundLayout layout,
+        int barFromThreshold
+    )
     {
         AircraftState aircraft = engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} did not spawn");
         var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
         GroundNode bar = layout
             .Nodes.Values.Where(node => RunwayOccupancy.IsBarOf(layout, node.Id, runway))
             .OrderBy(node => GeoMath.DistanceNm(node.Position, threshold))
-            .First();
+            .ElementAt(barFromThreshold);
         aircraft.Position = bar.Position;
         aircraft.TrueHeading = runway.TrueHeading;
         aircraft.Ground.Layout = layout;

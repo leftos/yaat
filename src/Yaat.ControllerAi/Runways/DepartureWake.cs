@@ -4,8 +4,9 @@ namespace Yaat.ControllerAi.Runways;
 
 /// <summary>
 /// Wake turbulence intervals behind an earlier departure from the same runway or a parallel, both used in the same direction:
-/// from its start of takeoff roll (7110.65 3-9-6.f to .h), or from its liftoff behind an intersection departure, behind one that
-/// made no takeoff roll, and between close parallels whose starts are offset (3-9-7).
+/// from its start of takeoff roll (7110.65 3-9-6.f to .h), or from its liftoff where the intersection interval is owed (3-9-7): from
+/// an intersection, or between close parallels with offset thresholds. Behind one that made no takeoff roll either interval runs from
+/// its liftoff.
 /// </summary>
 public static class DepartureWake
 {
@@ -19,7 +20,7 @@ public static class DepartureWake
     public const double SmallBehindLargeSeconds = 180;
 
     /// <summary>Parallels closer than this count as one runway for a category I behind a category E (3-9-6.g).</summary>
-    private const double NearParallelFt = 700;
+    internal const double NearParallelFt = 700;
 
     /// <summary>
     /// The wake block the leader makes by its departure in the same direction, or null. The interval runs to the clearance, not to the
@@ -37,8 +38,9 @@ public static class DepartureWake
 
         LeaderRunway runway = departure.Runway;
         bool madeNoRoll = (leader.Awaited is null) && (departure.RollStartedAtSeconds is null);
-        bool fromLiftoff = madeNoRoll || IsIntersectionPair(leader, runway);
-        if ((fromLiftoff ? LiftoffInterval(leader, runway) : RollInterval(leader, runway)) is not { } owed)
+        bool intersection = IsIntersectionPair(leader, runway, madeNoRoll);
+        bool fromLiftoff = madeNoRoll || intersection;
+        if ((intersection ? LiftoffInterval(leader, runway) : RollInterval(leader, runway)) is not { } owed)
         {
             return null;
         }
@@ -49,7 +51,7 @@ public static class DepartureWake
             return null;
         }
 
-        bool byItsOwnStart = runway.SamePavement && fromLiftoff && !madeNoRoll;
+        bool byItsOwnStart = runway.SamePavement && intersection && !madeNoRoll;
         return new GateBlock(byItsOwnStart ? GateBlockKind.IntersectionDeparture : GateBlockKind.Wake, leader.AircraftId, owed.Rule, opensAt);
     }
 
@@ -65,24 +67,23 @@ public static class DepartureWake
     }
 
     /// <summary>
-    /// Whether 3-9-7 applies behind a takeoff. Never when both start at the same place (b.2). Otherwise it does on the lead's own
-    /// runway, and behind a category E on a parallel under 700 ft, when the departure starts from an intersection (a.1, a.2(a), a.3);
-    /// behind a category E on any other parallel (a.2(b)); and behind the rest on a parallel under 2,500 ft (a.3).
+    /// Whether 3-9-7 applies behind a takeoff. Never when both start at the same place (b.2), which a lead that made no roll cannot.
+    /// Behind a category E, and on the lead's own runway, only when the departure starts from an intersection (a.1, a.2); behind the
+    /// rest on a parallel under 2,500 ft, then and also with offset thresholds (a.3).
     /// </summary>
-    private static bool IsIntersectionPair(LeaderWake leader, LeaderRunway runway)
+    private static bool IsIntersectionPair(LeaderWake leader, LeaderRunway runway, bool madeNoRoll)
     {
-        if (!runway.StartsApart)
+        if (!runway.StartsApart && !madeNoRoll)
         {
             return false;
         }
 
-        bool behindE = leader.Category == WakeCategory.E;
-        if (runway.SamePavement || (behindE && (runway.CentrelineFt < NearParallelFt)))
+        if (runway.SamePavement || (leader.Category == WakeCategory.E))
         {
             return leader.FromIntersection;
         }
 
-        return behindE || (runway.CentrelineFt < CloseParallelFt);
+        return (runway.CentrelineFt < CloseParallelFt) && (leader.FromIntersection || runway.ThresholdsOffset);
     }
 
     /// <summary>The interval from the lead's start of takeoff roll (3-9-6.f to .h); null when none is owed.</summary>

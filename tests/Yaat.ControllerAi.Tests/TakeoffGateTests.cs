@@ -251,7 +251,7 @@ public class TakeoffGateTests
     [Fact]
     public void ArrivalThatOwesWakeWithNoOpeningTime_IsListedForBoth()
     {
-        GateBlock wake = new(GateBlockKind.Wake, Other, "3-9-7.a.3", null);
+        GateBlock wake = new(GateBlockKind.Wake, Other, "3-9-6.f", null);
         LeaderRow leader = Leaders.Row(Leaders.Wake(Other, WakeCategory.B) with { Departed = Leaders.Rolled(Leaders.Same, null, null) });
         GateResult result = TakeoffGate.Judge(Question(InPosition, Arrival(Other, 1)) with { Leaders = [leader] });
 

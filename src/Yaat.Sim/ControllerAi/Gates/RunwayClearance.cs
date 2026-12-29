@@ -84,6 +84,54 @@ internal static class RunwayClearance
         && IsTakeoffAhead(phases);
 
     /// <summary>
+    /// Whether the aircraft still holds short with its hold satisfied and lining up or taking off next: a line-up or takeoff clearance
+    /// just taken there. It stays in the hold until the next physics step.
+    /// </summary>
+    public static bool IsGoingOnFromTheBar(AircraftState aircraft)
+    {
+        if (aircraft.Phases is not { CurrentPhase: HoldingShortPhase hold } phases)
+        {
+            return false;
+        }
+
+        return hold.Requirements.Any(requirement => requirement.IsSatisfied)
+            && (
+                phases.Phases.ElementAtOrDefault(phases.CurrentIndex + 1)
+                is LineUpPhase
+                    or LinedUpAndWaitingPhase
+                    or TakeoffPhase
+                    or HelicopterTakeoffPhase
+            );
+    }
+
+    /// <summary>
+    /// The end of <paramref name="pavement"/> the aircraft is going onto from its bar (<see cref="IsGoingOnFromTheBar"/>), the end it is
+    /// oriented to first; null when it is neither.
+    /// </summary>
+    public static RunwayInfo? EndGoingOnFromTheBar(AircraftState aircraft, RunwayInfo pavement)
+    {
+        if (!IsGoingOnFromTheBar(aircraft))
+        {
+            return null;
+        }
+
+        if (IsBareClearanceFor(aircraft, pavement))
+        {
+            return pavement;
+        }
+
+        RunwayInfo otherEnd = OtherEndOf(pavement);
+        return IsBareClearanceFor(aircraft, otherEnd) ? otherEnd : null;
+    }
+
+    /// <summary>Whether a line-up or takeoff clearance, for whatever runway, is waiting out the pilot's reaction delay.</summary>
+    public static bool HasPendingEntry(AircraftState aircraft) =>
+        aircraft
+            .DeferredDispatches.Where(deferred => deferred.IsReactionDelay)
+            .Select(deferred => deferred.Payload.Blocks.FirstOrDefault())
+            .Any(block => IsClearanceNow(block) && block!.Commands.Exists(command => command is LineUpAndWaitCommand or ClearedForTakeoffCommand));
+
+    /// <summary>
     /// Whether an aircraft lining up or lined up has its takeoff clearance: the wait in position ahead of it is satisfied, or, for a
     /// rolling takeoff, there is no wait between the line-up and the takeoff.
     /// </summary>
@@ -117,9 +165,8 @@ internal static class RunwayClearance
             .DeferredDispatches.Where(deferred => deferred.IsReactionDelay)
             .Select(deferred => deferred.Payload.Blocks.FirstOrDefault())
             .Any(block =>
-                (block is { Condition: null })
-                && !block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand)
-                && block.Commands.Exists(command =>
+                IsClearanceNow(block)
+                && block!.Commands.Exists(command =>
                     command switch
                     {
                         LineUpAndWaitCommand luaw => !takeoffOnly && ClearsOnto(luaw.Runway, aircraft, runway),
@@ -128,6 +175,9 @@ internal static class RunwayClearance
                     }
                 )
             );
+
+    private static bool IsClearanceNow(ParsedBlock? block) =>
+        (block is { Condition: null }) && !block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand);
 
     private static bool ClearsOnto(string? named, AircraftState aircraft, RunwayInfo runway) =>
         named is null ? IsBareClearanceFor(aircraft, runway) : IsAtAirportOf(aircraft, runway) && runway.IsActiveEnd(named);
