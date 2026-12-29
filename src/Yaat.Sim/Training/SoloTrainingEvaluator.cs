@@ -3938,7 +3938,9 @@ public sealed class SoloTrainingEvaluator
                 return null;
             }
 
-            double? requiredSeconds = RequiredProjectedFlightPathWakeSeconds(preceding.CwtCategory, succeeding.CwtCategory);
+            double? requiredSeconds = RunwayDepartureSeparation
+                .DepartureWakeIntervalFor(preceding.CwtCategory, succeeding.CwtCategory, sameRunwayOrParallelUnder700Ft: true)
+                ?.Seconds;
             if (!requiredSeconds.HasValue)
             {
                 return null;
@@ -3951,31 +3953,6 @@ public sealed class SoloTrainingEvaluator
             string relationText =
                 relation.Kind == RunwayRelationKind.ProjectedConverging ? "projected converging flight paths" : "intersecting flight paths";
             return new DepartureWakeRequirement(requiredSeconds.Value, ruleReference, relationText);
-        }
-
-        private static double? RequiredProjectedFlightPathWakeSeconds(CwtCategory preceding, CwtCategory succeeding)
-        {
-            if ((preceding == CwtCategory.A) && RunwayDepartureSeparation.IsCategoryRange(succeeding, CwtCategory.B, CwtCategory.I))
-            {
-                return 180.0;
-            }
-
-            if ((preceding is CwtCategory.B or CwtCategory.D) && RunwayDepartureSeparation.IsCategoryRange(succeeding, CwtCategory.B, CwtCategory.I))
-            {
-                return 120.0;
-            }
-
-            if ((preceding == CwtCategory.C) && RunwayDepartureSeparation.IsCategoryRange(succeeding, CwtCategory.E, CwtCategory.I))
-            {
-                return 120.0;
-            }
-
-            if ((preceding == CwtCategory.E) && (succeeding == CwtCategory.I))
-            {
-                return 120.0;
-            }
-
-            return null;
         }
 
         private static bool DepartureWakeIntervalSatisfied(

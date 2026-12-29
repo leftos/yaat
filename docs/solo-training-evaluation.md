@@ -313,7 +313,7 @@ count (helicopters → I), defaulting to III.
 - Approach wake spacing (`CreateApproachWakeViolations`) — `§5-5-4(h)`, distance in NM from
   `RequiredApproachWakeNm`, for same-runway or close-parallel (<2,500 ft) arrivals.
 - Projected-flight-path wake (`TryResolveProjectedFlightPathWakeRequirement`) — `§3-9-8(a)(4)` /
-  `§3-9-9(a)(3)` / `§3-10-4(a)(3)`, seconds from `RequiredProjectedFlightPathWakeSeconds`.
+  `§3-9-9(a)(3)` / `§3-10-4(a)(3)`, seconds from `RunwayDepartureSeparation.DepartureWakeIntervalFor`, whose table is the controller core's (`WakeIntervals.BehindDeparture`).
 
 `ResolveCwtCategory` reads `WakeTurbulenceData.GetCwt` then `FaaAircraftDatabase`'s `Cwt`, falling back to a
 category from `AircraftCategorization`.

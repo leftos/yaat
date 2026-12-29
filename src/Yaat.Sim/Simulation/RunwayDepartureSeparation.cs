@@ -82,8 +82,9 @@ public static class RunwayDepartureSeparation
     /// <summary>
     /// The wake turbulence interval a departure from the full length of the same runway, or of a parallel less than 2,500 ft
     /// away, waits behind a preceding departure (7110.65 3-9-6.f/g; NOTE 2 times it from the preceding aircraft's start of
-    /// takeoff roll); null when the categories need none. Intersection departures (3-9-7) and crossing flight paths (3-9-8,
-    /// 3-9-9) are not covered. The table is the controller core's (<see cref="WakeIntervals"/>).
+    /// takeoff roll); null when the categories need none. Two departures whose flight paths cross (3-9-8, 3-9-9) wait as long
+    /// as on one runway. Intersection departures (3-9-7) are not covered. The table is the controller core's
+    /// (<see cref="WakeIntervals"/>).
     /// </summary>
     /// <param name="preceding">The preceding departure's CWT category.</param>
     /// <param name="succeeding">The succeeding departure's CWT category.</param>
