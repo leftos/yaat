@@ -4,8 +4,8 @@
 
 ## Do first
 
-- [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) — High · Controller AI (feat/controller-ai)
-- [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting — High · Controller AI (feat/controller-ai)
+- [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
+- [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
 
@@ -15,7 +15,6 @@
   - [/] YAAT-4204 AI Ground keeps no queue of pending requests: early askers starve, no first-come service or urgency priority · ships when ready
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
-    - [ ] YAAT-4484 Every problem the AI notices itself becomes a timeline bookmark in its room
     - [ ] YAAT-4490 The AI's reasons say in one short line what it weighed
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
@@ -33,7 +32,6 @@
     - [ ] YAAT-4412 Plan layer slice 1: the 05 takeoff, landing and line-up-and-wait gates as pure predicates with anticipated separation
       - [ ] YAAT-4440 Tower gates 2: takeoff gate against arrivals, landers and intersecting runways
         - [ ] YAAT-4457 Tower gates 2b: takeoff gate against crossing runways, their wake and go-arounds, and Oakland 15/33
-        - [ ] YAAT-4479 The AI Tower's takeoff gate reads crossing claims: an aircraft cleared or approved across the runway, not yet moving, closes it
       - [ ] YAAT-4441 Tower gates 3: landing gate with anticipated separation
       - [ ] YAAT-4442 Tower gates 4: line-up-and-wait gate
     - [ ] YAAT-4413 Plan layer slice 2: picture, first-come-first-served RunwaySchedule, executor, reflex path and plan record
@@ -62,12 +60,10 @@
   - [ ] YAAT-4466 AI Tower crossings: a waiting departure can be passed over for ever by newer crossing requests
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
-  - [ ] YAAT-4496 A controller-AI rule that throws leaves its commands queued and stops every room's tick
-  - [ ] YAAT-4498 A pilot still leaving the runway reads back a crossing of it that the controller never said
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
-    - [ ] YAAT-4504 Shared words 2: controllers' instructions, written and spoken
     - [ ] YAAT-4505 Shared words 3: pilots' read-backs
     - [ ] YAAT-4506 Shared words 4: pilots' own calls
+    - [ ] YAAT-4511 Shared words: one stand, callsign and wake helper for controllers and pilots
 
 ## Bug reports and feature requests
 
@@ -490,9 +486,10 @@
 
 ## Traffic pattern and airborne FOLLOW
 
-### 1 Defects (20/65 done)
+### 1 Defects (20/66 done)
 - [ ] YAAT-1941 Keep a helicopter's landing phase when LAHSO declines for it
 - [ ] YAAT-254 Visual follower behind a heavier lead lands beyond its touchdown point
+- [ ] YAAT-4452 MLT given on final leaves the old landing at the end of the phase list, so a later low approach lands
 - [ ] YAAT-1334 Check N342T's 28L touch-and-go touchdown point near the pavement end (#1357 bundle)
 - [ ] YAAT-233 FOLLOW: base-turn hold releases then breaks off; 28L pattern altitude 609 ft
 - [ ] YAAT-1047 Check where a 45-degree downwind entry joins the downwind (abeam the midpoint per AIM 4-3-3)
@@ -606,7 +603,8 @@
   - [ ] YAAT-3774 Use a CA or VA first leg's altitude when the missed fixes publish none
   - [ ] YAAT-4201 Go-around and direct-to disagree on where inside the FAF starts (procedure FAF vs runway-table FAF or 5 nm)
 
-### 2 Refinements and rulings (5/29 done)
+### 2 Refinements and rulings (5/30 done)
+- [ ] YAAT-4407 Review calm-wind visual-approach end choice against AC 90-66C straight-in guidance
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
 - [ ] YAAT-938 Default approach and missed-approach hold legs to the altitude standard
@@ -1814,8 +1812,11 @@
 - [ ] YAAT-4476 After a go-around, a queued OTG climb-out lowers the missed approach altitude, and its heading is announced but not flown
 - [ ] YAAT-4501 Solo evaluation reads the wake intervals from the shared core's table
 - [ ] YAAT-4507 The simulated tower clears a departure while another taxis to a different bar of the runway with a stored takeoff clearance
-- [ ] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
-- [ ] YAAT-4509 The simulated tower clears two departures at once off crossing runways
+- [/] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
+- [/] YAAT-4509 The simulated tower clears two departures at once off crossing runways
+- [ ] YAAT-4512 A released departure with an older stored takeoff clearance loses its release and holds for ever
+- [ ] YAAT-4513 A departure that spawns lined up is cleared for takeoff without a runway or wake check
+- [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
 
 ## Solo training: simulated controllers and call-ups
 
@@ -2392,11 +2393,6 @@
 - [ ] YAAT-4485 Typed NOTE and BM lose or refuse text after a comma or semicolon when a callsign is in front
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
 - [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
-
-## No project
-
-- [ ] YAAT-4407 Review calm-wind visual-approach end choice against AC 90-66C straight-in guidance
-- [ ] YAAT-4452 MLT given on final leaves the old landing at the end of the phase list, so a later low approach lands
 
 ## Design files
 
