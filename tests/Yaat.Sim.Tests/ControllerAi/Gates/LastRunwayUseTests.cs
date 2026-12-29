@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -18,6 +19,9 @@ public class LastRunwayUseTests
 
     /// <summary>Where on the runway the aircraft under test stands, feet from the pavement end in use.</summary>
     private const double RollStartFt = 300;
+
+    /// <summary>Short enough that a jet at rotation speed moves less than 50 ft in one.</summary>
+    private const double EngineSubTick = 0.1;
 
     private static readonly LastRunwayUse Earlier = new("OAK", "10L", 1, 30, 2500);
 
@@ -53,15 +57,74 @@ public class LastRunwayUseTests
         aircraft.LastRunwayUse = Earlier;
         Start(aircraft, stop ? new StopAndGoPhase() : new TouchAndGoPhase());
         PhaseRunner.Tick(aircraft, Context(aircraft, Now));
-        Assert.Equal(Use(null, null), aircraft.LastRunwayUse);
+        AssertAlong(Use(null, null), aircraft, touchedDownFt: RollStartFt, airborneFt: null);
 
         if (stop)
         {
             aircraft.IndicatedAirspeed = 0;
         }
 
+        aircraft.Position = Along(2000);
         double airborneAt = TickUntilAirborne(aircraft);
-        Assert.Equal(Use(null, airborneAt), aircraft.LastRunwayUse);
+        AssertAlong(Use(null, airborneAt), aircraft, touchedDownFt: RollStartFt, airborneFt: 2000);
+    }
+
+    [Fact]
+    public void TakeoffRunByTheEngine_RecordsWhereItLiftedOff()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("SFO", "1L") ?? throw new InvalidOperationException("no runway SFO 1L");
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        AircraftState aircraft = RollingOn(runway);
+        engine.World.AddAircraft(aircraft);
+
+        double liftedOffAt = TickEngineUntilAirborne(engine, aircraft);
+
+        Assert.InRange(aircraft.LastRunwayUse?.AirborneAlongFt ?? double.NaN, liftedOffAt - 50, liftedOffAt + 50);
+        Assert.InRange(liftedOffAt, 2000, runway.PavementLengthFt);
+    }
+
+    [Fact]
+    public void RestoredInMidRoll_RecordsTheSameLiftoffAsTheRunWithoutARestore()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("SFO", "1L") ?? throw new InvalidOperationException("no runway SFO 1L");
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        AircraftState aircraft = RollingOn(runway);
+        engine.World.AddAircraft(aircraft);
+        for (int i = 0; i < 100; i++)
+        {
+            engine.TickPhysics(EngineSubTick);
+        }
+
+        Assert.True(aircraft.IsOnGround);
+        var other = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        AircraftState restored = RoundTrip(aircraft);
+        other.World.AddAircraft(restored);
+
+        TickEngineUntilAirborne(engine, aircraft);
+        TickEngineUntilAirborne(other, restored);
+
+        Assert.NotNull(aircraft.LastRunwayUse?.AirborneAlongFt);
+        Assert.Equal(aircraft.LastRunwayUse.AirborneAlongFt, restored.LastRunwayUse?.AirborneAlongFt);
+    }
+
+    [Fact]
+    public void Snapshot_KeepsWhereItTouchedDownAndLiftedOff()
+    {
+        AircraftState aircraft = OnRunway("B738");
+        aircraft.LastRunwayUse = Use(null, 100) with { AirborneAlongFt = 4200, TouchedDownAlongFt = 1500 };
+        Assert.Equal(aircraft.LastRunwayUse, RoundTrip(aircraft).LastRunwayUse);
+    }
+
+    [Fact]
+    public void SnapshotWithoutTheLiftoffPlace_RestoresWithNone()
+    {
+        AircraftState aircraft = OnRunway("B738");
+        aircraft.LastRunwayUse = Use(100, 140);
+        string json = JsonSerializer.Serialize(aircraft.ToSnapshot());
+        Assert.DoesNotContain("AirborneAlongFt", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("TouchedDownAlongFt", json, StringComparison.Ordinal);
+        var restored = AircraftState.FromSnapshot(JsonSerializer.Deserialize<AircraftSnapshotDto>(json)!, null);
+        Assert.Equal(Use(100, 140), restored.LastRunwayUse);
     }
 
     [Theory]
@@ -264,12 +327,77 @@ public class LastRunwayUseTests
         Assert.DoesNotContain("RollStartedAlongFt", JsonSerializer.Serialize(aircraft.ToSnapshot()), StringComparison.Ordinal);
     }
 
-    /// <summary>The aircraft's use is <paramref name="expected"/>, its roll begun where <see cref="OnRunway"/> puts it.</summary>
+    /// <summary>
+    /// The aircraft's use is <paramref name="expected"/>, its roll begun where <see cref="OnRunway"/> puts it and, once airborne, lifted off
+    /// there too.
+    /// </summary>
     private static void AssertRolled(LastRunwayUse expected, AircraftState aircraft)
     {
         LastRunwayUse use = Assert.IsType<LastRunwayUse>(aircraft.LastRunwayUse);
-        Assert.Equal(expected, use with { RollStartedAlongFt = null });
+        Assert.Equal(expected, use with { RollStartedAlongFt = null, AirborneAlongFt = null });
         Assert.InRange(use.RollStartedAlongFt ?? double.NaN, RollStartFt - 1, RollStartFt + 1);
+        if (expected.AirborneAtSeconds is null)
+        {
+            Assert.Null(use.AirborneAlongFt);
+        }
+        else
+        {
+            Assert.InRange(use.AirborneAlongFt ?? double.NaN, RollStartFt - 1, RollStartFt + 1);
+        }
+    }
+
+    /// <summary>The aircraft's use is <paramref name="expected"/>, touched down and lifted off where given, to a few feet.</summary>
+    private static void AssertAlong(LastRunwayUse expected, AircraftState aircraft, double touchedDownFt, double? airborneFt)
+    {
+        LastRunwayUse use = Assert.IsType<LastRunwayUse>(aircraft.LastRunwayUse);
+        Assert.Equal(expected, use with { TouchedDownAlongFt = null, AirborneAlongFt = null });
+        Assert.InRange(use.TouchedDownAlongFt ?? double.NaN, touchedDownFt - 1, touchedDownFt + 1);
+        Assert.Equal(airborneFt is null, use.AirborneAlongFt is null);
+        Assert.Equal(airborneFt ?? 0, use.AirborneAlongFt ?? 0, 5.0);
+    }
+
+    /// <summary>A B738 lined up 300 ft down <paramref name="runway"/>, its takeoff begun.</summary>
+    private static AircraftState RollingOn(RunwayInfo runway)
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "N1",
+            AircraftType = "B738",
+            AirportId = runway.AirportId,
+            Position = GeoMath.ProjectPoint(
+                new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+                runway.TrueHeading,
+                RollStartFt / GeoMath.FeetPerNm
+            ),
+            TrueHeading = runway.TrueHeading,
+            TrueTrack = runway.TrueHeading,
+            Altitude = runway.ElevationFt,
+            IsOnGround = true,
+            Phases = new PhaseList { AssignedRunway = runway },
+        };
+        aircraft.Phases.Add(new TakeoffPhase());
+        aircraft.Phases.Add(new HoldingInPositionPhase());
+        return aircraft;
+    }
+
+    /// <summary>Ticks the engine until the aircraft lifts off, and returns how far down its runway it was then.</summary>
+    private static double TickEngineUntilAirborne(SimulationEngine engine, AircraftState aircraft)
+    {
+        RunwayInfo runway = aircraft.Phases!.AssignedRunway!;
+        for (int i = 0; i < 3000; i++)
+        {
+            engine.TickPhysics(EngineSubTick);
+            if (!aircraft.IsOnGround)
+            {
+                return GeoMath.AlongTrackDistanceNm(
+                        aircraft.Position,
+                        new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+                        runway.TrueHeading
+                    ) * GeoMath.FeetPerNm;
+            }
+        }
+
+        throw new InvalidOperationException("never airborne");
     }
 
     private LastRunwayUse Use(double? rollStart, double? airborne) => new(_runway.AirportId, _runway.Designator, rollStart, airborne, null);

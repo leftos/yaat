@@ -519,7 +519,7 @@ WindVariation.cs               # Deterministic time-varying wind perturbation: b
 WindObservation.cs             # ASOS-style observation of the simulated surface wind (2-min means, 10-min peak/lull, 5-s grid)
                                # feeding MetarIssuer's reported winds and SPECI time bounds
 GroundFrame.cs                 # Air<->ground frame conversions for IndicatedAirspeed (wheel speed on the ground): rotation gate,
-                               # liftoff/touchdown flips with headwind + density correction; LiftOff and RecordRunwayUse write AircraftState.LastRunwayUse
+                               # liftoff/touchdown flips with headwind + density correction; LiftOff, RecordRunwayUse and RecordTouchdownUse write AircraftState.LastRunwayUse
 MetarParser.cs                 # Static METAR parsing: station ID, ceiling (BKN/OVC), visibility (SM); ParsedMetar record
 DefaultMetar.cs                # Static: builds the no-weather default METAR (calm/10SM/CLR/29.92) shared by the METAR panel, radar/ground overlay, vStrips bar
 MetarInterpolator.cs           # Static: GetWeatherForAirport — exact station match then IDW interpolation within 50nm

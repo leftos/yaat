@@ -51,6 +51,88 @@ public partial class TakeoffGateTests
         Assert.Equal(Now - 36, wake.ClockStartedAtSeconds);
     }
 
+    /// <summary>1L crosses 28R 5,305 ft down: a heavy that lifted off short of it was airborne there, wherever it is now.</summary>
+    [Theory]
+    [InlineData(4900)]
+    [InlineData(7000)]
+    public void DepartureRecordedLiftingOffShortOfTheCrossing_OwesWakeBeforeAndAfterItPassesIt(double seenAtFt)
+    {
+        RunwayInfo own = Runway("SFO", "1L");
+        AircraftState other = ClimbingOut(own, "B77W", seenAtFt, 160);
+        other.LastRunwayUse = Use(own, Now - 36, Now - 1) with { RollStartedAlongFt = 1000, AirborneAlongFt = 4900 };
+        Assert.False(WakeRow(Runway("SFO", "28R"), other).OnGroundAtCrossing);
+    }
+
+    [Fact]
+    public void DepartureRecordedLiftingOffPastTheCrossing_OwesNoWake()
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        RunwayInfo own = Runway("SFO", "1L");
+        AircraftState other = ClimbingOut(own, "B77W", 7000, 160);
+        other.LastRunwayUse = Use(own, Now - 36, Now - 1) with { RollStartedAlongFt = 0, AirborneAlongFt = 6000 };
+        Assert.True(WakeRow(runway, other).OnGroundAtCrossing);
+        Assert.DoesNotContain(Evaluate(InPosition(runway, "B738"), runway, Now, other).Blocks, block => block.Kind == GateBlockKind.Wake);
+    }
+
+    /// <summary>
+    /// A touch-and-go or stop-and-go airborne again: one that touched down short of the crossing was on the ground there if it lifted off past
+    /// it; one that touched down past it flew over it on the way in; with no touchdown recorded, nothing places it there.
+    /// </summary>
+    [Theory]
+    [InlineData(4000.0, 4900, 5000, false)]
+    [InlineData(4000.0, 4900, 8000, false)]
+    [InlineData(4000.0, 6000, 8000, true)]
+    [InlineData(5600.0, 6000, 5000, false)]
+    [InlineData(5600.0, 7000, 8000, false)]
+    [InlineData(null, 4900, 5000, false)]
+    [InlineData(null, 4900, 8000, false)]
+    [InlineData(null, 6000, 8000, false)]
+    public void TouchAndGoAirborneAgain_IsPlacedByItsTouchdownAndLiftoff(double? downFt, double upFt, double seenFt, bool onGround)
+    {
+        RunwayInfo own = Runway("SFO", "1L");
+        AircraftState other = ClimbingOut(own, "B77W", seenFt, 160);
+        other.LastRunwayUse = Use(own, null, Now - 1) with { TouchedDownAlongFt = downFt, AirborneAlongFt = upFt };
+        Assert.Equal(onGround, WakeRow(Runway("SFO", "28R"), other).OnGroundAtCrossing);
+    }
+
+    /// <summary>One that touched down past the crossing flew over it, so it owes its wake while it still rolls or stands past it.</summary>
+    [Theory]
+    [InlineData(4000.0, 4800, false, false)]
+    [InlineData(4000.0, 5600, false, true)]
+    [InlineData(4000.0, 5600, true, true)]
+    [InlineData(6000.0, 4800, false, false)]
+    [InlineData(6000.0, 6500, false, false)]
+    [InlineData(6000.0, 6500, true, false)]
+    [InlineData(null, 4800, false, false)]
+    [InlineData(null, 5600, false, true)]
+    [InlineData(null, 5600, true, true)]
+    public void TouchAndGoOnTheRunway_OwesWakeUnlessItRolledOverTheCrossing(double? downFt, double alongFt, bool stopped, bool onGround)
+    {
+        RunwayInfo runway = Runway("SFO", "28R");
+        Phase phase = stopped ? new StopAndGoPhase() : new TouchAndGoPhase();
+        AircraftState other = OnTheGround("1L", alongFt, stopped ? 0 : 100, phase);
+        other.AircraftType = "B77W";
+        other.LastRunwayUse = Use(Runway("SFO", "1L"), null, null) with { TouchedDownAlongFt = downFt };
+        Assert.Equal(onGround, WakeRow(runway, other).OnGroundAtCrossing);
+        IEnumerable<GateBlock> blocks = Evaluate(InPosition(runway, "B738"), runway, Now, other).Blocks;
+        Assert.Equal(!onGround, blocks.Any(block => block.Kind == GateBlockKind.Wake));
+    }
+
+    /// <summary>A use from a snapshot with no touchdown place, taken in the roll, says nothing about where its liftoff puts it.</summary>
+    [Fact]
+    public void TouchAndGoRestoredWithNoTouchdownPlace_IsNotPlacedByItsLiftoff()
+    {
+        RunwayInfo own = Runway("SFO", "1L");
+        AircraftState other = OnTheGround("1L", 6000, 100, new TouchAndGoPhase());
+        other.AircraftType = "B77W";
+        other.LastRunwayUse = LastRunwayUse.FromSnapshot(Use(own, null, null).ToSnapshot());
+
+        GroundFrame.LiftOff(other, 150, own, Now);
+
+        Assert.NotNull(other.LastRunwayUse?.AirborneAlongFt);
+        Assert.False(WakeRow(Runway("SFO", "28R"), other).OnGroundAtCrossing);
+    }
+
     /// <summary>With no takeoff roll recorded nothing places its liftoff, and the interval runs from when it flew.</summary>
     [Fact]
     public void LeadWithNoTakeoffRoll_OwesWakeFromItsLiftoff()

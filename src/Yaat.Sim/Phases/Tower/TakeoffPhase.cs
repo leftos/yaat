@@ -148,7 +148,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         }
         else
         {
-            GroundFrame.RecordRunwayUse(ctx.Aircraft, rwy, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, rwy));
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, rwy, ctx.ScenarioElapsedSeconds, null, GroundFrame.AlongPavementFt(ctx.Aircraft, rwy));
         }
 
         Log.TakeoffStartedRwyHdgFieldElevFt(ctx.Aircraft.Callsign, _runwayHeading.Degrees, _fieldElevation, _runUpRemainingSeconds);
@@ -262,7 +262,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         if (ctx.Aircraft.LastRunwayUse is not { RollStartedAtSeconds: not null, AirborneAtSeconds: null })
         {
             RunwayInfo? runway = RunwayOf(ctx);
-            GroundFrame.RecordRunwayUse(ctx.Aircraft, runway, ctx.ScenarioElapsedSeconds, null, GroundFrame.RollStartFt(ctx.Aircraft, runway));
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, runway, ctx.ScenarioElapsedSeconds, null, GroundFrame.AlongPavementFt(ctx.Aircraft, runway));
         }
     }
 

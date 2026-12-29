@@ -207,6 +207,7 @@ A leader on a parallel that has not started its roll counts only once it holds a
 
 **What the takeoff gate has of this.** It is built (`Host/CrossingTrafficRows`, core `Runways/CrossingRunways`); the landing and line-up gates are not. No controller calls it.
 
+- **Still on the ground at the crossing** (for wake) is judged by the liftoff place in its last runway use. A touch-and-go or stop-and-go that touched down past the crossing flew over it and was not. With neither a roll nor a touchdown recorded, it is judged by where it is seen now, else its type's ground run from where its roll began.
 - **A departure in the air** is judged by its track, straight on. While that meets the judged departure's path it is in the way, until its tail is past. Off the path it is out of the way once it is past it, or once it has turned away short of it; short of it and not turned, it is in the way.
 - **An aircraft released by a turn, an exit or a hold short** has no row, since nothing records when that was. A lander that stays short is still named as traffic.
 - **The hold short** read for a lander is `PhaseList.LahsoHoldShort`, which only a `LAHSO` clearance sets.

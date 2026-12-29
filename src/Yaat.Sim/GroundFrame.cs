@@ -1,3 +1,4 @@
+using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
 
 namespace Yaat.Sim;
@@ -59,7 +60,7 @@ public static class GroundFrame
 
     /// <summary>
     /// Ground → air at a runway liftoff (a takeoff, a touch-and-go or a stop-and-go): <see cref="LeaveGround"/>,
-    /// one more <see cref="AircraftState.RunwayOperationCount"/>, and the liftoff time on
+    /// one more <see cref="AircraftState.RunwayOperationCount"/>, and the liftoff time and place on
     /// <see cref="AircraftState.LastRunwayUse"/>. A use still on the ground is the roll that ends now and is completed as it is
     /// (its runway, roll start time and place), whatever <paramref name="runway"/> is passed; with none, a new use of
     /// <paramref name="runway"/> is written with no roll start.
@@ -70,11 +71,30 @@ public static class GroundFrame
         aircraft.RunwayOperationCount++;
         if (aircraft.LastRunwayUse is { AirborneAtSeconds: null } use)
         {
-            aircraft.LastRunwayUse = use with { AirborneAtSeconds = nowSeconds };
+            aircraft.LastRunwayUse = use with { AirborneAtSeconds = nowSeconds, AirborneAlongFt = AlongFtOnUse(aircraft, runway, use) };
             return;
         }
 
-        RecordRunwayUse(aircraft, runway, null, nowSeconds, null);
+        if (runway is not null)
+        {
+            RecordRunwayUse(aircraft, runway, null, nowSeconds, null);
+            aircraft.LastRunwayUse = aircraft.LastRunwayUse! with { AirborneAlongFt = AlongPavementFt(aircraft, runway) };
+        }
+    }
+
+    /// <summary>
+    /// Writes a touch-and-go's or stop-and-go's use as it touches down: no times until the liftoff, and where it touched down. With no
+    /// <paramref name="runway"/> the last use is left as it is.
+    /// </summary>
+    /// <param name="aircraft">The aircraft touching down.</param>
+    /// <param name="runway">The runway, oriented to the end used.</param>
+    public static void RecordTouchdownUse(AircraftState aircraft, RunwayInfo? runway)
+    {
+        if (runway is not null)
+        {
+            RecordRunwayUse(aircraft, runway, null, null, null);
+            aircraft.LastRunwayUse = aircraft.LastRunwayUse! with { TouchedDownAlongFt = AlongPavementFt(aircraft, runway) };
+        }
     }
 
     /// <summary>
@@ -86,7 +106,7 @@ public static class GroundFrame
     /// <param name="runway">The runway, oriented to the end used.</param>
     /// <param name="rollStartedAtSeconds">Scenario seconds the takeoff roll began; null for a use without one.</param>
     /// <param name="airborneAtSeconds">Scenario seconds of the liftoff or threshold crossing; null until then.</param>
-    /// <param name="rollStartedAlongFt">Where the takeoff roll began (<see cref="RollStartFt"/>); null without one and when unknown.</param>
+    /// <param name="rollStartedAlongFt">Where the takeoff roll began (<see cref="AlongPavementFt"/>); null without one and when unknown.</param>
     public static void RecordRunwayUse(
         AircraftState aircraft,
         RunwayInfo? runway,
@@ -108,12 +128,23 @@ public static class GroundFrame
     }
 
     /// <summary>
-    /// Where <paramref name="aircraft"/> stands on <paramref name="runway"/> as its takeoff roll begins: feet from the pavement end in
-    /// use. Null with no runway.
+    /// Where <paramref name="aircraft"/> stands on <paramref name="runway"/>: feet from the pavement end in use. Every place on
+    /// <see cref="AircraftState.LastRunwayUse"/> is measured so. Null with no runway.
     /// </summary>
-    public static double? RollStartFt(AircraftState aircraft, RunwayInfo? runway) =>
+    public static double? AlongPavementFt(AircraftState aircraft, RunwayInfo? runway) =>
         runway is null
             ? null
             : GeoMath.AlongTrackDistanceNm(aircraft.Position, new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude), runway.TrueHeading)
                 * GeoMath.FeetPerNm;
+
+    /// <summary>
+    /// <see cref="AlongPavementFt"/> on the runway <paramref name="use"/> names; null when <paramref name="runway"/> is not that end, since
+    /// the use's places would then be measured from two ends.
+    /// </summary>
+    private static double? AlongFtOnUse(AircraftState aircraft, RunwayInfo? runway, LastRunwayUse use) =>
+        (runway is not null)
+        && NavigationDatabase.AirportIdsMatch(runway.AirportId, use.AirportId)
+        && string.Equals(runway.Designator, use.Designator, StringComparison.OrdinalIgnoreCase)
+            ? AlongPavementFt(aircraft, runway)
+            : null;
 }

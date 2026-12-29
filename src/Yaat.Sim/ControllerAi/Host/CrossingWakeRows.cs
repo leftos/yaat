@@ -59,12 +59,24 @@ internal static class CrossingWakeRows
             : other.Phases?.CurrentPhase is GoAroundPhase or LowApproachPhase or TouchAndGoPhase or StopAndGoPhase;
 
     /// <summary>
-    /// Whether it was or will be on the ground where the paths cross: where it is seen now decides, else its type's ground run from where its
-    /// roll began. False for one with no roll, whose liftoff nothing places.
+    /// Whether it was or will be on the ground where the paths cross. A touch-and-go or stop-and-go that touched down past the crossing flew
+    /// over it, whatever it does now. Otherwise its recorded liftoff decides (<see cref="LiftoffPlaceFt"/>); with none, where it is seen now,
+    /// else its type's ground run from where its roll began. False for one with neither a recorded liftoff nor a roll, whose liftoff nothing
+    /// places.
     /// </summary>
     private static bool IsOnGroundAtCrossing(AircraftState other, LeadDeparture made, CrossedRunway runway)
     {
         double crossingFt = runway.Crossing.AlongOtherFt;
+        if (other.LastRunwayUse?.TouchedDownAlongFt > crossingFt)
+        {
+            return false;
+        }
+
+        if (LiftoffPlaceFt(other) is { } liftoffFt)
+        {
+            return liftoffFt >= crossingFt;
+        }
+
         bool reachedIt = GateTraffic.AlongFt(other.Position, runway.Runway) >= crossingFt;
         if (other.IsOnGround && reachedIt)
         {
@@ -80,4 +92,13 @@ internal static class CrossingWakeRows
         double headwindKts = GateTraffic.HeadwindKts(other, runway.Inputs);
         return made.RollStartedAlongFt + GateTiming.GroundRunFt(other.AircraftType, headwindKts) >= crossingFt;
     }
+
+    /// <summary>
+    /// Where its recorded use says it lifted off; null when not recorded, and for a use with neither a takeoff roll nor a touchdown place,
+    /// since nothing then says it was on the runway short of there.
+    /// </summary>
+    private static double? LiftoffPlaceFt(AircraftState other) =>
+        other.LastRunwayUse is { } use && ((use.RollStartedAtSeconds is not null) || (use.TouchedDownAlongFt is not null))
+            ? use.AirborneAlongFt
+            : null;
 }

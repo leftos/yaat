@@ -424,7 +424,7 @@ The restore plans again from the start pose and resumes the playback (`LineUpRes
 
 A follow restores its navigator (`FollowingPhaseDto.Navigator`) only when its follow route or clearing route resolved, and the playback resumes at that route's first `SetupSegment` after the restore (`FollowGroundOnGraphTests`). Snapshots written before the playback existed rebuild the primitive from the aircraft's pose, and such a reconstruction can trail the original on the same path.
 
-`AircraftSnapshotDto.LastRunwayUse` (`LastRunwayUseDto`) and `GoAroundPhaseDto.Runway`, `RunwayUseWritten` and `TickedAtSeconds` are additive and written only when set (no schema bump). An older snapshot restores no last runway use, and its go-around writes none.
+`AircraftSnapshotDto.LastRunwayUse` (`LastRunwayUseDto`) and `GoAroundPhaseDto.Runway`, `RunwayUseWritten` and `TickedAtSeconds` are additive and written only when set (no schema bump). An older snapshot restores no last runway use, and its go-around writes none. `LastRunwayUseDto.AirborneAlongFt` and `TouchedDownAlongFt` are optional: a use saved without them restores with neither place.
 
 ## Phase polymorphism
 

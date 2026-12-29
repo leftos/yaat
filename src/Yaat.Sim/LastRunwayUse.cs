@@ -26,6 +26,17 @@ public sealed record LastRunwayUse(
     double? RollStartedAlongFt
 )
 {
+    /// <summary>
+    /// Feet from the pavement end in use, the end <see cref="RollStartedAlongFt"/> is measured from, to where the aircraft lifted off;
+    /// null until then, for a low approach or go-around, and when unknown.
+    /// </summary>
+    public double? AirborneAlongFt { get; init; }
+
+    /// <summary>
+    /// Feet from the pavement end in use to where a touch-and-go or stop-and-go touched down; null for any other use and when unknown.
+    /// </summary>
+    public double? TouchedDownAlongFt { get; init; }
+
     /// <summary>The use as its snapshot DTO.</summary>
     public LastRunwayUseDto ToSnapshot() =>
         new()
@@ -35,9 +46,15 @@ public sealed record LastRunwayUse(
             RollStartedAtSeconds = RollStartedAtSeconds,
             AirborneAtSeconds = AirborneAtSeconds,
             RollStartedAlongFt = RollStartedAlongFt,
+            AirborneAlongFt = AirborneAlongFt,
+            TouchedDownAlongFt = TouchedDownAlongFt,
         };
 
     /// <summary>The use a snapshot DTO holds.</summary>
     public static LastRunwayUse FromSnapshot(LastRunwayUseDto dto) =>
-        new(dto.AirportId, dto.Designator, dto.RollStartedAtSeconds, dto.AirborneAtSeconds, dto.RollStartedAlongFt);
+        new(dto.AirportId, dto.Designator, dto.RollStartedAtSeconds, dto.AirborneAtSeconds, dto.RollStartedAlongFt)
+        {
+            AirborneAlongFt = dto.AirborneAlongFt,
+            TouchedDownAlongFt = dto.TouchedDownAlongFt,
+        };
 }

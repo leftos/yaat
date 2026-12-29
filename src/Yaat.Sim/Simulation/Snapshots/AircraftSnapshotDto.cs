@@ -488,6 +488,14 @@ public sealed class LastRunwayUseDto
     /// <summary>Feet from the pavement end in use to where the takeoff roll began; left out of the JSON while null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RollStartedAlongFt { get; init; }
+
+    /// <summary>Feet from the pavement end in use to where the aircraft lifted off; left out of the JSON while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? AirborneAlongFt { get; init; }
+
+    /// <summary>Feet from the pavement end in use to where a touch-and-go or stop-and-go touched down; left out of the JSON while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TouchedDownAlongFt { get; init; }
 }
 
 public sealed class TrackOwnerDto
