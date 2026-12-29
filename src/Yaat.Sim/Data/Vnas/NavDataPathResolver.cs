@@ -295,7 +295,10 @@ public static class NavDataPathResolver
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
             byte[] bytes = await http.GetByteArrayAsync(config.NavDataUrl, cancellationToken).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(cachePath, bytes, cancellationToken).ConfigureAwait(false);
+            if (!await CacheFile.WriteBytesAsync(cachePath, bytes, Log, cancellationToken).ConfigureAwait(false))
+            {
+                throw CacheFile.HeldOpen(cachePath);
+            }
 
             Log.NavDataDatCachedBytes(bytes.Length);
             Console.Error.WriteLine($"[NavDataPathResolver] NavData.dat cached ({bytes.Length:N0} bytes).");
@@ -340,7 +343,18 @@ public static class NavDataPathResolver
         manifest.LastUpdated = DateTime.UtcNow;
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(manifest, IndentedJsonOptions));
+        string updated = JsonSerializer.Serialize(manifest, IndentedJsonOptions);
+        try
+        {
+            if (!CacheFile.WriteTextAsync(path, updated, Log, CancellationToken.None).GetAwaiter().GetResult())
+            {
+                Log.CouldNotSaveCacheManifest(CacheFile.HeldOpen(path), path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.CouldNotSaveCacheManifest(ex, path);
+        }
     }
 
     private static CacheManifest? ReadCacheManifest(string cacheRoot)
@@ -446,6 +460,9 @@ internal static partial class NavDataPathResolverLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to download NavData.dat for serial {Serial}")]
     internal static partial void FailedToDownloadNavDataDatFor(this ILogger logger, Exception ex, long serial);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the cache manifest {Path}; the next start downloads or saves again")]
+    internal static partial void CouldNotSaveCacheManifest(this ILogger logger, Exception ex, string path);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Could not read cache manifest {Path}")]
     internal static partial void CouldNotReadCacheManifest(this ILogger logger, Exception ex, string path);

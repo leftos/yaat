@@ -55,10 +55,18 @@ public sealed class FaaAircraftDataService : IDisposable
             if (records.Count > 0)
             {
                 string json = JsonSerializer.Serialize(records, JsonOptions);
-                await File.WriteAllTextAsync(cachePath, json);
+                bool cached = await CacheFile.WriteTextAsync(cachePath, json, Log, CancellationToken.None);
 
                 ApplyRecords(records);
-                Log.FAAACDDataCachedForCycle(cycleId, records.Count);
+                if (cached)
+                {
+                    Log.FAAACDDataCachedForCycle(cycleId, records.Count);
+                }
+                else
+                {
+                    Log.CouldNotCacheTheFAAACDData(CacheFile.HeldOpen(cachePath), cachePath);
+                }
+
                 return;
             }
 
@@ -357,6 +365,9 @@ public sealed class FaaAircraftDataService : IDisposable
 
 internal static partial class FaaAircraftDataServiceLog
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not cache the FAA ACD data at {Path}; the next start downloads it again")]
+    internal static partial void CouldNotCacheTheFAAACDData(this ILogger logger, Exception ex, string path);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Downloading FAA ACD data from {Url}")]
     internal static partial void DownloadingFAAACDDataFrom(this ILogger logger, string url);
 

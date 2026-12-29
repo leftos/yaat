@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Two YAAT programs starting at the same moment no longer fail on the data cache they share.
 - Text typed with BM, NOTE and TIMER keeps the case you typed it in.
 - The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
