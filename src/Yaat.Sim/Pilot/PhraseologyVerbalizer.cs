@@ -1471,7 +1471,7 @@ public static class PhraseologyVerbalizer
         foreach (TaxiRouteFormatter.TaxiwayLeg leg in said)
         {
             string part = leg.IsRunway
-                ? fmt.RunwaySegment(RunwayEndNamed(TaxiRouteFormatter.RunwayDesignators(leg.Name), inputs))
+                ? fmt.RunwaySegment(RunwayEndNamed(TaxiRouteFormatter.RunwayDesignators(leg.Name), inputs.NamedRunways, inputs.UnnamedEnd))
                 : fmt.TaxiTurn(leg.Name, TurnHintOf(inputs, leg.Name));
             parts.Add((parts.Count == 0) && !leg.IsRunway ? $"via {part}" : part);
         }
@@ -1515,7 +1515,7 @@ public static class PhraseologyVerbalizer
         string said;
         if (IsRunwayTarget(target))
         {
-            said = $"runway {fmt.Runway(RunwayEndNamed(target, inputs))}";
+            said = $"runway {fmt.Runway(RunwayEndNamed(target, inputs.NamedRunways, inputs.UnnamedEnd))}";
         }
         else
         {
@@ -1572,7 +1572,7 @@ public static class PhraseologyVerbalizer
             return;
         }
 
-        string end = RunwayEndNamed(hs.TargetName!, inputs);
+        string end = RunwayEndNamed(hs.TargetName!, inputs.NamedRunways, inputs.UnnamedEnd);
         if (!crossings.Any(c => string.Equals(c.Runway, end, StringComparison.OrdinalIgnoreCase)))
         {
             bool expedite = inputs.ExpeditedRunways.Any(runway => HoldShortAnnotator.TargetMatches(hs.TargetName, runway));
@@ -1588,15 +1588,14 @@ public static class PhraseologyVerbalizer
     /// (<see cref="RunwayCrossingEnd.Spoken"/>: the active end, the nearer one when both are listed); else its first end, as
     /// listed in the pair (not the nearest).
     /// </summary>
-    private static string RunwayEndNamed(string runway, TaxiRouteReadbackInputs inputs)
+    internal static string RunwayEndNamed(string runway, IReadOnlyCollection<string> namedRunways, RunwayEndChooser chooser)
     {
         var id = RunwayIdentifier.Parse(runway);
-        if (inputs.NamedRunways.FirstOrDefault(id.Contains) is { } named)
+        if (namedRunways.FirstOrDefault(id.Contains) is { } named)
         {
             return named;
         }
 
-        RunwayEndChooser chooser = inputs.UnnamedEnd;
         return (chooser.Layout is { } layout) && RunwayCrossingEnd.HasActiveEnd(id, layout.AirportId, chooser.ActiveRunways)
             ? RunwayCrossingEnd.Spoken(chooser.Aircraft, runway, layout, chooser.ActiveRunways)
             : id.End1;

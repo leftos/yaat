@@ -294,8 +294,12 @@ public static class CifpPathResolver
             }
 
             await using Stream entryStream = cifpEntry.Open();
-            await using FileStream fileStream = File.Create(cachePath);
-            await entryStream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
+            using var content = new MemoryStream();
+            await entryStream.CopyToAsync(content, cancellationToken).ConfigureAwait(false);
+            if (!await CacheFile.WriteBytesAsync(cachePath, content.ToArray(), Log, cancellationToken).ConfigureAwait(false))
+            {
+                throw CacheFile.HeldOpen(cachePath);
+            }
 
             if (Log.IsEnabled(LogLevel.Information))
             {
@@ -328,7 +332,12 @@ public static class CifpPathResolver
         string cacheDir = CacheDirectory(cacheRoot);
         if (Directory.Exists(cacheDir))
         {
-            string? newest = Directory.EnumerateFiles(cacheDir, "FAACIFP18-*").OrderDescending(StringComparer.Ordinal).FirstOrDefault();
+            // A .tmp name is a write in progress, or one a killed process left.
+            string? newest = Directory
+                .EnumerateFiles(cacheDir, "FAACIFP18-*")
+                .Where(file => !file.EndsWith(".tmp", StringComparison.Ordinal))
+                .OrderDescending(StringComparer.Ordinal)
+                .FirstOrDefault();
             if (newest is not null)
             {
                 Log.UsingStaleCIFPCacheFileCurrent(newest, currentCycleId);

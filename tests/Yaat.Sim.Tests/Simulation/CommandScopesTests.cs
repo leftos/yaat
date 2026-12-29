@@ -32,6 +32,7 @@ public class CommandScopesTests
         [CanonicalCommandType.TaxiAll] = "TAXIALL 28R",
         [CanonicalCommandType.TdlsOpsConfig] = "TDLSOPS OAK OAKE",
         [CanonicalCommandType.Bookmark] = "BM ADD test",
+        [CanonicalCommandType.Flag] = "FLAG test",
         [CanonicalCommandType.HoldForRelease] = "HFR OAK",
         [CanonicalCommandType.DisarmHoldForRelease] = "HFROFF OAK",
         [CanonicalCommandType.ReleaseDeparture] = "REL OAK",

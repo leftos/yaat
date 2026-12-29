@@ -54,8 +54,9 @@ Subsystem docs: before exploring or editing a subsystem, go from the docs/archit
 
 **Yaat.Sim** is shared by every client project and by yaat-server.
 
-- **Yaat.Phraseology** (`src/Yaat.Phraseology/`) — the words controllers and pilots say: the spellers that read no data (numbers, names, compact written forms, NATO alphabet, facility short names) and pilots' first call-ups. References no project, so no `Yaat.Sim` type gets in.
+- **Yaat.Phraseology** (`src/Yaat.Phraseology/`) — the words controllers and pilots say: the spellers that read no data (numbers, names, compact written forms, NATO alphabet, facility short names), controllers' ground words, pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins and on-final, approach-assignment, re-call and say-again calls, and their position and altitude reports. References no project, so no `Yaat.Sim` type gets in.
 - **Yaat.Sim** (`src/Yaat.Sim/`) — Shared simulation library. All aviation logic: flight physics, phases, pattern geometry, performance constants, command dispatch, command queue. No UI deps.
+- **Yaat.ControllerAi** (`src/Yaat.ControllerAi/`) — The controller AI's core: picture, instructions, rules. References no project in the repo; `Yaat.Sim` is its host.
 - **Yaat.Client** (`src/Yaat.Client/`) — Avalonia desktop app: radar/ground rendering, `MainViewModel`, command input, the windows the instructor drives. MVVM (CommunityToolkit.Mvvm), SkiaSharp rendering. **Sole owner of the LM-Kit.NET dependency** (speech) — nothing else in `src/` may reference it.
 - **Yaat.Client.Core** (`src/Yaat.Client.Core/`) — LM-Kit-free client core: `ServerConnection` (SignalR + DTOs), `UserPreferences`, `AppLog`, `ClientVersionGate`, `UpdateService`, CRC alias parsing, `ConnectViewModel`. A desktop library (it references Avalonia.Desktop and Velopack); the browser/WASM front-ends do not reference it.
 - **Yaat.Client.Strips** (`src/Yaat.Client.Strips/`) — vStrips UI (strip bays, find, printing).
@@ -63,7 +64,7 @@ Subsystem docs: before exploring or editing a subsystem, go from the docs/archit
 - **Yaat.VStrips.Web / Yaat.VTdls.Web** (`tools/`) — Avalonia Browser (WASM) front-ends over Strips/Tdls. **yaat-server builds and hosts these** from its `src/Yaat.Server/Dockerfile` via `extern/yaat/`; they are why `wasm-tools` is a build prerequisite here.
 - **yaat-server** (`..\yaat-server\`) — ASP.NET Core server. SignalR comms, CRC protocol, training rooms, scenario loading. References Yaat.Sim via sibling project ref.
 
-Project-reference direction: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.Phraseology` (the full list is the Layers section of `docs/architecture.md`). `Yaat.VStrips.Web` references Strips only and `Yaat.VTdls.Web` Tdls and Strips, so a client type used by both the desktop app and a web front-end goes in Strips or Tdls, never Core or `Yaat.Client`.
+Project-reference direction: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.ControllerAi` and `Yaat.Phraseology` (the full list is the Layers section of `docs/architecture.md`). `Yaat.VStrips.Web` references Strips only and `Yaat.VTdls.Web` Tdls and Strips, so a client type used by both the desktop app and a web front-end goes in Strips or Tdls, never Core or `Yaat.Client`.
 
 ### Key Patterns
 

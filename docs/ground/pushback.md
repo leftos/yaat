@@ -318,13 +318,15 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
   One at its stand does not by itself: `VerdictPast` plans the target as the command would (`TugMovePlanner.Plan` on the request's layout, with its parked and distant neighbours), and the target is Clear when that plan is made, round the aircraft or past it close, and Blocked when the plan is refused or waits for an aircraft held or holding.
 
   The plan is made once for the same inputs (`PushReplanMemo`, one per aircraft: its pose, stand, footprint and the neighbours within 3,000 ft).
-- **The AI Ground push plan.** AI Ground pushes a jet or turboprop off a `PushBack` stand (`PushOffStandRule`) to the first target of the stand's plan that the live check grades Clear. The plan is read from `PushPlanStore` (`Data/Airport/Precompute/PushPlanStore.cs`), keyed on the layout (by identity), the stand and the design group, and made off the tick: the shipped seed's entry where current and the layout is not a local layout override (`LocalLayoutOverrides`), else `PushTargetPlanner.ComputeStand` with the shipped envelopes and the airport sidecars.
+- **The AI Ground push plan.** AI Ground pushes a jet or turboprop off a `PushBack` stand (`PushOffStandRule`) to the first target of the stand's plan that the live check grades Clear on a lane no other tug is pushing onto, else the first Clear one. The plan is read from `PushPlanStore` (`Data/Airport/Precompute/PushPlanStore.cs`), keyed on the layout (by identity), the stand and the design group, and made off the tick: the shipped seed's entry where current and the layout is not a local layout override (`LocalLayoutOverrides`), else `PushTargetPlanner.ComputeStand` with the shipped envelopes and the airport sidecars.
 
   When it is made: a scenario load's prepare and a reload plan every parked push-back stand of the scenario, delayed aircraft included (`PlanParked`, in parallel, through the server's `LoadSeeded`); a spawned aircraft plans its own stand (`PlanSpawned`, from `SimulationEngine.AfterAircraftSpawned`) only while the room's AI Ground is active. Placing a load's aircraft (`AfterLoadedAircraftPlaced`) and a replay plan nothing.
 
   The store is a derived cache: never snapshotted, and a server room owns one for every engine it builds, so a restart, rewind or restore on the same pinned layouts reuses it.
 
-  A stand whose classification or planning throws is logged and skipped, left unstored; the rule then plans it on the tick (`PlanStand`), the fallback, so a missing plan costs a tick's work, never the push. A stand with no plan, or one whose every target is unflyable or blocked, opens `AiAnomalyKind.PushbackHeld` at the standby that finds it.
+  A stand whose classification or planning throws is logged and skipped, left unstored; AI Ground then plans it on the tick (`Host/PushService`, `PlanStand`), the fallback, so a missing plan costs a tick's work, never the push. A stand with no plan, or one where no target is blocked by something that can move (an aircraft parked waiting on this one, parked with no open pilot request, or one AI Ground has given up on, cannot), opens `AiAnomalyKind.PushbackHeld` at the standby that finds it.
+
+  Any other wait opens it at the first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from its first ask; the age is checked at each standby.
 
   The rule's `PushbackWait` holds a `PushReplanMemo`, so the checks of one wait plan a target again only when an input changed.
 
@@ -557,6 +559,8 @@ The stand-vs-surface rule is [phases.md](../phases.md)'s: only a stand parks. `H
   The handler returns the spoken form as `CommandResult.PilotReadback`, so the pilot says the RSP sentence without the RPO notes, which follow it on the terminal. A push read back before it is planned (queued behind a `WAIT`, a condition or an earlier block) uses the parse-only form of the same sentence.
 - A completed tow sets `Ground.CurrentTaxiway`: to the goal's taxiway after a push onto one, to null after any other; an interrupted tow leaves it alone (`PushbackPhase.IsLastMove` / `EndTaxiway`, snapshotted). A `TAXI` issued mid-push brakes the tug to rest (`TugReleasePhase`), then routes from where the aircraft stopped, planned from the live pose (`SfoPushRouteE2ETests.TaxiMidMove_DropsEveryQueuedLeg`).
 
+Every push releases a HOLD POSITION (`ReleaseHoldPosition`), as `TAXI`, `RES` and `FOLLOWG` do, and leaves a `GIVEWAY` alone: every new tow installed (`InstallTugMove`) and a mid-push facing amendment ([Mid-push face amendment](#mid-push-face-amendment-issue-167)) alike.
+
 ### RPO notes on the readback
 
 `GroundCommandHandler.WithPushNotes` appends the plan's notes to the command's readback (`CommandResult.Message`, the RPO terminal's text) as parentheticals, on `PUSH`, a mid-push `FACE`/`TAIL` amendment and `PUSHM`. They are never spoken: the pilot's spoken readback is verbalized from the command, not from this text (pin: `PushReadbackNotesTests`).
@@ -591,7 +595,7 @@ Two aircraft waiting for each other is possible only when each blocks the other'
 
 While it waits:
 
-- Every push form works as from the gate and replaces the `TAXI` (`TaxiingPhase.CanAcceptCommand`; `TryPushback`, `TryPushbackMulti`, the `PUSHP` check and `InstallTugMove` read `StandPresence`; `DropWaitingTaxi` drops the route and a `GIVEWAY`, while a `HOLD` stays and holds the tow until `RES`). A crew that had asked for pushback still calls ready to taxi after that push, as from the gate.
+- Every push form works as from the gate and replaces the `TAXI` (`TaxiingPhase.CanAcceptCommand`; `TryPushback`, `TryPushbackMulti`, the `PUSHP` check and `InstallTugMove` read `StandPresence`; `DropWaitingTaxi` drops the route and a `GIVEWAY`; the push releases a `HOLD`). A crew that had asked for pushback still calls ready to taxi after that push, as from the gate.
 - `RES` is refused, "Unable, waiting for SWA1905 at 27" (the stand named while that aircraft is still on it; `GroundCommandHandler.ResumeRefusedWhileWaitingOnStand`). Both refusals judge the turn when the command arrives (`FindStandTurnBlocker`, as a `TAXI` does), or, while a restored taxi has not rebuilt its turn, name the aircraft the wait last named. When nothing blocks the turn any more, `RES` is the ordinary `RES`. After a `HOLD` or `GIVEWAY`, `RES` releases that and the wait goes on, or ends if nothing blocks the turn any more.
 - A new `TAXI`, `TAXIAUTO` or `RTAXI` is judged as the first was, except that the aircraft waited for counts in any phase, so a blocker already under a tug still holds it; the note then names it without its stand (`(29 needs a push first: the turn is blocked by SWA1905)`) and the pilot has no clause. A route whose first turn is clear taxis at once.
 - The client treats it as at its stand (`AircraftCommandApplicability.IsOnItsStand`: At Parking, or Taxiing with a parking spot), so the Push back to… menu, Push route… and the push preview are offered as from the gate.

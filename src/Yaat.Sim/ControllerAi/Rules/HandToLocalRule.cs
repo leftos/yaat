@@ -1,78 +1,44 @@
-using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Pilot;
+using Yaat.ControllerAi.Rules;
 
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Ground rule 5: a departure taxiing up to its runway, with every crossing behind it, is transferred to the tower
 /// (<c>CT OAK_TWR</c>) shortly before the hold-short bar (7110.65 §2-1-17.a), so the pilot's "holding short, ready"
-/// call goes to Local. Only while someone — an AI position or a human — holds Local at the airport: a combined cab
-/// transfers nothing.
+/// call goes to Local. Only while someone works Local at the airport (<see cref="CabStaffing.LocalIsStaffed"/>): a combined
+/// cab transfers nothing. The core decides it (<see cref="HandToLocal"/>) from the tick's picture
+/// (<see cref="AiRuleScope.Picture"/>) and gives the instruction at the position's desk; the wording stays here. The transfer is
+/// served from the position's request queue (<see cref="QueuedRequestKind.Transfer"/>).
 /// </summary>
-public sealed class HandToLocalRule : IDecisionRule
+public sealed class HandToLocalRule : IQueueServingRule
 {
     /// <summary>Along-route distance to the departure-runway bar at which the transfer is made (about forty seconds of taxi).</summary>
-    public const double HandoffDistanceFt = 1200;
+    public const double HandoffDistanceFt = HandToLocal.HandoffDistanceFt;
 
-    private readonly Dictionary<string, string?> _localByAirport = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>How far before <see cref="HandoffDistanceFt"/> the think time starts.</summary>
+    public const double TransferNoticeLeadFt = HandToLocal.NoticeFt;
 
-    public string Name => "hand-to-local";
+    public string Name => HandToLocal.RuleName;
 
-    public void Evaluate(AiRuleScope scope)
+    public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
+
+    public bool Serves(QueuedRequestKind kind) => kind == QueuedRequestKind.Transfer;
+
+    public void BeginPass(AiRuleScope scope) => HandToLocal.BeginPass(scope.Picture, scope.Position.PositionId, scope.Desk);
+
+    /// <summary>
+    /// The along-route distance to the departure-runway bar of an aircraft whose transfer to Local is due; null for any other.
+    /// </summary>
+    internal static double? TransferDistanceFt(AiRuleScope scope, AircraftState aircraft) =>
+        HandToLocal.DueAtFt(scope.Picture, aircraft.Callsign, scope.Desk);
+
+    public void Serve(AiRuleScope scope, QueuedRequest entry)
     {
-        foreach (AircraftState aircraft in scope.Jurisdiction)
+        if (HandToLocal.Serve(scope.Picture, entry.Aircraft.Callsign, scope.Desk))
         {
-            AiAircraftMemo memo = scope.MemoFor(aircraft);
-            AirportGroundLayout? layout = scope.Tick.LayoutFor(aircraft);
-            if (memo.Intent == GroundIntent.HandedToLocal || TaxiRouteProgress.DistanceToDestinationBarFt(aircraft, layout) is not { } distanceFt)
-            {
-                memo.ForgetObservation(Name);
-                continue;
-            }
-
-            if ((distanceFt > HandoffDistanceFt) || (TaxiRouteProgress.NextUnclearedCrossing(aircraft, layout) is not null))
-            {
-                memo.ForgetObservation(Name);
-                continue;
-            }
-
-            if (!memo.CanAct(scope.Now))
-            {
-                continue;
-            }
-
-            string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
-            if (LocalCallsign(scope, airport) is not { } local)
-            {
-                continue;
-            }
-
-            var intent = new AiIntent(Name, $"{distanceFt:F0} ft from the departure-runway bar, no crossing ahead: transferred to {local}");
-            if (scope.TryIssue(aircraft, memo, $"CT {local}", intent))
-            {
-                memo.Intent = GroundIntent.HandedToLocal;
-            }
+            scope.Send(scope.Desk.IssuedThisTick[^1]);
         }
     }
 
-    /// <summary>The Local position to transfer to, or null while nobody holds one — a combined cab transfers nothing (§2-1-17.a).</summary>
-    private string? LocalCallsign(AiRuleScope scope, string? airport)
-    {
-        if (string.IsNullOrWhiteSpace(airport) || !CabStaffing.LocalIsStaffed(scope, airport))
-        {
-            return null;
-        }
-
-        if (_localByAirport.TryGetValue(airport, out string? cached))
-        {
-            return cached;
-        }
-
-        string? callsign = CabStaffing.LocalCatalog(scope, airport) is [var local, ..] ? local.Callsign : null;
-        _localByAirport[airport] = callsign;
-        return callsign;
-    }
-
-    /// <summary>Forgets the per-airport Local lookup (after a scenario reload the ARTCC config may differ).</summary>
-    public void Reset() => _localByAirport.Clear();
+    public void EndPass(AiRuleScope scope) { }
 }

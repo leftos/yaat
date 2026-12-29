@@ -86,6 +86,13 @@ public sealed class AircraftSnapshotDto
     public List<string>? AiInitialContactPositionIds { get; init; }
 
     /// <summary>
+    /// <see cref="AircraftState.AiSpokenToByPositionIds"/>, sorted. Null when none and left out of the JSON then, so an older
+    /// snapshot restores an aircraft no AI position has spoken to; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? AiSpokenToByPositionIds { get; init; }
+
+    /// <summary>
     /// Controller callsign-use acknowledgement for VFR Class C entry. Non-required so older
     /// snapshots deserialize cleanly with the default <see langword="false"/>.
     /// </summary>
@@ -105,6 +112,34 @@ public sealed class AircraftSnapshotDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TrackOwnerDto? TunedPosition { get; set; }
+
+    /// <summary>
+    /// Whether an AI controller's CT moved the pilot to <see cref="TunedPosition"/> (<see cref="AircraftState.TunedByAiTransfer"/>).
+    /// Written only when set, so a snapshot without it deserializes with the default <see langword="false"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TunedByAiTransfer { get; init; }
+
+    /// <summary>
+    /// How many runway operations the aircraft has made in the sim (<see cref="AircraftState.RunwayOperationCount"/>). Written
+    /// only when nonzero, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RunwayOperationCount { get; init; }
+
+    /// <summary>
+    /// The controller's plan for the aircraft after the runway (<see cref="AircraftState.TowerPlan"/>); null when none was
+    /// stated, and then left out of the JSON, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TowerPlanDto? TowerPlan { get; init; }
+
+    /// <summary>
+    /// What the aircraft last did as a departure on a runway (<see cref="AircraftState.LastRunwayUse"/>); left out of the JSON
+    /// while null, so a snapshot without it deserializes with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LastRunwayUseDto? LastRunwayUse { get; init; }
 
     /// <summary>
     /// Whether the instructor was already warned that the airborne check-in is held (<see cref="AircraftState.AirborneCheckInHeldWarned"/>).
@@ -425,6 +460,23 @@ public sealed class AircraftSnapshotDto
 
 // --- Nested DTOs ---
 
+/// <summary>A <see cref="Situation.TowerPlan"/>: its enums as their integer values.</summary>
+public sealed class TowerPlanDto
+{
+    public required int AfterRunway { get; init; }
+    public required int TransferAt { get; init; }
+    public required RunwayInfoDto Runway { get; init; }
+    public required int OperationCount { get; init; }
+    public required bool Immediate { get; init; }
+
+    /// <summary>
+    /// A keep's closed traffic (<see cref="Situation.ClosedTraffic"/>); null, and left out of the JSON, for any other plan. A keep
+    /// without it restores as closed traffic given on its own when it is in effect, else as none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ClosedTraffic { get; init; }
+}
+
 public sealed class TrackOwnerDto
 {
     public required string Callsign { get; init; }
@@ -564,6 +616,20 @@ public sealed class PilotPendingRequestDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Unheard { get; init; }
+
+    /// <summary>
+    /// The second the request's first clean airing ended (<c>PilotPendingRequest.HeardAtSeconds</c>). Optional and left out
+    /// while null, so a snapshot without it reads the request as heard from when it was asked; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeardAtSeconds { get; init; }
+
+    /// <summary>
+    /// A line voicing the request has not yet gone out clean (<c>PilotPendingRequest.AwaitingAir</c>). Optional and left out
+    /// while false, so a snapshot without it restores no call waiting; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitingAir { get; init; }
 }
 
 public sealed class ApproachScoreDto

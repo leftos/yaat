@@ -186,6 +186,25 @@ public sealed record DispatchContext
     public int TransmissionId { get; internal init; }
 
     /// <summary>
+    /// The transmission a firing deferral was given in (<see cref="DeferredDispatch.GivenInTransmission"/>), or the one a block it
+    /// queued carries (<see cref="CommandBlock.GivenInTransmission"/>); null for any other dispatch.
+    /// </summary>
+    public int? GivenInTransmission { get; internal init; }
+
+    /// <summary>
+    /// The deferrals the engine has taken off the aircraft while one of them fires (those still counting down, those to fire after
+    /// it), which a command that ends earlier instructions must reach too. The lists are the engine's own. Empty for any other
+    /// dispatch, in a dry run and for a block fired from the queue.
+    /// </summary>
+    internal IReadOnlyList<List<DeferredDispatch>> DeferralsSetAside { get; init; } = [];
+
+    /// <summary>
+    /// The transmission in which the controller gave what is being dispatched: earlier than <see cref="TransmissionId"/> for the
+    /// payload of a deferral. It orders two instructions by when they were given.
+    /// </summary>
+    internal int GivenTransmissionId => GivenInTransmission ?? TransmissionId;
+
+    /// <summary>
     /// The runways a <c>CROSS</c> (runways named, no hold short) cleared earlier in the transmission than the command being
     /// applied, or null when none did. It has two sources: a CROSS earlier in the same
     /// block (set per command as the block applies) or in an earlier block (set when the block is built and carried on it,

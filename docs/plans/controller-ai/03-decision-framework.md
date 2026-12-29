@@ -35,13 +35,12 @@ tracks only *what I last said and what I'm waiting for*; the guards read the wor
 - **Stable iteration:** the snapshot is sorted `StringComparer.Ordinal` by callsign before rule
   evaluation; brains tick in the fixed order of [01](01-architecture.md) (Ground → Local → Approach
   → Center, ordinal PositionId within role).
-- **Dedicated RNG stream:** `AiControllerService.AiRng : SerializableRandom`, seeded from
-  `ControllerAiConfig.Seed` and re-seeded on `Reset()` (decision 2026-09-01: owned by the service, not
-  snapshotted — consistent with [01](01-architecture.md)'s accepted "not bit-identical across a rewind"
-  limitation and avoids a snapshot schema change) — AI variability never perturbs pilot/physics RNG
-  draws and vice versa.
-- **Stateless jitter where possible:** per-aircraft think-time jitter uses the FNV-1a callsign-hash
-  pattern (the `ReleaseAutoCtoJitterSeconds` precedent) — replay-safe, no RNG state.
+- **No random stream:** every draw is a pure function of what it is for, so AI variability never perturbs
+  pilot/physics RNG draws and there is no stream to snapshot. The gap after a transmission comes from
+  `ControllerAiConfig.Seed`, the position id and the position's transmission count (`Pacing.GapSeconds`);
+  `Reset()` restarts the count.
+- **Stateless think time:** per-aircraft think-time jitter is an FNV-1a draw on the callsign and the rule
+  (`Pacing.ThinkSeconds`).
 - **Determinism regression test (CA0 acceptance, permanent):** same scenario + seed twice →
   byte-identical action logs.
 
@@ -50,7 +49,7 @@ tracks only *what I last said and what I'm waiting for*; the guards read the wor
 `AiPacing` per position:
 
 - Minimum inter-transmission gap (default ~5 s, jittered ±2 s).
-- Per-decision think time: 2–8 s from event observation to transmission.
+- Per-decision think time: 2–8 s from event observation to transmission; for an answer to a pilot request, from when the request's call was heard.
 - At most **one transmission per position per tick**.
 
 Result: no every-tick spam, realistic cadence, bounded per-tick work.
@@ -61,22 +60,23 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 
 | Kind | Meaning |
 |---|---|
-| `CommandRejected` | dispatcher/phase rejected an AI command the brain believed valid |
+| `CommandRejected` | dispatcher/phase rejected an AI command the brain believed valid, or the sink refused it as not something a student could say |
 | `StuckAircraft` | immobile in jurisdiction beyond threshold |
-| `UnansweredPilotRequest` | open pilot request past the follow-up horizon while AI-staffed |
+| `UnansweredPilotRequest` | open pilot request past the follow-up horizon while AI-staffed, or a taxi request AI Ground holds in a circle of waits it cannot break, or has no route in words for |
 | `HandoffUnaccepted` | HO pending past the patience watchdog |
 | `ConflictAlertInAiJurisdiction` | CA pair involving AI-controlled traffic |
-| `GoAroundIssued` | informational — frequent GAs indicate a sequencing bug |
 | `CoordinationTimeout` | bus request unanswered |
-| `CoordinationCompleteMissing` | crossing completed on the ground but no §3-1-3.c completion report reached Local |
+| `KnowledgeConflict` | facility knowledge names runways that violate the tailwind limits |
+| `PushbackHeld` | a parked aircraft's pushback request AI Ground keeps answering with standby |
+| `RuleFailed` | a rule threw; the tick's commands are dropped, and the brains and the coordination bus cleared (the runway choice stays) |
 
 - **Bounded retry:** a rule may retry a rejected command at most **2** times with pacing backoff;
   then the aircraft is marked stuck (safety rules still apply) and left alone. An unexpected
   rejection is *the product* for the soak harness — retrying forever would mask bugs.
 - Hosts drain the log: the soak harness turns entries into findings
-  ([08](08-detectors-and-findings.md)); live rooms emit `[AI]` warning terminal lines.
+  ([08](08-detectors-and-findings.md)); live rooms show each as a warning terminal line with initials AI and a timeline bookmark ([controller-ai.md](../../controller-ai.md), Problems the AI notices).
 - **Decision log:** every issued command carries an `AiIntent` tag (position, triggering rule,
-  rationale) recorded alongside the outcome — the triage flow uses it to attribute
+  rationale) recorded alongside the outcome (a live room shows it as the command's **Why line**) — the triage flow uses it to attribute
   separation findings (AI misjudgment vs sim bug).
 
 ## House-rule obligations
@@ -90,24 +90,25 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 
 | Rule | Opens when | Closes when |
 |---|---|---|
-| `StuckAircraftRule` | a movement phase (taxi, pushback, crossing, clear-runway, runway exit, follow, air-taxi, line-up, takeoff) shows < 50 ft net displacement from its last progress anchor for 180 s — 600 s while the ground-conflict detector has it yielding (`Ground.SpeedLimit` set: a departure queue is sequencing, 7110.65 §3-8-1). A controller-ordered stop (`Ground.Hold`, a hold for release) never counts | the aircraft moves ≥ 50 ft, enters a non-movement phase, is ordered to hold, or leaves |
-| `UnansweredPilotRequestRule` | a request this role answers (taxi → Ground; takeoff/landing → Local; approach/airspace entry → radar) is still open after the pilot has had to ask again (`LastRequestedAtSeconds > FirstRequestedAtSeconds`; the pilot's own clock — `NormalFollowUpDelaySeconds` 120 s, re-based to 90 s by a STANDBY — so an acknowledged wait never counts). A takeoff request is never overdue while the departure is held for release (AIM 5-2-7) | the request is answered or dropped |
+| `StuckAircraftRule` | a movement phase (taxi, pushback, crossing, clear-runway, runway exit, follow, air-taxi, line-up, takeoff) shows < 50 ft net displacement from its last progress anchor for 180 s — 600 s while the ground-conflict detector has it yielding (`Ground.SpeedLimit` set: a departure queue is sequencing, 7110.65 §3-8-1). A controller-ordered stop (`Ground.Hold`, or a hold for release while in `HoldingShortPhase`) never counts | the aircraft moves ≥ 50 ft, enters a non-movement phase, is ordered to hold, or leaves |
+| `UnansweredPilotRequestRule` | a request this role answers (taxi → Ground; takeoff/landing → Local; approach/airspace entry → radar) is still open after the controller has heard its call and the pilot has then had to ask again (`LastRequestedAtSeconds > ControllerHeardAtSeconds`; the pilot's own clock — `NormalFollowUpDelaySeconds` 120 s, re-based to 90 s by a STANDBY — so an acknowledged wait never counts). A takeoff request is never overdue while the departure is held for release (AIM 5-2-7). A taxi request held in a circle of waits, or with no route in words (`TaxiChooser`), is flagged at once, acknowledged or not | the request is answered or dropped |
 | `HandoffUnacceptedRule` | (radar roles) a handoff to or from the position is pending longer than its auto-accept delay + 60 s (the room's `AutoAcceptDelay` when the student is at either end, else `MinimumAutoAcceptSeconds`, 5 s; a house threshold — §2-1-17.a is qualitative); never for an aircraft on the ground or a live-feed-owned track; a handoff auto-accept withholds (below field + 1,500 ft or coasting) is skipped unless the receiver is CRC-attended (directly or by consolidation) or the student's position | accepted, recalled, or the aircraft leaves |
 | `ConflictAlertInAiJurisdictionRule` | a terminal conflict alert names an aircraft in the position's jurisdiction (one episode per AI position involved) | the engine clears the alert or a controller acknowledges it |
-| `CommandRejected` (service) | the dispatcher rejects an AI command | point event |
+| `CommandRejected` (service) | the dispatcher rejects an AI command, or the sink refuses it | point event |
 
 ## CA1 notes (2026-09-01)
 
-- **Pacing is constants, not config** (`AiPacing`): `MinGapSeconds` 5 jittered ± 2 s from `AiRng`, `ThinkMinSeconds`/`ThinkMaxSeconds`
-  2–8 s from `FinalApproachSpeedVariety.UnitInterval(callsign, rule)` (stateless), and `IssuedThisTick` — one transmission per position
-  per tick. `AiRuleScope.TryIssue` is the single emission path: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
-  Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight.
-- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued},
+- **Pacing is constants, not config** (`AiPacing`): `MinGapSeconds` 5 jittered ± 2 s by an addressed draw, `ThinkMinSeconds`/`ThinkMaxSeconds`
+  2–8 s from `Pacing.ThinkSeconds` (stateless), and `IssuedThisTick` — one transmission per position
+  per tick. `AiRuleScope.TryIssue` is the emission path for a rule outside the core, over the position's `Desk`: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
+  Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight. An answer to a pilot request goes through `TryAnswer`, which runs the think time from when the request's call was heard and never issues on the tick the rule first notices it.
+- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued}
+  (`HandedToLocal` is not stored: it is read from the core's standing instruction, and setting another intent lets the transfer be made again),
   `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command whose outcome never arrives counts as
   rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
-  think-time observation, and the crossing bookkeeping. `GroundBrain.SettleOutcomes` matches the host's outcomes to the in-flight
-  memos before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
-- **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the bar is
-  still uncleared 120 s later; closes when the crossing is cleared or the aircraft leaves.
+  think-time observation, and the crossing bookkeeping. `AircraftMemos.SettleOutcomes` (shared by the Ground and Local brains) reports the host's outcomes to the desk by instruction
+  number before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
+- **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the request
+  still has no approval and the bar is uncleared 120 s later; closes when the crossing is cleared or the aircraft leaves.
 - **Stuck watchdog refinement:** the yield state is sticky for the stall (`AiAircraftMemo.YieldedDuringStall`) — the ground-conflict
   detector lifts its limit a moment before the aircraft rolls, and a five-minute queue wait must not read as a 180 s non-yield stall.

@@ -22,7 +22,7 @@ public class AircraftMenuBuilderTests
     private const string Commands = "COMMANDS";
 
     /// <summary>
-    /// The main menu runs: the header, the strip, Command… and Note…, All Commands (ending with the view section),
+    /// The main menu runs: the header, the strip, Command…, Note… and Flag…, All Commands (ending with the view section),
     /// Favorites, then Delete.
     /// </summary>
     [AvaloniaFact]
@@ -45,6 +45,7 @@ public class AircraftMenuBuilderTests
                 Commands,
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
+                Label(MenuIds.AircraftFlag),
                 AllCommands,
                 Label(MenuIds.FavoritesMenu),
                 "---",
@@ -248,6 +249,7 @@ public class AircraftMenuBuilderTests
                 "---",
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
+                Label(MenuIds.AircraftFlag),
                 "---",
                 Label(MenuIds.FavoritesMenu),
                 "---",
@@ -278,6 +280,7 @@ public class AircraftMenuBuilderTests
                 "---",
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
+                Label(MenuIds.AircraftFlag),
                 "---",
                 Label(MenuIds.FavoritesMenu),
                 "---",
@@ -304,6 +307,7 @@ public class AircraftMenuBuilderTests
                 "---",
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
+                Label(MenuIds.AircraftFlag),
                 "---",
                 Label(MenuIds.FavoritesMenu),
                 AllCommands,
@@ -357,6 +361,7 @@ public class AircraftMenuBuilderTests
                 Commands,
                 Label(MenuIds.AircraftCommand),
                 Label(MenuIds.AircraftNote),
+                Label(MenuIds.AircraftFlag),
                 AllCommands,
                 Label(MenuIds.FavoritesMenu),
                 "---",

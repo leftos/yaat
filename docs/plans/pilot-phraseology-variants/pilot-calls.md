@@ -350,9 +350,9 @@ Same spoken text in every band, number form included (no busy group-form altitud
 - The generic aviation-floor check YAAT-1078 adds compares digit runs after `AtcNumberParser.NormalizeDigits`. Group-form altitudes need that check to equate "eleven thousand" with "one one thousand" ("twelve thousand" with "one two thousand", and so on to "seventeen thousand niner hundred"); the YAAT-1082 build adds that equivalence, limited to altitudes below FL180 followed by "thousand", so "flight level two forty" still fails.
 - `PilotRequestTracker.TryQueueFollowUp` (`src/Yaat.Sim/Pilot/PilotRequestTracker.cs:126`) re-queues the stored `LastPilotLineTts`. To re-pick on a re-ask it has to store the canonical spoken text, not the variant spoken first.
 - Found while reading, outside this catalogue (for the plan):
-  - `BuildArrivalApproachRequest` puts the callsign last (`PilotResponder.cs:1336`), unlike every other pilot-initiated call; P4 suggests `{callsign}, request approach assignment.`
+  - `BuildArrivalApproachRequest` puts the callsign last, unlike every other pilot-initiated call; P4 suggests `{callsign}, request approach assignment.`
   - `BuildHoldingShortTaxi` speaks raw ids: its label comes from `HoldShortTarget.Describe` and the taxiway unspelled (`HoldingShortPhase.cs:75-79`, `PilotResponder.cs:1934`), so TTS says "holding short of C at E".
   - `BuildClearOfRunwayText` speaks the taxiway unspelled (`PilotResponder.cs:2014`).
   - `BuildHoldingShortNotClear` and `BuildHoldingPositionNotClear` drop "runway" in the spoken form ("not clear of two eight left", `PilotResponder.cs:2291`, `:2320`) while the Terminal keeps it.
-  - The descend-via check-in names no runway transition or landing direction (`BuildViaClause`, `PilotResponder.cs:2571-2591`); AIM 5-4-1.a.2(b) asks for it when assigned. The docs cite this paragraph as "5-4-1.b.2"; the lettering is a.2(b).
+  - The descend-via check-in names no runway transition or landing direction (`PilotResponder.Via`, worded by `CheckInWords.Via`); AIM 5-4-1.a.2(b) asks for it when assigned. The docs cite this paragraph as "5-4-1.b.2"; the lettering is a.2(b).
   - The VFR transit check-in says only "request transition", with no route or destination (`PilotResponder.cs:2676`); AIM 4-1-18.a.5.c asks a transiting pilot for destination and/or route.

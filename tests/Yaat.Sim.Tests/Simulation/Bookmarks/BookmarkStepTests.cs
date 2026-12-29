@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
@@ -168,5 +169,270 @@ public class BookmarkStepTests
 
         Assert.False(outcome.Result.Success);
         Assert.Empty(Bookmarks(engine));
+    }
+
+    private static CommandResult IssueTo(SimulationEngine engine, IActionHost host, string callsign, string command) =>
+        engine.Actions.Issue(new ActionInput(callsign, command, "conn-1", "XX", Baked: null), host).Result;
+
+    [Fact]
+    public void Flag_WithACallsign_AddsABookmarkNamingTheAircraft()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        string callsign = engine.World.GetSnapshot()[0].Callsign;
+        var host = new AttendanceActionHost();
+
+        CommandResult result = IssueTo(engine, host, callsign.ToLowerInvariant(), "FLAG took the long way");
+
+        Assert.True(result.Success, result.Message);
+        TimelineBookmark flag = Assert.Single(Bookmarks(engine));
+        Assert.Equal(new TimelineBookmark("bm-0", 42, "took the long way", "XX") { Callsign = callsign }, flag);
+        Assert.Equal($"Flagged {callsign} at 00:42: took the long way", result.Message);
+        Assert.Equal(1, host.BookmarkChanges);
+    }
+
+    [Fact]
+    public void Flag_WithoutOne_AddsABookmarkWithNoAircraft()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        CommandResult result = Issue(engine, new AttendanceActionHost(), "FLAG ramp is gridlocked");
+
+        Assert.True(result.Success, result.Message);
+        TimelineBookmark flag = Assert.Single(Bookmarks(engine));
+        Assert.Null(flag.Callsign);
+        Assert.Equal("ramp is gridlocked", flag.Name);
+        Assert.Equal("Flagged at 00:42: ramp is gridlocked", result.Message);
+    }
+
+    [Fact]
+    public void Flag_WithACallsignNobodyHas_IsRefusedAndAddsNothing()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+
+        CommandResult result = IssueTo(engine, host, "NOPE1", "FLAG took the long way");
+
+        Assert.False(result.Success);
+        Assert.Equal(ActionRefusals.AircraftNotFound("NOPE1"), result);
+        Assert.Empty(Bookmarks(engine));
+        Assert.Equal(0, host.BookmarkChanges);
+    }
+
+    [Fact]
+    public void Flag_WithoutANote_IsRefused()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        CommandResult result = Issue(engine, new AttendanceActionHost(), "FLAG");
+
+        Assert.False(result.Success);
+        Assert.Contains("FLAG requires a note", result.Message);
+        Assert.Empty(Bookmarks(engine));
+    }
+
+    [Fact]
+    public void AddFlag_AtAnEarlierSecond_StandsThere()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        CommandResult result = engine.AddFlag(17, " turned late ", "SWA12", "XX");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new TimelineBookmark("bm-0", 17, "turned late", "XX") { Callsign = "SWA12" }, Assert.Single(Bookmarks(engine)));
+        Assert.Equal("bm-0", result.Message);
+    }
+
+    [Theory]
+    [InlineData(9, null)]
+    [InlineData(10, "first")]
+    [InlineData(29.5, "first")]
+    [InlineData(30, "second")]
+    [InlineData(42, "second")]
+    public void AddFlag_CarriesTheAircraftsLastReasonByThen(double second, string? expected)
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.TerminalLog.AddRange([
+            Line(10, "Command", "SWA12", "STBY"),
+            Line(10, RecordedTerminalEntry.WhyKind, "SWA12", "first"),
+            Line(20, RecordedTerminalEntry.WhyKind, "UAL5", "another's"),
+            Line(30, RecordedTerminalEntry.WhyKind, "SWA12", "second"),
+            Line(35, "Response", "SWA12", "Hold position"),
+        ]);
+
+        engine.AddFlag(second, "note", "swa12", "XX");
+        engine.AddFlag(second, "about none", null, "XX");
+
+        Assert.Equal([expected, null], Bookmarks(engine).Select(b => b.Reason));
+
+        static RecordedTerminalEntry Line(double at, string kind, string callsign, string message) =>
+            new(at, DateTime.UnixEpoch.AddSeconds(at), "AI", kind, callsign, message);
+    }
+
+    /// <summary>A rewind and take-over leaves the dropped run's lines in the log, ahead of the lines appended after it.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("new")]
+    public void AddFlag_NeverTakesAReasonFromAnAbandonedRun(string? newReason)
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.ElapsedSeconds = 800;
+        engine.Scenario.TerminalLog.AddRange([Line(700, RecordedTerminalEntry.WhyKind, "abandoned"), Line(610, "Command", "STBY")]);
+        if (newReason is not null)
+        {
+            engine.Scenario.TerminalLog.Add(Line(650, RecordedTerminalEntry.WhyKind, newReason));
+        }
+
+        engine.AddFlag(760, "note", "SWA12", "XX");
+
+        Assert.Equal(newReason, Assert.Single(Bookmarks(engine)).Reason);
+
+        static RecordedTerminalEntry Line(double at, string kind, string message) =>
+            new(at, DateTime.UnixEpoch.AddSeconds(at), "AI", kind, "SWA12", message);
+    }
+
+    [Fact]
+    public void AddFlag_ForAnAircraftThatLeft_KeepsTheCallsign()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        string callsign = engine.World.GetSnapshot()[0].Callsign;
+        engine.World.RemoveAircraft(callsign);
+        Assert.Null(engine.FindAircraft(callsign));
+
+        CommandResult result = engine.AddFlag(17, "left the ramp early", callsign, "XX");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(callsign, Assert.Single(Bookmarks(engine)).Callsign);
+    }
+
+    /// <summary>The current second itself and second 0 stand; anything outside them, or not a number, does not.</summary>
+    [Fact]
+    public void AddFlag_LaterThanNow_IsRefused()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        foreach (double outside in (double[])[42.5, 43, -1, double.NaN])
+        {
+            Assert.False(engine.AddFlag(outside, "turned late", null, "XX").Success);
+        }
+
+        Assert.Empty(Bookmarks(engine));
+        Assert.True(engine.AddFlag(42, "now", null, "XX").Success);
+        Assert.True(engine.AddFlag(0, "at the start", null, "XX").Success);
+    }
+
+    [Fact]
+    public void AddFlag_WithoutANote_IsRefused()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        Assert.False(engine.AddFlag(17, "", "SWA12", "XX").Success);
+        Assert.False(engine.AddFlag(17, "   ", "SWA12", "XX").Success);
+        Assert.Empty(Bookmarks(engine));
+    }
+
+    /// <summary>A flag is not an action: nothing is logged for it, and one read back from a record stays inert.</summary>
+    [Fact]
+    public void Flag_IsNeverRecorded()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        int loggedBefore = engine.Scenario!.ActionLog.Count;
+
+        ActionOutcome issued = engine.Actions.Issue(new ActionInput("", "FLAG x", "conn-1", "XX", Baked: null), host);
+
+        Assert.True(issued.Result.Success, issued.Result.Message);
+        Assert.Equal(new ActionTrace(RecordedCommandKind.Flag, ActionScope.Global), issued.Trace);
+        Assert.Equal(loggedBefore, engine.Scenario.ActionLog.Count);
+        Assert.False(ActionRouter.WouldRecord("FLAG x"));
+
+        ActionOutcome replayed = engine.Actions.Apply(new RecordedCommand(0, "", "FLAG y", "XX", "conn-1"), host);
+
+        Assert.False(replayed.Result.Success);
+        Assert.Equal("x", Assert.Single(Bookmarks(engine)).Name);
+    }
+
+    [Fact]
+    public void Flag_CountsAgainstTheBookmarkCap()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 500; i++)
+        {
+            Assert.True(engine.AddBookmark(i, null, "XX").Success);
+        }
+
+        CommandResult result = Issue(engine, new AttendanceActionHost(), "FLAG one too many");
+
+        Assert.False(result.Success);
+        Assert.Equal(500, Bookmarks(engine).Count);
+    }
+
+    [Fact]
+    public void BookmarksJson_WithoutTheCallsignField_StillLoads()
+    {
+        const string json = """{"Version":1,"Bookmarks":[{"Id":"bm-0","TimeSeconds":12,"Name":"Go-around","CreatorInitials":"JD"}]}""";
+
+        RecordingBookmarks? read = JsonSerializer.Deserialize<RecordingBookmarks>(json, RecordingJsonOptions.Default);
+
+        Assert.Equal(new TimelineBookmark("bm-0", 12, "Go-around", "JD"), Assert.Single(read!.Bookmarks));
+    }
+
+    /// <summary>Every separator after the verb is note text, even when what follows would parse as a command of its own.</summary>
+    [Fact]
+    public void Flag_WithACallsign_KeepsWhatFollowsASemicolon()
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        string callsign = engine.World.GetSnapshot()[0].Callsign;
+
+        CommandResult result = IssueTo(engine, new AttendanceActionHost(), callsign, "FLAG slow; FH 270, PAUSE");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("slow; FH 270, PAUSE", Assert.Single(Bookmarks(engine)).Name);
     }
 }

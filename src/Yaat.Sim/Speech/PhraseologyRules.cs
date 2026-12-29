@@ -1196,7 +1196,7 @@ public static class PhraseologyRules
             new(["follow", "the?", "{callsign}", "on", "ground"], "FOLLOWG {callsign}", FollowGround),
             // §3-7-2.a "BEHIND (traffic)" — a taxi element separate from FOLLOW: yield to the traffic
             // and trail it on your own route, which is GIVEWAY (COMMANDS.md lists BEHIND as its alias).
-            // SttOnly: the readback is built in PilotResponder ("behind the traffic"); this rule only maps the spoken form to GIVEWAY.
+            // SttOnly: the readback is built in PilotResponder, naming the traffic; this rule only maps the spoken form to GIVEWAY.
             new(["behind", "{callsign}"], "GIVEWAY {callsign}", GiveWay, SttOnly: true),
             new(["give", "way", "to", "{callsign}"], "GIVEWAY {callsign}", GiveWay),
             new(["exit", "left"], "EL", ExitLeft),

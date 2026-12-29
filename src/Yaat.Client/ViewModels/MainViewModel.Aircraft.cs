@@ -596,6 +596,7 @@ public partial class MainViewModel
     /// <param name="sessionStartUtc">The restarted scenario's session start; the session clock restarts from it at zero.</param>
     internal void ApplyScenarioRestart(List<AircraftDto> manifest, DateTime? sessionStartUtc)
     {
+        StartRun(TerminalEntry.LastSequence);
         ReplaceAircraftFromManifest(manifest);
         SessionStartUtc = sessionStartUtc;
 

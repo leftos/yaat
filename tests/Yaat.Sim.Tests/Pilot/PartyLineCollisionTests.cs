@@ -647,7 +647,7 @@ public sealed class PartyLineCollisionTests
 
         public Dictionary<string, AiAircraftMemo> Memos { get; } = new(StringComparer.Ordinal);
 
-        private readonly AiPacing _pacing = new();
+        private readonly AiPacing _pacing = new(1, staffed[0].PositionId);
 
         public AiRuleScope Scope(IReadOnlyList<AircraftState> aircraft, double now)
         {

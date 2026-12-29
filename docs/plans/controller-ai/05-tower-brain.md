@@ -8,6 +8,8 @@ in.
 
 ## Rules
 
+The takeoff, landing and line-up-and-wait gates and their numbers are in [14-tower-gates.md](14-tower-gates.md). Where this document differs from it, 14 holds.
+
 ### Takeoff clearance (`CTO`) — all gates must pass
 
 0. For a Super or Heavy: the aircraft is stopped at the hold short or established in position —
@@ -20,12 +22,7 @@ in.
    table (3,000 / 4,500 / 6,000 ft by **SRS Category I/II/III** per the §3-9-6 NOTE and FAA Order
    JO 7360.1), resolved via the existing `SameRunwaySeparation.ResolveSrsCategory`. SRS categories
    are *not* CWT classes — CWT drives the wake timers in gate 4 only.
-4. Wake interval per §3-9-6.f/g, keyed on **CWT class**, timed from the preceding aircraft's
-   **start of takeoff roll** (§3-9-6.e NOTE 2): 3 min behind Cat A (Super); 2 min behind Cat B or D
-   (upper heavy, B757); 2 min for a Cat E–I follower behind Cat C (lower heavy); 2 min for a Cat I
-   (light) follower behind Cat E (upper large — the most common mixed-GA/airline case, §3-9-6.g).
-   v1 simplification: the 2-min interval behind Cat C applies to any follower (conservative vs
-   §3-9-6.f.3, which exempts Cat B–D followers).
+4. Wake turbulence interval (§3-9-6.f to .h, §3-9-7), judged behind every earlier departure and not only the last: [14-tower-gates.md](14-tower-gates.md) decisions 7 and 8 and its intersection departures.
 5. No arrival inside a final gate sized to the §3-10-3.a.2 obligation the arrival will face:
    **2 NM if the departure is already in position (LUAW), 5 NM if it is still at the hold short**;
    add 1 NM for an SRS Category III departure. §3-9-5 explicitly *permits* clearing before
@@ -35,27 +32,14 @@ in.
    (§3-9-10.d). v1 does not implement the §3-9-10.e combined cross-and-clear form; a geometry that
    requires it files an anomaly.
 
-v1 simplification on intersection departures: full-length departures assumed — the §3-9-7
-intersection-departure intervals (a **separate rule set**, not an increment on §3-9-6; e.g.
-§3-9-7.a.1's 3-min Cat I behind a departing Cat F/G/H has no full-length analogue) are out of
-scope, and §3-1-4.b's "notify Local of any aircraft taxied to an intersection for takeoff" is
-likewise unmodeled since AI Ground never assigns one.
+Intersection departures carry their own §3-9-7 intervals ([14-tower-gates.md](14-tower-gates.md), "What the gate table gets wrong or leaves out"). §3-1-4.b's "notify Local of any aircraft taxied to an intersection for takeoff" is not modelled, since AI Ground never assigns one.
 
-### Line up and wait (`LUAW`, §3-9-4) — conservative subset
+### Line up and wait (`LUAW`, §3-9-4)
 
-Only when takeoff is blocked *solely* by the arrival gate, **and** all of:
+Line up and wait is for waiting out traffic that leaves, never an airborne arrival to the same runway: the blockers it allows and the conditions on it are in [14-tower-gates.md](14-tower-gates.md) decision 2.
 
-- No aircraft cleared to land / touch-and-go / stop-and-go / low approach / option on that runway
-  (§3-9-4.c.1(b) — v1 does not model the full-core-alert safety-logic relief under c.2).
-- Nearest arrival ≥ 4 NM final; single-runway logic; never LUAW behind LUAW (§3-9-4.h); never with
-  a crossing in progress.
-- **LUAW is never used to absorb a wake interval** — §3-9-6.d prohibits it for a small aircraft
-  behind a departing Super/Heavy, and v1 does not distinguish (blanket ban, conservative).
-- Every LUAW carries traffic information on the closest same-runway arrival within 6 flying miles
-  (§3-9-4.a, §3-9-4.d); no conditional phrasing such as "behind landing traffic" (§3-9-4.a,
-  §3-7-1.a).
-
-Non-goal: the §3-9-4.a NOTE 90-second LUAW-duration expectation.
+- **LUAW is never used to absorb a wake interval** (§3-9-6.d; a blanket ban).
+- Every LUAW carries traffic information on the closest same-runway arrival within 6 flying miles (§3-9-4.a, §3-9-4.d); no conditional phrasing such as "behind landing traffic" (§3-9-4.a, §3-7-1.a).
 
 ### Landing clearance (`CLAND`)
 
@@ -131,13 +115,12 @@ file, the generic rules above stand alone.
 
 ## Non-goals v1 (explicit)
 
-- Intersecting/converging runway operations (3-9-8/9, 3-10-4) — v1 treats runways independently and
-  files an anomaly (refusing to control) for scenarios whose geometry requires dependency logic.
+- Intersecting/converging runway operations (3-9-8/9, 3-10-4) outside the takeoff gate, whose rules are [14-tower-gates.md](14-tower-gates.md) section 9 — v1 otherwise treats runways independently and files an anomaly (refusing to control) for scenarios whose geometry requires dependency logic.
 - LAHSO; opposite-direction operations.
 - Pattern management (TG, closed traffic, EF/ERB entries) — a large rule family of its own; v1.1.
 - Helicopters (3-11); overhead maneuvers; runway change mid-session; ATIS management.
-- Anticipated separation (§3-9-5 permission / §3-10-6) beyond the fixed conservative gates above.
-- Intersection departures (§3-9-7) and the §3-9-10.e combined cross-and-clear form.
+- Clearing anything but a full-stop landing on anticipated separation (§3-10-6). The takeoff and landing gates predict, by [14-tower-gates.md](14-tower-gates.md).
+- The §3-9-10.e combined cross-and-clear form.
 - Full-core-alert safety-logic relaxations (§3-9-4.c.2, §3-10-5.e.2).
 
 Rationale: v1's job is running thousands of vanilla departure/arrival cycles through the phase

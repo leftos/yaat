@@ -92,7 +92,7 @@ public sealed class VnasDataService : IDisposable
             Log.AircraftGeneratorTypeValidationFailedGeneratedArrivals(ex);
         }
 
-        SaveManifest(config, manifest);
+        await SaveManifestAsync(config, manifest);
 
         LogSummary();
     }
@@ -120,7 +120,10 @@ public sealed class VnasDataService : IDisposable
                 Log.DownloadingNavDataDatSerial(config.NavDataSerial);
 
                 byte[] bytes = await _http.GetByteArrayAsync(config.NavDataUrl);
-                await File.WriteAllBytesAsync(cachePath, bytes);
+                if (!await CacheFile.WriteBytesAsync(cachePath, bytes, Log, CancellationToken.None))
+                {
+                    throw CacheFile.HeldOpen(cachePath);
+                }
 
                 Log.NavDataDatCachedSize(bytes.Length);
             }
@@ -170,7 +173,10 @@ public sealed class VnasDataService : IDisposable
                 Log.DownloadingAircraftSpecsJsonSerial(config.AircraftSpecsSerial);
 
                 string json = await _http.GetStringAsync(config.AircraftSpecsUrl);
-                await File.WriteAllTextAsync(cachePath, json);
+                if (!await CacheFile.WriteTextAsync(cachePath, json, Log, CancellationToken.None))
+                {
+                    throw CacheFile.HeldOpen(cachePath);
+                }
             }
             catch (Exception ex)
             {
@@ -209,7 +215,10 @@ public sealed class VnasDataService : IDisposable
                 Log.DownloadingAircraftCwtJsonSerial(config.AircraftCwtSerial);
 
                 string json = await _http.GetStringAsync(config.AircraftCwtUrl);
-                await File.WriteAllTextAsync(cachePath, json);
+                if (!await CacheFile.WriteTextAsync(cachePath, json, Log, CancellationToken.None))
+                {
+                    throw CacheFile.HeldOpen(cachePath);
+                }
             }
             catch (Exception ex)
             {
@@ -254,7 +263,7 @@ public sealed class VnasDataService : IDisposable
         }
     }
 
-    private void SaveManifest(VnasConfig? config, CacheManifest? previous)
+    private async Task SaveManifestAsync(VnasConfig? config, CacheManifest? previous)
     {
         var manifest = new CacheManifest
         {
@@ -267,7 +276,17 @@ public sealed class VnasDataService : IDisposable
 
         string path = Path.Combine(_cacheDir, "manifest.json");
         string json = JsonSerializer.Serialize(manifest, IndentedJsonOptions);
-        File.WriteAllText(path, json);
+        try
+        {
+            if (!await CacheFile.WriteTextAsync(path, json, Log, CancellationToken.None))
+            {
+                Log.CouldNotSaveTheCacheManifest(CacheFile.HeldOpen(path), path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.CouldNotSaveTheCacheManifest(ex, path);
+        }
     }
 
     private void InitializeAircraftCategorization()
@@ -465,6 +484,9 @@ internal static partial class VnasDataServiceLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No NavData available (no cache, no download)")]
     internal static partial void NoNavDataAvailableNoCacheNo(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the cache manifest {Path}; the next start downloads or saves again")]
+    internal static partial void CouldNotSaveTheCacheManifest(this ILogger logger, Exception ex, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Downloading AircraftSpecs.json (serial {Serial})")]
     internal static partial void DownloadingAircraftSpecsJsonSerial(this ILogger logger, long serial);

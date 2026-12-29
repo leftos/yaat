@@ -159,6 +159,8 @@ HH:MM:SS  CMD  AB  UAL123  FH 270
   - **Light gray** — server response/feedback (RSP)
   - **Gray** — system message (SYS)
   - **Green** — SAY (instructor messages)
+  - **Blue** — SAY with initials AI, what an [AI controller](#ai-controller-lines) says
+  - **Dim gray, indented** — why the AI controller gave the command above
   - **Orange** — warnings (WRN)
   - **Red** — errors (ERR)
   - **Cyan** — chat messages (CHAT)
@@ -166,6 +168,16 @@ HH:MM:SS  CMD  AB  UAL123  FH 270
   - **Violet** — flight-strip commands and feedback (STRP)
 
 Every terminal color is customizable under **Settings › Terminal**. The colors named here are the Dark theme's; in the Light theme each channel still at its default shows a darker equivalent (white becomes near-black).
+
+#### AI Controller Lines
+
+AI controllers run only on a local server whose `Yaat:ControllerAi:Enabled` setting is on. Under each command one gives, the terminal shows what it says (a blue **SAY** line, initials AI) and why (a dim indented line without a tag or timestamp of its own), also when the command is refused. A command the controller has no words for shows the reason alone. In a solo session the student sees these lines too.
+
+**You work Tower.** The local server staffs AI Ground only, so outside a solo session somebody in the room is taken to be working Tower, whether or not anyone holds that position. AI Ground sends departures to Tower, and holds an aircraft short of a runway that is active, in use or of unknown status while it asks, in a line such as `[AI-COORD] OAK_GND requests cross runway 28R at B for N152SP`. It still crosses a runway known to be inactive itself, so list a runway with `ARWY` before you start to use it.
+
+Answer by giving that aircraft `CROSS {runway}`. An unanswered request repeats every 120 seconds, each time with an amber "no answer from Tower" warning. If nobody plays Tower, those aircraft and the departures wait.
+
+The **Why** chip hides the reasons, and the **SAY** chip hides what pilots and AI controllers say. The **Filter...** box keeps or hides a reason together with its command, and copying leaves out the indent.
 
 #### Timestamp Mode
 
@@ -177,11 +189,13 @@ Right-click any terminal line and choose **Rewind to m:ss** (the line's scenario
 
 It's enabled whenever the timeline bar is showing (a scenario is loaded and **View > Bars > Timeline bar** is checked) and the line has a known scenario time; otherwise the item reads **Rewind to this moment** and is greyed out. Loading a recording or bug bundle repopulates the terminal with the full session history, so every line stays scrubbable after a load.
 
-![The terminal's right-click menu on an aircraft's response line, offering Rewind to 1:30 and Clear](docs/user-guide/img/terminal-rewind-menu.png)
+The same menu's **Flag…** [flags](#bookmarks) the line's second with a note, naming the line's aircraft when it has one. It is greyed out on a line with no scenario time, a line later than the current second, and a line from before the present scenario load, restart, recording load or room join. A rewind does not grey out earlier lines you have reached again.
+
+![The terminal's right-click menu on an aircraft's response line, offering Rewind to 1:30, Flag… and Clear](docs/user-guide/img/terminal-rewind-menu.png)
 
 #### Filters
 
-The terminal header includes toggle buttons to filter entries by kind: **CMD**, **RSP**, **SYS**, **SAY**, **WRN**, **ERR**, **CHAT**, **TDLS**, **STRP**. Click a toggle to hide/show that kind. The **STRP** toggle hides flight-strip command echoes and their feedback in one click, which is handy when strip traffic is burying requests and commands.
+The terminal header includes toggle buttons to filter entries by kind: **Why**, **CMD**, **RSP**, **SYS**, **SAY**, **WRN**, **ERR**, **CHAT**, **TDLS**, **STRP**. Click a toggle to hide/show that kind. The **STRP** toggle hides flight-strip command echoes and their feedback in one click, which is handy when strip traffic is burying requests and commands.
 
 **Shift+Click** a toggle to *solo* that channel (hide all others); Shift+Click it again to restore the previous set. Hidden entries remain in the backing store — toggling a filter back on restores all entries. All entries are always written to the client log file regardless of filter state. Filter state persists across sessions. The **Filter...** box beside the toggles shows only lines containing its text (a callsign, say); the **✕** beside it clears it.
 
@@ -387,8 +401,8 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   Each command row, here and under All Commands, shows at its right the command you would type for it, in your own command scheme's first alias for that command (`HOLD`, `CTO`, `CAPP`), so it follows any aliases you have changed: a row that can send two commands shows both (`A / B`) and one that can send three or more shows the first followed by `…`.
 
-  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Edit flight plan…, Favorite Commands) show none.
-- **Command…** (a focused free-text command popup) and **Note…**, then **All Commands** and **Favorite Commands**, then Delete and the RPO items.
+  Warp here shows `WARPG` at a taxi node and `WARP` at a map point. Rows that send no command of their own (Command…, Note…, Flag…, Edit flight plan…, Favorite Commands) show none.
+- **Command…** (a focused free-text command popup), **Note…** and [**Flag…**](#bookmarks), then **All Commands** and **Favorite Commands**, then Delete and the RPO items.
 
   **Cleared approach** and **Expect approach** (the strip icon, and All Commands › Approach) open one flyout with a tab for every runway of the destination, labelled with its number of approaches (`28R 3`): the room's arrival runways first, in the room's order, then the rest, and a **Circling** tab last.
 
@@ -808,7 +822,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   Right-click a destination. The menu is titled "Behind {traffic}" and offers only "Taxi here", "Taxi to runway" and "Draw taxi route…". Whatever you send from it, or from the finished drawn route (Send, or "Copy to command input"), starts with `BEHIND {traffic}`, so the aircraft waits where it stands for that traffic: `BEHIND UAL881 TAXI B HS 28R, CROSS 28L`.
 
   One send ends it. So do Esc in the Ground View (after it has cancelled a measurement or a route being drawn), selecting another aircraft or none, either aircraft leaving, and picking "Behind …, then taxi…" again, which replaces it.
-- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command… and Note…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
+- **On an aircraft** — the same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the Aircraft List show, so every command is reachable from any view: the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands and the ground's own **Display** (Taxi route, Show/Hide datablock, Reset datablock position once you have dragged it, Measure from {callsign}).
 
   Under All Commands sit the items below by phase, then the tower's clearances (Line up and wait, Cleared for takeoff, the landing clearances and the runway exits sit in **Runway**); **Taxi** holds the ground items with Draw taxi route… last, **Pilot reports** has Ask pilot to say…, **Track and coordination** has Coordination and Edit flight plan, and Warp… (airborne aircraft only) comes last. The ground items under All Commands, by phase:
   - *At Parking*: "Push back" (default — a straight-back push, the nose keeps the stand heading) and "Push back, face {taxiway}" per connected edge (use this, or a typed `PUSH Y A1` / `PUSH Y FACE S`, when the aircraft should end up aligned for its taxi out).
@@ -881,7 +895,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     The presets that end at that runway end follow its entries, as rows of the same look. A route that only reaches a bar over the runway's own centreline, a bar at the far end of the runway or one on runway pavement only is never offered, and neither is the hold short the aircraft is standing at.
   - *Takeoff*: under **Runway**, "Cancel takeoff clearance"
-  - *Final Approach*: under **Runway**, "Cleared to land {rwy}", "Go around {rwy}", "Cancel landing clearance"; for **VFR** aircraft also "Touch and go {rwy}", "Stop and go {rwy}", "Low approach {rwy}", "Cleared for the option {rwy}" (these option clearances are hidden for IFR aircraft) — runway shown in label when assigned
+  - *Final Approach*: under **Runway**, "Cleared to land {rwy}", "Low approach {rwy}", "Go around {rwy}", "Cancel landing clearance"; for **VFR** aircraft also "Touch and go {rwy}", "Stop and go {rwy}", "Cleared for the option {rwy}" (these option clearances are hidden for IFR aircraft) — runway shown in label when assigned
   - *Landing / Runway Exit*: under **Runway**, "Exit left", "Exit right" (fixed-wing only), each opening the named exits ahead on that side with their distances, the planned exit marked, and the pilot's-choice row last; the same two entries appear on final once the aircraft is within 5 nm of the threshold, with the list as a forecast and an "Exit at" box for any exit of the runway on that side. Once a `TAXI` has stored a route on the rollout, "Give way to…" is offered too.
   - *With a different on-ground aircraft selected*: direct "Follow {clicked}" and "Give way to {clicked}" items, each shown only when the selected aircraft can take it and then replacing the clicked aircraft's own "Follow…" or "Give way to…" submenu, appear under a **For {selected} (selected)** heading at the top of the menu, issued to the **selected** aircraft — pick the traffic by right-clicking it instead of hunting a long submenu; "Behind {clicked}, then taxi…" sits under "Give way to {clicked}" (see [Behind traffic, then taxi](#behind-then-taxi)); a line under the heading says what the clicked aircraft is doing, how far ahead or behind, and whether it is on the selected aircraft's taxi route
 
@@ -894,6 +908,14 @@ The pilot calls "clear of runway" only once stopped, a few seconds after the del
 Chain the delete onto the crossing instead — `CROSS 19R; DEL` — and the aircraft crosses and then removes itself once it is clear of the far side, with no taxi clearance to invent. It works the same whether the aircraft is already stopped at the hold bars or still taxiing toward them, and `NODEL` cancels it just like `ONHS DEL`.
 
 **Pattern changes on the go.** `OTG` ("on the go") is a condition prefix like `ONHS`: `OTG MLT 28L` against an aircraft on final for 28R lets it fly the option it was cleared for and then, once it is climbing out again after the touch-and-go (or after a go-around), makes left traffic for 28L.
+
+**Climb-out instructions for IFR.** Given `OTG FH 270, CM 30`, an IFR aircraft that goes around, on your `GA` or on its own, flies that heading and altitude in place of the published missed approach, turning at the missed approach point or 400 ft above the field, whichever is later (on a visual approach, at the runway threshold or 400 ft, whichever is later).
+
+A second `GA` with no heading or circuit keeps it, as it keeps an altitude you gave with a plain `CM` or `DM` since the go-around began, and an `OTG` given during the go-around applies to it.
+
+Of an altitude given with `GA` and one given with `OTG`, the one you gave later is flown, even if a delay let the other take effect last; the heading stays the `OTG` one.
+
+A `GA` with its own heading, runway heading or circuit drops the instruction and warns you. A later `CLAND`, `CLANDF` or `LAHSO` drops any `OTG` instruction, on VFR traffic too. A later approach clearance drops the `OTG` headings, altitudes and directs given before it. VFR aircraft and IFR closed traffic do not fly the instruction on a go-around; it waits for the climb-out after it. The full rules are in [COMMANDS.md](COMMANDS.md#low-approach-by-ifr-traffic).
 
 Any command can follow `OTG`. The option clearances take the same modifier directly — `COPT MLT 28L`, `TG MLT 28L 15`, `SG MRT 28R`, `LA MLT 28L` — flying the clearance on the current runway and then the named runway's pattern. A runway given before the modifier (`TG 28L`) must be the one the aircraft is established for; another is refused, as `CLAND 30` is, so change the runway with `MLT`/`MRT 30` first. `LA` also takes a leading altitude (`LA 006 MLT 28L`, 600 ft) for a restricted low approach; see the `LA` row in the command reference.
 
@@ -1209,7 +1231,7 @@ When a push accepts something you may want to know about, its readback on the te
 | `(ends facing north, not south, to clear UAL300 at F10)` | A push to a taxiway was moved to another stop on it to clear UAL300, and the aircraft ends facing a way 45° or more from the usual push's. | Check that facing suits the taxi out; a push with its own facing (`PUSH A FACE S`) says what you want. |
 | `(GA20 is a taxi-out stand)` | You pushed (`PUSH` or `PUSHM`) an aircraft off a stand it normally taxis out of under its own power (never a stand where either way is normal). | Nothing, if you meant the tow; otherwise taxi it out instead. `PUSHF` / `PUSHMF` give no such note. |
 | `(26 normally needs a push first)` | You taxied (`TAXI` or `TAXIAUTO`) a jet or turboprop off a stand that is normally left by a push back. The taxi is made as given; scenario-scripted taxis give no note, and the pilot never says it. | Nothing, if you meant it; otherwise push the aircraft back first. |
-| `(29 needs a push first: the turn is blocked by SWA1905 at 27)` | The same taxi, but an aircraft parked at its stand beside the taxiing one blocks the first turn off the stand. The taxi is accepted and the aircraft waits on its stand (still nose-in, still on its gate), showing whom it waits for, and taxis by itself once that aircraft is out of the turn, also after you push it. A `TAXI` is read back with `, we're blocked by the aircraft at gate 27, we'll wait` as the last words of the transmission; a `TAXIAUTO` has no pilot readback. A `TAXI` that waits for its turn to answer (`WAIT`, a delay) shows the note as an amber line. While it waits, any `PUSH` works as from the gate and replaces the taxi (the Push back to… menu is offered too), `RES` is refused with `Unable, waiting for SWA1905 at 27` (after a `HOLD` or `GIVEWAY` it releases that, and the aircraft stays on its gate until the blocker has left), and `BREAK` makes it go now (under a `HOLD` or `GIVEWAY` it is refused with the same answer as `RES` and the wait goes on: send `RES`, then `BREAK`). A `PUSH` drops a `GIVEWAY`; a `HOLD` holds the tow until `RES`; a crew that had asked for pushback still calls ready to taxi after it. If the blocker is already under a tug the note reads `(29 needs a push first: the turn is blocked by SWA1905)` and the pilot says nothing about it. | Nothing, if you can wait; otherwise push the aircraft back first. |
+| `(29 needs a push first: the turn is blocked by SWA1905 at 27)` | The same taxi, but an aircraft parked at its stand beside the taxiing one blocks the first turn off the stand. The taxi is accepted and the aircraft waits on its stand (still nose-in, still on its gate), showing whom it waits for, and taxis by itself once that aircraft is out of the turn, also after you push it. A `TAXI` is read back with `, we're blocked by the aircraft at gate 27, we'll wait` as the last words of the transmission; a `TAXIAUTO` has no pilot readback. A `TAXI` that waits for its turn to answer (`WAIT`, a delay) shows the note as an amber line. While it waits, any `PUSH` works as from the gate and replaces the taxi (the Push back to… menu is offered too), `RES` is refused with `Unable, waiting for SWA1905 at 27` (after a `HOLD` or `GIVEWAY` it releases that, and the aircraft stays on its gate until the blocker has left), and `BREAK` makes it go now (under a `HOLD` or `GIVEWAY` it is refused with the same answer as `RES` and the wait goes on: send `RES`, then `BREAK`). Every `PUSH` form, a mid-push `PUSH FACE`/`PUSH TAIL` amendment included, drops a `GIVEWAY` and releases a `HOLD`; a crew that had asked for pushback still calls ready to taxi after it. If the blocker is already under a tug the note reads `(29 needs a push first: the turn is blocked by SWA1905)` and the pilot says nothing about it. | Nothing, if you can wait; otherwise push the aircraft back first. |
 | `(THY9WC pushed facing 212 on B and turns about to taxi; PUSH B B5 or PUSH B FACE NE would have faced the route)` | You taxied (`TAXI` or `TAXIAUTO`) an aircraft held after a push, and its route sets off the opposite way from the nose it was left facing, so it turns about to taxi. The taxi is made as given. The pushes named would have left it facing the route; the lane (`on B`) is left out when the aircraft is no longer standing on that taxiway. A taxi that fires later (`WAIT`, a pilot delay, a preset or a `;` chain behind the push) gives the same text as its own amber warning line instead. | Nothing, if the turn about is acceptable; next time give the push a facing (`PUSH B B5`, `PUSH B FACE NE`). |
 | `(F1 is 2500 ft away; facing only)` | In `PUSH A F1`, F1's junction with A is more than 1,500 ft from where the push ends, so F1 only chose which way along A the nose points; the push ends lined up on A at the gate's exit rather than towing toward F1. | Nothing, if that direction is what you wanted; taxi on from there. |
 | `(forced: …)` | The push was issued as `PUSHF` / `PUSHMF`, and the note names each check it overrode: a taxiway it enters or runs past, a taxiway object-free area it fouls, how close it passes a parked aircraft (or `overlaps`), a wide swing, or that it won't stop for parked aircraft. | Coordinate with ground where the note says so. |
@@ -1676,7 +1698,7 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 **Right-click context menus:**
 - **On an aircraft**: the same [aircraft menu](#aircraft-right-click-menu) the [Ground View](#ground-view-1) and the [Aircraft List](#aircraft-list-1) show — only **Display** and **Draw route** are the radar's own.
 
-  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command… and Note…, **All Commands**, Favorite Commands, and Display and Draw route.
+  Under the title and its header rows come the quick commands and icon strip for the aircraft's situation, then Command…, Note… and Flag…, **All Commands**, Favorite Commands, and Display and Draw route.
 
   All Commands holds the ground items for an aircraft on the ground (Push back, Hold position, Hold short of…, Follow…, Give way to…, Cross — see the Ground View), under Taxi, and the groups Runway, Vectors, Approach, Pattern, Pilot reports and Track and coordination in that order (Vectors, Approach and Pattern are left out while the aircraft is on the ground or rolling on the runway).
 
@@ -1750,7 +1772,9 @@ Before a scenario or ARTCC is loaded the Radar has no video maps to offer; it ta
 
   Enter in a box sends `PTAC {heading} {altitude}` with no approach id (nothing when there are no approaches), Down from a box goes into the rows, Down and Up walk them, and Enter sends the focused row.
 
-  The Runway and Pattern groups list only the commands valid for the aircraft's current state — departure clearances (Line up and wait, Cleared for takeoff) for aircraft on the ground, landing/option clearances while on approach or in the pattern, and runway exits after touchdown; the VFR-only items (touch-and-go, stop-and-go, low approach, the option, and pattern maneuvers) are hidden for IFR aircraft, and the submenu is dropped entirely when nothing applies.
+  The Runway and Pattern groups list only the commands valid for the aircraft's current state — departure clearances (Line up and wait, Cleared for takeoff) for aircraft on the ground, landing/option clearances while on approach or in the pattern, and runway exits after touchdown; the VFR-only items (touch-and-go, stop-and-go, the option, and pattern maneuvers) are hidden for IFR aircraft, and the submenu is dropped entirely when nothing applies.
+
+  Low approach shows wherever Cleared to land does, for IFR aircraft too.
 
   Speed values adapt to aircraft type — `ApproachSpeed` to altitude-resolved `ClimbSpeed` in 10-kt steps.
 
@@ -1934,7 +1958,9 @@ Dragged positions — along with highlights, hidden/shown datablock choices, and
 
 #### Assigning a Note to an Aircraft
 
-A **note** is a freetext reminder you can pin to a specific aircraft — "watch wake", "exam: vector to final", "trainee struggling". It shows as an extra amber line at the bottom of the aircraft's datablock on **both** the radar and ground views and follows the aircraft across the two views, reconnects, and recordings. Notes are **instructor-only**: they are never sent to the students' CRC scopes. Each note is a single line, max 64 characters. In a scenario, an aircraft starts with the **RPO note** its scenario carries as its note (a note over several lines becomes one line, and a note over 64 characters is cut); a `NOTE` you type replaces it.
+A **note** is a freetext reminder you can pin to a specific aircraft — "watch wake", "exam: vector to final", "trainee struggling". It shows as an extra amber line at the bottom of the aircraft's datablock on **both** the radar and ground views and follows the aircraft across the two views, reconnects, and recordings. Notes are **instructor-only**: they are never sent to the students' CRC scopes.
+
+Each note is a single line, max 64 characters, and keeps the case you type. In a scenario, an aircraft starts with the **RPO note** its scenario carries as its note (a note over several lines becomes one line, and a note over 64 characters is cut); a `NOTE` you type replaces it.
 
 Set or edit a note any of these ways:
 
@@ -2466,7 +2492,9 @@ What you get below your own position, by the lowest position you work:
 - **Delivery**: IFR departures also ask you for their clearance first; once you answer with a beacon code or a PDC, the ordinary ready-to-taxi call follows about 30 seconds later.
 - **Tower, Approach, Center**: as the notes in the popup say; Tower adds the runway calls, Approach and Center leave the tower and the runways to the simulation.
 
-When you do not work the tower at an airport that has one, YAAT's simulated tower works it without a word, and no tower call such as ready for departure reaches you. A departure you transfer with `CT` or `MON` to a tower position, or with `FCA`, while it is on the ground is cleared for takeoff 5 to 20 seconds later once the runway is clear (nothing on, landing on or about to land on it, and the wake-turbulence interval behind the previous departure run). A departure you never transfer holds.
+When you do not work the tower at an airport that has one, YAAT's simulated tower works it without a word, and no tower call such as ready for departure reaches you. A departure you transfer with `CT` or `MON` to a tower position, or with `FCA`, while it is on the ground is cleared for takeoff 5 to 20 seconds later once the runway is clear (nothing on, just cleared onto, landing on or about to land on it, and no wake-turbulence interval still running behind an earlier departure).
+
+The wake wait counts every earlier departure from that runway or a parallel, in either direction, including touch-and-goes, go-arounds and intersection starts. Behind a heavy on a close parallel (Oakland and San Francisco 28L/28R) it can reach 3 minutes. A rejected takeoff causes no wake wait, and neither does a go-around or low approach that turns away before reaching the runway. Wake behind live traffic is not timed yet. A departure you never transfer holds.
 
 Arrivals are cleared to land by the simulated tower and sent around when the runway is not clear, and after landing they call you for taxi, so you need no landing clearance. An IFR runway spawn at an airport with no tower waits lined up for its release from the approach or center position over it, never departing on its own. The simulated tower's takeoffs and landings are not scored against you.
 
@@ -2520,7 +2548,7 @@ While a window is active, the departure's row in the **Aircraft List** shows a l
 
 ### Timers
 
-Set a countdown reminder with `TIMER <mm:ss|seconds> [message]` (alias `TMR`). When it expires, a green SAY line appears in the terminal — your message, or `timer expired` if you didn't give one. Duration accepts `5:00`, `1:30`, or bare seconds like `90`.
+Set a countdown reminder with `TIMER <mm:ss|seconds> [message]` (alias `TMR`). When it expires, a green SAY line appears in the terminal — your message, or `timer expired` if you didn't give one. Duration accepts `5:00`, `1:30`, or bare seconds like `90`. The message keeps the case you typed.
 
 - `TIMER 5:00 release the next SWA` — a **global** instructor reminder; on expiry the terminal shows `TIMER → release the next SWA`.
 - `<callsign> TIMER 2:00 ready to copy` — attribute the timer to an aircraft; on expiry it reads as a SAY from that aircraft (`N172SP → ready to copy`).
@@ -3127,7 +3155,7 @@ YAAT has a comprehensive command system for controlling aircraft. Commands are t
 | `CLAND` | Cleared to land |
 | `CLAND 28R` | Cleared to land on runway 28R (a following aircraft is cleared even before it has its own runway) |
 | `CLAND 33` (during a low approach) | Low approach, then land a diverging runway. During a low approach (`LA`), clearing a light aircraft to a different, non-intersecting runway flies the low pass and turns onto that runway to land (e.g. `LA` then `CLAND 33` for a low approach 28R, land 33). The pilot reads back "change to runway 33, cleared to land". Declined when the runways are too close/divergent or the turn can't be made. |
-| `LA` | Low approach. The aircraft levels off before the threshold (100 ft AGL piston and turboprop, 150 jet, 50 helicopter), crosses it level, holds 10 seconds, then climbs straight ahead to 1500 ft AGL. While it is held at that height, a same-runway `CLAND`, `TG`, `SG`, `COPT` or `LAHSO` is refused with "Unable, too high to land, continuing low approach" once it is at or past the aim point 1000 ft down the runway or above a 4° path to it. On any pattern leg, or above that height, those clearances are accepted; `CLANDF` is not refused for height (only once past the runway's far end). |
+| `LA` | Low approach. The aircraft levels off before the threshold (100 ft AGL piston and turboprop, 150 jet, 50 helicopter), crosses it level, holds 10 seconds, then climbs straight ahead to 1500 ft AGL. IFR traffic on an instrument approach then flies its climb-out and goes to departure: the airport's own heading and altitude where YAAT has them, else runway heading and 2,000 ft above the field (rounded up to the next hundred). VFR traffic, traffic off a visual approach, and `LA` with `MLT`/`MRT` or followed by `CIFR` fly the pattern and stay with the tower. While it is held at that height, a same-runway `CLAND`, `TG`, `SG`, `COPT` or `LAHSO` is refused with "Unable, too high to land, continuing low approach" once it is at or past the aim point 1000 ft down the runway or above a 4° path to it. On any pattern leg, or above that height, those clearances are accepted; `CLANDF` is not refused for height (only once past the runway's far end). |
 | `LA 006` / `LA 6` / `LA 15` / `LA KOAK+005` | Restricted low approach (7110.65 3-10-10): the aircraft never goes below the altitude, which must be at least 500 ft above the airport and not above what the aircraft type can fly, or the command is refused. From below it climbs to the altitude at its normal rate; from above it descends the glidepath to it and levels. It crosses the threshold level, holds 10 seconds, then climbs out, and never goes around for being too high at the missed approach point. While it is held there, `CLAND`, `TG`, `SG`, `COPT` and `LAHSO` are refused with "unable, too high to land". The altitude reads as `CM` reads one: `LA 6` and `LA 006` are 600 ft, `LA 15` is 1,500 ft, and `LA 600` is 60,000 ft, which is refused as above the type's ceiling. It combines with the traffic tail (`LA 006 MLT 28L 15`, where the tail keeps its own pattern altitude), and carries through a queued pattern entry and a `FOLLOW` join. |
 | `CLANDF` | Force landing — clears the aircraft and forces it down regardless of energy state, overriding the automatic go-around, or cancelling an in-progress go-around and re-establishing the aircraft on final. It lands and stops on the runway even when issued past the threshold, taking an exit it can make or stopping short of the runway end. Refused ("Unable, past the end of runway") once the aircraft on its approach is past the far end (RPO-only; cancel with `GA` or `CLC`, or vector it off the final) |
 | `CWT` | Caution wake turbulence |
@@ -3135,7 +3163,7 @@ YAAT has a comprehensive command system for controlling aircraft. Commands are t
 | `CAPP ILS28R` | Cleared ILS Runway 28R approach |
 | `CLBRV` | Cleared through/to enter/out of Bravo airspace |
 | `RMOB [minutes]` | Remain outside Bravo airspace, expect clearance in `minutes` (solo training) |
-| `STBY` | Acknowledge pilot contact without issuing a maneuver |
+| `STBY [reason]` | Acknowledge pilot contact without issuing a maneuver; the optional free-text reason runs to the end of the line, so type other commands before `STBY` |
 | `ATXI @H1` | Helicopter air-taxi to helipad H1 |
 
 Commands support chaining (`;` sequential, `,` parallel), conditional triggers (`LV` at altitude, `AT` at fix), and aliases from both ATCTrainer and VICE.
@@ -3474,7 +3502,7 @@ When a scenario is loaded and **View > Bars > Timeline bar** is checked (it is o
 - **Elapsed time** — displayed in mm:ss format; in playback the tape's end time shows to the right of the slider
 - **Command bubbles** — a toggle shown while a scenario replays, on by default and remembered between runs (it is not part of a settings bundle); see [Command bubbles in a replay](#command-bubbles-in-a-replay)
 
-A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target.
+A jump restarts from a checkpoint the room keeps every minute (or, skipping ahead in playback, from where the room stands) and re-runs only the seconds after it, so even a long session jumps in moments; a jump inside the first minute re-runs from the start. Once a jump has run about a third of a second, every member of the room sees a centred **Rewinding to mm:ss — by AB** overlay with a progress bar, AB being the initials of whoever asked. While a jump runs anywhere in the room, the jump buttons, the elapsed time, the bookmark markers and the slider are disabled, so nobody queues a second re-run behind it. Jumps your own client asks for during one become a single follow-up jump to the latest target. A jump lands on a whole scenario second, which is what the elapsed time and the slider then show.
 
 ![The timeline bar after a rewind to 1:00 of a 2:00 tape, with the PLAYBACK badge, the Take Control button and two gold bookmark ticks on the rail](docs/user-guide/img/timeline-playback.png)
 
@@ -3484,7 +3512,7 @@ After rewinding, the simulation enters **Playback Mode**. The timeline bar shows
 - The terminal shows only the recorded lines whose time the playback has reached, and later lines appear in their recorded place as playback reaches them. Scrubbing back hides the lines you've rewound past, and Take Control drops the lines not yet reached. Your own lines always show
 - Press **play** to watch the tape run forward from where you scrubbed to, and **pause** to stop again. Playing the tape never shortens it — you can scrub back and forth as often as you like
 - The simulation auto-pauses when it reaches the end of the recorded tape
-- Pausing, placing or jumping to a bookmark, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback
+- Pausing, placing or jumping to a bookmark, flagging with `FLAG` or **Flag…**, and asking `SHOWAT` / `SHOWCOND` all leave the recording alone, so they're safe to use mid-playback
 - CRC cannot take control: while the room replays a tape, a STARS or ERAM entry that changes state answers `ROOM REPLAYING` (ERAM shows it as an error), and strips, clearances, hold annotations, CRR, ASDEX and SAID changes from CRC and vStrips strip requests and ink are refused (vStrips shows `ROOM REPLAYING`); readouts still work. Only a YAAT member's command, Radar entry or the Take Control button ends playback
 - Press **Take Control**, or issue any other command, to exit playback and resume live operation. Either way you're asked to confirm first, since it discards everything on the tape after the point you scrubbed to and can't be undone. Once you confirm, every member's terminal shows `{initials} took control at {m:ss} — the tape after it was discarded` (it is kept in the terminal log); **Go Live** and a live session's tape end add no such line
 
@@ -3508,13 +3536,25 @@ Mark highlight moments on the timeline so you can scrub back to them later (a go
 
 - **🔖** — add a bookmark at the current position and type an optional name. Leave the name blank for an unnamed bookmark: the list shows it by its id and time (e.g. "bm-0 0:00:30 · AB"), and its rail tick's tooltip calls it "Bookmark 0:00:30". The default keybind **Ctrl+B** drops an unnamed bookmark instantly (configurable under **Settings › Keys**).
 - **◀🔖 / 🔖▶** — jump to the previous / next bookmark.
-- **Bookmarks ▾** — a list of all bookmarks (id, time, name, and the initials of whoever placed it); click one to jump, or use the ✎ / ✕ buttons to rename or delete.
+- **Bookmarks ▾** — a list of all bookmarks (id, time, name, and the initials of whoever placed it), each row showing its whole text, on more lines when it is long; click one to jump, or use the ✎ / ✕ buttons to rename or delete.
 
 ![The Bookmarks list open below the timeline bar, showing two bookmarks at 0:00:30 and 0:01:30 with rename and delete buttons](docs/user-guide/img/bookmarks-list.png)
 
-Bookmarks also appear as gold ticks on the rail above the slider — click a tick to seek, or right-click it to Rename/Delete. Bookmarks work in both live and playback modes.
+Bookmarks also appear as gold ticks on the rail above the slider — click a tick to seek, or right-click it to Rename/Delete. Ticks of the same second lie on top of each other, so the tooltip of each names every bookmark of that second. Bookmarks work in both live and playback modes.
 
-Everything the buttons do is also available from the command box via the **`BM`** verb — `BM Go-around 28R` to place a named bookmark, `BM LIST` to print the list with ids, `BM REN 3 Conflict`, `BM DEL 3` (or `BM DEL ALL`), and `BM GO 3` / `BM NEXT` / `BM PREV` to seek. See [COMMANDS.md](COMMANDS.md#bookmarks-bm) for the full syntax.
+Everything the buttons do is also available from the command box via the **`BM`** verb — `BM Go-around 28R` to place a named bookmark, `BM LIST` to print the list with ids, `BM REN 3 Conflict`, `BM DEL 3` (or `BM DEL ALL`), and `BM GO 3` / `BM NEXT` / `BM PREV` to seek. A typed bookmark name or flag note keeps the case you typed. See [COMMANDS.md](COMMANDS.md#bookmarks-bm) for the full syntax.
+
+**Flag a moment with a note.** `FLAG ramp is gridlocked` adds a shared bookmark at the current second, and `SWA12 FLAG took the long way` names the aircraft it is about: the bookmark list, the timeline tooltip and `BM LIST` show `SWA12: took the long way`. Without a typed callsign the flag names no aircraft, even with one selected. A flag about an aircraft an [AI controller](#ai-controller-lines) has instructed also keeps its last reason, shown in the timeline tooltip.
+
+The rest of the line is the note, commas and semicolons included. Any room member may flag any aircraft, whoever controls it, in any room. A bare `FLAG` is refused.
+
+**Problems an AI controller notices.** On a local server with [AI Ground](#ai-controller-lines) on, a problem it notices, such as an aircraft that is not moving, shows as an amber warning line in the terminal (initials AI) and adds a bookmark such as `AI OAK_GND: aircraft not moving`, naming the aircraft when the problem is about one. A conflict alert's bookmark adds the pair, a failed rule's the rule name, and a runway-information disagreement's the airport.
+
+The same problem of the same aircraft adds no second bookmark within 10 minutes of scenario time. When one of the AI's rules fails, the room runs on: the AI gives no commands that second and forgets what it was doing, though it keeps its choice of runway.
+
+**Flag from a right-click.** **Flag…** is in every aircraft menu on the Radar, the ground view and the Aircraft List (delayed spawns and live-traffic aircraft included) and in the [terminal's right-click menu](#scrub-to-a-moment). It opens a popup titled with the aircraft and the moment (**Flag — SWA123 at 12:34**, or **Flag at 12:34** for a line with no aircraft). Type what to look at and press **Enter**; an empty note adds nothing.
+
+The flag stands at the second you clicked (from the terminal, the line's second), however long the note takes to type. If the scenario is loaded or restarted, a recording is loaded, or you join or leave a room meanwhile, nothing is added and the status bar reads **The scenario changed: flag not added**.
 
 **Bookmarks are shared across the room.** They sync through the server, so every RPO connected to the same room sees the same bookmarks on their timeline, tagged with the initials of whoever added each one. Anyone in the room can rename or delete any bookmark, and a bookmark placed by one RPO shows up on everyone's timeline immediately. A newly joining RPO is seeded with the existing bookmarks.
 
@@ -4475,14 +4515,16 @@ The room has one auto cleared-to-land switch and one auto arrival spacing switch
   Giving `CROSS 19R` earlier works too: on the rollout it steers the exit toward that runway's side, and during the exit it clears the crossing in advance, so the aircraft pulls up and crosses without stopping at the near bar (with this setting off it still pulls up to that runway, never past it uncleared). With an `HS` set on the exit, `CROSS` also works for any runway on the exit path up to the held one.
 
   After the exit, `CROSS 19R` is accepted when the first runway hold line ahead on the exit taxiway is 19R's, however far: the aircraft taxis to it, crosses and holds past the far side. A bare `CROSS` crosses whichever runway's line is first ahead.
-- **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, low approach, cleared for the option, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first:
+- **VFR commands for IFR aircraft** — Most arrivals at a busy field are visuals, and moving one to the parallel runway shouldn't take three commands. This chooses how much of the VFR-only set (pattern entry and maneuvers, touch-and-go, stop-and-go, cleared for the option, low approach with `MLT`/`MRT`, VFR holds, `FOLLOW`, `CM A`/`CM B`, and the pattern `CTO` modifiers) an IFR aircraft can receive without a `CIFR` first. A bare `LA` is accepted under every choice:
   - **Never — require CIFR first** — the strict behavior: cancel IFR before any of them.
   - **Enter final (EF) only** *(default)* — `EF` works on an IFR aircraft, so `EF 28L` moves a visual arrival to the parallel in one command. Everything else still needs `CIFR`.
   - **All VFR commands** — the whole set works on an IFR aircraft.
 
-  Most of that set is legitimate for an IFR aircraft — FAA 7110.65 §7-4-1.a.1 directs an IFR aircraft going around off a visual to enter the traffic pattern, and §4-8-12 treats a touch-and-go or low approach as an IFR clearance.
+  Most of that set is legitimate for an IFR aircraft — FAA 7110.65 §7-4-1.a.1 directs an IFR aircraft going around off a visual to enter the traffic pattern.
 
-  Two parts of **All VFR commands** are not realistic, though, and are offered only because the mode is deliberately permissive: `CM A`/`CM B` (the real IFR forms are pilot-requested "maintain VFR conditions above/below" or VFR-on-top), and the `CTO MRC`/`MLC`/`MRD`/`MLD`/`MR{N}`/`ML{N}` departure turns (they abandon the SID with no amended clearance). `CTO OC` and `CTO DCT`/`TLDCT`/`TRDCT` are not part of this setting at all — they're ordinary IFR clearances and always available.
+  Parts of **All VFR commands** are not realistic, though, and are offered only because the mode is deliberately permissive: `TG`/`SG`/`COPT` (VFR operations; an IFR aircraft given one flies the pattern), `CM A`/`CM B` (the real IFR forms are pilot-requested "maintain VFR conditions above/below" or VFR-on-top), and the `CTO MRC`/`MLC`/`MRD`/`MLD`/`MR{N}`/`ML{N}` departure turns (they abandon the SID with no amended clearance).
+
+  `CTO OC` and `CTO DCT`/`TLDCT`/`TRDCT` are not part of this setting at all — they're ordinary IFR clearances and always available.
 
   **The aircraft stays IFR.** Nothing about the flight plan changes — datablock, strip, and filed altitude are untouched. When a pattern entry moves an IFR aircraft to a runway it is granted a visual approach clearance for that runway, the same way `CVAF` does (the field-in-sight report is assumed) — an IFR aircraft is never left flying a final without one.
 

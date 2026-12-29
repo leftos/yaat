@@ -118,6 +118,8 @@ So there are **two modes**, both reaching the same internal machinery:
 
 After the route returns, `GroundCommandHandler` owns everything the pathfinder does **not**: dynamic hold-short stop positions (`HoldShortAnnotator.ComputeHoldShortPositions`), implicit first-crossing clearance (only for a directed `TAXI`: a bare `TAXI` naming just the taxiway the aircraft is on is refused before the route is built, `IsBareTaxiOnOwnTaxiway`), `TaxiRouteAutoCross`, `CROSS`-keyword pre-clearing, runway auto-detection, and phase handoff to `TaxiingPhase`.
 
+The first-crossing clearance and `TaxiRouteAutoCross` run together as `GroundCommandHandler.SettleRunwayCrossings`. It changes the route only, never the aircraft, so a route from `ResolveTaxiRoute` can be settled the same way without installing it.
+
 The pathfinder produces the *unauthorized-baseline* route; clearance flagging is downstream.
 
 ### Output shape

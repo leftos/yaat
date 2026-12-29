@@ -286,16 +286,21 @@ public static partial class CommandDispatcher
             // CAPP clause the controller issued, since a visual is no instrument approach to read back as "cleared approach".
             case ClearedApproachCommand bareCapp when BareCappAsVisual(bareCapp, aircraft) is { } bareVisual:
                 return AsCappReadback(
-                    ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedVisualApproach(bareVisual, aircraft, ctx))
+                    ApplyApproachClearance(bareCapp, aircraft, ctx, () => ApproachCommandHandler.TryClearedVisualApproach(bareVisual, aircraft, ctx))
                 );
             case ClearedApproachCommand cmd:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedApproach(cmd, aircraft, ctx.TransmissionId));
+                return ApplyApproachClearance(cmd, aircraft, ctx, () => ApproachCommandHandler.TryClearedApproach(cmd, aircraft, ctx.TransmissionId));
             case JoinApproachCommand or ClearedApproachStraightInCommand or JoinApproachStraightInCommand:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryJoinApproach(command, aircraft, ctx.TransmissionId));
+                return ApplyApproachClearance(
+                    command,
+                    aircraft,
+                    ctx,
+                    () => ApproachCommandHandler.TryJoinApproach(command, aircraft, ctx.TransmissionId)
+                );
             case PositionTurnAltitudeClearanceCommand cmd:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryPtac(cmd, aircraft));
+                return ApplyApproachClearance(cmd, aircraft, ctx, () => ApproachCommandHandler.TryPtac(cmd, aircraft));
             case ClearedVisualApproachCommand cmd:
-                return ApplyApproachClearance(aircraft, ctx, () => ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, ctx));
+                return ApplyApproachClearance(cmd, aircraft, ctx, () => ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, ctx));
             case ReportFieldInSightCommand:
                 return NavigationCommandHandler.DispatchReportFieldInSight(aircraft, ctx);
             case ReportFieldAdvisoryCommand cmd:
@@ -462,15 +467,15 @@ public static partial class CommandDispatcher
 
             // --- Tower commands (also dispatched via TryApplyTowerCommand in the phase path) ---
             case ClearedToLandCommand ctl:
-                return PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx);
-            case ForceLandingCommand:
-                return PatternCommandHandler.TryForceLanding(aircraft, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx), ctl, aircraft, ctx);
+            case ForceLandingCommand force:
+                return EndingOnTheGo(PatternCommandHandler.TryForceLanding(aircraft, ctx), force, aircraft, ctx);
             case LandAndHoldShortCommand lahso:
-                return PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, ctx.GroundLayout, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, ctx.GroundLayout, ctx), lahso, aircraft, ctx);
             case CancelLandingClearanceCommand:
                 return PatternCommandHandler.TryCancelLandingClearance(aircraft);
             case GoAroundCommand ga:
-                return PatternCommandHandler.TryGoAround(ga, aircraft, ctx.GroundLayout);
+                return GoAround(ga, aircraft, ctx);
             case MakeLeftTrafficCommand mlt:
                 return PatternCommandHandler.TryChangePatternDirection(
                     aircraft,

@@ -9,16 +9,18 @@ Follow alias:FOLLOW
 ---
 FOR AAL601 [disabled]
 QUICK COMMANDS [disabled]
-strip row 1: Runway: tower.cleared-to-land tower.go-around | Vectors: speed.final-approach
+strip row 1: Runway: tower.cleared-to-land tower.low-approach tower.go-around | Vectors: speed.final-approach
 Ident alias:IDENT
 ---
 COMMANDS [disabled]
 Command…
 Note…
+Flag…
 All Commands
   Runway
     Cleared to land 30 alias:CLAND
     Force landing 30 alias:CLANDF
+    Low approach 30 alias:LA
     Go around 30 alias:GA
   Vectors
     HEADING [disabled]

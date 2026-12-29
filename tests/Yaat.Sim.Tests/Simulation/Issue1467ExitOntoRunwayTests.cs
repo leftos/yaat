@@ -146,12 +146,17 @@ public class Issue1467ExitOntoRunwayTests(ITestOutputHelper output)
         RunwayInfo runway28L = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28L"));
 
         AircraftState departure28L = SimulatedTowerDeparture(runway28L);
-        string? held28L = SimulatedTowerRunwayGuard.ReasonToWait(departure28L, runway28L, [departure28L, aircraft], layout, 0);
+        string? held28L = SimulatedTowerRunwayGuard.ReasonToWait(
+            new TowerTakeoff(departure28L, runway28L, null),
+            [departure28L, aircraft],
+            layout,
+            0
+        );
         output.WriteLine($"28L departure held for CMD257 on 1L: {held28L ?? "(none)"}");
         Assert.Null(held28L);
 
         AircraftState departure1L = SimulatedTowerDeparture(runway1L);
-        string? held1L = SimulatedTowerRunwayGuard.ReasonToWait(departure1L, runway1L, [departure1L, aircraft], layout, 0);
+        string? held1L = SimulatedTowerRunwayGuard.ReasonToWait(new TowerTakeoff(departure1L, runway1L, null), [departure1L, aircraft], layout, 0);
         output.WriteLine($"1L departure held for CMD257 on 1L: {held1L ?? "(none)"}");
         Assert.NotNull(held1L);
         Assert.Contains("CMD257", held1L, StringComparison.Ordinal);

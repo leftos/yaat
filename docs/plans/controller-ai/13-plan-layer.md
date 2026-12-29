@@ -13,7 +13,7 @@ The plan avoids conflicts by ATC means only: a sim defect (a detector or phase d
 - **Reflexes act.** Go-around for safety, cancel takeoff clearance (before the roll with a stated reason; after the roll only for safety, 7110.65 §3-9-11), the safety alert (§2-1-6), traffic advisories (§2-1-21), wrong-surface alignment (§3-10-5) and the line-up-and-wait watchdog (about 90 s, §3-9-4 NOTE).
 
   They run first each tick on their own path: no think time beyond a fixed reaction of 1 s or less, no transmission gap, and they may break into the radio exchange lock ([11](11-radio-model.md)). A reflex sent in a tick ends the executor's turn for that tick and marks the plan dirty. When a reflex fires it names any plan step whose assumption was broken at that moment.
-- **Guards veto.** At the moment of issue, against the live world: the takeoff, landing and line-up-and-wait gates of [05](05-tower-brain.md) and the runway crossing gate.
+- **Guards veto.** At the moment of issue, against the live world: the takeoff, landing and line-up-and-wait gates of [14](14-tower-gates.md) and the runway crossing gate.
 
   The planner's predicted gaps use the same separation predicates as the guards, including anticipated separation (§3-9-5 takeoff, "reasonable assurance it will exist when the aircraft starts takeoff roll"; §3-10-6.a landing, "will exist when the aircraft crosses the landing threshold"; none while a line-up-and-wait operation is running, §3-10-6.b). A veto that lasts past a step's latest time is a deviation and repairs the plan.
 - **The plan sequences.** Everything below.
@@ -46,7 +46,11 @@ Planning runs only on a scan or a trigger, at most once per position per tick; t
 
 A tunable control with named steps: **Frozen, Firm, Flexible, Fluid**, mapping to weights on revising what the plan has already set in motion. The plan is split into issued, next to issue and tentative; a change counts as a repair only when the issued or next-to-issue part changes, and a new plan must beat the current one by a margin at every setting. Each aircraft has a revision cap (a `PlanChurn` anomaly when hit).
 
-No setting unlocks a revision 7110.65 lacks: a landing clearance is withdrawn only by a go-around; a takeoff clearance is cancelled before the roll only with a stated reason and after the roll only for safety (§3-9-11); a SID or runway at the hold short is amended only with time for the crew to reprogram, never a heavy's. The revisions available are the takeoff-or-hold-short alternate, cancel before the roll with a reason, go-around, and "continue".
+No setting unlocks a revision 7110.65 lacks: a takeoff clearance is cancelled before the roll only with a stated reason and after the roll only for safety (§3-9-11); a SID or runway at the hold short is amended only with time for the crew to reprogram, never a heavy's.
+
+A landing clearance is withdrawn by a go-around, or cancelled by AI Tower to line a departure up (NT6: cancel, "continue", line up, clear again once the departure rolls), only when the arrival is far enough out for the departure to line up and roll.
+
+The revisions available are the takeoff-or-hold-short alternate, cancel before the roll with a reason, that landing clearance cancel, go-around, and "continue".
 
 It is set per position in `ControllerAiConfig` (snapshotted). It can also be changed live, as a recorded action so a re-run matches: by the developer in watch mode, and by an instructor for an AI position in a training room. A change applies to steps not yet issued. Training rooms default to Firm.
 
@@ -99,7 +103,7 @@ The record is written as a separate trace stream beside `anomalies.jsonl` and in
 ## Order of work
 
 0. Land the YAAT-4206 chain (LocalBrain and TowerPlan) on feat/controller-ai.
-1. The 05 takeoff, landing and line-up-and-wait gates as pure, tested predicates, with anticipated separation.
+1. The [14](14-tower-gates.md) takeoff, landing and line-up-and-wait gates as pure, tested predicates, with anticipated separation.
 2. The picture, a first-come-first-served planner, the executor, the reflex path and the plan record: a gate-to-gate soak.
 3. The cost function, a second strategy bounded by position shifting, and the plan record in recordings.
 4. The levers, each with an effect visible on the aircraft and its closing step.

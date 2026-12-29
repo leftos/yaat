@@ -26,6 +26,35 @@ public class AirportSidecarCatalogTests
             new AirportSidecar("OAK") { AvoidTaxiways = [new AvoidTaxiwayEntry { Name = "Q3" }] },
         ]);
 
+    [Theory]
+    [InlineData("OAK", "1", true)]
+    [InlineData("koak", "1", true)]
+    [InlineData("OAK", "1A", false)]
+    [InlineData("OAK", "14", false)]
+    [InlineData("OAK", "41-11", true)]
+    [InlineData("KOAK", "b12", true)]
+    [InlineData("OAK", "41", false)]
+    [InlineData("KSFO", "1", false)]
+    [InlineData("", "1", false)]
+    public void IsPushbackAtDiscretion_ExactOrPrefix_ByEitherIdForm(string airportId, string stand, bool expected)
+    {
+        var catalog = new AirportSidecarCatalog([new AirportSidecar("KOAK") { PushbackAtDiscretionStands = ["1", "41-*", "B*"] }]);
+
+        Assert.Equal(expected, catalog.IsPushbackAtDiscretion(airportId, stand));
+    }
+
+    [Fact]
+    public void IsPushbackAtDiscretion_TwoFilesForOneAirport_UnionThem()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK") { PushbackAtDiscretionStands = ["29"] },
+            new AirportSidecar("OAK") { PushbackAtDiscretionStands = ["31"] },
+        ]);
+
+        Assert.True(catalog.IsPushbackAtDiscretion("OAK", "29"));
+        Assert.True(catalog.IsPushbackAtDiscretion("KOAK", "31"));
+    }
+
     private static AirportSidecarCatalog SampleRoutes() =>
         new([
             new AirportSidecar("KOAK")
@@ -119,6 +148,55 @@ public class AirportSidecarCatalogTests
         Assert.Empty(AirportSidecarCatalog.Empty.GetAvoidedTaxiways(""));
         Assert.Empty(AirportSidecarCatalog.Empty.GetTaxiRoutes("KOAK"));
         Assert.Empty(AirportSidecarCatalog.Empty.GetOneWayConstraints("KOAK"));
+    }
+
+    [Fact]
+    public void GetClimbOut_ARunwayEntryBeatsTheAirportDefault_ByIcaoAndFaaAndPaddedDesignator()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK")
+            {
+                ClimbOuts = [new ClimbOutInstruction("09L", 90, 3000, null), new ClimbOutInstruction(null, null, 2500, null)],
+            },
+        ]);
+
+        Assert.Equal(3000, catalog.GetClimbOut("OAK", "09L")?.AltitudeFt);
+        Assert.Equal(3000, catalog.GetClimbOut("KOAK", "9l")?.AltitudeFt);
+        Assert.Equal(2500, catalog.GetClimbOut("OAK", "28R")?.AltitudeFt);
+    }
+
+    [Fact]
+    public void GetClimbOut_NoEntryForTheRunwayAndNoDefault_ReturnsNull()
+    {
+        var catalog = new AirportSidecarCatalog([new AirportSidecar("KOAK") { ClimbOuts = [new ClimbOutInstruction("30", null, 3000, null)] }]);
+
+        Assert.Null(catalog.GetClimbOut("OAK", "28R"));
+        Assert.Null(catalog.GetClimbOut("SFO", "30"));
+        Assert.Null(catalog.GetClimbOut("", "30"));
+    }
+
+    [Fact]
+    public void GetClimbOut_AcrossFiles_TheLastOneWinsPerRunwayAndForTheDefault()
+    {
+        var catalog = new AirportSidecarCatalog([
+            new AirportSidecar("KOAK")
+            {
+                ClimbOuts =
+                [
+                    new ClimbOutInstruction("30", null, 3000, null),
+                    new ClimbOutInstruction("28R", null, 3500, null),
+                    new ClimbOutInstruction(null, null, 2500, null),
+                ],
+            },
+            new AirportSidecar("OAK")
+            {
+                ClimbOuts = [new ClimbOutInstruction("30", 310, 4000, null), new ClimbOutInstruction(null, null, 2000, null)],
+            },
+        ]);
+
+        Assert.Equal(new ClimbOutInstruction("30", 310, 4000, null), catalog.GetClimbOut("OAK", "30"));
+        Assert.Equal(3500, catalog.GetClimbOut("OAK", "28R")?.AltitudeFt);
+        Assert.Equal(2000, catalog.GetClimbOut("OAK", "12")?.AltitudeFt);
     }
 
     /// <summary>

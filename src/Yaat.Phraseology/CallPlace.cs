@@ -15,14 +15,12 @@ public abstract record CallPlace
     public sealed record Ramp : CallPlace;
 
     /// <summary>On a stand or a ramp spot.</summary>
-    /// <param name="Noun">The noun before the name.</param>
-    /// <param name="Name">The stand's or spot's name.</param>
-    public sealed record AtStand(StandNoun Noun, string Name) : CallPlace;
+    /// <param name="Stand">The stand or spot.</param>
+    public sealed record AtStand(StandName Stand) : CallPlace;
 
     /// <summary>Off the stand a completed push started from.</summary>
-    /// <param name="Noun">The noun before the name.</param>
-    /// <param name="Name">The stand's name.</param>
-    public sealed record PushedBackFrom(StandNoun Noun, string Name) : CallPlace;
+    /// <param name="Stand">The stand.</param>
+    public sealed record PushedBackFrom(StandName Stand) : CallPlace;
 
     /// <summary>Sitting on a movement-area taxiway.</summary>
     /// <param name="Taxiway">The taxiway's name.</param>

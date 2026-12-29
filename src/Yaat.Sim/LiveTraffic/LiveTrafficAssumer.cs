@@ -10,6 +10,7 @@ using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.LiveTraffic;
 
@@ -33,6 +34,12 @@ public readonly record struct AssumeUndo
     public required AircraftLiveTraffic LiveTraffic { get; init; }
 
     public required PhaseList? Phases { get; init; }
+
+    /// <summary>The tower plan before the assume, which the seed writes over (a cleared landing, a rolling takeoff).</summary>
+    public required TowerPlan? TowerPlan { get; init; }
+
+    /// <summary>The last runway use before the assume, which seeding a rolling takeoff writes over; a shadow has none.</summary>
+    public required LastRunwayUse? LastRunwayUse { get; init; }
 
     /// <summary>The aircraft's field before the seed; a shadow carries none.</summary>
     public required string AirportId { get; init; }
@@ -178,6 +185,8 @@ public static class LiveTrafficAssumer
         {
             LiveTraffic = lt,
             Phases = aircraft.Phases,
+            TowerPlan = aircraft.TowerPlan,
+            LastRunwayUse = aircraft.LastRunwayUse,
             AirportId = aircraft.AirportId,
             Targets = aircraft.Targets.ToSnapshot(),
             Procedure = aircraft.Procedure.ToSnapshot(),
@@ -262,6 +271,8 @@ public static class LiveTrafficAssumer
         aircraft.AssumedFromLiveTraffic = false;
         aircraft.LiveTraffic = undo.LiveTraffic;
         aircraft.Phases = undo.Phases;
+        aircraft.TowerPlan = undo.TowerPlan;
+        aircraft.LastRunwayUse = undo.LastRunwayUse;
         aircraft.AirportId = undo.AirportId;
         ControlTargets.RestoreFrom(undo.Targets, aircraft.Targets);
         aircraft.Procedure = AircraftProcedure.FromSnapshot(undo.Procedure);
@@ -330,6 +341,8 @@ public static class LiveTrafficAssumer
             ac.Phases = new PhaseList { AssignedRunway = runway, LandingClearance = ClearanceType.ClearedToLand };
             // A rotorcraft settles onto the spot (§3-11-6); the fixed-wing flare/rollout/exit chain would snap it to the centreline.
             ac.Phases.Add(RunwayOccupancy.IsRotorcraft(ac) ? new HelicopterLandingPhase() : new LandingPhase());
+            // The plan the landing clearance it holds states (7110.65 3-8-2).
+            TowerPlanWriter.Apply(ac, new ClearedToLandCommand());
             return $"landing runway {RunwayIdentifier.ToDisplayDesignator(runway.Designator)}";
         }
 
@@ -424,7 +437,11 @@ public static class LiveTrafficAssumer
         {
             ac.Phases = new PhaseList { AssignedRunway = runway, DepartureRunway = runway };
             ac.Phases.Add(new TakeoffPhase());
+            // Assumed already rolling: where its roll began was not seen.
+            GroundFrame.RecordRunwayUse(ac, runway, ctx.ScenarioElapsedSeconds, null, null);
             ac.Procedure.DepartureRunway = runway.Designator;
+            // The plan the takeoff clearance it rolls on states, as a CTO with the default departure (7110.65 3-9-3.b.1).
+            TowerPlanWriter.Apply(ac, new ClearedForTakeoffCommand(new DefaultDeparture()));
             return $"rolling on runway {RunwayIdentifier.ToDisplayDesignator(runway.Designator)}";
         }
 

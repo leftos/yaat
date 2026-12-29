@@ -86,6 +86,12 @@ public sealed class DownwindPhase : Phase
     public PatternWaypoints? Waypoints { get; set; }
 
     /// <summary>
+    /// The aircraft has passed abeam the landing threshold on this leg, or started it with a short approach armed; false until the leg's
+    /// tick has seen it.
+    /// </summary>
+    internal bool IsPastAbeam => _pastAbeam;
+
+    /// <summary>
     /// The altitude this leg climbs or descends to when it starts: a controller altitude it carries, else pattern altitude;
     /// null without waypoints.
     /// </summary>

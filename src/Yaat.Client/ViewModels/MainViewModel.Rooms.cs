@@ -941,6 +941,7 @@ public partial class MainViewModel
         // which reads it for the radar/ground views.
         SetActiveArtcc(state.CreatorArtccId);
 
+        StartRunForRoomState(state);
         ActiveRoomId = state.RoomId;
         _preferences.LastActiveRoomId = state.RoomId;
         _roomCreatorInitials = state.CreatorInitials;
@@ -1050,6 +1051,7 @@ public partial class MainViewModel
         // Create Room keeps it while it is permitted. Leaving never rewrites the preference.
         SelectedCreateArtccId = PickCreateArtcc(PermittedArtccs, _preferences.ArtccId, HomeArtccId);
 
+        StartRun(TerminalEntry.LastSequence);
         ActiveRoomId = null;
         ActiveRoomName = null;
         _roomCreatorInitials = null;

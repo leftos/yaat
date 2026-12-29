@@ -16,9 +16,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <summary>
 /// YAAT-4138, on SFO 28L with real navdata and layout: a forced (CLANDF) landing with every end turnoff occupied stops short of the
 /// end with no exit ahead, and the runway exit's backstop turns it about and back-taxis it along the runway to the exit behind
-/// (R). The AI crossing gate (<see cref="RunwayCrossingGate.IsClear"/>, which <see cref="RunwayCrossingRule"/> asks before it clears
-/// a crossing) must stay closed while that aircraft is on the runway: a back-taxi uses the runway's surface (P/CG BACK-TAXI,
-/// 7110.65 §3-1-3.d), it is not crossing it.
+/// (R). The AI crossing gate (<see cref="RunwayCrossingGate.IsClear"/>, over the same rows and rules that
+/// <see cref="RunwayCrossingRule"/> and <see cref="ApproveCrossingRule"/> judge a crossing by) must stay closed while that aircraft
+/// is on the runway: a back-taxi uses the runway's surface (P/CG BACK-TAXI, 7110.65 §3-1-3.d), it is not crossing it.
 /// </summary>
 public class ForcedRolloutBacktrackCrossingGateTests(ITestOutputHelper output)
 {
@@ -148,7 +148,13 @@ public class ForcedRolloutBacktrackCrossingGateTests(ITestOutputHelper output)
             bool backtrackPending = (exit.ToSnapshot() as RunwayExitPhaseDto)?.BacktrackPending ?? false;
             RunwayInfo end = RunwayOccupancy.AlignedEnd(aircraft.TrueTrack.Degrees, rwy.Runway);
             RunwayUseKind? kind = RunwayOccupancy.Classify(aircraft, end, rwy.Layout)?.Kind;
-            bool clear = RunwayCrossingGate.IsClear(crosser, rwy.Runway, [crosser, aircraft], rwy.Layout, out string reason);
+            bool clear = RunwayCrossingGate.IsClear(
+                crosser,
+                rwy.Runway,
+                [crosser, aircraft],
+                new CrossingSite(rwy.Layout, null, null),
+                out string reason
+            );
             bool onPavement = RunwayOccupancy.IsWithinPavement(aircraft.Position, rwy.Runway);
             string row =
                 FormattableString.Invariant($"t={t} {phase.Name} gs={aircraft.GroundSpeed:F2} kt hdg={aircraft.TrueHeading.Degrees:F1} ")
@@ -286,7 +292,13 @@ public class ForcedRolloutBacktrackCrossingGateTests(ITestOutputHelper output)
         RunwayInfo end = RunwayOccupancy.AlignedEnd(restoredAircraft.TrueTrack.Degrees, rwy.Runway);
         Assert.True(restoredExit.IsBacktracking, "the restored exit lost its backtrack latch");
         Assert.Equal(RunwayUseKind.OnSurface, RunwayOccupancy.Classify(restoredAircraft, end, rwy.Layout)?.Kind);
-        bool clear = RunwayCrossingGate.IsClear(crosser, rwy.Runway, [crosser, restoredAircraft], rwy.Layout, out string reason);
+        bool clear = RunwayCrossingGate.IsClear(
+            crosser,
+            rwy.Runway,
+            [crosser, restoredAircraft],
+            new CrossingSite(rwy.Layout, null, null),
+            out string reason
+        );
         Assert.False(clear, $"the crossing gate opened to the restored backtracking aircraft: {reason}");
     }
 

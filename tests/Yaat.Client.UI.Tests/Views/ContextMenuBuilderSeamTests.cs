@@ -108,6 +108,7 @@ public class ContextMenuBuilderSeamTests
             "COMMANDS",
             "Command…",
             "Note…",
+            "Flag…",
             "All Commands",
             "Favorite Commands",
             "---",
@@ -139,6 +140,7 @@ public class ContextMenuBuilderSeamTests
             "---",
             "Command…",
             "Note…",
+            "Flag…",
             "---",
             "Favorite Commands",
             "All Commands",
@@ -185,11 +187,11 @@ public class ContextMenuBuilderSeamTests
         return DataGridView.BuildAircraftMenu(main, new DataGrid(), shadow, null, [shadow]);
     }
 
-    /// <summary>The top-level items after the header (Command…, Note… and their separator).</summary>
+    /// <summary>The top-level items after the header (Command…, Note…, Flag… and their separator).</summary>
     private static List<string> AfterHeader(ContextMenu menu)
     {
         List<string> sequence = Sequence(menu);
-        return sequence[(sequence.IndexOf("Note…") + 2)..];
+        return sequence[(sequence.IndexOf("Flag…") + 2)..];
     }
 
     /// <summary>The Display submenu, last in All Commands, of a menu that offers one.</summary>
@@ -268,6 +270,7 @@ public class ContextMenuBuilderSeamTests
             "COMMANDS",
             "Command…",
             "Note…",
+            "Flag…",
             "All Commands",
             "Favorite Commands",
             "---",
@@ -311,6 +314,7 @@ public class ContextMenuBuilderSeamTests
             "COMMANDS",
             "Command…",
             "Note…",
+            "Flag…",
             "All Commands",
             "Favorite Commands",
             "---",
@@ -356,6 +360,7 @@ public class ContextMenuBuilderSeamTests
             "---",
             "Command…",
             "Note…",
+            "Flag…",
             "---",
             "Favorite Commands",
             "---",

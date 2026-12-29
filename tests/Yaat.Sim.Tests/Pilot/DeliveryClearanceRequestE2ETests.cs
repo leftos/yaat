@@ -394,14 +394,12 @@ public class DeliveryClearanceRequestE2ETests
     [Fact]
     public void ClearanceObtained_RoundTripsInTheSnapshot()
     {
-        var ops = new AircraftGroundOps { ClearanceObtainedAtSeconds = 125, TakeoffRollStartedAtSeconds = 300 };
+        var ops = new AircraftGroundOps { ClearanceObtainedAtSeconds = 125 };
 
         var restored = AircraftGroundOps.FromSnapshot(ops.ToSnapshot(), null);
         Assert.Equal(125, restored.ClearanceObtainedAtSeconds);
-        Assert.Equal(300, restored.TakeoffRollStartedAtSeconds);
         var empty = AircraftGroundOps.FromSnapshot(new AircraftGroundOps().ToSnapshot(), null);
         Assert.Null(empty.ClearanceObtainedAtSeconds);
-        Assert.Null(empty.TakeoffRollStartedAtSeconds);
     }
 
     [Fact]

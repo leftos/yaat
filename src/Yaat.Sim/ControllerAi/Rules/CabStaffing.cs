@@ -3,8 +3,9 @@ using Yaat.Sim.Data;
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
-/// Whether a Local position is held at an airport — by an active AI position or by a human on a catalog Local position.
-/// When nobody holds it the cab is combined: Ground works the runway itself and there is no tower to transfer to.
+/// Whether a Local position is worked at an airport — by an active AI position, by a human on a catalog Local position, or by
+/// somebody in a room whose host says a person works an unstaffed tower (<see cref="IAiStaffing.PersonWorksUnstaffedTower"/>).
+/// When nobody works it the cab is combined: Ground works the runway itself and there is no tower to transfer to.
 /// </summary>
 public static class CabStaffing
 {
@@ -20,7 +21,18 @@ public static class CabStaffing
             return true;
         }
 
-        return LocalCatalog(scope, airport).Any(p => scope.Tick.Staffing.IsHumanHeld(p));
+        IReadOnlyList<AiPositionConfig> catalog = LocalCatalog(scope, airport);
+        return (scope.Tick.Staffing.PersonWorksUnstaffedTower && (catalog.Count > 0)) || catalog.Any(p => scope.Tick.Staffing.IsHumanHeld(p));
+    }
+
+    /// <summary>
+    /// The Local position a pilot at the airport is told to contact, by callsign: the catalog's first, while somebody works one.
+    /// Null while nobody does (a combined cab, §2-1-17.a) and at a field with no tower cab.
+    /// </summary>
+    public static string? TowerCallsign(AiRuleScope scope, string airport)
+    {
+        bool towered = (scope.Tick.Scenario.ArtccConfig is { } config) && AiPositionResolver.IsTowered(config, airport);
+        return (towered && LocalIsStaffed(scope, airport) && (LocalCatalog(scope, airport) is [var local, ..])) ? local.Callsign : null;
     }
 
     /// <summary>The catalog's Local positions covering the airport, in the resolver's order; empty without an ARTCC config.</summary>

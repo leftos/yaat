@@ -535,14 +535,17 @@ public static class CommandParser
 
     private static List<ParsedCommand>? ParseCommandList(string input, string? aircraftRoute, FixResolutionContext ctx, TextWriter? debugLog = null)
     {
-        // SAY, TIMER and BM consume their entire remainder as literal text, and ARWY's runway list may be
-        // comma-separated — don't split on comma
+        // SAY, TIMER, BM and FLAG consume their entire remainder as literal text, ARWY's runway list may be
+        // comma-separated, and STBY/STANDBY absorb the rest of the line as their reason — don't split on comma
         string trimmedInput = input.TrimStart();
         if (
             StartsWithRegisteredAlias(trimmedInput, Say)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Timer)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Bookmark)
+            || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.Flag)
             || StartsWithRegisteredAlias(trimmedInput, CanonicalCommandType.ActiveRunways)
+            || StartsWithAlias(trimmedInput, "STBY")
+            || StartsWithAlias(trimmedInput, "STANDBY")
         )
         {
             PR cmd = Parse(input.Trim(), aircraftRoute, ctx);
@@ -613,12 +616,7 @@ public static class CommandParser
     {
         foreach (string alias in CommandRegistry.AliasesFor(type))
         {
-            if (input.Length <= alias.Length)
-            {
-                continue;
-            }
-
-            if ((input[alias.Length] == ' ') && (input.StartsWith(alias, StringComparison.OrdinalIgnoreCase)))
+            if (StartsWithAlias(input, alias))
             {
                 return true;
             }
@@ -626,6 +624,16 @@ public static class CommandParser
 
         return false;
     }
+
+    private static bool StartsWithAlias(string input, string alias) =>
+        (input.Length > alias.Length) && (input[alias.Length] == ' ') && input.StartsWith(alias, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="verb"/> is the STBY or STANDBY spelling, the two aliases that take the optional standby reason
+    /// text.
+    /// </summary>
+    internal static bool TakesStandbyReason(string verb) =>
+        (string.Equals(verb, "STBY", StringComparison.OrdinalIgnoreCase)) || (string.Equals(verb, "STANDBY", StringComparison.OrdinalIgnoreCase));
 
     private static (BlockCondition Condition, string Remainder)? ParseLvCondition(string input)
     {
@@ -872,6 +880,12 @@ public static class CommandParser
             return TryConcatenation(upper);
         }
 
+        // Only STBY and STANDBY take the optional reason text; ROGER and RGR stay bare, refused as an unsupported command.
+        if ((type == AcknowledgePilotContact) && (arg is not null))
+        {
+            return TakesStandbyReason(verb) ? PR.Ok(new AcknowledgePilotContactCommand { Reason = arg }) : PR.Ok(new UnsupportedCommand(trimmed));
+        }
+
         PR result = ParseByType(type, arg, aircraftRoute, trimmed, ctx);
         if (!result.IsSuccess)
         {
@@ -944,6 +958,7 @@ public static class CommandParser
             WaitDistance => ParseWaitDistance(arg),
             CanonicalCommandType.Timer => ParseTimer(arg),
             CanonicalCommandType.Bookmark => ParseBookmark(arg),
+            CanonicalCommandType.Flag => ParseFlag(arg),
             SpawnNow when arg is null => PR.Ok(new SpawnNowCommand()),
             SpawnDelay => ParseInt(arg, s => new SpawnDelayCommand(s)),
             HoldForRelease when arg is { Length: > 0 } => PR.Ok(new HoldForReleaseCommand(arg.Trim().ToUpperInvariant())),
@@ -1354,7 +1369,8 @@ public static class CommandParser
                 or CrossRunway
                 or HoldShort
                 or Follow
-                or Say;
+                or Say
+                or AcknowledgePilotContact;
     }
 
     internal static bool IsAltitudeArg(string arg) => AltitudeResolver.IsAltitudeShape(arg);
@@ -3530,6 +3546,9 @@ public static class CommandParser
             _ => PR.Ok(new BookmarkCommand(BookmarkAction.Add, null, trimmed)),
         };
     }
+
+    /// <summary>Parses the FLAG argument: the whole remainder is the note, and there must be one.</summary>
+    private static PR ParseFlag(string? arg) => string.IsNullOrWhiteSpace(arg) ? PR.Fail("FLAG requires a note") : PR.Ok(new FlagCommand(arg.Trim()));
 
     private static PR ParseBookmarkDelete(string rest)
     {

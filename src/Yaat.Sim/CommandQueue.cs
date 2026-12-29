@@ -232,6 +232,9 @@ public class TrackedCommand
         };
 }
 
+/// <summary>How a queued block reads: its two descriptions, condition label included, and the text it is built again from.</summary>
+internal readonly record struct CommandBlockText(string Description, string NaturalDescription, string? Source);
+
 public class CommandBlock
 {
     /// <summary>
@@ -286,6 +289,52 @@ public class CommandBlock
         Description = DescriptionPrefix + Description;
         NaturalDescription = NaturalDescriptionPrefix + NaturalDescription;
     }
+
+    /// <summary>
+    /// This waiting block with only its commands at <paramref name="indices"/> (<paramref name="parsed"/>), its condition, how far
+    /// that has come and what its transmission gave it kept. It has no apply action: like a restored block's, that is built from
+    /// <paramref name="text"/>'s source on the next physics tick.
+    /// </summary>
+    internal CommandBlock WithOnly(List<int> indices, List<ParsedCommand> parsed, CommandBlockText text, CommandDimension dimensions) =>
+        new()
+        {
+            Trigger = Trigger,
+            TriggerMet = TriggerMet,
+            TriggerClosestApproach = TriggerClosestApproach,
+            TriggerMissed = TriggerMissed,
+            TriggerCrossingObserved = TriggerCrossingObserved,
+            TriggerTerminatorObserved = TriggerTerminatorObserved,
+            TriggerClimbObserved = TriggerClimbObserved,
+            TriggerDepartureEnd = TriggerDepartureEnd,
+            TriggerPatternExitObserved = TriggerPatternExitObserved,
+            FollowsFinishedDirect = FollowsFinishedDirect,
+            IsWaitBlock = parsed.Exists(command => command is Yaat.Sim.Commands.WaitCommand or Yaat.Sim.Commands.WaitDistanceCommand),
+            WaitRemainingSeconds = WaitRemainingSeconds,
+            WaitRemainingDistanceNm = WaitRemainingDistanceNm,
+            Commands = [.. indices.Select(i => Commands[i])],
+            ParsedCommands = parsed,
+            Dimensions = dimensions,
+            Description = text.Description,
+            NaturalDescription = text.NaturalDescription,
+            DescriptionPrefix = DescriptionPrefix,
+            NaturalDescriptionPrefix = NaturalDescriptionPrefix,
+            SourceCommandText = text.Source,
+            HasTrackCommand = parsed.Exists(TrackEngine.IsTrackCommand),
+            TrackApplied = TrackApplied,
+            HasDeleteCommand = parsed.Exists(command => command is DeleteCommand),
+            IsScenarioScripted = IsScenarioScripted,
+            IsControllerAi = IsControllerAi,
+            FacilityHint = FacilityHint,
+            TransmissionId = TransmissionId,
+            GivenInTransmission = GivenInTransmission,
+            IsNavigationFollowUp = IsNavigationFollowUp,
+            CrossingsClearedInTransmission = CrossingsClearedInTransmission,
+            CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
+        };
+
+    /// <summary>The condition label at the head of each of the block's descriptions, read from the text when a restore lost it.</summary>
+    internal (string Description, string Natural) ConditionLabels() =>
+        (LabelOf(DescriptionPrefix, Description), LabelOf(NaturalDescriptionPrefix, NaturalDescription));
 
     private static string LabelOf(string prefix, string description)
     {
@@ -432,7 +481,7 @@ public class CommandBlock
     /// Original canonical command text that produced this block.
     /// Used by snapshot serialization to re-derive <see cref="ApplyAction"/> on restore.
     /// </summary>
-    public string? SourceCommandText { get; init; }
+    public string? SourceCommandText { get; internal set; }
 
     /// <summary>
     /// True when this block contains a track command (HO/TRACK/DROP/ACCEPT/…). Track commands are not
@@ -493,6 +542,16 @@ public class CommandBlock
     /// rebuilt <see cref="ApplyAction"/> stamps the id the live dispatch would have.
     /// </summary>
     public int TransmissionId { get; init; }
+
+    /// <summary>
+    /// The transmission this block's deferral was given in (<see cref="Commands.DispatchContext.GivenInTransmission"/>), which it
+    /// keeps when it fires; null for a block queued without one and in an older snapshot. It never chains blocks:
+    /// <see cref="TransmissionId"/> does. Serialized.
+    /// </summary>
+    public int? GivenInTransmission { get; internal set; }
+
+    /// <summary>The transmission in which the controller gave this block, which orders it among other instructions.</summary>
+    internal int GivenTransmissionId => GivenInTransmission ?? TransmissionId;
 
     /// <summary>
     /// True only for the block a JRADO, JRADI, JAWY or DEPART dispatch inserts behind itself (<see cref="CommandQueue.InsertFollowUp"/>)
@@ -567,6 +626,7 @@ public class CommandBlock
             IsControllerAi = IsControllerAi,
             FacilityHint = FacilityHint,
             TransmissionId = TransmissionId,
+            GivenInTransmission = GivenInTransmission,
             IsPassed = IsPassed,
             IsNavigationFollowUp = IsNavigationFollowUp,
             FollowsFinishedDirect = FollowsFinishedDirect,
@@ -607,6 +667,7 @@ public class CommandBlock
             IsControllerAi = dto.IsControllerAi,
             FacilityHint = dto.FacilityHint,
             TransmissionId = dto.TransmissionId,
+            GivenInTransmission = dto.GivenInTransmission,
             IsPassed = dto.IsPassed,
             IsNavigationFollowUp = dto.IsNavigationFollowUp,
             FollowsFinishedDirect = dto.FollowsFinishedDirect,
@@ -632,10 +693,12 @@ public class CommandQueue
 
     /// <summary>
     /// Queues <paramref name="followUp"/> directly behind <see cref="Applying"/>, ahead of the later blocks of its chain, so
-    /// the next block waits on the follow-on; appends when no block is applying or the applying block is not in the queue.
+    /// the next block waits on the follow-on; appends when no block is applying or the applying block is not in the queue. It counts
+    /// as given when the applying block was.
     /// </summary>
     internal void InsertFollowUp(CommandBlock followUp)
     {
+        followUp.GivenInTransmission = Applying?.GivenInTransmission;
         int index = (Applying is { } applying) ? Blocks.IndexOf(applying) : -1;
         if (index < 0)
         {
@@ -1079,214 +1142,6 @@ internal ref struct TransmissionSet
     }
 
     public readonly bool Contains(int transmissionId) => _saturated || _storage[.._count].Contains(transmissionId);
-}
-
-/// <summary>
-/// A parsed compound command whose execution is deferred by a WAIT timer.
-/// Ticks independently of the phase system; when expired, the payload dispatches
-/// fresh through <see cref="Commands.CommandDispatcher.DispatchCompound"/>.
-/// </summary>
-public sealed class DeferredDispatch
-{
-    public double RemainingSeconds { get; set; }
-    public double RemainingDistanceNm { get; set; }
-    public bool IsDistanceBased { get; }
-    public Commands.CompoundCommand Payload { get; }
-
-    /// <summary>
-    /// When non-null, this deferred dispatch is gated on a give-way condition:
-    /// the payload dispatches only after the named aircraft has passed.
-    /// </summary>
-    public string? GiveWayTarget { get; init; }
-
-    /// <summary>
-    /// Original canonical command text (including the WAIT prefix) that produced this dispatch.
-    /// Used by snapshot serialization to re-derive the payload on restore.
-    /// </summary>
-    public string? SourceText { get; init; }
-
-    /// <summary>
-    /// True when this is an automatic pilot-reaction delay (the command-run delay) rather than a
-    /// controller-authored WAIT/BEHIND. Reaction delays fire silently (no "[Deferred]" terminal line):
-    /// the controller already saw the "complying in Ns" acknowledgement when the command was issued.
-    /// </summary>
-    public bool IsReactionDelay { get; init; }
-
-    /// <summary>
-    /// True when the deferral was created during a scenario-scripted (preset) dispatch rather
-    /// than a live/replayed controller command. Propagated into the re-dispatch context so a
-    /// preset WAIT/BEHIND payload firing on the ground does not falsely mark
-    /// <see cref="AircraftState.HasMadeInitialContact"/>. Defaults false (live/controller origin).
-    /// </summary>
-    public bool IsScenarioScripted { get; init; }
-
-    /// <summary>
-    /// True when an AI controller's dispatch created the deferral (<see cref="Commands.DispatchContext.IsControllerAi"/>), propagated into
-    /// the re-dispatch context so a waited or reaction-delayed AI <c>CT</c> still retunes the pilot. Defaults false.
-    /// </summary>
-    public bool IsControllerAi { get; init; }
-
-    /// <summary>
-    /// True on the reaction delay that marked its pilot as told to leave (<see cref="AircraftState.IsToldToLeave"/>): the student's
-    /// contact it holds set <see cref="AircraftState.TunedPosition"/> to <see cref="TrackOwner.Elsewhere"/> at issue. A fire that
-    /// retunes the pilot nowhere drops that mark. Snapshot-serialized.
-    /// </summary>
-    public bool MarkedToldToLeave { get; set; }
-
-    /// <summary>
-    /// The resolved facility hint of the dispatch that created this deferral (<see cref="Commands.DispatchContext.FacilityHint"/>:
-    /// the issuing position's facility, else the student position's). Propagated into the re-dispatch context when the
-    /// deferral fires, so a deferred <c>CT</c> resolves a callsign in the issuing facility. Defaults null, so an older
-    /// snapshot and a preset/scripted deferral fall back to the student position's facility.
-    /// </summary>
-    public string? FacilityHint { get; init; }
-
-    /// <summary>
-    /// A reaction delay's pilot answers to the REPORT REACHING / LEAVING requests in its transmission's first block, one per
-    /// report (by trigger and altitude), decided when the transmission was issued and read back, and obeyed when the delay
-    /// fires (<see cref="Commands.DispatchContext.ReportPledges"/>); empty for any other deferral. Snapshot-serialized.
-    /// </summary>
-    public IReadOnlyList<ReportPledge> ReportPledges { get; init; } = [];
-
-    /// <summary>
-    /// A reaction delay's overtakes, in issue order: the commands issued during it that take axes from it. What one takes from the
-    /// part that would apply at once is cut before the dispatch (<see cref="Commands.CommandDispatcher.CutOvertaken"/>), and what it
-    /// takes from the blocks and deferrals the dispatch leaves pending goes once it has fired
-    /// (<see cref="Commands.CommandDispatcher.ApplyOvertakes"/>). Empty for any other deferral. Snapshot-serialized.
-    /// </summary>
-    public List<Commands.Overtake> OvertakenBy { get; init; } = [];
-
-    /// <summary>
-    /// The position the payload acts as when it fires (<see cref="Commands.DispatchContext.ActingAs"/> when the deferral was
-    /// created): resolved once from a scenario preset's leading <c>AS {tcp}</c>, or the issuer of a controller's typed line;
-    /// null when there is no acting identity. Snapshot-serialized and restored as it was, never re-resolved.
-    /// </summary>
-    public TrackOwner? ActingAs { get; init; }
-
-    /// <summary>
-    /// A reaction delay's: the pilot request this command answered when it was accepted, reopened when the command is refused at the
-    /// end of the delay (<see cref="PilotRequestTracker.ReopenRefused"/>). Null when it answered none, or another answer has come
-    /// since. Snapshot-serialized.
-    /// </summary>
-    public ClosedPilotRequest? ClosedRequest { get; set; }
-
-    public DeferredDispatch(double seconds, Commands.CompoundCommand payload)
-    {
-        RemainingSeconds = seconds;
-        Payload = payload;
-    }
-
-    public DeferredDispatch(Commands.CompoundCommand payload, double distanceNm)
-    {
-        IsDistanceBased = true;
-        RemainingDistanceNm = distanceNm;
-        Payload = payload;
-    }
-
-    public DeferredDispatch(Commands.CompoundCommand payload, string giveWayTarget)
-    {
-        GiveWayTarget = giveWayTarget;
-        Payload = payload;
-    }
-
-    public DeferredDispatchDto ToSnapshot() =>
-        new()
-        {
-            RemainingSeconds = RemainingSeconds,
-            RemainingDistanceNm = RemainingDistanceNm,
-            IsDistanceBased = IsDistanceBased,
-            GiveWayTarget = GiveWayTarget,
-            SourceText = SourceText,
-            IsReactionDelay = IsReactionDelay,
-            IsScenarioScripted = IsScenarioScripted,
-            IsControllerAi = IsControllerAi,
-            MarkedToldToLeave = MarkedToldToLeave,
-            FacilityHint = FacilityHint,
-            ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
-            OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
-            ActingAs = ActingAs?.ToSnapshot(),
-            ClosedRequest = ClosedRequest?.ToSnapshot(),
-        };
-
-    public static DeferredDispatch? FromSnapshot(DeferredDispatchDto dto, string? aircraftRoute, Commands.FixResolutionContext ctx)
-    {
-        if (dto.SourceText is null)
-        {
-            return null;
-        }
-
-        // Re-parse with the aircraft's filed route so a route-relative DCT/ADCT/TLDCT payload resolves to the same
-        // fixes it did live (the aviation arm parses with the route via ActionArms.Aviation). Without it the payload
-        // resolves to only the typed fix, flipping ApplyDirectTo's single-fix TryPreserveProcedure branch on fire and
-        // diverging a rewind/reconstruction from the live session. Mirrors RehydrateRestoredBlock and
-        // ResolveTrackCommandsForBlock, which also reparse with the route. The aircraft's airports resolve a payload fix
-        // that is only a CIFP terminal waypoint of its destination or departure, as the live parse did. A flown-route alias the
-        // payload still holds is kept, to be picked when it fires.
-        ParseResult<CompoundCommand> parseResult = Commands.CommandParser.ParseCompound(
-            dto.SourceText,
-            aircraftRoute,
-            ctx: ctx with
-            {
-                AcceptsFlownAliases = true,
-            }
-        );
-        if (!parseResult.IsSuccess)
-        {
-            return null;
-        }
-
-        // SourceText is the whole original command, gate included ("WAIT 120 RWY 18L TAXI N B"), so the re-parsed
-        // compound must have that gate stripped exactly the way the dispatch path stripped it. Without this the
-        // restored payload re-enters the deferral path when it fires — a WAIT restarts its full countdown, and a
-        // BEHIND whose target has since been deleted is rejected and its clearance discarded. Reaction delays store
-        // the whole command as their payload and carry no gate, so they are left intact.
-        CompoundCommand payload = parseResult.Value!;
-        if (!dto.IsReactionDelay && Commands.CommandDispatcher.StripDeferralGateBlocks(payload) is { } payloadBlocks)
-        {
-            // Mirror the dispatch path's SourceText handling: the give-way payload carries the original text, the
-            // WAIT payload does not.
-            payload = new Commands.CompoundCommand(payloadBlocks) { SourceText = dto.GiveWayTarget is not null ? dto.SourceText : null };
-        }
-
-        TrackOwner? actingAs = (dto.ActingAs is { } owner) ? TrackOwner.FromSnapshot(owner) : null;
-        if (dto.GiveWayTarget is not null)
-        {
-            return new DeferredDispatch(payload, dto.GiveWayTarget)
-            {
-                SourceText = dto.SourceText,
-                IsScenarioScripted = dto.IsScenarioScripted,
-                IsControllerAi = dto.IsControllerAi,
-                FacilityHint = dto.FacilityHint,
-                ActingAs = actingAs,
-            };
-        }
-
-        if (dto.IsDistanceBased)
-        {
-            return new DeferredDispatch(payload, dto.RemainingDistanceNm)
-            {
-                SourceText = dto.SourceText,
-                IsScenarioScripted = dto.IsScenarioScripted,
-                IsControllerAi = dto.IsControllerAi,
-                FacilityHint = dto.FacilityHint,
-                ActingAs = actingAs,
-            };
-        }
-
-        return new DeferredDispatch(dto.RemainingSeconds, payload)
-        {
-            SourceText = dto.SourceText,
-            IsReactionDelay = dto.IsReactionDelay,
-            IsScenarioScripted = dto.IsScenarioScripted,
-            IsControllerAi = dto.IsControllerAi,
-            MarkedToldToLeave = dto.MarkedToldToLeave,
-            FacilityHint = dto.FacilityHint,
-            ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
-            OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
-            ActingAs = actingAs,
-            ClosedRequest = (dto.ClosedRequest is { } closed) ? ClosedPilotRequest.FromSnapshot(closed) : null,
-        };
-    }
 }
 
 /// <summary>

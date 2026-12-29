@@ -16,7 +16,7 @@ Lessons from ZOA's SFO Ground familiarization video, checked against the SFO SOP
 | L2 | A push faces the aircraft the way its taxi out goes. | S1 E2, E3, E4 | GroundBrain push rule (confirmed) | Open |
 | L3 | A push onto a non-movement taxilane is at the pilot's discretion; Ground does not own the ramp. | S1 E2 (YAAT-1240) | GroundBrain push rule; pilot readback | Open |
 | L4 | A taxi route starts at the first movement-area taxiway; non-movement taxilanes are not issued (the last one only to pick the ramp exit, rarely worth it). | S1 E5 | GroundBrain taxi-route rule | Open |
-| L5 | The full-length connector is left out when it is a numbered variation of the taxiway before it ("30 via U, W", not W1); kept when it is not ("28R via C, B"). | S1 E5 (7110.65) | GroundBrain taxi phraseology | Open |
+| L5 | The full-length connector is left out when it is a numbered variation of the taxiway before it ("30 via U, W", not W1); kept when it is not ("28R via C, B"). | S1 E5 (7110.65) | GroundBrain taxi phraseology | Applied |
 | L6 | A taxier close behind company on the same route gets "runway N, follow company" instead of a route. | S1 E7 (YAAT-1242) | GroundBrain sequencing rule | Open |
 | L7 | Transfer a departure to Tower as soon as it is sequenced: once Ground can no longer change its order to the runway (OAK: on W east of U toward W1), not at the hold-short. | S1 E10, E13, E17 | GroundBrain transfer rule; KOAK.json sequencing point | Open |
 | L8 | OAK's standard taxi-in from 30 to the passenger terminal (all gates) is W, V, T: U is kept for southbound departures, B for cargo (FedEx ramp, spots A/B to 30, light cargo to 28L). | S1 E16 | KOAK.json standard routes | Open |

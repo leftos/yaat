@@ -248,6 +248,8 @@ Do not wait for the sim to solve the next control action. Solo pilots can call, 
 
 You work your own position and the positions you choose below it (the Session setup popup at load, or Session settings › Positions you work); YAAT simulates the rest. A Ground student gets no tower calls: a silent simulated tower clears the departures you transfer with `CT` or `MON` for takeoff and clears arrivals to land, which then call you for taxi-in. An IFR departure with no clearance yet asks a Ground student for it first (a VFR departure's departure request reaches you only when you also work Delivery), unless an AI or online controller works Delivery or Ground there.
 
+The simulated tower's takeoff clearance can also wait for wake behind any earlier departure on that runway or a parallel, up to 3 minutes behind a heavy on a close parallel; wake behind live traffic is not timed yet.
+
 Solo pilots make calls when the scenario and phase call for them. Common examples:
 
 - Parked departures call ready to taxi after the initial delay.

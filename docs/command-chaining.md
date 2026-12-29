@@ -220,6 +220,12 @@ A pattern-exit departure (`MRC`/`MLC`/`MRD`/`MLD`) with any direct flies the exi
 
 A block whose trigger can no longer fire (`CTOC`, a rejected takeoff, a helicopter cancelled into a hover) is marked `TriggerMissed` and dropped with the rest of its transmission: `{callsign} {source}: unable — no longer cleared for takeoff — rest of transmission discarded: {rest}`; the `OTG` missed block (landed full stop) uses the same "rest of transmission discarded" format (`FlightPhysics.DiscardMissedTriggerBlocks`). A direct behind a pattern exit fires only once the `PatternExitPhase` completed; an exit replaced before it completes (MLT/MRT, a pattern entry, a vector) drops the direct with `{callsign} {source}: unable — the pattern exit was cancelled — rest of transmission discarded: {rest}` (`CommandBlock.TriggerPatternExitObserved`). A reaction-delayed vector drops the waiting direct as an immediate one does.
 
+An `OTG` block can also be taken before it fires. An IFR go-around outside a traffic pattern removes its heading and altitude and flies them; what is left stays queued (`CommandDispatcher.TakeOnTheGoClimbOut`, [phases.md](phases.md)).
+
+A `GA` with its own lateral instruction drops the lateral and altitude commands of the block and its chain, as does a later approach clearance (`DropOnTheGoGivenBefore`). A later `CLAND`, `CLANDF` or `LAHSO` drops the whole block and its chain (`CommandDispatcher.EndingOnTheGo`). Each warns `queue cleared by …`.
+
+Earlier and later go by when the controller gave each instruction, not by when a delay let it apply. Both drops also cut transmissions still deferred (`CutPendingOnTheGo`), rewriting their source text so that a snapshot restore does not bring the cut part back. Text that cannot be written to read back is kept whole, with a warning in the log.
+
 A takeoff clearance chained with `MLT`/`MRT` (`CTO, MLT 28L`, or an unconditioned next block `CTO; MLT 28L`) is the opposite case: `CommandDispatcher.FoldTrafficDirectionIntoTakeoffClearance` rewrites it at dispatch time into the closed-traffic modifier `CTO MLT 28L` (recorded text and client parse unchanged). Only a plain `CTO` folds; one carrying another departure is refused whole with *"Conflicting departure instructions: … ; use CTO MLT 28L"*. A standalone `MLT`/`MRT` on the ground before a takeoff clearance is refused by `PatternCommandHandler`.
 
 Both parsers (`CommandSchemeParser.ParseCompound` on the client, `CommandParser.ParseCompound` on the server) also refuse

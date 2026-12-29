@@ -697,9 +697,9 @@ public static partial class GroundCommandHandler
     /// (<see cref="TaxiRouteReadbackSource.LeftRunwayBar"/>), and the crossing bound to the LAHSO hold it is in
     /// (<see cref="LahsoBoundCrossing(TaxiRoute, AircraftState)"/>), which that hold's own CROSS reads.
     /// </summary>
-    private static List<HoldShortPoint> SilentBarsOf(TaxiRouteReadbackSource source, TaxiRoute route)
+    private static List<HoldShortPoint> SilentBarsOf(HoldShortPoint? leftRunwayBar, TaxiRoute route, AircraftState aircraft)
     {
-        HoldShortPoint?[] bars = [source.LeftRunwayBar, LahsoBoundCrossing(route, source.Aircraft)];
+        HoldShortPoint?[] bars = [leftRunwayBar, LahsoBoundCrossing(route, aircraft)];
         return [.. bars.OfType<HoldShortPoint>()];
     }
 

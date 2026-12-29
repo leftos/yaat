@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the AI commanded, said and why, in the terminal (YAAT-4481)</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("fonts/Inter-Regular.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("fonts/Inter-SemiBold.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("fonts/Inter-Bold.woff2"); }
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Regular.woff2"); }
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-arrow.woff2"); unicode-range: U+21D2; }
+  /* The client's Dark palette: src/Yaat.Client.Strips/Theming/Palette.axaml. */
+  :root {
+    --window: #1C1D20; --surface: #252629; --raised: #2D2F33; --console: #16171A; --border: #3A3C41; --divider: #34363B;
+    --text: #ECEDEF; --subtle: #9DA3AD; --accent: #8EB8FF; --hover: #2F4A6E; --selected: #2D5B86; --alt: rgba(255, 255, 255, .1);
+    --chip-on: #101114; --say: #32CD32; --ctl: #60A5FA; --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1904px; background: var(--window); color: var(--text); font: 12px/16px "Inter", "Segoe UI", sans-serif; }
+  h1 { font-size: 24px; line-height: 30px; margin: 0 0 4px; }
+  .intro { font-size: 16px; line-height: 23px; color: #C9CDD3; margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: 916px 916px; gap: 24px; align-items: start; }
+  h2 { margin: 0 0 10px; font-size: 18px; line-height: 25px; font-weight: 600; }
+  .second { margin-top: 26px; }
+
+  .terminal { position: relative; border: 1px solid var(--border); border-radius: 6px; background: var(--console); }
+  .thead { display: flex; align-items: center; height: 33px; padding: 0 14px 0 8px; background: var(--raised); border-bottom: 1px solid var(--divider); border-radius: 5px 5px 0 0; }
+  .thead .name { font-weight: 700; color: var(--subtle); margin-right: 8px; }
+  .filter { width: 140px; height: 20px; border: 1px solid #9A9B9D; border-radius: 3px; background: #1F2023; color: #8E9094; font-size: 11px; line-height: 18px; padding: 0 4px; }
+  .chips { margin-left: auto; display: flex; gap: 2px; align-items: center; font-size: 11px; }
+  .clk { background: #4B4D51; color: #B4B9C1; border-radius: 3px; padding: 1px 4px; line-height: 16px; }
+  .chip { border: 1px solid var(--border); background: var(--raised); border-radius: 10px; padding: 1px 8px; line-height: 16px; }
+  .chip.on { background: var(--chip-on); border-color: var(--accent); }
+  .log { font-family: var(--mono); font-size: 14px; line-height: 19px; padding: 4px; }
+  .line { white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+  .CMD { color: #FFFFFF; }
+  .SAY { color: var(--say); }
+  .CTL { color: var(--ctl); }
+  .why { color: var(--subtle); padding-left: 20ch; }
+
+  table { border-collapse: collapse; width: 1856px; font-size: 14px; line-height: 20px; }
+  th { text-align: left; color: var(--subtle); font-weight: 600; }
+  th, td { padding: 5px 16px 5px 0; border-bottom: 1px solid var(--divider); vertical-align: top; }
+  td:first-child { font-family: var(--mono); white-space: pre; }
+</style>
+</head>
+<body>
+<h1>Chosen: each AI command shows what was commanded, what the controller says, and why</h1>
+<p class="intro">OAK ground. AI = the AI Ground controller, AB = the instructor. White is the command, blue is the controller's voice, green is the pilots, dim is the reason. Drawn at font size 14, with the RSP filter off and pilots' read-backs left out.</p>
+<div class="cols">
+  <section class="lane" id="all-on">
+    <h2>Everything on</h2>
+    <div class="terminal" data-say="1" data-why="1"></div>
+  </section>
+  <div>
+    <section class="lane" id="why-off">
+      <h2>Why off: only the reasons go</h2>
+      <div class="terminal" data-say="1" data-why="0"></div>
+    </section>
+    <section class="lane second" id="say-why-off">
+      <h2>SAY and Why off: only the commands stay; SAY hides pilots and controllers alike</h2>
+      <div class="terminal" data-say="0" data-why="0"></div>
+    </section>
+  </div>
+</div>
+<section class="lane second" id="reasons">
+  <h2>The reasons: what the code writes today, and the short form shown above</h2>
+  <table><thead><tr><th>Command</th><th>Today</th><th>Short form</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<script>
+  // Pilot: [time, callsign, words]. Instructor: { by: "AB" }. AI: say, short reason, today's reason (ControllerAi/Rules).
+  const LOG = [
+    { at: "10:31:02", who: "SWA919", pilot: "Oakland ground, at gate 29, with information A, request pushback." },
+    { at: "10:31:09", who: "SWA919", cmd: "PUSH TE", say: "Southwest 919, Oakland Ground, pushback at pilot's discretion, call for taxi",
+      why: "way out clear, onto TE", today: "pushback requested; PUSH TE" },
+    { at: "10:31:31", who: "SWA2436", pilot: "Oakland ground, at gate 27, with information A, request pushback." },
+    { at: "10:31:38", who: "SWA2436", cmd: "STBY company B738 pushing off gate 29", say: "Southwest 2436, Oakland Ground, stand by, company 737 pushing off gate 29",
+      why: "SWA919 is pushing in the same ramp area", today: "pushback requested; standby: SWA919 pushing in the same ramp area" },
+    { at: "10:32:10", who: "HAL47", cmd: "SQ 4271", by: "AB" },
+    { at: "10:34:12", who: "SWA919", pilot: "Oakland ground, pushed back from gate 29, with information A, ready to taxi." },
+    { at: "10:34:19", who: "SWA919", cmd: "STBY traffic SWA taxiing southeast on W", say: "Southwest 919, stand by, traffic Southwest taxiing southeast on W",
+      why: "SWA12 is head-on on the route", today: "taxi requested; standby: SWA12 head-on on the route" },
+    { at: "10:34:50", who: "SWA919", cmd: "TAXI TE U W 30", say: "Southwest 919, runway 30, taxi via TE, U, W",
+      why: "runway 30 in use, wind 300 at 12; route clear",
+      today: "ready to taxi answered with runway 30 (wind 300 at 12 kt ⇒ SFOW, best headwind 12 kt (OAK ATCT SOP 4-2.a, 4-2.b, 4-2.b.i))" },
+    { at: "10:35:04", who: "SWA2436", cmd: "PUSH TE", say: "Southwest 2436, pushback at pilot's discretion, call for taxi",
+      why: "way out clear, onto TE" },
+    { at: "10:35:20", who: "JSX176", cmd: "CROSS 28R", say: "Big Stripe 176, cross runway 28R at B",
+      why: "Tower approved, no traffic on runway 28R", today: "Local approved, runway 28R clear (no traffic); cross at B" },
+    { at: "10:35:41", who: "UAL1234", pilot: "Oakland ground, at gate 15, with information A, request pushback." },
+    { at: "10:35:48", who: "UAL1234", cmd: "PUSH T", say: "United 1234, Oakland Ground, pushback onto T approved",
+      why: "way out clear, onto T", today: "pushback requested; PUSH T" },
+    { at: "10:36:30", who: "FDX440", cmd: "DEL", by: "AB" },
+    { at: "10:38:57", who: "SWA919", cmd: "CT OAK_TWR", say: "Southwest 919, contact Tower, 127.2",
+      why: "1187 ft from the runway 30 bar, no crossing ahead", today: "1187 ft from the departure-runway bar, no crossing ahead: transferred to OAK_TWR" },
+  ];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  // TerminalPanelView.FormatEntry
+  const format = (time, kind, initials, callsign, message) => time + "  " + kind.padEnd(4) + (initials ? "  " + initials : "") + "  " + callsign + "  " + message;
+  const CHIPS = say => [["CMD", "#FFFFFF", 1], ["RSP", "#D3D3D3", 0], ["SYS", "#808080", 1], ["SAY", "#32CD32", say], ["WRN", "#FFA500", 1], ["ERR", "#FF0000", 1],
+    ["CHAT", "#00FFFF", 1], ["TDLS", "#FFB000", 1], ["STRP", "#C586C0", 1]];
+  function header(say, why) {
+    const head = el("div", "thead");
+    head.append(el("span", "name", "Terminal"), el("span", "filter", "Filter..."));
+    const chips = el("div", "chips");
+    chips.append(el("span", "clk", "CLK"));
+    for (const [name, color, on] of [["Why", "#ECEDEF", why], ...CHIPS(say)]) chips.append(Object.assign(el("span", "chip" + (on ? " on" : ""), name), { style: "color:" + color }));
+    head.append(chips);
+    return head;
+  }
+  for (const term of document.querySelectorAll(".terminal")) {
+    const say = term.dataset.say === "1", why = term.dataset.why === "1";
+    const log = el("div", "log");
+    const line = (cls, text) => log.append(el("div", "line " + cls, text));
+    for (const e of LOG) {
+      if (e.pilot) { if (say) line("SAY", format(e.at, "SAY", "", e.who, e.pilot)); continue; }
+      line("CMD", format(e.at, "CMD", e.by ?? "AI", e.who, e.cmd));
+      if (say && e.say) line("CTL", format(e.at, "SAY", "AI", e.who, e.say));
+      if (why && e.why) line("why", e.why);
+    }
+    term.append(header(say, why), log);
+  }
+  for (const e of LOG.filter(e => e.today)) {
+    const row = el("tr");
+    row.append(el("td", "", e.cmd), el("td", "", e.today), el("td", "", e.why));
+    document.getElementById("rows").append(row);
+  }
+</script>
+</body>
+</html>

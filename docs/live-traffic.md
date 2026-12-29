@@ -85,7 +85,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
   compound that is not a lone `ASSUME`, then falls through to `DispatchCompoundCore` for the same compound; the result's
   message is prefixed `{callsign} assumed — ` so one line says both things happened (`CommandDispatcher.TryAssumeShadow`).
   A command the seeded state then refuses rolls the assume back (`LiveTrafficAssumer.Rollback` with the `AssumeUndo` token
-  `Assume` captured before seeding: the satellite, the field (`AirportId`), the null phase list, the targets/procedure/approach snapshots and the
+  `Assume` captured before seeding: the satellite, the field (`AirportId`), the null phase list, the tower plan, the targets/procedure/approach snapshots and the
   pending warning/observation/transmission lists), so the aircraft is a shadow again and the refusal carries no prefix; the
   rollback is a pure function of the aircraft and the token — no draw, no record, no host call — so a replay re-derives it.
   A `;`-sequenced compound whose earlier block succeeded and wrote outside that set keeps the write, the same partial-commit

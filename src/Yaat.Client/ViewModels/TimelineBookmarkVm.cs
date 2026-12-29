@@ -26,11 +26,18 @@ public partial class TimelineBookmarkVm : ObservableObject
     /// <summary>Initials of the RPO who created this bookmark; null when unknown (e.g. a legacy recording).</summary>
     public string? CreatorInitials { get; init; }
 
+    /// <summary>Callsign of the aircraft a flag is about; null for a flag about none and for every other bookmark.</summary>
+    public string? Callsign { get; init; }
+
+    /// <summary>Why an AI controller gave that aircraft its last command by then; null when none had.</summary>
+    public string? Reason { get; init; }
+
     public required Action<TimelineBookmarkVm> RenameRequested { private get; init; }
     public required Action<TimelineBookmarkVm> DeleteRequested { private get; init; }
     public required Func<TimelineBookmarkVm, Task> JumpRequested { private get; init; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
     [NotifyPropertyChangedFor(nameof(DisplayName))]
     [NotifyPropertyChangedFor(nameof(ListLabel))]
     [NotifyPropertyChangedFor(nameof(ToolTipText))]
@@ -38,7 +45,22 @@ public partial class TimelineBookmarkVm : ObservableObject
 
     public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture);
 
-    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? $"Bookmark {TimeText}" : Name!;
+    /// <summary>What the bookmark says: the name, after the callsign for a flag about an aircraft; null when it has neither.</summary>
+    public string? Label
+    {
+        get
+        {
+            string? name = string.IsNullOrWhiteSpace(Name) ? null : Name;
+            if (string.IsNullOrWhiteSpace(Callsign))
+            {
+                return name;
+            }
+
+            return name is null ? Callsign : $"{Callsign}: {name}";
+        }
+    }
+
+    public string DisplayName => Label ?? $"Bookmark {TimeText}";
 
     private string CreatorSuffix => string.IsNullOrWhiteSpace(CreatorInitials) ? string.Empty : $"  · {CreatorInitials}";
 
@@ -46,10 +68,20 @@ public partial class TimelineBookmarkVm : ObservableObject
     /// Dropdown row text. Leads with <see cref="Id"/> so the id the <c>BM REN</c>/<c>BM DEL</c>/
     /// <c>BM GO</c> commands take is readable without running <c>BM LIST</c>.
     /// </summary>
-    public string ListLabel => (string.IsNullOrWhiteSpace(Name) ? $"{Id}  {TimeText}" : $"{Id}  {TimeText}  {Name}") + CreatorSuffix;
+    public string ListLabel => (Label is { } label ? $"{Id}  {TimeText}  {label}" : $"{Id}  {TimeText}") + CreatorSuffix;
 
-    public string ToolTipText =>
-        string.IsNullOrWhiteSpace(CreatorInitials) ? $"{TimeText} — {DisplayName}" : $"{TimeText} — {DisplayName} (by {CreatorInitials})";
+    private string ReasonLine => string.IsNullOrWhiteSpace(Reason) ? string.Empty : $"\nWhy: {Reason}";
+
+    /// <summary>The tooltip of this bookmark by itself.</summary>
+    public string OwnToolTipText =>
+        (string.IsNullOrWhiteSpace(CreatorInitials) ? $"{TimeText} — {DisplayName}" : $"{TimeText} — {DisplayName} (by {CreatorInitials})")
+        + ReasonLine;
+
+    /// <summary>The tooltips of every bookmark of this one's whole second, one after another; null when it is alone there.</summary>
+    public string? SecondToolTipText { private get; set; }
+
+    /// <summary>The tooltip of this bookmark's tick. Ticks of one second lie on top of each other, so each names them all.</summary>
+    public string ToolTipText => SecondToolTipText ?? OwnToolTipText;
 
     [SuppressMessage(
         "Performance",

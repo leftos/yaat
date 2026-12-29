@@ -16,6 +16,77 @@ public class CommandSchemeParserAliasTests
         Assert.Equal("SAY HELLO, WORLD", result.CanonicalString);
     }
 
+    [Theory]
+    [InlineData("FLAG x", "FLAG x")]
+    [InlineData("flag a THEN b", "FLAG a THEN b")]
+    [InlineData("FLAG a, b", "FLAG a, b")]
+    [InlineData("FLAG a; b", "FLAG a; b")]
+    [InlineData("FLAG slow AND late", "FLAG slow AND late")]
+    [InlineData("AS 3G FLAG a, b", "AS 3G FLAG a, b")]
+    [InlineData("  FLAG   Why so long  ", "FLAG Why so long")]
+    [InlineData("FLAGS x", null)]
+    [InlineData("FLAG", null)]
+    public void ParseCompound_FlagLine_IsOneNote(string typed, string? canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
+    [Theory]
+    [InlineData("BM Go-around 28R", "BM Go-around 28R")]
+    [InlineData("bm Go-around 28R", "BM Go-around 28R")]
+    [InlineData("bookmark Go-around 28R", "BM Go-around 28R")]
+    [InlineData("BM Go-around, then Hold 28R", "BM Go-around, then Hold 28R")]
+    public void ParseCompound_BookmarkLine_KeepsTheTypedCase(string typed, string canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
+    [Theory]
+    [InlineData("NOTE Watch wake", "NOTE Watch wake")]
+    [InlineData("note Watch wake", "NOTE Watch wake")]
+    [InlineData("FH 270, NOTE Watch Wake", "FH 270, NOTE Watch Wake")]
+    [InlineData("TIMER 90", "TIMER 90")]
+    [InlineData("tmr 45 Call ground", "TIMER 45 Call ground")]
+    [InlineData("TIMER 5:00 check Strips, then call Ground", "TIMER 5:00 check Strips, then call Ground")]
+    [InlineData("FH 270; TIMER 1:00 check Strips", "FH 270; TIMER 1:00 check Strips")]
+    public void ParseCompound_NoteAndTimerTexts_KeepTheTypedCase(string typed, string canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
+    [Theory]
+    [InlineData("AS 3g NOTE Watch wake", "AS 3G NOTE Watch wake")]
+    [InlineData("as 3G tmr 45 Call ground", "AS 3G TIMER 45 Call ground")]
+    [InlineData("AS 3G BM Go-around 28R", "AS 3G BM Go-around 28R")]
+    [InlineData("WAIT 10 AS 3G NOTE Watch wake", "WAIT 10; AS 3G NOTE Watch wake")]
+    [InlineData("AS 3G SAY hello there", "AS 3G SAY HELLO THERE")]
+    public void ParseCompound_BehindAs_KeepsOnlyNoteTextsInTheTypedCase(string typed, string canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
+    [Theory]
+    [InlineData("SAY hello there", "SAY HELLO THERE")]
+    [InlineData("RDTXT expect delay", "RDTXT EXPECT DELAY")]
+    public void ParseCompound_SpokenAndCoordinationTexts_StayUpperCase(string typed, string canonical) =>
+        Assert.Equal(canonical, CommandSchemeParser.ParseCompound(typed, Scheme)?.CanonicalString);
+
+    [Theory]
+    [InlineData("TIMER 1:30 Release strips", 90, "Release strips", false)]
+    [InlineData("timer cancel all", null, null, true)]
+    public void Parse_TypedTimer_StillReadsItsTimeAndCancel(string typed, int? seconds, string? message, bool cancelAll)
+    {
+        ParsedInput parsed = Assert.IsType<ParsedInput>(CommandSchemeParser.Parse(typed, Scheme));
+
+        TimerCommand timer = Assert.IsType<TimerCommand>(CommandParser.Parse($"TIMER {parsed.Argument}").Value);
+
+        Assert.Equal((double?)seconds, timer.Seconds);
+        Assert.Equal(message, timer.Message);
+        Assert.Equal(cancelAll, timer.CancelAll);
+    }
+
+    [Fact]
+    public void Parse_TypedBookmark_NamesTheBookmarkInTheTypedCase()
+    {
+        ParsedInput parsed = Assert.IsType<ParsedInput>(CommandSchemeParser.Parse("BM Go-around 28R", Scheme));
+
+        BookmarkCommand bookmark = Assert.IsType<BookmarkCommand>(CommandParser.Parse($"BM {parsed.Argument}").Value);
+
+        Assert.Equal("Go-around 28R", bookmark.Name);
+    }
+
     // --- NormalizeSeparatorAliases: direct helper coverage ---
 
     [Theory]

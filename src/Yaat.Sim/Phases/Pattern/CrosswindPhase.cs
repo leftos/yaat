@@ -79,29 +79,38 @@ public sealed class CrosswindPhase : Phase
     public override string Name => "Crosswind";
     public override bool ManagesSpeed => true;
 
+    /// <summary>
+    /// A fresh copy of this crosswind to fly again after a 360: same waypoints, extension, lateral offset (re-acquired from the
+    /// new position), departure climb target and follow-extension advisory.
+    /// </summary>
+    internal CrosswindPhase CloneForResume() =>
+        new()
+        {
+            Waypoints = Waypoints,
+            IsExtended = IsExtended,
+            LateralOffset = PatternLateralOffsetState.Reacquire(LateralOffset),
+            DepartureClimbTargetFt = DepartureClimbTargetFt,
+            _followExtensionWarningIssued = _followExtensionWarningIssued,
+        };
+
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
 
     /// <summary>
-    /// A restart copy: the leg flies a fixed heading judged on along-track distance, so it is re-flown from where the orbit
-    /// left the aircraft, with no "turning crosswind" call. It carries the leg's extension, the lateral offset (re-acquired
+    /// A restart copy built on <see cref="CloneForResume"/>: the leg flies a fixed heading judged on along-track distance,
+    /// so it is re-flown from where the orbit left the aircraft, with no "turning crosswind" call.
+    /// It carries the leg's extension, the lateral offset (re-acquired
     /// from the new position), the departure climb target, a CM/DM issued on the leg and the follow-extension advisory.
     /// </summary>
-    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx) =>
-        HoldResume.RestartWith(
-            new CrosswindPhase
-            {
-                Waypoints = Waypoints,
-                IsExtended = IsExtended,
-                LateralOffset = PatternLateralOffsetState.Reacquire(LateralOffset),
-                DepartureClimbTargetFt = DepartureClimbTargetFt,
-                _followExtensionWarningIssued = _followExtensionWarningIssued,
-                _resumeFromPosition = true,
-                _seenAssignedAltitudeFt = _seenAssignedAltitudeFt,
-                _assignedAltitudeBaselineRecorded = _assignedAltitudeBaselineRecorded,
-                _resumeControllerAltitudeFt = ResumedLegAltitude.IssuedOnLeg(ctx.Targets, _assignedAltitudeBaselineRecorded, _seenAssignedAltitudeFt),
-            }
-        );
+    public override HoldResume ResumeAfterBoundaryHold(PhaseContext ctx)
+    {
+        CrosswindPhase resume = CloneForResume();
+        resume._resumeFromPosition = true;
+        resume._seenAssignedAltitudeFt = _seenAssignedAltitudeFt;
+        resume._assignedAltitudeBaselineRecorded = _assignedAltitudeBaselineRecorded;
+        resume._resumeControllerAltitudeFt = ResumedLegAltitude.IssuedOnLeg(ctx.Targets, _assignedAltitudeBaselineRecorded, _seenAssignedAltitudeFt);
+        return HoldResume.RestartWith(resume);
+    }
 
     /// <summary>
     /// A new leg makes the armed "turning crosswind" call and records the assigned altitude in force as it starts; the restart

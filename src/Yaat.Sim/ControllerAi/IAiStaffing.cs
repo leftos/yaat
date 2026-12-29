@@ -25,6 +25,12 @@ public interface IAiStaffing
     /// </summary>
     bool IsHumanHeld(AiPositionConfig position);
 
+    /// <summary>
+    /// True when a Local position that neither the AI nor a detected human holds is still worked by a person: somebody in the room
+    /// answers for Tower without holding a position the host can see. False when an unheld Local means a combined cab.
+    /// </summary>
+    bool PersonWorksUnstaffedTower { get; }
+
     /// <summary>True when the aircraft is assigned to a specific human connection; such aircraft are outside every AI jurisdiction.</summary>
     bool IsAssignedToHuman(string callsign);
 }
@@ -45,6 +51,8 @@ public sealed class HeadlessAiStaffing(IReadOnlyList<AiPositionConfig> configure
         scenario.SoloTrainingMode && scenario.StudentPosition is { } student && owner.MatchesPosition(student);
 
     public bool IsHumanHeld(AiPositionConfig position) => IsStudentPosition(position, scenario);
+
+    public bool PersonWorksUnstaffedTower => false;
 
     public bool IsAssignedToHuman(string callsign) => false;
 

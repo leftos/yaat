@@ -455,14 +455,7 @@ public static class PilotSayBuilder
     /// Plain altitude form: thousands grouped with comma below FL180 ("5,000",
     /// "17,900"); "FL{xxx}" at or above FL180 ("FL180", "FL250").
     /// </summary>
-    internal static string PlainAltitude(int altitudeFt)
-    {
-        if (altitudeFt >= 18000)
-        {
-            return $"FL{altitudeFt / 100}";
-        }
-        return altitudeFt.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-    }
+    internal static string PlainAltitude(int altitudeFt) => Compact.GroupedAltitude(altitudeFt);
 
     /// <summary>Three-digit zero-padded heading: "270", "005", "360".</summary>
     internal static string PlainHeading(int hdg) => new MagneticHeading(hdg).ToDisplayString();

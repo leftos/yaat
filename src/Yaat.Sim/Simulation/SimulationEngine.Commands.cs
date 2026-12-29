@@ -8,6 +8,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Simulation.Tdls;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Training;
 
 namespace Yaat.Sim.Simulation;
@@ -40,6 +41,9 @@ public sealed record PreDispatchCapture(
     bool? IssuedByStudent
 )
 {
+    /// <summary>The AI position that gives the command, or null for a person's.</summary>
+    public string? AiPositionId { get; init; }
+
     /// <summary>Takes the captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
     /// <param name="aircraft">The aircraft about to be dispatched to.</param>
     /// <param name="issuedByStudent">The issuer verdict of the action (<see cref="ArmContext.IssuedByStudent"/>).</param>
@@ -115,7 +119,9 @@ public sealed partial class SimulationEngine
     /// <para>
     /// This only adds the deferral. The supersede the undelayed dispatch would have done happens just before, when the command is
     /// issued (<see cref="CommandDispatcher.JudgeAtIssue"/>, then <see cref="CommandDispatcher.SupersedeAtIssue"/>, both called by
-    /// the aviation arm). Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order.
+    /// the aviation arm). Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. An
+    /// accepted pushback from any origin replaces the aircraft's pending AI-issued pushback deferrals, and an accepted AI hold
+    /// position withdraws them, in that same aviation arm after a successful dispatch.
     /// </para>
     /// </summary>
     public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin, string? facilityHint)
@@ -128,6 +134,7 @@ public sealed partial class SimulationEngine
                 IsScenarioScripted = origin == DispatchOrigin.ControllerAi,
                 IsControllerAi = origin == DispatchOrigin.ControllerAi,
                 FacilityHint = facilityHint,
+                GivenInTransmission = aircraft.Queue.NextTransmissionId(),
                 // The pilot's answer to each first-block REPORT REACHING / LEAVING, decided now: the readback says it and the
                 // handler obeys it when the delay fires.
                 ReportPledges = PilotProactive.PledgesAtIssue(aircraft, compound),
@@ -353,6 +360,11 @@ public sealed partial class SimulationEngine
             (bravo, pathAdvisory) = JudgeBravoAtDispatch(aircraft, instruction, capture, judged, flags.SoloTrainingMode);
         }
 
+        if (capture.AiPositionId is { } speaker)
+        {
+            RememberAiSpeaker(aircraft, speaker, instruction.Applied);
+        }
+
         if (flags.Human)
         {
             TuneOnHumanInstruction(aircraft, instruction);
@@ -367,6 +379,22 @@ public sealed partial class SimulationEngine
         if (scenario is { } room)
         {
             RecordBravoDispatchOutcome(aircraft, pathAdvisory, room, flags.SoloTrainingMode, flags.Answering);
+        }
+    }
+
+    /// <summary>
+    /// Records that the AI position <paramref name="positionId"/> has spoken to the aircraft, or forgets it when the instruction is a
+    /// <c>CT</c> that sends the aircraft away: its next call there is a first transmission again (7110.65 2-4-8).
+    /// </summary>
+    private static void RememberAiSpeaker(AircraftState aircraft, string positionId, CompoundCommand instruction)
+    {
+        if (instruction.Blocks.SelectMany(block => block.Commands).Any(command => command is ContactCommand))
+        {
+            aircraft.AiSpokenToByPositionIds.Remove(positionId);
+        }
+        else
+        {
+            aircraft.AiSpokenToByPositionIds.Add(positionId);
         }
     }
 
@@ -717,6 +745,7 @@ public sealed partial class SimulationEngine
         var applied = new PilotResponder.AppliedCompound(compound, result, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
         {
             NotClearedIntoBravo = bravo.NotCleared,
+            FindTraffic = World.FindAircraft,
         };
         PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(applied, aircraft, speechContext);
         if (readback is null)
@@ -1065,7 +1094,14 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        bool wasVfr = ac.FlightPlan.IsVfr;
         ac.FlightPlan.FlightRules = rules;
+        if (!wasVfr && ac.FlightPlan.IsVfr)
+        {
+            // The aircraft's IFR ends here as it does by CIFR, so its tower plan changes as CIFR changes it.
+            TowerPlanWriter.Apply(ac, new CancelIfrCommand());
+        }
+
         if (ac.IsShadow && (ac.LiveTraffic is not null))
         {
             ac.LiveTraffic.FlightRulesAmended = true;

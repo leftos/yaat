@@ -50,6 +50,7 @@ public static class CompoundPolicy
                 or ReleaseDepartureCommand
                 or CfrDepartureCommand
                 or TimerCommand
+                or FlagCommand
                 or TdlsOpsConfigCommand
                 or ConsolidateCommand
                 or DeconsolidateCommand
@@ -186,7 +187,8 @@ public static class CompoundPolicy
                 or WakeAdvisoryCommand;
 
     /// <summary>
-    /// Returns the first command a chain refuses (<see cref="FindRefusedInChain"/>) in a genuinely multi-command compound, or null.
+    /// Returns the first command a chain refuses (<see cref="FindRefusedInChain"/>) in a genuinely multi-command compound, or a
+    /// FLAG standing behind a condition, which refuses the line the same way; null otherwise.
     /// A line the single-command parser accepts whole is not a chain — a free-text command
     /// (NOTE/RMK/...) legitimately swallows ';' into its text, and the server's single-command
     /// router handles it as that one command even when the tail would also parse (e.g.
@@ -198,12 +200,25 @@ public static class CompoundPolicy
     /// does at dispatch; <see cref="FixResolutionContext.None"/> for no aircraft.</param>
     public static ParsedCommand? FindNonCompoundableInChain(string command, FixResolutionContext ctx = default)
     {
-        if (!TryParseGenuineCompound(command, ctx, out CompoundCommand? compound))
+        ParsedCommand? chained = TryParseGenuineCompound(command, ctx, out CompoundCommand? compound)
+            ? FindRefusedInChain([.. compound.Blocks.SelectMany(b => b.Commands)])
+            : null;
+        return chained ?? FindFlagBehindACondition(command, ctx);
+    }
+
+    /// <summary>
+    /// The FLAG a condition holds (<c>AT SUNOL FLAG slow</c>), or null. A flag is raised when it is sent, so one queued for later
+    /// would be dropped. A line that is itself a flag is none, whatever its note reads like.
+    /// </summary>
+    private static FlagCommand? FindFlagBehindACondition(string command, FixResolutionContext ctx)
+    {
+        if (CommandParser.Parse(command, ctx: ctx).Value is FlagCommand)
         {
             return null;
         }
 
-        return FindRefusedInChain([.. compound.Blocks.SelectMany(b => b.Commands)]);
+        CompoundCommand? compound = CommandParser.ParseCompound(command, ctx: ctx).Value;
+        return compound?.Blocks.Where(b => b.Condition is not null).SelectMany(b => b.Commands).OfType<FlagCommand>().FirstOrDefault();
     }
 
     /// <summary>
@@ -352,10 +367,10 @@ public static class CompoundPolicy
     /// <summary>
     /// True for a command whose argument is free text running to the end of the line, so every <c>;</c>/<c>,</c> after
     /// its verb is content and the line is one command however much of it would also parse: the instructor notes
-    /// (<c>NOTE</c>, <c>RMK</c>) and the coordination messages (<see cref="IsFreeTextSpecial"/>). Every other whole-line
+    /// (<c>NOTE</c>, <c>RMK</c>, <c>FLAG</c>) and the coordination messages (<see cref="IsFreeTextSpecial"/>). Every other whole-line
     /// parse is only a parse — the walk decides whether the line is a chain.
     /// </summary>
-    private static bool IsFreeTextCommand(ParsedCommand cmd) => (cmd is NoteCommand or SetRemarksCommand) || IsFreeTextSpecial(cmd);
+    private static bool IsFreeTextCommand(ParsedCommand cmd) => (cmd is NoteCommand or SetRemarksCommand or FlagCommand) || IsFreeTextSpecial(cmd);
 
     /// <summary>
     /// True when <paramref name="text"/> parses whole as one free-text special — i.e. the single-command parser owns

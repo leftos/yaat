@@ -68,7 +68,14 @@ public partial class ContextMenuSourceGuardTests
     ];
 
     /// <summary>The files outside the context-menu builders whose menus follow the app theme.</summary>
-    private static readonly string[] ThemedViewFiles = ["CommandFlyout.cs", "NoteFlyout.cs", "FavoritesContextMenu.cs", "LiveTrafficDvrFlyout.cs"];
+    private static readonly string[] ThemedViewFiles =
+    [
+        "CommandFlyout.cs",
+        "NoteFlyout.cs",
+        "FlagFlyout.cs",
+        "FavoritesContextMenu.cs",
+        "LiveTrafficDvrFlyout.cs",
+    ];
 
     [Fact]
     public void ContextMenus_HaveNoColorLiterals()

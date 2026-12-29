@@ -4,7 +4,7 @@ namespace Yaat.Sim.ControllerAi;
 
 /// <summary>
 /// The controller AI's session configuration: which vNAS positions it staffs, per-position role overrides (a
-/// clearance-delivery position played as Ground, say), and the seed of its own RNG stream. Lives on
+/// clearance-delivery position played as Ground, say), and the seed its variability is drawn from. Lives on
 /// <c>SimScenarioState.ControllerAi</c> and rides the scenario snapshot so a rewind keeps the AI on.
 /// </summary>
 public sealed class ControllerAiConfig

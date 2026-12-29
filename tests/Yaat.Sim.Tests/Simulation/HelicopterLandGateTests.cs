@@ -406,6 +406,29 @@ public class HelicopterLandGateTests
     }
 
     [Fact]
+    public void AirTaxiToASpot_SetsDown_WithNoRunwayOperation()
+    {
+        AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("OAK");
+        GroundNode? sig1 = layout!.FindSpotByName("SIG1");
+        Assert.NotNull(sig1);
+        (SimulationEngine? engine, AirportGroundLayout _, AircraftState? heli) = Setup(
+            sig1.Position,
+            altitude: OakFieldElevationFt + 300,
+            onGround: false
+        );
+
+        CommandResult result = engine.SendCommand(heli.Callsign, "ATXI @SIG1");
+        Assert.True(result.Success, result.Message);
+        for (int t = 0; (t < 600) && !heli.IsOnGround; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.True(heli.IsOnGround, "the air taxi never set down");
+        Assert.Equal(0, heli.RunwayOperationCount);
+    }
+
+    [Fact]
     public void AirTaxi_FromOffField_IsRefused_AndKeepsThePhase()
     {
         (SimulationEngine? engine, AirportGroundLayout _, AircraftState? heli) = Setup(OverTheBay, altitude: 500, onGround: false);

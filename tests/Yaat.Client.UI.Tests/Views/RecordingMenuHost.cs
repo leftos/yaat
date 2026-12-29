@@ -472,6 +472,11 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
         NoteSubmit = sendCommand;
     }
 
+    /// <summary>The callsign each flag flyout was opened for, in order.</summary>
+    public List<string> FlagFlyouts { get; } = [];
+
+    public void ShowFlagFlyout(string callsign) => FlagFlyouts.Add(callsign);
+
     /// <summary>An empty Favorite Commands submenu: the recording host has no favorites store.</summary>
     public MenuItem BuildFavorites(IMenuAircraft? aircraft, MenuContext context) => new() { Header = "Favorite Commands" };
 }

@@ -2,6 +2,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -38,6 +39,13 @@ internal static class GoAroundHelper
 
         Pilot.PilotResponder.RouteByTunedPosition(ctx.Aircraft, Pilot.PilotReportRouting.From(ctx), speech);
 
+        ClimbOut instructed = CommandDispatcher.TakeOnTheGoClimbOut(ctx.Aircraft, block => !ctx.Aircraft.Queue.IsBehindApplying(block));
+        if (instructed != default)
+        {
+            InstallOnTheGoGoAround(ctx, Merge(ctx.Aircraft, false, default, default, instructed).ClimbOut);
+            return;
+        }
+
         ctx.Aircraft.Phases.TrafficDirection = ResolvePatternIntent(ctx.Aircraft);
 
         bool isPattern = ctx.Aircraft.Phases.TrafficDirection is not null;
@@ -57,6 +65,189 @@ internal static class GoAroundHelper
 
         InstallGoAroundPhases(ctx, goAround, missedApproachPhases);
     }
+
+    /// <summary>
+    /// Starts the go-around that flies an on-the-go instruction, commanded and pilot-started alike. With a heading it has no
+    /// published missed approach behind it and ends the approach: it climbs straight to the instructed altitude (else the one a
+    /// heading given with a go-around climbs to, <see cref="PatternCommandHandler.InstructedGoAroundFloorFt"/>) and turns past the
+    /// missed approach point, the runway threshold on a visual approach or none, once <see cref="GoAroundPhase.NoTurnAgl"/> above the
+    /// field. With an altitude alone it flies the published missed approach, when there is one, at that altitude.
+    /// </summary>
+    internal static void InstallOnTheGoGoAround(PhaseContext ctx, ClimbOut climbOut)
+    {
+        AircraftState aircraft = ctx.Aircraft;
+        PhaseList phases = aircraft.Phases!;
+        List<Phase> missedApproachPhases = (climbOut.Path is null) ? ApproachCommandHandler.BuildMissedApproachPhases(aircraft) : [];
+        bool fliesTheMissed = missedApproachPhases.Count > 0;
+        (int? climbOutFt, int? climbBeyondTriggerFt, bool handsOver) = ResolveMissedApproachClimbOut(
+            ctx,
+            false,
+            missedApproachPhases,
+            climbOut.AltitudeFt?.Value
+        );
+        var goAround = new GoAroundPhase
+        {
+            AssignedMagneticHeading = climbOut.Path?.Value.Heading,
+            AssignedTurn = climbOut.Path?.Value.Turn,
+            HeadingGivenIn = climbOut.Path?.GivenIn,
+            FliesOnTheGo = true,
+            TurnsPastMissedApproachPoint = climbOut.Path is not null,
+            TargetAltitude = fliesTheMissed
+                ? climbOutFt
+                : (
+                    climbOut.AltitudeFt?.Value ?? PatternCommandHandler.InstructedGoAroundFloorFt(aircraft, phases.ActiveApproach, ctx.FieldElevation)
+                ),
+            AltitudeGivenIn = climbOut.AltitudeFt?.GivenIn,
+            ClimbBeyondTriggerFt = climbBeyondTriggerFt,
+            HandsOverAtMissedApproachPoint = handsOver,
+            ReenterPattern = false,
+            NextLandingFullStop = CaptureLandingFullStopIntent(phases),
+        };
+
+        InstallGoAroundPhases(ctx, goAround, missedApproachPhases);
+        if (!fliesTheMissed)
+        {
+            phases.ActiveApproach = null;
+        }
+
+        aircraft.Targets.AssignedAltitude = climbOut.AltitudeFt?.Value;
+        if (climbOut.AltitudeFt is { Value: var altitudeFt })
+        {
+            aircraft.Targets.TargetAltitude = altitudeFt;
+            if (fliesTheMissed)
+            {
+                WarnHeldBelowItsTurn(aircraft, altitudeFt);
+            }
+        }
+    }
+
+    /// <summary>The climb-out the running <paramref name="goAround"/> flies: no path while it is the published or default one.</summary>
+    internal static ClimbOut ClimbOutFlown(PhaseContext ctx, GoAroundPhase goAround)
+    {
+        PatternDirection? pattern = goAround.ReenterPattern ? ctx.Aircraft.Phases?.TrafficDirection : null;
+        bool namesPath = (goAround.HeadingGivenIn is not null) || (goAround.AssignedMagneticHeading is not null);
+        return new ClimbOut(
+            namesPath
+                ? new GivenValue<ClimbOutPath>(
+                    new ClimbOutPath(goAround.AssignedMagneticHeading, goAround.AssignedTurn, pattern),
+                    goAround.HeadingGivenIn
+                )
+                : null,
+            new GivenValue<int>(ClimbInForceFt(ctx, goAround), goAround.AltitudeGivenIn)
+        );
+    }
+
+    /// <summary>
+    /// The climb-out flown once <paramref name="commanded"/>, given with a go-around, and <paramref name="instructed"/>, given on the
+    /// go, are applied to <paramref name="flown"/> in that order: of the path and of the altitude, the one given later
+    /// (<see cref="ClimbOut.With"/>). A go-around that flies an on-the-go instruction, or did before
+    /// (<paramref name="fliesOnTheGo"/>), never descends for what it is given (<see cref="WithoutDescendingFt"/>).
+    /// </summary>
+    internal static MergedClimbOut Merge(AircraftState aircraft, bool fliesOnTheGo, ClimbOut flown, ClimbOut commanded, ClimbOut instructed)
+    {
+        ClimbOut merged = flown.With(commanded).With(instructed);
+        bool onTheGoPath = merged.HasPathOf(instructed);
+        bool onTheGoAltitude = merged.HasAltitudeOf(instructed) || (fliesOnTheGo && merged.HasAltitudeOf(flown));
+        bool climbsOnly = fliesOnTheGo || onTheGoPath || onTheGoAltitude;
+        return new MergedClimbOut((climbsOnly && (merged != flown)) ? WithoutDescending(aircraft, merged) : merged, onTheGoPath, onTheGoAltitude);
+    }
+
+    private static ClimbOut WithoutDescending(AircraftState aircraft, ClimbOut climbOut) =>
+        (climbOut.AltitudeFt is { } altitude)
+            ? climbOut with
+            {
+                AltitudeFt = altitude with { Value = WithoutDescendingFt(aircraft, altitude.Value) },
+            }
+            : climbOut;
+
+    /// <summary>
+    /// Gives the running <paramref name="goAround"/> what <paramref name="merged"/> changes of the climb-out it flies, as if it had
+    /// been waiting when the go-around started. An on-the-go heading ends the published missed approach and the approach. An altitude
+    /// alone leaves the path flown as it is.
+    /// </summary>
+    internal static void AmendWithOnTheGo(PhaseContext ctx, GoAroundPhase goAround, MergedClimbOut merged)
+    {
+        PhaseList phases = ctx.Aircraft.Phases!;
+        ClimbOut flown = ClimbOutFlown(ctx, goAround);
+        ClimbOut climbOut = merged.ClimbOut;
+        goAround.FliesOnTheGo |= merged.OnTheGoPath || merged.OnTheGoAltitude;
+        if ((climbOut.Path is { } path) && (path != flown.Path))
+        {
+            goAround.TakeOnTheGoHeading(ctx, path, climbOut.AltitudeFt?.Value ?? ClimbInForceFt(ctx, goAround));
+            phases.ReplaceUpcoming([]);
+            phases.ActiveApproach = null;
+        }
+
+        if ((climbOut.AltitudeFt is not { GivenIn: not null } altitude) || (altitude == flown.AltitudeFt))
+        {
+            return;
+        }
+
+        goAround.TakeOnTheGoAltitude(ctx, altitude.Value, altitude.GivenIn);
+        if (goAround.ClimbBeyondTriggerFt is not null)
+        {
+            WarnHeldBelowItsTurn(ctx.Aircraft, altitude.Value);
+        }
+    }
+
+    /// <summary>
+    /// The altitude a running go-around climbs to once it is given a heading alone: the controller's, when the climb goes there;
+    /// on an approach the one a heading given with a go-around climbs to
+    /// (<see cref="PatternCommandHandler.InstructedGoAroundFloorFt"/>), and with the approach ended the go-around's own.
+    /// </summary>
+    internal static int ClimbInForceFt(PhaseContext ctx, GoAroundPhase goAround)
+    {
+        if (AssignedAltitudeClimbedToFt(ctx.Aircraft) is { } assignedFt)
+        {
+            return assignedFt;
+        }
+
+        ApproachClearance? approach = ctx.Aircraft.Phases?.ActiveApproach;
+        return ((approach is null) && (goAround.TargetAltitude is { } ownFt))
+            ? ownFt
+            : PatternCommandHandler.InstructedGoAroundFloorFt(ctx.Aircraft, approach, ctx.FieldElevation);
+    }
+
+    /// <summary>
+    /// The assigned altitude when the climb goes there, or is level there; else null. A go-around sets its own climb target as it
+    /// starts, so on a running one an altitude assigned before it is not the one climbed to.
+    /// </summary>
+    internal static int? AssignedAltitudeClimbedToFt(AircraftState aircraft)
+    {
+        ControlTargets targets = aircraft.Targets;
+        double climbsToFt = targets.TargetAltitude ?? aircraft.Altitude;
+        return ((targets.AssignedAltitude is { } assignedFt) && (Math.Abs(assignedFt - climbsToFt) <= FlightPhysics.AltitudeSnapFt))
+            ? (int)assignedFt
+            : null;
+    }
+
+    /// <summary>
+    /// The altitude a commanded go-around levels at from the start: the one given with a go-around that keeps the published missed
+    /// approach (<paramref name="keptMissedFt"/>), else an on-the-go one; null for any other.
+    /// </summary>
+    internal static int? LevelOffAltitudeFt(MergedGoAround merged, int? keptMissedFt) =>
+        keptMissedFt ?? (merged.OnTheGoAltitude ? merged.Command.TargetAltitude : null);
+
+    /// <summary>
+    /// Warns that a go-around on the published missed approach levels off at an on-the-go altitude below the one its first leg turns
+    /// at (<see cref="ApproachClearance.MissedApproachTurnTriggerFt"/>), so it flies that leg on until it is climbed.
+    /// </summary>
+    private static void WarnHeldBelowItsTurn(AircraftState aircraft, int altitudeFt)
+    {
+        if ((aircraft.Phases?.ActiveApproach?.MissedApproachTurnTriggerFt is { } turnFt) && (altitudeFt < turnFt))
+        {
+            aircraft.PendingWarnings.Add(
+                $"{aircraft.Callsign} on the go: holds the missed approach course at {altitudeFt}, its turn is at {turnFt} or above"
+            );
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="altitudeFt"/>, or for an aircraft above it the present altitude to the nearest 100 ft: a go-around levels off
+    /// where it is rather than descend.
+    /// </summary>
+    internal static int WithoutDescendingFt(AircraftState aircraft, int altitudeFt) =>
+        (aircraft.Altitude <= altitudeFt) ? altitudeFt : Math.Max(altitudeFt, (int)Math.Round(aircraft.Altitude / 100.0) * 100);
 
     /// <summary>
     /// Resolves whether the aircraft should re-enter the traffic pattern after a go-around, and on
@@ -246,6 +437,7 @@ internal static class GoAroundHelper
     internal static void InstallGoAroundPhases(PhaseContext ctx, GoAroundPhase goAround, IReadOnlyList<Phase> missedApproachPhases)
     {
         PhaseList phaseList = ctx.Aircraft.Phases!;
+        TowerPlanWriter.ApplyGoAround(ctx.Aircraft, goAround.ReenterPattern);
 
         // Any go-around off a visual approach voids the clearance (7110.65 §7-4-1: handled as
         // any go-around; a visual has no missed approach segment, so nothing survives to fly).

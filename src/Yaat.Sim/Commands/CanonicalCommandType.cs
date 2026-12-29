@@ -33,6 +33,7 @@ public enum CanonicalCommandType
     WaitDistance,
     Timer,
     Bookmark,
+    Flag,
     LineUpAndWait,
     ClearedForTakeoff,
     CancelTakeoffClearance,

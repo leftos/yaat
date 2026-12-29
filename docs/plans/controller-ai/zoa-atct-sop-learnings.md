@@ -18,7 +18,7 @@ The gaps that matter most are generic rules the plan does not have yet:
 - VFR jet departures need a release, and VFR departures get SOP departure instructions, radar identification and a handoff; the Tower plan says VFR is "same as IFR minus release gating".
 - Non-movement-area pushes are "push back your discretion" with advisories only, and inbounds "taxi to the ramp"; the Ground brain holds pushes with standby and taxis arrivals to the gate.
 
-Two conflicts are smaller: the Ground brain coordinates crossings of inactive runways that the SOPs give to Ground outright, and the combined-position Ground clears crossings when no Local is staffed, where CPS-004 gives an unmanned tower to the overlying approach sector.
+One conflict is smaller: the combined-position Ground clears crossings when no Local is staffed, where CPS-004 gives an unmanned tower to the overlying approach sector.
 
 ## Sources and method
 
@@ -73,7 +73,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **T1** (Ground): **covered**
   - SOP: Full length unless coordinated: OAK 3-2 (its second item a) "Ground Control must ensure all aircraft taxi 'full length' to the assigned runway, unless otherwise coordinated." Same text in SMF 3-2.b and SJC 3-2.a.
-  - YAAT: `TAXIAUTO <runway>` resolves a runway destination to its full-length line-up hold-short (`AutoRouter` via `RouteMaterialiser.FindFullLengthLineupHoldShort`); intersection departures are a v1 non-goal (04).
+  - YAAT: AI Ground's taxi ends where the router puts a runway destination, at its full-length line-up hold-short (`AutoRouter` via `RouteMaterialiser.FindFullLengthLineupHoldShort`); intersection departures are a v1 non-goal (04).
 
 - **T2** (Ground): **gap**
   - SOP: A facility can name its "full length" point: SJC 3-2.a "Due to airport configuration, aircraft on the west side (terminal side) will be taxied to runway 30L @ B and 12R @ M respectively"; SJC 3-2.a.i.1 "TWY D at 30L is considered a hot spot area and use of this intersection for departures is not recommended."
@@ -92,7 +92,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **T5** (Ground): **gap (captured)**
   - SOP: Name the first turn out of a ramp where the way is ambiguous: SFO 3-2.e "GC must issue an initial turn instruction for taxiway C for the aircraft", example "N451RY, runway 1R taxi via right turn C, Z, B1, A".
-  - YAAT: `TAXIAUTO` issues the route; no turn word in the taxi phraseology. Captured as S9.
+  - YAAT: AI Ground's `TAXI` names the taxiways; no turn word in the taxi phraseology. Captured as S9.
   - Change: Facility knowledge marks ramp exits that need a turn word; the taxi readback carries it.
 
 - **T6** (Ground): **gap (captured)**
@@ -112,10 +112,9 @@ Source was read only to confirm a claim; each such check names the symbol.
   - YAAT: `PositionJurisdiction` gives Local only an aircraft on or along a runway (§3-1-3.a.4) and gives a crossing occupant to Ground; nothing assigns the pavement between two active runways (searched `ControllerAi`). [10](10-facility-knowledge.md) plans `jurisdictionOverrides` for config-dependent splits only. G15 in sfo-video-lessons.md holds the transfer pattern.
   - Change: A generic jurisdiction rule: a taxiway segment between two active runways is Local's; Ground transfers a departure at the first active runway's hold-short and Local issues the crossing and the rest of the route.
 
-- **X2** (Ground): **conflicts (over-coordinates, conservative)**
+- **X2** (Ground): **covered**
   - SOP: Inactive runways are Ground's: SFO 3-1.a.i "The inactive runways shall be released to Ground Control"; SFO 3-2.b "Ground Control has jurisdiction over all inactive/closed runways and coordination with Local Control to use those runways is not required." Class D 3-2.b (KCCR) also gives GC "inactive runways".
-  - YAAT: `RunwayCrossingRule` asks Local (or, with no Local, applies `RunwayCrossingGate`) for every runway on the route; the active set only picks which end to name (`TaxiRouteProgress.CrossingEnd`). Captured as G17.
-  - Change: Skip the Local request and the combined-position gate for a runway outside the active set; still issue an explicit `CROSS` (§3-7-2).
+  - YAAT: With Local staffed, `RunwayCrossingRule` crosses an inactive runway (outside a non-empty active set, no takeoff or landing on it still ahead) without asking Local, still issuing an explicit `CROSS` (§3-7-2) behind `RunwayCrossingGate`; the other crossings are asked, and with no Local the gate decides all of them.
 
 - **X3** (Ground, Local): **gap (planned K1b)**
   - SOP: Approved multiple-runway crossings: OAK 3-3.a "OAK is approved to conduct multiple runway crossings in accordance with JO 7210.3 on RWY 28R/L at Taxiway Bravo, which is separated by less than 1000 feet between runway center lines"; SFO 3-3.b (routes listed; 3-3.b.iii "Multiple runway crossings are not authorized on taxiways H, Q or T"); SJC 3-3.a (B, C, D, J, L, M); RNO 3-4.a "Any crossing point may be used between runways 17L/35R and 17R/35L except for taxiway N";
@@ -126,7 +125,7 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **X4** (Ground): **covered (planned Phase 4)**
   - SOP: Crossings are coordinated by voice and reported clear: OAK 3-2.a "Intra-facility direct voice coordination may include, but not limited to; active runway crossings"; SFO 3-2.a "Coordinate with LC for the use and/or crossing of an active runway and the West End. Report when runway/West End is clear."
-  - YAAT: With Local staffed, one paced `[AI-COORD]` terminal line and `CoordinationTimeout` after 120 s; the coordination bus is Phase 4 of [12](12-milestone-v1-scope.md); the §3-1-3.c completion report is a README open follow-up.
+  - YAAT: With Local staffed, one paced `[AI-COORD]` request line, an approval from an AI Local over the coordination bus, and `CoordinationTimeout` after 120 s without one; the §3-1-3.c completion report is a README open follow-up.
 
 - **X5** (Ground): **covered (priority); gap (the notice)**
   - SOP: Hold the exits clear: OAK 3-1.d.i "GC will yield or hold traffic for aircraft exiting the runway(s)"; OAK 3-1.d.ii "Avoid blocking runway exits and advise LC when ground traffic will hold short of runway exits." Same in SJC, SMF and RNO 3-1.d.
@@ -199,8 +198,8 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 - **A2** (Ground): **conflicts**
   - SOP: Inbounds are taxied to the ramp, not the gate: SFO 3-5.e "All inbound traffic shall be instructed to 'taxi to the ramp.' Specific instruction shall be given when operationally necessary"; SMF 3-3.b and SFO 3-5.f keep control instructions out of the non-movement area.
-  - YAAT: `AnswerTaxiInRule` issues `TAXIAUTO @<spot>` to the parking the pilot named, route and all. Lesson L4 (route starts and ends on the movement area) is open.
-  - Change: Phrase the answer "taxi to the ramp (via spot N)" when the route ends in a non-movement ramp, and keep `TAXIAUTO @spot` as the pilot's own route past the ramp entry.
+  - YAAT: `AnswerTaxiInRule` issues a `TAXI` naming the taxiways all the way to the parking the pilot named. Lesson L4 (route starts and ends on the movement area) is open.
+  - Change: Phrase the answer "taxi to the ramp (via spot N)" when the route ends in a non-movement ramp, and leave the route past the ramp entry to the pilot.
 
 - **A3** (Ground): **gap (captured)**
   - SOP: Ramp entry spots: SFO 3-5.h "Aircraft entering the A or G ramps shall be advised to enter via spots 1 or 11", with ADG exceptions; SFO Ramp 1-6.f "YOUR GATE IS STILL OCCUPIED, PROCEED TO <LOCATION> AND HOLD".
@@ -393,9 +392,8 @@ Ranked by how much of the gate-to-gate loop they touch and how many ZOA towers s
 4. **VFR departures (D10).** VFR jets need a release, and VFR departures need the SOP instruction, radar identification and a handoff; [05](05-tower-brain.md) currently says the opposite for the release.
 5. **Non-movement area discipline (P1, A2, P3).** "Push back your discretion" with advisories, "taxi to the ramp", and SFO's ramp-owned pushes; today the Ground brain holds ramp pushes and taxis arrivals to the gate. Needs the pilot-side alley wait and the readback forms (YAAT-1240).
 6. **Local assigns exits and tells Ground; Ground tells Local when it blocks an exit (A1, X5).** Both halves are bus messages Phase 4 can carry.
-7. **Crossings of inactive runways without coordination (X2).** A small change to `RunwayCrossingRule` that removes needless Local requests and `CoordinationTimeout`s.
-8. **Transfer to departure only once turned, where the facility says so (D6).**
-9. **Schedule K1b's OAK content (X3, D2, D11, A5, O6).** Multiple crossings at B, release exceptions, departure sectors, the missed-approach table and the 10/12 quirk are all planned but not yet in `KOAK.json`.
-10. **Departure flow: gate hold and Ground sequencing (P4, T6).** Already captured as G9, G11–G13; after v1.
-11. **Runway knowledge for SJC, SMF, RNO and MRY (T2 and the 4-2 calm-wind rules).** SJC's calm wind follows the other Bay Area airports (SJC 4-2.a), SMF's calm runways are 17L/17R (SMF 4-2.a), RNO's is RNOS with no tailwind over 10 kt (RNO 4-2.a), and SJC's terminal side departs 30L at B; small JSON files, low urgency until those fields are soaked.
-12. **Combined Ground versus CPS-004 1.4.1 (F2).** Low: keep it as a harness mode, but route crossings to a staffed approach position when one exists.
+7. **Transfer to departure only once turned, where the facility says so (D6).**
+8. **Schedule K1b's OAK content (X3, D2, D11, A5, O6).** Multiple crossings at B, release exceptions, departure sectors, the missed-approach table and the 10/12 quirk are all planned but not yet in `KOAK.json`.
+9. **Departure flow: gate hold and Ground sequencing (P4, T6).** Already captured as G9, G11–G13; after v1.
+10. **Runway knowledge for SJC, SMF, RNO and MRY (T2 and the 4-2 calm-wind rules).** SJC's calm wind follows the other Bay Area airports (SJC 4-2.a), SMF's calm runways are 17L/17R (SMF 4-2.a), RNO's is RNOS with no tailwind over 10 kt (RNO 4-2.a), and SJC's terminal side departs 30L at B; small JSON files, low urgency until those fields are soaked.
+11. **Combined Ground versus CPS-004 1.4.1 (F2).** Low: keep it as a harness mode, but route crossings to a staffed approach position when one exists.

@@ -17,37 +17,30 @@ public sealed class ObserverBrain(AiPositionConfig position) : IPositionBrain
         new ConflictAlertInAiJurisdictionRule(),
     ];
 
-    private readonly Dictionary<string, AiAircraftMemo> _memos = new(StringComparer.Ordinal);
-    private readonly AiPacing _pacing = new();
+    private readonly AircraftMemos _memos = new(position);
 
     public AiPositionConfig Position => position;
 
     public void Tick(AiTickContext context)
     {
-        _pacing.BeginTick();
-        var present = new HashSet<string>(context.Snapshot.Select(ac => ac.Callsign), StringComparer.Ordinal);
-        foreach (string? callsign in _memos.Keys.Where(c => !present.Contains(c)).ToList())
-        {
-            _memos.Remove(callsign);
-        }
+        _memos.KeepPresent(context);
+        _memos.BeginTick(context);
 
         var scope = new AiRuleScope
         {
             Tick = context,
             Position = Position,
             Jurisdiction = context.View.Jurisdiction(Position),
-            Memos = _memos,
-            Pacing = _pacing,
+            Memos = _memos.ByCallsign,
+            Pacing = _memos.Pacing,
+            Desk = _memos.Desk,
         };
         foreach (IDecisionRule rule in _rules)
         {
+            context.CurrentRule = rule.Name;
             rule.Evaluate(scope);
         }
     }
 
-    public void Reset()
-    {
-        _memos.Clear();
-        _pacing.Reset();
-    }
+    public void Reset() => _memos.Clear();
 }

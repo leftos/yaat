@@ -250,6 +250,7 @@ The droplet builds its image from the yaat-server repo **plus a WASM + shared-li
 
 **yaat repo — shared with / deployed by the server:**
 - `src/Yaat.Sim/**` — shared simulation library; the server links it and its DTOs define the SignalR/CRC wire contract
+- `src/Yaat.ControllerAi/**` — the controller AI's core; `Yaat.Sim` references it, so the server and the WASM closure build it
 - `src/Yaat.Client.Strips/**` — in the WASM closure (vStrips **and** vTDLS reference it)
 - `src/Yaat.Client.Tdls/**` — in the WASM closure (vTDLS references it)
 - `tools/Yaat.VStrips.Web/**` — the vStrips browser app the server hosts at `/vstrips/`
@@ -270,7 +271,7 @@ The version-bump and release commits don't exist yet, so `$PREV_TAG..HEAD` is ex
 yaat — list every changed file, then just the server-trigger subset:
 ```
 git diff --name-only $PREV_TAG..HEAD
-git diff --name-only $PREV_TAG..HEAD -- src/Yaat.Sim src/Yaat.Client.Strips src/Yaat.Client.Tdls tools/Yaat.VStrips.Web tools/Yaat.VTdls.Web
+git diff --name-only $PREV_TAG..HEAD -- src/Yaat.Sim src/Yaat.ControllerAi src/Yaat.Client.Strips src/Yaat.Client.Tdls tools/Yaat.VStrips.Web tools/Yaat.VTdls.Web
 ```
 
 yaat-server — anchor on `$PREV_TAG` in `$SERVER` (step 5.5 tags every release there); before the first tagged release, on the commit that was HEAD at the prev-tag's timestamp. Ignore the `extern/yaat` submodule pointer (nothing keeps it current, and the image build checks yaat out at `client_ref`, default `main`, so a pointer change ships nothing new):

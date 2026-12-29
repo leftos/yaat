@@ -1,3 +1,5 @@
+using Yaat.Sim.Pilot;
+
 namespace Yaat.Sim.ControllerAi;
 
 /// <summary>Why a brain issued a command: the rule that fired and its one-line rationale (for the anomaly log and the soak report).</summary>
@@ -9,7 +11,23 @@ public sealed record AiIntent(string Rule, string Rationale);
 /// resolver — the engine's replay applier and the server's track handler — resolves it from the ARTCC config, live and
 /// on replay alike.
 /// </summary>
-public sealed record AiCommandRequest(AiPositionConfig From, string Callsign, string Canonical, AiIntent Intent);
+/// <param name="Number">The number of the instruction, which its outcome is matched by.</param>
+/// <param name="From">The position that issues it.</param>
+/// <param name="Callsign">The aircraft it is for.</param>
+/// <param name="Canonical">The text to dispatch.</param>
+/// <param name="Intent">Why it was issued.</param>
+/// <param name="StandbyWords">
+/// The words of the reason a <c>STBY</c> carries, made with its coded text (<see cref="SaidReason.Words"/>); null for a bare one and
+/// for every other command.
+/// </param>
+public sealed record AiCommandRequest(
+    long Number,
+    AiPositionConfig From,
+    string Callsign,
+    string Canonical,
+    AiIntent Intent,
+    PilotSpeechText? StandbyWords
+);
 
 /// <summary>What became of an issued command once the host dispatched it.</summary>
 public sealed record AiCommandOutcome(AiCommandRequest Request, bool Success, string? Reason);

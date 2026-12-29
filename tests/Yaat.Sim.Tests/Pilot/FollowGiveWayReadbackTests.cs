@@ -6,9 +6,9 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Pilot;
 
 /// <summary>
-/// Pilot readbacks for <c>FOLLOW</c>, <c>FOLLOWG</c> and <c>GIVEWAY</c>. All name the other aircraft only as
-/// "the traffic" in the spoken and solo-terminal forms — a pilot identifies traffic by the
-/// controller's position call, never by callsign (docs/pilot-phraseology.md) — so the target
+/// Pilot readbacks for <c>FOLLOW</c>, <c>FOLLOWG</c> and <c>GIVEWAY</c>. A follow names the other aircraft only as
+/// "the traffic" in the spoken and solo-terminal forms; a give-way reads back "behind the {airline or type}" for traffic
+/// the pilot can find, else "behind the traffic". Neither says a callsign (docs/pilot-phraseology.md), so the target
 /// callsign survives only in <see cref="PilotSpeechText.RpoTerminal"/> as an instructor aid.
 ///
 /// <para>An airborne <c>FOLLOW</c> — and its RPO-only <c>FOLLOWF</c>, which parses to the same command — reads
@@ -18,7 +18,7 @@ namespace Yaat.Sim.Tests.Pilot;
 ///
 /// "FOLLOW (traffic) (restrictions as necessary)" and "BEHIND (traffic)" are §3-7-2.a taxi elements.
 /// The rules that map their spoken forms to <c>FOLLOWG</c> / <c>GIVEWAY</c> remain for speech
-/// recognition; the readback is built directly in <c>PilotResponder.VerbalizeForReadback</c>.
+/// recognition; the readback is built directly in <c>PilotResponder</c>.
 /// </summary>
 public sealed class FollowGiveWayReadbackTests
 {
@@ -64,6 +64,20 @@ public sealed class FollowGiveWayReadbackTests
         return result;
     }
 
+    /// <summary>The read-back of <paramref name="text"/> for a pilot who can find <paramref name="traffic"/>, or nothing when null.</summary>
+    private static PilotSpeechText ReadbackWithTraffic(AircraftState aircraft, string text, AircraftState? traffic)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(text);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        var applied = new PilotResponder.AppliedCompound(parsed.Value!, new CommandResult(true), ActiveRunways.Empty)
+        {
+            FindTraffic = callsign => callsign == traffic?.Callsign ? traffic : null,
+        };
+        PilotSpeechText? result = PilotResponder.BuildReadbackAsApplied(applied, aircraft, PilotSpeechContext.Canonical);
+        Assert.NotNull(result);
+        return result;
+    }
+
     [Fact]
     public void FollowGround_TargetCallsign_IsRpoDiagnosticOnly()
     {
@@ -85,9 +99,19 @@ public sealed class FollowGiveWayReadbackTests
     }
 
     [Fact]
-    public void GiveWay_TargetCallsign_IsRpoDiagnosticOnly()
+    public void GiveWay_NamesTheTraffic_CallsignIsRpoOnly()
     {
-        PilotSpeechText result = Readback(Aircraft("SWA123", "B738"), "GIVEWAY UAL456");
+        PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "GIVEWAY UAL456", Aircraft("UAL456", "B738"));
+
+        Assert.Equal("behind the United", result.Terminal);
+        Assert.Equal("behind the united, southwest one twenty three.", result.Tts);
+        Assert.Equal("behind UAL456", result.RpoTerminal);
+    }
+
+    [Fact]
+    public void GiveWay_TargetGone_SaysTheTraffic()
+    {
+        PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "GIVEWAY UAL456", null);
 
         Assert.Equal("behind the traffic", result.Terminal);
         Assert.Equal("behind the traffic, southwest one twenty three.", result.Tts);
@@ -95,25 +119,33 @@ public sealed class FollowGiveWayReadbackTests
     }
 
     [Fact]
+    public void FollowGround_FindableTraffic_StillSaysTheTraffic()
+    {
+        PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "FOLLOWG UAL456", Aircraft("UAL456", "B738"));
+
+        Assert.Equal("follow the traffic", result.Terminal);
+    }
+
+    [Fact]
     public void TaxiWithAppendedGiveWay_VoicesBothClauses()
     {
-        PilotSpeechText result = Readback(Aircraft("SWA123", "B738"), "TAXI A A1 1R GIVEWAY UAL456");
+        PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "TAXI A A1 1R GIVEWAY UAL456", Aircraft("UAL456", "B738"));
 
         // The TAXI clause keeps the existing terminal render ("taxi to runway 1R via A A1"); by the
         // parser the appended GIVEWAY is a second command sharing the one block, so it joins with ", ".
-        Assert.Equal("taxi to runway 1R via A A1, behind the traffic", result.Terminal);
-        Assert.EndsWith("behind the traffic, southwest one twenty three.", result.Tts, StringComparison.Ordinal);
+        Assert.Equal("taxi to runway 1R via A A1, behind the United", result.Terminal);
+        Assert.EndsWith("behind the united, southwest one twenty three.", result.Tts, StringComparison.Ordinal);
         Assert.Equal("taxi to runway 1R via A A1, behind UAL456", result.RpoTerminal);
     }
 
     [Fact]
     public void GiveWayAsConditionPrefix_OpensTheReadbackWithTheBehindLead()
     {
-        PilotSpeechText result = Readback(Aircraft("SWA123", "B738"), "GIVEWAY UAL456 TAXI A A1 1R");
+        PilotSpeechText result = ReadbackWithTraffic(Aircraft("SWA123", "B738"), "GIVEWAY UAL456 TAXI A A1 1R", Aircraft("UAL456", "B738"));
         _output.WriteLine($"terminal='{result.Terminal}' tts='{result.Tts}' rpo='{result.RpoTerminal}'");
 
-        Assert.Equal("behind the traffic, taxi to runway 1R via A A1", result.Terminal);
-        Assert.Equal("behind the traffic, taxi to runway one right via alpha, alpha one, southwest one twenty three.", result.Tts);
+        Assert.Equal("behind the United, taxi to runway 1R via A A1", result.Terminal);
+        Assert.Equal("behind the united, taxi to runway one right via alpha, alpha one, southwest one twenty three.", result.Tts);
         Assert.Equal("behind UAL456, taxi to runway 1R via A A1", result.RpoTerminal);
     }
 

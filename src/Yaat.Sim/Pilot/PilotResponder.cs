@@ -176,7 +176,7 @@ public static partial class PilotResponder
         AircraftState aircraft,
         PilotSpeechContext speechContext,
         ActiveRunways activeRunways
-    ) => BuildReadbackAsApplied(new AppliedCompound(compound, result, activeRunways), aircraft, speechContext);
+    ) => BuildReadbackAsApplied(new AppliedCompound(compound, result, activeRunways) { FindTraffic = NoTraffic }, aircraft, speechContext);
 
     /// <summary>
     /// A compound as the dispatch applied it, for <see cref="BuildReadbackAsApplied(AppliedCompound, AircraftState, PilotSpeechContext)"/>:
@@ -193,7 +193,13 @@ public static partial class PilotResponder
         /// advisory, every other clause reads back as usual; null for none.
         /// </summary>
         public ParsedCommand? NotClearedIntoBravo { get; init; }
+
+        /// <summary>The aircraft of a callsign, so a give-way is read back naming the traffic; null when there is none.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
     }
+
+    /// <summary>The traffic finder of a read-back built with no world to look in.</summary>
+    private static AircraftState? NoTraffic(string callsign) => null;
 
     /// <summary>
     /// <see cref="BuildReadbackAsApplied(CompoundCommand, CommandResult, AircraftState, PilotSpeechContext, ActiveRunways)"/>,
@@ -204,7 +210,11 @@ public static partial class PilotResponder
     {
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
-        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables) { Remark = result.PilotRemark };
+        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables)
+        {
+            FindTraffic = applied.FindTraffic,
+            Remark = result.PilotRemark,
+        };
         // A CROSS chained behind a TAXI was flown as that TAXI's own crossing, so it is said once, in the route.
         CompoundCommand compound = WithReRouteAsTaxi(CommandDispatcher.FoldCrossingsIntoTaxi(applied.Compound), result.ReRouteAppliedAs);
         if (
@@ -294,7 +304,10 @@ public static partial class PilotResponder
         IReadOnlyList<CrossingUnable>? CrossingUnables
     )
     {
-        public static ClauseSources None { get; } = new([], null, null);
+        public static ClauseSources None { get; } = new([], null, null) { FindTraffic = NoTraffic };
+
+        /// <summary><see cref="AppliedCompound.FindTraffic"/>.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
 
         /// <summary>What the pilot adds after every clause of the transmission (<see cref="CommandResult.PilotRemark"/>); null for none.</summary>
         public PilotSpeechText? Remark { get; init; }
@@ -352,6 +365,7 @@ public static partial class PilotResponder
             IssueBlock = PilotProactive.BlockAnsweredAtIssue(compound),
             NotClearedIntoBravo = sources.NotClearedIntoBravo,
             CrossingUnables = sources.CrossingUnables ?? [],
+            FindTraffic = sources.FindTraffic,
         };
         PilotSpeechContext clauseContext = assembly.Chained ? ChainedClauseContext(speechContext) : speechContext;
         var blocks = new List<BlockClauses>();
@@ -411,22 +425,21 @@ public static partial class PilotResponder
     private static bool HasNoReadbackClause(ParsedCommand cmd) =>
         cmd is AcknowledgePilotContactCommand or SayExitFixEstimateCommand or SayAltitudeCommand or SayAgainCommand;
 
-    /// <summary>The terminal form of the pilot's answer to a say again when it has said nothing (the SAY column carries the callsign).</summary>
-    public const string NothingToRepeatTerminal = "I didn't say anything";
-
     /// <summary>
     /// The pilot's answer to a say again (<c>AGAIN</c> or <c>AGAIN CS</c>) when it has not transmitted: "I didn't say
     /// anything" on the terminal, "{callsign}, I didn't say anything" spoken, with the full callsign.
     /// </summary>
     public static PilotSpeechText BuildNothingToRepeat(AircraftState aircraft) =>
-        new(NothingToRepeatTerminal, NormalizeForTts($"{SpokenOwnCallsign(aircraft)}, {NothingToRepeatTerminal}"));
+        ForVoice(SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.Left), new NothingToRepeatItem()));
 
     /// <summary>
     /// The pilot's answer to <c>AGAIN CS</c>: its callsign alone, in full (no abbreviation draw), with the wake-class word
     /// a heavy or super adds (AIM 4-2-4.a.5).
     /// </summary>
     public static PilotSpeechText BuildCallsignOnlyRepeat(AircraftState aircraft) =>
-        new(TerminalOwnCallsign(aircraft), NormalizeForTts(SpokenOwnCallsign(aircraft)));
+        ForVoice(SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.First), new CallsignOnlyItem()));
+
+    private static PilotSpeechText ForVoice(PilotSpeechText line) => line with { Tts = NormalizeForTts(line.Tts) };
 
     /// <summary>
     /// The context a clause of a chained readback picks its variant in: a chained readback is never chatty, so a quiet
@@ -488,6 +501,16 @@ public static partial class PilotResponder
 
         /// <summary>The crossings a kept direct's block was unable to accept, each with its issuing command (matched by reference).</summary>
         public IReadOnlyList<CrossingUnable> CrossingUnables { get; init; } = [];
+
+        /// <summary><see cref="AppliedCompound.FindTraffic"/>.</summary>
+        public required Func<string, AircraftState?> FindTraffic { get; init; }
+
+        /// <summary>The name of the traffic of <paramref name="callsign"/>; null when it is not found or has no name.</summary>
+        public TrafficName? NameOfTraffic(string callsign) => (FindTraffic(callsign) is { } traffic) ? TrafficName.Of(traffic) : null;
+
+        /// <summary>The name of the traffic <paramref name="condition"/> gives way to; null for any other condition.</summary>
+        public TrafficName? NameOfTraffic(BlockCondition? condition) =>
+            (condition is GiveWayCondition giveWay) ? NameOfTraffic(giveWay.TargetCallsign) : null;
     }
 
     /// <summary>One block's clauses, joined with ", ", in the terminal, spoken and RPO forms.</summary>
@@ -502,8 +525,9 @@ public static partial class PilotResponder
         var termClauses = new List<string>();
         var ttsClauses = new List<string>();
         var rpoClauses = new List<string>();
-        string? termLead = FormatConditionTerminal(block.Condition);
-        string? ttsLead = FormatCondition(block.Condition);
+        TrafficName? behind = assembly.NameOfTraffic(block.Condition);
+        string? termLead = FormatConditionTerminal(block.Condition, behind);
+        string? ttsLead = FormatCondition(block.Condition, behind);
         string? rpoLead = FormatConditionForRpo(block.Condition);
         foreach (ParsedCommand cmd in block.Commands)
         {
@@ -600,13 +624,19 @@ public static partial class PilotResponder
         else
         {
             clause =
-                LevelAssignmentClause(cmd, assembly) ?? VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
+                LevelAssignmentClause(cmd, assembly)
+                ?? GiveWayClause(cmd, assembly)
+                ?? VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
         }
 
         assembly.OfferedQuietRows |= trace.OfferedQuietRows;
         assembly.Chained |= trace.Chained;
         return clause;
     }
+
+    /// <summary>The give-way clause of <paramref name="cmd"/>, naming the traffic; null for any other command.</summary>
+    private static PilotSpeechText? GiveWayClause(ParsedCommand cmd, ReadbackAssembly assembly) =>
+        (cmd is GiveWayCommand giveWay) ? BuildGiveWayClause(giveWay, assembly.NameOfTraffic(giveWay.TargetCallsign)) : null;
 
     /// <summary>
     /// Whether the handler's readback already says <paramref name="cmd"/>, an issued command listed in
@@ -816,23 +846,11 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Terminal (compact, ICAO) form of the aircraft's own callsign with the "heavy"/"super"
-    /// wake-class suffix appended when applicable — the terminal counterpart to
-    /// <see cref="SpokenOwnCallsign"/>, used where a builder echoes the callsign inline in the
-    /// terminal SAY text (the airborne check-in).
-    /// </summary>
-    private static string TerminalOwnCallsign(AircraftState aircraft)
-    {
-        string? suffix = WakeClassSuffix(aircraft);
-        return suffix is null ? aircraft.Callsign : $"{aircraft.Callsign} {suffix}";
-    }
-
-    /// <summary>
     /// The wake-class identification word a pilot appends to its own call sign per AIM 4-2-4.a.5:
     /// "heavy" for the Heavy weight class, "super" for the Super class, or <see langword="null"/>
     /// for Large/Small aircraft that carry no suffix.
     /// </summary>
-    private static string? WakeClassSuffix(AircraftState aircraft) =>
+    internal static string? WakeClassSuffix(AircraftState aircraft) =>
         WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, AircraftCategorization.Categorize(aircraft.AircraftType)) switch
         {
             WakeTurbulenceData.WakeClass.Heavy => "heavy",
@@ -860,33 +878,37 @@ public static partial class PilotResponder
         return scenario.ArtccConfig.AirportHasAtis(scenario.PrimaryAirportId) ? letter : null;
     }
 
-    /// <summary>
-    /// The ", with information X" ATIS clause a pilot appends on initial contact, or empty when
-    /// <paramref name="atisLetter"/> is null/empty (the field has no ATIS — clause suppressed). The
-    /// leading comma is included so the clause inserts mid-sentence or appends before the period;
-    /// the terminal and spoken forms are identical.
-    /// </summary>
-    private static string AtisInfoClause(string? atisLetter) => PilotCallWording.AtisClause(AtisLetterOf(atisLetter));
-
+    /// <summary>The letter as the shared library takes it; null when none is stated (the field has no ATIS).</summary>
     private static char? AtisLetterOf(string? atisLetter) => string.IsNullOrEmpty(atisLetter) ? null : atisLetter[0];
 
-    /// <summary>Words a first call-up to <paramref name="facility"/> in the shared phraseology library.</summary>
-    private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item)
+    /// <summary>
+    /// Words a pilot's own call to <paramref name="facility"/>, whose written text leaves the callsign out.
+    /// </summary>
+    private static PilotSpeechText SayCallUp(AircraftState aircraft, string facility, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left), item);
+
+    /// <summary>
+    /// Words a pilot's first call in the air to <paramref name="facility"/>, or its re-call: the written text carries the callsign too.
+    /// </summary>
+    private static PilotSpeechText SayCheckIn(AircraftState aircraft, string facility, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.First), item);
+
+    /// <summary>Words a report a pilot makes in the air: the spoken text opens with the callsign, the written text does not.</summary>
+    private static PilotSpeechText SayReport(AircraftState aircraft, PilotCallItem item) =>
+        SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.Left), item);
+
+    /// <summary>Words a pilot's own call in the shared phraseology library.</summary>
+    private static PilotSpeechText SayCall(AircraftState aircraft, Framing framing, PilotCallItem item)
     {
-        var callsign = new CallsignForms(new Said(aircraft.Callsign, CallsignParser.IcaoToSpoken(aircraft.Callsign)), null, WakeWordOf(aircraft));
-        var framing = new Framing(new Name(facility, facility), CallsignPlace.First, CallsignPlace.Left);
-        Said said = PilotCallWording.Say(new Utterance(callsign, framing, [item]));
+        var callsign = new CallsignForms(
+            new Said(aircraft.Callsign, CallsignParser.IcaoToSpoken(aircraft.Callsign)),
+            null,
+            TrafficName.WakeOf(aircraft.AircraftType)
+        );
+        Said said = PilotWords.Say(new Utterance(callsign, framing, [item]));
+        // Returned as the library words it, since a changed word would move later calls in a replay. ForVoice changes two replies.
         return new PilotSpeechText(said.Written, said.Spoken);
     }
-
-    private static WakeWord WakeWordOf(AircraftState aircraft) =>
-        WakeClassSuffix(aircraft) switch
-        {
-            null => WakeWord.None,
-            "heavy" => WakeWord.Heavy,
-            "super" => WakeWord.Super,
-            { } other => throw new InvalidOperationException($"No wake word for the suffix '{other}'"),
-        };
 
     /// <summary>
     /// Pairs a clause's compact terminal form with its spoken form. Returns <see langword="null"/>
@@ -966,7 +988,6 @@ public static partial class PilotResponder
                 armedHold.RunwayEndFacing(aircraft, activeRunways)
             ),
             FollowGroundCommand follow => BuildFollowGroundClause(follow),
-            GiveWayCommand giveWay => BuildGiveWayClause(giveWay),
             HoldPositionCommand when HeldOnRunwayEnd(aircraft, activeRunways) is { } runway => BuildHoldingPositionOnRunwayClause(runway),
             ClearedApproachCommand
             or JoinApproachCommand
@@ -1057,11 +1078,14 @@ public static partial class PilotResponder
 
     /// <summary>
     /// GIVEWAY is §3-7-2.a's "BEHIND (traffic)": yield to the traffic and trail it on the pilot's own
-    /// route. As with the follow calls, the spoken and solo-terminal forms say "the traffic"; the
-    /// target callsign is the RPO diagnostic only.
+    /// route. The spoken and solo-terminal forms name the traffic by airline or manufacturer (<see cref="TrafficName"/>),
+    /// "the traffic" when it cannot be named; the target callsign is the RPO diagnostic only.
     /// </summary>
-    private static PilotSpeechText BuildGiveWayClause(GiveWayCommand giveWay) =>
-        new("behind the traffic", "behind the traffic") { RpoTerminal = $"behind {giveWay.TargetCallsign}" };
+    private static PilotSpeechText BuildGiveWayClause(GiveWayCommand giveWay, TrafficName? traffic) =>
+        new($"behind the {traffic?.Written ?? "traffic"}", $"behind the {traffic?.Spoken ?? "traffic"}")
+        {
+            RpoTerminal = $"behind {giveWay.TargetCallsign}",
+        };
 
     /// <summary>
     /// A FOLLOWG taken at a runway bar arms the follow and leaves the aircraft holding short, so the readback states
@@ -2216,7 +2240,7 @@ public static partial class PilotResponder
     public static PilotSpeechText BuildReadyToTaxi(AircraftState aircraft, string facilityCallName, string? atisLetter, ReadyToTaxiLocation location)
     {
         RequestKind kind = RequestsTaxiToParking(aircraft, location) ? RequestKind.TaxiToParking : RequestKind.ReadyToTaxi;
-        var request = new Request(kind, PlaceOf(location), AtisLetterOf(atisLetter), ReadyToTaxiIntent(aircraft));
+        var request = new RequestItem(kind, PlaceOf(location), AtisLetterOf(atisLetter), ReadyToTaxiIntent(aircraft));
         return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
@@ -2234,7 +2258,7 @@ public static partial class PilotResponder
         ReadyToTaxiLocation location
     )
     {
-        var request = new Request(RequestKind.Pushback, PlaceOf(location), AtisLetterOf(atisLetter), null);
+        var request = new RequestItem(RequestKind.Pushback, PlaceOf(location), AtisLetterOf(atisLetter), null);
         return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
@@ -2247,7 +2271,7 @@ public static partial class PilotResponder
     /// </summary>
     internal static PilotSpeechText BuildPushbackReAsk(AircraftState aircraft, string facilityCallName)
     {
-        var reAsk = new StillWaitingOnPushback(PlaceOf(ReadyToTaxiLocation.ForStandCall(aircraft)));
+        var reAsk = new StillWaitingOnPushbackItem(PlaceOf(ReadyToTaxiLocation.ForStandCall(aircraft)));
         return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), reAsk);
     }
 
@@ -2273,33 +2297,28 @@ public static partial class PilotResponder
         string? vfrDirection
     )
     {
-        (string place, string placeSpoken) = DescribeReadyToTaxiLocation(location);
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "clearance");
-        string info = AtisInfoClause(atisLetter);
-        (string intent, string intentSpoken) = aircraft.FlightPlan.IsVfr ? VfrDepartureClause(aircraft, vfrDirection) : IfrClearanceClause(aircraft);
-        return new PilotSpeechText($"{facility}, {place}{info}{intent}.", $"{facility}, {spoken}, {placeSpoken}{info}{intentSpoken}.");
+        var request = new ClearanceRequestItem(PlaceOf(location), AtisLetterOf(atisLetter), DepartureOf(aircraft, vfrDirection));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "clearance"), request);
     }
 
-    private static (string Terminal, string Spoken) IfrClearanceClause(AircraftState aircraft)
+    // A VFR departure names a direction and the filed altitude, never the destination; an IFR one the destination alone.
+    private static DepartureAsked DepartureOf(AircraftState aircraft, string? vfrDirection)
     {
-        string dest = aircraft.FlightPlan.Destination;
-        string clause = string.IsNullOrWhiteSpace(dest) ? ", IFR" : $", IFR to {PhraseologyVerbalizer.SpellAirportName(dest)}";
-        return (clause, clause);
-    }
-
-    private static (string Terminal, string Spoken) VfrDepartureClause(AircraftState aircraft, string? vfrDirection)
-    {
-        string direction = vfrDirection is { Length: > 0 } dir ? $" to the {dir}" : "";
-        if (aircraft.FlightPlan.Altitude.CruiseFeet is not { } cruise || (cruise <= 0))
+        if (!aircraft.FlightPlan.IsVfr)
         {
-            return ($", VFR departure{direction}", $", VFR departure{direction}");
+            string destination = aircraft.FlightPlan.Destination;
+            return new DepartureAsked.IfrTo(string.IsNullOrWhiteSpace(destination) ? null : AirportName(destination));
         }
 
-        return (
-            $", VFR departure{direction}, at {PhraseologyVerbalizer.CompactAltitude(cruise)}",
-            $", VFR departure{direction}, at {PhraseologyVerbalizer.AltitudeWords(cruise)}"
-        );
+        CompassPoint? toward = vfrDirection is { Length: > 0 } word ? CompassPointOf(word) : null;
+        int? altitude = aircraft.FlightPlan.Altitude.CruiseFeet is { } cruise and > 0 ? cruise : null;
+        return new DepartureAsked.Vfr(toward, altitude);
+    }
+
+    private static Name AirportName(string airportId)
+    {
+        string name = PhraseologyVerbalizer.SpellAirportName(airportId);
+        return new Name(name, name);
     }
 
     /// <summary>
@@ -2308,19 +2327,14 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildReleaseRequest(AircraftState aircraft, string runwayId, string airportId, string facilityCallName)
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "approach");
-        string airport = PhraseologyVerbalizer.SpellAirportName(airportId);
-        return new PilotSpeechText(
-            $"{facility}, runway {PhraseologyVerbalizer.CompactRunway(runwayId)} at {airport}, ready for departure, request release.",
-            $"{facility}, {spoken}, runway {PhraseologyVerbalizer.SpellRunway(runwayId)} at {airport}, ready for departure, request release."
-        );
+        var request = new ReleaseRequestItem(runwayId, AirportName(airportId));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "approach"), request);
     }
 
     /// <summary>The location clause of a ready-to-taxi call, terminal and spoken.</summary>
     internal static (string Terminal, string Spoken) DescribeReadyToTaxiLocation(ReadyToTaxiLocation location)
     {
-        Said said = PilotCallWording.PlaceWords(PlaceOf(location));
+        Said said = PilotWords.PlaceWords(PlaceOf(location));
         return (said.Written, said.Spoken);
     }
 
@@ -2328,39 +2342,37 @@ public static partial class PilotResponder
         location.Kind switch
         {
             ReadyToTaxiLocationKind.Ramp => new CallPlace.Ramp(),
-            ReadyToTaxiLocationKind.Stand or ReadyToTaxiLocationKind.Spot => new CallPlace.AtStand(NounOf(location), location.Name),
-            ReadyToTaxiLocationKind.PushedBackFrom => new CallPlace.PushedBackFrom(NounOf(location), location.Name),
+            ReadyToTaxiLocationKind.Stand or ReadyToTaxiLocationKind.Spot => new CallPlace.AtStand(StandOf(location)),
+            ReadyToTaxiLocationKind.PushedBackFrom => new CallPlace.PushedBackFrom(StandOf(location)),
             ReadyToTaxiLocationKind.Taxiway => new CallPlace.OnTaxiway(location.Name),
             ReadyToTaxiLocationKind.HoldingShort => new CallPlace.HoldingShortAt(HoldTargetOf(location.Name), location.Taxiway),
             _ => throw new ArgumentOutOfRangeException(nameof(location), location.Kind, "Unknown location kind"),
         };
 
-    private static Yaat.Phraseology.StandNoun NounOf(ReadyToTaxiLocation location) =>
-        SpotNoun(location) switch
-        {
-            "" => Yaat.Phraseology.StandNoun.None,
-            "gate" => Yaat.Phraseology.StandNoun.Gate,
-            "parking" => Yaat.Phraseology.StandNoun.Parking,
-            "spot" => Yaat.Phraseology.StandNoun.Spot,
-            { } other => throw new InvalidOperationException($"No stand noun for '{other}'"),
-        };
+    private static StandName StandOf(ReadyToTaxiLocation location) =>
+        location.Kind == ReadyToTaxiLocationKind.Spot ? new StandName(Yaat.Phraseology.StandNoun.Spot, location.Name) : StandNamed(location.Name);
 
     private static HoldTarget HoldTargetOf(string name) => new(CommandParser.IsRunwayArg(name), name, HoldShortTarget.Describe(name));
 
     /// <summary>
-    /// The noun a pilot puts before a place it names: <c>spot</c> for a ramp spot; for a stand none when the name reads
-    /// as a word ("at kilo ramp", "taxi to signature"), <c>gate</c> for a gate name, <c>parking</c> otherwise. The empty
-    /// noun is safe for <see cref="PhraseologyVerbalizer.SpellDestinationName(string, string)"/>, whose noun-skip only
-    /// fires on a non-empty match.
+    /// The noun before a stand's name: none for a name that reads as a word, <c>gate</c> for a gate, else <c>parking</c>.
+    /// Shared with AI Ground's pushback standby, so a stand is named the same way by the pilot and by Ground.
     /// </summary>
-    private static string SpotNoun(ReadyToTaxiLocation location) => location.Kind == ReadyToTaxiLocationKind.Spot ? "spot" : StandNoun(location.Name);
-
-    /// <summary>The noun before a stand's name: none for a name that reads as a word, <c>gate</c> for a gate, else <c>parking</c>.</summary>
-    private static string StandNoun(string name) =>
+    internal static string StandNoun(string name) =>
         PhraseologyVerbalizer.ContainsPronounceableWord(name) ? "" : (ArrivalParkingPicker.IsGateName(name) ? "gate" : "parking");
 
-    /// <summary>A name with its noun in front when it has one (<c>gate F8</c>, <c>parking GA13</c>, <c>KILO RAMP</c>).</summary>
-    private static string WithNoun(string name, string noun) => noun.Length > 0 ? $"{noun} {name}" : name;
+    /// <summary>A stand with the noun of <see cref="StandNoun"/>. A ramp spot is not one: it takes "spot" whatever its name.</summary>
+    internal static StandName StandNamed(string name) =>
+        new(
+            StandNoun(name) switch
+            {
+                "" => Yaat.Phraseology.StandNoun.None,
+                "gate" => Yaat.Phraseology.StandNoun.Gate,
+                "parking" => Yaat.Phraseology.StandNoun.Parking,
+                { } noun => throw new InvalidOperationException($"no stand noun for {noun}"),
+            },
+            name
+        );
 
     /// <summary>
     /// The flight rules and destination a departing pilot states on the ready-to-taxi call
@@ -2385,32 +2397,33 @@ public static partial class PilotResponder
     /// Pilot check-in fired by <c>HoldingShortPhase</c> on entry (DestinationRunway reason only —
     /// the aircraft's assigned departure runway, never an intermediate runway crossing) in
     /// solo-training mode. Output:
-    /// <c>"[N123AB] tower, november one two three alpha bravo holding short runway two eight right, ready for departure."</c>
+    /// <c>"tower, november one two three alpha bravo holding short runway two eight right, ready for departure."</c>
     /// </summary>
     public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId) =>
         BuildHoldingShortReady(aircraft, runwayId, "tower");
 
     public static PilotSpeechText BuildHoldingShortReady(AircraftState aircraft, string runwayId, string facilityCallName) =>
-        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new HoldingShortReady(runwayId));
+        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new HoldingShortReadyItem(runwayId));
 
     /// <summary>
     /// Pilot reminder fired by <c>LinedUpAndWaitingPhase</c> 90 seconds after entry when no
     /// takeoff clearance has been issued — the "did you forget me?" call. Output:
-    /// <c>"[N123AB] tower, november one two three alpha bravo runway two eight right, ready."</c>
+    /// <c>"tower, november one two three alpha bravo runway two eight right, ready."</c>
     /// </summary>
     public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId) => BuildLinedUpReady(aircraft, runwayId, "tower");
 
     public static PilotSpeechText BuildLinedUpReady(AircraftState aircraft, string runwayId, string facilityCallName) =>
-        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new LinedUpReady(runwayId));
+        SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), new LinedUpReadyItem(runwayId));
 
     /// <summary>
     /// Pilot check-in fired by <c>FinalApproachPhase</c> on entry for aircraft that
     /// <em>spawned</em> on final (gated by <c>!HasMadeInitialContact</c>). Two branches:
     /// <list type="bullet">
-    ///   <item><description>IFR with active approach: <c>"[N123AB] tower, american one twenty three, ILS two eight right."</c></description></item>
-    ///   <item><description>VFR / IFR-no-approach: <c>"[N123AB] tower, american one twenty three three-mile final runway
+    ///   <item><description>IFR with active approach: <c>"tower, american one twenty three, ILS two eight right."</c></description></item>
+    ///   <item><description>VFR / IFR-no-approach: <c>"tower, american one twenty three three-mile final runway
     ///   two eight right, with information Alpha."</c></description></item>
     /// </list>
+    /// The written line leaves the callsign out: <c>"tower, ILS 28R."</c>
     /// </summary>
     public static PilotSpeechText BuildOnFinal(
         AircraftState aircraft,
@@ -2430,33 +2443,22 @@ public static partial class PilotResponder
         string? atisLetter
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
         string facility = CleanFacilityCallName(facilityCallName, "tower");
         if (ifrWithActiveApproach && !string.IsNullOrEmpty(approachId))
         {
-            return new PilotSpeechText(
-                $"{facility}, {CompactApproachName(approachId, runwayId)}.",
-                $"{facility}, {spoken}, {SpokenApproachName(approachId, runwayId)}."
-            );
+            var approach = new Name(CompactApproachName(approachId, runwayId), SpokenApproachName(approachId, runwayId));
+            return SayCallUp(aircraft, facility, new OnFinalApproachItem(approach));
         }
 
-        int miles = Math.Max(1, distanceMilesForVfr);
-        string info = AtisInfoClause(atisLetter);
-        return new PilotSpeechText(
-            $"{facility}, {miles}-mile final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}{info}.",
-            $"{facility}, {spoken} {AtcNumberParser.CardinalWord(miles)}-mile final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}{info}."
-        );
+        return SayCallUp(aircraft, facility, new OnFinalMilesItem(Math.Max(1, distanceMilesForVfr), runwayId, AtisLetterOf(atisLetter)));
     }
 
-    public static PilotSpeechText BuildArrivalApproachRequest(AircraftState aircraft)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        // A reminder fired when an arrival nearing the field still has no approach: the pilot prompts
-        // the controller for an approach assignment. The pilot names neither a runway nor an approach
-        // type — ATC assigns both for the airport's current configuration — so the call needs only
-        // the callsign (the old "{N} miles to land runway X" was invented phraseology).
-        return new PilotSpeechText("request approach assignment.", $"request approach assignment, {spoken}.");
-    }
+    /// <summary>
+    /// The reminder of an arrival nearing the field with no approach yet. The pilot names neither a runway nor an approach
+    /// type, since ATC assigns both for the airport's current configuration.
+    /// </summary>
+    public static PilotSpeechText BuildArrivalApproachRequest(AircraftState aircraft) =>
+        SayCall(aircraft, new Framing(null, CallsignPlace.Last, CallsignPlace.Left), new ApproachAssignmentRequestItem());
 
     /// <summary>
     /// An IFR arrival's request for lower at its top of descent, with no descent clearance in force: facility and callsign
@@ -2577,21 +2579,14 @@ public static partial class PilotResponder
         string? atisLetter
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
         double distNm = GeoMath.DistanceNm(airportPosition, aircraft.Position);
         int distMiles = Math.Max(1, (int)Math.Round(distNm));
         double bearingFromAirport = GeoMath.BearingTo(airportPosition, aircraft.Position);
-        string direction = BearingToCardinal8(bearingFromAirport);
-        string facility = CleanFacilityCallName(facilityCallName, "tower");
-        string info = AtisInfoClause(atisLetter);
+        CompassPoint direction = CompassPointOf(BearingToCardinal8(bearingFromAirport));
         // Pilots state altitude to the nearest 100 ft — there is no phraseology for tens/units.
         int reportedAltitude = (int)(Math.Round(altitudeFt / 100.0) * 100);
-        return new PilotSpeechText(
-            $"{facility}, {distMiles} {MilesWord(distMiles)} {direction} "
-                + $"at {PhraseologyVerbalizer.CompactAltitude(reportedAltitude)}, request closed traffic{info}.",
-            $"{facility}, {spoken}, {SpellDistanceDigits(distMiles)} {MilesWord(distMiles)} {direction} "
-                + $"at {AtcNumberParser.AltitudeToWords(reportedAltitude)}, request closed traffic{info}."
-        );
+        var request = new ClosedTrafficRequestItem(distMiles, direction, reportedAltitude, AtisLetterOf(atisLetter));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "tower"), request);
     }
 
     /// <summary>
@@ -2803,14 +2798,8 @@ public static partial class PilotResponder
     /// Output:
     /// <c>"[N123AB] november one two three alpha bravo, midfield downwind runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildMidfieldDownwindReminder(AircraftState aircraft, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"midfield downwind runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, midfield downwind runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildMidfieldDownwindReminder(AircraftState aircraft, string runwayId) =>
+        SayReport(aircraft, new MidfieldDownwindReminderItem(runwayId));
 
     /// <summary>
     /// Brief uncleared-traffic reminder fired by <c>FinalApproachPhase</c> at 1 NM from threshold
@@ -2820,14 +2809,8 @@ public static partial class PilotResponder
     /// Output:
     /// <c>"[N123AB] november one two three alpha bravo, short final runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildShortFinalReminder(AircraftState aircraft, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"short final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, short final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildShortFinalReminder(AircraftState aircraft, string runwayId) =>
+        SayReport(aircraft, new ShortFinalReminderItem(runwayId));
 
     /// <summary>
     /// Deferred pilot position report voiced when the controller armed it via <c>REPORT</c> and the
@@ -2836,19 +2819,15 @@ public static partial class PilotResponder
     /// </summary>
     public static PilotSpeechText BuildTurningLegReport(AircraftState aircraft, ReportTrigger leg, string runwayId)
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string legWord = leg switch
+        PatternLeg turned = leg switch
         {
-            ReportTrigger.Crosswind => "crosswind",
-            ReportTrigger.Downwind => "downwind",
-            ReportTrigger.Base => "base",
-            ReportTrigger.Final => "final",
+            ReportTrigger.Crosswind => PatternLeg.Crosswind,
+            ReportTrigger.Downwind => PatternLeg.Downwind,
+            ReportTrigger.Base => PatternLeg.Base,
+            ReportTrigger.Final => PatternLeg.Final,
             _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, $"{leg} is not a turning-leg report"),
         };
-        return new PilotSpeechText(
-            $"turning {legWord} runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, turning {legWord} runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
+        return SayReport(aircraft, new TurningLegItem(turned, runwayId));
     }
 
     /// <summary>
@@ -2865,26 +2844,15 @@ public static partial class PilotResponder
         string runwayId
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string sideWord = side == PatternDirection.Right ? "right" : "left";
-        string compact = PhraseologyVerbalizer.CompactRunway(runwayId);
-        string spelled = PhraseologyVerbalizer.SpellRunway(runwayId);
-        return position switch
+        PatternSide patternSide = side == PatternDirection.Right ? PatternSide.Right : PatternSide.Left;
+        DownwindSpot spot = position switch
         {
-            MidfieldReportPosition.Midfield => new PilotSpeechText(
-                $"midfield {sideWord} downwind runway {compact}.",
-                $"{spoken}, midfield {sideWord} downwind runway {spelled}."
-            ),
-            MidfieldReportPosition.PastMidfield => new PilotSpeechText(
-                $"{sideWord} downwind runway {compact}, past midfield.",
-                $"{spoken}, {sideWord} downwind runway {spelled}, past midfield."
-            ),
-            MidfieldReportPosition.AbeamNumbers => new PilotSpeechText(
-                $"{sideWord} downwind runway {compact}, abeam the numbers.",
-                $"{spoken}, {sideWord} downwind runway {spelled}, abeam the numbers."
-            ),
+            MidfieldReportPosition.Midfield => DownwindSpot.Midfield,
+            MidfieldReportPosition.PastMidfield => DownwindSpot.PastMidfield,
+            MidfieldReportPosition.AbeamNumbers => DownwindSpot.AbeamNumbers,
             _ => throw new ArgumentOutOfRangeException(nameof(position), position, "unknown midfield report position"),
         };
+        return SayReport(aircraft, new MidfieldDownwindItem(patternSide, spot, runwayId));
     }
 
     /// <summary>
@@ -2892,14 +2860,8 @@ public static partial class PilotResponder
     /// the threshold. Output:
     /// <c>"[N123AB] november one two three alpha bravo, five mile final runway two eight right."</c>
     /// </summary>
-    public static PilotSpeechText BuildMileFinalReport(AircraftState aircraft, int miles, string runwayId)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"{miles}-mile final runway {PhraseologyVerbalizer.CompactRunway(runwayId)}.",
-            $"{spoken}, {AtcNumberParser.CardinalWord(miles)} mile final runway {PhraseologyVerbalizer.SpellRunway(runwayId)}."
-        );
-    }
+    public static PilotSpeechText BuildMileFinalReport(AircraftState aircraft, int miles, string runwayId) =>
+        SayReport(aircraft, new MileFinalItem(miles, runwayId));
 
     /// <summary>
     /// Deferred pilot fix-passage report voiced when the aircraft reaches the armed fix. Uses the
@@ -2907,14 +2869,8 @@ public static partial class PilotResponder
     /// clearance limit). Output:
     /// <c>"[N123AB] november one two three alpha bravo, passing SUNOL."</c>
     /// </summary>
-    public static PilotSpeechText BuildAtFixReport(AircraftState aircraft, string fixName)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"passing {PhraseologyVerbalizer.FixDisplayText(fixName)}.",
-            $"{spoken}, passing {PhraseologyVerbalizer.SpellFix(fixName)}."
-        );
-    }
+    public static PilotSpeechText BuildAtFixReport(AircraftState aircraft, string fixName) =>
+        SayReport(aircraft, new PassingFixItem(new Name(PhraseologyVerbalizer.FixDisplayText(fixName), PhraseologyVerbalizer.SpellFix(fixName))));
 
     /// <summary>
     /// The pilot's call on reaching an obstacle departure's crossing fix below the crossing altitude, with no hold published there:
@@ -2971,36 +2927,16 @@ public static partial class PilotResponder
     /// 5-3-1.b.2(a)), else "passing {altitude} for {assigned}" (7110.65 6-6-2), with no "for" part when nothing is assigned.
     /// Output: <c>"[N123AB] november one two three alpha bravo, passing five thousand for niner thousand."</c>
     /// </summary>
-    public static PilotSpeechText BuildReachingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt, bool levelOnIt)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        if (levelOnIt || (assignedFt == altitudeFt))
-        {
-            return new PilotSpeechText(
-                $"level {PilotSayBuilder.PlainAltitude(altitudeFt)}.",
-                $"{spoken}, level {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}."
-            );
-        }
-
-        return new PilotSpeechText(
-            $"passing {PilotSayBuilder.PlainAltitude(altitudeFt)}{PlainForAltitude(assignedFt)}.",
-            $"{spoken}, passing {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}{SpokenForAltitude(assignedFt)}."
-        );
-    }
+    public static PilotSpeechText BuildReachingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt, bool levelOnIt) =>
+        SayReport(aircraft, (levelOnIt || (assignedFt == altitudeFt)) ? new LevelItem(altitudeFt) : new PassingAltitudeItem(altitudeFt, assignedFt));
 
     /// <summary>
     /// Deferred pilot report for <c>REPORT LEAVING {altitude}</c>, voiced once the aircraft has left it: "leaving {altitude}
     /// for {assigned}" (AIM 5-3-1.b.2), with no "for" part when nothing is assigned. Output:
     /// <c>"[N123AB] november one two three alpha bravo, leaving five thousand for niner thousand."</c>
     /// </summary>
-    public static PilotSpeechText BuildLeavingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"leaving {PilotSayBuilder.PlainAltitude(altitudeFt)}{PlainForAltitude(assignedFt)}.",
-            $"{spoken}, leaving {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}{SpokenForAltitude(assignedFt)}."
-        );
-    }
+    public static PilotSpeechText BuildLeavingAltitudeReport(AircraftState aircraft, int altitudeFt, int? assignedFt) =>
+        SayReport(aircraft, new LeavingAltitudeItem(altitudeFt, assignedFt));
 
     /// <summary>
     /// The pilot's answer, in place of the wilco, to a REPORT REACHING / LEAVING for an altitude it has already passed:
@@ -3064,10 +3000,6 @@ public static partial class PilotResponder
     }
 
     private static string ClimbOrDescend(bool climb) => climb ? "climb" : "descend";
-
-    private static string PlainForAltitude(int? assignedFt) => assignedFt is { } a ? $" for {PilotSayBuilder.PlainAltitude(a)}" : "";
-
-    private static string SpokenForAltitude(int? assignedFt) => assignedFt is { } a ? $" for {PhraseologyVerbalizer.AltitudeWords(a)}" : "";
 
     /// <summary>Cardinal spelling of a final-report distance (1–20 NM) for TTS, falling back to digits.</summary>
     /// <summary>
@@ -3671,32 +3603,56 @@ public static partial class PilotResponder
         );
     }
 
+    /// <summary>The exit place of the clear-of-runway reports, terminal and spoken: "at E", or "on runway 1L" / "on runway one left".</summary>
+    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway) =>
+        ExitSpotOf(aircraft, clearedRunway, taxiway) switch
+        {
+            ExitSpot.OnRunway on => RunwayPlace(on.Runway),
+            ExitSpot.OnTaxiway on => ($"at {on.Taxiway}", $"at {on.Taxiway}"),
+            { } spot => throw new InvalidOperationException($"no words for the exit spot {spot.GetType().Name}"),
+        };
+
     /// <summary>
-    /// Where the aircraft is after its exit, as the pilot names it, terminal and spoken: "at E" (<paramref name="taxiwaySpoken"/>
-    /// spoken), or, for an exit onto another runway (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the
-    /// aircraft's layout), "on runway 1L" / "on runway one left". A runway centreline name passed as the place
-    /// (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit instruction used
-    /// (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's first end.
+    /// Where the aircraft is after its exit: on the taxiway, or, for an exit onto another runway
+    /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on the aircraft's layout), on that runway. A runway centreline
+    /// name passed as the place (<c>RWY01L/19R</c>, the edge under an aircraft holding on a runway) names the end the exit
+    /// instruction used (<see cref="PhaseList.RequestedExit"/>) when it names one of the centreline's ends, else the centreline's
+    /// first end.
     /// </summary>
-    private static (string Terminal, string Spoken) ExitPlace(AircraftState aircraft, string? clearedRunway, string taxiway, string taxiwaySpoken)
+    internal static ExitSpot ExitSpotOf(AircraftState aircraft, string? clearedRunway, string taxiway)
     {
         if (aircraft.Ground.Layout is not { } layout)
         {
-            return ($"at {taxiway}", $"at {taxiwaySpoken}");
+            return new ExitSpot.OnTaxiway(taxiway);
         }
 
         if (layout.TryGetExitRunwayCenterline(taxiway, clearedRunway, out _))
         {
-            return RunwayPlace(taxiway);
+            return new ExitSpot.OnRunway(taxiway);
         }
 
         if (GroundEdge.IsRunwayCenterlineName(taxiway))
         {
-            return RunwayPlace(HeldRunwayEnd(aircraft, taxiway));
+            return new ExitSpot.OnRunway(HeldRunwayEnd(aircraft, taxiway));
         }
 
-        return ($"at {taxiway}", $"at {taxiwaySpoken}");
+        return new ExitSpot.OnTaxiway(taxiway);
     }
+
+    /// <summary>The compass point of one of <see cref="BearingToCardinal8"/>'s words.</summary>
+    internal static CompassPoint CompassPointOf(string word) =>
+        word switch
+        {
+            "north" => CompassPoint.North,
+            "northeast" => CompassPoint.Northeast,
+            "east" => CompassPoint.East,
+            "southeast" => CompassPoint.Southeast,
+            "south" => CompassPoint.South,
+            "southwest" => CompassPoint.Southwest,
+            "west" => CompassPoint.West,
+            "northwest" => CompassPoint.Northwest,
+            _ => throw new ArgumentException($"Unknown direction word '{word}'", nameof(word)),
+        };
 
     /// <summary>The pilot's "on runway 1L" / "on runway one left" for a runway designator.</summary>
     private static (string Terminal, string Spoken) RunwayPlace(string runway) =>
@@ -3705,7 +3661,7 @@ public static partial class PilotResponder
     /// <summary>
     /// The display end of the runway whose centreline (<paramref name="centreline"/>, <c>RWY01L/19R</c>) the aircraft holds on: the
     /// one its exit instruction named (<c>EXIT 1L</c>, <see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/>), else the
-    /// centreline's first end. Shared by <see cref="ExitPlace"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
+    /// centreline's first end. Shared by <see cref="ExitSpotOf"/> and the crossing readback (<c>GroundCommandHandler.CrossAtHoldReadback</c>).
     /// </summary>
     internal static string HeldRunwayEnd(AircraftState aircraft, string centreline)
     {
@@ -3727,7 +3683,7 @@ public static partial class PilotResponder
     {
         string spoken = SpokenOwnCallsign(aircraft);
         string runwaySpoken = PhraseologyVerbalizer.SpellRunway(runwayId);
-        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway, taxiway);
+        (string place, string placeSpoken) = ExitPlace(aircraft, runwayId, taxiway);
         string terminal = $"clear of runway {PhraseologyVerbalizer.CompactRunway(runwayId)} {place}.";
         string tts = $"{spoken}, clear of runway {runwaySpoken} {placeSpoken}.";
         return new PilotSpeechText(terminal, tts);
@@ -3750,7 +3706,7 @@ public static partial class PilotResponder
         string clearingCompact = PhraseologyVerbalizer.CompactRunway(clearingRunway);
         string otherSpelled = PhraseologyVerbalizer.SpellRunway(otherRunway);
         string clearingSpelled = PhraseologyVerbalizer.SpellRunway(clearingRunway);
-        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway, taxiway);
+        (string place, string placeSpoken) = ExitPlace(aircraft, clearingRunway, taxiway);
         string terminal = $"holding short of runway {otherCompact} {place}, not clear of runway {clearingCompact}.";
         string tts = $"{spoken}, holding short of runway {otherSpelled} {placeSpoken}, not clear of runway {clearingSpelled}.";
         return new PilotSpeechText(terminal, tts);
@@ -3773,38 +3729,11 @@ public static partial class PilotResponder
         string? parking
     )
     {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string facility = CleanFacilityCallName(facilityCallName, "ground");
-        string runwayTerminal = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.CompactRunway(runwayId)}" : "the runway";
-        string runwaySpoken = runwayId is { Length: > 0 } ? $"runway {PhraseologyVerbalizer.SpellRunway(runwayId)}" : "the runway";
-        (string at, string atSpoken) = taxiway is { Length: > 0 }
-            ? ExitPlace(aircraft, runwayId, taxiway, PhraseologyVerbalizer.SpellTaxiway(taxiway)) is var (place, placeSpoken)
-                ? ($" {place}", $" {placeSpoken}")
-                : ("", "")
-            : ("", "");
-        (string destination, string destinationSpoken) = TaxiInDestination(parking);
-        return new PilotSpeechText(
-            $"{facility}, clear of {runwayTerminal}{at}, taxi to {destination}.",
-            $"{facility}, {spoken}, clear of {runwaySpoken}{atSpoken}, taxi to {destinationSpoken}."
-        );
+        ExitSpot? at = taxiway is { Length: > 0 } ? ExitSpotOf(aircraft, runwayId, taxiway) : null;
+        var request = new TaxiInRequestItem(runwayId, at, parking is null ? null : StandNamed(parking));
+        return SayCallUp(aircraft, CleanFacilityCallName(facilityCallName, "ground"), request);
     }
 
-    /// <summary>The taxi-in call's destination, terminal and spoken: the named parking with its noun, or plain "parking".</summary>
-    private static (string Terminal, string Spoken) TaxiInDestination(string? parking)
-    {
-        if (parking is null)
-        {
-            return ("parking", "parking");
-        }
-
-        string noun = StandNoun(parking);
-        return (WithNoun(parking, noun), WithNoun(PhraseologyVerbalizer.SpellDestinationName(parking, noun), noun));
-    }
-
-    /// <summary>
-    /// Pilot transmission when an instructed taxi exit cannot be made (overshoot, wrong-side, etc.).
-    /// Pilot phraseology: "negative" for no-can-do, target taxiway for context.
-    /// </summary>
     /// <summary>
     /// Pilot refusal when an assigned altitude would put a VFR aircraft inside Class B/C it has not been
     /// cleared into. AIM 5-5-6.a.3 requires the pilot to advise ATC rather than comply, and 7110.65 7-9-2
@@ -4055,7 +3984,7 @@ public static partial class PilotResponder
     /// <summary>
     /// Whether <paramref name="taxiway"/>, an exit instruction's argument, names another runway of the aircraft's airport
     /// (<see cref="AirportGroundLayout.TryGetExitRunwayCenterline"/> on its layout, against its assigned runway), as
-    /// <see cref="ExitPlace"/> tells one.
+    /// <see cref="ExitSpotOf"/> tells one.
     /// </summary>
     public static bool IsRunwayExit(AircraftState aircraft, string? taxiway) =>
         (aircraft.Ground.Layout is { } layout) && layout.TryGetExitRunwayCenterline(taxiway, aircraft.Phases?.AssignedRunway?.Designator, out _);
@@ -4704,18 +4633,13 @@ public static partial class PilotResponder
             return null;
         }
 
-        string spoken = SpokenOwnCallsign(aircraft);
-        string? atisLetter = ResolvePrimaryFieldAtisLetter(scenario);
         // Pilots state altitudes to the nearest 100 ft — there is no phraseology for tens/units.
         // Rounding here also makes the FL gate (% 100 == 0) pass for every airborne check-in.
         int altitudeFt = (int)(Math.Round(aircraft.Altitude / 100.0) * 100);
-
-        if (aircraft.FlightPlan.IsVfr)
-        {
-            var voice = new VfrCheckInVoice(positionType, facilityCallName, spoken, altitudeFt, atisLetter);
-            return BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, new VfrCheckInAirspace(airspace, airportLookup), voice);
-        }
-        return BuildIfrAirborne(aircraft, positionType, facilityCallName, spoken, altitudeFt, atisLetter);
+        var call = new AirborneCheckInCall(positionType, facilityCallName, altitudeFt, AtisLetterOf(ResolvePrimaryFieldAtisLetter(scenario)));
+        return aircraft.FlightPlan.IsVfr
+            ? BuildVfrAirborne(aircraft, scenario, primaryAirportPosition, new VfrCheckInAirspace(airspace, airportLookup), call)
+            : BuildIfrAirborne(aircraft, call);
     }
 
     /// <summary>
@@ -4745,145 +4669,93 @@ public static partial class PilotResponder
     /// the terminal form carries the callsign inline, the spoken form spells it.
     /// </summary>
     internal static PilotSpeechText BuildInitialContactRecall(AircraftState aircraft, string facilityCallName) =>
-        new(
-            $"{facilityCallName}, {TerminalOwnCallsign(aircraft)}, how do you hear me?",
-            $"{facilityCallName}, {SpokenOwnCallsign(aircraft)}, how do you hear me?"
-        );
+        SayCheckIn(aircraft, facilityCallName, new InitialContactRecallItem());
 
-    /// <summary>The spoken parts of a VFR airborne check-in that <see cref="BuildAirborneCheckIn"/> resolves for the student.</summary>
-    private sealed record VfrCheckInVoice(string PositionType, string FacilityCallName, string Spoken, int AltitudeFt, string? AtisLetter);
+    /// <summary>What <see cref="BuildAirborneCheckIn"/> resolves for the student, whatever the flight rules.</summary>
+    private sealed record AirborneCheckInCall(string PositionType, string FacilityCallName, int AltitudeFt, char? AtisLetter);
 
     /// <summary>What a VFR airborne check-in reads the Class B ahead and its destination from.</summary>
-    private readonly record struct VfrCheckInAirspace(AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
+    internal readonly record struct VfrCheckInAirspace(AirspaceDatabase Airspace, Func<string, LatLon?> AirportLookup);
 
     // Climb/descent vs level deadband for the check-in vertical-state verb — below this the
     // aircraft is reported "level" rather than "leaving X climbing/descending".
     private const double VerticalTrendThresholdFt = 200;
 
-    private static PilotSpeechText BuildIfrAirborne(
-        AircraftState aircraft,
-        string positionType,
-        string facilityCallName,
-        string spoken,
-        int altitudeFt,
-        string? atisLetter
-    )
+    private static PilotSpeechText BuildIfrAirborne(AircraftState aircraft, AirborneCheckInCall call)
     {
-        string callsign = TerminalOwnCallsign(aircraft);
-        string info = AtisInfoClause(atisLetter);
-        (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
-        if (positionType == "TWR")
+        AssignedVector assigned = AssignedVectorOf(aircraft.Targets);
+        if (call.PositionType == "TWR")
         {
-            // Direct-to-tower IFR is rare. Mention destination runway if known; otherwise drop the runway clause.
-            string? rwy = aircraft.Procedure.DestinationRunway;
-            string rwyClauseTts = !string.IsNullOrEmpty(rwy) ? ", runway " + PhraseologyVerbalizer.SpellRunway(rwy) : "";
-            string rwyClauseTerm = !string.IsNullOrEmpty(rwy) ? ", runway " + PhraseologyVerbalizer.CompactRunway(rwy) : "";
-            return new PilotSpeechText(
-                $"{facilityCallName}, {callsign}{rwyClauseTerm}{assignedTermPart}{info}.",
-                $"{facilityCallName}, {spoken}{rwyClauseTts}{assignedTtsPart}{info}."
-            );
+            // Direct-to-tower IFR is rare. The destination runway is named if known.
+            return SayCheckIn(aircraft, call.FacilityCallName, new TowerCheckInItem(aircraft.Procedure.DestinationRunway, assigned, call.AtisLetter));
         }
 
-        (string? clauseTerm, string? clauseTts, bool isDeparture) = BuildVerticalStateClause(aircraft, altitudeFt);
-        bool isFlightLevel = altitudeFt >= 18000;
-        // Departures (climbing / climb-via) reference the departure ATIS via the tower, not arrival
-        // ATIS — drop the suffix. Class A enroute (CTR ≥ FL180) has no airport ATIS reference.
-        bool dropAtis = isDeparture || (positionType == "CTR" && isFlightLevel);
-        string atisSuffix = dropAtis ? "" : info;
-
-        string clauseTermPart = clauseTerm.Length == 0 ? "" : ", " + clauseTerm;
-        string clauseTtsPart = clauseTts.Length == 0 ? "" : ", " + clauseTts;
-
-        return new PilotSpeechText(
-            $"{facilityCallName}, {callsign}{clauseTermPart}{assignedTermPart}{atisSuffix}.",
-            $"{facilityCallName}, {spoken}{clauseTtsPart}{assignedTtsPart}{atisSuffix}."
-        );
+        VerticalState? vertical = VerticalStateOf(aircraft, call.AltitudeFt);
+        bool statesAtis = CheckInStatesAtis(call.PositionType, call.AltitudeFt, IsDepartureCheckIn(aircraft, vertical));
+        return SayCheckIn(aircraft, call.FacilityCallName, new RadarCheckInItem(vertical, assigned, statesAtis ? call.AtisLetter : null));
     }
 
     /// <summary>
-    /// The assigned-heading and assigned-speed clause a pilot states on initial contact, each part already carrying
-    /// its leading ", " (and empty when nothing stands). AIM 4-4-12.l has the pilot state an ATC-assigned speed on
-    /// initial contact (e.g. "level one two thousand, assigned two five zero knots"); a vector takes the same
-    /// courtesy ("heading two seven zero"). Heading first when both stand.
+    /// Whether an IFR check-in to approach or center states the ATIS. A departure references the departure ATIS via the tower,
+    /// not the arrival one, and a center check-in in Class A (at or above FL180) has no airport ATIS to reference.
     /// </summary>
-    private static (string Term, string Tts) AssignedVectorClause(AircraftState aircraft)
-    {
-        (string speedTerm, string speedTts) = AssignedSpeedClause(aircraft.Targets);
-        if (aircraft.Targets.AssignedMagneticHeading is not { } heading)
-        {
-            return Claused(speedTerm, speedTts);
-        }
-
-        string headingTerm = "heading " + PhraseologyVerbalizer.HeadingNumber(heading);
-        string headingTts = "heading " + PhraseologyVerbalizer.HeadingDigits(heading);
-        if (speedTerm.Length == 0)
-        {
-            return Claused(headingTerm, headingTts);
-        }
-        return Claused(headingTerm + ", " + speedTerm, headingTts + ", " + speedTts);
-    }
-
-    /// <summary>A clause prefixed with the comma that joins it to the sentence, or empty when there is no clause.</summary>
-    private static (string Term, string Tts) Claused(string term, string tts) => term.Length == 0 ? ("", "") : (", " + term, ", " + tts);
+    internal static bool CheckInStatesAtis(string positionType, int altitudeFt, bool isDeparture) =>
+        !isDeparture && !((positionType == "CTR") && (altitudeFt >= 18000));
 
     /// <summary>
-    /// The assigned-speed clause of an initial contact for whatever speed assignment stands in
-    /// <see cref="ControlTargets"/>: "assigned 250 knots" with its floor ("or greater") and ceiling ("or less")
-    /// forms, "assigned maximum forward speed" under SMAX, and the Mach form ("assigned Mach .78"). Empty when no
-    /// explicit speed is in force, and for one that names neither speed nor Mach. A scenario-preset speed counts:
-    /// the pilot states what stands, whoever put it there.
+    /// The heading and speed a pilot states as assigned on initial contact. AIM 4-4-12.l has the pilot state an ATC-assigned
+    /// speed on initial contact (e.g. "level one two thousand, assigned two five zero knots"); a vector takes the same
+    /// courtesy ("heading two seven zero").
     /// </summary>
-    private static (string Term, string Tts) AssignedSpeedClause(ControlTargets targets)
+    internal static AssignedVector AssignedVectorOf(ControlTargets targets) =>
+        new(targets.AssignedMagneticHeading is { } heading ? (int)Math.Round(heading.Degrees) : null, AssignedSpeedOf(targets));
+
+    /// <summary>
+    /// Whatever speed assignment stands in <see cref="ControlTargets"/>: maximum forward speed under SMAX, else knots with
+    /// their floor or ceiling, else a Mach number. Null when no explicit speed is in force, and for one that names neither
+    /// speed nor Mach. A scenario-preset speed counts: the pilot states what stands, whoever put it there.
+    /// </summary>
+    internal static AssignedSpeed? AssignedSpeedOf(ControlTargets targets)
     {
         if (!targets.HasExplicitSpeedCommand)
         {
-            return ("", "");
+            return null;
         }
 
         if (targets.SpeedMaxHeld)
         {
-            return ("assigned maximum forward speed", "assigned maximum forward speed");
+            return new AssignedSpeed.MaximumForward();
         }
 
         if (targets.AssignedSpeed is { } speed)
         {
-            int knots = (int)Math.Round(speed);
-            string bound =
-                (targets.SpeedFloor == speed) ? " or greater"
-                : (targets.SpeedCeiling == speed) ? " or less"
-                : "";
-            return ($"assigned {knots} knots{bound}", $"assigned {PhraseologyVerbalizer.SpeedWords(knots)} knots{bound}");
+            SpeedBound bound =
+                (targets.SpeedFloor == speed) ? SpeedBound.OrGreater
+                : (targets.SpeedCeiling == speed) ? SpeedBound.OrLess
+                : SpeedBound.None;
+            return new AssignedSpeed.Knots((int)Math.Round(speed), bound);
         }
 
-        if (targets.TargetMach is { } mach)
-        {
-            string machText = mach.ToString(".00", CultureInfo.InvariantCulture);
-            return ($"assigned Mach {machText}", $"assigned Mach {PhraseologyVerbalizer.MachWords(mach)}");
-        }
-
-        return ("", "");
+        return targets.TargetMach is { } mach ? new AssignedSpeed.Mach(mach) : null;
     }
 
     /// <summary>
-    /// Builds the vertical-state clause for an IFR airborne check-in. AIM 5-3-1.b.2.a gives the
-    /// "level" / "leaving (altitude), climbing to|descending to (altitude)" forms; descend-via / climb-via
-    /// (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID. Returns the terminal + TTS clause and whether
-    /// the aircraft is departing (climbing / climb-via) so the caller can drop the arrival ATIS.
-    /// Empty clause when the altitude is sub-reportable (rounds below 100 ft).
+    /// What an IFR check-in reports of the aircraft's altitude. AIM 5-3-1.b.2.a gives the "level" / "leaving (altitude),
+    /// climbing to|descending to (altitude)" forms; descend-via / climb-via (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID.
+    /// Null when the altitude is sub-reportable (rounds below 100 ft).
     /// </summary>
-    private static (string Term, string Tts, bool IsDeparture) BuildVerticalStateClause(AircraftState aircraft, int altitudeFt)
+    internal static VerticalState? VerticalStateOf(AircraftState aircraft, int altitudeFt)
     {
-        string altTerm = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
-        string altTts = AtcNumberParser.AltitudeToWords(altitudeFt);
-        if (altTerm.Length == 0 || altTts.Length == 0)
+        if (altitudeFt <= 0)
         {
-            return ("", "", false);
+            return null;
         }
 
-        if (aircraft.Procedure.StarViaMode && !string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId))
+        if (aircraft.Procedure.StarViaMode && (aircraft.Procedure.ActiveStarId is { Length: > 0 } starId))
         {
-            return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveStarId, "descending via", "arrival", isDeparture: false);
+            return Via(starId, altitudeFt, aircraft.Targets.AssignedAltitude, climbing: false);
         }
+
         // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): a bare "maintain" on a SID is a plain
         // climb to the altitude held, and a radar-vector SID under a TDLS-default climb via is cleared "maintain
         // (altitude)" instead (AIM 5-2-9.h.5).
@@ -4892,35 +4764,63 @@ public static partial class PilotResponder
             // Level at a top a lower filed cruise held below the cleared one vacates nothing: "level" (AIM 5-3-1.b.2.a),
             // never "for" an altitude already reached, which AIM 5-2-9.h.9 keeps for a top still being climbed to.
             return LevelBelowClimbViaTop(aircraft, altitudeFt)
-                ? LevelClause(altTerm, altTts, altitudeFt, isDeparture: true)
-                : BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
+                ? new VerticalState.Level(altitudeFt)
+                : Via(aircraft.Procedure.ActiveSidId!, altitudeFt, ViaClimbToAltitude(aircraft), climbing: true);
         }
 
+        return PlainVerticalState(aircraft, altitudeFt);
+    }
+
+    /// <summary>The climb, descent or level flight of an aircraft whose check-in names no procedure.</summary>
+    private static VerticalState PlainVerticalState(AircraftState aircraft, int altitudeFt)
+    {
         // A SID departure under a "maintain" is held at its TDLS initial altitude, which is no assigned altitude, and, under
         // a TDLS-default climb via on a radar-vector SID, at the climb-via target the clearance set; that is the altitude
         // the aircraft reports: the step-climb planner's target may be a lower restricted leg.
         double? clearedAltitude = aircraft.Targets.AssignedAltitude ?? SidHeldAltitudeFt(aircraft);
         double? trend = clearedAltitude ?? aircraft.Targets.TargetAltitude;
-        if (trend is { } target && Math.Abs(target - altitudeFt) > VerticalTrendThresholdFt)
-        {
-            bool climbing = target > altitudeFt;
-            string verb = climbing ? "climbing" : "descending";
-            (string toTerm, string toTts) = AltitudeClause(clearedAltitude);
-            // AIM 5-3-1.b.2.a: "leaving (altitude), climbing to|descending to (altitude)"; with none, the verb stands bare.
-            string towardsTerm = toTerm.Length == 0 ? "" : $" to{toTerm}";
-            string towardsTts = toTts.Length == 0 ? "" : $" to{toTts}";
-            return ($"leaving {altTerm}, {verb}{towardsTerm}", $"leaving {altTts}, {verb}{towardsTts}", climbing);
-        }
-
-        return LevelClause(altTerm, altTts, altitudeFt, isDeparture: false);
+        return (trend is { } target) && (Math.Abs(target - altitudeFt) > VerticalTrendThresholdFt)
+            ? new VerticalState.Leaving(altitudeFt, target > altitudeFt, ReportedAltitudeFt(clearedAltitude))
+            : new VerticalState.Level(altitudeFt);
     }
 
     /// <summary>
-    /// The level form of the vertical-state clause, "level (altitude)"; the FL form already reads as a maintained level, so
-    /// the "level" verb is dropped at and above FL180.
+    /// The via form. "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except
+    /// maintain" altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
+    /// Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
+    /// (<see cref="ViaClimbToAltitude"/>). Under a descend via it is the assigned altitude.
     /// </summary>
-    private static (string Term, string Tts, bool IsDeparture) LevelClause(string altTerm, string altTts, int altitudeFt, bool isDeparture) =>
-        altitudeFt >= 18000 ? (altTerm, altTts, isDeparture) : ($"level {altTerm}", $"level {altTts}", isDeparture);
+    private static VerticalState.Via Via(string procedureId, int altitudeFt, double? forAltitude, bool climbing)
+    {
+        (string written, string spoken) = PhraseologyVerbalizer.ProcedureName(procedureId);
+        return new VerticalState.Via(altitudeFt, ReportedAltitudeFt(forAltitude), climbing, new Name(written, spoken));
+    }
+
+    /// <summary>An altitude to the nearest 100 ft, as a pilot states it; null for none, and for one that rounds to 0 or less.</summary>
+    private static int? ReportedAltitudeFt(double? altitude)
+    {
+        if (altitude is not { } feet)
+        {
+            return null;
+        }
+
+        int rounded = (int)(Math.Round(feet / 100.0) * 100);
+        return rounded > 0 ? rounded : null;
+    }
+
+    /// <summary>
+    /// Whether an IFR check-in is a departure's: climbing, by the SID or not, or level under a climb via at a top below the
+    /// cleared one.
+    /// </summary>
+    internal static bool IsDepartureCheckIn(AircraftState aircraft, VerticalState? vertical) =>
+        vertical switch
+        {
+            null => false,
+            VerticalState.Level => SpeaksClimbVia(aircraft),
+            VerticalState.Leaving leaving => leaving.Climbing,
+            VerticalState.Via via => via.Climbing,
+            _ => throw new ArgumentException($"Unknown vertical state {vertical.GetType().Name}", nameof(vertical)),
+        };
 
     /// <summary>
     /// Whether the aircraft is level under a climb via at the top it holds (<see cref="FlightPhysics.HeldClimbViaTopFt(AircraftState)"/>)
@@ -4982,50 +4882,6 @@ public static partial class PilotResponder
         int? exceptMaintain = aircraft.Procedure.SidViaCeiling;
         int? clearedTop = exceptMaintain ?? aircraft.Procedure.ClimbViaTargetFt;
         return ((FlightPhysics.HeldClimbViaTopFt(aircraft) is { } held) && (clearedTop is { } top) && (held < top)) ? held : exceptMaintain;
-    }
-
-    private static (string Term, string Tts, bool IsDeparture) BuildViaClause(
-        AircraftState aircraft,
-        string altTerm,
-        string altTts,
-        string procedureId,
-        string verb,
-        string procType,
-        bool isDeparture
-    )
-    {
-        (string? procTerm, string? procTts) = PhraseologyVerbalizer.ProcedureName(procedureId);
-        // "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except maintain"
-        // altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
-        // Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
-        // (ViaClimbToAltitude). Otherwise it is the assigned altitude.
-        bool climbVia = isDeparture && (aircraft.Procedure.ClimbViaTargetFt is not null);
-        double? forAltitude = climbVia ? ViaClimbToAltitude(aircraft) : aircraft.Targets.AssignedAltitude;
-        (string? forTerm, string? forTts) = AltitudeClause(forAltitude);
-        string leadTerm = forTerm.Length == 0 ? $"leaving {altTerm}" : $"leaving {altTerm} for{forTerm}";
-        string leadTts = forTts.Length == 0 ? $"leaving {altTts}" : $"leaving {altTts} for{forTts}";
-        return ($"{leadTerm}, {verb} the {procTerm} {procType}", $"{leadTts}, {verb} the {procTts} {procType}", isDeparture);
-    }
-
-    /// <summary>
-    /// The " (altitude)" suffix naming the cleared altitude for a climb/descent check-in (AIM 5-3-1.b.2.a
-    /// "climbing to|descending to (altitude)"). Empty when <paramref name="altitude"/> is null (no discrete altitude
-    /// cleared, e.g. a descend-via aircraft following published crossings).
-    /// </summary>
-    private static (string Term, string Tts) AltitudeClause(double? altitude)
-    {
-        if (altitude is not { } assigned)
-        {
-            return ("", "");
-        }
-        int rounded = (int)(Math.Round(assigned / 100.0) * 100);
-        string term = PhraseologyVerbalizer.CompactAltitude(rounded);
-        string tts = AtcNumberParser.AltitudeToWords(rounded);
-        if (term.Length == 0 || tts.Length == 0)
-        {
-            return ("", "");
-        }
-        return ($" {term}", $" {tts}");
     }
 
     /// <summary>
@@ -5163,7 +5019,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// "descend via the SERFR4 arrival" and its "except" clause (7110.65 4-5-7.h, h.9, h.11 NOTE 2), naming the active STAR as
-    /// the descend-via check-in does (<see cref="BuildViaClause"/>), else the STAR the flight plan files, which the descend via
+    /// the descend-via check-in does (<see cref="Via"/>), else the STAR the flight plan files, which the descend via
     /// activates when it applies (a DVIA queued behind another block reads back before it does). Null with neither.
     /// </summary>
     private static PilotSpeechText? BuildDescendViaClause(AircraftState aircraft, (string Term, string Tts) except)
@@ -5282,43 +5138,47 @@ public static partial class PilotResponder
         SimScenarioState scenario,
         LatLon primaryAirportPosition,
         VfrCheckInAirspace context,
-        VfrCheckInVoice voice
+        AirborneCheckInCall call
     )
     {
-        string callsignTerm = TerminalOwnCallsign(aircraft);
-        int distMiles = Math.Max(1, (int)Math.Round(GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position)));
-        string direction = BearingToCardinal8(GeoMath.BearingTo(primaryAirportPosition, aircraft.Position));
-        string miles = MilesWord(distMiles);
-        string distWords = SpellDistanceDigits(distMiles);
-        string distTerm = distMiles.ToString(CultureInfo.InvariantCulture);
-        (string typeTerm, string typeTts) = CheckInTypeClause(aircraft.AircraftType);
-        (string atAltTerm, string atAltTts) = CheckInAtAltitudeClause(voice.AltitudeFt);
-        (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
-        bool landing = IsVfrLandingCheckIn(aircraft, scenario);
-        string intent = landing
-            ? (voice.PositionType == "TWR" ? "inbound for landing" : "request landing")
-            : VfrTransitIntent(aircraft, scenario, context);
-        string facility = voice.FacilityCallName;
-        string anchor = PhraseologyVerbalizer.SpellAirportName(scenario.PrimaryAirportId ?? "");
-
-        if (voice.PositionType == "CTR")
-        {
-            return new PilotSpeechText(
-                $"{facility}, {callsignTerm}{typeTerm}{atAltTerm}, {distTerm} {miles} {direction} of {anchor}{assignedTermPart}, {intent}.",
-                $"{facility}, {voice.Spoken}{typeTts}{atAltTts}, {distWords} {miles} {direction} of {anchor}{assignedTtsPart}, {intent}."
-            );
-        }
-
-        string ofAnchor = (landing || (voice.PositionType == "TWR")) ? "" : $" of {anchor}";
-        string atisSuffix = landing ? AtisInfoClause(voice.AtisLetter) : "";
-        return new PilotSpeechText(
-            $"{facility}, {callsignTerm}{typeTerm}, {distTerm} {miles} {direction}{ofAnchor}{atAltTerm}{assignedTermPart}, {intent}{atisSuffix}.",
-            $"{facility}, {voice.Spoken}{typeTts}, {distWords} {miles} {direction}{ofAnchor}{atAltTts}{assignedTtsPart}, {intent}{atisSuffix}."
+        (int miles, CompassPoint direction) = CheckInPosition(
+            GeoMath.DistanceNm(primaryAirportPosition, aircraft.Position),
+            GeoMath.BearingTo(primaryAirportPosition, aircraft.Position)
+        );
+        VfrIntent intent = VfrIntentOf(aircraft, scenario, context);
+        bool landing = intent is VfrIntent.InboundForLanding or VfrIntent.RequestLanding;
+        return SayCheckIn(
+            aircraft,
+            call.FacilityCallName,
+            new VfrCheckInItem
+            {
+                ToCenter = call.PositionType == "CTR",
+                Type = CheckInTypeName(aircraft.AircraftType),
+                Miles = miles,
+                Direction = direction,
+                Anchor = (landing || (call.PositionType == "TWR")) ? null : AirportName(scenario.PrimaryAirportId ?? ""),
+                AltitudeFt = call.AltitudeFt,
+                Assigned = AssignedVectorOf(aircraft.Targets),
+                Intent = intent,
+                Atis = landing ? call.AtisLetter : null,
+            }
         );
     }
 
-    /// <summary>"mile" for one, "miles" for any other distance.</summary>
-    private static string MilesWord(int miles) => miles == 1 ? "mile" : "miles";
+    /// <summary>The position a VFR check-in states from the primary airport: whole miles, never below one, and the direction.</summary>
+    internal static (int Miles, CompassPoint Direction) CheckInPosition(double distanceNm, double bearingDeg) =>
+        (Math.Max(1, (int)Math.Round(distanceNm)), CompassPointOf(BearingToCardinal8(bearingDeg)));
+
+    /// <summary>What a VFR check-in asks for: a landing at the primary airport, else what a transit asks for.</summary>
+    internal static VfrIntent VfrIntentOf(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
+    {
+        if (!IsVfrLandingCheckIn(aircraft, scenario))
+        {
+            return VfrTransitIntent(aircraft, scenario, context);
+        }
+
+        return scenario.StudentPositionType == "TWR" ? new VfrIntent.InboundForLanding() : new VfrIntent.RequestLanding();
+    }
 
     /// <summary>
     /// Whether the VFR check-in states a landing intent: the aircraft is bound for the primary airport and calls tower or
@@ -5341,22 +5201,22 @@ public static partial class PilotResponder
     /// 3-2-3.d.2.a/c), else "request flight following to (destination)", or "request flight following, VFR (northbound)"
     /// with no destination.
     /// </summary>
-    private static string VfrTransitIntent(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
+    private static VfrIntent VfrTransitIntent(AircraftState aircraft, SimScenarioState scenario, VfrCheckInAirspace context)
     {
         string dest = aircraft.FlightPlan.Destination;
-        string toDest = string.IsNullOrEmpty(dest) ? "" : $" to {PhraseologyVerbalizer.SpellAirportName(dest)}";
-        string bound = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
+        Name? to = string.IsNullOrEmpty(dest) ? null : AirportName(dest);
+        CompassPoint bound = HeadingToBoundCardinal(aircraft.TrueHeading.Degrees);
         if (scenario.StudentPositionType == "TWR")
         {
-            return $"request transition {bound}{toDest}";
+            return new VfrIntent.Transition(bound, to);
         }
 
         if ((CheckInBravoEntry(aircraft, scenario, context.Airspace) is { } crossing) && !IsDestinationInBravo(dest, crossing, context))
         {
-            return $"request Bravo transition {bound}{toDest}";
+            return new VfrIntent.BravoTransition(bound, to);
         }
 
-        return toDest.Length == 0 ? $"request flight following, VFR {bound}" : $"request flight following{toDest}";
+        return to is null ? new VfrIntent.FollowingVfr(bound) : new VfrIntent.FollowingTo(to);
     }
 
     /// <summary>
@@ -5386,34 +5246,20 @@ public static partial class PilotResponder
             : PilotProactive.FindRequestableBravoEntry(aircraft, airspace, ImplicitBravoClearance.WaitingEntryLookaheadSeconds);
 
     /// <summary>
-    /// The check-in's type clause, its leading ", " included: the terminal form shows the ICAO designator, the spoken form
-    /// says the type's first spoken name (<see cref="AircraftTypeNames.GetSpokenNames"/>, "skyhawk") or, with none, spells
-    /// the designator. Empty when the aircraft has no type.
+    /// The type a VFR check-in names: written as the ICAO designator, spoken as the type's first spoken name
+    /// (<see cref="AircraftTypeNames.GetSpokenNames"/>, "skyhawk") or, with none, the designator spelled out. Null when the
+    /// aircraft has no type.
     /// </summary>
-    private static (string Term, string Tts) CheckInTypeClause(string? aircraftType)
+    internal static Name? CheckInTypeName(string? aircraftType)
     {
         if (string.IsNullOrWhiteSpace(aircraftType))
         {
-            return ("", "");
+            return null;
         }
 
         string designator = aircraftType.Trim().ToUpperInvariant();
         IReadOnlyList<string> names = AircraftTypeNames.GetSpokenNames(designator);
-        string spoken = names.Count > 0 ? names[0] : string.Join(' ', designator.Select(NatoPhoneticAlphabet.SpellChar));
-        return ($", {designator}", $", {spoken}");
-    }
-
-    /// <summary>
-    /// The " at (altitude)" clause of a VFR check-in. Sub-100 ft altitudes render as empty, so the clause is dropped rather
-    /// than a dangling "at , ": a pilot who just lifted off a low-elevation field still keeps the sentence shape.
-    /// </summary>
-    private static (string Term, string Tts) CheckInAtAltitudeClause(int altitudeFt)
-    {
-        string altitudeWords = AtcNumberParser.AltitudeToWords(altitudeFt);
-        string altitudeCompact = PhraseologyVerbalizer.CompactAltitude(altitudeFt);
-        string term = string.IsNullOrEmpty(altitudeCompact) ? "" : " at " + altitudeCompact;
-        string tts = string.IsNullOrEmpty(altitudeWords) ? "" : " at " + altitudeWords;
-        return (term, tts);
+        return new Name(designator, names.Count > 0 ? names[0] : string.Join(' ', designator.Select(NatoPhoneticAlphabet.SpellChar)));
     }
 
     public static string? ResolveStudentRadioName(SimScenarioState? scenario)
@@ -5525,56 +5371,26 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// Quantizes a true heading to the 4-point compass "Xbound" form ("northbound", "eastbound",
-    /// "southbound", "westbound"). Each 90° sector is centered on its cardinal — northbound covers
-    /// [315°, 45°), eastbound [45°, 135°), etc.
+    /// Quantizes a true heading to the cardinal direction of flight a pilot calls "northbound". Each 90° sector is centered
+    /// on its cardinal — north covers [315°, 45°), east [45°, 135°), etc.
     /// </summary>
-    internal static string HeadingToBoundCardinal(double headingDeg)
+    internal static CompassPoint HeadingToBoundCardinal(double headingDeg)
     {
         double h = ((headingDeg % 360.0) + 360.0) % 360.0;
         if (h < 45.0 || h >= 315.0)
         {
-            return "northbound";
+            return CompassPoint.North;
         }
         if (h < 135.0)
         {
-            return "eastbound";
+            return CompassPoint.East;
         }
         if (h < 225.0)
         {
-            return "southbound";
+            return CompassPoint.South;
         }
-        return "westbound";
+        return CompassPoint.West;
     }
-
-    private static string SpellDistanceDigits(int miles)
-    {
-        if (miles < 0)
-        {
-            miles = 0;
-        }
-        if (miles < 10)
-        {
-            return SingleDigitWord(miles);
-        }
-        return string.Join(' ', miles.ToString(CultureInfo.InvariantCulture).Select(c => SingleDigitWord(c - '0')));
-    }
-
-    private static string SingleDigitWord(int digit) =>
-        digit switch
-        {
-            0 => "zero",
-            1 => "one",
-            2 => "two",
-            3 => "three",
-            4 => "four",
-            5 => "five",
-            6 => "six",
-            7 => "seven",
-            8 => "eight",
-            9 => "nine",
-            _ => digit.ToString(CultureInfo.InvariantCulture),
-        };
 
     private static string StripBracketedPrefix(AircraftState aircraft, string text)
     {
@@ -5588,11 +5404,7 @@ public static partial class PilotResponder
     /// TTS-only spelling fixups inappropriate for terminal display: "x-ray" → "xray" and
     /// de-hyphenating word-joined hyphens ("three-mile" → "three mile").
     /// </summary>
-    private static string NormalizeForTts(string text)
-    {
-        string speech = XRayWordRegex().Replace(text, "xray");
-        return InnerHyphenRegex().Replace(speech, " ");
-    }
+    internal static string NormalizeForTts(string text) => SpokenText.Normalize(text);
 
     /// <summary>
     /// CIFP-style approach id ("I28R", "R28R-Y", "VIS28R") to ATC-spoken form
@@ -5647,24 +5459,24 @@ public static partial class PilotResponder
             _ => string.Join(' ', prefix.Select(c => NatoPhoneticAlphabet.SpellChar(c))),
         };
 
-    internal static string? FormatCondition(BlockCondition? condition) =>
+    internal static string? FormatCondition(BlockCondition? condition, TrafficName? traffic) =>
         condition switch
         {
             null => null,
             AtFixCondition fix => $"at {PhraseologyVerbalizer.SpellFix(fix.FixName)},",
             LevelCondition level => $"at {PhraseologyVerbalizer.AltitudeWords(level.Altitude)},",
-            GiveWayCondition => "behind the traffic,",
+            GiveWayCondition => $"behind the {traffic?.Spoken ?? "traffic"},",
             _ => null, // other condition kinds have their own dispatch path.
         };
 
     /// <summary>Compact terminal form of the block-condition lead-in ("at SUNOL," / "at 5000,").</summary>
-    internal static string? FormatConditionTerminal(BlockCondition? condition) =>
+    internal static string? FormatConditionTerminal(BlockCondition? condition, TrafficName? traffic) =>
         condition switch
         {
             null => null,
             AtFixCondition fix => $"at {PhraseologyVerbalizer.FixDisplayText(fix.FixName)},",
             LevelCondition level => $"at {PhraseologyVerbalizer.CompactAltitude(level.Altitude)},",
-            GiveWayCondition => "behind the traffic,",
+            GiveWayCondition => $"behind the {traffic?.Written ?? "traffic"},",
             _ => null,
         };
 
@@ -5673,19 +5485,13 @@ public static partial class PilotResponder
     /// diagnostic form names the traffic the pilot must yield to ("behind UAL456,").
     /// </summary>
     internal static string? FormatConditionForRpo(BlockCondition? condition) =>
-        condition is GiveWayCondition giveWay ? $"behind {giveWay.TargetCallsign}," : FormatConditionTerminal(condition);
+        condition is GiveWayCondition giveWay ? $"behind {giveWay.TargetCallsign}," : FormatConditionTerminal(condition, null);
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonAlphanumericRunRegex();
 
     [GeneratedRegex(@"^\s*unable\b[:,\s\-–—]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LeadingUnableRegex();
-
-    [GeneratedRegex(@"\bx-ray\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex XRayWordRegex();
-
-    [GeneratedRegex(@"(?<=\w)-(?=\w)")]
-    private static partial Regex InnerHyphenRegex();
 }
 
 internal static partial class PilotResponderLog

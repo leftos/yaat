@@ -29,7 +29,7 @@ _Avoid_: phase, stage
 
 **Host**:
 The collaborator a run supplies to the spine: it provides each step's arguments and consumes each
-step's results. One meaning only, reclaimed from six unrelated prior uses.
+step's results. One meaning in the simulation, reclaimed from six unrelated prior uses; the controller AI's is **Host (controller AI)**.
 _Avoid_: sink, adapter, driver
 
 **Run profile**:
@@ -224,6 +224,9 @@ The altitude a climb via is capped at (`AircraftState.ClimbViaCruiseCapFt`), rec
 A direct or `CFIX` whose aircraft has sequenced its typed fix (`TrackedCommand.HasReachedFix`), whatever route is still ahead. The part queued behind it starts there, not when the route is flown out; a fix cut from the route unflown never finishes it, and cutting it drops what waits behind the direct.
 _Avoid_: completed direct (a direct also completes when no route is left to fly)
 
+**Flag**:
+A timeline bookmark with a note: the `FLAG <note>` command places it at the current second, about the aircraft typed before the verb or about none; a right-click's Flag… places it at the second of the click or of the clicked terminal line. A flag about an aircraft also carries the AI controller's last reason for it by that second, when there is one. It is never recorded in the action log.
+
 **Latent restriction**:
 A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom.
 
@@ -233,6 +236,10 @@ _Avoid_: inactive restriction, cancelled restriction (a maintain does not delete
 **Navigation follow-on**:
 The block a `JRADO`, `JRADI`, `JAWY` or `DEPART` dispatch inserts directly behind itself (`CommandQueue.InsertFollowUp`, flagged `CommandBlock.IsNavigationFollowUp`) to fire at the intercept or the fix, so the next `;` block waits behind it. A later lateral instruction discards it with its chain; a block the controller typed in the same shape is an ordinary conditional.
 _Avoid_: conditional (a typed `AT OAK120 JRADO OAK120` is one; a follow-on is part of its immediate instruction)
+
+**On the go**:
+Climbing out again after a touch-and-go, stop-and-go, low approach or go-around, which an `OTG` instruction waits for. An IFR go-around outside a traffic pattern flies the waiting heading and altitude from its start (`OnTheGoClimbOut`).
+_Avoid_: on the missed (the published missed approach, which those replace)
 
 **On the published path**:
 A kept DCT's skip of fixes on a cleared approach's published path: every skipped leg is within 5 degrees of the direct track and every skipped fix within 1 NM of it (a YAAT convention, `ApproachOnPath.OnPublishedPath`). A direct on the path keeps descending by the published altitudes; one off it holds the present altitude to the DCT fix (AIM 5-4-7.f).
@@ -244,6 +251,9 @@ _Avoid_: crossing stamp (that one is the transmission id `CrossingTransmissionId
 
 **Running leg**:
 The applied, unfinished lateral command at a transmission's chain frontier (`CommandDispatcher.IsRunningLeg`): the direct or vector the aircraft is flying now. A heading or direct that replaces it drops what waits behind it; `ADCT`, `ADCTF` and `DEPART` from a fix ahead fly it on. A direct past its typed fix is a finished direct, no longer a running leg.
+
+**Runway operation**:
+The event at which an aircraft has used the runway: a liftoff off it, a touch-and-go's touchdown, a stop-and-go's complete stop, a full-stop touchdown on it, or a low approach's crossing of the landing threshold.
 
 **SID initial altitude**:
 The TDLS `DefaultInitialAlt` of a SID transition: the "maintain" altitude a bare `CTO`, `CTOPP` or `LUAW` gives a departure on that SID when the transition's TDLS default carries no climb via (`AircraftProcedure.SidInitialAltitudeFt`). A "- - - -" placeholder is no value. The facility's `InitialAlts` dropdown is never it.
@@ -270,6 +280,15 @@ The altitude a climb via climbs to, held in `AircraftProcedure.ClimbViaTargetFt`
 
 `CVIA nnn` names it directly. A bare `CTO`, `CTOPP` or `LUAW` whose SID transition's TDLS default is a climb via puts it in force from takeoff with the same top ("EXC MAINT X" as `CVIA X`). An ATC-assigned one (`CVIA nnn`, a TDLS EXC MAINT) is what the check-in reports ("for nnn").
 _Avoid_: ceiling (`SidViaCeiling` is only the assigned "except maintain" altitude, and a restriction ahead can lower the target below the top)
+
+**Tower plan**:
+The controller's stated intent for an aircraft after the runway (transfer to departure, keep in the pattern, or land to a full stop). An aircraft about which the controller has stated nothing has none, and a full-stop touchdown clears it. A transfer or keep plan is in effect at once or after the next runway operation, and pending until then.
+
+**Tower traffic role**:
+What an aircraft is to the tower at a moment: departure, pattern, arrival or none, computed from its tower plan, its runway operations, whether it is on the ground and whom it is tuned to, and never stored.
+
+**Transfer point**:
+Where a departure becomes due for transfer to departure control, as its tower plan says: about 1/2 mile beyond the runway end, never on a pattern exit's legs, or for a missed approach off an instrument approach once past the landing threshold and 1/2 mile clear.
 
 **Transmission id**:
 The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted transmission takes (a refused one hands it back), shared by every block that transmission queues and stamped on the fixes a CFIX, a constrained DCTF or a `DVIA SPD n FIX` constrains and, when a speed command applies, on the assignment in force (`ControlTargets.AssignedSpeedTransmissionId`).
@@ -304,8 +323,32 @@ _Avoid_: determinism (determinism is the same-seed, same-world property of the s
 **Break-off** (of a follow):
 A `HOLD` given to a `FOLLOWG` follower ends the follow: the aircraft brakes to rest and holds in position, and `RES` does not resume the follow. A follower inside a runway's holding position marking holds on the crossing it was cleared across and finishes it at rest; one that comes to rest with its tail still inside a runway reports not clear of it (`FollowingPhase.BreakOff`, `HoldingInPositionPhase.AfterFollowBreakOff`, docs/ground/navigator.md).
 
+**Circle of waits** (AI Ground):
+A taxi request whose blocking traffic waits, through any chain of the **Wait graph**, a physical yield or a give-way order, on the asker itself, so a standby would never end (`TaxiChoice`).
+_Avoid_: wait cycle (aircraft already stopped, found by the ground conflict detector)
+
 **Corner fillet override**:
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
+
+**Crossing claim**:
+A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`CrossingSafety`, which leaves some claimants out), and a newer one whose claim would keep an older asker waiting to depart. The takeoff and landing gates stay closed while another aircraft's crossing claims the judged runway.
+
+**Crossing ledger**:
+The record of the runway crossings the positions of one run have asked of each other and approved, held in the controller AI's core (`CrossingLedger`).
+
+**Crossing release**:
+The point at which a departing, landing or back-taxiing aircraft stops closing the controller AI's runway crossing: a departure past the crossing point by its own length, or airborne and turned away from the runway (`CrossingGate`, docs/runway-fouling.md).
+
+It also covers an arrival with its landing roll complete, past the point by the lander margin and not coming back, or vacated, or turning off onto an exit wholly before the point; a back-taxi past the point by the lander margin, moving away on a route that leaves the runway ahead.
+
+**Crossing traffic**:
+To the takeoff gate, the other aircraft using a runway whose pavement or flight path crosses the departure's (`CrossingTrafficRow`): not an aircraft crossing the departure's own runway, which is a **Crossing claim** or a **Surface use**.
+
+**Deferred request** (AI Ground):
+A taxi request whose think time had run when the position could not transmit; if it still cannot be answered when next reached, it gets a plain `STBY`, once per asking (`TaxiDeferrals`).
+
+**Departure bar**:
+The hold-short bar where a departure's taxi route ends at its departure runway.
 
 **Edge kind**:
 What sort of wait an edge of the ground conflict detector's wait-for graph is (`EdgeKind`): `Hard` (a stop no order chose), `Trail` (behind a moving blocker) or `Priority` (an order named the holder); recorded, not yet read (docs/conflict-and-visual-detection.md).
@@ -334,6 +377,12 @@ _Avoid_: step (a member of the spine)
 **Ground priority order**:
 The one order that decides who holds and who goes between two ground aircraft: relations, then global keys, then pair-local keys, then the callsign (`GroundConflictDetector.PriorityHolder`, docs/conflict-and-visual-detection.md).
 
+**Head-on** (AI Ground):
+Two routes driving the same pavement in opposite directions at overlapping times, or at a time that cannot be told; AI Ground never issues a taxi with one (`RouteConflicts`).
+
+**Inactive runway** (AI Ground):
+A runway AI Ground crosses without asking a staffed Local: the room's active runways for the airport are listed (not empty) and name neither end, and no takeoff or landing on it is still ahead (`RunwayCrossing`).
+
 **Initial call-up**:
 The first call a spawned aircraft makes on its own to get moving: a ground spawn's "ready to taxi" (or, for an uncleared IFR departure, its clearance request to the lowest position the student works), or an untowered runway spawn's release request to a radar student. Whether and when an aircraft makes it is decided once, at scenario load, as its `InitialCallupPlan` (`InitialCallupClassifier`, docs/solo-training-pilot-speech.md); an aircraft the loader did not arm never makes one.
 _Avoid_: check-in (a check-in is the call on a frequency change), initial contact (an airborne check-in still follows a release request)
@@ -358,6 +407,17 @@ A corner fillet override's `tangentFt`: the two distances, one per arm, from the
 A clearance for a hold short still ahead of a rolling aircraft, set before it reaches the bar so it taxis through without stopping: `CROSS` for a runway crossing, a bare `RES` for the next taxiway or spot bar (`GroundCommandHandler.TryPreClearNextTaxiwayHoldShort`, docs/command-handlers.md). Only the one bar named is cleared; later bars stay armed.
 _Avoid_: release (a release lifts a hold the aircraft is already stopped at)
 
+**Pushback at the pilot's discretion**:
+A mark on a stand, from the airport sidecar's `pushbackAtDiscretionStands`, that holds for an aircraft only while it is still on that stand (`PushbackDiscretion.AppliesTo`).
+
+**Request queue** (AI Ground):
+The pilot requests, runway crossings and transfers to Local AI Ground has to serve, derived afresh each tick, most urgent first: by urgency tier, then crossings and transfers (by distance to the bar) before requests (by first ask) (`GroundRequestQueue`). A held pushback reserves its ramp area and stand alley against other pushbacks and taxi requests (see **Reservation**).
+_Avoid_: departure queue (aircraft holding short of a runway)
+
+**Reservation** (AI Ground):
+The ramp area and stand alley a held pushback keeps for itself on one tick: a push there decided after it, or a taxi request whose route enters the alley, wherever it stands in the queue, stands by (`GroundReservations`).
+_Avoid_: hold (the standby an entry gets because of a reservation or of traffic)
+
 **Spot edge**:
 An edge a sidecar `spotEdges` chain adds at layout build, linking a taxi spot the vNAS map leaves unlinked to the network, or drawing a charted taxilane the map lacks; a plain link is a RAMP edge, a charted lane carries its chart name.
 _Avoid_: stand lead-in (that joins a parking stand, not a spot)
@@ -379,6 +439,9 @@ _Avoid_: stopped inside the holding distance (that is a named exit whose own bar
 
 **Taxi graph**:
 An airport layout's taxiway network (`AirportGroundLayout.HasTaxiGraph`: it has nodes). An airport has none when there is no layout at all or the map carries runway features only (FAT, RNO, SJC): a landing there rolls to a stop on the runway and the aircraft is auto-deleted, and the call-up classification is `None`.
+
+**Urgency tier**:
+An entry's rank in AI Ground's request queue, 1 the most urgent: 1, a tail still inside a runway, or a crossing for an aircraft moving to its bar; 2, stopped at a crossing bar, or a taxi request held after a runway exit or `CLRWY`; 3, a transfer to Local; 4, a taxi request held after a push or stopped on the movement area; 5, any other taxi request; 6, pushback. A request first asked more than 300 s ago ranks one tier higher, once.
 
 **Wingtip-clearance floor**:
 The least distance from a taxiway hold-short holder's nose to the centreline of the taxiway it holds short of: the half-span of the widest aircraft the airport can take, judged by its widest runway, plus 25 ft (`HoldShortAnnotator.WingtipClearanceFloorFt`, docs/ground/hold-short-placement.md).
@@ -430,6 +493,10 @@ _Avoid_: onto (both end on the taxiway)
 The movement-area taxiway a spot's lane joins, which a push or line-up onto the spot faces by default (`AirportGroundLayout.TryGetSpotOutboundTaxiway`); a `PUSH $spot` names it in its RPO note.
 _Avoid_: exit taxiway (an exit leaves a runway)
 
+**Stand alley**:
+The ramp pavement and sibling ramp taxilanes that serve a stand, short of the junctions at its mouth; AI Ground holds a push while a taxier is about to enter it, and a held push reserves it (`PushOffStandRule.AlleyNodes`).
+_Avoid_: ramp area (the wider test for one push at a time)
+
 **Stand lead-in**:
 A sidecar `standLeadIns` entry naming the taxiway vertex a parking stand's connector joins, for a stand the vNAS map draws no lead-in line for; it replaces the stand's nearest-edge connector at layout build and its vertex is the foot the stand's `StandDeparture` is classified from (SFO D12 joins A). A different thing from the implied lead-in, which is a route's uncleared approach taxiway.
 _Avoid_: implied lead-in
@@ -438,7 +505,7 @@ _Avoid_: implied lead-in
 Whether a stand is left by a push back, by taxiing out, or either (`PushBack` / `TaxiOut` / `Either`). The layout build stores the geometric answer on each parking node; an airport sidecar's `standDeparture` map overrides it by stand name and its `standDepartureAreas` rules by runway side; `StandDepartures.StandDepartureOf` is the one place it is read.
 
 **Either stand**:
-A stand where a tug push and a normal taxi-out are both normal (`StandDeparture.Either`): it gets precomputed push targets, a push off it carries no taxi-out RPO note, the client keeps the push entries, and the pilot AI still answers ready-to-taxi with TAXIAUTO.
+A stand where a tug push and a normal taxi-out are both normal (`StandDeparture.Either`): it gets precomputed push targets, a push off it carries no taxi-out RPO note, the client keeps the push entries, and AI Ground still answers ready-to-taxi with a `TAXI`.
 _Avoid_: taxi-out stand (that one hides the push entries)
 
 **Stand-departure area rule**:
@@ -446,6 +513,10 @@ A sidecar `standDepartureAreas` entry that classifies every stand on one side (l
 
 **Wait cycle**:
 Ground aircraft stopped waiting for one another in a circle, none of which can leave it by itself. The ground conflict detector reports each to the RPO once and changes nothing (`GroundConflictDetector.WaitGraph.cs`, docs/conflict-and-visual-detection.md).
+
+**Wait graph** (AI Ground):
+The record of what each AI Ground hold waits on, waiter to aircraft, carried tick to tick (the core's `WaitGraph`, behind `GroundWaitGraph`); a **Reservation** never holds an aircraft its push reaches through any chain of these waits.
+_Avoid_: wait-for graph (the ground conflict detector's, see **Edge kind** and **Wait cycle**)
 
 **Wait on the stand**:
 An aircraft cleared to taxi that stays on its stand, nose-in and still on its gate, because an aircraft parked in its way blocks its first turn (`TaxiingPhase.WaitsOnStand`). It is held at 0 with the blocker as its yield target, counts as parked for everyone else (`StandPresence.IsStillOnStand`), takes any `PUSH` as from the gate, refuses `RES`, and taxis by itself once its turn is clear, or on `BREAK` (`GroundConflictDetector.JudgeStandWaits`, docs/ground/pushback.md).
@@ -868,6 +939,9 @@ A number said as grouped words ("eleven thousand", "two fifty") rather than as s
 **Handler readback**:
 A readback clause a command handler builds itself and returns on `CommandResult.PilotReadback` (`HandlerReadback`), because it names what the handler resolved (an approach clearance's approach); it may carry a builder variant set and the spoken captures (`Variants`, `Captures`) so a varied pilot picks its final clause from the band's rows.
 
+**Heard request**:
+A pilot request whose call a controller has heard: its line has finished airing clean, or it waits for no airing. The controller AI answers only a heard request (`PilotPendingRequest.IsHeardBy`). See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
+
 **Held canonical**:
 A clause spoken as its canonical text in every load band because it has no shorter form that keeps its meaning (a military route clearance, the Class B clearance, LAHSO, a cross-fix restriction with a speed, a circling approach clearance, CVA, airborne FOLLOW, PTAC); only the callsign position or an acknowledgement word may change.
 
@@ -881,7 +955,11 @@ The lowest position type a solo student works (`SimScenarioState.StudentLowestWo
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
 
 **Phraseology library**:
-`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them. It holds the spellers that read no data and the words of pilots' first call-ups, and references no other project.
+`Yaat.Phraseology` (`src/Yaat.Phraseology/`): the words controllers and pilots say, kept apart from the simulation so that another game can share them.
+
+It holds the spellers that read no data and what controllers say on the ground (`ControllerWords`) and the words of pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins and on-final, approach-assignment, re-call and say-again calls, and their position and altitude reports (`PilotWords`).
+
+One transmission is an `Utterance` of items. The library references no other project.
 
 **Pilot trait**:
 How much a pilot says on the frequency regardless of load: terse (25%), normal (50%) or chatty (25%), derived from the callsign and the scenario seed and never stored. Terse speaks at the next busier load band, chatty at the next quieter, clamped to quiet..busy (`PilotTrait`, `PilotTraits.EffectiveBand`, docs/solo-training-pilot-speech.md).
@@ -1462,17 +1540,77 @@ A controller holding a VATUSA mentor (MTR), facility engineer (FE), training adm
 
 ## Controller AI
 
+**Ask (controller AI)**:
+A pilot's request to the ground controller that is still open, as the picture says it (`PilotAsk`, `AskKind`): to taxi out or to taxi in.
+
+**Bar (controller AI)**:
+A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
+
+**Broken-off use**:
+What a **Use to come** becomes when its aircraft turns away short of the threshold (`LastRunwayUse.IsBrokenOff`). It leaves no wake and is no traffic from the other end; only the crossing-runway rows still see the aircraft by it.
+
+**Coded form**:
+The text of an AI standby's reason as the command carries it after `STBY`, with airlines and types as codes (`traffic SWA on W`), beside its written and spoken words (`SaidReason`).
+
+**Combined cab**:
+An airport where nobody works Local, so Ground works the runway itself and there is no tower to transfer to (§2-1-17.a; `CabStaffing`).
+
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
+
+**Conductor**:
+The list of a position's rules in the order they run, which the core is to hold: Local's is there (`LocalConductor`), while `GroundBrain` still conducts in `Yaat.Sim` (docs/plans/controller-ai/15-shared-core.md).
+
+**Coordination bus**:
+The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger**). Unrelated to the STARS coordination channels of the RD lists.
+
+**Core (controller AI)**:
+`Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai.md).
+
+**Desk**:
+One controller's clock, frequency pacing and memory of each aircraft, with the numbering of what it says; it lasts as long as the position and its rules keep no state of their own (`Desk`).
 
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
 
+**Episode (AI anomaly)**:
+One problem of one AI position and subject in the anomaly log, from the second it opens until it closes; while it is open the same problem is not recorded again (`AiAnomalyLog`). Not a soak run's episode.
+
+**Field frame**:
+The flat plane a ground layout's places are given to the core in, as feet east and north of the airport reference point (`FieldPoint`, `FieldFrame`).
+
 **Guard**:
 A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
 
+**Host (controller AI)**:
+Whatever runs the core: it fills the picture, words the instructions and carries them out. In this repo, `Yaat.Sim` (`ControllerAi/Host/`); not the **Host** of a sim-second.
+
+**Instruction number**:
+The number the core gives each instruction, from one counter shared by a run's positions and never set back; the host's outcome or report is matched by it (`InstructionNumbers`).
+
+**Instruction report**:
+The host's answer to one instruction number: accepted, carried, refused or dropped (`InstructionReport`).
+
+**Landing gate**:
+The check of whether an arrival may be cleared to land to a full stop now, giving every reason it may not and when each ends (`LandingGate`, docs/plans/controller-ai/14-tower-gates.md).
+
+**Landing leader**:
+Another aircraft that uses the runway in a judged arrival's direction, or may do so before it: a departure, another arrival or an aircraft in position (`LandingLeader`).
+
+**Last runway use**:
+What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, stop-and-go, low approach or go-around), with its times; wake turbulence intervals behind it run from these. It may be a **Use to come** or a **Broken-off use**.
+
+**Leader row**:
+Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure or arrival sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
+
+**Leg (taxi route)**:
+One stretch of a taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
+
 **Picture**:
-The traffic picture an AI position rebuilds from world state to plan from: arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts; derived, never stored.
+The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff, `LandingQuestion` for one landing), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
+
+**Place (controller AI)**:
+What an aircraft is doing where it is, as the picture says it: parked, pushing, taxiing, holding short and so on (`Place`, `PlaceKind`).
 
 **Plan record**:
 The trace of an AI position's plan versions, steps, repairs and the runner-up it rejected, written beside the recording and never replayed.
@@ -1480,8 +1618,53 @@ The trace of an AI position's plan versions, steps, repairs and the runner-up it
 **Reflex**:
 An AI action outside the plan that runs first each tick on its own path (a safety go-around, a cancelled takeoff, a safety alert, a traffic advisory).
 
+**Route conflict (controller AI)**:
+Where a taxi route about to be issued meets another aircraft: a head-on, an occupied taxiway or a junction reached at about the same time (`RouteConflictKind`, `Routes/RouteConflicts`).
+
+**Route number**:
+The name the picture gives the taxi route an aircraft is assigned, which may be another than the one it drives: kept while the route is, extensions included, 0 for none, and compared for equality only (`AircraftPicture.RouteNumber`, `RouteRows.NumberOf`).
+
+**Route service**:
+The host's search for taxi routes as the core asks it (`IRouteSearch`, `Host/RouteService`): it finds a route and puts it into words.
+
+**Runway user**:
+One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is doing on or over it and where, from which the crossing gate decides.
+
 **RunwaySchedule**:
 The AI Local's plan: per runway, the arrival order and the departure, crossing and roll-out slots; brain memory, unlike `TowerPlan`, which is per-aircraft sim state.
+
+**Shared words**:
+The project that makes what controllers and pilots say, as a written and a spoken text, for yaat and other games alike (`Yaat.Phraseology`); built for the spellers, controllers' ground words, pilots' first call-ups, their clearance, release, taxi-in and closed-traffic requests, and their airborne check-ins, on-final, approach-assignment, re-call and say-again calls and position and altitude reports, the rest planned (docs/plans/controller-ai/16-shared-words.md).
+
+**Standby cause**:
+Why the controller AI's core leaves a request waiting, as far as the crew is told (`StandbyCause`).
+
+**Standing instruction**:
+An instruction a core rule gave at the desk and that keeps the rule from acting for the aircraft again, until it is refused, dropped or cleared (`AircraftMemory.MarkStanding`).
+
+**Student speech**:
+What an AI position may issue: only what a student on it could say on the frequency or enter at the scope. An RPO shortcut, a forced verb or an instructor verb is refused by every AI command sink (`StudentSpeech`).
+
+**Surface use**:
+One aircraft's use of a runway's surface as a departure from that runway or an arrival to it sees it (`SurfaceUse`): what the takeoff and landing gates judge. The crossing gate's counterpart is the **Runway user**.
+
+**Takeoff gate**:
+The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
+
+**Taxi choice**:
+The core's answer to a taxi request: a route to issue, a standby, or a wait for a reserved alley (`TaxiChoice`).
+
+**Ticket** (controller AI):
+The number the route service gives a route it found, good only with the service that gave it, so within one tick, and never saved or given twice (`RouteInMind.Ticket`).
+
+**Use to come**:
+A **Last runway use** not yet made: a go-around or low approach that ended short of its landing threshold and flies on toward it (`LastRunwayUse.IsToCome`).
+
+**Watch mode**:
+A person watching the controller AI work a room in the client, reading each command's reason and flagging moments for feedback (docs/plans/controller-ai/09-live-attach.md).
+
+**Why line**:
+An AI controller's reason for a command, shown in the terminal as a dim indented line under it (terminal kind `Why`).
 
 ## Tooling
 
@@ -1840,6 +2023,50 @@ A locally edited scenario (`scenarios/{ARTCC}/local/{id}.json` with an `{id}.met
 
 **YAAT-only kind**:
 A kind of scenario part the vNAS format has no place for, which YAAT keeps in the scenario sidecar and folds into the scenario JSON at a fresh load and when the Scenario Editor opens a copy (`ScenarioSidecarMerge.Merge`): `vfrArrivalGenerators`, `overflightGenerators`, `liveSession`, `aircraftGeneratorsEnabled` and an aircraft's `yaatTaxiSeconds` and `yaatRpoNote`. An ATCTrainer-compatible export drops them.
+
+## Soak testing
+
+**Alley gridlock** (ground throughput):
+A **Circle of waits** (ground throughput) with a member standing where its push ended, as when an arrival and a departure just pushed into its ramp alley wait for each other (`WaitCircleKind.Alley`).
+
+**Baseline (soak)**:
+A run of a scenario with no known pathology, whose findings are each checked to measure the detectors' false-positive rate.
+
+**Circle of waits** (ground throughput):
+Aircraft standing at a run's last sample, each stopped, or waiting with its push on its stand for another aircraft, 120 s or more, that wait for each other in a circle, through the sim's ground waits or AI Ground's (`GroundStandstill.Circles`).
+_Avoid_: **Gridlock** (the soak detector's cycle of yield targets alone)
+
+**Clean run** (ground throughput):
+A run with no tick exception, script failure, HardFailure or Progress finding, and no `WARP`, `WARPG`, `DEL`, `BREAK` or push sent by anyone but the controller AI or the soak runner (`GroundThroughputCleanRun`).
+_Avoid_: Verdict (the soak's pass or fail)
+
+**False-positive rate**:
+Detector findings that report no sim or AI defect, divided by all HardFailure and Progress findings.
+
+**Finding**:
+One problem a soak detector reports: a condition with its first and last sim-time, however many sim-seconds it persisted.
+_Avoid_: anomaly (the controller AI's own ledger entry, which a detector may turn into a finding)
+
+**Gate delay** (ground throughput):
+The seconds a departure spends on its stand, from the first second it is seen there until it leaves.
+
+**Gate-in**:
+An arrival that has touched down and reached a stand, one removed by auto-delete as it parks included.
+
+**Gridlock**:
+Aircraft on the ground each yielding to the next in a closed cycle, all stopped, for long enough that the soak harness reports it.
+
+**Orphaned flight**:
+An airborne aircraft holding its altitude, heading and speed while it flies ever farther from the last fix of its route (or, with an empty route and an assigned heading, its flight-plan destination), so nothing is going to bring it anywhere.
+
+**Positive control**:
+A run or test with a known real pathology, which a detector must report to show it can fire.
+
+**Stuck at the end** (ground throughput):
+An aircraft whose stop still open at a run's last sample is 900 s or longer (`GroundStandstill.StuckAtEndSeconds`).
+
+**Verdict**:
+A soak run's pass or fail: fail on a tick exception, a script line that threw, or a finding whose tier reaches `--fail-on`.
 
 ## Flight strips
 

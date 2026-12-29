@@ -157,6 +157,45 @@ public class BookmarkCommandTests
     [InlineData("3.5")]
     public void TryNormalizeId_RejectsGarbage(string token) => Assert.False(TimelineBookmark.TryNormalizeId(token, out _));
 
+    [Theory]
+    [InlineData("FLAG took the long way", "took the long way")]
+    [InlineData("flag took the long way", "took the long way")]
+    [InlineData("FLAG LIST", "LIST")]
+    [InlineData("FLAG slow, then stopped", "slow, then stopped")]
+    [InlineData("FLAG slow; then stopped", "slow; then stopped")]
+    public void Flag_TakesTheRestOfTheLineAsItsNote(string input, string expectedNote)
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse(input);
+
+        Assert.True(result.IsSuccess, $"'{input}' failed to parse: {result.Reason}");
+        Assert.Equal(new FlagCommand(expectedNote), result.Value);
+        Assert.Equal(result.Value, CommandParser.Parse(CommandDescriber.DescribeCommand(result.Value!)).Value);
+    }
+
+    [Fact]
+    public void Flag_CompoundParse_KeepsCommasInTheNote()
+    {
+        ParseResult<CompoundCommand> result = CommandParser.ParseCompound("FLAG slow, then stopped");
+
+        Assert.True(result.IsSuccess, result.Reason);
+        ParsedBlock block = Assert.Single(result.Value!.Blocks);
+        Assert.Equal(new FlagCommand("slow, then stopped"), Assert.Single(block.Commands));
+    }
+
+    [Theory]
+    [InlineData("FLAG")]
+    [InlineData("FLAG   ")]
+    public void Flag_WithNoNote_FailsToParse(string input)
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("FLAG requires a note", result.Reason);
+    }
+
+    [Fact]
+    public void Flags_IsNotTheFlagVerb() => Assert.IsNotType<FlagCommand>(CommandParser.Parse("FLAGS x").Value);
+
     [Fact]
     public void CanonicalRoundTrip()
     {

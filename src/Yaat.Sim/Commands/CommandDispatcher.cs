@@ -5,6 +5,7 @@ using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Commands;
@@ -386,7 +387,7 @@ public static partial class CommandDispatcher
         // runway-spawn CTO-preset departure handed to the student via auto-track still makes its
         // post-takeoff check-in.
         bool wasOnGround = aircraft.IsOnGround;
-        CommandResult result = DispatchCompoundCore(compound, aircraft, ctx);
+        CommandResult result = DispatchWithOnTheGo(compound, aircraft, ctx);
         if (!result.Success)
         {
             RewindTransmission(aircraft, lastTransmissionId);
@@ -1237,6 +1238,11 @@ public static partial class CommandDispatcher
     private static CommandResult ApplyCommand(ParsedCommand command, AircraftState aircraft, DispatchContext ctx)
     {
         CommandResult result = ApplyCommandCore(command, aircraft, ctx);
+        if (result.Success)
+        {
+            TowerPlanWriter.Apply(aircraft, command);
+        }
+
         if (result.Success && AssignsSpeed(command))
         {
             aircraft.Targets.AssignedSpeedTransmissionId = ctx.TransmissionId;

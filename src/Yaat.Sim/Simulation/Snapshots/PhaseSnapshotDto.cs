@@ -1499,6 +1499,11 @@ public sealed class RunwayExitPhaseDto : PhaseDto
     // A backtrack exit committed whose route is not yet built: the heading flips to the reciprocal when it is.
     public bool BacktrackPending { get; init; }
 
+    // The backtrack route is built and the rollout datum has flipped to the reciprocal (V67). Not `required` and written
+    // only when set (null otherwise): an older snapshot's absent value restores false.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? BacktrackStarted { get; init; }
+
     // A backtrack exit is committed behind the stop (RunwayExitPhase.IsBacktracking): the aircraft uses the runway as surface,
     // not as a crossing. Not `required`: absent on older snapshots, which restore false; and not written while false, so a
     // snapshot of an aircraft that is not backtracking serializes exactly as it did before the field existed.
@@ -1608,6 +1613,39 @@ public sealed class GoAroundPhaseDto : PhaseDto
     /// and absent reads as a heading flown as it is, as a snapshot taken before it existed flew it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegIsCourse { get; init; }
+
+    /// <summary>The side the go-around turns to its assigned heading (<see cref="Phases.Tower.GoAroundPhase.AssignedTurn"/>); written
+    /// only when one was said, and absent turns the shorter way.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedTurn { get; init; }
+
+    /// <summary>The transmission the path flown was given in (<see cref="Phases.Tower.GoAroundPhase.HeadingGivenIn"/>);
+    /// written only when set, and absent reads as a published or default path.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HeadingGivenIn { get; init; }
+
+    /// <summary>The go-around flies an on-the-go heading or altitude (<see cref="Phases.Tower.GoAroundPhase.FliesOnTheGo"/>);
+    /// written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FliesOnTheGo { get; init; }
+
+    /// <summary>The transmission the altitude flown was given in (<see cref="Phases.Tower.GoAroundPhase.AltitudeGivenIn"/>);
+    /// written only when set, and absent reads as a published or default altitude.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AltitudeGivenIn { get; init; }
+
+    /// <summary>The runway gone around from; null with none, and in a snapshot taken before it existed, which then writes no
+    /// last runway use for the go-around.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayInfoDto? Runway { get; init; }
+
+    /// <summary>The go-around has written its last runway use; written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RunwayUseWritten { get; init; }
+
+    /// <summary>Scenario seconds of the go-around's latest tick; null before the first.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TickedAtSeconds { get; init; }
 }
 
 public sealed class HelicopterTakeoffPhaseDto : PhaseDto
@@ -1623,6 +1661,19 @@ public sealed class LowApproachPhaseDto : PhaseDto
     public required double FieldElevation { get; init; }
     public required double RunwayHeadingDeg { get; init; }
     public required bool ClimbingOut { get; init; }
+
+    /// <summary>Scenario seconds of the low approach's latest tick; absent reads as not yet ticked.</summary>
+    public double? TickedAtSeconds { get; init; }
+
+    /// <summary>The low approach has crossed the landing threshold and counted its runway operation; written only when true,
+    /// and absent reads as not yet crossed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ThresholdCrossed { get; init; }
+
+    /// <summary>The runway the low approach started over, whose landing threshold it counts at; written only when there is
+    /// one, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RunwayInfoDto? Runway { get; init; }
 
     /// <summary>The restricted low approach's at-or-above altitude, feet MSL (<c>LA 6</c>, 7110.65 3-10-10). Absent on
     /// unrestricted low approaches and older snapshots (no restriction).</summary>

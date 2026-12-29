@@ -9,7 +9,10 @@ public enum AiAnomalyKind
     /// <summary>An aircraft in a movement phase made no net progress for the watchdog window.</summary>
     StuckAircraft,
 
-    /// <summary>A pilot request addressed to this position stayed open past the follow-up horizon.</summary>
+    /// <summary>
+    /// A pilot request addressed to this position stayed open past the follow-up horizon, or a taxi request is held in a circle of
+    /// waits this Ground position cannot break, or has no taxi route that can be put into words.
+    /// </summary>
     UnansweredPilotRequest,
 
     /// <summary>A handoff to or from this position stayed pending past the auto-accept delay plus a grace period.</summary>
@@ -27,9 +30,16 @@ public enum AiAnomalyKind
     /// <summary>
     /// A parked aircraft's pushback request this Ground position keeps answering "standby" with no end in sight: its stand
     /// has no push plan, or every target is unflyable or blocked by aircraft parked and waiting on it, or the push is still
-    /// held at the third standby for the request. The crew waits at the stand; the AI never forces the push.
+    /// held <see cref="Rules.PushOffStandRule.PushbackHeldAgeSeconds"/> after its call was heard.
+    /// The crew waits at the stand; the AI never forces the push.
     /// </summary>
     PushbackHeld,
+
+    /// <summary>
+    /// A rule of this position threw. The subject is the rule's name; the episode opens on its first throw and stays open, so a
+    /// rule that throws every second is noticed once.
+    /// </summary>
+    RuleFailed,
 }
 
 public enum AiAnomalyEventKind
@@ -112,4 +122,49 @@ public sealed class AiAnomalyLog
         _open.Clear();
         _pending.Clear();
     }
+}
+
+/// <summary>
+/// How a room shows an anomaly to its people: the <see cref="Line"/> its terminal gets, and the <see cref="Note"/> of its bookmark,
+/// which is the same each time the same problem comes back.
+/// </summary>
+public sealed record AiAnomalyReport
+{
+    private readonly string _phrase;
+    private readonly string _detail;
+
+    /// <summary>What the note names besides the phrase, for a kind that is about no single aircraft; null when it names nothing more.</summary>
+    private readonly string? _subject;
+
+    private AiAnomalyReport(AiAnomalyEvent anomaly, string phrase, string? callsign, string? subject)
+    {
+        _phrase = phrase;
+        _detail = anomaly.Detail;
+        _subject = subject;
+        Callsign = callsign;
+    }
+
+    /// <summary>The aircraft the anomaly is about; null for one about a pair, an airport or a rule.</summary>
+    public string? Callsign { get; }
+
+    public static AiAnomalyReport Of(AiAnomalyEvent anomaly) =>
+        anomaly.Kind switch
+        {
+            AiAnomalyKind.CommandRejected => new(anomaly, "command refused", anomaly.SubjectKey, null),
+            AiAnomalyKind.StuckAircraft => new(anomaly, "aircraft not moving", anomaly.SubjectKey, null),
+            AiAnomalyKind.UnansweredPilotRequest => new(anomaly, "pilot waiting without an answer", anomaly.SubjectKey, null),
+            AiAnomalyKind.HandoffUnaccepted => new(anomaly, "handoff not accepted", anomaly.SubjectKey, null),
+            AiAnomalyKind.ConflictAlertInAiJurisdiction => new(anomaly, "conflict alert", null, anomaly.Detail),
+            AiAnomalyKind.CoordinationTimeout => new(anomaly, "no answer from Tower", anomaly.SubjectKey, null),
+            AiAnomalyKind.KnowledgeConflict => new(anomaly, "runway information disagrees", null, anomaly.SubjectKey),
+            AiAnomalyKind.PushbackHeld => new(anomaly, "pushback held too long", anomaly.SubjectKey, null),
+            AiAnomalyKind.RuleFailed => new(anomaly, "a rule failed", null, anomaly.SubjectKey),
+            _ => throw new ArgumentOutOfRangeException(nameof(anomaly), anomaly.Kind, "No words for this anomaly kind"),
+        };
+
+    public string Line(string positionCallsign) => Joined($"{positionCallsign}: {_phrase}", _detail);
+
+    public string Note(string positionCallsign) => Joined($"AI {positionCallsign}: {_phrase}", _subject);
+
+    private static string Joined(string text, string? more) => string.IsNullOrEmpty(more) ? text : $"{text}: {more}";
 }

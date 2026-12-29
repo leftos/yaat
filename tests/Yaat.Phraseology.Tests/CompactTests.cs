@@ -26,4 +26,11 @@ public class CompactTests
     [InlineData(18000, "FL180")]
     [InlineData(18050, "18050")]
     public void Altitude_WritesFeetOrAFlightLevel(int input, string expected) => Assert.Equal(expected, Compact.Altitude(input));
+
+    [Theory]
+    [InlineData(5000, "5,000")]
+    [InlineData(18000, "FL180")]
+    [InlineData(18050, "FL180")]
+    [InlineData(0, "0")]
+    public void GroupedAltitude_GroupsFeetOrAFlightLevel(int input, string expected) => Assert.Equal(expected, Compact.GroupedAltitude(input));
 }

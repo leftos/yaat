@@ -7,10 +7,22 @@
 - In solo sessions two pilots calling at once block each other: the student sees "(blocked)", and their check-in or request waits for the re-call.
 - A blocked call is answered with SAY AGAIN to the callsign, BLOCKED to release every blocked pilot, or STBY with no aircraft selected to hold them.
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
+- A pilot told to go behind another aircraft names it in the read-back, such as "behind the Hawaiian heavy".
+- An IFR aircraft cleared LA on an instrument approach climbs out on runway heading, or the airport's own climb-out, instead of joining the pattern.
+- LA works for IFR aircraft in every VFR-commands setting, typed or from the right-click menus.
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
+- FLAG and a note, or Flag… in an aircraft's or terminal line's right-click menu, bookmarks the moment on the timeline and names the aircraft.
+- With only AI Ground staffed, somebody in the room works Tower: Ground asks in the terminal before crossing a runway in use, and you answer with CROSS.
+
+### Changed
+
+- An IFR aircraft that goes around outside the pattern flies its OTG heading and altitude; a heading replaces the published missed approach.
 
 ### Fixed
 
+- Two YAAT programs starting at the same moment no longer fail on the data cache they share.
+- Text typed with BM, NOTE and TIMER keeps the case you typed it in.
+- The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
 - An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
 - When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.
@@ -18,8 +30,12 @@
 - In solo sessions, a delayed or queued CT, MON or FCA is read back on the frequency it was given on, and your other pilots wait for it.
 - A BEHIND {traffic} PUSH or FOLLOWG waits until the traffic has passed the push or follow path, instead of starting as headings cross.
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
+- A pilot told to taxi while still leaving a runway no longer reads back a crossing of it that nobody gave.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
+- After a 360 on a pattern exit's upwind or crosswind the aircraft keeps its departure climb, extension and offset instead of levelling at pattern altitude.
+- After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
+- In solo sessions, the tower's own takeoffs wait for the wake of every earlier departure, close parallels included, and never start two from one runway together.
 
 ## v0.22.2-beta [2026/12/26]
 
@@ -41,6 +57,12 @@
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
+- AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
+- STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
+- AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
+- AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
+- AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
+- With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.
 - MON {position} tells a ground aircraft to monitor a position: the pilot reads it back, makes no check-in, and waits to be called.
 
 ### Changed
@@ -60,6 +82,7 @@
 - Taxiers, followers and runway crossers no longer stop for a push or pull whose path they never meet; where paths meet, the waiting aircraft holds clear.
 - A queued or delayed CT to a callsign two facilities share now resolves the same position after a snapshot restore or a delay as when it was issued.
 - A pilot still waiting for pushback after a STAND BY now asks again briefly, "still waiting on pushback at gate S7", without repeating the ATIS.
+- A PUSH now releases a HOLD on the aircraft, as TAXI does, so the tow no longer sits braked waiting for RES.
 - In vStrips, a palm resting on the racks during a pen stroke or a mouse drag no longer scrolls them.
 - On an ERAM datablock, a handoff to a STARS position shows that position's id, formed as CRC does, instead of UNK.
 - The ERAM Radar answers its own refusals in ERAM wording, such as NOT ADAPTED, FH FORMAT or FLID NOT STORED, instead of YAAT's English.

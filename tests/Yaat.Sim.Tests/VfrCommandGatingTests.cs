@@ -118,7 +118,7 @@ public sealed class VfrCommandGatingTests : IDisposable
     }
 
     /// <summary>
-    /// The commands above are still classified VFR-only — the client refuses them for an IFR
+    /// The commands above, a low approach with no traffic pattern aside, are still classified VFR-only — the client refuses them for an IFR
     /// aircraft unless the controller has opted in. <c>EF</c> is the one the default setting
     /// (<see cref="VfrCommandsForIfr.EnterFinalOnly"/>) lets through.
     /// </summary>

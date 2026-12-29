@@ -87,7 +87,10 @@ public class QuickCommandFinalOptionTests
         Assert.Contains(MenuIds.TowerLowApproach, shown);
     }
 
-    /// <summary>The option clearances stay VFR operations: an IFR aircraft on final is not offered them under the default setting.</summary>
+    /// <summary>
+    /// The option clearances stay VFR operations: an IFR aircraft on final is not offered them under the default setting, but it is
+    /// offered the low approach.
+    /// </summary>
     [Fact]
     public void IfrAircraftOnFinal_QuickList_LeavesOutTheOptionClearances()
     {
@@ -96,7 +99,7 @@ public class QuickCommandFinalOptionTests
         Assert.DoesNotContain(MenuIds.TowerClearedOption, shown);
         Assert.DoesNotContain(MenuIds.TowerTouchAndGo, shown);
         Assert.DoesNotContain(MenuIds.TowerStopAndGo, shown);
-        Assert.DoesNotContain(MenuIds.TowerLowApproach, shown);
+        Assert.Contains(MenuIds.TowerLowApproach, shown);
         Assert.Contains(MenuIds.TowerClearedToLand, shown);
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases.Pattern;
 
@@ -34,6 +35,15 @@ public sealed class PatternExitPhase : Phase
 
     public override string Name => "PatternExit";
 
+    /// <summary>A fresh copy of this leg with the same configuration, to fly again after a 360 or S-turns.</summary>
+    internal PatternExitPhase CloneForResume() =>
+        new()
+        {
+            ExitHeading = ExitHeading,
+            Direction = Direction,
+            ClimbTargetFt = ClimbTargetFt,
+        };
+
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
 
@@ -56,7 +66,11 @@ public sealed class PatternExitPhase : Phase
         int climbTo = ClimbTargetFt;
         ctx.Targets.TargetAltitude = climbTo;
         ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
-        ctx.Targets.TargetSpeed = null;
+        // A controller speed assignment outranks the release (7110.65 §5-7-4).
+        if (!ctx.Targets.HasExplicitSpeedCommand)
+        {
+            ctx.Targets.TargetSpeed = null;
+        }
 
         Log.PatternExitDepartingOnHdgClimbToFt(ctx.Aircraft.Callsign, ExitHeading.Degrees, climbTo);
     }
@@ -69,6 +83,7 @@ public sealed class PatternExitPhase : Phase
         if (established)
         {
             Log.PatternExitEstablishedOnExitHeadingDeparting(ctx.Aircraft.Callsign);
+            TowerPlanWriter.ApplyPatternExitCompleted(ctx.Aircraft);
         }
 
         return established;

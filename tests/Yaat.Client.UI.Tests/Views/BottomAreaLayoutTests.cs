@@ -53,7 +53,7 @@ public class BottomAreaLayoutTests
                 .. terminal.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.Name?.EndsWith("Toggle", StringComparison.Ordinal) == true),
             ];
 
-            Assert.Equal(9, chips.Length);
+            Assert.Equal(10, chips.Length);
             Assert.All(chips, c => Assert.Contains("terminal-chip", c.Classes));
             Assert.Single(chips.Select(c => Math.Round(c.Bounds.Height, 1)).Distinct());
         }

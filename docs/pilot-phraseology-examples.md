@@ -71,6 +71,14 @@ BATC Line: Exit right at A, N696CL.
 Shorter: Right on A, N696CL.
 ```
 
+```
+(AI Ground, reasoned standby)
+BATC Line: N696CL, stand by, company 737 pushing off gate S5.
+Variation: N696CL, stand by, traffic pushing off gates S5 and S6.
+Variation: N696CL, stand by, Airbus taxiing into the alley behind you.
+Shorter: N696CL, stand by.
+```
+
 ## Direct / Navigation
 
 ```
@@ -252,7 +260,7 @@ or proactive timers (M10.4):
 Fired by phase entry hooks (or after a short delay) when `SoloTrainingMode` is on. Both IFR
 and VFR aircraft fire these — VFR ramp departures call ground too, etc. Templates live in
 `PilotResponder` (`BuildReadyToTaxi`, `BuildHoldingShortReady`, `BuildLinedUpReady`,
-`BuildOnFinal`); the ready-to-taxi, holding-short and lined-up words come from `PilotCallWording` in `src/Yaat.Phraseology/`.
+`BuildOnFinal`); the ready-to-taxi, holding-short, lined-up and on-final words come from `PilotWords` in `src/Yaat.Phraseology/`.
 
 The ATIS letter comes from `PilotResponder.ResolvePrimaryFieldAtisLetter` (the scenario's `AtisLetter`, defaulting to Alpha), and the ", with information X" clause is dropped when the ARTCC config has no ATIS position at the primary field.
 

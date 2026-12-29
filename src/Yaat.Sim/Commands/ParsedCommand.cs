@@ -1030,6 +1030,12 @@ public enum BookmarkAction
 /// </summary>
 public record BookmarkCommand(BookmarkAction Action, string? Id, string? Name) : ParsedCommand;
 
+/// <summary>
+/// <c>FLAG {note}</c>: a timeline bookmark at the current second named by <see cref="Note"/>. The aircraft it is about is the
+/// one the command is addressed to, which the dispatch callsign conveys; with none it is about no aircraft.
+/// </summary>
+public record FlagCommand(string Note) : ParsedCommand;
+
 public record CompoundCommand(List<ParsedBlock> Blocks)
 {
     /// <summary>
@@ -1158,8 +1164,13 @@ public record RemainOutsideBravoCommand(int? Minutes) : ParsedCommand;
 /// <summary>
 /// STBY / ROGER - controller response that uses the aircraft callsign and establishes
 /// two-way radio communications for VFR Class C/D entry without issuing a maneuver.
+/// <see cref="Reason"/> is the optional text said after <c>STBY</c>, such as AI Ground's
+/// reason for holding a push; null for a bare standby.
 /// </summary>
-public record AcknowledgePilotContactCommand : ParsedCommand;
+public record AcknowledgePilotContactCommand : ParsedCommand
+{
+    public string? Reason { get; init; }
+}
 
 /// <summary>
 /// AGAIN / AGAIN CS — the controller asks the pilot to say again: its last transmission, or with

@@ -236,6 +236,7 @@ public static partial class CommandDispatcher
             TerminalEmitter = null,
             AwaitReadbacks = null,
             PilotRetuned = null,
+            DeferralsSetAside = [],
             ScriptedArm = ctx.ScriptedArm is null ? null : static (_, _) => new CommandResult(true, ""),
         };
     }
@@ -322,6 +323,7 @@ public static partial class CommandDispatcher
                 IsControllerAi = pending.IsControllerAi,
                 FacilityHint = pending.FacilityHint,
                 ActingAs = pending.ActingAs,
+                GivenInTransmission = pending.GivenInTransmission,
             };
             CompoundCommand payload = CutOvertaken(pending).Payload;
             if (payload.Blocks.Count == 0)

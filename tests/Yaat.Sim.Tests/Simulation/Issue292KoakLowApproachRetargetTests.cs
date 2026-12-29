@@ -2,6 +2,7 @@ using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -142,6 +143,85 @@ public class Issue292KoakLowApproachRetargetTests(ITestOutputHelper output)
         output.WriteLine($"landed: dist33={distTo33:F2}nm hdgOff33={headingOff33:F0}° hdg={ac.TrueHeading.Degrees:F0}");
         Assert.True(distTo33 < 0.6, $"Should touch down on runway 33 (within 0.6nm of its threshold) but was {distTo33:F2}nm away");
         Assert.True(headingOff33 < 25, $"Should be aligned with runway 33 (~344°T) but heading was {ac.TrueHeading.Degrees:F0}°");
+    }
+
+    /// <summary>
+    /// A CLAND to the diverging runway during the 28R low approach keeps counting the low approach's runway operation at 28R's
+    /// landing threshold, never 33's: on this recording the turn onto 33's final begins short of 28R's threshold, so the low
+    /// approach counts nothing (the landing on 33 counts its own touchdown), even where the aircraft is already past 33's
+    /// threshold along 33's course.
+    /// </summary>
+    [Fact]
+    public void Cland33Retarget_CountsTheLowApproachOnlyAt28RsThreshold()
+    {
+        (SimulationEngine Engine, AircraftState Aircraft)? setup = RestoreToLowApproach(BuildEngine());
+        if (setup is null)
+        {
+            return;
+        }
+        (SimulationEngine? engine, AircraftState? ac) = setup.Value;
+        RunwayInfo runway28R = ac.Phases!.AssignedRunway!;
+        Assert.Equal("28R", runway28R.Designator);
+        int before = ac.RunwayOperationCount;
+        CommandResult result = engine.SendCommand("N104NT", "CLAND 33");
+        Assert.True(result.Success, result.Message);
+        RunwayInfo runway33 = engine.FindAircraft("N104NT")!.Phases!.AssignedRunway!;
+        Assert.Equal("33", runway33.Designator);
+        LatLon threshold28R = LandingThreshold.Resolve(runway28R, engine.World.GroundLayout);
+        LatLon threshold33 = LandingThreshold.Resolve(runway33, engine.World.GroundLayout);
+
+        bool crossed28R = false;
+        bool handedOff = false;
+        double maxPast33Nm = double.MinValue;
+        for (int t = 1; (t <= 120) && !handedOff; t++)
+        {
+            engine.TickOneSecond();
+            ac = engine.FindAircraft("N104NT");
+            Assert.NotNull(ac);
+            handedOff = ac.Phases?.CurrentPhase is not LowApproachPhase;
+            if (!handedOff)
+            {
+                crossed28R |= GeoMath.AlongTrackDistanceNm(ac.Position, threshold28R, runway28R.TrueHeading) > 0;
+                maxPast33Nm = Math.Max(maxPast33Nm, GeoMath.AlongTrackDistanceNm(ac.Position, threshold33, runway33.TrueHeading));
+                Assert.Equal(before + (crossed28R ? 1 : 0), ac.RunwayOperationCount);
+            }
+        }
+
+        output.WriteLine($"before={before} crossed28R={crossed28R} maxPast33={maxPast33Nm:F3}nm count={ac!.RunwayOperationCount}");
+        Assert.True(handedOff, "the retargeted low approach never handed off to the runway-change turn");
+    }
+
+    /// <summary>
+    /// After a CLAND to 33 the low approach still measures its threshold crossing against 28R, the runway it started over: an
+    /// aircraft past 28R's landing threshold but short of 33's (which lies beyond it) counts the low approach once.
+    /// </summary>
+    [Fact]
+    public void Cland33Retarget_PastThe28RThresholdButShortOf33s_CountsOnce()
+    {
+        (SimulationEngine Engine, AircraftState Aircraft)? setup = RestoreToLowApproach(BuildEngine());
+        if (setup is null)
+        {
+            return;
+        }
+        (SimulationEngine? engine, AircraftState? ac) = setup.Value;
+        RunwayInfo runway28R = ac.Phases!.AssignedRunway!;
+        int before = ac.RunwayOperationCount;
+        CommandResult result = engine.SendCommand("N104NT", "CLAND 33");
+        Assert.True(result.Success, result.Message);
+        ac = engine.FindAircraft("N104NT")!;
+        RunwayInfo runway33 = ac.Phases!.AssignedRunway!;
+        Assert.Equal("33", runway33.Designator);
+        Assert.IsType<LowApproachPhase>(ac.Phases.CurrentPhase);
+
+        LatLon past28R = GeoMath.ProjectPoint(LandingThreshold.Resolve(runway28R, engine.World.GroundLayout), runway28R.TrueHeading, 0.1);
+        double past33Nm = GeoMath.AlongTrackDistanceNm(past28R, LandingThreshold.Resolve(runway33, engine.World.GroundLayout), runway33.TrueHeading);
+        Assert.True(past33Nm < 0, $"the point past 28R's threshold is {past33Nm:F3} nm past 33's, not short of it");
+        ac.Position = past28R;
+
+        engine.TickOneSecond();
+        Assert.Equal(before + 1, engine.FindAircraft("N104NT")!.RunwayOperationCount);
+        engine.TickOneSecond();
+        Assert.Equal(before + 1, engine.FindAircraft("N104NT")!.RunwayOperationCount);
     }
 
     /// <summary>

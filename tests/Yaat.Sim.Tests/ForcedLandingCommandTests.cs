@@ -132,7 +132,12 @@ public sealed class ForcedLandingCommandTests
         ac.Phases!.ForceLanding = true;
         ac.Phases.LandingClearance = ClearanceType.ClearedToLand;
 
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, null, null, RunwayHeading: false), ac, groundLayout: null);
+        CommandResult result = PatternCommandHandler.TryGoAround(
+            new GoAroundCommand(null, null, null, RunwayHeading: false),
+            ac,
+            groundLayout: null,
+            1
+        );
 
         Assert.True(result.Success, result.Message);
         Assert.False(ac.Phases.ForceLanding);

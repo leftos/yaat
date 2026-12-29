@@ -149,7 +149,7 @@ internal static class PrecedingDepartureBlock
     /// with no such phase, at the point the present speed implies), so a standstill departure is
     /// projected on idle thrust rather than takeoff thrust.
     /// </summary>
-    private static double ProjectedGroundRunFt(AircraftState aircraft, double seconds)
+    internal static double ProjectedGroundRunFt(AircraftState aircraft, double seconds)
     {
         double speedKts = aircraft.GroundSpeed;
         GroundRollProfile profile = RollProfile(aircraft);

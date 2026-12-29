@@ -539,10 +539,10 @@ public static class AirborneFollowHelper
     internal const int DownwindLegIndex = 3;
 
     /// <summary>Leg index of the base in <see cref="PatternLegIndex"/>.</summary>
-    private const int BaseLegIndex = 4;
+    internal const int BaseLegIndex = 4;
 
     /// <summary>Leg index of the final in <see cref="PatternLegIndex"/>.</summary>
-    private const int FinalLegIndex = 5;
+    internal const int FinalLegIndex = 5;
 
     /// <summary>Leg index of the terminal (landing, touch-and-go, stop-and-go, low approach) in <see cref="PatternLegIndex"/>.</summary>
     private const int TerminalLegIndex = 6;
@@ -1883,6 +1883,13 @@ public static class AirborneFollowHelper
             FinalApproachPhase => FinalLegIndex,
             _ => JoinedLegOfKind(entry.Kind),
         };
+
+    /// <summary>
+    /// The leg a pattern entry of <paramref name="ac"/> joins, flown now (<see cref="EntryJoinedLeg"/>) or still queued behind the
+    /// current phase (<see cref="JoinedLegOfKind"/>).
+    /// </summary>
+    internal static int LegAfterEntry(AircraftState ac, PatternEntryPhase entry) =>
+        ReferenceEquals(ac.Phases?.EffectivePhase, entry) ? EntryJoinedLeg(ac, entry) : JoinedLegOfKind(entry.Kind);
 
     /// <summary>
     /// True when <paramref name="ac"/> is on a straight-in entry: a <see cref="PatternEntryPhase"/> that joins the final

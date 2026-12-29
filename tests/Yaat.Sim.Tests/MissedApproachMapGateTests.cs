@@ -131,7 +131,7 @@ public class MissedApproachMapGateTests(ITestOutputHelper output)
     public void AltitudeOnlyGoAround_FixFirstLeg_KeepsThePublishedMissedAndHandsOverAtTheMap()
     {
         (SimulationEngine engine, AircraftState aircraft, Final final) = AtDecisionAltitude("I28L");
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null, 1);
         Assert.True(result.Success, result.Message);
 
         PhaseList phases = Assert.IsType<PhaseList>(aircraft.Phases);
@@ -250,7 +250,7 @@ public class MissedApproachMapGateTests(ITestOutputHelper output)
             Procedure = null,
         };
 
-        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null);
+        CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null, 1);
         Assert.True(result.Success, result.Message);
 
         GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(aircraft.Phases.CurrentPhase);

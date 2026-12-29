@@ -22,7 +22,7 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`ground-layout-generation.md`](./ground-layout-generation.md) — `GeoJsonParser` → fillet arcs → ground-graph construction (the full import pipeline behind `AirportGroundLayout`)
 - [`speech-recognition-pipeline.md`](./speech-recognition-pipeline.md) — `src/Yaat.Sim/Speech/`, `WhisperSttEngine`, `LocalLlm*`, `SpeechRecognitionService`, `tools/Yaat.SpeechSandbox` (STT input); also [`speech-context-decoder.md`](./speech-context-decoder.md), and measurements in [`research/`](./research/) (e.g. the controller-voice ouroboros baseline)
 - [`solo-training-pilot-speech.md`](./solo-training-pilot-speech.md) — `src/Yaat.Sim/Pilot/`, `PendingPilotTransmissions`, `FrequencyState` (`SimulationWorld.Frequencies`), `PilotVoiceService` (TTS output)
-- [`pilot-phraseology.md`](./pilot-phraseology.md) — `PilotResponder.Build*`, `PhraseologyVerbalizer`, `PilotSpeechText` (Terminal/Tts/RpoTerminal): what pilots say + AIM/7110.65 grounding (read before changing any pilot wording) → source corpus for `PhraseologyRule.PilotVariants`: [`pilot-phraseology-examples.md`](./pilot-phraseology-examples.md)
+- [`pilot-phraseology.md`](./pilot-phraseology.md) — `PilotResponder.Build*`, `PhraseologyVerbalizer`, `PilotSpeechText` (Terminal/Tts/RpoTerminal): what pilots say, and what an AI controller says for its commands, + AIM/7110.65 grounding (read before changing any of that wording) → source corpus for `PhraseologyRule.PilotVariants`: [`pilot-phraseology-examples.md`](./pilot-phraseology-examples.md)
 - [`flight-strips.md`](./flight-strips.md) — `FlightStripState`, `StripItemDto`, `CrcClientState.Strips.cs`, strip commands
 - [`vtdls.md`](./vtdls.md) — Tower Data Link Services (PDC) emulation: `src/Yaat.Client.Tdls/`, `tools/Yaat.VTdls.Web`, server vTDLS state
 - [`phases.md`](./phases.md) — anything under `src/Yaat.Sim/Phases/` (base contract, `CommandAcceptance`, `PhaseRunner`)
@@ -68,7 +68,7 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`vedst-sign-in.md`](./vedst-sign-in.md) — vEDST sign-in: enabling it on a server, connecting a vEDST checkout
 - [`data-handling.md`](./data-handling.md) — what data YAAT collects, keeps and deletes (privacy)
 - [`installer-release.md`](./installer-release.md) — Velopack packaging, auto-update, `release.yml`, versioning (and [`macos-code-signing.md`](./macos-code-signing.md) for the notarized macOS `.pkg`/`.app`)
-- [`controller-ai.md`](./controller-ai.md) — `src/Yaat.Sim/ControllerAi/` (the controller AI's files; design in [`plans/controller-ai/`](./plans/controller-ai/README.md))
+- [`controller-ai.md`](./controller-ai.md) — `src/Yaat.ControllerAi/` (the core) and `src/Yaat.Sim/ControllerAi/` (the host side) (the controller AI's files; design in [`plans/controller-ai/`](./plans/controller-ai/README.md))
 - File maps for the files no subsystem doc owns: [`repo-files-and-tools.md`](./repo-files-and-tools.md) (repo root scripts, `tools/` scripts, the CLI tools), [`client-file-map.md`](./client-file-map.md) (`Yaat.Client.Core`, `Yaat.Client.InputSynthesis`, `Yaat.Client`), [`sim-core-file-map.md`](./sim-core-file-map.md) (root-level `Yaat.Sim` files), [`simulation-engine-file-map.md`](./simulation-engine-file-map.md) (`src/Yaat.Sim/Simulation/`, `Soak/`, `Testing/`)
 
 ## Reference material

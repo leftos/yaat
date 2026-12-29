@@ -353,6 +353,7 @@ internal static class RejectedTakeoff
         if (dep.GroundSpeed < RollUnderwayMinKts)
         {
             dep.IndicatedAirspeed = 0;
+            dep.LastRunwayUse = null;
             dep.Phases.ReplaceUpcoming([new HoldingInPositionPhase()]);
             dep.Phases.AdvanceToNext(ctx);
             FlightPhysics.NotifyPhaseAdvanced(dep);

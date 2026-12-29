@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Yaat.ControllerAi\Yaat.ControllerAi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Protobuf Include="Proto\nav_data.proto" GrpcServices="None" />
   </ItemGroup>
 

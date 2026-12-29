@@ -171,6 +171,22 @@ public sealed class PilotPendingRequest
     /// </summary>
     public bool Unheard { get; set; }
 
+    /// <summary>
+    /// The second the first clean airing of the line that voiced the request ended: a controller has heard it from then on.
+    /// Null when no airing is recorded, which <see cref="ControllerHeardAtSeconds"/> reads as the request's own time. A later
+    /// re-ask does not move it.
+    /// </summary>
+    public double? HeardAtSeconds { get; set; }
+
+    /// <summary>A line voicing the request was queued and has not yet gone out clean.</summary>
+    public bool AwaitingAir { get; set; }
+
+    /// <summary>The second from which a controller has heard the request.</summary>
+    public double ControllerHeardAtSeconds => HeardAtSeconds ?? FirstRequestedAtSeconds;
+
+    /// <summary>Whether a controller has heard the request at <paramref name="nowSeconds"/>: a call still queued or garbled is not heard.</summary>
+    public bool IsHeardBy(double nowSeconds) => !Unheard && !AwaitingAir && (nowSeconds >= ControllerHeardAtSeconds);
+
     public bool IsOpen => ResponseState is PilotPendingRequestResponseState.None or PilotPendingRequestResponseState.Standby;
 
     /// <summary>
@@ -208,6 +224,8 @@ public sealed class PilotPendingRequest
             AskedInStepDownBand = AskedInStepDownBand,
             BravoWording = BravoWording is { } wording ? (int)wording : null,
             Unheard = Unheard,
+            HeardAtSeconds = HeardAtSeconds,
+            AwaitingAir = AwaitingAir,
         };
 
     public static PilotPendingRequest FromSnapshot(PilotPendingRequestDto dto) =>
@@ -238,6 +256,8 @@ public sealed class PilotPendingRequest
             // Snapshots from before the field restore no wording, which a Class B request reads as "into".
             BravoWording = dto.BravoWording is { } wording ? (BravoClearanceWording)wording : null,
             Unheard = dto.Unheard,
+            HeardAtSeconds = dto.HeardAtSeconds,
+            AwaitingAir = dto.AwaitingAir,
         };
 }
 

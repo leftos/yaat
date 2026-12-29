@@ -458,7 +458,10 @@ public class AircraftGroundOps
     /// <summary>
     /// The stand the aircraft's push started from, set when a tow is installed off a stand and kept through a further tow
     /// from the alley; null until then. Names the stand in the after-push call ("pushed back from gate F8"), and being set
-    /// tells a completed push apart from the aircraft still at its spawn stand.
+    /// tells a completed push apart from the aircraft still at its spawn stand. Cleared when the aircraft takes a stand
+    /// with no after-push call owed (<c>AtParkingPhase.OnStart</c>) and when it leaves a stand it waited on by taxi, the
+    /// after-push call owed there dropped (<c>TaxiingPhase.EndStandWait</c>); a tow that ends on a stand keeps it for the
+    /// call it owes.
     /// </summary>
     public string? PushedBackFrom { get; set; }
 
@@ -576,13 +579,6 @@ public class AircraftGroundOps
     public double? ClearanceObtainedAtSeconds { get; set; }
 
     /// <summary>
-    /// Scenario-elapsed seconds at which this aircraft first began a takeoff roll (<see cref="Phases.Tower.TakeoffPhase"/>
-    /// started); null until then. A later takeoff keeps the first stamp. The simulated tower times the wake turbulence interval
-    /// behind a departure from it (7110.65 3-9-6 NOTE 2).
-    /// </summary>
-    public double? TakeoffRollStartedAtSeconds { get; set; }
-
-    /// <summary>
     /// Absolute-UTC start of this departure's Call-For-Release window (<c>CFR</c>), or null
     /// when no window is set. Wall-clock based and used only for instructor-facing expiry alerts on the
     /// client — never gates takeoff and never influences the simulation (GitHub issue #230). Paired with
@@ -658,7 +654,6 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
-            TakeoffRollStartedAtSeconds = TakeoffRollStartedAtSeconds,
             ReleaseWindowStartUtc = ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = ReleaseWindowEndUtc,
         };
@@ -722,7 +717,6 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = dto.ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,
-            TakeoffRollStartedAtSeconds = dto.TakeoffRollStartedAtSeconds,
             ReleaseWindowStartUtc = dto.ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = dto.ReleaseWindowEndUtc,
         };

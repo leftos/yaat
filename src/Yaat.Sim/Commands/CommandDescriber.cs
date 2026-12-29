@@ -183,6 +183,7 @@ public static class CommandDescriber
             WaitDistanceCommand => CanonicalCommandType.WaitDistance,
             TimerCommand => CanonicalCommandType.Timer,
             BookmarkCommand => CanonicalCommandType.Bookmark,
+            FlagCommand => CanonicalCommandType.Flag,
             DeleteQueuedCommand => CanonicalCommandType.DeleteQueuedCommands,
             ShowQueuedCommand => CanonicalCommandType.ShowQueuedCommands,
             ChangeDestinationCommand => CanonicalCommandType.ChangeDestination,
@@ -814,7 +815,7 @@ public static class CommandDescriber
             FrequencyChangeApprovedCommand => "FCA",
             ClearedBravoAirspaceCommand => "CLBRV",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes ? $"RMOB {minutes}" : "RMOB",
-            AcknowledgePilotContactCommand => "STBY",
+            AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "STBY" : $"STBY {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "AGAIN CS" : "AGAIN",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "AGAINU CS" : "AGAINU",
             SayStandByUnaddressedCommand => "STBYU",
@@ -953,6 +954,7 @@ public static class CommandDescriber
             ReRouteTaxiCommand cmd => FormatReRouteTaxiCanonical(cmd),
             TimerCommand cmd => FormatTimerCanonical(cmd),
             BookmarkCommand cmd => FormatBookmarkCanonical(cmd),
+            FlagCommand cmd => $"FLAG {cmd.Note}",
             // Sim control
             PauseCommand => "PAUSE",
             UnpauseCommand => "UNPAUSE",
@@ -1326,6 +1328,7 @@ public static class CommandDescriber
             WaitDistanceCommand cmd => $"Wait {cmd.DistanceNm} nm",
             TimerCommand timer => DescribeTimerNatural(timer),
             BookmarkCommand bookmark => DescribeBookmarkNatural(bookmark),
+            FlagCommand flag => $"Flag \"{flag.Note}\"",
             AirTaxiCommand atxi => DescribeAirTaxiNatural(atxi),
             LandCommand land => land.IsTaxiway ? $"Land on taxiway {land.SpotName}"
             : land.IsTaxiSpot ? $"Land at spot {land.SpotName}"
@@ -1363,7 +1366,7 @@ public static class CommandDescriber
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
                 ? $"Remain outside the Bravo, expect clearance in {minutes} {(minutes == 1 ? "minute" : "minutes")}"
                 : "Remain outside the Bravo",
-            AcknowledgePilotContactCommand => "Standby",
+            AcknowledgePilotContactCommand cmd => cmd.Reason is null ? "Standby" : $"Standby, {cmd.Reason}",
             SayAgainCommand cmd => cmd.CallsignOnly ? "Say again callsign" : "Say again",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "Aircraft calling, say again your call sign" : "Aircraft calling, say again",
             SayStandByUnaddressedCommand => "Aircraft calling, stand by",

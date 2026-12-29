@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 
@@ -127,8 +128,10 @@ public static class AirportSidecarLoader
                 CargoOperators = ParseOperatorCodes(file.CargoOperators, "cargoOperators", filePath, result),
                 GaOperators = ParseOperatorCodes(file.GaOperators, "gaOperators", filePath, result),
                 NonGateParking = ParseStandNames(file.NonGateParking, "nonGateParking", filePath, result),
+                PushbackAtDiscretionStands = ParsePushbackAtDiscretionStands(file.PushbackAtDiscretionStands, filePath, result),
                 ParkingAreas = ParseParkingAreas(file, filePath, result),
                 ExitCapacity = ParseExitCapacity(file, filePath, result),
+                ClimbOuts = ParseClimbOuts(file, filePath, result),
                 MovementAreaTaxiways = ParsePavementClassNames(file.MovementAreaTaxiways, "movementAreaTaxiways", filePath, result),
                 NonMovementTaxilanes = ParsePavementClassNames(file.NonMovementTaxilanes, "nonMovementTaxilanes", filePath, result),
                 StandDepartureOverrides = ParseStandDepartures(file, filePath, result),
@@ -801,6 +804,43 @@ public static class AirportSidecarLoader
     }
 
     /// <summary>
+    /// The <c>pushbackAtDiscretionStands</c> section: trimmed, upper-cased, de-duplicated stand patterns in file order. A blank
+    /// entry, or one with a <c>*</c> anywhere but at its end, is warned and skipped.
+    /// </summary>
+    private static List<string> ParsePushbackAtDiscretionStands(List<string> patterns, string filePath, AirportSidecarLoadResult result)
+    {
+        var stands = new List<string>();
+        for (int i = 0; i < patterns.Count; i++)
+        {
+            string pattern = (patterns[i] ?? "").Trim().ToUpperInvariant();
+            if (StandPatternProblem(pattern) is { } problem)
+            {
+                result.Warnings.Add($"{filePath}: pushbackAtDiscretionStands[{i}] {problem}, skipping");
+                continue;
+            }
+
+            if (!stands.Contains(pattern))
+            {
+                stands.Add(pattern);
+            }
+        }
+
+        return stands;
+    }
+
+    private static string? StandPatternProblem(string pattern)
+    {
+        if (pattern.Length == 0)
+        {
+            return "is blank";
+        }
+
+        return HasStarBeforeEnd(pattern) ? "may only have a '*' at its end" : null;
+    }
+
+    private static bool HasStarBeforeEnd(string pattern) => pattern.Contains('*') && (pattern.IndexOf('*') != pattern.Length - 1);
+
+    /// <summary>
     /// The <c>parkingAreas</c> section, in file order: each area upper-cased with its whitespace removed, each stand pattern
     /// trimmed and upper-cased. An entry with a blank area, no stands, a blank stand, a <c>*</c> anywhere but at a stand's end,
     /// or a <c>{n}</c> in a stand its area does not carry is warned and skipped. A <c>maxAdg</c> that is not I to VI is warned
@@ -890,7 +930,7 @@ public static class AirportSidecarLoader
             return "needs at least one stand and no blank stand";
         }
 
-        if (stands.Any(s => (s.Contains('*')) && (s.IndexOf('*') != s.Length - 1)))
+        if (stands.Any(HasStarBeforeEnd))
         {
             return "a '*' may only end a stand pattern";
         }
@@ -950,6 +990,52 @@ public static class AirportSidecarLoader
         }
 
         return rules;
+    }
+
+    /// <summary>
+    /// The <c>climbOuts</c> section, in file order, each runway normalized. An entry with a problem
+    /// (<see cref="ClimbOutProblem"/>), and a second one for the same runway or a second default, is warned and skipped.
+    /// </summary>
+    private static List<ClimbOutInstruction> ParseClimbOuts(AirportSidecarFile file, string filePath, AirportSidecarLoadResult result)
+    {
+        var climbOuts = new List<ClimbOutInstruction>();
+        for (int i = 0; i < file.ClimbOuts.Count; i++)
+        {
+            ClimbOutEntry entry = file.ClimbOuts[i];
+            string location = $"{filePath}: climbOuts[{i}] ({entry.Runway ?? "default"})";
+            if (ClimbOutProblem(entry) is { } problem)
+            {
+                result.Warnings.Add($"{location}: {problem}, skipping");
+                continue;
+            }
+
+            string? runway = RunwayArgument.TryParse(entry.Runway?.Trim());
+            if (climbOuts.Exists(climbOut => climbOut.Runway == runway))
+            {
+                result.Warnings.Add($"{location}: duplicate entry in this file, skipping");
+                continue;
+            }
+
+            climbOuts.Add(new ClimbOutInstruction(runway, entry.Heading, entry.Altitude!.Value, entry.Notes));
+        }
+
+        return climbOuts;
+    }
+
+    /// <summary>What is wrong with an authored climb-out, or null when it is usable.</summary>
+    private static string? ClimbOutProblem(ClimbOutEntry entry)
+    {
+        if ((entry.Runway is { } runway) && (RunwayArgument.TryParse(runway.Trim()) is null))
+        {
+            return "runway is not a runway end";
+        }
+
+        if (entry.Heading is < 1 or > 360)
+        {
+            return "heading must be 1 to 360";
+        }
+
+        return entry.Altitude is > 0 ? null : "altitude must be given, in feet MSL above zero";
     }
 
     private static string NormalizeExitCapacityRunway(string runway) => RunwayIdentifier.NormalizeDesignator(runway.Trim().ToUpperInvariant());

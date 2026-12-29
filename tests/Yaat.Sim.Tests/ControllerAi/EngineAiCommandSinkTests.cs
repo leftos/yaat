@@ -35,7 +35,7 @@ public class EngineAiCommandSinkTests
         AiTestFixture.Tick(engine, 7);
         var sink = new EngineAiCommandSink(engine);
 
-        sink.Issue(new AiCommandRequest(ground, AiTestFixture.Callsign, "TAXIAUTO 28R", Intent));
+        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "TAXI D C B 28R", Intent, null));
 
         AiCommandOutcome outcome = Assert.Single(sink.DrainOutcomes());
         Assert.True(outcome.Success, outcome.Reason);
@@ -44,7 +44,7 @@ public class EngineAiCommandSinkTests
         Assert.False(aircraft.HasMadeInitialContact);
         Assert.False(aircraft.PendingPilotRequest!.IsOpen);
         RecordedCommand recorded = Assert.IsType<RecordedCommand>(Assert.Single(engine.Scenario!.ActionLog));
-        Assert.Equal("TAXIAUTO 28R", recorded.Command);
+        Assert.Equal("TAXI D C B 28R", recorded.Command);
         Assert.Equal("AI", recorded.Initials);
         Assert.Equal(AiConnectionId.Format(ground.PositionId), recorded.ConnectionId);
     }
@@ -61,7 +61,7 @@ public class EngineAiCommandSinkTests
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
         var sink = new EngineAiCommandSink(engine);
 
-        sink.Issue(new AiCommandRequest(ground, AiTestFixture.Callsign, "CTO", Intent));
+        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "CTO", Intent, null));
 
         AiCommandOutcome outcome = Assert.Single(sink.DrainOutcomes());
         Assert.False(outcome.Success);

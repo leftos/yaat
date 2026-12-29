@@ -4,7 +4,7 @@ namespace Yaat.Client.Models;
 /// Operator-tunable foreground colors for each <see cref="TerminalEntryKind"/>, stored
 /// as 6-digit hex strings. Defaults match the original hard-coded scheme: white for
 /// commands, gray scale for system/response, lime green for SAY-class transmissions
-/// and pilot speech, orange/red for warnings/errors, cyan for chat.
+/// and pilot speech, orange/red for warnings/errors, cyan for chat, blue for what an AI controller says.
 /// </summary>
 public sealed record TerminalColorScheme(
     string Command,
@@ -16,7 +16,9 @@ public sealed record TerminalColorScheme(
     string Error,
     string Chat,
     string Tdls,
-    string Strip
+    string Strip,
+    string ControllerSay,
+    string Why
 )
 {
     public const string DefaultCommand = "#FFFFFF";
@@ -42,6 +44,12 @@ public sealed record TerminalColorScheme(
     /// </summary>
     public const string DefaultStrip = "#C586C0";
 
+    /// <summary>Default color of what an AI controller says: a blue, apart from the pilots' green.</summary>
+    public const string DefaultControllerSay = "#60A5FA";
+
+    /// <summary>Default color of an AI controller's reason: the app's subtle text color, dimmer than the command it is under.</summary>
+    public const string DefaultWhy = "#9DA3AD";
+
     public static TerminalColorScheme Default { get; } =
         new(
             DefaultCommand,
@@ -53,7 +61,9 @@ public sealed record TerminalColorScheme(
             DefaultError,
             DefaultChat,
             DefaultTdls,
-            DefaultStrip
+            DefaultStrip,
+            DefaultControllerSay,
+            DefaultWhy
         );
 
     /// <summary>
@@ -61,7 +71,7 @@ public sealed record TerminalColorScheme(
     /// console.
     /// </summary>
     public static TerminalColorScheme LightDefault { get; } =
-        new("#1B1C1E", "#3A3D42", "#6B7078", "#1E7B34", "#1E7B34", "#B05A00", "#C62828", "#007D88", "#8A6100", "#8E3B8A");
+        new("#1B1C1E", "#3A3D42", "#6B7078", "#1E7B34", "#1E7B34", "#B05A00", "#C62828", "#007D88", "#8A6100", "#8E3B8A", "#1D5FD1", "#626770");
 
     /// <summary>
     /// The scheme to draw with in the given app theme. Dark returns this scheme unchanged. Light swaps each color still
@@ -85,7 +95,9 @@ public sealed record TerminalColorScheme(
             Swap(Error, DefaultError, LightDefault.Error),
             Swap(Chat, DefaultChat, LightDefault.Chat),
             Swap(Tdls, DefaultTdls, LightDefault.Tdls),
-            Swap(Strip, DefaultStrip, LightDefault.Strip)
+            Swap(Strip, DefaultStrip, LightDefault.Strip),
+            Swap(ControllerSay, DefaultControllerSay, LightDefault.ControllerSay),
+            Swap(Why, DefaultWhy, LightDefault.Why)
         );
     }
 
@@ -105,6 +117,8 @@ public sealed record TerminalColorScheme(
             TerminalEntryKind.Chat => Chat,
             TerminalEntryKind.Tdls => Tdls,
             TerminalEntryKind.Strip => Strip,
+            TerminalEntryKind.ControllerSay => ControllerSay,
+            TerminalEntryKind.Why => Why,
             _ => DefaultCommand,
         };
 }

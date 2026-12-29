@@ -42,4 +42,8 @@ public static class Compact
         }
         return feet.ToString(CultureInfo.InvariantCulture);
     }
+
+    /// <summary>Altitude as a pilot's report writes it: "5,000" below 18000, "FL180" from there up, on any value.</summary>
+    public static string GroupedAltitude(int feet) =>
+        (feet >= 18000) ? "FL" + (feet / 100).ToString(CultureInfo.InvariantCulture) : feet.ToString("N0", CultureInfo.InvariantCulture);
 }

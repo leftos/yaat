@@ -196,12 +196,28 @@ Sets the default turn-off side for arrivals on one landing runway end, ahead of 
 "parkingAreas": [ { "area": "Signature", "stands": ["SIG*"] } ]
 ```
 
+### pushbackAtDiscretionStands
+
+Marks the stands whose pushback is at the pilot's discretion, by stand name or by a prefix ending in `*`. YAAT reads the list, but no command or pilot call behaves differently for a marked stand. Details: [`pushbackAtDiscretionStands`](src/Yaat.Sim/Data/ARTCCs/README.md#pushbackatdiscretionstands).
+
+```json
+"pushbackAtDiscretionStands": [ "29", "41-*", "B*" ]
+```
+
 ### exitCapacity
 
 Limits how many aircraft may stand on an exit taxiway between two parallel runways. When the stretch is full, or too short for the arrival's length plus a stop gap behind the aircraft already on it, an arrival treats that exit as occupied and takes the next one. The `crossovers` form names a runway pair and a list of taxiways; each taxiway is one stretch shared by arrivals on both runways, counting aircraft in both directions. The entry must resolve to exactly one hold-short-to-hold-short stretch on the live map, or it is logged as an error and ignored. Details: [`exitCapacity`](src/Yaat.Sim/Data/ARTCCs/README.md#exitcapacity).
 
 ```json
 "exitCapacity": [ { "runways": ["28R", "28L"], "crossovers": ["Q", "K", "T"], "maxAircraft": 2, "maxAircraftAboveCwt": 1, "cwtThreshold": "G" } ]
+```
+
+### climbOuts
+
+What IFR traffic flies after a low approach off an instrument approach: a magnetic heading (omit it for runway heading) and an altitude in feet MSL, for one runway end or, with no `runway`, as the airport's default. With no entry it flies runway heading to field elevation plus 2,000 ft, rounded up to the next hundred. Details: [`climbOuts`](src/Yaat.Sim/Data/ARTCCs/README.md#climbouts).
+
+```json
+"climbOuts": [ { "runway": "28R", "heading": 280, "altitude": 3000, "notes": "SOP paragraph" } ]
 ```
 
 ### movementAreaTaxiways and nonMovementTaxilanes

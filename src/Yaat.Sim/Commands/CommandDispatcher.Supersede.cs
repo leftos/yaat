@@ -125,7 +125,8 @@ public static partial class CommandDispatcher
     /// cancelled and the queue's unapplied blocks partitioned (<see cref="PartitionPendingInPlace"/>), with one queue-clear warning
     /// naming both. An applied block is left exactly as it is, so the leg being flown ends only when the delay fires. A command
     /// still inside its own delay has queued nothing yet: it is stamped (<see cref="Overtake"/>) and loses its part when it fires
-    /// (<see cref="ApplyOvertakes"/>). Expected approaches are dropped when the delay fires.
+    /// (<see cref="ApplyOvertakes"/>). Expected approaches are dropped when the delay fires. A compound with a go-around leaves the
+    /// waiting on-the-go blocks: that go-around flies them, or replaces them when it takes effect.
     /// </summary>
     public static void SupersedeAtIssue(AircraftState aircraft, CompoundCommand compound, SupersededAxes superseded, DispatchContext ctx)
     {
@@ -135,10 +136,15 @@ public static partial class CommandDispatcher
         }
 
         List<DeferredDispatch> cancelled = TakeDeferrals(aircraft.DeferredDispatches, d => IsWaitHolding(d, superseded.Waits));
-        List<CommandBlock> dropped = PartitionPendingInPlace(aircraft.Queue, superseded, ctx, _ => true);
+        bool goesAround = compound.Blocks.Exists(block => (block.Condition is null) && block.Commands.Exists(c => c is GoAroundCommand));
+        List<CommandBlock> dropped = PartitionPendingInPlace(aircraft.Queue, superseded, ctx, block => !goesAround || !IsWaitingOnTheGo(block));
         EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
 
-        var overtake = new Overtake(superseded.Queue, superseded.Waits, SupersederOf(compound)) { KeptLegAxes = superseded.KeptLegAxes };
+        var overtake = new Overtake(superseded.Queue, superseded.Waits, SupersederOf(compound))
+        {
+            KeptLegAxes = superseded.KeptLegAxes,
+            KeepsOnTheGo = goesAround,
+        };
         StampPendingReactions(aircraft, overtake);
     }
 
@@ -354,7 +360,7 @@ public static partial class CommandDispatcher
                 aircraft.Queue,
                 overtake.Axes,
                 ctx,
-                block => block.TransmissionId > before.LastTransmissionId
+                block => (block.TransmissionId > before.LastTransmissionId) && !(overtake.KeepsOnTheGo && IsWaitingOnTheGo(block))
             );
             WarnQueueCleared(aircraft, cut, dropped, cancelled, overtake.By);
         }

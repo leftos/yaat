@@ -54,7 +54,7 @@ public static class MenuCategories
     public static MenuCategory? Of(string menuId) => Categories.TryGetValue(menuId, out MenuCategory category) ? category : null;
 
     /// <summary>
-    /// The catalog ids in no category, listed explicitly: the root's items (Favorites, Command…, Note…), the delayed-spawn
+    /// The catalog ids in no category, listed explicitly: the root's items (Favorites, Command…, Note…, Flag…), the delayed-spawn
     /// items, and the point-menu and For-section items.
     /// </summary>
     public static IReadOnlySet<string> Uncategorized { get; } =
@@ -63,6 +63,7 @@ public static class MenuCategories
             MenuIds.FavoritesMenu,
             MenuIds.AircraftCommand,
             MenuIds.AircraftNote,
+            MenuIds.AircraftFlag,
             MenuIds.SpawnNow,
             MenuIds.SpawnDelay,
             MenuIds.PointFlyHeading,

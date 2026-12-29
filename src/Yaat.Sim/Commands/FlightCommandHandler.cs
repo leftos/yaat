@@ -2672,11 +2672,13 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
+        DropOpenRunwayUse(aircraft);
         aircraft.Ground.AssignedTaxiRoute = null;
         aircraft.Ground.TaxiEdgeTrail.Clear();
         aircraft.Targets.TurnRateOverride = null;
         aircraft.Targets.HasExplicitTurnRate = false;
         aircraft.Position = new LatLon(cmd.Latitude, cmd.Longitude);
+        aircraft.RepositionCount++;
         aircraft.TrueHeading = heading.ToTrue(aircraft.Declination);
         aircraft.TrueTrack = heading.ToTrue(aircraft.Declination);
         aircraft.Altitude = altitude;
@@ -2702,6 +2704,18 @@ internal static class FlightCommandHandler
         // An instructor action, but leaving the ground ends a MON's ground monitoring.
         aircraft.EndGroundMonitoring();
         return CommandDispatcher.Ok($"Warped to {cmd.PositionLabel}, heading {heading.Degrees:000}, {altitude:N0} ft, {speed} kts");
+    }
+
+    /// <summary>
+    /// Drops a recorded runway use not made yet: a warp ends the takeoff roll, whose wake no liftoff would then time, and the flight toward
+    /// the threshold, which the new position says nothing of. After the phases are cleared, since a go-around writes such a use as it ends.
+    /// </summary>
+    private static void DropOpenRunwayUse(AircraftState aircraft)
+    {
+        if (aircraft.LastRunwayUse is { AirborneAtSeconds: null } or { ToCome: not null })
+        {
+            aircraft.LastRunwayUse = null;
+        }
     }
 
     /// <summary>
@@ -2768,6 +2782,7 @@ internal static class FlightCommandHandler
             TugReleasePhase.StopDead(aircraft);
             aircraft.Phases = null;
         }
+        DropOpenRunwayUse(aircraft);
         aircraft.Ground.AssignedTaxiRoute = null;
         aircraft.Ground.TaxiEdgeTrail.Clear();
         aircraft.Queue.Blocks.Clear();
@@ -2777,6 +2792,7 @@ internal static class FlightCommandHandler
 
         // Place on ground at the target node with best heading alignment
         aircraft.Position = node.Position;
+        aircraft.RepositionCount++;
         aircraft.IndicatedAirspeed = 0;
         aircraft.IsOnGround = true;
         aircraft.Targets.TargetSpeed = 0;

@@ -28,6 +28,9 @@ public class CompoundPolicyTests
     // A strip annotation is deliberately not free text (the pinned "AN 1 X; SQVFR" chain), so a chained PAUSE behind
     // one is refused rather than swallowed into the annotation as the text "X, PAUSE".
     [InlineData("AN 1 X, PAUSE", typeof(PauseCommand))]
+    // A flag is raised when it is sent: chained or behind a condition, it would be dropped when its block fires.
+    [InlineData("FH 090; FLAG slow", typeof(FlagCommand))]
+    [InlineData("AT SUNOL FLAG slow", typeof(FlagCommand))]
     public void ChainWithNonCompoundable_IsFound(string command, Type expectedType)
     {
         ParsedCommand? found = CompoundPolicy.FindNonCompoundableInChain(command);
@@ -43,6 +46,7 @@ public class CompoundPolicyTests
     [InlineData("ASSUME")] // the lone hand-off verb is the supported form
     [InlineData("UNASSUME")] // ...as is the lone way back
     [InlineData("NOTE hold at gate; expect delay")] // free text the single parser accepts whole
+    [InlineData("FLAG slow; AT SUNOL FLAG late")] // ...as is a flag, whose note may read like a condition
     public void NonChains_AndChainCapableCommands_PassThrough(string command) => Assert.Null(CompoundPolicy.FindNonCompoundableInChain(command));
 
     /// <summary>

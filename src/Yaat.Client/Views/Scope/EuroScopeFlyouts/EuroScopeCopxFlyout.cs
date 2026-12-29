@@ -51,6 +51,7 @@ internal static class EuroScopeCopxFlyout
             watermark: EnterName,
             presets: [],
             extraActions: [],
+            showClear: true,
             onSubmit: value =>
                 string.IsNullOrWhiteSpace(value)
                     ? Task.CompletedTask

@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.ControllerAi;
@@ -31,19 +32,56 @@ public class AiPacingTests
     }
 
     [Fact]
-    public void Gap_IsDrawnFromTheAiRngStream_AndIsSeedStable()
+    public void ThinkTime_InTheCore_MatchesTheSimsOwnDraw_ForRealCallsignsAndEveryRule()
     {
-        var first = new AiPacing();
-        var second = new AiPacing();
-        first.MarkTransmitted(100, new SerializableRandom(11));
-        second.MarkTransmitted(100, new SerializableRandom(11));
-
-        Assert.Equal(first.NextTransmitAtSeconds, second.NextTransmitAtSeconds);
-        Assert.InRange(
-            first.NextTransmitAtSeconds,
-            100 + AiPacing.MinGapSeconds - AiPacing.GapJitterSeconds,
-            100 + AiPacing.MinGapSeconds + AiPacing.GapJitterSeconds
+        string[] callsigns = ["N152SP", "N7LJ", "SWA1234", "UAL1", "AAL2839", "SKW5921", "FDX1406", "DAL418", "N346G", "RCH871", "BAW285", "CAL004"];
+        IDecisionRule[] rules =
+        [
+            new AnswerTaxiInRule(),
+            new AnswerTaxiOutRule(),
+            new ApproveCrossingRule(),
+            new ConflictAlertInAiJurisdictionRule(),
+            new HandoffUnacceptedRule(),
+            new HandToDepartureRule(),
+            new HandToLocalRule(),
+            new PushOffStandRule(),
+            new RunwayCrossingRule(),
+            new StuckAircraftRule(),
+            new UnansweredPilotRequestRule(),
+        ];
+        Assert.Equal(
+            typeof(IDecisionRule).Assembly.GetTypes().Count(type => type.IsClass && !type.IsAbstract && type.IsAssignableTo(typeof(IDecisionRule))),
+            rules.Length
         );
+
+        foreach (string callsign in callsigns)
+        {
+            foreach (IDecisionRule rule in rules)
+            {
+                double range = AiPacing.ThinkMaxSeconds - AiPacing.ThinkMinSeconds;
+                double expected = AiPacing.ThinkMinSeconds + (range * FinalApproachSpeedVariety.UnitInterval(callsign, rule.Name));
+                Assert.Equal(expected, AiPacing.ThinkTimeSeconds(callsign, rule.Name));
+            }
+        }
+    }
+
+    [Fact]
+    public void Gap_IsDrawnFromSeedPositionAndCount_AndIsSeedStable()
+    {
+        var first = new AiPacing(11, "OAK_GND");
+        var second = new AiPacing(11, "OAK_GND");
+        var otherSeed = new AiPacing(12, "OAK_GND");
+        var otherPosition = new AiPacing(11, "OAK_TWR");
+        foreach (AiPacing pacing in new[] { first, second, otherSeed, otherPosition })
+        {
+            pacing.MarkTransmitted(100);
+        }
+
+        double free = first.NextTransmitAtSeconds;
+        Assert.Equal(free, second.NextTransmitAtSeconds);
+        Assert.NotEqual(free, otherSeed.NextTransmitAtSeconds);
+        Assert.NotEqual(free, otherPosition.NextTransmitAtSeconds);
+        Assert.InRange(free, 100 + AiPacing.MinGapSeconds - AiPacing.GapJitterSeconds, 100 + AiPacing.MinGapSeconds + AiPacing.GapJitterSeconds);
         Assert.True(first.IssuedThisTick);
         Assert.False(first.CanTransmit(200));
 
@@ -52,8 +90,13 @@ public class AiPacingTests
         Assert.False(first.CanTransmit(101));
         Assert.True(first.CanTransmit(100 + AiPacing.MinGapSeconds + AiPacing.GapJitterSeconds));
 
+        first.MarkTransmitted(100);
+        Assert.NotEqual(free, first.NextTransmitAtSeconds);
+
         first.Reset();
         Assert.True(first.CanTransmit(0));
+        first.MarkTransmitted(100);
+        Assert.Equal(free, first.NextTransmitAtSeconds);
     }
 
     [Fact]
@@ -68,24 +111,24 @@ public class AiPacingTests
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, []);
         AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
         var sink = new RecordingAiCommandSink();
-        var pacing = new AiPacing();
+        var pacing = new AiPacing(1, ground.PositionId);
         var memo = new AiAircraftMemo();
         var intent = new AiIntent("probe", "pacing test");
         const double now = 100;
 
         // The think-time clock starts on the first attempt; nothing goes out before it elapses.
-        Assert.False(Scope(engine, aircraft, ground, now, pacing, sink).TryIssue(aircraft, memo, "TAXIAUTO 28R", intent));
+        Assert.False(Scope(engine, aircraft, ground, now, pacing, sink).TryIssue(aircraft, memo, "TAXI B 28R", intent));
         Assert.Equal("probe", memo.ObservedRule);
         Assert.Null(memo.InFlight);
         Assert.Empty(sink.Issued);
         double think = AiPacing.ThinkTimeSeconds(aircraft.Callsign, "probe");
-        Assert.False(Scope(engine, aircraft, ground, now + think - 0.5, pacing, sink).TryIssue(aircraft, memo, "TAXIAUTO 28R", intent));
+        Assert.False(Scope(engine, aircraft, ground, now + think - 0.5, pacing, sink).TryIssue(aircraft, memo, "TAXI B 28R", intent));
 
         AiRuleScope issuing = Scope(engine, aircraft, ground, now + think, pacing, sink);
-        Assert.True(issuing.TryIssue(aircraft, memo, "TAXIAUTO 28R", intent));
+        Assert.True(issuing.TryIssue(aircraft, memo, "TAXI B 28R", intent));
         AiCommandRequest request = Assert.Single(sink.Issued);
         Assert.Same(request, memo.InFlight);
-        Assert.Equal("TAXIAUTO 28R", request.Canonical);
+        Assert.Equal("TAXI B 28R", request.Canonical);
         Assert.Equal(ground.PositionId, request.From.PositionId);
         Assert.Equal(now + think, memo.IssuedAtSeconds);
         Assert.Equal(now + think + AiRuleScope.EffectGraceSeconds, memo.EffectDeadlineSeconds);
@@ -94,14 +137,14 @@ public class AiPacingTests
         // A second aircraft this tick waits: one transmission per position per tick.
         var other = new AiAircraftMemo();
         other.Observe("probe", 0);
-        Assert.False(issuing.TryIssue(aircraft, other, "TAXIAUTO 28L", intent));
+        Assert.False(issuing.TryIssue(aircraft, other, "TAXI B 28L", intent));
 
         // The next tick is inside the gap; a tick past the longest possible gap is not.
         pacing.BeginTick();
-        Assert.False(Scope(engine, aircraft, ground, now + think + 1, pacing, sink).TryIssue(aircraft, other, "TAXIAUTO 28L", intent));
+        Assert.False(Scope(engine, aircraft, ground, now + think + 1, pacing, sink).TryIssue(aircraft, other, "TAXI B 28L", intent));
         pacing.BeginTick();
         double clear = now + think + AiPacing.MinGapSeconds + AiPacing.GapJitterSeconds;
-        Assert.True(Scope(engine, aircraft, ground, clear, pacing, sink).TryIssue(aircraft, other, "TAXIAUTO 28L", intent));
+        Assert.True(Scope(engine, aircraft, ground, clear, pacing, sink).TryIssue(aircraft, other, "TAXI B 28L", intent));
         Assert.Equal(2, sink.Issued.Count);
     }
 
@@ -109,7 +152,7 @@ public class AiPacingTests
     public void Memo_BoundedRetry_BacksOffAndGivesUpAfterTwoRetries()
     {
         var memo = new AiAircraftMemo();
-        var request = new AiCommandRequest(null!, "N152SP", "TAXIAUTO 28R", new AiIntent("probe", ""));
+        var request = new AiCommandRequest(1, null!, "N152SP", "TAXI B 28R", new AiIntent("probe", ""), null);
 
         memo.MarkIssued(request, 10, 15);
         memo.Intent = GroundIntent.TaxiIssued;

@@ -84,7 +84,11 @@ public partial class GroundBrainE2ETests
             RunwayInfo? pavement = RunwayCrossingGate.PavementFor(hs.TargetName ?? "", RunwayOccupancy.AirportRunways("OAK"));
             string reason = pavement is null
                 ? "no pavement"
-                : (RunwayCrossingGate.IsClear(ac, pavement, world, engine.ResolveGroundLayout(ac), out string? why) ? "clear" : why);
+                : (
+                    RunwayCrossingGate.IsClear(ac, pavement, world, new CrossingSite(engine.ResolveGroundLayout(ac), null, null), out string? why)
+                        ? "clear"
+                        : why
+                );
             gates.Add($"{ac.Callsign}@{hs.TargetName}: {reason}");
         }
 
@@ -102,7 +106,7 @@ public partial class GroundBrainE2ETests
         );
         var ai = scenario.ActionLog.OfType<RecordedCommand>().Where(a => a.ConnectionId == aiId).ToList();
         // The scenario's generators add departures of their own, so the AI answers at least the thirty.
-        Assert.True(ai.Count(a => a.Command.StartsWith("TAXIAUTO ", StringComparison.Ordinal)) >= 30);
+        Assert.True(ai.Count(a => a.Command.StartsWith("TAXI ", StringComparison.Ordinal)) >= 30);
         // Nobody holds Local: Ground works the runway itself and transfers nobody (7110.65 §2-1-17.a).
         Assert.DoesNotContain(ai, a => a.Command.StartsWith("CT ", StringComparison.Ordinal));
         Assert.Contains(ai, a => a.Command.StartsWith("CROSS ", StringComparison.Ordinal));
@@ -150,6 +154,97 @@ public partial class GroundBrainE2ETests
     }
 
     [Fact]
+    public void Departure_WithAPersonOnTheUnstaffedTower_IsHeldShortUntilThePersonCrossesIt_ThenGoesToTheTower()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        var requests = new List<string>();
+        SimulationEngine engine = GroundAlone(_zoa, personWorksTower: true, requests);
+        // No list is named: unknown, so every runway on the way is asked for.
+        Assert.Empty(engine.Scenario!.ActiveRunways.For("OAK"));
+
+        AircraftState crosser = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, _ => requests.Count > 0, 600);
+        Assert.Matches($"^\\[AI-COORD\\] OAK_GND requests cross runway \\S+ at \\S+ for {AiTestFixture.Callsign}$", requests[0]);
+        AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, IsHeldAtACrossing, 400);
+        AiTestFixture.Tick(engine, 60);
+        Assert.True(IsHeldAtACrossing(crosser), crosser.Phases?.CurrentPhase?.Name);
+
+        int crossed = 0;
+        for (int t = 0; (t < 1200) && (GroundCommands(engine, "CT ").Count == 0); t++)
+        {
+            if (IsHeldAtACrossing(crosser))
+            {
+                string runway = ((HoldingShortPhase)crosser.Phases!.CurrentPhase!).HoldShort.TargetName!.Split('/')[0];
+                Assert.True(engine.SendCommand(AiTestFixture.Callsign, $"CROSS {runway}").Success, runway);
+                AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => !IsHeldAtACrossing(ac), 30);
+                crossed++;
+            }
+
+            AiTestFixture.Tick(engine, 1);
+        }
+
+        Assert.True(crossed > 0);
+        Assert.Equal("CT OAK_TWR", Assert.Single(GroundCommands(engine, "CT ")).Command);
+        Assert.Empty(GroundCommands(engine, "CROSS "));
+    }
+
+    [Fact]
+    public void Departure_WithNobodyOnTheUnstaffedTower_IsCrossedByGround_AndSentToNobody()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        var requests = new List<string>();
+        SimulationEngine engine = GroundAlone(_zoa, personWorksTower: false, requests);
+
+        AiTestFixture.TickUntil(
+            engine,
+            AiTestFixture.Callsign,
+            ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway },
+            1800
+        );
+
+        Assert.NotEmpty(GroundCommands(engine, "CROSS "));
+        Assert.Empty(GroundCommands(engine, "CT "));
+        Assert.Empty(requests);
+    }
+
+    /// <summary>The departure from SIG1 to runway 30, which crosses the parallels, worked by AI Ground alone.</summary>
+    private static SimulationEngine GroundAlone(ArtccConfigRoot zoa, bool personWorksTower, List<string> requests)
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(zoa);
+        SimulationEngine engine = AiTestFixture.LoadWith(AiTestFixture.ParkedAtOak, zoa, 7, [ground], "30", p => new GroundBrain(p));
+        TowerWorkedStaffing.Install(engine, personWorksTower);
+        engine.WarningEmitted += (_, warning) =>
+        {
+            if (warning.StartsWith("[AI-COORD] ", StringComparison.Ordinal))
+            {
+                requests.Add(warning);
+            }
+        };
+        return engine;
+    }
+
+    private static bool IsHeldAtACrossing(AircraftState aircraft) =>
+        aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.RunwayCrossing };
+
+    private static List<RecordedCommand> GroundCommands(SimulationEngine engine, string verb)
+    {
+        string aiId = AiConnectionId.Format(engine.ControllerAi!.Brains[0].Position.PositionId);
+        return
+        [
+            .. engine
+                .Scenario!.ActionLog.OfType<RecordedCommand>()
+                .Where(a => (a.ConnectionId == aiId) && a.Command.StartsWith(verb, StringComparison.Ordinal)),
+        ];
+    }
+
+    [Fact]
     public void Arrival_ClearOfTheRunway_IsTaxiedToItsParkingByTheBrain()
     {
         if (_zoa is null)
@@ -163,13 +258,13 @@ public partial class GroundBrainE2ETests
 
         AircraftState parked = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, ac => ac.Phases?.CurrentPhase is AtParkingPhase, 1200);
 
-        // The brain's taxi-in order is the TAXIAUTO command. The arrival's parking is across 28L, so the brain also
+        // The brain's taxi-in order is the TAXI command. The arrival's parking is across 28L, so the brain also
         // clears it across the runway — the only other order it issues for this aircraft.
         string aiId = AiConnectionId.Format(ground.PositionId);
         var aiCommands = engine.Scenario!.ActionLog.OfType<RecordedCommand>().Where(a => a.ConnectionId == aiId).ToList();
-        RecordedCommand taxiIn = Assert.Single(aiCommands, a => a.Command.StartsWith("TAXIAUTO @", StringComparison.Ordinal));
+        RecordedCommand taxiIn = Assert.Single(aiCommands, a => a.Command.StartsWith("TAXI ", StringComparison.Ordinal));
         Assert.All(aiCommands.Where(a => a != taxiIn), a => Assert.StartsWith("CROSS ", a.Command));
-        Assert.Equal(taxiIn.Command["TAXIAUTO @".Length..], parked.Ground.ParkingSpot);
+        Assert.EndsWith($" @{parked.Ground.ParkingSpot}", taxiIn.Command, StringComparison.Ordinal);
         Assert.False(parked.PendingPilotRequest?.IsOpen ?? false);
         Assert.DoesNotContain(
             engine.Scenario.AiAnomalies.Drain(),
@@ -194,7 +289,8 @@ public partial class GroundBrainE2ETests
         Assert.Equal(first.Anomalies, second.Anomalies);
         Assert.Equal(first.Snapshot, second.Snapshot);
         Assert.NotEqual(first.Snapshot, other.Snapshot);
-        Assert.Contains("TAXIAUTO", first.Actions);
+        Assert.Contains("\"TAXI ", first.Actions);
+        Assert.DoesNotContain("TAXIAUTO", first.Actions);
     }
 
     /// <summary>
@@ -223,7 +319,9 @@ public partial class GroundBrainE2ETests
         AircraftState? ready = snapshot
             .Where(ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway })
             .OrderBy(ac => ac.Callsign, StringComparer.Ordinal)
-            .FirstOrDefault(ac => RunwayCrossingGate.IsClear(ac, runway30, snapshot, engine.ResolveGroundLayout(ac), out _));
+            .FirstOrDefault(ac =>
+                RunwayCrossingGate.IsClear(ac, runway30, snapshot, new CrossingSite(engine.ResolveGroundLayout(ac), null, null), out _)
+            );
         if (ready is null)
         {
             return;

@@ -6,27 +6,35 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
+using Microsoft.Extensions.Logging;
+using Yaat.Client.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using ActiveTimer = Yaat.Sim.Simulation.ActiveTimer;
 
 namespace Yaat.Client.Views;
 
 public partial class TerminalPanelView : UserControl
 {
+    private static readonly ILogger Log = AppLog.CreateLogger<TerminalPanelView>();
+
     private readonly List<TerminalEntryKind> _lineKinds = [];
 
     // Parallel to _lineKinds: the TerminalEntry that produced each rendered line, for
-    // right-click → "Rewind to this moment" hit-testing. One entry per line (messages never
+    // right-click → "Rewind to this moment" and "Flag…" hit-testing. One entry per line (messages never
     // contain newlines), so rendered-line index maps 1:1 to this list.
     private readonly List<TerminalEntry> _lineEntries = [];
     private MenuItem? _rewindMenuItem;
+    private MenuItem? _flagMenuItem;
     private TerminalEntry? _contextEntry;
     private TerminalColorizer? _colorizer;
     private ScrollViewer? _scrollViewer;
@@ -47,6 +55,7 @@ public partial class TerminalPanelView : UserControl
         _colorizer = new TerminalColorizer(_lineKinds, () => ThemedScheme(prefs));
         TerminalEditor.TextArea.TextView.LineTransformers.Add(_colorizer);
         TerminalEditor.TextArea.Caret.CaretBrush = Brushes.Transparent;
+        TerminalEditor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         ApplyToggleColors(ThemedScheme(prefs));
 
         prefs?.TerminalColorsChanged += OnTerminalColorsChanged;
@@ -71,14 +80,16 @@ public partial class TerminalPanelView : UserControl
 
             _rewindMenuItem = new MenuItem { Header = "Rewind to this moment" };
             _rewindMenuItem.Click += OnRewindToMomentClick;
+            _flagMenuItem = new MenuItem { Header = "Flag…" };
+            _flagMenuItem.Click += OnFlagClick;
             var clearItem = new MenuItem { Header = "Clear" };
             clearItem.Click += (_, _) => vm.ClearTerminal();
-            var menu = new ContextMenu { Items = { _rewindMenuItem, new Separator(), clearItem } };
+            var menu = new ContextMenu { Items = { _rewindMenuItem, _flagMenuItem, new Separator(), clearItem } };
             ViewSettingsMenu.Append(menu, vm, SettingsSectionId.Terminal);
             TerminalEditor.ContextMenu = menu;
 
             // Tunnel runs before the ContextMenu's own bubbling open handler, so the entry under
-            // the pointer is resolved (and the Rewind item's state refreshed) before the menu shows.
+            // the pointer is resolved (and the Rewind and Flag items' state refreshed) before the menu shows.
             TerminalEditor.AddHandler(ContextRequestedEvent, OnTerminalContextRequested, RoutingStrategies.Tunnel);
         }
     }
@@ -103,7 +114,8 @@ public partial class TerminalPanelView : UserControl
 
     private void ApplyToggleColors(TerminalColorScheme scheme)
     {
-        foreach ((ToggleButton toggle, TerminalEntryKind kind) in EnumerateCategoryToggles())
+        // The Why chip keeps the text color it is given in the XAML: the reasons' own dim color reads as a chip that is off.
+        foreach ((ToggleButton toggle, TerminalEntryKind kind) in EnumerateCategoryToggles().Where(t => t.Kind != TerminalEntryKind.Why))
         {
             if (Color.TryParse(scheme.For(kind), out Color color))
             {
@@ -116,6 +128,7 @@ public partial class TerminalPanelView : UserControl
     {
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         TerminalEditor.RemoveHandler(ContextRequestedEvent, OnTerminalContextRequested);
+        TerminalEditor.RemoveHandler(KeyDownEvent, OnEditorKeyDown);
 
         foreach ((ToggleButton? toggle, TerminalEntryKind _) in EnumerateCategoryToggles())
         {
@@ -147,6 +160,7 @@ public partial class TerminalPanelView : UserControl
 
     private IEnumerable<(ToggleButton Button, TerminalEntryKind Kind)> EnumerateCategoryToggles()
     {
+        yield return (WhyToggle, TerminalEntryKind.Why);
         yield return (CmdToggle, TerminalEntryKind.Command);
         yield return (RspToggle, TerminalEntryKind.Response);
         yield return (SysToggle, TerminalEntryKind.System);
@@ -387,12 +401,12 @@ public partial class TerminalPanelView : UserControl
             }
         }
 
-        UpdateRewindMenuItem();
+        UpdateEntryMenuItems();
     }
 
-    private void UpdateRewindMenuItem()
+    private void UpdateEntryMenuItems()
     {
-        if (_rewindMenuItem is null)
+        if ((_rewindMenuItem is null) || (_flagMenuItem is null))
         {
             return;
         }
@@ -402,6 +416,7 @@ public partial class TerminalPanelView : UserControl
         bool canRewind = elapsed is not null && vm is { IsTimelineAvailable: true };
         _rewindMenuItem.IsEnabled = canRewind;
         _rewindMenuItem.Header = canRewind ? $"Rewind to {FormatElapsed(elapsed!.Value)}" : "Rewind to this moment";
+        _flagMenuItem.IsEnabled = (_contextEntry is { } entry) && (vm?.CanFlagLine(entry) == true);
     }
 
     private async void OnRewindToMomentClick(object? sender, RoutedEventArgs e)
@@ -410,6 +425,96 @@ public partial class TerminalPanelView : UserControl
         {
             await vm.RewindToSeconds(seconds);
         }
+    }
+
+    /// <summary>
+    /// Opens the flag popup for the right-clicked line. The line's second and callsign are read here, at the click: the next
+    /// right-click replaces the context entry while the note is still being typed.
+    /// </summary>
+    private void OnFlagClick(object? sender, RoutedEventArgs e)
+    {
+        if ((DataContext is not MainViewModel vm) || (_contextEntry is not { ElapsedSeconds: { } seconds } entry) || !vm.CanFlagLine(entry))
+        {
+            return;
+        }
+
+        string? callsign = entry.Callsign is "" or ActiveTimer.GlobalCallsign ? null : entry.Callsign;
+        long run = vm.RunNumber;
+        MenuPopups.ShowFlag(TerminalEditor, callsign, seconds, note => vm.SendFlagAsync(seconds, note, callsign, run));
+    }
+
+    /// <summary>
+    /// Copies the selection, or the caret's line when nothing is selected, without the space a reason is set in by. A copy that
+    /// holds no reason is left to the editor.
+    /// </summary>
+    private async void OnEditorKeyDown(object? sender, KeyEventArgs e)
+    {
+        bool isCopy = Application.Current?.PlatformSettings?.HotkeyConfiguration.Copy.Any(gesture => gesture.Matches(e)) == true;
+        if (!isCopy || (TextWithoutReasonIndents() is not { } text))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        try
+        {
+            await ClipboardWriter(text);
+        }
+        catch (Exception ex)
+        {
+            Log.CopyFailed(ex);
+        }
+    }
+
+    /// <summary>The text a copy takes, each reason in it without its indent; null when it holds none, or for a column selection.</summary>
+    private string? TextWithoutReasonIndents()
+    {
+        TextDocument document = TerminalEditor.Document;
+        if (TerminalEditor.TextArea.Selection is RectangleSelection)
+        {
+            return null;
+        }
+
+        bool hasSelection = TerminalEditor.SelectionLength > 0;
+        DocumentLine caretLine = document.GetLineByOffset(TerminalEditor.CaretOffset);
+        int start = hasSelection ? TerminalEditor.SelectionStart : caretLine.Offset;
+        int end = hasSelection ? start + TerminalEditor.SelectionLength : caretLine.EndOffset;
+        int first = document.GetLineByOffset(start).LineNumber;
+        int last = document.GetLineByOffset(end).LineNumber;
+        if (!Enumerable.Range(first, last - first + 1).Any(IsReasonLine))
+        {
+            return null;
+        }
+
+        IEnumerable<string> pieces = Enumerable
+            .Range(first, last - first + 1)
+            .Select(number =>
+            {
+                DocumentLine line = document.GetLineByNumber(number);
+                int textStart = line.Offset + (IsReasonLine(number) ? WhyIndent : 0);
+                int to = Math.Min(end, line.EndOffset);
+                int from = Math.Min(Math.Max(start, textStart), to);
+                return document.GetText(from, to - from);
+            });
+        return string.Join(Environment.NewLine, pieces);
+    }
+
+    private bool IsReasonLine(int lineNumber) => (lineNumber <= _lineKinds.Count) && (_lineKinds[lineNumber - 1] == TerminalEntryKind.Why);
+
+    /// <summary>Puts text on the clipboard: the top level's, until a test replaces it. Test seam.</summary>
+    internal Func<string, Task> ClipboardWriter
+    {
+        get => _clipboardWriter ??= WriteClipboardAsync;
+        set => _clipboardWriter = value;
+    }
+
+    private Func<string, Task>? _clipboardWriter;
+
+    private Task WriteClipboardAsync(string text)
+    {
+        IClipboard clipboard =
+            TopLevel.GetTopLevel(this)?.Clipboard ?? throw new InvalidOperationException("The terminal's window has no clipboard to copy to.");
+        return clipboard.SetTextAsync(text);
     }
 
     /// <summary>Formats scenario-elapsed seconds as m:ss (or h:mm:ss past an hour) for terminal display.</summary>
@@ -425,7 +530,7 @@ public partial class TerminalPanelView : UserControl
             TerminalEntryKind.Command => "CMD",
             TerminalEntryKind.Response => "RSP",
             TerminalEntryKind.System => "SYS",
-            TerminalEntryKind.Say => "SAY",
+            TerminalEntryKind.Say or TerminalEntryKind.ControllerSay => "SAY",
             TerminalEntryKind.Warning => "WRN",
             TerminalEntryKind.Error => "ERR",
             TerminalEntryKind.Chat => "CHAT",
@@ -455,9 +560,23 @@ public partial class TerminalPanelView : UserControl
         }
     }
 
-    /// <summary>Formats one terminal line. Public for unit testing the timestamp-mode rendering.</summary>
+    /// <summary>
+    /// How far an AI controller's reason is set in under its command, in characters: to the command's callsign, beside a
+    /// wall-clock timestamp.
+    /// </summary>
+    private const int WhyIndent = 20;
+
+    /// <summary>
+    /// Formats one terminal line: the timestamp, tag, initials, callsign and message; for a reason
+    /// (<see cref="TerminalEntryKind.Why"/>) its text alone, set in under the command it belongs to. Public for unit testing.
+    /// </summary>
     public static string FormatEntry(TerminalEntry entry, TerminalTimestampMode timestampMode)
     {
+        if (entry.Kind == TerminalEntryKind.Why)
+        {
+            return new string(' ', WhyIndent) + entry.Message;
+        }
+
         var sb = new StringBuilder();
         AppendTimestamp(sb, entry, timestampMode);
         sb.Append("  ");
@@ -478,4 +597,10 @@ public partial class TerminalPanelView : UserControl
         sb.Append(entry.Message);
         return sb.ToString();
     }
+}
+
+internal static partial class TerminalPanelViewLog
+{
+    [LoggerMessage(Level = LogLevel.Error, Message = "Copying from the terminal failed")]
+    internal static partial void CopyFailed(this ILogger logger, Exception ex);
 }

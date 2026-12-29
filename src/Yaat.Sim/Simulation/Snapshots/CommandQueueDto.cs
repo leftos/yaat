@@ -110,6 +110,11 @@ public sealed class CommandBlockDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TransmissionId { get; init; }
 
+    // The transmission the block's deferral was given in. Additive, no schema bump: null (omitted) for a block queued without one
+    // and in older snapshots, which then counts as given in TransmissionId.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? GivenInTransmission { get; init; }
+
     // Whether the queue has advanced past this block. Additive, no schema bump: false (omitted) in older snapshots, which
     // restore the blocks ahead of CommandQueueDto.CurrentBlockIndex as passed.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -247,6 +252,21 @@ public sealed class DeferredDispatchDto
     public TrackOwnerDto? ActingAs { get; init; }
 
     /// <summary>
+    /// The transmission the deferral was given in (<see cref="DeferredDispatch.GivenInTransmission"/>). Additive, no schema bump:
+    /// null (omitted) in older snapshots, whose payload then counts as given when it fires.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? GivenInTransmission { get; init; }
+
+    /// <summary>
+    /// What cuts have left of the payload <see cref="SourceText"/> parses to, block by block
+    /// (<see cref="DeferredDispatch.KeptOfPayload"/>). Additive, no schema bump: null (omitted) for an uncut deferral and in older
+    /// snapshots, whose payload is then the whole text.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<KeptOfBlockDto>? KeptOfPayload { get; init; }
+
+    /// <summary>
     /// The facility hint the deferral was created under (<see cref="DeferredDispatch.FacilityHint"/>). Additive, no schema
     /// bump: null (omitted) in older snapshots and for scripted deferrals, falling back to the student position's facility.
     /// </summary>
@@ -259,6 +279,17 @@ public sealed class DeferredDispatchDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ClosedPilotRequestDto? ClosedRequest { get; init; }
+}
+
+/// <summary>One block of <see cref="DeferredDispatchDto.KeptOfPayload"/> (<see cref="KeptOfBlock"/>).</summary>
+public sealed class KeptOfBlockDto
+{
+    /// <summary>How many commands the block parsed to; a text that parses to another count restores without its on-the-go blocks.</summary>
+    public required int CommandCount { get; init; }
+
+    /// <summary>The indices of the commands that stay; null (omitted) for a block that went whole.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? Indices { get; init; }
 }
 
 /// <summary>
@@ -303,6 +334,13 @@ public sealed class OvertakeDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CommandDimension? KeptLegAxes { get; init; }
+
+    /// <summary>
+    /// Whether the overtaking command goes around and leaves the on-the-go blocks to it
+    /// (<see cref="Commands.Overtake.KeepsOnTheGo"/>). Additive, no schema bump: false (omitted) in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepsOnTheGo { get; init; }
 }
 
 /// <summary>A reaction delay's REPORT REACHING / LEAVING answer (<see cref="Yaat.Sim.ReportPledge"/>).</summary>

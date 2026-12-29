@@ -4100,29 +4100,21 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     private static RunwayInfo? OwnAssignedRunway(PhaseContext ctx) =>
         (ctx.Aircraft.Phases?.AssignedRunway is { } assigned) && DepartsFromThisAirport(ctx) ? assigned : null;
 
-    /// <summary>
-    /// Whether the follower's flight plan departs the airport whose ground layout it is on (<see cref="IsThisAirport"/>). A plan
-    /// naming no departure airport (a VFR local with nothing filed) departs here unless its destination is this airport, an
-    /// arrival; one naming another departure airport does not.
-    /// </summary>
-    private static bool DepartsFromThisAirport(PhaseContext ctx)
-    {
-        if (ctx.GroundLayout is not { } layout)
-        {
-            return false;
-        }
-
-        AircraftFlightPlan plan = ctx.Aircraft.FlightPlan;
-        return string.IsNullOrEmpty(plan.Departure) ? !IsThisAirport(plan.Destination, layout) : IsThisAirport(plan.Departure, layout);
-    }
+    /// <summary>Whether the follower's flight plan departs the airport whose ground layout it is on.</summary>
+    private static bool DepartsFromThisAirport(PhaseContext ctx) =>
+        (ctx.GroundLayout is { } layout) && DepartsFromThisAirport(ctx.Aircraft.FlightPlan, layout.AirportId);
 
     /// <summary>
-    /// Whether <paramref name="airportId"/> names <paramref name="layout"/>'s airport, ICAO and FAA ids alike, non-CONUS ones
-    /// ("PHNL"/"HNL") included, through the navigation database's ICAO/FAA pairs (<see cref="NavigationDatabase.AirportIdsMatch"/>);
-    /// with no database loaded, by the K-prefix match alone.
+    /// Whether <paramref name="plan"/> departs the airport <paramref name="airportId"/>: a plan naming no departure airport (a
+    /// VFR local with nothing filed) departs there unless its destination is that airport, an arrival; one naming another
+    /// departure airport does not. ICAO and FAA ids match alike, non-CONUS ones ("PHNL"/"HNL") included, through the navigation
+    /// database's ICAO/FAA pairs (<see cref="NavigationDatabase.AirportIdsMatch"/>); with no database loaded, by the K-prefix
+    /// match alone.
     /// </summary>
-    private static bool IsThisAirport(string airportId, AirportGroundLayout layout) =>
-        NavigationDatabase.AirportIdsMatch(airportId, layout.AirportId);
+    internal static bool DepartsFromThisAirport(AircraftFlightPlan plan, string airportId) =>
+        string.IsNullOrEmpty(plan.Departure)
+            ? !NavigationDatabase.AirportIdsMatch(plan.Destination, airportId)
+            : NavigationDatabase.AirportIdsMatch(plan.Departure, airportId);
 
     /// <summary>
     /// Whether the follower takes node <paramref name="nodeId"/> as its departure bar because it is the lead's

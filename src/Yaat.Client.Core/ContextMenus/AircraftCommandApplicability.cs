@@ -279,11 +279,18 @@ public static class AircraftCommandApplicability
     }
 
     /// <summary>
-    /// Cleared for the option / touch-and-go / stop-and-go / low approach. Same window as
-    /// "cleared to land", but these model VFR operations, so an IFR aircraft is only offered
-    /// them when the controller opted into the full VFR command set.
+    /// Cleared for the option / touch-and-go / stop-and-go. Same window as "cleared to land", but
+    /// these are VFR operations, so an IFR aircraft is only offered them when the controller opted
+    /// into the full VFR command set.
     /// </summary>
     public static bool CanIssueVfrOption(IMenuAircraft? ac, VfrCommandsForIfr mode) => CanClearToLand(ac) && AllowsVfrOnly(ac, mode);
+
+    /// <summary>
+    /// Cleared for a low approach (the bare <c>LA</c>, with no traffic pattern). Same window as "cleared to land" but for a
+    /// go-around, where the sim refuses it, for either flight rules: an IFR aircraft on an approach is cleared to land or for a
+    /// low approach.
+    /// </summary>
+    public static bool CanIssueLowApproach(IMenuAircraft? ac) => IsControllable(ac) && (IsOnArrival(ac) || ac.HasQueuedPatternEntry);
 
     /// <summary>
     /// Go around / missed approach — pending-landing phases and the climb-out of an

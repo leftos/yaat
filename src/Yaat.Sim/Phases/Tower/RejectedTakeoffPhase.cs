@@ -176,6 +176,9 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         }
     }
 
+    /// <summary>At rest, the rejected roll is no departure: it leaves no last runway use.</summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus) => ctx.Aircraft.LastRunwayUse = null;
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {
         return cmd switch

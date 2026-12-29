@@ -38,7 +38,7 @@ Builders push entries via `PilotResponder.QueueSoloPilotTransmission` (Readback/
 
 A `CT` or `MON` naming the student's position, the student's own included, leaves `TunedPosition` null, so that pilot takes turns with the student's other pilots. Pilots on different keys never wait for each other, and frequencies are walked in key order so a replay speaks in the same order.
 
-Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
+Each tick, the spine's pilot-transmissions step (`SimulationEngine.DrainPilotTransmissionsInto`) calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
 
 1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead, else a line that names its frequency (`PilotTransmission.FrequencyKey`: a transfer's read-back or a SAY answer) goes onto that one. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
 2. **Awaited-readback gate.** `FrequencyState` holds awaited readbacks in FIFO order, as the `AwaitingReadback` entries of its `ExchangeState` list (the exact `PilotTransmission` awaited and the second it was added; every readback gets its own entry).
@@ -153,7 +153,9 @@ The draw is stateless: it is keyed on the frequency, the two callsigns, the seco
 
 The other pilots' calls wait too, until the earliest re-call is due or a controller transmits on that frequency (AIM 4-2-2, listen before calling); an answered garble holds them longer (below).
 
-**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain. A dropped re-call never airs, so the request it voiced stops counting as unheard.
+**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain.
+
+When the command answered the very request the dropped re-call voiced, that request stops counting as unheard; a re-call dropped for another reason leaves it unheard until a re-ask airs clean.
 
 **Answering a garble.** The controller's say again or stand by moves the waiting re-calls (`FrequencyState.AnswerRecalls`), replacing the second each had. A say again keys each one 1 to 4 s after the answer (`SpokenFormDraws.DrawRecallReleaseSeconds`), a stand by 20 to 30 s after it (`DrawStandByHoldSeconds`), each draw seeded by callsign and answer second. The other pilots' own calls then wait until every re-call has aired, even if the controller transmits again or the re-calls collide again.
 
@@ -168,7 +170,11 @@ A stand by answers a call, so with neither it is refused (`Stand by: no pilot ha
 
 `SimulationEngine.StandByUnaddressedCaller` puts that pilot's open request on standby (an initial contact excepted), releases the response gate and holds the pilot's own calls 20 to 30 s (`FrequencyState.StandByCaller`); read-backs, repeats and re-calls still air, and other pilots may call. It does not establish two-way communications, since the reply names no callsign (AIM 3-2-4).
 
-**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder, its re-call is dropped, or the room discards pilot transmissions (nobody answering pilots). The controller AI does not answer an unheard request, nor count it as unanswered.
+**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder, a command answering the request drops its re-call, or the room discards pilot transmissions (nobody answering pilots).
+
+**Heard requests.** `PilotRequestTracker.RecordRequest` sets `PilotPendingRequest.AwaitingAir` when the request's line is queued, and its first clean airing stamps `HeardAtSeconds` with the second that airing ends (its start plus `FrequencyState.EstimateAirtimeSeconds`); a later re-ask does not move it.
+
+The controller AI neither answers a request nor counts it as unanswered until `IsHeardBy` holds: not unheard, not awaiting the air, and the airing over. A request that waits for no airing, a monitoring pilot's silent call among them, counts as heard from when it was asked.
 
 The training DTO hides what the student has not heard: `PendingPilotRequest` is null while the request is unheard, and `HasMadeInitialContact` is false for an unacknowledged contact while `AircraftState.HasQueuedRecall` is set ([training-hub-contract.md](training-hub-contract.md)).
 
@@ -184,7 +190,7 @@ Speeds are separate digits ("two five zero knots", `PhraseologyVerbalizer.SpeedW
 
 Quiet rows replace the quiet flavour on the readbacks they cover. The family-1 rules (TL/TR, RELL/RELR, FH, FPH, CM/DM, SPD, RNS, DCT, TLDCT/TRDCT) carry Quiet rows, so a readback with a clause spoken from one of them skips `ApplyQuietFlavor` and speaks the canonical or a Quiet row, whose wording carries the courtesy.
 
-Clause builders render their own canonical text instead of reading a rule, so their rows live in `BuilderVariantSet`s (`PhraseologyRules.BuilderVariantSets`, 28 sets): the approach readbacks (clearance, straight-in clearance, join, expect; six sets, built by `ApproachCommandHandler` and carried on the `HandlerReadback`'s `Variants` / `Captures`, so only the final clause varies), the PTAC readback (six sets by turn direction or fly heading and climb, descend or maintain; `ApproachCommandHandler.PtacVariants`, also dispatched from `PilotResponder.VariedBuilderClause`, so `SpokenCandidates` covers it), the altitude restriction ("maintain [VFR] at or above|at or below {alt}", four sets by VFR and direction), the expedite (climb or descend with an altitude, bare climb or descent, ground taxi, runway exit) and the cross-fix restriction with no speed (at, at or above, at or below). The builder returns its canonical with its set, and `PilotResponder.VaryBuilderClause` calls `PhraseologyVerbalizer.VerbalizeBuilderClause`, which picks among the canonical and the band's rows as a rule's rows are picked and reports `OfferedQuietRows` the same way, so a quiet readback of these clauses takes no "alright, " / ", thanks" flavour.
+Clause builders render their own canonical text instead of reading a rule, so their rows live in `BuilderVariantSet`s (`PhraseologyRules.BuilderVariantSets`): the approach readbacks (clearance, straight-in clearance, join, expect; built by `ApproachCommandHandler` and carried on the `HandlerReadback`'s `Variants` / `Captures`, so only the final clause varies), the PTAC readback (by turn direction or fly heading and climb, descend or maintain; `ApproachCommandHandler.PtacVariants`, also dispatched from `PilotResponder.VariedBuilderClause`, so `SpokenCandidates` covers it), the altitude restriction ("maintain [VFR] at or above|at or below {alt}", by VFR and direction), the expedite (climb or descend with an altitude, bare climb or descent, ground taxi, runway exit) and the cross-fix restriction with no speed (at, at or above, at or below). The builder returns its canonical with its set, and `PilotResponder.VaryBuilderClause` calls `PhraseologyVerbalizer.VerbalizeBuilderClause`, which picks among the canonical and the band's rows as a rule's rows are picked and reports `OfferedQuietRows` the same way, so a quiet readback of these clauses takes no "alright, " / ", thanks" flavour.
 
 A chained readback, two or more commands (a CAPP with a route or crossing before it included), is never chatty: `PilotResponder.IsChained` marks it, a quiet frequency speaks the normal-band words in every clause with no quiet flavour, and a busy one keeps its terse rows on every clause. A single command, conditioned or not, keeps its band.
 
@@ -288,11 +294,13 @@ Coverage for a **tower-cab** AI position (GND/TWR) is the airport the call is ph
 
 **The addressee is the position the pilot is tuned to.** Pilot reports, check-ins and readbacks go to the position the aircraft is tuned to (`AircraftState.TunedPosition`, see CONTEXT.md "Tuned position"), not to a hardcoded GND/TWR set, so a pilot handed to a radar or an AI position calls that position. The rule is the roster's design target; the sites in the table above still name their wanted type. Routing pilot reports by the tuned position is built for every sim-initiated report (`PilotResponder.RouteByTunedPosition`); the approach, visual and pattern reports route the same way. The tuning itself, and the not-heard refusal for a pilot tuned elsewhere, are built.
 
+**A pilot waiting on an AI position's transfer stays quiet.** With no warning, `TickAirborneCheckIn` waits (`PilotProactive.IsWaitingOnAnAiPosition`) while the AI position the pilot is tuned to could still transfer it: an AI Tower's IFR departure inside the hand-to-departure rule's watch radius, or a departure an AI controller's `CT` moved to an AI radar position, inside the same radius.
+
 **The airborne check-in keeps the SOP timing and holds for a pilot tuned elsewhere.** `PilotProactive.TickAirborneCheckIn` still waits for the facility SOP call-in timing (`PilotInitialContactEligibility.CanInitiateWithStudent`: a handoff initiated or no handoff necessary). A pilot tuned to its own track owner calls the student whenever that gate passes, and the call retunes it to the student.
 
-A pilot tuned to a position that is neither the student's, an AI-staffed one (`PilotResponder.IsTunedToAiStaffedPosition`, which still calls the student) nor its track owner (sent away by `FCA`, or a `CT` or `MON` to another unstaffed position) makes no check-in while no handoff to the student is pending (`IsHeldOffTheStudentsFrequency`).
+A pilot tuned to an AI-staffed position (`PilotResponder.IsTunedToAiStaffedPosition`) still calls the student, unless it waits on that position's transfer.
 
-The instructor gets one warning, `check-in held, tuned to {callsign}: {check-in line}` (`tuned to another frequency` after `FCA` or an unresolved `CT`), latched by `AircraftState.AirborneCheckInHeldWarned`.
+A pilot tuned to a position that is neither the student's, an AI-staffed one nor its track owner (sent away by `FCA`, or a `CT` or `MON` to another unstaffed position) makes no check-in while no handoff to the student is pending (`IsHeldOffTheStudentsFrequency`). The instructor gets one warning, `check-in held, tuned to {callsign}: {check-in line}` (`tuned to another frequency` after `FCA` or an unresolved `CT`), latched by `AircraftState.AirborneCheckInHeldWarned`.
 
 The check-in stays owed until the pilot is retuned to the student (accepting the handoff, or its contact), then it is made as usual. A pilot told to leave whose contact still waits (`AircraftState.IsToldToLeave`) makes no check-in and draws no warning, even with a handoff pending. Tests: `M102AirborneCheckInTests`.
 
@@ -318,7 +326,17 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 - **The transfer** is `AircraftGroundOps.LeftStudentFrequencyAtSeconds`, stamped by `ContactCommandHandler` on the first `CT` or `MON` to a tower-type position, or `FCA`, given to an aircraft on the ground (scenario-scripted commands and a `CT` or `MON` to a ground position do not stamp it; a later transfer keeps the first stamp).
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 
-  It also waits while the wake turbulence interval behind the preceding departure from that runway has not run (timed from its `AircraftGroundOps.TakeoffRollStartedAtSeconds`, `RunwayDepartureSeparation`, 7110.65 3-9-6), or traffic on a runway crossing it has not passed the intersection (3-9-8). It is checked every second and the reason is logged at debug level once per change.
+  Another aircraft lining up at either end of the runway also holds it, as does one that has just taken, or is about to react to, a line-up or takeoff clearance for either end. A clearance merely stored on a hold the aircraft cannot leave yet does not count.
+
+  It also waits while traffic on a runway crossing it has not passed the intersection, or an arrival to that runway is inside the final gate (3-9-8). It is checked every second and the reason is logged at debug level once per change.
+
+  It waits too while a wake turbulence interval behind any earlier departure has not run, by the controller-AI takeoff gate's rules (`WakeOwed.Behind`, which applies `DepartureWake.BlockBehind` and `OppositeDirection.WakeBlockBy`; 7110.65 3-9-6, 3-9-7). That covers the same runway and parallels, in either direction.
+
+  A departure is judged by the takeoff clearance it is about to get (`IntendedDeparture`), so parallels 2,500 ft or more apart whose paths do not cross owe nothing. A leader cleared for takeoff from the other end of a close parallel, about to make it and not yet rolling, holds it with no time. For a leader still on its way to its runway, or holding short with nothing just taken or pending, the takeoff to come is left out; the wake of a departure it already made still counts. Of several intervals, the reason names the one that ends last.
+
+  The times come from the leader's `AircraftState.LastRunwayUse`: its start of takeoff roll, or its liftoff where the rule says so (no takeoff roll, as in a touch-and-go or go-around; an intersection start; offset thresholds on a close parallel; the opposite end).
+
+  A go-around or low approach ended short of the threshold counts from the second it crosses it (`LastRunwayUse.ToCome` until then). A second takeoff replaces the record, and a rejected takeoff clears it; a turn away short of the threshold marks it broken off. None is owed behind a rejected takeoff or a broken-off use. Wake behind live traffic is not timed yet, nor is wake behind a departure from a crossing runway.
 - **Arrivals** land without a clearance and are sent around when the runway is not clear: `SimScenarioState.IsAutoClearedToLandFor` is the room's auto-cleared-to-land toggle or a simulated tower at the assigned runway's airport, and `BuildPhaseContext` derives `PhaseContext.AutoClearedToLand` from it per aircraft (7110.65 3-10-3.a). A simulated tower obeys the "Automatic go-arounds" setting like any room: with Runway occupied off, its arrival cleared to land lands on an occupied runway.
 
   Takeoffs and landings at such an airport are the simulated tower's operations and `SoloTrainingEvaluator` does not score them.
@@ -353,6 +371,8 @@ The taxiway's name is kept as `AircraftGroundOps.SpawnTaxiway`; a parking spawn 
   A tow that ends on another stand calls from `AtParkingPhase` there after the same delay, as a stand call from the new stand; an after-push aircraft still at its spawn stand never calls.
 
   `GroundCommandHandler.InstallTugMove` runs `InitialCallupCall.BeforeTow` / `AfterTow` around every tug move: they record `AircraftGroundOps.PushedBackFrom` (kept through a further tow from the alley) and `PushEndSpot`, carry an uncalled after-push call over a further tow, and turn an uncalled stand call into an after-push call when a controller pushes the aircraft first.
+
+  `PushedBackFrom` is cleared when the aircraft parks with no after-push call owed (`AtParkingPhase.OnStart`) and when it taxis off a stand it waited on, after any owed call is dropped (`TaxiingPhase.EndStandWait`); a tow that ends on a stand keeps it until the after-push call.
 - **After-taxi-arrival call** (`AfterTaxiArrival`): 10–20 s (10 s plus an FNV-1a draw on the callsign, `InitialCallupCall.AfterTaxiArrivalDelaySeconds`, replay-safe) after the aircraft comes to rest at its recorded stop: in `HoldingInPositionPhase` at the spot ("at spot 9") or at the end of a route with no destination on the recorded taxiway ("on taxiway K"), or in `HoldingShortPhase` at the recorded taxiway bar ("holding short of C at T41W") or spot bar; never at a runway bar. A stop taken beyond the bar makes its beyond report and the call-up still comes after the same delay, worded from the taxiway it stopped on ("on taxiway C, with information A, VFR to …, ready to taxi"), never "holding short".
 
   A controller's TAXI that takes the aircraft elsewhere never triggers it. At that bar the usual "holding short of C at T41W" report is not made when the call can come (`InitialCallupCall.CanCall`: someone answers and the pacing rate is above zero), so the pilot does not say it twice and never sits at the bar with neither.
@@ -428,23 +448,21 @@ A silently simulated tower is no separate Local: under a GND student the aircraf
 
 A general-aviation arrival whose pool is empty picks nothing and never falls back to an airline gate. The taxi-in call then names no spot — "…, clear of runway 17L at X, taxi to parking." — and the Taxi request is recorded with `PilotPendingRequest.TaxiIn` set and no `ParkingName`. A taxiway spawn's "request taxi to parking" call with no spot that fits does the same. `AnswerTaxiInRule` leaves such a request for the instructor, and an AI ground never answers it as a departure taxi.
 
-**`HasMadeInitialContact` stays student-scoped; the AI latch is per position.** A call answered by an AI position
-adds only that position's id to `AircraftState.AiInitialContactPositionIds` (`PilotAnsweringPosition.MarkInitialContact`
-/ `HasInitialContact`), so a departure handled by AI Ground and AI Local still makes its airborne check-in with a
-student radar position — the same rule scripted clearances follow (`IsScenarioScripted`) — and an aircraft that called
-AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1.1: each new
-facility or controller is a new initial contact). The radar-side proactive calls (`TickAirborneCheckIn`,
-`TickArrivalApproachRequest`, `TickAirspaceBoundaryRespect`) stay student-only until AI radar positions exist, with
-one guard added for the mixed case: `TickAirborneCheckIn` skips aircraft inside the tower's arrival side
-(`TowerCabPhases.IsArrivalSide`: final, landing, pattern, go-around, tower maneuvers on final), so an arrival whose
-on-final call an AI tower answered does not also make an initial call to the student approach position from a
-three-mile final (AIM 5-4-3.a) — departures in initial climb still check in with departure (AIM 5-2-9).
-`TickPendingRequests` (follow-ups) and both `PendingPilotTransmissions` drain gates
-(`SimulationEngine.TickPostPhysics`, `TickProcessor.BroadcastPilotTransmissions`) key on `PilotContacts.AnyAnswering`.
-Known v1 limitations (tracked in `docs/plans/MAIN.md`): pilots with no tuned position share the student's frequency, whichever
-position answers them, and the voiced speech rate follows that frequency's load for every line; first-by-position-id wins between two same-type AI positions at one airport (no LC1/LC2 split);
-pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-conformant on the pilot side; the AI
-Ground's own §2-1-17 transfer duty lands with the CA2 brain).
+**`HasMadeInitialContact` stays student-scoped; the AI latch is per position.** A call answered by an AI position adds only that position's id to `AircraftState.AiInitialContactPositionIds` (`PilotAnsweringPosition.MarkInitialContact` / `HasInitialContact`).
+So a departure handled by AI Ground and AI Local still makes its airborne check-in with a student radar position — the same rule scripted clearances follow (`IsScenarioScripted`) — and an aircraft that called AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1.1: each new facility or controller is a new initial contact).
+The radar-side proactive calls (`TickAirborneCheckIn`, `TickArrivalApproachRequest`, `TickAirspaceBoundaryRespect`) stay student-only until AI radar positions exist. `TickAirborneCheckIn` also makes no call for traffic the tower still works (`PilotProactive.IsTheTowersAirborneTraffic`, read from `AircraftState.TowerPlan`):
+
+- Pattern traffic the tower keeps (`AfterRunway.Keep`), while it still flies the pattern (`TowerCabPhases.IsStillFlyingThePattern`: its current phase is arrival-side, or a pattern leg is still ahead; a final or option still ahead does not count, so a pilot cleared for the option far out calls). A vector or direct that takes it out of the pattern releases the call to the radar student.
+- An arrival only while its current phase is on the tower's arrival side (`TowerCabPhases.IsArrivalSide`: final, landing, pattern, go-around, tower maneuvers on final). A pilot flying an approach far out still calls, and one whose on-final call an AI tower answered does not call approach from a three-mile final (AIM 5-4-3.a).
+- A departure short of its transfer point (`HandToDepartureRule.IsPastTheTransferPoint`): a pattern exit until an instruction that ends the exit legs, or the exit's completion, moves the point past the runway end (a conditional command that fires on the exit legs leaves it), and a missed approach until past the landing threshold and 1/2 mile clear.
+- With no tower plan, an aircraft in an arrival-side phase.
+
+Any other departure, one in its initial climb included, checks in with departure (AIM 5-2-9).
+
+`TickPendingRequests` (follow-ups) and the `PendingPilotTransmissions` drain gate (`SimulationEngine.DrainPilotTransmissionsInto`) key on `PilotContacts.AnyAnswering`.
+
+Known v1 limitations (tracked in `docs/plans/MAIN.md`): pilots with no tuned position share the student's frequency, whichever position answers them, and the voiced speech rate follows that frequency's load for every line; first-by-position-id wins between two same-type AI positions at one airport (no LC1/LC2 split).
+Pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-conformant on the pilot side; the AI Ground's own §2-1-17 transfer duty lands with the CA2 brain).
 
 ## Monitoring pilots (`MON`)
 
@@ -453,7 +471,7 @@ Ground's own §2-1-17 transfer duty lands with the CA2 brain).
 These ground call sites in the table above make their call through `MonitoringCall.Make`: the initial call-up, the hold-line ready-for-departure call, the lined-up call and the taxi-in request. While the mark stands, `PilotRequestTracker.TryQueueFollowUp` also holds an open request's follow-up. `Make` decides in this order:
 
 - A call to the student on a position other than the monitored one is made aloud (the delivery clearance request of a pilot monitoring an AI ground). The student holding the monitored position, or answering its calls, is that position.
-- Otherwise, when the answering or monitored position is AI-staffed, the call is made and its transmission dropped, so the pending request is recorded and the AI still serves the aircraft.
+- Otherwise, when the answering or monitored position is AI-staffed, the call is made and its transmission dropped, so the pending request is recorded, counts as heard at once, and the AI still serves the aircraft.
 - Otherwise it is withheld and `MonitorWithheldCallAtSeconds` records when it would first have been made. The hold-line and taxi-in calls are made once, `MonitoringCall.UnpromptedCallDelaySeconds` later, with the mark still set.
 
 `CT`, `FCA` and a new `MON` clear or replace the mark, as does `AircraftState.EndGroundMonitoring` on leaving the ground (`GroundFrame.LiftIntoAirTaxi`, a helicopter's air taxi, keeps it).
@@ -666,7 +684,7 @@ Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind,
 Pilot/PilotTransmissionLines.cs # The terminal forms of a garbled line, shared by every host: BlockedStudentLine ("(blocked)"), MarkGarbled and GarbledRpoLine.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.
-Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled.
+Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled; AwaitingAir and HeardAtSeconds say when a controller has heard it (IsHeardBy).
 Pilot/ImplicitBravoClearance.cs # Solo only: decides whether a heading/DCT/pattern entry/approach clearance implies a Class B clearance (waiting pilot, 120/300 s level ray, airport inside a Bravo); CaptureWait runs before dispatch (ActionArms.Aviation), TryGrant in ApplyPostDispatch grants the Class B clearance (per Class B, AircraftState.GrantBravoClearance) and the readback clause; GrantExplicit / ResolveCleared serve CLBRV; ApplyRemainOutside / ResolveRemainOutside / FindRemainOutsideConflict serve RMOB. See docs/airspace-database.md.
 Pilot/BravoCap.cs              # Record: the solo pilot's own cap beneath a Class B shelf while a phase runs (area, shelf volume id, cap ft MSL, prior ceiling and target altitude); `AircraftState.BravoCap` owns it and alone writes the ceiling for it. See docs/airspace-database.md "In-phase Class B cap".
 Pilot/BravoCapScope.cs         # Static: who the cap applies to (airborne VFR, any running phase but a military route, aerial refuelling or the boundary hold; a surface-area departure is treated as cleared), the shelf it sits under (FindCappingVolume, ShelvesAlongTrack), the controller assignment it cannot let the pilot fly (ConflictingAssignment) and why it ends (ReleaseReason).
@@ -682,7 +700,8 @@ Pilot/ArrivalParkingPicker.cs  # The parking an arriving pilot asks for: operato
 Pilot/PilotContactRoster.cs    # Who answers pilot calls: AI-staffed positions (student stand-ins) + the solo student; ResolveFor(aircraft, GND|TWR, atAirportId, eligibility, checkEligibility) picks the addressee (tower-cab AI positions match the physical airport only; every candidate obeys the SOP transfer rules; ground calls fall back to an AI tower working alone); PilotAnsweringPosition.MarkInitialContact keeps HasMadeInitialContact student-scoped, tunes the pilot to the AI position called (to the student's side when it shares the student's callsign) and latches AI contact per position id; the student answers only the call types its StudentWorkedRange takes in (StudentWorksDeliveryAt, TowerIsSimulatedAt)
 Pilot/StudentWorkedRange.cs    # AtcPositionLevel (DEL<GND<TWR<APP<CTR, numbers persisted in snapshots) + StudentWorkedRange: the solo student's own level down to SimScenarioState.StudentLowestWorkedLevel, less the AutoConnect scenario positions' types where they cover; null level = the student answers every type
 Pilot/PilotReportRouting.cs    # Record `PilotReportRouting(SoloTrainingMode, RpoShowPilotSpeech, StudentPosition, Contacts)` + `From(PhaseContext)`: what `PilotResponder.RouteByTunedPosition` needs to route a sim-initiated report by the position the pilot is tuned to
-Pilot/PilotProactive.cs        # Static: TickAirborneCheckIn(AircraftState, SimScenarioState, airportLookup) — fires once-per-aircraft when first ticked airborne in solo mode; skipped inside the tower's arrival side (TowerCabPhases.IsArrivalSide). TickArrivalApproachRequest asks an arrival for an approach; TickDescentRequest has an IFR arrival ask the radar student for lower once above its descent profile (a `Descent` pending request).
+Pilot/PilotProactive.cs        # Static: TickAirborneCheckIn(AircraftState, SimScenarioState, airportLookup) — fires once-per-aircraft when first ticked airborne in solo mode; skipped while the tower still works the aircraft (IsTheTowersAirborneTraffic: kept pattern traffic, an arrival in an arrival-side phase, a departure short of its transfer point) and while it waits on an AI position's transfer (IsWaitingOnAnAiPosition).
+                               # TickArrivalApproachRequest asks an arrival for an approach; TickDescentRequest has an IFR arrival ask the radar student for lower once above its descent profile (a `Descent` pending request).
                                # Idempotent via HasMadeInitialContact. Called from SimulationEngine.TickPostPhysics. Also inserts solo-training VFR Class B/C boundary holds from FAA AIS airspace data, keeps the in-phase Class B cap (TickBravoCap) and its once-per-command unable call, and ticks pending-request reminders.
 Pilot/PilotRepeat.cs           # Static: the controller's say again (AGAIN / AGAIN CS). PickUnaddressedTarget picks the pilot for the unaddressed AGAINU (awaiting a response, else the last to transmit, ties to the lower callsign). HandleSayAgain sets AircraftState.PendingRepeat or PendingRepeatCallsignOnly (solo only; refused once the aircraft has left the student's frequency); BuildPendingRepeat is the IsRepeat line SimulationWorld.MaterializePendingRepeats queues once the pilot's own line is gone (the stored last transmission, the callsign alone, or "I didn't say anything"); IsSayAgainOnly lets SimulationEngine.Commands skip the answering and student bookkeeping.
 Pilot/PilotPersonality.cs      # Enum controlling readback variation. Verbatim emits textbook form; Varied enables activity-aware solo-training shortcuts.

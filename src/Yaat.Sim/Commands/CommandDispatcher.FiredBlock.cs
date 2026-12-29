@@ -331,7 +331,14 @@ public static partial class CommandDispatcher
         Phase? phaseAtStart = ac.Phases?.CurrentPhase;
         bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
         bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
-        DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
+        // A block fired from the queue reads its own numbers, a restored one having no others; the deferrals set aside when it was
+        // queued are back on the aircraft.
+        DispatchContext current = ctx with
+        {
+            TransmissionId = block.TransmissionId,
+            GivenInTransmission = block.GivenInTransmission,
+            DeferralsSetAside = firedFromQueue ? [] : ctx.DeferralsSetAside,
+        };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);

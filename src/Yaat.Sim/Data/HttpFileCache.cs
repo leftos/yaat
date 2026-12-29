@@ -46,10 +46,6 @@ public readonly record struct HttpCacheResult(string? Content, bool NotFound, bo
 /// </summary>
 public static class HttpFileCache
 {
-    private const int MaxMoveAttempts = 8;
-
-    private const int MoveRetryStepMs = 25;
-
     /// <summary>
     /// Ensures <paramref name="cachePath"/> holds a reasonably fresh copy of <paramref name="url"/>
     /// and returns its text, or a null <see cref="HttpCacheResult.Content"/> when the resource is
@@ -190,38 +186,14 @@ public static class HttpFileCache
     }
 
     /// <summary>
-    /// Replaces <paramref name="cachePath"/> with <paramref name="body"/> so a concurrent reader sees the old copy or the
-    /// new one, never a half-written file: the body goes to a uniquely named temporary sibling that then replaces the
-    /// target. The replacing move is denied while another reader or an antivirus scan holds the target open without
-    /// delete sharing, so it is retried with a growing wait (about 0.7 s in all) before the last failure is thrown; the
-    /// temporary file is removed when the move never lands.
+    /// Replaces <paramref name="cachePath"/> with <paramref name="body"/> through <see cref="CacheFile"/>, throwing when the
+    /// file stayed held open through every try.
     /// </summary>
     private static async Task WriteAtomicallyAsync(string cachePath, string body, ILogger log, CancellationToken cancellationToken)
     {
-        string tmpPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
-        await File.WriteAllTextAsync(tmpPath, body, cancellationToken);
-        try
+        if (!await CacheFile.WriteTextAsync(cachePath, body, log, cancellationToken))
         {
-            for (int attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    File.Move(tmpPath, cachePath, overwrite: true);
-                    return;
-                }
-                catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && (attempt < MaxMoveAttempts))
-                {
-                    log.ReplacingFailedOnAttemptRetrying(ex, cachePath, attempt);
-                    await Task.Delay(MoveRetryStepMs * attempt, cancellationToken);
-                }
-            }
-        }
-        finally
-        {
-            if (File.Exists(tmpPath))
-            {
-                File.Delete(tmpPath);
-            }
+            throw CacheFile.HeldOpen(cachePath);
         }
     }
 }
@@ -245,7 +217,4 @@ internal static partial class HttpFileCacheLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Downloaded cached file from {Url}")]
     internal static partial void DownloadedCachedFileFrom(this ILogger logger, string url);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Replacing {Path} failed on attempt {Attempt}; retrying")]
-    internal static partial void ReplacingFailedOnAttemptRetrying(this ILogger logger, Exception ex, string path, int attempt);
 }

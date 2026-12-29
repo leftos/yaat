@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -77,6 +78,13 @@ public sealed class HelicopterLandingPhase : Phase
             _touchedDown = true;
             Log.LandingHTouchdown(ctx.Aircraft.Callsign);
             ctx.Aircraft.IsOnGround = true;
+            // A touchdown on a runway is a runway operation (7110.65 3-8-2); a set-down on a helipad or a spot is not.
+            if (ctx.Runway is not null)
+            {
+                ctx.Aircraft.RunwayOperationCount++;
+                ctx.Aircraft.LastRunwayUse = null;
+                TowerPlanWriter.ApplyFullStopTouchdown(ctx.Aircraft);
+            }
             // A loss of visual reference kept from going around ends with the landing.
             ctx.Aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
             // Landing ends a VFR Class B clearance (AIM 3-2-3.d.2.b).

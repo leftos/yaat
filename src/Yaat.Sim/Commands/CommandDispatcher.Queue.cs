@@ -611,6 +611,7 @@ public static partial class CommandDispatcher
             IsControllerAi = ctx.IsControllerAi,
             FacilityHint = ctx.FacilityHint,
             TransmissionId = ctx.TransmissionId,
+            GivenInTransmission = ctx.GivenInTransmission,
             CrossingsClearedInTransmission = ctx.CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = ctx.CrossFeedsFollowingClearance,
         };
@@ -639,17 +640,7 @@ public static partial class CommandDispatcher
     /// </summary>
     internal static bool RehydrateRestoredBlock(CommandBlock block, AircraftState aircraft, DispatchContext ctx)
     {
-        if (string.IsNullOrEmpty(block.SourceCommandText))
-        {
-            return false;
-        }
-
-        ParseResult<CompoundCommand> reparsed = CommandParser.ParseCompound(
-            block.SourceCommandText,
-            aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.ForKeptText(aircraft.FlightPlan)
-        );
-        if (!reparsed.IsSuccess || reparsed.Value is not { } compound)
+        if (ParseKeptText(block.SourceCommandText, aircraft) is not { } compound)
         {
             return false;
         }
@@ -687,6 +678,26 @@ public static partial class CommandDispatcher
         block.Dimensions = AggregateDimensions(matched);
         return true;
     }
+
+    /// <summary>A queued block's source text parsed again; null when there is none or it no longer parses.</summary>
+    private static CompoundCommand? ParseKeptText(string? text, AircraftState aircraft)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(
+            text,
+            aircraft.FlightPlan.Route,
+            ctx: FixResolutionContext.ForKeptText(aircraft.FlightPlan)
+        );
+        return parsed.IsSuccess ? parsed.Value : null;
+    }
+
+    /// <summary>The commands of a restored <paramref name="block"/> not yet built again, from its source text; null when it names none.</summary>
+    private static List<ParsedCommand>? CommandsFromSource(CommandBlock block, AircraftState aircraft) =>
+        (ParseKeptText(block.SourceCommandText, aircraft) is { } compound) ? MatchFoldedOrUnfolded(block, compound) : null;
 
     /// <summary>
     /// The commands <paramref name="block"/> holds, matched in the folded <paramref name="compound"/> first (the block was
@@ -887,6 +898,7 @@ public static partial class CommandDispatcher
             ctx with
             {
                 TransmissionId = block.TransmissionId,
+                GivenInTransmission = block.GivenInTransmission,
                 CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
                 CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
                 FacilityHint = block.FacilityHint,

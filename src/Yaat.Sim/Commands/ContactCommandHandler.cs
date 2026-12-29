@@ -84,7 +84,7 @@ public static class ContactCommandHandler
     /// Where a CT or MON sends the pilot: the facility the read-back names, the position's callsign (the hand-off detail), its
     /// frequency when the config gives one, the position the pilot is tuned to and the position's type (TWR, GND, ...).
     /// </summary>
-    private sealed record TransferTarget(string FacilityName, string Detail, double? FrequencyMhz, TrackOwner TunedTo)
+    internal sealed record TransferTarget(string FacilityName, string Detail, double? FrequencyMhz, TrackOwner TunedTo)
     {
         public string? PositionType { get; } = AtcPositionTypeClassifier.Classify(Detail);
 
@@ -131,7 +131,11 @@ public static class ContactCommandHandler
         return new TransferTarget(facilityName, owner.Callsign, pos is not null ? pos.Frequency / 1_000_000.0 : null, owner);
     }
 
-    private static TransferTarget? ResolveNamedTransfer(string target, DispatchContext ctx, out CommandResult? refusal)
+    /// <summary>
+    /// The transfer to the position <paramref name="target"/> names; null, with the refusal in <paramref name="refusal"/>, when it
+    /// names none or several.
+    /// </summary>
+    internal static TransferTarget? ResolveNamedTransfer(string target, DispatchContext ctx, out CommandResult? refusal)
     {
         refusal = null;
         switch (ResolveExplicitTarget(target, ctx.ArtccConfig, ctx.FacilityHint))
@@ -239,7 +243,11 @@ public static class ContactCommandHandler
             aircraft.TunedPosition = null;
             ctx.PilotRetuned?.Invoke(aircraft);
         }
-        else if (!ctx.IsScenarioScripted || ctx.IsControllerAi)
+        else if (ctx.IsControllerAi)
+        {
+            aircraft.TuneByAiTransfer(tunedTo);
+        }
+        else if (!ctx.IsScenarioScripted)
         {
             aircraft.TunedPosition = tunedTo;
             ctx.PilotRetuned?.Invoke(aircraft);

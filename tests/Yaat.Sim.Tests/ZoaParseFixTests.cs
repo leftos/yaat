@@ -260,6 +260,14 @@ public sealed class ZoaParseFixTests : IDisposable
         Assert.Null(taxi.DestinationSpot);
     }
 
+    /// <summary>The callsign is stored as aircraft carry it, so every reader that compares it finds the aircraft.</summary>
+    [Fact]
+    public void Parse_GiveWayInLowerCase_StoresTheCallsignInUpperCase()
+    {
+        ParseResult<ParsedCommand> result = CommandParser.Parse("giveway swa200");
+        Assert.Equal("SWA200", Assert.IsType<GiveWayCommand>(result.Value).TargetCallsign);
+    }
+
     // --- Alias additions ---
 
     [Theory]

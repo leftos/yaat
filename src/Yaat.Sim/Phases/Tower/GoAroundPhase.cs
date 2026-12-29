@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
@@ -16,6 +17,8 @@ namespace Yaat.Sim.Phases.Tower;
 /// any turn (AIM 5-4-21.b, AIM 5-5-5.a.4): one whose first leg turns at a coded altitude (<see cref="ClimbBeyondTriggerFt"/>) completes at
 /// that altitude once past the MAP; any other (<see cref="HandsOverAtMissedApproachPoint"/>) hands over to the missed
 /// navigation at the MAP, once <see cref="NoTurnAgl"/> above the field.
+/// Flying an on-the-go heading (<see cref="TurnsPastMissedApproachPoint"/>) it holds the same course to the same point, and turns
+/// to that heading there.
 /// RPO commands clear the phase, allowing immediate re-vectoring.
 /// </summary>
 public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
@@ -36,7 +39,22 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     private TrueHeading _runwayTrueHeading;
     private bool _headingAssigned;
 
+    /// <summary>The largest angle between the track and the runway heading at which a go-around still flies along its runway, in degrees.</summary>
+    private const double AlongRunwayMaxDeg = 30.0;
+
+    /// <summary>The runway gone around from, kept from the start so that a clearance for another one does not move its threshold.</summary>
+    private RunwayInfo? _runway;
+
+    /// <summary>This go-around has written its <see cref="AircraftState.LastRunwayUse"/>.</summary>
+    private bool _runwayUseWritten;
+
+    /// <summary>Scenario seconds of the latest tick; null before the first. A command ends the phase with a context that has no clock.</summary>
+    private double? _tickedAtSeconds;
+
     public override string Name => "GoAround";
+
+    /// <summary>The runway gone around from, whatever runway the aircraft has been cleared to since; null before the phase starts.</summary>
+    public RunwayInfo? OverRunway => _runway;
 
     /// <inheritdoc/>
     public override bool CanSuspendForBoundaryHold(PhaseContext ctx) => true;
@@ -51,7 +69,11 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             ElapsedSeconds = ElapsedSeconds,
             Requirements = Requirements.Count > 0 ? [.. Requirements.Select(r => r.ToSnapshot())] : null,
             AssignedMagneticHeadingDeg = AssignedMagneticHeading?.Degrees,
+            AssignedTurn = (int?)AssignedTurn,
+            HeadingGivenIn = HeadingGivenIn,
+            FliesOnTheGo = FliesOnTheGo ? true : null,
             TargetAltitude = TargetAltitude,
+            AltitudeGivenIn = AltitudeGivenIn,
             ReenterPattern = ReenterPattern,
             FieldElevation = _fieldElevation,
             RunwayTrueHeadingDeg = _runwayTrueHeading.Degrees,
@@ -65,6 +87,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             MapInboundCourseDeg = _mapInboundCourse?.Degrees,
             LegTrueCourseDeg = _legTrueCourse?.Degrees,
             LegIsCourse = _legIsCourse ? true : null,
+            Runway = _runway?.ToSnapshot(),
+            RunwayUseWritten = _runwayUseWritten ? true : null,
+            TickedAtSeconds = _tickedAtSeconds,
         };
 
     public static GoAroundPhase FromSnapshot(GoAroundPhaseDto dto)
@@ -73,7 +98,12 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         var phase = new GoAroundPhase
         {
             AssignedMagneticHeading = assignedHeading,
+            AssignedTurn = (TurnDirection?)dto.AssignedTurn,
+            HeadingGivenIn = dto.HeadingGivenIn,
+            FliesOnTheGo = dto.FliesOnTheGo ?? false,
+            TurnsPastMissedApproachPoint = (dto.FliesOnTheGo == true) && (assignedHeading is not null) && (dto.MapInboundCourseDeg is not null),
             TargetAltitude = dto.TargetAltitude,
+            AltitudeGivenIn = dto.AltitudeGivenIn,
             ReenterPattern = dto.ReenterPattern,
             NextLandingFullStop = dto.NextLandingFullStop,
             ClimbBeyondTriggerFt = dto.ClimbBeyondTriggerFt,
@@ -91,14 +121,46 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         phase._mapFromThreshold = (phase._mapInboundCourse is not null) && (phase._mapFix is null);
         phase._legTrueCourse = dto.LegTrueCourseDeg is { } leg ? TrueHeading.FromSnapshot(leg) : null;
         phase._legIsCourse = dto.LegIsCourse == true;
+        phase._runway = dto.Runway is null ? null : RunwayInfo.FromSnapshot(dto.Runway);
+        phase._runwayUseWritten = dto.RunwayUseWritten == true;
+        phase._tickedAtSeconds = dto.TickedAtSeconds;
         return phase;
     }
 
     /// <summary>Heading to fly in magnetic (null = runway heading).</summary>
     public MagneticHeading? AssignedMagneticHeading { get; internal set; }
 
+    /// <summary>The side to turn to <see cref="AssignedMagneticHeading"/>, however far round; null turns the shorter way.</summary>
+    public TurnDirection? AssignedTurn { get; internal set; }
+
+    /// <summary>
+    /// The transmission the controller gave the path this go-around flies in, a heading, the runway heading or a traffic pattern;
+    /// null for a published or default path, which any instructed one replaces.
+    /// </summary>
+    public int? HeadingGivenIn { get; internal set; }
+
+    /// <summary>
+    /// Set when the go-around flies an on-the-go heading or altitude, or has amended one that did: it never descends for a later
+    /// instruction.
+    /// </summary>
+    public bool FliesOnTheGo { get; internal set; }
+
+    /// <summary>
+    /// The go-around flies an on-the-go heading: with no published missed approach behind it, it still tracks the final approach
+    /// course to the missed approach point (the runway threshold on a visual approach, which has none), and turns to
+    /// <see cref="AssignedMagneticHeading"/> only past it, once <see cref="NoTurnAgl"/> above the field. False for a heading given
+    /// with the go-around, which turns at that height wherever it is, whatever altitude it climbs to.
+    /// </summary>
+    public bool TurnsPastMissedApproachPoint { get; internal set; }
+
     /// <summary>Altitude to climb to (null = self-clear at 2000 AGL).</summary>
     public int? TargetAltitude { get; internal set; }
+
+    /// <summary>
+    /// The transmission the controller gave the altitude this go-around flies in; null for a published or default altitude, which
+    /// any instructed one replaces.
+    /// </summary>
+    public int? AltitudeGivenIn { get; internal set; }
 
     /// <summary>
     /// Set when <see cref="TargetAltitude"/> is the altitude the published missed approach turns at
@@ -176,6 +238,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     public override void OnStart(PhaseContext ctx)
     {
         _fieldElevation = ctx.FieldElevation;
+        _runway = ctx.Runway;
         _runwayTrueHeading = ctx.Runway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
 
         ctx.Aircraft.IsOnGround = false;
@@ -240,6 +303,12 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
     public override bool OnTick(PhaseContext ctx)
     {
+        _tickedAtSeconds = ctx.ScenarioElapsedSeconds;
+        if (PastThresholdNm(ctx) > 0)
+        {
+            WriteRunwayUse(ctx, ctx.ScenarioElapsedSeconds);
+        }
+
         // A go-around told to follow keeps climbing; the lifecycle ends only the follow (a lead landed, despawned or lost from
         // sight), with the pattern legs' texts. A cancel can replace the phase list mid-tick, so this tick ends.
         if (AirborneFollowHelper.CheckLeadLifecycle(ctx))
@@ -250,19 +319,12 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         double agl = ctx.Aircraft.Altitude - _fieldElevation;
         TrackToTheMissedApproachPoint(ctx);
 
-        if (!_headingAssigned && AssignedMagneticHeading is not null && agl >= NoTurnAgl)
-        {
-            _headingAssigned = true;
-            ctx.Targets.TargetTrueHeading = AssignedMagneticHeading.Value.ToTrue(ctx.Aircraft.Declination);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.GoAroundTurningToAssignedHeadingAt(ctx.Aircraft.Callsign, AssignedMagneticHeading.Value.Degrees, agl);
-            }
-        }
+        TurnToAssignedHeading(ctx, agl);
 
         double targetAgl = TargetAltitude.HasValue ? TargetAltitude.Value - _fieldElevation : SelfClearAgl;
 
-        bool complete = IsClimbOutComplete(ctx, agl, targetAgl);
+        bool turnAhead = TurnsPastMissedApproachPoint && !_headingAssigned;
+        bool complete = !turnAhead && IsClimbOutComplete(ctx, agl, targetAgl);
         if (complete)
         {
             LogComplete(ctx, agl);
@@ -272,13 +334,84 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     }
 
     /// <summary>
+    /// A go-around ended short of its landing threshold and still flying along the runway writes its use as still to come, for
+    /// when it gets there at its present ground speed; one that turned away never uses the runway.
+    /// </summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if ((PastThresholdNm(ctx) is not { } pastNm) || (_tickedAtSeconds is not { } now) || (ctx.Aircraft.GroundSpeed <= 0))
+        {
+            return;
+        }
+
+        if (pastNm >= 0)
+        {
+            WriteRunwayUse(ctx, now);
+        }
+        else if (!_runwayUseWritten && (_runway is { } runway))
+        {
+            _runwayUseWritten = true;
+            LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+            GroundFrame.RecordExpectedRunwayUse(ctx.Aircraft, runway, threshold, now - (pastNm / ctx.Aircraft.GroundSpeed * 3600.0));
+        }
+    }
+
+    /// <summary>
+    /// How far (nm) past its runway's landing threshold the aircraft is, negative before it; null with no runway or with the track
+    /// more than <see cref="AlongRunwayMaxDeg"/> off the runway heading.
+    /// </summary>
+    private double? PastThresholdNm(PhaseContext ctx) =>
+        ((_runway is { } runway) && (ctx.Aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) <= AlongRunwayMaxDeg))
+            ? GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(runway, ctx.GroundLayout), runway.TrueHeading)
+            : null;
+
+    /// <summary>
+    /// Writes the go-around as the aircraft's last runway use, once: a departure from the landing threshold on (7110.65 3-8-2),
+    /// with no takeoff roll. It is not counted as a runway operation.
+    /// </summary>
+    private void WriteRunwayUse(PhaseContext ctx, double airborneAtSeconds)
+    {
+        if (!_runwayUseWritten)
+        {
+            _runwayUseWritten = true;
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, _runway, null, airborneAtSeconds, null);
+        }
+    }
+
+    /// <summary>
+    /// Turns to the assigned heading, once: <see cref="NoTurnAgl"/> above the field and past the missed approach point when one is
+    /// waited for. Out of the pattern the heading is then the assigned one, as after a heading command; a circuit's next leg has
+    /// none.
+    /// </summary>
+    private void TurnToAssignedHeading(PhaseContext ctx, double agl)
+    {
+        if (_headingAssigned || (AssignedMagneticHeading is not { } heading) || (agl < NoTurnAgl) || !IsAtOrPastMissedApproachPoint(ctx))
+        {
+            return;
+        }
+
+        _headingAssigned = true;
+        ctx.Targets.TargetTrueHeading = heading.ToTrue(ctx.Aircraft.Declination);
+        ctx.Targets.PreferredTurnDirection = AssignedTurn;
+        if (!ReenterPattern)
+        {
+            ctx.Targets.AssignedMagneticHeading = heading;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.GoAroundTurningToAssignedHeadingAt(ctx.Aircraft.Callsign, heading.Degrees, agl);
+        }
+    }
+
+    /// <summary>
     /// The altitude the go-around climbs to as it starts, arming the missed approach point first when it flies a published
     /// missed approach. Waiting for the MAP above its climb-out target, the go-around holds its altitude: it never descends
     /// unless told to (a controller's altitude given with it is set after it starts).
     /// </summary>
     private double StartClimbTargetFt(PhaseContext ctx)
     {
-        if ((ClimbBeyondTriggerFt is not null) || HandsOverAtMissedApproachPoint)
+        if ((ClimbBeyondTriggerFt is not null) || HandsOverAtMissedApproachPoint || TurnsPastMissedApproachPoint)
         {
             ArmMissedApproachTurn(ctx);
         }
@@ -296,13 +429,15 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     /// Reads what a go-around flying a published missed approach needs from the approach clearance: the first leg's course to
     /// fly past the MAP when it turns at a coded altitude, the final approach course to hold until the MAP (the runway heading
     /// with no clearance), and the MAP itself: the procedure's named MAP fix (its procedure's, or the navigation database's
-    /// when it carries none), else the runway threshold. With neither the gate is open, logged once.
+    /// when it carries none), else the runway threshold. With neither the gate is open, logged once. An assigned heading takes the
+    /// first leg's place, so that leg's course is not read for one.
     /// </summary>
     private void ArmMissedApproachTurn(PhaseContext ctx)
     {
         ApproachClearance? clearance = ctx.Aircraft.Phases?.ActiveApproach;
-        _legTrueCourse = clearance?.MissedApproachFirstLegCourse?.TrueDirection(ctx.Aircraft.Declination);
-        _legIsCourse = clearance?.MissedApproachFirstLegCourse?.IsCourse == true;
+        MissedApproachHeadingLeg? firstLeg = TurnsPastMissedApproachPoint ? null : clearance?.MissedApproachFirstLegCourse;
+        _legTrueCourse = firstLeg?.TrueDirection(ctx.Aircraft.Declination);
+        _legIsCourse = firstLeg?.IsCourse == true;
         _mapInboundCourse = clearance?.FinalApproachCourse ?? _runwayTrueHeading;
         CifpApproachProcedure? procedure =
             clearance?.Procedure
@@ -430,6 +565,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     internal void RetargetForPatternClimbOut(PhaseContext ctx, int targetAltitude)
     {
         TargetAltitude = targetAltitude;
+        AltitudeGivenIn = null;
         ReenterPattern = true;
         HandsOverAtMissedApproachPoint = false;
         ClimbBeyondTriggerFt = null;
@@ -439,7 +575,13 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         _legIsCourse = false;
         _mapFromThreshold = false;
         AssignedMagneticHeading = null;
+        AssignedTurn = null;
+        HeadingGivenIn = null;
+        FliesOnTheGo = false;
+        TurnsPastMissedApproachPoint = false;
         _headingAssigned = false;
+        ctx.Targets.AssignedMagneticHeading = null;
+        ctx.Targets.PreferredTurnDirection = null;
 
         ctx.Targets.TargetAltitude = targetAltitude;
         ctx.Targets.TargetTrueHeading = _runwayTrueHeading;
@@ -449,6 +591,51 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         }
 
         Log.GoAroundRetargetedAsPatternClimbOut(ctx.Aircraft.Callsign, targetAltitude);
+    }
+
+    /// <summary>
+    /// Takes an on-the-go heading given during the climb: it replaces the published missed approach or the heading flown so far, and
+    /// is turned to as if it had been waiting when the go-around started (<see cref="TurnsPastMissedApproachPoint"/>), at once when
+    /// the aircraft has already turned to another. The climb goes to <paramref name="climbToFt"/>.
+    /// </summary>
+    internal void TakeOnTheGoHeading(PhaseContext ctx, GivenValue<ClimbOutPath> path, int climbToFt)
+    {
+        TurnsPastMissedApproachPoint = true;
+        AssignedMagneticHeading = path.Value.Heading;
+        AssignedTurn = path.Value.Turn;
+        HeadingGivenIn = path.GivenIn;
+        HandsOverAtMissedApproachPoint = false;
+        ClimbBeyondTriggerFt = null;
+        _legTrueCourse = null;
+        _legIsCourse = false;
+        if ((_mapInboundCourse is null) && !_headingAssigned)
+        {
+            ArmMissedApproachTurn(ctx);
+        }
+
+        _headingAssigned = false;
+        TargetAltitude = climbToFt;
+        ctx.Targets.TargetAltitude = climbToFt;
+    }
+
+    /// <summary>
+    /// Takes an altitude given on the go during the climb, or with another go-around command: it is the assigned one, and the climb
+    /// levels there. On the published missed approach the turn altitude and the hand-over stay as they are.
+    /// </summary>
+    internal void TakeOnTheGoAltitude(PhaseContext ctx, int altitudeFt, int? givenIn)
+    {
+        AltitudeGivenIn = givenIn;
+        if (ClimbBeyondTriggerFt is not null)
+        {
+            ClimbBeyondTriggerFt = altitudeFt;
+        }
+        else if (!HandsOverAtMissedApproachPoint)
+        {
+            TargetAltitude = altitudeFt;
+        }
+
+        ctx.Targets.AssignedAltitude = altitudeFt;
+        ctx.Targets.TargetAltitude = altitudeFt;
     }
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)

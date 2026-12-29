@@ -155,10 +155,14 @@ public sealed partial class SimulationEngine
         var survivingDeferrals = new List<DeferredDispatch>(aircraft.DeferredDispatches);
         aircraft.DeferredDispatches.Clear();
 
-        for (int i = 0; i < ready.Count; i++)
+        // What fires can end an earlier instruction in a deferral still waiting its turn, so the next one is read only then.
+        var toFire = new List<DeferredDispatch>(ready);
+        while (toFire.Count > 0)
         {
-            CompoundCommand applied = FireReadyDeferral(ready[i], aircraft, survivingDeferrals);
-            PilotRequestTracker.ForgetClosureAnswered(aircraft, applied, survivingDeferrals.Concat(ready.Skip(i + 1)));
+            DeferredDispatch next = toFire[0];
+            toFire.RemoveAt(0);
+            CompoundCommand applied = FireReadyDeferral(next, aircraft, survivingDeferrals, toFire);
+            PilotRequestTracker.ForgetClosureAnswered(aircraft, applied, survivingDeferrals.Concat(toFire));
         }
 
         if (survivingDeferrals.Count > 0)
@@ -173,7 +177,12 @@ public sealed partial class SimulationEngine
     /// with nothing to name is dropped with a warning.
     /// </summary>
     /// <returns>The part that applied: the whole payload, or of a refused one the blocks ahead of the refusal.</returns>
-    private CompoundCommand FireReadyDeferral(DeferredDispatch d, AircraftState aircraft, List<DeferredDispatch> survivingDeferrals)
+    private CompoundCommand FireReadyDeferral(
+        DeferredDispatch d,
+        AircraftState aircraft,
+        List<DeferredDispatch> survivingDeferrals,
+        List<DeferredDispatch> toFire
+    )
     {
         // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
         OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
@@ -193,7 +202,8 @@ public sealed partial class SimulationEngine
         IReadOnlySet<PilotTransmission> readbacksBefore = PreDispatchCapture.PendingReadbacks(aircraft);
         TrackOwner? tunedBefore = aircraft.TunedPosition;
         bool retuned = false;
-        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft, _ => retuned = true);
+        DispatchContext fireCtx = BuildDeferredContext(d, aircraft, _ => retuned = true) with { DeferralsSetAside = [survivingDeferrals, toFire] };
+        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft, fireCtx);
         DropUnusedToldToLeaveMark(d, payload, aircraft, retuned);
         // Whatever the result: a refused payload may have applied a transfer ahead of what was refused, and read it back.
         AwaitFiredReadbacks(d, aircraft, readbacksBefore, tunedBefore);
@@ -312,7 +322,7 @@ public sealed partial class SimulationEngine
     /// preset path, and everything else through <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could
     /// not apply" warning. Returns false for a refusal.
     /// </summary>
-    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, Action<AircraftState> onRetuned)
+    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, DispatchContext ctx)
     {
         // A pure-track deferred payload (e.g. WAIT 5 SP1 …) has no ApplyCommand arm; route it to
         // the track engine directly, mirroring DispatchSinglePreset. Strip payloads stay on
@@ -325,7 +335,7 @@ public sealed partial class SimulationEngine
         CommandResult deferredResult =
             TryApplyScriptedArms(payload, aircraft, d.ActingAs)
             ?? TryDispatchImmediateCoordinationPreset(payload, aircraft, d.ActingAs)
-            ?? CommandDispatcher.DispatchCompound(payload, aircraft, BuildDeferredContext(d, aircraft, onRetuned));
+            ?? CommandDispatcher.DispatchCompound(payload, aircraft, ctx);
         if (!deferredResult.Success)
         {
             // A deferred/preset command that fails when it finally fires (e.g. a DVIA whose STAR
@@ -366,6 +376,7 @@ public sealed partial class SimulationEngine
             IsScenarioScripted = d.IsScenarioScripted,
             IsControllerAi = d.IsControllerAi,
             ActingAs = d.ActingAs,
+            GivenInTransmission = d.GivenInTransmission,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),

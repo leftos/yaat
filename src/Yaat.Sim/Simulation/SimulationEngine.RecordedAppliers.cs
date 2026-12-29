@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
@@ -224,6 +225,42 @@ public sealed partial class SimulationEngine
         World.ApplyAutoCrossToActiveTaxiRoutes(mode, scenario.ActiveRunways);
     }
 
+    /// <summary>
+    /// A replayed controller-AI configuration (the JSON of <see cref="ControllerAiConfigDto"/>); an empty value turns the AI off
+    /// and clears the positions it was published at, so pilots stop calling them in the same second.
+    /// One that does not read is logged and leaves the scenario's configuration as it is.
+    /// </summary>
+    private void ApplyControllerAi(SimScenarioState scenario, string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            TurnControllerAiOff(scenario);
+            return;
+        }
+
+        try
+        {
+            ControllerAiConfigDto? config = JsonSerializer.Deserialize<ControllerAiConfigDto>(value);
+            if (config is null)
+            {
+                TurnControllerAiOff(scenario);
+                return;
+            }
+
+            scenario.ControllerAi = ControllerAiConfig.FromSnapshot(config);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            Logger.RecordedControllerAiConfigurationUnreadable(ex, value);
+        }
+    }
+
+    private static void TurnControllerAiOff(SimScenarioState scenario)
+    {
+        scenario.ControllerAi = null;
+        scenario.SetAiStaffedPositions([]);
+    }
+
     internal void ApplySettingChange(RecordedSettingChange setting)
     {
         SimScenarioState? scenario = Scenario;
@@ -400,6 +437,9 @@ public sealed partial class SimulationEngine
                     );
                 }
                 break;
+            case "ControllerAi":
+                ApplyControllerAi(scenario, setting.Value);
+                break;
             case "RpoShowPilotSpeech":
                 if (bool.TryParse(setting.Value, out bool rpoShowPilotSpeech))
                 {
@@ -552,6 +592,9 @@ public sealed partial class SimulationEngine
 
 internal static partial class SimulationEngineRecordedAppliersLog
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Recorded controller AI configuration ignored, it does not read: {Value}")]
+    internal static partial void RecordedControllerAiConfigurationUnreadable(this ILogger logger, Exception ex, string value);
+
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "replay-fidelity: ADD '{Args}' at t={Seconds} derived no aircraft ({Error}); spawning the recorded {Recorded} instead"

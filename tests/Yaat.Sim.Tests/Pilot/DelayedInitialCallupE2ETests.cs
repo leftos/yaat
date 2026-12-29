@@ -244,12 +244,12 @@ public class DelayedInitialCallupE2ETests
         }
 
         Assert.True(TickUntil(run.Engine, () => ReadyToTaxiLines(run.Said, "N43778").Count > 0, 600) >= 0, "the call should come");
-        Tick(run.Engine, 5);
+        Assert.True(TickUntil(run.Engine, () => IsHeard(run.Engine, "N43778"), 60) >= 0, "the call should be heard");
 
         AircraftState ac = run.Engine.FindAircraft("N43778")!;
         Assert.IsType<HoldingShortPhase>(ac.Phases!.CurrentPhase);
         Assert.True(ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi }, "the request stays open at the bar");
-        Assert.True(AnswerTaxiOutRule.Applies(ac));
+        Assert.True(AnswerTaxiOutRule.Applies(ac, run.Engine.Scenario!.ElapsedSeconds));
     }
 
     [Fact]
@@ -261,11 +261,11 @@ public class DelayedInitialCallupE2ETests
         }
 
         Assert.True(TickUntil(run.Engine, () => ReadyToTaxiLines(run.Said, "AFR83").Count > 0, 1300) >= 0, "the call should come");
-        Tick(run.Engine, 5);
+        Assert.True(TickUntil(run.Engine, () => IsHeard(run.Engine, "AFR83"), 60) >= 0, "the call should be heard");
 
         AircraftState ac = run.Engine.FindAircraft("AFR83")!;
         Assert.True(ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi }, "the request stays open at the spot");
-        Assert.True(AnswerTaxiOutRule.Applies(ac));
+        Assert.True(AnswerTaxiOutRule.Applies(ac, run.Engine.Scenario!.ElapsedSeconds));
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public class DelayedInitialCallupE2ETests
 
         AircraftState ac = run.Engine.FindAircraft("N43778")!;
         Assert.False(ac.PendingPilotRequest is { IsOpen: true });
-        Assert.False(AnswerTaxiOutRule.Applies(ac));
+        Assert.False(AnswerTaxiOutRule.Applies(ac, run.Engine.Scenario!.ElapsedSeconds));
     }
 
     [Fact]
@@ -389,6 +389,10 @@ public class DelayedInitialCallupE2ETests
     }
 
     private static Phase? PhaseOf(Run run, string callsign) => run.Engine.FindAircraft(callsign)?.Phases?.CurrentPhase;
+
+    /// <summary>Whether a controller has heard the aircraft's request: its call has aired to the end.</summary>
+    private static bool IsHeard(SimulationEngine engine, string callsign) =>
+        engine.FindAircraft(callsign)?.PendingPilotRequest?.IsHeardBy(engine.Scenario!.ElapsedSeconds) == true;
 
     /// <summary>Ticks one second at a time until <paramref name="done"/> holds; the ticks it took, or -1 when it never held.</summary>
     private static int TickUntil(SimulationEngine engine, Func<bool> done, int maxSeconds)

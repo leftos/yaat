@@ -76,19 +76,18 @@ Ground must advise Local when the coordinated operation is complete (§3-1-3.c).
 model *departure* coordination items, not crossings, and there is no crossing-request command
 today. Design:
 
-- **AI↔AI:** a typed, deterministic `AiCoordinationBus` (in-sim, owned by `AiControllerService`) —
-  `RequestCrossing(from, runway, holdPoint, callsign)` / `Approve(runway, holdPoint)` / `Deny` /
-  `CrossingComplete(from, runway, holdPoint, callsign)` — with every transaction echoed as an
-  `[AI-COORD]` terminal line for observability. Approval carries the runway **and** the
-  point/intersection back (§3-1-3.b), and the completion report (§3-1-3.c) is what lets Local
-  re-open the runway without inferring completion from occupancy; a missing completion report is
-  the `CoordinationCompleteMissing` anomaly ([03](03-decision-framework.md)). The *resulting*
-  `CROSS` command is what replays re-drive; the bus itself carries no replay obligation. Local
-  approves/denies against **§3-7-2.a.7** ([05](05-tower-brain.md) crossing approvals), not its
-  takeoff/landing gates.
+- **AI↔AI:** a typed, deterministic `AiCoordinationBus` (in-sim, owned by `AiControllerService`). Ground posts a request naming the runway end and the taxiway (§3-1-3.a) beside its `[AI-COORD]` request line. Local approves once the crossing is safe, on an `[AI-COORD]` line naming both again (§3-1-3.b), and otherwise leaves the request open without a denial.
+  Ground checks the same conditions again before it issues `CROSS`; Local withdraws an unused approval that is no longer safe. Approvals take think time and no transmission slot. When the approver stops being AI-active its unused approvals are dropped. The *resulting* `CROSS` command is what replays re-drive; the bus itself carries no replay obligation.
+  Local approves against the crossing gate (**§3-7-2.a.7**, [05](05-tower-brain.md) crossing approvals), not its takeoff/landing gates, and also withholds while another aircraft holds a takeoff clearance for the runway (one its holder can use now: not held for release, no crossing of another runway still ahead whose clearance has not been issued, not behind the crosser at its bar, and not waiting on the crosser) and has not started its roll.
+  It also withholds a crossing that would free the crosser's own takeoff clearance onto another runway that a second aircraft's crossing claims (`RunwayClaims.Of`), unless a crossing of a third runway is still left on the way there.
+  A claimant does not count if it waits on the crosser, is queued behind it, or is stuck short of its own bar of that runway behind another aircraft holding there uncleared. Each of these keeps two aircraft, or two queues, from waiting on each other for ever.
+  Local also serves first come, first served (§2-1-4): a newer request stays open without a word while an older unused one at the field is for a departure safe to cross but for claims, and the newer crossing would claim the runway that departure would take off from. A departure that could not go first anyway does not count: one waiting on the newer crosser, behind it on its taxiway, held for release, or kept back only by the claim of an aircraft that waits on that crosser.
+  The hold is bounded: 120 s after it began, the first newer crossing found safe is approved and the time starts again, so a circle of waits through the departure is undone. The time runs on while either runway closes for a moment. Claims that together end within the 120 s let nobody past the departure; overlapping ones that outlast it let one past each time. Withdrawals and Ground's own check ignore the order, and with no Tower staffed Ground clears without a request.
+  Ground's own crossing, on a combined position or an inactive runway, asks the same, and also waits while another aircraft holds a takeoff clearance for that runway it can use. Local looks for unsafe unused approvals again after it approves, so two conflicting approvals never both stand after a tick.
+  Not built: the completion report (§3-1-3.c, which lets Local re-open the runway without inferring completion from occupancy) with its `CoordinationCompleteMissing` anomaly ([03](03-decision-framework.md)), a denial, counts, conditions and cancel.
 - **AI Ground + human Local:** the AI cannot "call" a human. v1 rule: hold the crosser short and
   emit one paced terminal request line ("GC requests cross 28L at F for N123AB"); the human either
-  issues `CROSS` themselves or the room's `AutoCrossRunway` setting handles it. Unanswered past a
+  issues `CROSS` themselves or the room's `AutoCrossRunway` setting handles it. In a room that is not solo, somebody with no position counts as that human (`IAiStaffing.PersonWorksUnstaffedTower`). Unanswered past a
   watchdog threshold → anomaly (in a solo-training context this is the student's job, so it surfaces
   as a reminder, not a bug).
 - **Deliberately deferred:** promoting crossing requests to a first-class canonical command with a
@@ -104,15 +103,15 @@ rather than the server timers where they are the receiving party.
 The server already "plays" unstaffed positions. An AI-staffed position must be treated like a
 *human-staffed* one by those services, or they race the brain:
 
-- `SimulationEngine.TickAutoAccept` (was `TickProcessor.ProcessAutoAccept`): already skips CRC-controlled TCPs
-  (`TrackEngine.IsHandoffPeerControlledByCrc`, shared with `HandoffUnacceptedRule`) and the solo `StudentPosition`. Add a third skip:
-  `IAiStaffing.IsAiControlled(handoffPeer)`. The AI brain ACCEPTs on its own (deterministic 5–15 s
-  delay from the AI RNG stream), exercising the real accept path.
-- `TickSoloPointoutApproval` (was the auto-ack): same skip, and it is load-bearing now — in solo mode the body approves a point-out to an unattended recipient after the auto-accept delay, so an AI-attended recipient must be skipped or the AI never answers by rule; outside solo a point-out has no timeout; AI acknowledges pointouts by rule.
-- Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): suppressed for airports
-  whose Local position is AI-staffed — the AI Local issues the CTO itself with real sequencing.
-  This lives in Yaat.Sim, so `SimScenarioState` needs the staffing answer (an
-  `IsLocalAiStaffed(airportId)` predicate kept current by the host).
+- `SimulationEngine.TickAutoAccept` (was `TickProcessor.ProcessAutoAccept`): skips CRC-controlled TCPs
+  (`TrackEngine.IsHandoffPeerControlledByCrc`, shared with `HandoffUnacceptedRule`) and the solo `StudentPosition`.
+  Not built: a third skip for AI-staffed peers (`SimScenarioState.IsAiStaffed` answers the question), with the AI brain
+  accepting on its own after a deterministic 5–15 s delay drawn from the AI's seed.
+- `TickSoloPointoutApproval` (was the auto-ack): in solo mode it approves a point-out to a recipient no CRC client attends
+  after the auto-accept delay; outside solo a point-out has no timeout. Not built: the same skip for an AI-staffed
+  recipient, and AI acknowledging pointouts by rule.
+- Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): solo rooms only. Not built: suppression at airports
+  whose Local position is AI-staffed, so that the AI Local issues the CTO itself with real sequencing.
 - `ProcessDeferredAutoTrack` / `ProcessFlightPlanCreatorAutoTrack`: **unchanged** — auto-track *to*
   an AI position is exactly right (it is NAS behavior, and both already respect "don't overwrite an
   existing owner").
@@ -124,7 +123,8 @@ The server already "plays" unstaffed positions. An AI-staffed position must be t
 - Server implementation composes `PositionRegistry.IsTcpControlledByCrc` (with consolidation), the
   solo `StudentPosition`, and the `ControllerAiConfig` enable set. A position is AI-controlled iff
   enabled in config **and** not human-held. A human connecting to an AI position's TCP suspends that
-  brain (memos retained for the session; `Reset()` on resume so intent re-derives).
+  brain (memos retained for the session; `Reset()` on resume so intent re-derives). In a room that is not solo it also
+  says a person works an unstaffed tower (`PersonWorksUnstaffedTower`).
 - Headless implementation is pure config.
 
 **CA0a notes (2026-09-01, from the implementation + aviation review):**
@@ -167,7 +167,6 @@ aircraft under the human's jurisdiction.
   behind), so the CA0b jurisdiction simplification (the destination-runway hold is Local's) stands with no memo coupling.
 - An AI-controller `CT`/`FCA` retunes the pilot (`AircraftState.TunedPosition`, `DispatchContext.IsControllerAi`); a scenario preset's does not. From any origin, one naming the student's position puts the pilot on the student's side. A scripted or AI-controller transfer never stamps `CompletionReason.HandedOff`. The readback still lands on the RPO lane in an instructor room (`DispatchContext` carries no roster).
 - `IAiStaffing.IsHumanHeld(AiPositionConfig)` asks by position (cab positions share a TCP); the crossing rule's "is Local staffed" check
-  uses it together with `ActivePositions`.
-- Rule 2 with a human or observer Local is a terminal request line + `CoordinationTimeout`; the coordination bus that lets an AI Local
-  approve is CA2.
+  uses it together with `ActivePositions` and `PersonWorksUnstaffedTower`.
+- Rule 2 with a staffed Local is a terminal request line and a coordination-bus request, with `CoordinationTimeout` while unapproved. An AI Local approves on the bus; a human Local answers by clearing the crossing.
 - `InitialClimbPhase.UpdateRvSidHeadingHold` releases an RV-SID heading hold 5 s after the pilot is tuned away from the student to any position that does not classify as tower cab (TWR, GND, DEL). An AI Local's `CT <departure>` therefore releases it, and a transfer to a tower-cab position does not.

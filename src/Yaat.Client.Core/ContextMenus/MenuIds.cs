@@ -138,6 +138,9 @@ public static class MenuIds
     /// <summary>Open the note popup, prefilled with the current note, and set or clear the note (<c>NOTE</c>).</summary>
     public const string AircraftNote = "aircraft.note";
 
+    /// <summary>Open the flag popup, and bookmark the moment of the click with a note about the aircraft.</summary>
+    public const string AircraftFlag = "aircraft.flag";
+
     /// <summary>Fly present heading (<c>FPH</c>).</summary>
     public const string HeadingPresent = "heading.present";
 

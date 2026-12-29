@@ -4,6 +4,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Phases;
 
@@ -237,7 +238,8 @@ public static class PhaseRunner
     }
 
     /// <summary>
-    /// Appends the next circuit after a cycle terminator. Never notifies: the caller holds the single notify
+    /// Appends what follows a cycle terminator: the climb-out after an IFR low approach the tower transfers
+    /// (<see cref="LowApproachClimbOut"/>), else the next circuit. Never notifies: the caller holds the single notify
     /// for the settled list.
     /// </summary>
     private static void HandleAutoCycle(PhaseContext ctx, PhaseList phases, Phase current, TerminatorKind kind, PatternDirection? persistentDir)
@@ -253,18 +255,16 @@ public static class PhaseRunner
             return;
         }
 
-        PatternDirection? resolvedDir = persistentDir ?? phases.TrafficDirection;
-        if (resolvedDir is null)
+        if (LowApproachClimbOut.TryAppend(ctx, phases, current))
         {
+            StartPendingPhase(ctx, phases);
             return;
         }
 
-        if (phases.AssignedRunway is not { } assignedRunway)
+        if ((NextCircuitDirection(ctx.Aircraft, current) is not { } dir) || (phases.AssignedRunway is not { } assignedRunway))
         {
             return;
         }
-
-        PatternDirection dir = resolvedDir.Value;
 
         // Re-stamp the transient field so phases built for the new circuit
         // (and downstream pattern-mode predicates that read it) reflect the
@@ -289,6 +289,29 @@ public static class PhaseRunner
 
         // Start the first phase of the new circuit
         StartPendingPhase(ctx, phases);
+    }
+
+    /// <summary>
+    /// The side of the circuit an aircraft flies after <paramref name="terminator"/>, or null when no circuit follows it, as after
+    /// a low approach that ends in the climb-out (<see cref="LowApproachClimbOut.Follows"/>). The persistent direction (MLT/MRT)
+    /// wins over the transient one. With neither stored, an aircraft its tower plan keeps, or a VFR one on a low approach, enters
+    /// on the side a go-around would: its climb-out was withdrawn after the clearance (IFR cancelled, or a plan amended to VFR).
+    /// </summary>
+    internal static PatternDirection? NextCircuitDirection(AircraftState aircraft, Phase terminator)
+    {
+        if (LowApproachClimbOut.Follows(aircraft, terminator))
+        {
+            return null;
+        }
+
+        if ((aircraft.Pattern.TrafficDirection ?? aircraft.Phases?.TrafficDirection) is { } stored)
+        {
+            return stored;
+        }
+
+        bool staysInThePattern =
+            (aircraft.TowerPlan is { AfterRunway: AfterRunway.Keep }) || ((terminator is LowApproachPhase) && aircraft.FlightPlan.IsVfr);
+        return staysInThePattern ? (GoAroundHelper.ResolvePatternIntent(aircraft) ?? PatternDirection.Left) : null;
     }
 
     /// <summary>

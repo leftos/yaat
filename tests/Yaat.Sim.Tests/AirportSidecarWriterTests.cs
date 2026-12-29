@@ -63,6 +63,21 @@ public sealed class AirportSidecarWriterTests : IDisposable
     }
 
     [Fact]
+    public void ClimbOuts_AreKeptWhenTheFileIsRewritten()
+    {
+        const string climbOuts = "  \"climbOuts\": [ { \"runway\": \"28R\", \"heading\": 280, \"altitude\": 3000, \"notes\": \"SOP 4.2\" } ]";
+        string path = Path.Combine(ZoaAirports, "oak.json");
+        File.WriteAllText(path, "{\n  \"airportId\": \"KOAK\",\n" + climbOuts + "\n}\n");
+
+        AirportSidecarWriteResult result = Write("OAK", "ZOA", ("TC", MovementAreaMark.MovementArea));
+
+        Assert.True(result.Written, result.Message);
+        Assert.Contains(climbOuts, File.ReadAllText(path), StringComparison.Ordinal);
+        AirportSidecar oak = Assert.Single(AirportSidecarLoader.LoadFiles([path]).Airports);
+        Assert.Equal([new ClimbOutInstruction("28R", 280, 3000, "SOP 4.2")], oak.ClimbOuts);
+    }
+
+    [Fact]
     public void WrittenFile_LoaderReadsTheMarks_WithNoWarnings()
     {
         string path = Copy("oak.json");
@@ -852,6 +867,22 @@ public sealed class AirportSidecarWriterTests : IDisposable
         Assert.Equal(["SIGNATURE", "PLOT{N}"], read.Target.Select(a => a.Area));
         Assert.All(read.Target, a => Assert.NotNull(a.Alias));
     }
+
+    [Fact]
+    public void MarkOneTaxiway_ShippedOak_KeepsPushbackAtDiscretionStands()
+    {
+        string path = Copy("oak.json");
+        IReadOnlyList<string> shipped = PushbackStandsOf(path);
+
+        AirportSidecarWriteResult result = Write("OAK", "ZOA", ("TC", MovementAreaMark.MovementArea));
+
+        Assert.True(result.Written, result.Message);
+        Assert.NotEmpty(shipped);
+        Assert.Equal(shipped, PushbackStandsOf(path));
+    }
+
+    private static IReadOnlyList<string> PushbackStandsOf(string path) =>
+        Assert.Single(AirportSidecarLoader.LoadFiles([path]).Airports).PushbackAtDiscretionStands;
 
     private const string SuppressEntry =
         "    { \"apex\": [-122.2, 37.7], \"taxiways\": [\"A\", \"B\"], \"bearings\": [0, 90], \"suppress\": true, \"note\": \"Kept.\" }";

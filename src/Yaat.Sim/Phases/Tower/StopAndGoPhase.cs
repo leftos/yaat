@@ -106,6 +106,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
         // Air → ground frame flip: the field becomes wheel speed.
         GroundFrame.EnterGround(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed);
         LandingPhase.SetTouchdownField(ctx.Aircraft, ctx.Runway);
+        GroundFrame.RecordTouchdownUse(ctx.Aircraft, ctx.Runway);
 
         // Touchdown ends the arrival's ATC speed assignment (§5-7-1.b.4; AIM 4-4-12.g); the second takeoff flies the
         // type's own speeds from a stop (§5-7-3.d).
@@ -138,6 +139,8 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (ctx.Aircraft.IndicatedAirspeed < 3)
             {
                 _stopped = true;
+                // A stop-and-go's runway operation is its complete stop, not its touchdown (7110.65 3-8-2).
+                ctx.Aircraft.RunwayOperationCount++;
                 ctx.Aircraft.IndicatedAirspeed = 0;
                 ctx.Targets.TargetSpeed = 0;
                 Log.StopAndGoFullStopPausingS(ctx.Aircraft.Callsign, _pauseDuration);
@@ -174,7 +177,7 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
             if (GroundFrame.IasForGroundSpeed(ctx.Aircraft, groundSpeed) >= vr)
             {
                 _airborne = true;
-                GroundFrame.LeaveGround(ctx.Aircraft, vr);
+                GroundFrame.LiftOff(ctx.Aircraft, vr, ctx.Runway, ctx.ScenarioElapsedSeconds);
                 Log.StopAndGoAirborneAtVrKts(ctx.Aircraft.Callsign, vr);
 
                 double climbRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
@@ -197,6 +200,15 @@ public sealed class StopAndGoPhase : Phase, IGroundRollClock
         PatternCompression.HoldClimbCap(ctx, PatternCompression.FlownCircuit(ctx.Aircraft.Phases));
         double agl = ctx.Aircraft.Altitude - _fieldElevation;
         return agl >= LiftoffAgl;
+    }
+
+    /// <summary>A stop-and-go that ends without a liftoff has not departed: it leaves no last runway use.</summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if (!_airborne)
+        {
+            ctx.Aircraft.LastRunwayUse = null;
+        }
     }
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)

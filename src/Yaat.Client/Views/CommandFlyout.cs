@@ -22,6 +22,7 @@ internal static class CommandFlyout
             watermark: "Command",
             presets: [],
             extraActions: [],
+            showClear: true,
             onSubmit: async value =>
             {
                 string trimmed = value.Trim();

@@ -230,6 +230,66 @@ public class MenuPopupsTests
         Assert.Equal("NOTE MONITOR 121.5", await submitted.Task.WaitAsync(TimeSpan.FromSeconds(2)));
     }
 
+    /// <summary>The flag flyout opens empty, names its aircraft and moment, has no Clear button, and sends the trimmed note.</summary>
+    [AvaloniaTheory]
+    [InlineData(Callsign, "Flag — SWA104 at 12:34")]
+    [InlineData(null, "Flag at 12:34")]
+    public void ShowFlag_SendsTheNote(string? callsign, string title)
+    {
+        (Window _, Control anchor) = ShowAnchorWindow();
+        List<string> sent = OpenFlag(anchor, callsign);
+
+        Popup popup = FindPopup(anchor);
+        Assert.True(popup.IsOpen, "The flag flyout should open on its anchor.");
+        List<ILogical> parts = [.. popup.Child!.GetLogicalDescendants()];
+        Assert.Contains(parts.OfType<TextBlock>(), t => t.Text == title);
+        Assert.DoesNotContain(parts.OfType<Button>(), b => (b.Content as string) == "Clear");
+        TextBox textBox = FindTextBox(anchor);
+        Assert.True(string.IsNullOrEmpty(textBox.Text), "The flag flyout should open with nothing typed.");
+        textBox.Text = " turned late ";
+        RaiseKey(textBox, Key.Enter);
+        HeadlessWindowExtensions.PumpDispatcher();
+
+        Assert.Equal(["turned late"], sent);
+        Assert.False(popup.IsOpen, "Sending should close the popup.");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ShowFlag_EmptyNote_SendsNothing(string typed)
+    {
+        (Window _, Control anchor) = ShowAnchorWindow();
+        List<string> sent = OpenFlag(anchor, Callsign);
+
+        Popup popup = FindPopup(anchor);
+        TextBox textBox = FindTextBox(anchor);
+        textBox.Text = typed;
+        RaiseKey(textBox, Key.Enter);
+        HeadlessWindowExtensions.PumpDispatcher();
+
+        Assert.Empty(sent);
+        Assert.False(popup.IsOpen, "An empty note should still close the popup.");
+    }
+
+    /// <summary>Opens the flag flyout at 12:34 and returns the notes it sends.</summary>
+    private static List<string> OpenFlag(Control anchor, string? callsign)
+    {
+        List<string> sent = [];
+        MenuPopups.ShowFlag(
+            anchor,
+            callsign,
+            754,
+            note =>
+            {
+                sent.Add(note);
+                return Task.CompletedTask;
+            }
+        );
+        HeadlessWindowExtensions.PumpDispatcher();
+        return sent;
+    }
+
     /// <summary>
     /// The client host's input popup, opened on the control the menu was built with, hands the text the controller typed
     /// to the submit callback.

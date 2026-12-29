@@ -5,27 +5,29 @@ user can watch the AI control a session in the client — primarily for debuggin
 
 ## Gating (defense in depth — never on public servers)
 
-- Config key **`Yaat:ControllerAi:Enabled`**, default false. When false, the AI service and
-  `RoomSoakMonitor` registrations are simply **not added to DI** — there is no hub method that can
-  enable the feature remotely when the flag is off; the gate is process-level, not request-level.
-- Startup **refuses the flag when `ASPNETCORE_ENVIRONMENT == Production`** (log + ignore).
-- No deployed env file ever sets it; `appsettings.Local.json` (highest precedence) is where a dev
-  turns it on locally.
+- Config key **`Yaat:ControllerAi:Enabled`**, default false, with **`Yaat:ControllerAi:Positions`**, whose one accepted value is `GND`; any other value stops the server at startup.
+- A server running as `Production` ignores the flag and logs a warning (`ServerApp.ResolveControllerAiHosting`).
+- No deployed env file sets it; `appsettings.Local.json` is where a developer turns it on locally.
+- No hub method can enable it: the gate is process-level. A room on a server that may not run the AI turns a tape's configuration off in its first live second, as a recorded setting change, and logs a warning.
 
-## Enabling in a room
+## Staffing in a room
 
-- Mentor/instructor-only room command (working name `AIPOS <position> ON|OFF`; exact verb owned by
-  the core plan and registered like any command) routed through `RoomEngine`, mutating
-  `ControllerAiConfig.EnabledPositionIds` as a recorded setting change.
-- When the first position turns on, `RoomSoakMonitor.Attach` hooks the shared detector set into the
-  room's tick. Detectors are O(aircraft) per sim-second and fit the 800 ms budget — the solo
-  evaluator already runs in the same slot.
-- A human connecting to an AI position's TCP suspends that brain; disconnecting resumes it with a
-  `Reset()` ([02](02-positions-and-handoffs.md) partial staffing).
+Every fresh scenario load on an enabled server staffs AI Ground at the primary airport's first Ground position ([controller-ai.md](../../controller-ai.md), Running in a room). Restart, rewind, recording load and checkpoint restore keep what the tape recorded. A live-traffic session is not staffed.
+
+A person who holds the position stands the AI down, and it starts with no memory when they leave ([02](02-positions-and-handoffs.md) partial staffing).
+
+In a room that is not solo, somebody in the room counts as working an unstaffed Tower: AI Ground asks for runway crossings and hands departures to Tower rather than working a combined cab.
+
+The terminal shows what the AI says with each command and why ([controller-ai.md](../../controller-ai.md), What the controller says and why).
+
+Not built:
+
+- A mentor/instructor-only room command (working name `AIPOS <position> ON|OFF`; exact verb owned by the core plan and registered like any command) routed through `RoomEngine`, mutating `ControllerAiConfig.EnabledPositionIds` as a recorded setting change.
+- `RoomSoakMonitor.Attach` hooking the shared detector set into the room's tick when the first position turns on. Detectors are O(aircraft) per sim-second and fit the 800 ms budget — the solo evaluator already runs in the same slot.
 
 ## Surfacing findings
 
-`SoakFindingBroadcastSink`: findings → `TerminalBroadcast` warning lines (amber in the client
+Not built. `SoakFindingBroadcastSink`: findings → `TerminalBroadcast` warning lines (amber in the client
 terminal) + structured server log. The runner and attach mode share `RoomSoakMonitor` and all
 detectors — only the sink differs (files vs broadcast).
 

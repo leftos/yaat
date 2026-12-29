@@ -90,4 +90,8 @@ public sealed class AircraftPatternDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PendingLandingClearanceAtOrAboveFt { get; init; }
+
+    /// <summary>Whether the pre-issued clearance was given with a traffic pattern; absent means it was not.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PendingLandingClearanceHasTrafficPattern { get; init; }
 }

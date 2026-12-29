@@ -32,6 +32,7 @@ internal static class EuroScopeHandoffFlyout
             watermark: "Position alias",
             presets: [],
             extraActions: actions,
+            showClear: true,
             onSubmit: async value =>
             {
                 string trimmed = value.Trim();

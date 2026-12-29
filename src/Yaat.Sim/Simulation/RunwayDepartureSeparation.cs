@@ -1,3 +1,5 @@
+using Yaat.ControllerAi.Runways;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
@@ -80,8 +82,9 @@ public static class RunwayDepartureSeparation
     /// <summary>
     /// The wake turbulence interval a departure from the full length of the same runway, or of a parallel less than 2,500 ft
     /// away, waits behind a preceding departure (7110.65 3-9-6.f/g; NOTE 2 times it from the preceding aircraft's start of
-    /// takeoff roll); null when the categories need none. Intersection departures (3-9-7) and crossing flight paths (3-9-8,
-    /// 3-9-9) are not covered.
+    /// takeoff roll); null when the categories need none. Two departures whose flight paths cross (3-9-8, 3-9-9) wait as long
+    /// as on one runway. Intersection departures (3-9-7) are not covered. The table is the controller core's
+    /// (<see cref="WakeIntervals"/>).
     /// </summary>
     /// <param name="preceding">The preceding departure's CWT category.</param>
     /// <param name="succeeding">The succeeding departure's CWT category.</param>
@@ -91,19 +94,12 @@ public static class RunwayDepartureSeparation
     /// </param>
     public static DepartureWakeInterval? DepartureWakeIntervalFor(CwtCategory preceding, CwtCategory succeeding, bool sameRunwayOrParallelUnder700Ft)
     {
-        if (sameRunwayOrParallelUnder700Ft && (preceding == CwtCategory.E) && (succeeding == CwtCategory.I))
-        {
-            return new DepartureWakeInterval(120.0, "7110.65 §3-9-6(g)");
-        }
-
-        if ((preceding == CwtCategory.A) && IsCategoryRange(succeeding, CwtCategory.B, CwtCategory.I))
-        {
-            return new DepartureWakeInterval(180.0, "7110.65 §3-9-6(f)");
-        }
-
-        bool behindBOrD = (preceding is CwtCategory.B or CwtCategory.D) && IsCategoryRange(succeeding, CwtCategory.B, CwtCategory.I);
-        bool behindC = (preceding == CwtCategory.C) && IsCategoryRange(succeeding, CwtCategory.E, CwtCategory.I);
-        return (behindBOrD || behindC) ? new DepartureWakeInterval(120.0, "7110.65 §3-9-6(f)") : null;
+        WakeInterval? interval = WakeIntervals.BehindDeparture(
+            CoreCategories.Of(preceding),
+            CoreCategories.Of(succeeding),
+            asOneRunway: sameRunwayOrParallelUnder700Ft
+        );
+        return interval is null ? null : new DepartureWakeInterval(interval.Seconds, interval.Rule);
     }
 
     /// <summary>

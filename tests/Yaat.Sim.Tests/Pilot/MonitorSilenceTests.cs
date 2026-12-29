@@ -380,14 +380,13 @@ public class MonitorSilenceTests
         Assert.DoesNotContain(heard, line => line.Contains("clear of runway", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(aircraft.PendingPilotTransmissions, t => t.SpeechText.Contains("clear of runway", StringComparison.OrdinalIgnoreCase));
 
+        string stand = aircraft.PendingPilotRequest!.ParkingName!;
         string aiId = AiConnectionId.Format(ground.PositionId);
         aircraft = AiTestFixture.TickUntil(
             engine,
             AiTestFixture.Callsign,
             _ =>
-                scenario
-                    .ActionLog.OfType<RecordedCommand>()
-                    .Any(a => (a.ConnectionId == aiId) && a.Command.StartsWith("TAXIAUTO @", StringComparison.Ordinal)),
+                scenario.ActionLog.OfType<RecordedCommand>().Any(a => (a.ConnectionId == aiId) && GroundRuleHarness.IsTaxiTo(a.Command, $"@{stand}")),
             120
         );
         Assert.Null(aircraft.MonitoringUntilAddressed);
@@ -426,7 +425,7 @@ public class MonitorSilenceTests
         Assert.NotNull(aircraft.MonitoringUntilAddressed);
 
         // The tower working the cab alone can answer it (the taxi-in rule applies) and does, with the parking the pilot asked for.
-        Assert.True(AnswerTaxiInRule.Applies(aircraft));
+        Assert.True(AnswerTaxiInRule.Applies(aircraft, engine.Scenario!.ElapsedSeconds));
         string parking = aircraft.PendingPilotRequest!.ParkingName!;
         Assert.True(engine.DispatchAiCommand(tower, AiTestFixture.Callsign, $"TAXIAUTO @{parking}").Success);
 

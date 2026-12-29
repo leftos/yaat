@@ -279,7 +279,7 @@ public static class AircraftStatusDescriber
                 TargetAltitude = ac.Targets.TargetAltitude,
                 Departure = (ac.Phases?.CurrentPhase as InitialClimbPhase)?.Departure,
                 DepartureIntent = ExtractDepartureIntent(ac.Phases),
-                CircuitEnd = ExtractCircuitEnd(ac.Phases, ac.Pattern.TrafficDirection),
+                CircuitEnd = ExtractCircuitEnd(ac),
                 NavigationRouteCount = navNames.Count,
                 OnlyClearanceLimitDirect = (ac.Targets.NavigationRoute.Count > 0) && !ac.Targets.HasRouteToFly,
                 NavigationRouteDisplay = string.Join(" ", navNames),
@@ -925,11 +925,12 @@ public static class AircraftStatusDescriber
     /// <summary>
     /// Where the circuit the aircraft flies ends. On a pattern leg or on final, the first circuit end ahead decides: a pattern
     /// exit (its leg from the leg before it), a touch-and-go, stop-and-go or low approach (closed traffic), or a full-stop
-    /// landing (none). A cycle terminator that ends the list with a traffic direction set goes round again, so it too is closed.
+    /// landing (none). A cycle terminator that ends the list with a circuit to follow goes round again, so it too is closed. A low
+    /// approach that ends in the climb-out (<see cref="LowApproachClimbOut.Follows"/>) ends no circuit.
     /// </summary>
-    private static CircuitEnd? ExtractCircuitEnd(PhaseList? phases, PatternDirection? persistentDirection)
+    private static CircuitEnd? ExtractCircuitEnd(AircraftState aircraft)
     {
-        if (phases?.CurrentPhase is not { } current)
+        if (aircraft.Phases is not { CurrentPhase: { } current } phases)
         {
             return null;
         }
@@ -938,20 +939,22 @@ public static class AircraftStatusDescriber
         return current switch
         {
             PatternExitPhase => ExitLegBefore(phases.Phases, index),
-            TouchAndGoPhase or StopAndGoPhase or LowApproachPhase => CircuitEndAtTerminator(phases, index, persistentDirection),
-            UpwindPhase or CrosswindPhase or DownwindPhase or BasePhase or FinalApproachPhase => CircuitEndAhead(phases.Phases, index + 1),
+            TouchAndGoPhase or StopAndGoPhase or LowApproachPhase => CircuitEndAtTerminator(aircraft, phases, current),
+            UpwindPhase or CrosswindPhase or DownwindPhase or BasePhase or FinalApproachPhase => CircuitEndAhead(aircraft, phases.Phases, index + 1),
             _ => null,
         };
     }
 
     /// <summary>
-    /// A touch-and-go, stop-and-go or low approach that ends the list with a traffic direction set goes round again. The
-    /// persistent pattern direction wins over the transient one, as it does in PhaseRunner.
+    /// A touch-and-go, stop-and-go or low approach that ends the list goes round again when PhaseRunner has a circuit to append
+    /// after it (<see cref="PhaseRunner.NextCircuitDirection"/>).
     /// </summary>
-    private static CircuitEnd? CircuitEndAtTerminator(PhaseList phases, int index, PatternDirection? persistentDirection) =>
-        ((index == phases.Phases.Count - 1) && ((persistentDirection ?? phases.TrafficDirection) is not null)) ? CircuitEnd.Closed : null;
+    private static CircuitEnd? CircuitEndAtTerminator(AircraftState aircraft, PhaseList phases, Phase terminator) =>
+        ((phases.CurrentIndex == phases.Phases.Count - 1) && (PhaseRunner.NextCircuitDirection(aircraft, terminator) is not null))
+            ? CircuitEnd.Closed
+            : null;
 
-    private static CircuitEnd? CircuitEndAhead(List<Phase> phases, int start)
+    private static CircuitEnd? CircuitEndAhead(AircraftState aircraft, List<Phase> phases, int start)
     {
         for (int k = start; k < phases.Count; k++)
         {
@@ -960,7 +963,7 @@ public static class AircraftStatusDescriber
                 case PatternExitPhase:
                     return ExitLegBefore(phases, k);
                 case TouchAndGoPhase or StopAndGoPhase or LowApproachPhase:
-                    return CircuitEnd.Closed;
+                    return LowApproachClimbOut.Follows(aircraft, phases[k]) ? null : CircuitEnd.Closed;
                 case LandingPhase or HelicopterLandingPhase:
                     return null;
             }

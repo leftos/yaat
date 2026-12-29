@@ -82,7 +82,26 @@ public sealed class CapturingSimLogProvider(LogLevel minimumLevel, int capacity)
                 return;
             }
 
-            owner.Append(new CapturedLogRecord(logLevel, category, eventId, formatter(state, exception), exception?.ToString(), DateTime.UtcNow));
+            string message = formatter(state, exception);
+            owner.Append(
+                new CapturedLogRecord(logLevel, category, eventId, message, exception?.ToString(), DateTime.UtcNow, Template(state, message))
+            );
+        }
+
+        private static string Template<TState>(TState state, string message)
+        {
+            if (state is IReadOnlyList<KeyValuePair<string, object?>> entries)
+            {
+                foreach (KeyValuePair<string, object?> entry in entries)
+                {
+                    if (string.Equals(entry.Key, "{OriginalFormat}", StringComparison.Ordinal) && (entry.Value is string format))
+                    {
+                        return format;
+                    }
+                }
+            }
+
+            return message;
         }
     }
 }

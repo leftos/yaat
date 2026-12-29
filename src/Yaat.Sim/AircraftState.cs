@@ -357,6 +357,14 @@ public class AircraftState
     public SortedSet<string> AiInitialContactPositionIds { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// The vNAS position ids of the AI positions that have spoken to this aircraft: each names itself on its first transmission
+    /// only (7110.65 2-4-8). Kept apart from <see cref="AiInitialContactPositionIds"/>, which records the pilot's own first call.
+    /// Written with every accepted AI command, live and replayed: a position's <c>CT</c> takes its id out again, since it has sent the
+    /// aircraft away, and every other command puts it in. Snapshot-serialized in sorted order.
+    /// </summary>
+    public SortedSet<string> AiSpokenToByPositionIds { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Set when the controller has used this aircraft's callsign in a successful live command.
     /// In solo training this satisfies the Class C "two-way radio communications established"
     /// entry gate after the pilot's initial contact (AIM §3-2-4).
@@ -379,9 +387,59 @@ public class AircraftState
     /// <see cref="TrackOwner.Elsewhere"/> at issue (<see cref="IsToldToLeave"/>). A student instruction never brings a pilot
     /// tuned elsewhere back: it is not heard. A scenario preset never tunes it. Snapshot-serialized so replays / rewinds
     /// restore post-transfer state without re-firing dependent behavior (solo evaluator's advisory scoring;
-    /// InitialClimbPhase's radar-vectors SID release).
+    /// InitialClimbPhase's radar-vectors SID release). Every write clears <see cref="TunedByAiTransfer"/>: a retune ends the
+    /// move an AI controller's CT recorded.
     /// </summary>
-    public TrackOwner? TunedPosition { get; set; }
+    public TrackOwner? TunedPosition
+    {
+        get => _tunedPosition;
+        set
+        {
+            _tunedPosition = value;
+            TunedByAiTransfer = false;
+        }
+    }
+
+    private TrackOwner? _tunedPosition;
+
+    /// <summary>
+    /// The pilot is on <see cref="TunedPosition"/> because an AI controller's CT moved it there (<see cref="TuneByAiTransfer"/>);
+    /// cleared by the next retune. A pilot moved to an AI-staffed radar position this way waits for that position's own
+    /// transfer before checking in with the student. Snapshot-serialized.
+    /// </summary>
+    public bool TunedByAiTransfer { get; private set; }
+
+    /// <summary>
+    /// Retunes the pilot to <paramref name="position"/> on an AI controller's CT and records that move
+    /// (<see cref="TunedByAiTransfer"/>).
+    /// </summary>
+    public void TuneByAiTransfer(TrackOwner position)
+    {
+        TunedPosition = position;
+        TunedByAiTransfer = true;
+    }
+
+    /// <summary>
+    /// How many runway operations the aircraft has made in the sim, one at each: a liftoff off a runway
+    /// (<see cref="GroundFrame.LiftOff"/>, or a helicopter's off a runway), a touch-and-go's touchdown, a stop-and-go's complete
+    /// stop (not its touchdown), a full-stop touchdown on a runway and a low approach's threshold crossing. The touch-and-go,
+    /// stop-and-go and low-approach ones are where an aircraft at the runway turns from arriving to departing (7110.65 3-8-2).
+    /// Never cleared. Snapshot-serialized.
+    /// </summary>
+    public int RunwayOperationCount { get; set; }
+
+    /// <summary>
+    /// What the aircraft last did as a departure on a runway, and when; null before the first and after a full-stop landing. It is
+    /// no count: a go-around writes it and still makes no <see cref="RunwayOperationCount"/>. Snapshot-serialized.
+    /// </summary>
+    public LastRunwayUse? LastRunwayUse { get; set; }
+
+    /// <summary>
+    /// The controller's plan for the aircraft after the runway, written only where the controller states intent; null when
+    /// none is stated. The tower traffic role is computed from it (<see cref="TowerTrafficRoles.RoleOf"/>).
+    /// Snapshot-serialized.
+    /// </summary>
+    public TowerPlan? TowerPlan { get; set; }
 
     /// <summary>
     /// The instructor has been warned once that this aircraft's airborne check-in is held because the pilot is tuned to another
@@ -492,6 +550,14 @@ public class AircraftState
     /// optional in those paths.
     /// </summary>
     public double SpawnedAtSeconds { get; set; }
+
+    /// <summary>
+    /// Count of commanded repositions by WARP or WARPG on this aircraft. Transient: never written to the snapshot DTO,
+    /// and a restored aircraft starts at 0. A soak detector compares it between seconds to tell a commanded reposition
+    /// from a teleport.
+    /// </summary>
+    [JsonIgnore]
+    public int RepositionCount { get; set; }
 
     /// <summary>
     /// True when this aircraft was produced by an arrival generator (the simulated-TRACON
@@ -1014,9 +1080,14 @@ public class AircraftState
             HasBeenAirborne = dto.HasBeenAirborne,
             HasMadeInitialContact = dto.HasMadeInitialContact,
             AiInitialContactPositionIds = new SortedSet<string>(dto.AiInitialContactPositionIds ?? [], StringComparer.Ordinal),
+            AiSpokenToByPositionIds = new SortedSet<string>(dto.AiSpokenToByPositionIds ?? [], StringComparer.Ordinal),
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
+            TunedByAiTransfer = dto.TunedByAiTransfer,
+            RunwayOperationCount = dto.RunwayOperationCount,
+            LastRunwayUse = dto.LastRunwayUse is null ? null : LastRunwayUse.FromSnapshot(dto.LastRunwayUse),
+            TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan, dto.RunwayOperationCount),
             AirborneCheckInHeldWarned = dto.AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = dto.MonitoringUntilAddressed is null ? null : TrackOwner.FromSnapshot(dto.MonitoringUntilAddressed),
             MonitorWithheldCallAtSeconds = dto.MonitorWithheldCallAtSeconds,
@@ -1122,7 +1193,7 @@ public class AircraftState
         {
             foreach (DeferredDispatchDto dd in dto.DeferredDispatches)
             {
-                var dispatch = DeferredDispatch.FromSnapshot(dd, ac.FlightPlan.Route, Commands.FixResolutionContext.From(ac.FlightPlan));
+                var dispatch = DeferredDispatch.RestoredFor(ac, dd);
                 if (dispatch is not null)
                 {
                     ac.DeferredDispatches.Add(dispatch);
@@ -1162,9 +1233,14 @@ public class AircraftState
             HasBeenAirborne = HasBeenAirborne,
             HasMadeInitialContact = HasMadeInitialContact,
             AiInitialContactPositionIds = AiInitialContactPositionIds.Count == 0 ? null : [.. AiInitialContactPositionIds],
+            AiSpokenToByPositionIds = AiSpokenToByPositionIds.Count == 0 ? null : [.. AiSpokenToByPositionIds],
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),
+            TunedByAiTransfer = TunedByAiTransfer,
+            RunwayOperationCount = RunwayOperationCount,
+            LastRunwayUse = LastRunwayUse?.ToSnapshot(),
+            TowerPlan = TowerPlan?.ToSnapshot(),
             AirborneCheckInHeldWarned = AirborneCheckInHeldWarned,
             MonitoringUntilAddressed = MonitoringUntilAddressed?.ToSnapshot(),
             MonitorWithheldCallAtSeconds = MonitorWithheldCallAtSeconds,

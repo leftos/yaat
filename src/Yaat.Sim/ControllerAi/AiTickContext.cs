@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -45,7 +46,11 @@ public sealed class AiTickContext
 
     public required IAiStaffing Staffing { get; init; }
 
-    public required SerializableRandom AiRng { get; init; }
+    /// <summary>The AI's seed; every position draws its transmission gaps from it.</summary>
+    public required int Seed { get; init; }
+
+    /// <summary>Numbers the instructions of every position.</summary>
+    public required InstructionNumbers Numbers { get; init; }
 
     public required double ElapsedSeconds { get; init; }
 
@@ -79,6 +84,15 @@ public sealed class AiTickContext
 
     /// <summary>The session's runway-in-use decisions, shared by every brain so Ground and Local agree.</summary>
     public required RunwayInUseState RunwayInUse { get; init; }
+
+    /// <summary>What the AI positions have asked of and approved for each other; carried tick to tick, forgotten on a reset.</summary>
+    public required AiCoordinationBus Coordination { get; init; }
+
+    /// <summary>
+    /// The name of the rule running now, which a brain sets before each call into a rule so that a throw can be laid to it; null
+    /// while a brain works outside its rules.
+    /// </summary>
+    public string? CurrentRule { get; set; }
 }
 
 /// <summary>A per-position controller brain. Brains tick in (role rank, position id) order; each acts only on its own jurisdiction.</summary>

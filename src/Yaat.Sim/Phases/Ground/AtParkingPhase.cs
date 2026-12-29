@@ -37,6 +37,13 @@ public sealed class AtParkingPhase : Phase
             ctx.Aircraft.Ground.InitialCallupDecisionProcessed = true;
         }
 
+        // Taking a stand with no after-push call still owed leaves no push behind the aircraft: a tow that ended here
+        // keeps the stand it came from for its call (OwesAfterPushCall), every other aircraft clears the stale one.
+        if (!OwesAfterPushCall(ctx.Aircraft.Ground))
+        {
+            ctx.Aircraft.Ground.PushedBackFrom = null;
+        }
+
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.ParkingAtParkingSpot(ctx.Aircraft.Callsign, ctx.Aircraft.Ground.ParkingSpot ?? "unknown");

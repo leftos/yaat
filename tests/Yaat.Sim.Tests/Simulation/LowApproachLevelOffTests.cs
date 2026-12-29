@@ -796,7 +796,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
 
         var pattern = new AircraftPattern
         {
-            PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedLowApproach, "28R", null, null, 600),
+            PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedLowApproach, "28R", null, null, 600, false),
         };
         string patternJson = JsonSerializer.Serialize(pattern.ToSnapshot(), RecordingJsonOptions.Default);
         AircraftPatternDto? patternDto = JsonSerializer.Deserialize<AircraftPatternDto>(patternJson, RecordingJsonOptions.Default);

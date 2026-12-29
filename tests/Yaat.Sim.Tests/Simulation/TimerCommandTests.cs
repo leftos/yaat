@@ -287,6 +287,6 @@ public class TimerParseTests
     {
         CompoundParseResult? result = CommandSchemeParser.ParseCompound("TIMER 5:00 check strips, then call ground", CommandScheme.Default());
         Assert.NotNull(result);
-        Assert.Equal("TIMER 5:00 CHECK STRIPS, THEN CALL GROUND", result!.CanonicalString);
+        Assert.Equal("TIMER 5:00 check strips, then call ground", result!.CanonicalString);
     }
 }

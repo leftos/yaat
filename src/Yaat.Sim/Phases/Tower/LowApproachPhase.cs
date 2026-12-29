@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -29,6 +30,24 @@ public sealed class LowApproachPhase : Phase
     private TrueHeading _runwayHeading;
     private bool _climbingOut;
 
+    /// <summary>
+    /// The aircraft has crossed the landing threshold on this low approach, its runway operation (7110.65 3-8-2), counted once
+    /// in <see cref="AircraftState.RunwayOperationCount"/>.
+    /// </summary>
+    private bool _thresholdCrossed;
+
+    /// <summary>The largest angle between track and runway heading at which a low approach still flies along its runway, in degrees.</summary>
+    private const double AlongRunwayMaxDeg = 30.0;
+
+    /// <summary>Scenario seconds of the latest tick; null before the first. A command ends the phase with a context that has no clock.</summary>
+    private double? _tickedAtSeconds;
+
+    /// <summary>
+    /// The runway this low approach is flown over, taken from the context at <see cref="OnStart"/> and kept, so a runway change
+    /// to a diverging runway (<see cref="EnableRetargetToDifferentRunway"/>) never moves the threshold it counts at.
+    /// </summary>
+    private RunwayInfo? _runway;
+
     // Retarget-to-diverging-runway state (#292). When _retargetToDifferentRunway is set, the low
     // approach is the lead-in to a landing on a different runway B; instead of the straight climb-out
     // to 1500 ft AGL it completes so the appended PatternEntryPhase(B) can turn onto B's final. The
@@ -42,6 +61,9 @@ public sealed class LowApproachPhase : Phase
     private double _retargetGateNm;
 
     public override string Name => "LowApproach";
+
+    /// <summary>The runway this low approach is flown over, whatever runway the aircraft has been cleared to since; null before it starts.</summary>
+    public RunwayInfo? OverRunway => _runway;
 
     /// <summary>
     /// Marks this low approach as the lead-in to a landing on a DIFFERENT, diverging runway
@@ -59,6 +81,12 @@ public sealed class LowApproachPhase : Phase
         _retargetRunwayHeadingB = runwayHeadingB;
         _retargetGateNm = gateNm;
     }
+
+    /// <summary>
+    /// True when this low approach is the lead-in to a landing on a different, diverging runway (7110.65 §3-10-5 "change to
+    /// runway"), rather than a straight climb-out.
+    /// </summary>
+    public bool RetargetsToDifferentRunway => _retargetToDifferentRunway;
 
     /// <summary>
     /// The altitude (feet MSL) a low approach levels off at before the threshold and holds across it. Static, because
@@ -106,6 +134,9 @@ public sealed class LowApproachPhase : Phase
             FieldElevation = _fieldElevation,
             RunwayHeadingDeg = _runwayHeading.Degrees,
             ClimbingOut = _climbingOut,
+            ThresholdCrossed = _thresholdCrossed,
+            TickedAtSeconds = _tickedAtSeconds,
+            Runway = _runway?.ToSnapshot(),
             AtOrAboveFt = AtOrAboveFt,
             RetargetToDifferentRunway = _retargetToDifferentRunway,
             RetargetGateLat = _retargetGateLat,
@@ -126,6 +157,9 @@ public sealed class LowApproachPhase : Phase
         phase._fieldElevation = dto.FieldElevation;
         phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);
         phase._climbingOut = dto.ClimbingOut;
+        phase._thresholdCrossed = dto.ThresholdCrossed;
+        phase._tickedAtSeconds = dto.TickedAtSeconds;
+        phase._runway = dto.Runway is null ? null : RunwayInfo.FromSnapshot(dto.Runway);
         phase._retargetToDifferentRunway = dto.RetargetToDifferentRunway;
         phase._retargetGateLat = dto.RetargetGateLat;
         phase._retargetGateLon = dto.RetargetGateLon;
@@ -137,6 +171,7 @@ public sealed class LowApproachPhase : Phase
     public override void OnStart(PhaseContext ctx)
     {
         _fieldElevation = ctx.FieldElevation;
+        _runway = ctx.Runway;
         _runwayHeading = ctx.Runway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
 
         // Fly runway heading; OnTick holds the level-off floor.
@@ -166,6 +201,8 @@ public sealed class LowApproachPhase : Phase
 
     public override bool OnTick(PhaseContext ctx)
     {
+        _tickedAtSeconds = ctx.ScenarioElapsedSeconds;
+        CountThresholdCrossing(ctx);
         double agl = ctx.Aircraft.Altitude - _fieldElevation;
 
         if (!_climbingOut)
@@ -255,6 +292,64 @@ public sealed class LowApproachPhase : Phase
         return complete;
     }
 
+    /// <summary>
+    /// A low approach ended short of its landing threshold and still flying along the runway writes its use as still to come, for when
+    /// it gets there at its present ground speed; one that turned away never uses the runway. It is not counted as a runway operation.
+    /// </summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
+    {
+        if (
+            _thresholdCrossed
+            || (_runway is not { } runway)
+            || (_tickedAtSeconds is not { } now)
+            || (ctx.Aircraft.GroundSpeed <= 0)
+            || (ctx.Aircraft.TrueTrack.AbsAngleTo(runway.TrueHeading) > AlongRunwayMaxDeg)
+        )
+        {
+            return;
+        }
+
+        LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+        double pastNm = GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, threshold, runway.TrueHeading);
+        if (pastNm >= 0)
+        {
+            GroundFrame.RecordRunwayUse(ctx.Aircraft, runway, null, now, null);
+            return;
+        }
+
+        GroundFrame.RecordExpectedRunwayUse(ctx.Aircraft, runway, threshold, now - (pastNm / ctx.Aircraft.GroundSpeed * 3600.0));
+    }
+
+    /// <summary>
+    /// Counts the low approach's runway operation (7110.65 3-8-2) once: on the first tick past the landing threshold of the
+    /// runway it started over (the point <see cref="FinalApproachPhase"/> flies to), so a low approach made current already past
+    /// it (a late one) counts on its first tick. One started with no runway has no threshold to cross and counts on its first
+    /// tick.
+    /// </summary>
+    private void CountThresholdCrossing(PhaseContext ctx)
+    {
+        if (_thresholdCrossed)
+        {
+            return;
+        }
+
+        double? pastThresholdNm = null;
+        if (_runway is { } runway)
+        {
+            LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+            pastThresholdNm = GeoMath.AlongTrackDistanceNm(ctx.Aircraft.Position, threshold, runway.TrueHeading);
+            if (pastThresholdNm <= 0)
+            {
+                return;
+            }
+        }
+
+        _thresholdCrossed = true;
+        ctx.Aircraft.RunwayOperationCount++;
+        GroundFrame.RecordRunwayUse(ctx.Aircraft, _runway, null, ctx.ScenarioElapsedSeconds, null);
+        Log.LowApproachCrossedThreshold(ctx.Aircraft.Callsign, pastThresholdNm ?? 0);
+    }
+
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd) => CommandAcceptance.ClearsPhase;
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
@@ -276,6 +371,12 @@ internal static partial class LowApproachPhaseLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: retarget after climb-out began, handing off to runway-change turn")]
     internal static partial void LowApproachRetargetAfterClimbOutBegan(this ILogger logger, string callsign);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[LowApproach] {Callsign}: crossed the landing threshold ({Past:F2}nm past), runway operation counted"
+    )]
+    internal static partial void LowApproachCrossedThreshold(this ILogger logger, string callsign, double past);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[LowApproach] {Callsign}: complete at {Agl:F0}ft AGL")]
     internal static partial void LowApproachCompleteAtFtAGL(this ILogger logger, string callsign, double agl);

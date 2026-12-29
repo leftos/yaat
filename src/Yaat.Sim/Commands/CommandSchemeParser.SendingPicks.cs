@@ -117,7 +117,7 @@ public static partial class CommandSchemeParser
     {
         string[] words = WordsOf(line);
         int first = IsActingAs(words, 0) ? 2 : 0;
-        return (words.Length > first) && (words[first].ToUpperInvariant() is "NOTE" or "REMARKS" or "REM" or "RDTXT");
+        return (words.Length > first) && (words[first].ToUpperInvariant() is "NOTE" or "FLAG" or "REMARKS" or "REM" or "RDTXT");
     }
 
     private static bool IsActingAs(string[] words, int at) => words[at].Equals("AS", StringComparison.OrdinalIgnoreCase);

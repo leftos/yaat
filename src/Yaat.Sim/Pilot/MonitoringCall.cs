@@ -181,11 +181,21 @@ public static class MonitoringCall
     private static bool UnpromptedCallIsDue(AircraftState aircraft, double nowSeconds) =>
         (aircraft.MonitorWithheldCallAtSeconds is double withheldAt) && (nowSeconds >= withheldAt + UnpromptedCallDelaySeconds);
 
+    /// <summary>
+    /// Makes the call and drops its transmissions. The request it records waits for no airing, so it counts as heard at once, also
+    /// in place of one still waiting for an earlier line; a call that records none leaves the request as it was.
+    /// </summary>
     private static bool MakeSilently(AircraftState aircraft, Func<bool> makeCall)
     {
         int queuedBefore = aircraft.PendingPilotTransmissions.Count;
+        PilotPendingRequest? before = aircraft.PendingPilotRequest;
         bool made = makeCall();
         aircraft.PendingPilotTransmissions.RemoveRange(queuedBefore, aircraft.PendingPilotTransmissions.Count - queuedBefore);
+        if ((aircraft.PendingPilotRequest is { } recorded) && !ReferenceEquals(recorded, before))
+        {
+            recorded.AwaitingAir = false;
+        }
+
         return made;
     }
 }

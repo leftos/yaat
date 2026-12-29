@@ -1374,6 +1374,32 @@ public class PatternCommandHandlerTests
     }
 
     [Fact]
+    public void TryMakeTurn_360OnPatternExitUpwind_KeepsTheDepartureClimbTarget()
+    {
+        AircraftState ac = MakeAircraft();
+        PatternWaypoints wp = PatternGeometry.Compute(
+            new PatternGeometryRequest(DefaultRunway(), AircraftCategory.Jet, "", 0, PatternDirection.Left)
+            {
+                SizeOverrideNm = null,
+                AltitudeOverrideFt = null,
+                AirportRunways = null,
+                AuthoredRunway = null,
+                ActiveRunways = ActiveRunways.Empty,
+                Commanded = PatternCommanded.None,
+            }
+        );
+        ac.Phases = new PhaseList { AssignedRunway = DefaultRunway(), TrafficDirection = PatternDirection.Left };
+        ac.Phases.Add(new UpwindPhase { Waypoints = wp, DepartureClimbTargetFt = 3500 });
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Left, 360);
+
+        Assert.True(result.Success);
+        UpwindPhase resumed = Assert.IsType<UpwindPhase>(ac.Phases.Phases[ac.Phases.CurrentIndex + 1]);
+        Assert.Equal(3500, resumed.DepartureClimbTargetFt);
+    }
+
+    [Fact]
     public void TryMakeTurn_270OnDownwind_DoesNotClonePhase()
     {
         AircraftState ac = MakeAircraft();
@@ -1402,6 +1428,50 @@ public class PatternCommandHandlerTests
         // After the turn, next phase should be BasePhase (not another DownwindPhase)
         var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
         Assert.IsType<BasePhase>(remaining[0]);
+    }
+
+    private static AircraftState MakeAircraftOnPatternExitLeg(out PatternExitPhase exit)
+    {
+        AircraftState ac = MakeAircraft();
+        exit = new PatternExitPhase
+        {
+            ExitHeading = new TrueHeading(DefaultRunway().TrueHeading.Degrees + 90),
+            Direction = PatternDirection.Right,
+            ClimbTargetFt = 3500,
+        };
+        ac.Phases = new PhaseList { AssignedRunway = DefaultRunway(), TrafficDirection = PatternDirection.Right };
+        ac.Phases.Add(exit);
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+        return ac;
+    }
+
+    [Fact]
+    public void TryMakeTurn_360OnPatternExitLeg_ResumesTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out PatternExitPhase exit);
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Right, 360);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<MakeTurnPhase>(ac.Phases!.CurrentPhase);
+        var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
+        PatternExitPhase resumed = Assert.IsType<PatternExitPhase>(Assert.Single(remaining));
+        Assert.NotSame(exit, resumed);
+        Assert.Equal(exit.ExitHeading.Degrees, resumed.ExitHeading.Degrees);
+        Assert.Equal(exit.Direction, resumed.Direction);
+        Assert.Equal(3500, resumed.ClimbTargetFt);
+    }
+
+    [Fact]
+    public void TryMakeTurn_270OnPatternExitLeg_DoesNotCloneTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out _);
+
+        CommandResult result = PatternCommandHandler.TryMakeTurn(ac, TurnDirection.Right, 270);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<MakeTurnPhase>(ac.Phases!.CurrentPhase);
+        Assert.Empty(ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1));
     }
 
     // -------------------------------------------------------------------------
@@ -1889,6 +1959,23 @@ public class PatternCommandHandlerTests
         var sturn = (STurnPhase)ac.Phases.CurrentPhase;
         Assert.Equal(TurnDirection.Left, sturn.InitialDirection);
         Assert.Equal(3, sturn.Count);
+    }
+
+    [Fact]
+    public void TryMakeSTurns_OnPatternExitLeg_ResumesTheExit()
+    {
+        AircraftState ac = MakeAircraftOnPatternExitLeg(out PatternExitPhase exit);
+
+        CommandResult result = PatternCommandHandler.TryMakeSTurns(ac, TurnDirection.Left, 2);
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<STurnPhase>(ac.Phases!.CurrentPhase);
+        var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
+        PatternExitPhase resumed = Assert.IsType<PatternExitPhase>(Assert.Single(remaining));
+        Assert.NotSame(exit, resumed);
+        Assert.Equal(exit.ExitHeading.Degrees, resumed.ExitHeading.Degrees);
+        Assert.Equal(exit.Direction, resumed.Direction);
+        Assert.Equal(exit.ClimbTargetFt, resumed.ClimbTargetFt);
     }
 
     [Theory]

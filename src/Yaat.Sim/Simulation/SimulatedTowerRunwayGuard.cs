@@ -1,46 +1,53 @@
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Runways;
+using Yaat.Sim.ControllerAi.Gates;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
-using Yaat.Sim.Pilot;
+using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.Simulation;
+
+/// <summary>A takeoff clearance the simulated tower is about to give.</summary>
+/// <param name="Departure">The departure; skipped among the traffic.</param>
+/// <param name="Runway">The departure's runway.</param>
+/// <param name="Clearance">What the clearance will instruct; null to read what the departure holds.</param>
+internal sealed record TowerTakeoff(AircraftState Departure, RunwayInfo Runway, IntendedDeparture? Clearance);
 
 /// <summary>
 /// Whether the silently simulated tower may clear a departure for takeoff right now. It waits while:
 /// <list type="bullet">
 /// <item>anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway, either end
 /// (7110.65 3-9-6.a/b, 3-1-3);</item>
+/// <item>anyone else is lining up on either end of it, or has a line-up or takeoff clearance there that it is about to act on;</item>
 /// <item>an arrival to that runway is inside the controller-AI crossing gate's final gate
 /// (<see cref="RunwayCrossingGate.FinalGateNm"/> or <see cref="RunwayCrossingGate.FinalGateSeconds"/> from the threshold,
 /// 7110.65 3-10-3.a);</item>
-/// <item>the departure's wake turbulence interval behind the preceding departure from the same runway, timed from that
-/// departure's start of takeoff roll, has not run (7110.65 3-9-6.f/g);</item>
+/// <item>a wake turbulence interval behind any earlier departure from the same runway or a parallel, in either direction,
+/// has not run, by the controller-AI takeoff gate's own rules (7110.65 3-9-6, 3-9-7), judged by the departure instruction about to
+/// be given; the takeoff to come of one that is not about to make it (still on its way to its runway, or holding short with nothing
+/// just taken or pending) is not counted, while a departure it already made is;</item>
 /// <item>on a runway that physically crosses the departure runway, someone departing, landing or on it has not yet passed the
 /// intersection, or an arrival to it is inside the final gate (7110.65 3-9-8.b). An aircraft holding on the crossing runway
 /// only because it exited off another runway onto it (<see cref="RunwayOccupancy.IsOnExitRunway"/>) is not counted.</item>
 /// </list>
-/// Converging non-intersecting runways, opposite-direction and intersection-departure intervals are not checked.
+/// Converging non-intersecting runways are not checked, nor is wake turbulence behind a departure from a crossing runway.
 /// </summary>
 internal static class SimulatedTowerRunwayGuard
 {
     /// <summary>
-    /// Why <paramref name="departure"/> may not be cleared for takeoff on <paramref name="runway"/> at
-    /// <paramref name="nowSeconds"/>, naming the first aircraft that keeps it waiting; null when the runway is clear.
+    /// Why <paramref name="takeoff"/> may not be given at <paramref name="nowSeconds"/>, naming the first aircraft that keeps it
+    /// waiting; null when the runway is clear.
     /// </summary>
-    /// <param name="departure">The departure the simulated tower would clear; skipped among the traffic.</param>
-    /// <param name="runway">The departure's runway.</param>
+    /// <param name="takeoff">The departure the simulated tower would clear, its runway and its clearance.</param>
     /// <param name="traffic">Every aircraft in the world.</param>
     /// <param name="layout">The airport's ground layout, for the landing threshold and the hold-short bars; may be null.</param>
     /// <param name="nowSeconds">Scenario-elapsed seconds now, for the wake turbulence interval.</param>
     /// <returns>The reason to wait, or null.</returns>
-    public static string? ReasonToWait(
-        AircraftState departure,
-        RunwayInfo runway,
-        IReadOnlyList<AircraftState> traffic,
-        AirportGroundLayout? layout,
-        double nowSeconds
-    )
+    public static string? ReasonToWait(TowerTakeoff takeoff, IReadOnlyList<AircraftState> traffic, AirportGroundLayout? layout, double nowSeconds)
     {
+        (AircraftState departure, RunwayInfo runway, _) = takeoff;
         List<RunwayInfo> crossingRunways = IntersectingRunways(runway);
         foreach (AircraftState other in traffic)
         {
@@ -49,14 +56,17 @@ internal static class SimulatedTowerRunwayGuard
                 continue;
             }
 
-            string? reason = SameRunwayReason(other, runway, layout) ?? CrossingRunwaysReason(other, runway, crossingRunways, layout);
+            string? reason =
+                SameRunwayReason(other, runway, layout)
+                ?? ClearedForTheRunwayReason(other, runway)
+                ?? CrossingRunwaysReason(other, runway, crossingRunways, layout);
             if (reason is not null)
             {
                 return reason;
             }
         }
 
-        return WakeIntervalReason(departure, runway, traffic, nowSeconds);
+        return WakeReason(takeoff, traffic, layout, nowSeconds);
     }
 
     /// <summary>Someone on, crossing, landing on, on short final to or fouling the runway, or an arrival to it inside the final gate.</summary>
@@ -78,6 +88,34 @@ internal static class SimulatedTowerRunwayGuard
         }
 
         return IsArrivalInsideTheGate(other, runway, layout) ? $"{other.Callsign} inside the final gate for runway {end.Designator}" : null;
+    }
+
+    /// <summary>
+    /// Someone lining up on either end of the runway, or cleared to line up or take off there, whose takeoff is about to happen
+    /// (<see cref="IsTakeoffAboutToHappen"/>): two in one queue must never wait for each other. A clearance just taken at the bar counts too.
+    /// </summary>
+    private static string? ClearedForTheRunwayReason(AircraftState other, RunwayInfo runway)
+    {
+        if (!IsTakeoffAboutToHappen(other))
+        {
+            return null;
+        }
+
+        RunwayInfo? end =
+            RunwayClearance.ClearedEnd(other, runway) ?? TakeoffClearedEnd(other, runway) ?? RunwayClearance.EndGoingOnFromTheBar(other, runway);
+        return end is null ? null : $"{other.Callsign} cleared for runway {end.Designator}";
+    }
+
+    /// <summary>The end of the runway <paramref name="other"/> is cleared to take off from and has not begun to; null when neither.</summary>
+    private static RunwayInfo? TakeoffClearedEnd(AircraftState other, RunwayInfo runway)
+    {
+        if (RunwayClearance.IsClearedForTakeoff(other, runway))
+        {
+            return runway;
+        }
+
+        RunwayInfo otherEnd = RunwayClearance.OtherEndOf(runway);
+        return RunwayClearance.IsClearedForTakeoff(other, otherEnd) ? otherEnd : null;
     }
 
     /// <summary>
@@ -170,41 +208,59 @@ internal static class SimulatedTowerRunwayGuard
     }
 
     /// <summary>
-    /// The wake turbulence interval (<see cref="RunwayDepartureSeparation.DepartureWakeIntervalFor"/>) behind the preceding
-    /// departure: the other aircraft departing the same physical runway (<see cref="RunwaySpawnCall.RunwayOf"/>) whose roll
-    /// began latest (<see cref="AircraftGroundOps.TakeoffRollStartedAtSeconds"/>), while it has not run.
+    /// The wake turbulence interval the controller-AI takeoff gate would still make the departure wait: behind every earlier
+    /// departure from the runway or a parallel, in either direction (<see cref="WakeOwed.Behind"/>). Of several, the one that ends last is
+    /// named.
     /// </summary>
-    private static string? WakeIntervalReason(AircraftState departure, RunwayInfo runway, IReadOnlyList<AircraftState> traffic, double nowSeconds)
+    private static string? WakeReason(TowerTakeoff takeoff, IReadOnlyList<AircraftState> traffic, AirportGroundLayout? layout, double nowSeconds)
     {
-        AircraftState? preceding = null;
-        double precedingRollStart = double.NegativeInfinity;
-        foreach (AircraftState other in traffic)
+        (AircraftState departure, RunwayInfo runway, IntendedDeparture? clearance) = takeoff;
+        // The wake tests read neither the wind nor the clearance lag.
+        var inputs = new GateInputs
         {
-            bool sameRunway =
-                (RunwaySpawnCall.RunwayOf(other) is { } otherRunway) && RunwayDepartureSeparation.IsSamePhysicalRunway(otherRunway, runway);
-            bool later = other.Ground.TakeoffRollStartedAtSeconds is { } start && (start > precedingRollStart);
-            if (sameRunway && later && !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase))
-            {
-                preceding = other;
-                precedingRollStart = other.Ground.TakeoffRollStartedAtSeconds!.Value;
-            }
-        }
-
-        if (preceding is null)
-        {
-            return null;
-        }
-
-        DepartureWakeInterval? interval = RunwayDepartureSeparation.DepartureWakeIntervalFor(
-            RunwayDepartureSeparation.CwtCategoryOf(preceding.AircraftType),
-            RunwayDepartureSeparation.CwtCategoryOf(departure.AircraftType),
-            sameRunwayOrParallelUnder700Ft: true
-        );
-        if ((interval is null) || (nowSeconds >= precedingRollStart + interval.Seconds))
+            Runway = runway,
+            Layout = layout,
+            Aircraft = traffic,
+            AirportRunways = RunwayOccupancy.AirportRunways(runway.AirportId),
+            NowSeconds = nowSeconds,
+            LagSeconds = 0,
+            Wind = null,
+            Intended = clearance,
+        };
+        var judged = JudgedDeparture.Of(departure, inputs);
+        IEnumerable<LeaderWake> leaders = traffic
+            .Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase))
+            .Select(other => WakeOwedBy(other, judged));
+        GateBlock? longest = WakeOwed.Behind(leaders, nowSeconds);
+        if (longest is null)
         {
             return null;
         }
 
-        return $"{preceding.Callsign} began its takeoff roll {nowSeconds - precedingRollStart:0} s ago; wake interval {interval.Seconds:0} s ({interval.RuleReference})";
+        string left = (longest.OpensAtSeconds is { } opensAt) ? $"{opensAt - nowSeconds:0} s left" : "not yet timed";
+        return $"wake interval behind {longest.AircraftId}, {left} (7110.65 {longest.Rule})";
     }
+
+    /// <summary>
+    /// What the wake rules read of <paramref name="other"/>: of one whose takeoff is not about to happen
+    /// (<see cref="IsTakeoffAboutToHappen"/>), the departure it made and not the takeoff to come.
+    /// </summary>
+    private static LeaderWake WakeOwedBy(AircraftState other, JudgedDeparture judged)
+    {
+        LeaderWake wake = LeaderRows.WakeOf(other, judged);
+        return IsTakeoffAboutToHappen(other) ? wake : wake with { Awaited = null, AwaitedFromOtherEnd = null };
+    }
+
+    /// <summary>
+    /// By the phase alone: not while taxiing or crossing; holding short, at whichever bar, only with a line-up or takeoff clearance just
+    /// taken there or waiting out the pilot's reaction delay, never by one merely stored on a hold nothing has satisfied; in any other
+    /// phase it may be.
+    /// </summary>
+    private static bool IsTakeoffAboutToHappen(AircraftState other) =>
+        other.Phases?.CurrentPhase switch
+        {
+            TaxiingPhase or CrossingRunwayPhase => false,
+            HoldingShortPhase => RunwayClearance.IsGoingOnFromTheBar(other) || RunwayClearance.HasPendingEntry(other),
+            _ => true,
+        };
 }

@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Knowledge;
@@ -131,6 +132,18 @@ internal static class AiTestFixture
         );
     }
 
+    /// <summary>The jurisdiction inputs a headless host hands <see cref="PositionJurisdiction"/> for the engine's scenario.</summary>
+    public static JurisdictionInputs Jurisdiction(SimulationEngine engine, HeadlessAiStaffing staffing) =>
+        new()
+        {
+            Staffed = staffing.ActivePositions,
+            LayoutFor = engine.ResolveGroundLayout,
+            RunwaysFor = RunwayOccupancy.AirportRunways,
+            IsHumanHeld = staffing.IsHumanHeld,
+            IsAssignedToHuman = staffing.IsAssignedToHuman,
+            StudentPosition = engine.Scenario!.StudentPosition,
+        };
+
     /// <summary>A hand-built AI tick context over an explicit aircraft list at an arbitrary sim time — for rule tests that never tick physics.</summary>
     public static AiTickContext Context(
         SimulationEngine engine,
@@ -139,18 +152,22 @@ internal static class AiTestFixture
         double now,
         IReadOnlyList<ActiveConflict> conflicts,
         IAiCommandSink sink
+    ) => Context(engine, aircraft, staffed, now, conflicts, sink, new AiCoordinationBus());
+
+    /// <summary>Same, over the coordination bus the test carries from tick to tick.</summary>
+    public static AiTickContext Context(
+        SimulationEngine engine,
+        IReadOnlyList<AircraftState> aircraft,
+        IReadOnlyList<AiPositionConfig> staffed,
+        double now,
+        IReadOnlyList<ActiveConflict> conflicts,
+        IAiCommandSink sink,
+        AiCoordinationBus coordination
     )
     {
         SimScenarioState scenario = engine.Scenario!;
         var staffing = new HeadlessAiStaffing(staffed, scenario);
-        var view = AiWorldView.Build(
-            aircraft,
-            staffing.ActivePositions,
-            engine.ResolveGroundLayout,
-            RunwayOccupancy.AirportRunways,
-            staffing.IsHumanHeld,
-            staffing.IsAssignedToHuman
-        );
+        var view = AiWorldView.Build(aircraft, Jurisdiction(engine, staffing));
         return new AiTickContext
         {
             Snapshot = view.Snapshot,
@@ -159,7 +176,8 @@ internal static class AiTestFixture
             World = engine.World,
             Sink = sink,
             Staffing = staffing,
-            AiRng = new SerializableRandom(1),
+            Seed = 1,
+            Numbers = new InstructionNumbers(),
             ElapsedSeconds = now,
             Anomalies = scenario.AiAnomalies,
             Outcomes = [],
@@ -173,6 +191,7 @@ internal static class AiTestFixture
             LayoutFor = engine.ResolveGroundLayout,
             RunwaysFor = RunwayOccupancy.AirportRunways,
             RunwayInUse = new RunwayInUseState(FacilityOpsDatabase.For),
+            Coordination = coordination,
         };
     }
 

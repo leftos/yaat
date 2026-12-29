@@ -252,10 +252,6 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ClearanceObtainedAtSeconds { get; init; }
 
-    /// <summary>Scenario-elapsed seconds the aircraft first began a takeoff roll, or null. Optional — earlier snapshots restore null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? TakeoffRollStartedAtSeconds { get; init; }
-
     /// <summary>Absolute-UTC start of the Call-For-Release window, or null. Alert-only (GitHub issue #230).</summary>
     public DateTime? ReleaseWindowStartUtc { get; init; }
 

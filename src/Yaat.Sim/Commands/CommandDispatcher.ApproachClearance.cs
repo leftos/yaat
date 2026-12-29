@@ -6,6 +6,7 @@ using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Commands;
 
@@ -307,6 +308,7 @@ public static partial class CommandDispatcher
     )
     {
         aircraft.Queue.Blocks.AddRange(SupersedeForTransmission(compound, aircraft, ctx));
+        DropOnTheGoGivenBefore(compound.Blocks[0].Commands[^1], aircraft, ctx);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.CAPPClearedInPlaceLateralOnlyPhase(
@@ -332,12 +334,14 @@ public static partial class CommandDispatcher
         aircraft.Procedure.StarViaFloor = null;
         NavigationCommandHandler.DropSpeedReverts(aircraft);
         NavigationCommandHandler.RestorePublishedSpeedsOfEarlierCrossings(aircraft, ctx.TransmissionId);
+        TowerPlanWriter.ApplyApproachClearance(aircraft);
 
         return Ok($"Cleared {clearance.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(clearance.RunwayId)}");
     }
 
     /// <summary>
-    /// Runs an approach clearance (<paramref name="clear"/>), which cancels any speed assigned before it
+    /// Runs the approach clearance <paramref name="clearance"/> (<paramref name="clear"/>), which ends the on-the-go heading and
+    /// altitude given before it (<see cref="DropOnTheGoGivenBefore"/>), cancels any speed assigned before it
     /// (7110.65 5-7-1.d; AIM 4-4-12.g), and puts that speed back when it was accepted in the clearance's transmission or a
     /// later one (<see cref="NavigationCommandHandler.SpeedStandsUnderClearance"/>; 7110.65 5-7-1.c, "maintain 180 until the
     /// final approach fix, cleared ILS") or the clearance is refused. A clearance that applies leaves no crossing restriction able to revert
@@ -348,7 +352,12 @@ public static partial class CommandDispatcher
     /// cleared. When its cancel stands a crossing speed of its own transmission stays in force
     /// (<see cref="NavigationCommandHandler.KeepTransmissionCrossingSpeed"/>).
     /// </summary>
-    private static CommandResult ApplyApproachClearance(AircraftState aircraft, DispatchContext ctx, Func<CommandResult> clear)
+    private static CommandResult ApplyApproachClearance(
+        ParsedCommand clearance,
+        AircraftState aircraft,
+        DispatchContext ctx,
+        Func<CommandResult> clear
+    )
     {
         var before = FlightCommandHandler.AssignedSpeedState.Capture(aircraft);
         bool speedStands = NavigationCommandHandler.SpeedStandsUnderClearance(aircraft, ctx.TransmissionId);
@@ -359,6 +368,7 @@ public static partial class CommandDispatcher
             return result;
         }
 
+        DropOnTheGoGivenBefore(clearance, aircraft, ctx);
         NavigationCommandHandler.DropSpeedReverts(aircraft);
         NavigationCommandHandler.RestorePublishedSpeedsOfEarlierCrossings(aircraft, ctx.TransmissionId);
         if (speedStands)

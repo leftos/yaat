@@ -507,6 +507,14 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     public void ShowNoteFlyout(string callsign, string currentNote, Func<string, Task> sendCommand) =>
         MenuPopups.ShowNote(anchor, callsign, currentNote, sendCommand);
 
+    /// <summary>Opens the flag popup; the flag stands at the second this is called, however long the note takes to type.</summary>
+    public void ShowFlagFlyout(string callsign)
+    {
+        double timeSeconds = main.ScenarioElapsedSeconds;
+        long run = main.RunNumber;
+        MenuPopups.ShowFlag(anchor, callsign, timeSeconds, note => main.SendFlagAsync(timeSeconds, note, callsign, run));
+    }
+
     public void OpenFlightPlanEditor(string callsign) => OpenFlightPlanEditor(main, aircraft, callsign);
 
     /// <summary>

@@ -1,12 +1,17 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
+using Yaat.Sim.Tests.ControllerAi;
 
 namespace Yaat.Sim.Tests.Pilot;
 
@@ -835,20 +840,20 @@ public class M102AirborneCheckInTests
         Assert.Equal(expected, PilotResponder.BearingToCardinal8(bearingDeg));
 
     [Theory]
-    [InlineData(0, "northbound")]
-    [InlineData(44.9, "northbound")]
-    [InlineData(45.1, "eastbound")]
-    [InlineData(90, "eastbound")]
-    [InlineData(134.9, "eastbound")]
-    [InlineData(135.1, "southbound")]
-    [InlineData(180, "southbound")]
-    [InlineData(224.9, "southbound")]
-    [InlineData(225.1, "westbound")]
-    [InlineData(270, "westbound")]
-    [InlineData(314.9, "westbound")]
-    [InlineData(315.1, "northbound")]
-    [InlineData(359.9, "northbound")]
-    public void HeadingToBoundCardinal_QuantizesCorrectly(double headingDeg, string expected) =>
+    [InlineData(0, CompassPoint.North)]
+    [InlineData(44.9, CompassPoint.North)]
+    [InlineData(45.1, CompassPoint.East)]
+    [InlineData(90, CompassPoint.East)]
+    [InlineData(134.9, CompassPoint.East)]
+    [InlineData(135.1, CompassPoint.South)]
+    [InlineData(180, CompassPoint.South)]
+    [InlineData(224.9, CompassPoint.South)]
+    [InlineData(225.1, CompassPoint.West)]
+    [InlineData(270, CompassPoint.West)]
+    [InlineData(314.9, CompassPoint.West)]
+    [InlineData(315.1, CompassPoint.North)]
+    [InlineData(359.9, CompassPoint.North)]
+    public void HeadingToBoundCardinal_QuantizesCorrectly(double headingDeg, CompassPoint expected) =>
         Assert.Equal(expected, PilotResponder.HeadingToBoundCardinal(headingDeg));
 
     // ─────────────────────────────────────────────────────────────────────
@@ -996,6 +1001,153 @@ public class M102AirborneCheckInTests
 
         Assert.Empty(ac.PendingPilotTransmissions);
         Assert.False(ac.HasMadeInitialContact);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TickAirborneCheckIn_PatternTrafficTunedToNothingWithARadarStudent_DoesNotFire(bool inEffect)
+    {
+        // Closed traffic stays with the tower, whatever the pilot is tuned to: no initial call to the radar student.
+        (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        // Closed traffic is in effect at once; an option given early waits for its runway operation. Both keep the circuit.
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Keep,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: inEffect,
+            ClosedTraffic.Assigned
+        );
+        // The closed-traffic takeoff's initial climb, the circuit a CTO MLT gives it still ahead.
+        StartPhases(
+            ac,
+            runway,
+            new InitialClimbPhase { Departure = new DefaultDeparture(), CruiseAltitude = 1500 },
+            new UpwindPhase(),
+            new CrosswindPhase(),
+            new DownwindPhase(),
+            new BasePhase(),
+            new FinalApproachPhase()
+        );
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.False(ac.HasMadeInitialContact);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_PatternTrafficVectoredOutOfThePattern_CallsTheStudent()
+    {
+        // The vector cleared the circuit: the closed-traffic plan stands, but the aircraft no longer flies the pattern.
+        (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Keep,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.Assigned
+        );
+        Assert.Null(ac.Phases);
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_ClearedForAnApproachFarOut_CallsTheStudent()
+    {
+        // An approach clearance writes a full stop far out: the aircraft is not yet the tower's.
+        (AircraftState ac, SimScenarioState sc) = ArrivalWithAFullStopPlan(new ApproachNavigationPhase { Fixes = [] });
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_FullStopOnFinal_DoesNotFire()
+    {
+        (AircraftState ac, SimScenarioState sc) = ArrivalWithAFullStopPlan(new FinalApproachPhase());
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.False(ac.HasMadeInitialContact);
+    }
+
+    [Theory]
+    [InlineData("TG")]
+    [InlineData("COPT")]
+    public void TickAirborneCheckIn_ClearedForTheOptionFarOut_CallsTheStudent(string option)
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.OnFinalAtOak, zoa, 7, []);
+        AircraftState ac = engine.FindAircraft(AiTestFixture.Callsign)!;
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        ac.Position = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            25
+        );
+        ac.TrueHeading = runway.TrueHeading;
+        ac.Altitude = 6000;
+        CommandResult approach = engine.SendCommand(AiTestFixture.Callsign, "CAPP I30 OAK");
+        Assert.True(approach.Success, approach.Message);
+        CommandResult cleared = engine.SendCommand(AiTestFixture.Callsign, option);
+        Assert.True(cleared.Success, cleared.Message);
+        Assert.IsType<ApproachNavigationPhase>(ac.Phases?.CurrentPhase);
+        Assert.Equal(AfterRunway.Keep, ac.TowerPlan?.AfterRunway);
+        ac.TunedPosition = null;
+        SimScenarioState sc = MakeScenario("APP", primaryAirport: "KOAK");
+        sc.StudentPosition = ApproachStudent;
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        Assert.Contains(ac.PendingPilotTransmissions, call => call.IsInitialContact);
+        Assert.True(ac.HasMadeInitialContact);
+    }
+
+    /// <summary>A radar-student arrival 25 NM out on the KOAK 30 course, under a full-stop plan, flying <paramref name="phase"/>.</summary>
+    private static (AircraftState Aircraft, SimScenarioState Scenario) ArrivalWithAFullStopPlan(Phase phase)
+    {
+        (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        ac.Position = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            25
+        );
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.FullStop,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: false,
+            ClosedTraffic.None
+        );
+        StartPhases(ac, runway, phase);
+        return (ac, sc);
+    }
+
+    private static void StartPhases(AircraftState ac, RunwayInfo runway, params Phase[] phases)
+    {
+        ac.Phases = new PhaseList { AssignedRunway = runway };
+        foreach (Phase phase in phases)
+        {
+            ac.Phases.Add(phase);
+        }
+
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
     }
 
     [Fact]
@@ -1165,6 +1317,31 @@ public class M102AirborneCheckInTests
     }
 
     [Fact]
+    public void TickAirborneCheckIn_TunedToItsOwnAiStaffedTrackOwner_SopPasses_CallsAndRetunes()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        // As the unstaffed case, with the owner AI-staffed: the pilot was auto-tracked to it (no AI controller's CT moved it),
+        // so the SOP-gated check-in with the student still happens.
+        (AircraftState ac, SimScenarioState sc, _, TrackOwner approach) = SfoTowerSetup(zoa);
+        sc.ArtccConfig = zoa;
+        sc.SetAiStaffedPositions([TestAiPositions.FromCatalog(zoa, "SFO", "SFO_B_APP")]);
+        Assert.Contains(sc.PilotContacts.Positions, p => (p.Agent == PilotAnsweringAgent.ControllerAi) && (p.Owner?.Callsign == "SFO_B_APP"));
+        ac.TunedPosition = approach;
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("SFO", SfoPos));
+
+        PilotTransmission call = Assert.Single(ac.PendingPilotTransmissions);
+        Assert.True(call.IsInitialContact);
+        Assert.True(ac.HasMadeInitialContact);
+        Assert.Null(ac.TunedPosition);
+        Assert.Empty(ac.PendingWarnings);
+    }
+
+    [Fact]
     public void TickAirborneCheckIn_HeldThenAccepted_CallsTheStudent()
     {
         (AircraftState ac, SimScenarioState sc) = TunedSetup(UnstaffedCenter);
@@ -1181,20 +1358,27 @@ public class M102AirborneCheckInTests
     }
 
     [Fact]
-    public void TickAirborneCheckIn_TunedToAnAiStaffedPosition_CallsTheStudent()
+    public void TickAirborneCheckIn_TunedToAnAiStaffedTower_HoldsTheCallUntilTheTowerTransfersIt()
     {
         if (TestArtccConfig.LoadZoa() is not { } zoa)
         {
             return;
         }
 
-        (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
-        sc.ArtccConfig = zoa;
-        sc.SetAiStaffedPositions([TestAiPositions.OakTower(zoa)]);
-        TrackOwner? aiTower = Assert.Single(sc.PilotContacts.Positions, p => p.Agent == PilotAnsweringAgent.ControllerAi).Owner;
-        Assert.NotNull(aiTower);
-        ac.TunedPosition = aiTower;
+        (AircraftState ac, SimScenarioState sc, TrackOwner aiTower) = AiTowerTunedSetup(zoa);
+        DepartingOak30(ac, 0.2);
 
+        // The AI Tower transfers the departure about half a mile past the runway end (7110.65 3-9-3.b.1): until then the call waits.
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.False(ac.HasMadeInitialContact);
+        Assert.Equal(aiTower, ac.TunedPosition);
+        // The hold is the expected handoff, not a fault: the instructor is not warned.
+        Assert.Empty(ac.PendingWarnings);
+        Assert.False(ac.AirborneCheckInHeldWarned);
+
+        // The tower's CT names the student: the pilot is on the student's frequency and checks in.
+        ac.TunedPosition = null;
         PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
 
         PilotTransmission call = Assert.Single(ac.PendingPilotTransmissions);
@@ -1202,5 +1386,180 @@ public class M102AirborneCheckInTests
         Assert.True(ac.HasMadeInitialContact);
         Assert.Null(ac.TunedPosition);
         Assert.Empty(ac.PendingWarnings);
+    }
+
+    [Theory]
+    [InlineData("vfr")]
+    [InlineData("helicopter")]
+    public void TickAirborneCheckIn_TunedToAnAiStaffedTower_DepartureTheTowerDoesNotTransfer_CallsTheStudentAtLiftoff(string kind)
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        (AircraftState ac, SimScenarioState sc, _) = AiTowerTunedSetup(zoa);
+        DepartingOak30(ac, 0.2);
+        if (kind == "vfr")
+        {
+            ac.FlightPlan.FlightRules = "VFR";
+        }
+        else
+        {
+            ac.AircraftType = "S76";
+            Assert.Equal(AircraftCategory.Helicopter, AircraftCategorization.Categorize(ac.AircraftType));
+        }
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_AirborneSpawnTunedToAnAiStaffedTower_CallsTheStudentAtOnce()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        // No departure phase off an OAK runway: the tower never watches it, so nothing would ever transfer it.
+        (AircraftState ac, SimScenarioState sc, _) = AiTowerTunedSetup(zoa);
+        Assert.Null(ac.Phases);
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_DepartureTunedToAnAiStaffedTower_CallsTheStudentOncePastTheTowersWatchRadius()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        (AircraftState ac, SimScenarioState sc, TrackOwner aiTower) = AiTowerTunedSetup(zoa);
+        DepartingOak30(ac, HandToDepartureRule.WatchRadiusNm - 0.5);
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.Equal(aiTower, ac.TunedPosition);
+
+        // Past the watch radius with no transfer (none found, a human-assigned aircraft, a brain reset): the pilot calls the student.
+        RunwayInfo runway = ac.Phases!.AssignedRunway!;
+        ac.Position = GeoMath.ProjectPoint(
+            new LatLon(runway.EndLatitude, runway.EndLongitude),
+            runway.TrueHeading,
+            HandToDepartureRule.WatchRadiusNm + 0.5
+        );
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_IfrMissedApproachWithNoAiTower_CallsTheStudentOncePastTheThresholdAndHalfAMileClear()
+    {
+        // No AI Tower to transfer it: the missed approach is an arrival until it crosses the landing threshold (7110.65 4-8-12),
+        // so the call waits only until the transfer point.
+        AircraftState ac = MakeAircraft("AAL123", altitude: 1500);
+        RunwayInfo runway = MissedApproachOffOak30(ac);
+        SimScenarioState sc = MakeScenario("APP", primaryAirport: "KOAK");
+        ac.Position = GeoMath.ProjectPoint(
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
+            new TrueHeading(runway.TrueHeading.Degrees + 180),
+            1.5
+        );
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.False(ac.HasMadeInitialContact);
+
+        ac.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    [Fact]
+    public void TickAirborneCheckIn_IfrMissedApproachTunedToAnAiStaffedTower_HoldsTheCallPastTheThresholdUntilTheTowerTransfersIt()
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        (AircraftState ac, SimScenarioState sc, TrackOwner aiTower) = AiTowerTunedSetup(zoa);
+        RunwayInfo runway = MissedApproachOffOak30(ac);
+        ac.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, 0.6);
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.Equal(aiTower, ac.TunedPosition);
+        Assert.Empty(ac.PendingWarnings);
+
+        // The tower's CT names the student: the pilot is on the student's frequency and checks in.
+        ac.TunedPosition = null;
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        AssertCheckedInWithTheStudent(ac);
+    }
+
+    /// <summary>The plan a missed approach off an instrument approach to KOAK 30 writes (TowerPlanWriter.ApplyGoAround).</summary>
+    private static RunwayInfo MissedApproachOffOak30(AircraftState ac)
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Transfer,
+            TransferAt.PastThreshold,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.None
+        );
+        return runway;
+    }
+
+    /// <summary>The approach-student scenario with the AI OAK_TWR staffed and the pilot tuned to it.</summary>
+    private static (AircraftState Aircraft, SimScenarioState Scenario, TrackOwner AiTower) AiTowerTunedSetup(ArtccConfigRoot zoa)
+    {
+        (AircraftState ac, SimScenarioState sc) = TunedSetup(null);
+        sc.ArtccConfig = zoa;
+        sc.SetAiStaffedPositions([TestAiPositions.OakTower(zoa)]);
+        TrackOwner? aiTower = Assert.Single(sc.PilotContacts.Positions, p => p.Agent == PilotAnsweringAgent.ControllerAi).Owner;
+        Assert.NotNull(aiTower);
+        ac.TunedPosition = aiTower;
+        return (ac, sc, aiTower);
+    }
+
+    /// <summary>
+    /// Puts the aircraft in its initial climb off KOAK 30, that far past the runway end along its course, with the plan a CTO
+    /// writes: transferred about half a mile past the runway end, in effect at once (<see cref="AircraftState.TowerPlan"/>).
+    /// </summary>
+    private static void DepartingOak30(AircraftState ac, double pastEndNm)
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("OAK", "30") ?? throw new InvalidOperationException("OAK 30 not in navdata");
+        ac.TowerPlan = new TowerPlan(
+            AfterRunway.Transfer,
+            TransferAt.RunwayEndHalfMile,
+            runway,
+            ac.RunwayOperationCount,
+            Immediate: true,
+            ClosedTraffic.None
+        );
+        ac.Position = GeoMath.ProjectPoint(new LatLon(runway.EndLatitude, runway.EndLongitude), runway.TrueHeading, pastEndNm);
+        ac.Phases = new PhaseList { AssignedRunway = runway };
+        ac.Phases.Add(new InitialClimbPhase { Departure = new DefaultDeparture(), CruiseAltitude = 5000 });
+        ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+    }
+
+    private static void AssertCheckedInWithTheStudent(AircraftState ac)
+    {
+        PilotTransmission call = Assert.Single(ac.PendingPilotTransmissions);
+        Assert.True(call.IsInitialContact);
+        Assert.True(ac.HasMadeInitialContact);
+        Assert.Null(ac.TunedPosition);
+        Assert.False(ac.AirborneCheckInHeldWarned);
     }
 }

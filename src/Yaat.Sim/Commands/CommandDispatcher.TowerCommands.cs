@@ -6,6 +6,7 @@ using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Situation;
 
 namespace Yaat.Sim.Commands;
 
@@ -22,6 +23,12 @@ public static partial class CommandDispatcher
     {
         CommandResult? result = TryApplyTowerCommandCore(command, aircraft, currentPhase, ctx, firedFromQueue);
         EmitProcedureAdvisory(result, aircraft, ctx);
+
+        // The sentinel only asks for the phase chain to be cleared; the command then applies through ApplyCommand, which writes.
+        if ((result is { Success: true }) && !ReferenceEquals(result, PhaseShouldBeCleared))
+        {
+            TowerPlanWriter.Apply(aircraft, command);
+        }
 
         // Any tower or ground instruction ends a CLANDF rollout's licence to backtrack on its own: from here the
         // controller directs the aircraft (AIM 4-3-21.a).
@@ -425,13 +432,13 @@ public static partial class CommandDispatcher
             }
 
             case ClearedToLandCommand ctl:
-                return PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryClearedToLand(ctl, aircraft, ctx), ctl, aircraft, ctx);
 
-            case ForceLandingCommand:
-                return PatternCommandHandler.TryForceLanding(aircraft, ctx);
+            case ForceLandingCommand force:
+                return EndingOnTheGo(PatternCommandHandler.TryForceLanding(aircraft, ctx), force, aircraft, ctx);
 
             case LandAndHoldShortCommand lahso:
-                return PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, groundLayout, ctx);
+                return EndingOnTheGo(PatternCommandHandler.TryLandAndHoldShort(lahso, aircraft, groundLayout, ctx), lahso, aircraft, ctx);
 
             case CancelLandingClearanceCommand:
                 return PatternCommandHandler.TryCancelLandingClearance(aircraft);
@@ -447,7 +454,7 @@ public static partial class CommandDispatcher
                     return new CommandResult(false, gaGate.Reason ?? "unable to go around from the current phase");
                 }
 
-                return PatternCommandHandler.TryGoAround(ga, aircraft, ctx.GroundLayout);
+                return GoAround(ga, aircraft, ctx);
 
             // Pattern entry commands
             case EnterLeftDownwindCommand eld:
