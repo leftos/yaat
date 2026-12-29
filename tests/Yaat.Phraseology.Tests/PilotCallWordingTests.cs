@@ -26,7 +26,7 @@ public class PilotCallWordingTests
     [Fact]
     public void ReadyToTaxi_NamesThePlaceAtisAndDestination() =>
         AssertSays(
-            new Request(RequestKind.ReadyToTaxi, new Place.AtStand(StandNoun.Gate, "F8"), 'A', ToNapa),
+            new Request(RequestKind.ReadyToTaxi, new CallPlace.AtStand(StandNoun.Gate, "F8"), 'A', ToNapa),
             "Oakland Ground, at gate F8, with information Alpha, VFR to Napa Airport, ready to taxi.",
             "Oakland Ground, november five at gate foxtrot eight, with information Alpha, VFR to Napa Airport, ready to taxi."
         );
@@ -34,7 +34,7 @@ public class PilotCallWordingTests
     [Fact]
     public void ReadyToTaxi_WithNoAtisOrDestination_SaysNeither() =>
         AssertSays(
-            new Request(RequestKind.ReadyToTaxi, new Place.Ramp(), null, null),
+            new Request(RequestKind.ReadyToTaxi, new CallPlace.Ramp(), null, null),
             "Oakland Ground, at the ramp, ready to taxi.",
             "Oakland Ground, november five at the ramp, ready to taxi."
         );
@@ -42,7 +42,7 @@ public class PilotCallWordingTests
     [Fact]
     public void TaxiToParking_LeavesTheDestinationOut() =>
         AssertSays(
-            new Request(RequestKind.TaxiToParking, new Place.OnTaxiway("B6"), 'z', ToNapa),
+            new Request(RequestKind.TaxiToParking, new CallPlace.OnTaxiway("B6"), 'z', ToNapa),
             "Oakland Ground, on taxiway B6, with information Zulu, request taxi to parking.",
             "Oakland Ground, november five on taxiway bravo six, with information Zulu, request taxi to parking."
         );
@@ -50,7 +50,7 @@ public class PilotCallWordingTests
     [Fact]
     public void Pushback_LeavesTheDestinationOut() =>
         AssertSays(
-            new Request(RequestKind.Pushback, new Place.AtStand(StandNoun.Parking, "GA13"), 'A', ToNapa),
+            new Request(RequestKind.Pushback, new CallPlace.AtStand(StandNoun.Parking, "GA13"), 'A', ToNapa),
             "Oakland Ground, at parking GA13, with information Alpha, request pushback.",
             "Oakland Ground, november five at parking golf alpha one three, with information Alpha, request pushback."
         );
@@ -58,7 +58,7 @@ public class PilotCallWordingTests
     [Fact]
     public void StillWaitingOnPushback_PutsACommaAfterTheCallsign() =>
         AssertSays(
-            new StillWaitingOnPushback(new Place.AtStand(StandNoun.Gate, "29")),
+            new StillWaitingOnPushback(new CallPlace.AtStand(StandNoun.Gate, "29")),
             "Oakland Ground, still waiting on pushback at gate 29.",
             "Oakland Ground, november five, still waiting on pushback at gate two nine."
         );
@@ -86,17 +86,21 @@ public class PilotCallWordingTests
         Assert.Equal("Oakland Ground, runway 1, ready.", said.Written);
     }
 
-    public static TheoryData<Place, string, string> Places() =>
+    public static TheoryData<CallPlace, string, string> Places() =>
         new()
         {
-            { new Place.Ramp(), "at the ramp", "at the ramp" },
-            { new Place.AtStand(StandNoun.None, "KILO RAMP"), "at KILO RAMP", "at kilo ramp" },
-            { new Place.AtStand(StandNoun.Spot, "9"), "at spot 9", "at spot nine" },
-            { new Place.PushedBackFrom(StandNoun.Gate, "B22"), "pushed back from gate B22", "pushed back from gate bravo two two" },
-            { new Place.OnTaxiway("AA"), "on taxiway AA", "on taxiway alpha alpha" },
-            { new Place.HoldingShortAt(new HoldTarget(true, "01L", "1L"), "A"), "holding short of 1L at A", "holding short of one left at alpha" },
+            { new CallPlace.Ramp(), "at the ramp", "at the ramp" },
+            { new CallPlace.AtStand(StandNoun.None, "KILO RAMP"), "at KILO RAMP", "at kilo ramp" },
+            { new CallPlace.AtStand(StandNoun.Spot, "9"), "at spot 9", "at spot nine" },
+            { new CallPlace.PushedBackFrom(StandNoun.Gate, "B22"), "pushed back from gate B22", "pushed back from gate bravo two two" },
+            { new CallPlace.OnTaxiway("AA"), "on taxiway AA", "on taxiway alpha alpha" },
             {
-                new Place.HoldingShortAt(new HoldTarget(false, "TC", "TC"), "T41W"),
+                new CallPlace.HoldingShortAt(new HoldTarget(true, "01L", "1L"), "A"),
+                "holding short of 1L at A",
+                "holding short of one left at alpha"
+            },
+            {
+                new CallPlace.HoldingShortAt(new HoldTarget(false, "TC", "TC"), "T41W"),
                 "holding short of TC at T41W",
                 "holding short of tango charlie at tango four one whiskey"
             },
@@ -104,7 +108,7 @@ public class PilotCallWordingTests
 
     [Theory]
     [MemberData(nameof(Places))]
-    public void Place_ReadsInBothForms(Place place, string written, string spoken) =>
+    public void Place_ReadsInBothForms(CallPlace place, string written, string spoken) =>
         Assert.Equal(new Said(written, spoken), PilotCallWording.PlaceWords(place));
 
     [Theory]
@@ -114,11 +118,11 @@ public class PilotCallWordingTests
     [InlineData("SPOT", "SPOT")]
     [InlineData("SPOTA", "SPOTA")]
     public void SpotName_DropsARepeatedNounFromTheWrittenForm(string name, string written) =>
-        Assert.Equal($"at spot {written}", PilotCallWording.PlaceWords(new Place.AtStand(StandNoun.Spot, name)).Written);
+        Assert.Equal($"at spot {written}", PilotCallWording.PlaceWords(new CallPlace.AtStand(StandNoun.Spot, name)).Written);
 
     [Fact]
     public void StandName_UnderAnotherNoun_KeepsItsSpotWord() =>
-        Assert.Equal("at gate SPOT7", PilotCallWording.PlaceWords(new Place.AtStand(StandNoun.Gate, "SPOT7")).Written);
+        Assert.Equal("at gate SPOT7", PilotCallWording.PlaceWords(new CallPlace.AtStand(StandNoun.Gate, "SPOT7")).Written);
 
     [Theory]
     [InlineData(null, "")]
@@ -132,15 +136,15 @@ public class PilotCallWordingTests
     {
         PilotCallItem[] items =
         [
-            new Request(RequestKind.Pushback, new Place.Ramp(), null, null),
-            new StillWaitingOnPushback(new Place.Ramp()),
+            new Request(RequestKind.Pushback, new CallPlace.Ramp(), null, null),
+            new StillWaitingOnPushback(new CallPlace.Ramp()),
             new HoldingShortReady("28R"),
             new LinedUpReady("28R"),
         ];
 
         Assert.Equal(Kinds(typeof(PilotCallItem)), items.Select(i => i.GetType().Name).Order());
         Assert.All(items, AssertSaysMoreThanItsFrame);
-        Assert.All(Enum.GetValues<RequestKind>(), kind => AssertSaysMoreThanItsFrame(new Request(kind, new Place.Ramp(), null, null)));
+        Assert.All(Enum.GetValues<RequestKind>(), kind => AssertSaysMoreThanItsFrame(new Request(kind, new CallPlace.Ramp(), null, null)));
     }
 
     private static void AssertSaysMoreThanItsFrame(PilotCallItem item)
@@ -154,9 +158,9 @@ public class PilotCallWordingTests
     [Fact]
     public void EveryPlace_IsCoveredAndHasWords()
     {
-        List<Place> places = [.. Places().Select(row => row.Data.Item1)];
+        List<CallPlace> places = [.. Places().Select(row => row.Data.Item1)];
 
-        Assert.Equal(Kinds(typeof(Place)), places.Select(p => p.GetType().Name).Distinct().Order());
+        Assert.Equal(Kinds(typeof(CallPlace)), places.Select(p => p.GetType().Name).Distinct().Order());
         Assert.All(places, place => Assert.NotEmpty(PilotCallWording.PlaceWords(place).Spoken));
     }
 

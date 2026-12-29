@@ -27,14 +27,14 @@ public static class PilotCallWording
     /// <summary>The words for where a pilot calls from: "at gate F8", "holding short of C at T41W".</summary>
     /// <param name="place">The place.</param>
     /// <returns>The written and the spoken text.</returns>
-    public static Said PlaceWords(Place place) =>
+    public static Said PlaceWords(CallPlace place) =>
         place switch
         {
-            Place.Ramp => new Said("at the ramp", "at the ramp"),
-            Place.AtStand stand => Stand("at", stand.Noun, stand.Name),
-            Place.PushedBackFrom pushed => Stand("pushed back from", pushed.Noun, pushed.Name),
-            Place.OnTaxiway on => new Said($"on taxiway {on.Taxiway}", $"on taxiway {NameWords.Taxiway(on.Taxiway)}"),
-            Place.HoldingShortAt hold => HoldingShort(hold),
+            CallPlace.Ramp => new Said("at the ramp", "at the ramp"),
+            CallPlace.AtStand stand => Stand("at", stand.Noun, stand.Name),
+            CallPlace.PushedBackFrom pushed => Stand("pushed back from", pushed.Noun, pushed.Name),
+            CallPlace.OnTaxiway on => new Said($"on taxiway {on.Taxiway}", $"on taxiway {NameWords.Taxiway(on.Taxiway)}"),
+            CallPlace.HoldingShortAt hold => HoldingShort(hold),
             _ => throw new ArgumentException($"Unknown place {place.GetType().Name}", nameof(place)),
         };
 
@@ -111,7 +111,7 @@ public static class PilotCallWording
         return new Said($"{preposition} {WithNoun(written, word)}", $"{preposition} {WithNoun(NameWords.DestinationName(name, word), word)}");
     }
 
-    private static Said HoldingShort(Place.HoldingShortAt hold)
+    private static Said HoldingShort(CallPlace.HoldingShortAt hold)
     {
         string spoken = hold.Target.IsRunway ? NameWords.Runway(hold.Target.Name) : NameWords.Taxiway(hold.Target.Name);
         return new Said(

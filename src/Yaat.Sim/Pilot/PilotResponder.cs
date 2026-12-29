@@ -2324,14 +2324,14 @@ public static partial class PilotResponder
         return (said.Written, said.Spoken);
     }
 
-    private static Place PlaceOf(ReadyToTaxiLocation location) =>
+    private static CallPlace PlaceOf(ReadyToTaxiLocation location) =>
         location.Kind switch
         {
-            ReadyToTaxiLocationKind.Ramp => new Place.Ramp(),
-            ReadyToTaxiLocationKind.Stand or ReadyToTaxiLocationKind.Spot => new Place.AtStand(NounOf(location), location.Name),
-            ReadyToTaxiLocationKind.PushedBackFrom => new Place.PushedBackFrom(NounOf(location), location.Name),
-            ReadyToTaxiLocationKind.Taxiway => new Place.OnTaxiway(location.Name),
-            ReadyToTaxiLocationKind.HoldingShort => new Place.HoldingShortAt(HoldTargetOf(location.Name), location.Taxiway),
+            ReadyToTaxiLocationKind.Ramp => new CallPlace.Ramp(),
+            ReadyToTaxiLocationKind.Stand or ReadyToTaxiLocationKind.Spot => new CallPlace.AtStand(NounOf(location), location.Name),
+            ReadyToTaxiLocationKind.PushedBackFrom => new CallPlace.PushedBackFrom(NounOf(location), location.Name),
+            ReadyToTaxiLocationKind.Taxiway => new CallPlace.OnTaxiway(location.Name),
+            ReadyToTaxiLocationKind.HoldingShort => new CallPlace.HoldingShortAt(HoldTargetOf(location.Name), location.Taxiway),
             _ => throw new ArgumentOutOfRangeException(nameof(location), location.Kind, "Unknown location kind"),
         };
 
