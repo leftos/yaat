@@ -260,13 +260,13 @@ or proactive timers (M10.4):
 Fired by phase entry hooks (or after a short delay) when `SoloTrainingMode` is on. Both IFR
 and VFR aircraft fire these — VFR ramp departures call ground too, etc. Templates live in
 `PilotResponder` (`BuildReadyToTaxi`, `BuildHoldingShortReady`, `BuildLinedUpReady`,
-`BuildOnFinal`).
+`BuildOnFinal`); the ready-to-taxi, holding-short and lined-up words come from `PilotCallWording` in `src/Yaat.Phraseology/`.
 
 The ATIS letter comes from `PilotResponder.ResolvePrimaryFieldAtisLetter` (the scenario's `AtisLetter`, defaulting to Alpha), and the ", with information X" clause is dropped when the ARTCC config has no ATIS position at the primary field.
 
 | Phase | Trigger | Template |
 |---|---|---|
-| `AtParkingPhase` | 5 s after spawn | `"[N696CL] ground, november six niner six charlie lima at the FBO ramp, with information Alpha, ready to taxi."` |
+| `AtParkingPhase` | 5 s after spawn | `"[N696CL] ground, november six niner six charlie lima at the ramp, with information Alpha, ready to taxi."` |
 | `HoldingShortPhase` (DestinationRunway reason — the assigned departure runway, not an intermediate crossing) | `OnStart` | `"[N696CL] tower, november six niner six charlie lima holding short runway two eight right, ready for departure."` |
 | `LinedUpAndWaitingPhase` | 90 s after entry, no `DepartureClearance` (FAA controller-reassert interval) | `"[N696CL] tower, november six niner six charlie lima runway two eight right, ready."` |
 | `FinalApproachPhase` (spawn-on-final, IFR with active approach) | `OnStart`, gated by `!HasMadeInitialContact` | `"[AAL123] tower, american one twenty three, ILS two eight right."` |
