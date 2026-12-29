@@ -4,7 +4,6 @@
 
 ## Do first
 
-- [ ] YAAT-4547 TerminalFlagMenuTests fails now and then: the navigation data message overwrites the status text — Urgent · Controller AI (feat/controller-ai)
 - [ ] YAAT-4551 Two UI test assemblies crashed at start on the Windows builder: Win32Exception, access is denied — Urgent · Gate, test-all and CI runs
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 - [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
@@ -67,7 +66,6 @@
   - [ ] YAAT-4428 An AI controller briefs the human who takes over its position · ships when ready
   - [ ] YAAT-4429 AI Ground and Local handle helicopters: air-taxi, ramp departures and landings at the ramp or a taxiway · ships when ready
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
-  - [ ] YAAT-4463 Shared AI core step 6: the route service and the taxi choice move
   - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
@@ -304,7 +302,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (20/40 done)
+### 1 Defects (20/41 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -351,6 +349,7 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
 - [ ] YAAT-4548 Auto-cross of inactive runways clears every crossing when no active runway is listed
+- [ ] YAAT-4553 FOLLOWG pairs a runway's hold-short bars by order, not by side
 
 ### 2 Refinements and rulings (9/10 done)
 
@@ -387,6 +386,7 @@
 - [ ] YAAT-3549 Bare CROSS EXP marks pick hold shorts in list order, not route order
 - [ ] YAAT-3551 RES naming the held runway both to cross and to hold short re-arms the bar and releases anyway
 - [ ] YAAT-3716 Apply an HS given ahead of a TAXI in one transmission to the new taxi route
+- [ ] YAAT-4555 TAXI C B R B at Oakland ignores R and drives straight down B
 
 ## Server: CRC, ERAM, vEDST and rooms
 
@@ -1582,6 +1582,7 @@
 - [ ] YAAT-4472 Stands stay cut off after filleting because the only corner onto them is an arc too tight to steer (35 stands, EWR A pier)
 - [ ] YAAT-4474 Stands stay cut off after filleting because cuts of neighbouring junctions cross or both corners were dropped (LEX 10, EWR H1, JLN GA17)
 - [ ] YAAT-4477 Airport maps hold taxiway points far from the field (ANC K 166,000 ft, CMH C8 48.7 million ft from the junction)
+- [ ] YAAT-4556 UPS arrivals at Oakland park on the north field and Redding Caravans at passenger gates
 
 ## Scenarios, spawning and fleets
 
@@ -1840,6 +1841,9 @@
 - [ ] YAAT-4513 A departure that spawns lined up is cleared for takeoff without a runway or wake check
 - [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
 - [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
+- [ ] YAAT-4552 AI Ground looks at a runway crossing again when the aircraft gets there · ships when ready
+- [ ] YAAT-4554 A heavy that breaks off its approach short of the runway still costs the next departure its wake wait · ships when ready
+- [ ] YAAT-4557 Add an early-morning Oakland cargo scenario, both ways on B, to the AI Ground soak · ships when ready
 
 ## Solo training: simulated controllers and call-ups
 
@@ -2302,7 +2306,7 @@
 - [ ] YAAT-271 Use linear release add in the yaat-nextup profile; note test-all's silent test phase
 - [ ] YAAT-350 Correct three stale speech-pipeline comments and doc lines (LocalLlmService CUDA, ScenarioCallsignExtractor prompt, LM-Kit csproj note)
 - [ ] YAAT-422 Fix doc drift: PostPhysics step count, JsonIgnore field list, stray User Guide item
-- [ ] YAAT-472 Cut the context every yaat session and subagent loads: CLAUDE.md and the architecture index
+- [ ] YAAT-472 Cut the context every yaat session and subagent loads: CLAUDE.md and the architecture index · ships when ready
 - [ ] YAAT-531 Re-read the four drifted docs the 2026-10-08 scan found outside YAAT-126
 - [ ] YAAT-579 Write yaat's agent overlays (docs/agents/implementer.md and siblings)
 - [ ] YAAT-1013 Boil settled mocks down to a decision record and a rebuild recipe
