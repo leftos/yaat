@@ -62,7 +62,8 @@ The sum for a jet from the hold short (26 + 31 = 57 s to airborne) agrees with N
 
 - **A cleared departure** that has not rolled closes it when held for release, when it has a crossing left, or once its latest roll start is past.
 - **Traffic to tell** is `GateResult.TrafficToTell`, on an open gate: the aircraft ahead that will be out of the way in time, soonest first.
-- **Not built:** traffic on crossing runways, the anticipation full core alert would allow over an aircraft in position (section 2), and the `Yaat.Sim` rows that fill its question. Nothing calls it.
+- **The `Yaat.Sim` rows** (`Gates/LandingGate`, `Host/LandingRows`) cover the arrival, rolling and airborne departures ahead, aircraft in position, the surface, crossing claims and the other end. A departure cleared for takeoff and not rolling is given as in position, so it closes the gate until it rolls; the case above waits for the time of its clearance to be recorded.
+- **Not built:** the `Yaat.Sim` rows for arrivals ahead in the air (YAAT-4524), traffic on crossing runways, and the anticipation full core alert would allow over an aircraft in position (section 2). An open answer is therefore not enough to clear anyone. Nothing calls it.
 
 **Worked case, SFO 28R.** B738 in position, B738 arrival at 140 kt. Needed: 5 + 41.5 + 10 = 56.5 s, which is 2.2 NM. At 2.5 NM (64 s): clear it; it rolls as the arrival passes 2.3 NM. At 2.0 NM (51 s): closed. From the hold short: 82.5 s, 3.2 NM. 05's 5 NM would waste that gap.
 

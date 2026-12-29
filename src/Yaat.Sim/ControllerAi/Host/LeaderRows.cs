@@ -19,7 +19,8 @@ internal sealed record JudgedDeparture(AircraftState Aircraft, RollStart Start, 
 
 /// <summary>
 /// Fills the core's leader rows: which departures another aircraft made or is cleared for on the runway in use and its parallels, how those
-/// lie to the judged departure's, and whether it is ahead on the runway or uses it from the other end.
+/// lie to the judged departure's, and whether it is ahead on the runway or uses it from the other end. For an arrival it fills what comes
+/// from the other end.
 /// </summary>
 internal static class LeaderRows
 {
@@ -42,6 +43,47 @@ internal static class LeaderRows
         return (leaves || (row.UsesFromOtherEnd != OtherEndUse.None) || (row.Ahead is not null)) ? row : null;
     }
 
+    /// <summary>
+    /// The row of <paramref name="other"/> as an arrival to the runway in use sees it: its use of that runway or a close parallel from the
+    /// other end, and the departure it is cleared for or made there. The flight paths of a close parallel are taken to cross. It has no
+    /// spacing as a departure ahead. Null when it says nothing the core reads.
+    /// </summary>
+    /// <param name="other">The other aircraft.</param>
+    /// <param name="arrival">The judged arrival.</param>
+    /// <param name="pavements">The runway in use and its close parallels (<see cref="OppositeDirection.PavementsOf"/>).</param>
+    /// <param name="inputs">The runway, the world and the time.</param>
+    public static LeaderRow? ForArrival(AircraftState other, AircraftState arrival, IReadOnlyList<RunwayInfo> pavements, GateInputs inputs)
+    {
+        OtherEndUse use = OppositeDirection.UseBy(other, pavements, inputs);
+        LeaderRunway? awaited = OppositeDirection.AwaitedBy(other, pavements) is { } otherEnd ? HeadOn(otherEnd, inputs.Runway, _ => true) : null;
+        LeaderDeparture? departed =
+            LeadDeparture.MadeBy(other, inputs) is { } made
+            && pavements.Any(pavement => GateTraffic.IsSamePavement(pavement, made.Runway))
+            && OppositeDirection.IsOtherEnd(made.Runway, inputs)
+                ? FromOtherEnd(other, made, inputs.Runway, _ => true)
+                : null;
+        if ((use == OtherEndUse.None) && (awaited is null) && (departed is null))
+        {
+            return null;
+        }
+
+        return new LeaderRow
+        {
+            Wake = new LeaderWake
+            {
+                AircraftId = other.Callsign,
+                Category = CoreCategories.Of(RunwayDepartureSeparation.CwtCategoryOf(other.AircraftType)),
+                DepartureCategory = CoreCategories.Of(RunwayDepartureSeparation.CwtCategoryOf(arrival.AircraftType)),
+                FromIntersection = false,
+                Awaited = null,
+                AwaitedFromOtherEnd = awaited,
+                Departed = departed,
+            },
+            UsesFromOtherEnd = use,
+            Ahead = null,
+        };
+    }
+
     /// <summary>What the wake turbulence rules read of <paramref name="other"/>, a departure or not.</summary>
     /// <param name="other">The other aircraft.</param>
     /// <param name="departure">The judged departure.</param>
@@ -55,7 +97,9 @@ internal static class LeaderRows
             DepartureCategory = CoreCategories.Of(RunwayDepartureSeparation.CwtCategoryOf(departure.Aircraft.AircraftType)),
             FromIntersection = departure.Start.IsFromIntersection(inputs.Runway),
             Awaited = LeadDeparture.AwaitedBy(other, departure.Pavements, inputs) is { } awaited ? SameDirection(other, awaited, departure) : null,
-            AwaitedFromOtherEnd = OppositeDirection.AwaitedBy(other, departure.Pavements) is { } otherEnd ? HeadOn(other, otherEnd, departure) : null,
+            AwaitedFromOtherEnd = OppositeDirection.AwaitedBy(other, departure.Pavements) is { } otherEnd
+                ? HeadOn(otherEnd, inputs.Runway, own => PathsCross(other, own, departure))
+                : null,
             Departed = DepartedBy(other, departure),
         };
     }
@@ -68,17 +112,24 @@ internal static class LeaderRows
             return null;
         }
 
-        bool fromOtherEnd = OppositeDirection.IsOtherEnd(made.Runway, departure.Inputs);
-
-        // From the other end only a recorded departure counts here: one still over a runway with no record is using it.
-        if (fromOtherEnd && (other.LastRunwayUse is null))
+        if (OppositeDirection.IsOtherEnd(made.Runway, departure.Inputs))
         {
-            return null;
+            return FromOtherEnd(other, made, departure.Inputs.Runway, own => PathsCross(other, own, departure));
         }
 
-        LeaderRunway? runway = fromOtherEnd ? HeadOn(other, made.Runway, departure) : SameDirection(other, made, departure);
-        return runway is null ? null : new LeaderDeparture(runway, fromOtherEnd, made.RollStartedAtSeconds, made.AirborneAtSeconds);
+        return SameDirection(other, made, departure) is { } runway
+            ? new LeaderDeparture(runway, FromOtherEnd: false, made.RollStartedAtSeconds, made.AirborneAtSeconds)
+            : null;
     }
+
+    /// <summary>
+    /// The departure <paramref name="made"/> from the other end of <paramref name="runway"/> or of a parallel. Only a recorded one counts:
+    /// an aircraft still over a runway with no record is using it.
+    /// </summary>
+    private static LeaderDeparture? FromOtherEnd(AircraftState other, LeadDeparture made, RunwayInfo runway, Func<RunwayInfo, bool> pathsCross) =>
+        other.LastRunwayUse is null
+            ? null
+            : new LeaderDeparture(HeadOn(made.Runway, runway, pathsCross), FromOtherEnd: true, made.RollStartedAtSeconds, made.AirborneAtSeconds);
 
     /// <summary>
     /// How the runway and start of <paramref name="lead"/> lie; null when its runway is neither the one in use, from the same end, nor
@@ -104,20 +155,20 @@ internal static class LeaderRows
             : null;
     }
 
-    /// <summary>How <paramref name="own"/>, the other end of the runway in use or of a parallel, lies.</summary>
-    private static LeaderRunway HeadOn(AircraftState other, RunwayInfo own, JudgedDeparture departure)
-    {
-        RunwayInfo runway = departure.Inputs.Runway;
-        return GateTraffic.IsSamePavement(own, runway)
+    /// <summary>
+    /// How <paramref name="own"/>, the other end of <paramref name="runway"/>, the runway in use, or of a parallel, lies;
+    /// <paramref name="pathsCross"/> is asked for a parallel only.
+    /// </summary>
+    private static LeaderRunway HeadOn(RunwayInfo own, RunwayInfo runway, Func<RunwayInfo, bool> pathsCross) =>
+        GateTraffic.IsSamePavement(own, runway)
             ? OnTheRunwayInUse(startsApart: true)
             : new LeaderRunway(
                 SamePavement: false,
                 OppositeDirection.SeparationFt(runway, own),
-                PathsCross(other, own, departure),
+                pathsCross(own),
                 StartsApart: true,
                 ThresholdsOffset: false
             );
-    }
 
     private static LeaderRunway OnTheRunwayInUse(bool startsApart) =>
         new(SamePavement: true, CentrelineFt: 0, PathsCross: true, startsApart, ThresholdsOffset: false);

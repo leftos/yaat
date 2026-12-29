@@ -58,22 +58,28 @@ internal static class TakeoffRows
         };
     }
 
-    private static IEnumerable<AircraftState> OthersThan(AircraftState departure, GateInputs inputs) =>
+    /// <summary>Every aircraft but <paramref name="judged"/>, in ordinal callsign order.</summary>
+    internal static IEnumerable<AircraftState> OthersThan(AircraftState judged, GateInputs inputs) =>
         inputs
-            .Aircraft.Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase))
+            .Aircraft.Where(other => !string.Equals(other.Callsign, judged.Callsign, StringComparison.OrdinalIgnoreCase))
             .OrderBy(other => other.Callsign, StringComparer.Ordinal);
 
     /// <summary>
     /// What <paramref name="other"/> does on the surface of the runway in use, whichever way it goes: lining up in the departure's direction,
     /// then landed, then the rest. Null when it does not use it, or only departs over it.
     /// </summary>
-    private static SurfaceUse? SurfaceUseOf(AircraftState other, RunwayUseKind? kind, GateInputs inputs)
-    {
-        if (RunwayClearance.IsLiningUp(other, inputs.Runway))
-        {
-            return Untimed(other, SurfaceUseKind.LiningUp);
-        }
+    private static SurfaceUse? SurfaceUseOf(AircraftState other, RunwayUseKind? kind, GateInputs inputs) =>
+        RunwayClearance.IsLiningUp(other, inputs.Runway) ? Untimed(other, SurfaceUseKind.LiningUp) : PresentUseOf(other, kind, inputs);
 
+    /// <summary>
+    /// What <paramref name="other"/> does on the surface of the runway in use now, whatever clearance it holds to line up there: landed,
+    /// then the rest. Null when it does not use it, or only departs over it.
+    /// </summary>
+    /// <param name="other">The other aircraft.</param>
+    /// <param name="kind">How it uses the runway in use (<see cref="RunwaySurface.KindOf"/>).</param>
+    /// <param name="inputs">The runway, the world and the time.</param>
+    internal static SurfaceUse? PresentUseOf(AircraftState other, RunwayUseKind? kind, GateInputs inputs)
+    {
         if (LanderClear.IsLander(other, inputs))
         {
             bool offPavement = kind is null or RunwayUseKind.Fouling;
