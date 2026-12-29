@@ -787,7 +787,7 @@ public class PhraseologyVerbalizerTests
     [Fact]
     public void FrequencyToWords_WholeNumber_SingleZeroAfterPoint() =>
         // 7110.65 §2-4-17.k.1 example: 369.0 MHz → "Three six niner point zero." YAAT uses "nine"
-        // for digit 9 across all spoken numbers; see DigitToWord in AtcNumberParser.
+        // for digit 9 across all spoken numbers; see the digit words of NumberWords.
         Assert.Equal("three six nine point zero", PhraseologyVerbalizer.FrequencyToWords(369.0));
 
     [Fact]

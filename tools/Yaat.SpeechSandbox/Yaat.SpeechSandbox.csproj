@@ -47,4 +47,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Yaat.Client\Yaat.Client.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Yaat.Phraseology" />
+  </ItemGroup>
 </Project>

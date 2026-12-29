@@ -1,7 +1,6 @@
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
-using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Pilot;
 

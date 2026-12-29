@@ -99,8 +99,6 @@ public static class AtcNumberParser
         ["ninety"] = 90,
     };
 
-    private static readonly string[] DigitToWord = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-
     // Cardinal-direction → letter form used by the canonical PUSH ... FACE C / TAIL C syntax.
     // Used by PhraseologyMapper for phrases like "pushback approved facing north" (→ PUSH FACE N).
     // Intercardinals (NE/SE/SW/NW) are out of scope because their spoken forms collide with
@@ -308,15 +306,7 @@ public static class AtcNumberParser
     /// (pair-wise English cardinals), see <see cref="FlightNumberToPairedWords"/>.
     /// Used alongside the paired form to seed Whisper's <c>initial_prompt</c>.
     /// </summary>
-    public static string FlightNumberToWords(int flightNumber)
-    {
-        if (flightNumber < 0)
-        {
-            return "";
-        }
-        string digits = flightNumber.ToString(CultureInfo.InvariantCulture);
-        return string.Join(' ', digits.Select(c => DigitToWord[c - '0']));
-    }
+    public static string FlightNumberToWords(int flightNumber) => NumberWords.FlightNumberDigits(flightNumber);
 
     /// <summary>
     /// Convert a flight number to its spoken ATC form, paired right-to-left.
@@ -331,134 +321,26 @@ public static class AtcNumberParser
     /// Pairs with a leading zero fall back to digit-by-digit ("05" → "zero five"), since
     /// there is no English cardinal for a zero-leading pair.
     /// </summary>
-    public static string FlightNumberToPairedWords(int flightNumber)
-    {
-        if (flightNumber < 0)
-        {
-            return "";
-        }
-        string digits = flightNumber.ToString(CultureInfo.InvariantCulture);
-        var parts = new List<string>();
-        int i = 0;
-        if (digits.Length % 2 == 1)
-        {
-            parts.Add(DigitToWord[digits[0] - '0']);
-            i = 1;
-        }
-        while (i < digits.Length)
-        {
-            parts.Add(PairToWords(digits[i], digits[i + 1]));
-            i += 2;
-        }
-        return string.Join(' ', parts);
-    }
-
-    private static string PairToWords(char d1, char d2)
-    {
-        int tens = d1 - '0';
-        int ones = d2 - '0';
-
-        // Leading-zero pair: no English cardinal, fall back to digit-by-digit.
-        if (tens == 0)
-        {
-            return DigitToWord[0] + " " + DigitToWord[ones];
-        }
-
-        if (tens == 1)
-        {
-            return ones switch
-            {
-                0 => "ten",
-                1 => "eleven",
-                2 => "twelve",
-                3 => "thirteen",
-                4 => "fourteen",
-                5 => "fifteen",
-                6 => "sixteen",
-                7 => "seventeen",
-                8 => "eighteen",
-                9 => "nineteen",
-                _ => "",
-            };
-        }
-
-        string tensWord = tens switch
-        {
-            2 => "twenty",
-            3 => "thirty",
-            4 => "forty",
-            5 => "fifty",
-            6 => "sixty",
-            7 => "seventy",
-            8 => "eighty",
-            9 => "ninety",
-            _ => "",
-        };
-        return ones == 0 ? tensWord : tensWord + " " + DigitToWord[ones];
-    }
+    public static string FlightNumberToPairedWords(int flightNumber) => NumberWords.FlightNumberPaired(flightNumber);
 
     /// <summary>Whether an altitude is spoken as a flight level: at least 18000 ft and a multiple of 100.</summary>
     /// <param name="feet">The altitude in feet MSL.</param>
     /// <returns>True for a flight level.</returns>
-    public static bool IsFlightLevel(int feet) => (feet >= 18000) && (feet % 100 == 0);
+    public static bool IsFlightLevel(int feet) => NumberWords.IsFlightLevel(feet);
 
     /// <summary>
     /// Convert an altitude (in feet MSL) to its spoken ATC form.
     /// Below 18000: "five thousand", "eleven thousand five hundred".
     /// At or above 18000: "flight level three five zero".
     /// </summary>
-    public static string AltitudeToWords(int altitudeFeet)
-    {
-        if (altitudeFeet <= 0)
-        {
-            return "";
-        }
-
-        // Flight level form for FL180+. FL is altitudeFeet / 100, spoken digit-by-digit.
-        if (IsFlightLevel(altitudeFeet))
-        {
-            int fl = altitudeFeet / 100;
-            string digits = fl.ToString("D3", CultureInfo.InvariantCulture);
-            return "flight level " + string.Join(' ', digits.Select(c => DigitToWord[c - '0']));
-        }
-
-        // Sub-FL form: N thousand [M hundred]
-        int thousands = altitudeFeet / 1000;
-        int hundreds = (altitudeFeet % 1000) / 100;
-        var parts = new List<string>();
-        if (thousands > 0)
-        {
-            parts.Add(DigitsToSpokenDigits(thousands));
-            parts.Add("thousand");
-        }
-        if (hundreds > 0)
-        {
-            parts.Add(DigitToWord[hundreds]);
-            parts.Add("hundred");
-        }
-        return parts.Count == 0 ? "" : string.Join(' ', parts);
-    }
-
-    private static string DigitsToSpokenDigits(int value) =>
-        string.Join(' ', value.ToString(CultureInfo.InvariantCulture).Select(c => DigitToWord[c - '0']));
+    public static string AltitudeToWords(int altitudeFeet) => NumberWords.Altitude(altitudeFeet);
 
     /// <summary>
     /// Cardinal word for a small non-negative integer: 5 → "five", 21 → "twenty one".
-    /// Used for spoken procedure version numbers ("RAZRR Five"). Values ≥ 100 (and negatives)
-    /// fall back to digit-by-digit spelling.
+    /// Used for spoken procedure version numbers ("RAZRR Five"). Values ≥ 100 fall back to
+    /// digit-by-digit spelling; a negative value throws <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
-    public static string CardinalWord(int value)
-    {
-        if (value is < 0 or >= 100)
-        {
-            return string.Join(' ', value.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => DigitToWord[c - '0']));
-        }
-        if (value < 10)
-        {
-            return DigitToWord[value];
-        }
-        return PairToWords((char)('0' + (value / 10)), (char)('0' + (value % 10)));
-    }
+    public static string CardinalWord(int value) => NumberWords.Cardinal(value);
 
     /// <summary>
     /// Removes any comma that has a digit on both sides — i.e. English thousand-separator

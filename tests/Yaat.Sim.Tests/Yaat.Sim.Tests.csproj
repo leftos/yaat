@@ -30,4 +30,7 @@
     <!-- The collection orderer's weight table; embedded so it resolves whatever the working directory. -->
     <EmbeddedResource Include="collection-weights.json" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Yaat.Phraseology" />
+  </ItemGroup>
 </Project>

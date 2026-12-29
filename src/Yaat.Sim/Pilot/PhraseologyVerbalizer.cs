@@ -576,7 +576,7 @@ public static class PhraseologyVerbalizer
     /// </summary>
     private static bool AltitudeConditionHolds(PilotVariantTags tags, int? altitude) =>
         (!tags.HasFlag(PilotVariantTags.FlightLevelOnly) || ((altitude is int fl) && AtcNumberParser.IsFlightLevel(fl)))
-        && (!tags.HasFlag(PilotVariantTags.GroupFormRange) || ((altitude is int feet) && IsGroupFormRange(feet)));
+        && (!tags.HasFlag(PilotVariantTags.GroupFormRange) || ((altitude is int feet) && NumberWords.IsGroupFormRange(feet)));
 
     /// <summary>
     /// The altitude a climb, descent, expedite or cross-fix restriction assigns, read from the command, never from the
@@ -621,9 +621,6 @@ public static class PhraseologyVerbalizer
             PilotVariantTags.MaintainingOnly => Math.Abs(fasterBy) <= PilotVariant.SpeedChangeThresholdKnots,
             _ => false,
         };
-
-    /// <summary>Whether <paramref name="feet"/> lies from 10,000 to 17,999 ft, where the group form differs from the digit form.</summary>
-    private static bool IsGroupFormRange(int feet) => feet is >= 10000 and < 18000;
 
     /// <summary>The listed rows of <paramref name="band"/>, without the canonical pattern the Normal band also speaks.</summary>
     /// <param name="variants">The rule's variant set.</param>
@@ -1914,126 +1911,36 @@ public static class PhraseologyVerbalizer
     // --- Spoken-form formatters ---
 
     /// <summary>Heading 270 → "two seven zero" (always 3 digits, ATC convention).</summary>
-    public static string HeadingDigits(MagneticHeading h)
-    {
-        int deg = ((int)Math.Round(h.Degrees) % 360 + 360) % 360;
-        return string.Join(' ', deg.ToString("D3", CultureInfo.InvariantCulture).Select(SpellDigit));
-    }
+    public static string HeadingDigits(MagneticHeading h) => NumberWords.HeadingDigits((int)Math.Round(h.Degrees));
 
     /// <summary>Relative-turn degrees: 45 → "forty five", 270 → "two seventy".</summary>
-    public static string DegreesWords(int degrees)
-    {
-        if (degrees is >= 1 and <= 99)
-        {
-            return TwoDigitWords(degrees);
-        }
+    public static string DegreesWords(int degrees) => NumberWords.Degrees(degrees);
 
-        if (degrees is >= 100 and <= 360)
-        {
-            int hundreds = degrees / 100;
-            int remainder = degrees % 100;
-            string leading = SpellDigit((char)('0' + hundreds));
-            return remainder switch
-            {
-                0 => $"{leading} hundred",
-                < 10 => $"{leading} zero {SpellDigit((char)('0' + remainder))}",
-                _ => $"{leading} {TwoDigitWords(remainder)}",
-            };
-        }
-
-        return DigitsWords(degrees);
-    }
-
-    private static string TwoDigitWords(int value) =>
-        value switch
-        {
-            0 => "zero",
-            1 => "one",
-            2 => "two",
-            3 => "three",
-            4 => "four",
-            5 => "five",
-            6 => "six",
-            7 => "seven",
-            8 => "eight",
-            9 => "nine",
-            10 => "ten",
-            11 => "eleven",
-            12 => "twelve",
-            13 => "thirteen",
-            14 => "fourteen",
-            15 => "fifteen",
-            16 => "sixteen",
-            17 => "seventeen",
-            18 => "eighteen",
-            19 => "nineteen",
-            < 30 => "twenty" + OnesSuffix(value - 20),
-            < 40 => "thirty" + OnesSuffix(value - 30),
-            < 50 => "forty" + OnesSuffix(value - 40),
-            < 60 => "fifty" + OnesSuffix(value - 50),
-            < 70 => "sixty" + OnesSuffix(value - 60),
-            < 80 => "seventy" + OnesSuffix(value - 70),
-            < 90 => "eighty" + OnesSuffix(value - 80),
-            < 100 => "ninety" + OnesSuffix(value - 90),
-            _ => DigitsWords(value),
-        };
-
-    private static string OnesSuffix(int value) => value == 0 ? "" : " " + TwoDigitWords(value);
-
-    /// <summary>Altitude → "five thousand" / "flight level three three zero" (delegates to <see cref="AtcNumberParser"/>).</summary>
-    public static string AltitudeWords(int feet) => AtcNumberParser.AltitudeToWords(feet);
+    /// <summary>Altitude → "five thousand" / "flight level three three zero" (<see cref="NumberWords.Altitude"/>).</summary>
+    public static string AltitudeWords(int feet) => NumberWords.Altitude(feet);
 
     /// <summary>
     /// Altitude → the group form a busy pilot may speak (7110.65 2-4-17.b.1 NOTE): from 10,000 to 17,999 ft the thousands
     /// as one number and the hundreds as <see cref="AltitudeWords"/> speaks them ("eleven thousand", "seventeen thousand nine
     /// hundred"). A flight level, or any other altitude, is exactly <see cref="AltitudeWords"/>.
     /// </summary>
-    public static string AltitudeGroupWords(int feet)
-    {
-        if (!IsGroupFormRange(feet))
-        {
-            return AltitudeWords(feet);
-        }
-
-        string thousands = $"{TwoDigitWords(feet / 1000)} thousand";
-        string hundreds = AltitudeWords(feet % 1000);
-        return hundreds.Length == 0 ? thousands : $"{thousands} {hundreds}";
-    }
+    public static string AltitudeGroupWords(int feet) => NumberWords.AltitudeGroup(feet);
 
     /// <summary>Generic positive integer → digit-by-digit ("250" → "two five zero").</summary>
-    public static string DigitsWords(int value, int minWidth = 0)
-    {
-        if (value < 0)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        string s = minWidth > 0 ? value.ToString($"D{minWidth}", CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
-        return string.Join(' ', s.Select(SpellDigit));
-    }
+    public static string DigitsWords(int value, int minWidth = 0) => NumberWords.Digits(value, minWidth);
 
     /// <summary>
     /// Airspeed (knots) → separate digits ("two five zero"), the form a speed readback takes in every band and in the
     /// canonical readback (AIM 4-2-11; 7110.65 2-4-17.l.1). Only a busy pilot may speak the group form
     /// (<see cref="SpeedGroupWords"/>), and always with "knots" or "speed".
     /// </summary>
-    public static string SpeedWords(int speedKnots) => DigitsWords(speedKnots);
+    public static string SpeedWords(int speedKnots) => NumberWords.Speed(speedKnots);
 
     /// <summary>
     /// Airspeed (knots) → the group form a busy pilot may speak: round tens from 100 to 999 as "two hundred" / "two fifty",
     /// any other speed as separate digits.
     /// </summary>
-    public static string SpeedGroupWords(int speedKnots)
-    {
-        if ((speedKnots is < 100 or >= 1000) || (speedKnots % 10 != 0))
-        {
-            return DigitsWords(speedKnots);
-        }
-        int hundreds = speedKnots / 100;
-        int remainder = speedKnots % 100;
-        string leading = SpellDigit((char)('0' + hundreds));
-        return remainder == 0 ? $"{leading} hundred" : $"{leading} {TwoDigitWords(remainder)}";
-    }
+    public static string SpeedGroupWords(int speedKnots) => NumberWords.SpeedGroup(speedKnots);
 
     /// <summary>
     /// The clause read back after an entry or CVA, with the same clearance without it: the "at or above" floor first (it is read
@@ -2085,41 +1992,9 @@ public static class PhraseologyVerbalizer
     /// A distance in NM rounded to two decimals, whole miles spoken digit by digit (7110.65 2-4-17): 3 → "three", 10 → "one zero",
     /// 2.5 → "two point five", 0.25 → "point two five".
     /// </summary>
-    public static string MilesWords(double nm)
-    {
-        double rounded = Math.Round(nm, 2);
-        int whole = (int)Math.Floor(rounded);
-        int hundredths = (int)Math.Round((rounded - whole) * 100);
-        if (hundredths == 0)
-        {
-            return DigitsWords(whole);
-        }
+    public static string MilesWords(double nm) => NumberWords.Miles(nm);
 
-        string digits = hundredths.ToString("D2", CultureInfo.InvariantCulture).TrimEnd('0');
-        string fraction = "point " + string.Join(' ', digits.Select(SpellDigit));
-        return whole == 0 ? fraction : $"{DigitsWords(whole)} {fraction}";
-    }
-
-    public static string MachWords(double mach)
-    {
-        // 0.78 → "point seven eight"; 1.5 → "one point five".
-        int integerPart = (int)Math.Floor(mach);
-        double fractional = mach - integerPart;
-        string fractionalDigits = ((int)Math.Round(fractional * 100)).ToString("D2", CultureInfo.InvariantCulture);
-        var sb = new StringBuilder();
-        if (integerPart > 0)
-        {
-            sb.Append(SpellDigit((char)('0' + integerPart)));
-            sb.Append(" point ");
-        }
-        else
-        {
-            sb.Append("point ");
-        }
-
-        sb.Append(string.Join(' ', fractionalDigits.Select(SpellDigit)));
-        return sb.ToString();
-    }
+    public static string MachWords(double mach) => NumberWords.Mach(mach);
 
     /// <summary>
     /// Spoken radio frequency per FAA 7110.65 §2-4-17.k.1: separate digits before and after the decimal,
@@ -2127,33 +2002,7 @@ public static class PhraseologyVerbalizer
     /// 121.5 MHz reads "one two one point five" (not "...point five zero"). Whole numbers like
     /// 369.0 read "three six nine point zero" (single zero after point).
     /// </summary>
-    public static string FrequencyToWords(double mhz)
-    {
-        int integerPart = (int)Math.Floor(mhz);
-        double fractional = mhz - integerPart;
-        // 7110.65 §2-4-17.k.1: omit digits after the second decimal — truncate, don't round.
-        // The 1e-9 nudge absorbs binary-fp drift (e.g. 119.6 → 119.60000000000001) so
-        // 119.6 reads "point six" instead of "point five nine".
-        int hundredths = (int)Math.Floor(fractional * 100 + 1e-9);
-        var sb = new StringBuilder();
-        sb.Append(string.Join(' ', integerPart.ToString(CultureInfo.InvariantCulture).Select(SpellDigit)));
-        sb.Append(" point ");
-        if (hundredths == 0)
-        {
-            sb.Append("zero");
-        }
-        else if (hundredths % 10 == 0)
-        {
-            // Single non-zero tenths digit (e.g. 121.5 → "five", not "five zero")
-            sb.Append(SpellDigit((char)('0' + hundredths / 10)));
-        }
-        else
-        {
-            sb.Append(string.Join(' ', hundredths.ToString("D2", CultureInfo.InvariantCulture).Select(SpellDigit)));
-        }
-
-        return sb.ToString();
-    }
+    public static string FrequencyToWords(double mhz) => NumberWords.Frequency(mhz);
 
     /// <summary>
     /// Spoken radio frequency, grouped the way a pilot on a busy frequency says it when <paramref name="grouped"/>: the
@@ -2162,35 +2011,7 @@ public static class PhraseologyVerbalizer
     /// when <paramref name="grouped"/> is false, reads as <see cref="FrequencyToWords(double)"/>. Truncates after the
     /// second decimal as that method does.
     /// </summary>
-    public static string FrequencyToWords(double mhz, bool grouped)
-    {
-        int integerPart = (int)Math.Floor(mhz);
-        int hundredths = (int)Math.Floor((mhz - integerPart) * 100 + 1e-9);
-        int tenths = hundredths / 10;
-        if (!grouped || (integerPart < 110) || (integerPart > 199) || (tenths == 0))
-        {
-            return FrequencyToWords(mhz);
-        }
-
-        string megahertz = TwoDigitWords(integerPart - 100);
-        return (hundredths % 10) == 0 ? $"{megahertz} point {SpellDigit((char)('0' + tenths))}" : $"{megahertz} {TwoDigitWords(hundredths)}";
-    }
-
-    private static string SpellDigit(char c) =>
-        c switch
-        {
-            '0' => "zero",
-            '1' => "one",
-            '2' => "two",
-            '3' => "three",
-            '4' => "four",
-            '5' => "five",
-            '6' => "six",
-            '7' => "seven",
-            '8' => "eight",
-            '9' => "nine",
-            _ => c.ToString(),
-        };
+    public static string FrequencyToWords(double mhz, bool grouped) => NumberWords.Frequency(mhz, grouped);
 
     /// <summary>
     /// Spoken fix label for readbacks. Published VHF navaids use the same friendly name source as
@@ -2390,51 +2211,7 @@ public static class PhraseologyVerbalizer
         System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(raw.Trim().ToLowerInvariant());
 
     /// <summary>"28R" → "two eight right"; "08R" → "eight right". Letters expand; digits spell out.</summary>
-    public static string SpellRunway(string runway)
-    {
-        if (string.IsNullOrEmpty(runway))
-        {
-            return "";
-        }
-
-        // Runway designators are 01–36, so a leading zero is padding (NormalizeDesignator) and is
-        // not spoken — "runway eight right" / "runway nine", not "runway zero eight". Only the
-        // first character can be a padding zero. Headings keep their leading zero via HeadingDigits.
-        if (runway.Length > 1 && runway[0] == '0')
-        {
-            runway = runway[1..];
-        }
-
-        var sb = new StringBuilder();
-        foreach (char c in runway)
-        {
-            if (sb.Length > 0)
-            {
-                sb.Append(' ');
-            }
-
-            switch (c)
-            {
-                case 'L':
-                case 'l':
-                    sb.Append("left");
-                    break;
-                case 'R':
-                case 'r':
-                    sb.Append("right");
-                    break;
-                case 'C':
-                case 'c':
-                    sb.Append("center");
-                    break;
-                default:
-                    sb.Append(char.IsDigit(c) ? SpellDigit(c) : char.ToLowerInvariant(c).ToString());
-                    break;
-            }
-        }
-
-        return sb.ToString();
-    }
+    public static string SpellRunway(string runway) => NameWords.Runway(runway);
 
     /// <summary>
     /// Military training route designator in the form FAA JO 7110.65 §2-5-1.f prescribes: "State the
@@ -2445,45 +2222,7 @@ public static class PhraseologyVerbalizer
     /// alternate-route letter suffix (AIM 3-5-2.d.1.c, e.g. "IR008A") expands phonetically.
     /// </para>
     /// </summary>
-    public static string SpellMilitaryRoute(string designator)
-    {
-        if (string.IsNullOrWhiteSpace(designator))
-        {
-            return "";
-        }
-
-        string text = designator.Trim().Replace("-", string.Empty).ToUpperInvariant();
-        if (text.Length < 3 || !char.IsLetter(text[0]) || !char.IsLetter(text[1]))
-        {
-            return designator;
-        }
-
-        string prefix = $"{char.ToLowerInvariant(text[0])}-{char.ToLowerInvariant(text[1])}";
-        string rest = text[2..];
-        string digits = new([.. rest.TakeWhile(char.IsDigit)]);
-        string suffix = rest[digits.Length..];
-
-        if (digits.Length == 0 || !int.TryParse(digits, out int number))
-        {
-            return designator;
-        }
-
-        // Group form says "hundred" for a round hundred — §2-5-1.e's own ATS-route example is
-        // "Alfa Seven Hundred". The shared flight-number speller pairs digits instead ("nine zero
-        // zero"), which is right for a callsign but not for a route number, so the hundreds case is
-        // handled here rather than by changing a helper every callsign readback depends on.
-        string groupForm =
-            number >= 100 && number % 100 == 0
-                ? $"{AtcNumberParser.FlightNumberToPairedWords(number / 100)} hundred"
-                : AtcNumberParser.FlightNumberToPairedWords(number);
-        string spoken = $"{prefix} {groupForm}";
-        foreach (char c in suffix)
-        {
-            spoken += " " + NatoPhoneticAlphabet.SpellChar(c);
-        }
-
-        return spoken;
-    }
+    public static string SpellMilitaryRoute(string designator) => NameWords.MilitaryRoute(designator);
 
     /// <summary>
     /// Aerial refueling track number in the form FAA JO 7110.65 §9-2-13 prescribes: "CLEARED TO
@@ -2575,26 +2314,7 @@ public static class PhraseologyVerbalizer
     }
 
     /// <summary>Taxiway "B6" → "bravo six"; "AA" → "alpha alpha".</summary>
-    public static string SpellTaxiway(string tw)
-    {
-        if (string.IsNullOrEmpty(tw))
-        {
-            return "";
-        }
-
-        var sb = new StringBuilder();
-        foreach (char c in tw)
-        {
-            if (sb.Length > 0)
-            {
-                sb.Append(' ');
-            }
-
-            sb.Append(char.IsDigit(c) ? SpellDigit(c) : NatoPhoneticAlphabet.SpellChar(c));
-        }
-
-        return sb.ToString();
-    }
+    public static string SpellTaxiway(string tw) => NameWords.Taxiway(tw);
 
     /// <summary>
     /// Parking / spot name as spoken: codes character by character ("B12" → "bravo one two", "7A" →
@@ -2603,79 +2323,14 @@ public static class PhraseologyVerbalizer
     /// real layouts carry — is said as the word ("cargo one"). A leading word that merely repeats the
     /// destination noun is dropped: PHL's "SPOT7" reads "spot seven", not "spot spot seven".
     /// </summary>
-    public static string SpellDestinationName(string name, string noun)
-    {
-        var runs = new List<string>();
-        string trimmed = name.Trim();
-        int i = 0;
-        while (i < trimmed.Length)
-        {
-            char c = trimmed[i];
-            if (char.IsLetter(c))
-            {
-                int start = i;
-                while (i < trimmed.Length && char.IsLetter(trimmed[i]))
-                {
-                    i++;
-                }
-
-                string letters = trimmed[start..i];
-                if (runs.Count == 0 && string.Equals(letters, noun, StringComparison.OrdinalIgnoreCase) && i < trimmed.Length)
-                {
-                    continue;
-                }
-
-                runs.Add(
-                    IsPronounceableWord(letters) ? letters.ToLowerInvariant() : string.Join(' ', letters.Select(NatoPhoneticAlphabet.SpellChar))
-                );
-                continue;
-            }
-
-            if (char.IsDigit(c))
-            {
-                runs.Add(SpellDigit(c));
-            }
-            else if (c == '-')
-            {
-                runs.Add("dash");
-            }
-
-            i++;
-        }
-
-        return string.Join(' ', runs);
-    }
+    public static string SpellDestinationName(string name, string noun) => NameWords.DestinationName(name, noun);
 
     /// <summary>A letter run that reads as a word: four or more letters, at least one of them a vowel.</summary>
-    public static bool IsPronounceableWord(string letters) => (letters.Length >= 4) && letters.Any(c => "AEIOUaeiou".Contains(c));
+    public static bool IsPronounceableWord(string letters) => NameWords.IsPronounceableWord(letters);
 
     /// <summary>True when any letter run of a name reads as a word ("KILO RAMP", "SIGNATURE", "CARGO1") — such a name
     /// takes no gate/parking noun.</summary>
-    public static bool ContainsPronounceableWord(string name)
-    {
-        int i = 0;
-        while (i < name.Length)
-        {
-            if (!char.IsLetter(name[i]))
-            {
-                i++;
-                continue;
-            }
-
-            int start = i;
-            while ((i < name.Length) && char.IsLetter(name[i]))
-            {
-                i++;
-            }
-
-            if (IsPronounceableWord(name[start..i]))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public static bool ContainsPronounceableWord(string name) => NameWords.ContainsPronounceableWord(name);
 
     /// <summary>
     /// An approach id as the pilot names it (7110.65 4-8-1, 2-4-16, 2-4-17; AIM 5-4-5): the chart's type, its variant letter as
@@ -2740,42 +2395,13 @@ public static class PhraseologyVerbalizer
     // --- Compact terminal-form formatters (public: reused by PilotResponder's dual-output clauses) ---
 
     /// <summary>"08R" → "8R", "28L" → "28L". Drops the padding leading zero, uppercases.</summary>
-    public static string CompactRunway(string id)
-    {
-        if (string.IsNullOrEmpty(id))
-        {
-            return "";
-        }
-
-        string s = id.Trim().ToUpperInvariant();
-        if (s.Length > 1 && s[0] == '0')
-        {
-            s = s[1..];
-        }
-        return s;
-    }
+    public static string CompactRunway(string id) => Compact.Runway(id);
 
     /// <summary>Heading 270 → "270" (3-digit, leading zeros kept — controllers write "090").</summary>
-    public static string HeadingNumber(MagneticHeading h)
-    {
-        int deg = ((int)Math.Round(h.Degrees) % 360 + 360) % 360;
-        return deg.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
-    }
+    public static string HeadingNumber(MagneticHeading h) => Compact.Heading((int)Math.Round(h.Degrees));
 
     /// <summary>Altitude → "5000" / "FL350" (mirrors the FL180+ threshold of the spoken form).</summary>
-    public static string CompactAltitude(int feet)
-    {
-        if (feet <= 0)
-        {
-            return "";
-        }
-
-        if (feet >= 18000 && feet % 100 == 0)
-        {
-            return "FL" + (feet / 100).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
-        }
-        return feet.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    }
+    public static string CompactAltitude(int feet) => Compact.Altitude(feet);
 
     /// <summary>
     /// Per-capture token formatting strategy. The rule pattern (literals) is shared between the
