@@ -22,7 +22,7 @@ The dividing question is: would a different game's controller need this decision
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
 | `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
-| `Rules/PushOffStandRule` | Core | Target grading becomes the push check service |
+| `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built: all but `RunwayCrossingRule` (Yaat.Sim keeps the others as shells) |
 | `Gates/GateResult`, `TakeoffGate`, `ArrivalSpacing`, `DepartureSpacing`, `DepartureWake`, `LeadDeparture`, `OppositeDirection`, the constants of `GateTiming` | Core | Built: the takeoff gate's decision with every rule it holds (Yaat.Sim keeps `TakeoffGate` as a shell) and the constants, now `TakeoffTiming`. `DepartureSpacing`, `LeadDeparture` and `OppositeDirection` stay in Yaat.Sim as the code that fills leader rows |
 | `Gates/GateTraffic`, `ArrivalTraffic`, `LanderClear`, `RollStart`, `RunwaySurface`, `RunwayClearance`, `DepartureTurn`, the performance half of `GateTiming` | Stay | They become the code that fills runway rows |
@@ -333,13 +333,15 @@ public interface IPushCheck
 {
     /// The stand's ways out in the order preferred; null when it has no plan. `skip` holds keys known unflyable.
     IReadOnlyList<PushOption>? Check(string aircraftId, IReadOnlySet<string> skip);
+    /// The one way out of a push already given; null when the stand has no plan or the plan has no such key.
+    PushOption? CheckOne(string aircraftId, string key, IReadOnlySet<string> skip);
 }
 public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
 
 - **Deterministic:** a service answers for the picture's instant, changes nothing, and gives the same answer to the same question within a tick. The core asks in a fixed order on one thread.
 - **Tickets** name a host route for the current tick only and are never saved. A `Taxi` instruction carries the one that was chosen, good for the tick in which the host applies it, for a host that cannot find a route from names. What the core remembers is the `FieldRoute`.
-- **Cheap:** the core searches a route only for a request it could answer this tick, or to test a reservation that exists. It checks pushes once per asking aircraft per tick. The host may cache, as `PushReplanMemo` does, if results do not depend on the cache.
+- **Cheap:** the core searches a route only for a request it could answer this tick, or to test a reservation that exists. It checks a stand's ways out at most once per asking aircraft per tick, and grades the one target of a push already given with `CheckOne`, checking them all only when that one is no longer clear. The host may cache, as `PushReplanMemo` does, if results do not depend on the cache.
 - The 750 ft rule on leaving out the current taxiway is wording, so it stays behind `Word`.
 
 **Rejected: one `Find` that also words.** The reservation check needs a route without paying for the parse and the second resolution.
@@ -526,6 +528,7 @@ Notes on single steps:
 - **Step 4** keeps `HandToLocalRule` and `TaxiRouteProgress` as shells: the picture carries each aircraft's place and assigned route (`Host/RouteRows`), and the core reads the next bar (`Routes/RouteAhead`). `CabStaffing` stays in Yaat.Sim. The Ground request queue still ranks the transfer among the position's other work, so `HandToLocal` runs in parts: a pass over the position's aircraft, then each due transfer at its turn.
 - **Step 5** is built in parts. Part 1 is done: the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`. Those leg members are filled ahead of their readers, which come with the route conflicts and the issued taxi in the next parts.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
+- **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
 - **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Ground's asking rule (`RunwayCrossingRule`) and then the Local conductor follow.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
@@ -597,7 +600,7 @@ Fake services are tables from question to answer, and they fail on a question th
 
 ## Read, and assumed
 
-**Read in source:** the shell, both brains, the queue, reservations, wait graph, route conflicts, taxi chooser, crossing rule, jurisdiction, runway in use and hand-to-Local, with large parts of the push rule, the crossing gate and the tower gates. Also both sinks, the server's `Dockerfile`, the precompute hash list, and airport-life's determinism rules, banned symbols and first controller.
+**Read in source:** the shell, both brains, the queue, reservations, wait graph, route conflicts, taxi chooser, crossing rule, jurisdiction, runway in use and hand-to-Local, with large parts of the push rule, the crossing gate and the tower gates, and `PushReplanMemo` (it plans a target again when the pose, stand, footprint or a neighbour in range has changed). Also both sinks, the server's `Dockerfile`, the precompute hash list, and airport-life's determinism rules, banned symbols and first controller.
 
 **Read as uncommitted work:** the shapes of YAAT-4445 and YAAT-4456. Both may still change before they land.
 
@@ -605,5 +608,4 @@ Fake services are tables from question to answer, and they fail on a question th
 
 - Virtual node numbers differ between runs, inferred from the server determinism test that normalises them (step 4).
 - `AreSiblingLanes` can be listed as pairs per field (step 9).
-- `PushReplanMemo` never changes a result, as its comment says (step 8).
 - Building the picture each second is cheap. Nothing was timed. The soak runner has a `--timings` option to check it with (step 4).

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Logging;
+using Yaat.ControllerAi.Rules;
+using Yaat.ControllerAi.Services;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
@@ -41,7 +44,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 ///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by something that cannot clear
-/// (<see cref="CanClear"/>) — and any wait does at the first standby once it is <see cref="PushbackHeldAgeSeconds"/> old, counted from the
+/// (<see cref="PushChoice"/>) — and any wait does at the first standby once it is <see cref="PushbackHeldAgeSeconds"/> old, counted from the
 /// request's first ask.</para>
 ///
 /// <para>A held push reserves what it waits for, its ramp area and its stand alley, on the same tick (<see
@@ -304,38 +307,34 @@ public sealed class PushOffStandRule : IQueueServingRule
             return;
         }
 
-        if (PendingTargetStaysClear(ask, stand, pending))
+        if (PendingTargetStaysClear(ask, pending))
         {
             return;
         }
 
-        TargetPass pass = ClearTargetFor(ask, stand, pushers);
-        if (pass.Target is not { } target)
+        PushChoice choice = ChooseTarget(ask, stand, pushers);
+        if (choice.Key is not { } target)
         {
-            WithdrawPendingPush(ask, $"no push target clear ({pass.Outcomes})");
+            WithdrawPendingPush(ask, $"no push target clear ({choice.Outcomes})");
             return;
         }
 
         IssuePush(ask, target);
     }
 
-    private static bool PendingTargetStaysClear(Ask ask, string stand, DeferredDispatch pending)
+    private static bool PendingTargetStaysClear(Ask ask, DeferredDispatch pending)
     {
-        if (PlanFor(ask, stand) is not { } entry)
+        PushWait wait = ask.Wait.Push;
+        if ((pending.SourceText is not { } command) || (PushCheckFor(ask).CheckOne(ask.Aircraft.Callsign, command, wait.Unflyable) is not { } option))
         {
             return false;
         }
 
-        PrecomputedPushTarget? target = entry.Targets.FirstOrDefault(t =>
-            string.Equals(t.Command, pending.SourceText, StringComparison.OrdinalIgnoreCase)
-        );
-        if (target is null)
-        {
-            return false;
-        }
-
-        return Grade(target, LiveCheckRequest(ask), ask.Wait).Outcome == PushTargetLiveOutcome.Clear;
+        wait.Remember(option);
+        return option.Verdict == PushVerdict.Clear;
     }
+
+    private static PushService PushCheckFor(Ask ask) => new(ask.Scope.Tick, ask.Wait.Replans);
 
     /// <summary>The hold a same-ramp pusher or an inbound alley taxier puts on the push, naming them; null when neither holds it.</summary>
     private static HoldReason? RampOrAlleyHold(Ask ask, string stand, GroundNode standNode, List<AircraftState> pushers)
@@ -385,7 +384,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// What a push held for its ramp area or alley waits on directly: the holders, and the target blockers its last target pass
     /// found, which it waits on again once the ramp is free.
     /// </summary>
-    private static IEnumerable<string> RampHoldWaits(Ask ask, HoldReason held) => held.WaitsOn.Concat(ask.Wait.Blockers);
+    private static IEnumerable<string> RampHoldWaits(Ask ask, HoldReason held) => held.WaitsOn.Concat(ask.Wait.Push.Blockers);
 
     /// <summary>
     /// On a pass the memo cannot act on (a standby in flight, a backoff), the reservation of the last pass stands, its holds
@@ -421,10 +420,10 @@ public sealed class PushOffStandRule : IQueueServingRule
         return null;
     }
 
-    private void IssuePush(Ask ask, PrecomputedPushTarget target)
+    private void IssuePush(Ask ask, string command)
     {
-        var intent = new AiIntent(Name, $"pushback requested; {target.Command}");
-        if (ask.Scope.TryAnswer(ask.Aircraft, ask.Memo, target.Command, intent, ask.Request))
+        var intent = new AiIntent(Name, $"pushback requested; {command}");
+        if (ask.Scope.TryAnswer(ask.Aircraft, ask.Memo, command, intent, ask.Request))
         {
             ask.Memo.Intent = GroundIntent.PushIssued;
         }
@@ -517,19 +516,19 @@ public sealed class PushOffStandRule : IQueueServingRule
             return new PushDecision(ask, Standby: null, Target: null);
         }
 
-        TargetPass pass = ClearTargetFor(ask, stand, pushers);
-        if (pass.Target is { } target)
+        PushChoice choice = ChooseTarget(ask, stand, pushers);
+        if (choice.Key is { } target)
         {
             return new PushDecision(ask, Standby: null, target);
         }
 
-        if (!pass.Hopeless)
+        if (!choice.Hopeless)
         {
-            Reserve(ask, stand, standNode, ask.Wait.Blockers);
+            Reserve(ask, stand, standNode, ask.Wait.Push.Blockers);
         }
 
-        var noTarget = new HoldReason($"no push target clear ({pass.Outcomes})", Said: null, ask.Wait.Blockers);
-        return HoldOn(ask, new HeldStandby(stand, noTarget, pass.Hopeless));
+        var noTarget = new HoldReason($"no push target clear ({choice.Outcomes})", Said: null, ask.Wait.Push.Blockers);
+        return HoldOn(ask, new HeldStandby(stand, noTarget, choice.Hopeless));
     }
 
     /// <summary>The asking aircraft's stand node, or null when it has no parking spot or the layout has no such stand.</summary>
@@ -1124,88 +1123,33 @@ public sealed class PushOffStandRule : IQueueServingRule
     }
 
     /// <summary>
-    /// The stand's planned target the live check grades clear against every aircraft about, preferring one whose lane no
-    /// other tug is pushing onto, with each target's outcome listed (<c>PUSH TC unflyable, PUSH TE blocked by SWA2436</c>);
-    /// a null target when the stand has no plan or no target of it is clear, hopeless when no target is merely blocked by
-    /// something that can move (<see cref="CanClear"/>).
+    /// The core's choice (<see cref="PushChoice"/>) among the stand's targets as the live check grades them now
+    /// (<see cref="PushService"/>), a lane another tug is pushing onto counting as busy.
     /// </summary>
-    private TargetPass ClearTargetFor(Ask ask, string stand, List<AircraftState> pushers)
+    private PushChoice ChooseTarget(Ask ask, string stand, List<AircraftState> pushers)
     {
-        if (PlanFor(ask, stand) is not { } entry)
+        PushWait wait = ask.Wait.Push;
+        IReadOnlyList<PushOption>? options = PushCheckFor(ask).Check(ask.Aircraft.Callsign, wait.Unflyable);
+        var choice = PushChoice.Of(
+            new PushQuestion
+            {
+                AircraftId = ask.Aircraft.Callsign,
+                Options = options,
+                Wait = wait,
+                BusyLanes = BusyLanes(pushers),
+                NeverMoves = blocker => ParkedWithNoRequest(ask.Scope, blocker) || GivenUp(ask.Scope, blocker),
+                WaitOf = PushWaitOf,
+            }
+        );
+        if ((options is not null) && (choice.Key is null))
         {
-            return new TargetPass(null, "the stand has no push plan", Hopeless: true);
+            Log.NoPushTargetOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId, choice.Outcomes);
         }
 
-        PushTargetLiveCheckRequest request = LiveCheckRequest(ask);
-        List<TargetVerdict> verdicts = [.. entry.Targets.Select(target => Grade(target, request, ask.Wait))];
-        string outcomes = string.Join(", ", verdicts.Select(v => $"{v.Target.Command} {v.Text}"));
-        ask.Wait.Blockers = [.. verdicts.Select(v => v.Blocker).OfType<string>()];
-        List<PrecomputedPushTarget> clear = [.. verdicts.Where(v => v.Outcome == PushTargetLiveOutcome.Clear).Select(v => v.Target)];
-        ask.Wait.AnyClear = clear.Count > 0;
-        if (clear.Count == 0)
-        {
-            Log.NoPushTargetOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId, outcomes);
-            bool hopeless = !verdicts.Any(v => (v.Blocker is { } blocker) && CanClear(ask, blocker));
-            return new TargetPass(null, outcomes, hopeless);
-        }
-
-        HashSet<string> busyLanes = BusyLanes(pushers);
-        return new TargetPass(clear.FirstOrDefault(target => !busyLanes.Contains(target.Name)) ?? clear[0], outcomes, Hopeless: false);
+        return choice;
     }
 
-    private static PushTargetLiveCheckRequest LiveCheckRequest(Ask ask) =>
-        new()
-        {
-            Subject = NeighbourCandidate.From(ask.Aircraft),
-            Actual = AircraftFootprint.FromType(ask.Aircraft.AircraftType),
-            Layout = ask.Layout,
-            Others = NeighbourCandidate.OnGround(ask.Scope.Tick.Snapshot),
-            Replans = ask.Wait.Replans,
-        };
-
-    /// <summary>
-    /// One target's outcome for the asking aircraft; a target whose push would wait on the stand for an aircraft is graded blocked
-    /// by it, so AI Ground stands by rather than pushing into the wait. An unflyable outcome is kept for the rest of the wait — the parked pose
-    /// and the type it is flown with do not change — and not checked again.
-    /// </summary>
-    private static TargetVerdict Grade(PrecomputedPushTarget target, PushTargetLiveCheckRequest request, PushbackWait wait)
-    {
-        if (wait.Unflyable.Contains(target.Command))
-        {
-            return new TargetVerdict(target, PushTargetLiveOutcome.Unflyable, Blocker: null, "unflyable");
-        }
-
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, request);
-        switch (verdict.Outcome)
-        {
-            case PushTargetLiveOutcome.Unflyable:
-                wait.Unflyable.Add(target.Command);
-                return new TargetVerdict(target, PushTargetLiveOutcome.Unflyable, Blocker: null, "unflyable");
-            case PushTargetLiveOutcome.Blocked:
-                return new TargetVerdict(target, PushTargetLiveOutcome.Blocked, verdict.BlockerCallsign, $"blocked by {verdict.BlockerCallsign}");
-            case PushTargetLiveOutcome.WaitsFor:
-                return new TargetVerdict(target, PushTargetLiveOutcome.Blocked, verdict.WaitsForCallsign, $"blocked by {verdict.WaitsForCallsign}");
-            case PushTargetLiveOutcome.Clear:
-                return new TargetVerdict(target, PushTargetLiveOutcome.Clear, Blocker: null, "clear");
-            default:
-                throw new ArgumentOutOfRangeException(nameof(request), verdict.Outcome, "Unknown push target outcome");
-        }
-    }
-
-    /// <summary>
-    /// Whether <paramref name="blocker"/> is itself parked waiting on <paramref name="callsign"/>: it is asking for a push
-    /// this rule answers, no target of its stand was clear on its last pass, and <paramref name="callsign"/> blocked one.
-    /// </summary>
-    private bool WaitsOn(string blocker, string callsign) =>
-        _waits.TryGetValue(blocker, out PushbackWait? wait) && !wait.AnyClear && wait.Blockers.Contains(callsign);
-
-    /// <summary>
-    /// Whether the target blocker <paramref name="blocker"/> can move out of the way: not parked waiting on the asking aircraft
-    /// (<see cref="WaitsOn"/>), not parked with no open pilot request, which nothing will move, and not an aircraft AI Ground has
-    /// given up on, which it no longer commands.
-    /// </summary>
-    private bool CanClear(Ask ask, string blocker) =>
-        !WaitsOn(blocker, ask.Aircraft.Callsign) && !ParkedWithNoRequest(ask.Scope, blocker) && !GivenUp(ask.Scope, blocker);
+    private PushWait? PushWaitOf(string callsign) => _waits.TryGetValue(callsign, out PushbackWait? wait) ? wait.Push : null;
 
     private static bool GivenUp(AiRuleScope scope, string callsign) => scope.Memos.TryGetValue(callsign, out AiAircraftMemo? memo) && memo.GaveUp;
 
@@ -1238,25 +1182,6 @@ public sealed class PushOffStandRule : IQueueServingRule
     }
 
     /// <summary>
-    /// The stand's push plan for the aircraft's design group, read from the world's store (<see cref="PushPlanStore"/>),
-    /// where the scenario load or the aircraft's spawn put it. A plan missing there is a bug: it is logged and the stand
-    /// is planned now, on the tick, and stored. <paramref name="stand"/> is the layout node's own name, as the seed and
-    /// the planner match it exactly.
-    /// </summary>
-    private static PushTargetEntry? PlanFor(Ask ask, string stand)
-    {
-        PushPlanStore store = ask.Scope.Tick.World.PushPlans;
-        AirplaneDesignGroup group = AirplaneDesignGroups.GroupForType(ask.Aircraft.AircraftType);
-        if (store.TryGet(ask.Layout, stand, group, out PushTargetEntry? stored))
-        {
-            return stored;
-        }
-
-        Log.ThePushPlanOfStandAt(ask.Aircraft.Callsign, stand, ask.Layout.AirportId);
-        return store.PlanStand(ask.Layout, stand, group);
-    }
-
-    /// <summary>
     /// A standby's internal reason for the log, intent rationale and anomaly, the text said after <c>STBY</c> (null for a bare
     /// standby), and the callsigns of the aircraft the push waits on.
     /// </summary>
@@ -1282,33 +1207,23 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// A pushback entry's answer as decided on this pass: the standby to say (with its stand, reason and whether the wait is
     /// hopeless), or the target to push to; neither for a silent wait or a memo that cannot act.
     /// </summary>
-    private sealed record PushDecision(Ask Ask, HeldStandby? Standby, PrecomputedPushTarget? Target);
+    private sealed record PushDecision(Ask Ask, HeldStandby? Standby, string? Target);
 
     /// <summary>A decided standby: the stand the push waits to leave, why it waits, and whether nothing it waits for can clear.</summary>
     private sealed record HeldStandby(string Stand, HoldReason Reason, bool Hopeless);
 
-    /// <summary>A target pass: the target to push to (null when none is clear), every outcome as listed, and whether the wait is hopeless.</summary>
-    private sealed record TargetPass(PrecomputedPushTarget? Target, string Outcomes, bool Hopeless);
-
-    /// <summary>One target's outcome: the blocker's callsign when blocked or held, and the outcome as the rationale lists it.</summary>
-    private sealed record TargetVerdict(PrecomputedPushTarget Target, PushTargetLiveOutcome Outcome, string? Blocker, string Text);
-
     /// <summary>
     /// What the rule keeps about one aircraft's wait for a push, for the request first made at
-    /// <see cref="RequestedAtSeconds"/>: the targets found unflyable, the targets planned again past a parked aircraft, what blocked
-    /// it last pass, and whether it was flagged.
+    /// <see cref="RequestedAtSeconds"/>: what the core keeps between passes (<see cref="PushWait"/>), the targets planned again
+    /// past a parked aircraft, and whether it was flagged.
     /// </summary>
     private sealed class PushbackWait(double requestedAtSeconds)
     {
         public double RequestedAtSeconds { get; } = requestedAtSeconds;
 
-        public HashSet<string> Unflyable { get; } = new(StringComparer.Ordinal);
+        public PushWait Push { get; } = new();
 
         public PushReplanMemo Replans { get; } = new();
-
-        public HashSet<string> Blockers { get; set; } = new(StringComparer.Ordinal);
-
-        public bool AnyClear { get; set; }
 
         public bool Flagged { get; set; }
 
@@ -1327,10 +1242,4 @@ internal static partial class PushOffStandRuleLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Callsign}: no push target of stand {Stand} at {Airport} is clear: {Outcomes}")]
     internal static partial void NoPushTargetOfStandAt(this ILogger logger, string callsign, string stand, string airport, string outcomes);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "{Callsign}: the push plan of stand {Stand} at {Airport} was not made before the tick; planning it on the tick"
-    )]
-    internal static partial void ThePushPlanOfStandAt(this ILogger logger, string callsign, string stand, string airport);
 }
