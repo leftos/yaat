@@ -24,6 +24,9 @@ public class GroundRouteCheckTests
     /// <summary>Seconds of evaluations: past every think time and transmission gap several times over.</summary>
     private const int EvaluationSeconds = 40;
 
+    /// <summary>How long a standby stands before it is judged again, seconds: the core's constant, which this project cannot name.</summary>
+    private const double HeldRecheckSeconds = 5.0;
+
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
 
     public GroundRouteCheckTests()
@@ -199,7 +202,7 @@ public class GroundRouteCheckTests
 
         Assert.Equal(NoRouteSaid, Assert.Single(stage.Probe.Sink.Issued).Canonical);
         Assert.True(judgedAt.Count >= 3, string.Join(' ', judgedAt));
-        Assert.All(judgedAt.Zip(judgedAt.Skip(1)), pair => Assert.True(pair.Second - pair.First >= TaxiChooser.HeldRecheckSeconds));
+        Assert.All(judgedAt.Zip(judgedAt.Skip(1)), pair => Assert.True(pair.Second - pair.First >= HeldRecheckSeconds));
         Assert.Equal([Arrival], stage.Probe.Waits.Reach(new HashSet<string>(StringComparer.Ordinal) { Arrival }, [asker]));
         AiAnomalyEvent opened = Assert.Single(stage.Engine.Scenario!.AiAnomalies.Drain(), e => e.SubjectKey == Arrival);
         Assert.Equal((AiAnomalyKind.UnansweredPilotRequest, AiAnomalyEventKind.Opened), (opened.Kind, opened.Event));
@@ -239,10 +242,11 @@ public class GroundRouteCheckTests
         Assert.Equal("TAXI M1 M2 @2-2B", words);
         Assert.NotEqual(stand, RouteOf(stage, asker, words).Segments[^1].ToNodeId);
 
-        TaxiInRequested(asker, "2-2B", stage.Now);
+        TaxiInRequested(asker, "2-2B", stage.Now - 100);
         var ask = new TaxiAsk(asker, new AiAircraftMemo(), asker.PendingPilotRequest!, "answer-taxi-in");
-        TaxiDecision decision = TaxiChooser.Choose(stage.Probe.Scope([asker], stage.Now), ask, TaxiDestination.ToParking("2-2B"));
-        TaxiDecision.Hold hold = Assert.IsType<TaxiDecision.Hold>(decision);
+        AiRuleScope scope = stage.Probe.Scope([asker], stage.Now);
+        Assert.Equal(TaxiAnswerOutcome.Held, TaxiChooser.Answer(scope, ask, TaxiDestination.ToParking("2-2B"), "test"));
+        TaxiDecision.Hold hold = Assert.IsType<HeldTaxi>(ask.Memo.HeldTaxi).Decision;
         Assert.Equal(NoRouteSaid, $"STBY {hold.Said.Coded}");
     }
 
@@ -817,7 +821,7 @@ public class GroundRouteCheckTests
         Assert.True(IsStandby(answer), answer);
     }
 
-    /// <summary>A held request is judged every <see cref="TaxiChooser.HeldRecheckSeconds"/>, and at once when it changes.</summary>
+    /// <summary>A held request is judged every <see cref="HeldRecheckSeconds"/>, and at once when it changes.</summary>
     [Fact]
     public void TaxiOut_Held_IsJudgedAgainAfterTheRecheckTime_AndAtOnceWhenTheRequestChanges()
     {
@@ -859,6 +863,121 @@ public class GroundRouteCheckTests
                 judgedAt.Add(held.JudgedAtSeconds);
             }
         }
+    }
+
+    /// <summary>
+    /// A standby judged on a tick that cannot send it yet is said on the next with the words it was judged with, though the traffic has
+    /// moved to another taxiway since.
+    /// </summary>
+    [Fact]
+    public void TaxiOut_TheTrafficHasMovedSinceTheStandbyWasJudged_SaysTheWordsItWasJudgedWith()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage();
+        AircraftState departure = DepartureAtTS1(stage);
+        AskedAt(departure, PilotPendingRequestKind.Taxi, stage.Now - 100);
+        AircraftState arrival = At(stage, Arrival, ("W", "B"), ("U", "W"));
+        Taxi(stage, arrival, "TAXI W U TE @29");
+        stage.Probe.World.AddRange([departure, arrival]);
+        var rule = new AnswerTaxiOutRule();
+
+        rule.Evaluate(stage.Probe.Scope(stage.Probe.World, stage.Now));
+        Assert.Empty(stage.Probe.Sink.Issued);
+        HeldTaxi judged = Assert.IsType<HeldTaxi>(stage.Probe.Memos[Departure].HeldTaxi);
+        Assert.Equal("W", GroundTrafficSaid.Taxiway(arrival, stage.Layout));
+
+        arrival.Position = Crossing(stage, ("T", "S"));
+        Assert.NotEqual("W", GroundTrafficSaid.Taxiway(arrival, stage.Layout));
+        rule.Evaluate(stage.Probe.Scope(stage.Probe.World, stage.Now + 1));
+
+        Assert.Equal("STBY traffic SWA taxiing southeast on W", Assert.Single(stage.Probe.Sink.Issued).Canonical);
+        Assert.Equal(judged.Decision.Said, stage.Probe.Memos[Departure].HeldTaxi?.Decision.Said);
+    }
+
+    /// <summary>
+    /// The memo shows the standby the core holds, for the request and destination it was judged for and unchanged while the core reuses
+    /// it, the same one with the same words after the standby sent for it is refused, and none once the taxi is issued.
+    /// </summary>
+    [Fact]
+    public void TaxiOut_TheMemoShowsTheStandbyTheCoreHolds_AfterARefusalToo_AndNoneAfterTheIssue()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage();
+        AircraftState departure = DepartureAtTS1(stage);
+        AskedAt(departure, PilotPendingRequestKind.Taxi, stage.Now - 100);
+        AircraftState arrival = At(stage, Arrival, ("W", "B"), ("U", "W"));
+        Taxi(stage, arrival, "TAXI W U TE @29");
+        stage.Probe.World.AddRange([departure, arrival]);
+        var rule = new AnswerTaxiOutRule();
+
+        rule.Evaluate(stage.Probe.Scope(stage.Probe.World, stage.Now));
+        AiAircraftMemo memo = stage.Probe.Memos[Departure];
+        HeldTaxi judged = Assert.IsType<HeldTaxi>(memo.HeldTaxi);
+        Assert.Equal(
+            (stage.Now - 100, TaxiDestination.ToRunway("30"), stage.Now),
+            (judged.FirstRequestedAtSeconds, judged.To, judged.JudgedAtSeconds)
+        );
+        Assert.Equal([Arrival], judged.Decision.WaitsOn);
+        Assert.Null(judged.Decision.NeverEnds);
+
+        rule.Evaluate(stage.Probe.Scope(stage.Probe.World, stage.Now + 1));
+        Assert.Equal(stage.Now, memo.HeldTaxi?.JudgedAtSeconds);
+        Assert.True(IsStandby(Assert.IsType<AiCommandRequest>(memo.InFlight).Canonical));
+
+        memo.Complete(success: false, stage.Now + 1);
+        Assert.Equal(1, memo.Rejections);
+        HeldTaxi kept = Assert.IsType<HeldTaxi>(memo.HeldTaxi);
+        Assert.Equal(stage.Now, kept.JudgedAtSeconds);
+        Assert.Equal(judged.Decision.Said, kept.Decision.Said);
+
+        stage.Probe.World.Remove(arrival);
+        Evaluate(stage, rule, EvaluationSeconds);
+        Assert.Equal("TAXI T U W 30", stage.Probe.Sink.Issued[^1].Canonical);
+        Assert.Null(memo.HeldTaxi);
+        Assert.NotNull(memo.IssuedTaxi);
+    }
+
+    /// <summary>
+    /// A taxi held for traffic on M2, then for a push that has reserved M2, which its words alone enter: the second standby is not
+    /// remembered, and it drops the first.
+    /// </summary>
+    [Fact]
+    public void TaxiIn_HeldForTrafficAndThenForAReservation_LeavesNoHeldTaxi()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewSfoStage();
+        AircraftState asker = InboundOnAAtSfo(stage);
+        TaxiInRequested(asker, SfoStandOverM5, stage.Now);
+        AircraftState inbound = AtSfo(stage, Departure, ("M2", "B"), ("M2", "A"));
+        Taxi(stage, inbound, "TAXI M2 @2-2");
+        stage.Probe.World.Add(inbound);
+        GroundReservation reservation = ReservedAtSfo(stage, asker, "M2", []);
+        var rule = new AnswerTaxiInRule();
+
+        Evaluate(stage, rule, 0);
+        Assert.NotNull(stage.Probe.Memos[Arrival].HeldTaxi);
+
+        stage.Probe.World.Remove(inbound);
+        for (int second = 0; second < EvaluationSeconds; second++)
+        {
+            EvaluateReserved(stage, rule, EvaluationSeconds + second, reservation);
+        }
+
+        Assert.Null(stage.Probe.Memos[Arrival].HeldTaxi);
+        Assert.True(IsStandby(Assert.Single(stage.Probe.Sink.Issued).Canonical));
+        Assert.Contains(SecondBlocker, stage.Probe.Waits.Reach(new HashSet<string>(StringComparer.Ordinal) { Arrival }, [asker]));
     }
 
     /// <summary>Simulated seconds after which a run whose aircraft have not all arrived is hung.</summary>

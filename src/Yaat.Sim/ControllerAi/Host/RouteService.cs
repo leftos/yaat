@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Routes;
 using Yaat.ControllerAi.Services;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
@@ -13,6 +15,8 @@ namespace Yaat.Sim.ControllerAi.Host;
 /// <param name="scope">The rule evaluation it answers for.</param>
 internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("RouteService");
+
     /// <summary>One count for every service, so a ticket from another tick or another service is never one given here.</summary>
     private static int _lastTicket;
 
@@ -39,7 +43,10 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
         }
 
         FieldRoute found = RouteRows.CandidateOf(route, aircraft.Position, layout);
-        return new RouteInMind(TicketFor(new TicketedRoute(aircraft, layout, new PlannedTaxi(route, to), found)), found);
+        return new RouteInMind(
+            TicketFor(new TicketedRoute(aircraft, layout, new PlannedTaxi(route, to), found) { IsRoutersOwn = earlier is null }),
+            found
+        );
     }
 
     public WordedRoute? Word(RouteInMind route)
@@ -50,7 +57,7 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
             throw new ArgumentException($"Route ticket {route.Ticket} was given with another route than this one", nameof(route));
         }
 
-        (AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned, _) = asked;
+        (AircraftState aircraft, AirportGroundLayout layout, PlannedTaxi planned, FieldRoute inMind) = asked;
         if (TaxiInstruction.For(scope, aircraft, layout, planned) is not { } worded)
         {
             return null;
@@ -58,15 +65,39 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
 
         TaxiRoute resolved = worded.Resolved;
         FieldRoute said = RouteRows.CandidateOf(resolved, aircraft.Position, layout);
+        if (asked.IsRoutersOwn && (inMind.Legs.Count > 0) && CostsTooMuchLonger(aircraft, inMind, said))
+        {
+            Log.WordsTakeALongerRoute(aircraft.Callsign, worded.Canonical, resolved.TotalDistanceFt, planned.Route.TotalDistanceFt);
+        }
+
         return new WordedRoute
         {
-            Ticket = TicketFor(asked with { Planned = planned with { Route = resolved }, Route = said }),
+            Ticket = TicketFor(new TicketedRoute(aircraft, layout, planned with { Route = resolved }, said) { Canonical = worded.Canonical }),
             Taxiways = worded.Taxiways,
             Route = said,
             AgainstTheFlow = IsAgainstTheFlow(asked, resolved),
             AvoidedTaxiways = AvoidedOn(layout, resolved),
             LeavesToward = (resolved.Segments is [var first, ..]) ? PictureBuilder.DirectionOf(new TrueHeading(first.Edge.DepartureBearing)) : null,
         };
+    }
+
+    /// <summary>The taxi route a ticket was given for.</summary>
+    /// <param name="ticket">A ticket of this service.</param>
+    /// <returns>The route.</returns>
+    /// <exception cref="ArgumentException">This service gave no such ticket.</exception>
+    internal TaxiRoute RouteOf(int ticket) => Given(ticket).Planned.Route;
+
+    /// <summary>The command whose words give the route a ticket was given for.</summary>
+    /// <param name="ticket">A ticket of a route in words (<see cref="Word"/>) of this service.</param>
+    /// <returns>The command.</returns>
+    /// <exception cref="ArgumentException">This service gave no such ticket, or gave it for a route not in words.</exception>
+    internal string CanonicalOf(int ticket) =>
+        Given(ticket).Canonical ?? throw new ArgumentException($"Route ticket {ticket} is of a route not put into words", nameof(ticket));
+
+    private bool CostsTooMuchLonger(AircraftState aircraft, FieldRoute routers, FieldRoute said)
+    {
+        AircraftPicture row = scope.Picture.AircraftOf(aircraft.Callsign);
+        return RerouteBounds.CostsTooMuchLonger(RouteConflicts.TaxiSeconds(row, routers), RouteConflicts.TaxiSeconds(row, said));
     }
 
     private static TaxiDestination DestinationOf(RouteQuery query) =>
@@ -139,8 +170,23 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     /// <summary>A route given out: whose it is, where it goes, and what the core was handed with its ticket.</summary>
     private sealed record TicketedRoute(AircraftState Aircraft, AirportGroundLayout Layout, PlannedTaxi Planned, FieldRoute Route)
     {
+        /// <summary>The router's route from where the aircraft stands, as it was found: neither a reroute nor what words give.</summary>
+        public bool IsRoutersOwn { get; init; }
+
+        /// <summary>The command whose words give the route; null for a route not put into words.</summary>
+        public string? Canonical { get; init; }
+
         public AircraftCategory Category => AircraftCategorization.Categorize(Aircraft.AircraftType);
 
         public WakeTurbulenceData.WakeClass WakeClass => WakeTurbulenceData.WakeClassForType(Aircraft.AircraftType, Category);
     }
+}
+
+internal static partial class RouteServiceLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: the route of {Canonical} is {WordedFt:F0} ft, the router's {RouterFt:F0} ft: over the reroute cost bound"
+    )]
+    internal static partial void WordsTakeALongerRoute(this ILogger logger, string callsign, string canonical, double wordedFt, double routerFt);
 }

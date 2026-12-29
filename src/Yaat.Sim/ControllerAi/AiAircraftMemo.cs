@@ -21,7 +21,7 @@ public enum GroundIntent
 
 /// <summary>
 /// A taxi clearance the Ground brain issued: the route its text resolves to and where it goes. Read only until the aircraft
-/// drives a route of its own (<see cref="TaxiRouteConflicts.TrafficFor"/>).
+/// drives a route of its own (<see cref="AircraftMemory.IssuedRoute"/>).
 /// </summary>
 /// <param name="Route">The route the issued text resolves to from where the aircraft stood.</param>
 /// <param name="Destination">Where the clearance goes.</param>
@@ -32,9 +32,10 @@ public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, do
 /// <summary>
 /// What a brain remembers about one aircraft between ticks. The core's <see cref="AircraftMemory"/> holds the think time, the
 /// instruction in flight, the bounded-retry ledger, the mark of an instruction that stands, the last intent, the crossing asked
-/// for and the issued taxi as data; this class adds what only the rules outside the core read: the watchdog's movement anchor, the
-/// issued taxi's own route, the held taxi, and the text of the last command. Never snapshotted; every field is re-derivable from
-/// world state or safe to reset — a reset costs timing (a think time restarts, a transfer may be repeated), never correctness.
+/// for, the issued taxi as data, the held taxi and the wait that never ends; this class adds what only the rules outside the core
+/// read: the watchdog's movement anchor, the issued taxi's own route, the words of the held taxi, and the text of the last command.
+/// Never snapshotted; every field is re-derivable from world state or safe to reset — a reset costs timing (a think time restarts, a
+/// transfer may be repeated), never correctness.
 /// </summary>
 public sealed class AiAircraftMemo
 {
@@ -46,6 +47,9 @@ public sealed class AiAircraftMemo
 
     private AiCommandRequest? _lastRequest;
     private IssuedTaxi? _issuedTaxi;
+
+    /// <summary>What the crew hears of the core's held taxi, with the very standby the words were made for.</summary>
+    private (RememberedStandby Standby, SaidReason Said)? _heldWords;
 
     /// <summary>The core's memory of the aircraft.</summary>
     internal AircraftMemory Memory { get; } = new();
@@ -111,7 +115,11 @@ public sealed class AiAircraftMemo
     /// The first ask of the taxi request whose wait never ends by itself (<see cref="TaxiDecision.Hold"/>): held in a circle of waits
     /// nothing breaks, or with no route that can be put into words; null when none is.
     /// </summary>
-    public double? EndlessWaitAskedAtSeconds { get; set; }
+    public double? EndlessWaitAskedAtSeconds
+    {
+        get => Memory.EndlessWaitAskedAtSeconds;
+        set => Memory.EndlessWaitAskedAtSeconds = value;
+    }
 
     /// <summary>Forgets the issued taxi once <paramref name="aircraft"/> has been assigned its route or another's.</summary>
     public void ForgetInstalledTaxi(AircraftState aircraft)
@@ -123,10 +131,42 @@ public sealed class AiAircraftMemo
     }
 
     /// <summary>
-    /// The last judgement that left the aircraft's taxi request waiting; null when none stands. It is not made again
-    /// before <see cref="TaxiChooser.HeldRecheckSeconds"/> are over.
+    /// The last judgement that left the aircraft's taxi request waiting, as the core remembers it (<see cref="AircraftMemory.HeldTaxi"/>),
+    /// with the words it was given then (<see cref="KeepHeldWords"/>); null when none stands. It is not made again before
+    /// <see cref="TaxiChoice.HeldRecheckSeconds"/> are over.
     /// </summary>
-    internal HeldTaxi? HeldTaxi { get; set; }
+    /// <exception cref="InvalidOperationException">The core holds a standby that was given no words.</exception>
+    internal HeldTaxi? HeldTaxi
+    {
+        get
+        {
+            if (Memory.HeldTaxi is not { } held)
+            {
+                return null;
+            }
+
+            if ((_heldWords is not { } words) || !ReferenceEquals(words.Standby, held))
+            {
+                throw new InvalidOperationException("The held taxi has no words; give them with KeepHeldWords when the core judges it");
+            }
+
+            var to = new TaxiDestination(held.Goal.RunwayEnd, held.Goal.Stand);
+            return new HeldTaxi(held.FirstAskedAtSeconds, to, held.JudgedAtSeconds, TaxiDecision.Hold.Of(held.Standby, words.Said));
+        }
+    }
+
+    /// <summary>
+    /// Keeps the words of the standby the core has just remembered, or drops them when it has forgotten its last one. Words are made when
+    /// a standby is judged and never again for it, so the crew hears of the traffic as it was then.
+    /// </summary>
+    /// <param name="said">The words; null exactly when the core holds no standby.</param>
+    internal void KeepHeldWords(SaidReason? said) =>
+        _heldWords = (Memory.HeldTaxi, said) switch
+        {
+            (null, null) => null,
+            ({ } held, { } words) => (held, words),
+            _ => throw new ArgumentException("Words go with a held taxi, and a held taxi with words", nameof(said)),
+        };
 
     public bool CanAct(double now) => Memory.CanAct(now);
 

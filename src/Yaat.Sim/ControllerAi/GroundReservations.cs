@@ -143,6 +143,9 @@ public sealed class GroundWaitGraph
 {
     private readonly WaitGraph _graph = new();
 
+    /// <summary>The core's graph, which holds the edges.</summary>
+    internal WaitGraph Core => _graph;
+
     /// <inheritdoc cref="WaitGraph.Set(string, string, IReadOnlySet{string})"/>
     public void Set(string owner, string waiter, IReadOnlySet<string> waitsOn) => _graph.Set(owner, waiter, waitsOn);
 

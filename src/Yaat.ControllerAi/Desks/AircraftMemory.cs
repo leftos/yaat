@@ -26,7 +26,7 @@ internal sealed record RememberedStandby(double FirstAskedAtSeconds, TaxiGoal Go
 /// <summary>
 /// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
 /// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about, the taxi
-/// issued that it does not drive yet and the taxi request that waits.
+/// issued that it does not drive yet, the taxi request that waits and the one whose wait never ends.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -82,6 +82,12 @@ internal sealed class AircraftMemory
 
     /// <summary>The last judgement that left its taxi request waiting (<see cref="TaxiChoice.ForRequest"/>); null when none stands.</summary>
     public RememberedStandby? HeldTaxi { get; set; }
+
+    /// <summary>
+    /// When the taxi request was first made whose wait nothing the controller does ends (<see cref="TaxiChoice.Standby.NeverEnds"/>), on
+    /// the host's clock; null when there is none.
+    /// </summary>
+    public double? EndlessWaitAskedAtSeconds { get; set; }
 
     /// <summary>
     /// <see cref="IssuedTaxi"/> as the route check asks for it: in flight while nothing has been reported on the instruction given at

@@ -136,13 +136,13 @@ would obscure v1 signal.
 
   With no wording the crew hears `STBY working on your route` and `UnansweredPilotRequest` opens, held open until the request is answered.
 
-  The route the words give is compared with what is left of every other ground aircraft's route (`TaxiRouteConflicts`), an AI taxi issued but not yet driven included. An aircraft landing, lining up or taking off is not traffic; one stopped on its runway exit is.
+  The route the words give is compared with what is left of every other ground aircraft's route (`RouteConflicts`), an AI taxi issued but not yet driven included. An aircraft landing, lining up or taking off is not traffic; one stopped on its runway exit is.
 
   Two things keep a route from being issued. A **head-on** is pavement both drive in opposite directions within `HeadOnMarginSeconds` of each other, overlap assumed when the traffic's time is unknown.
 
   The other is an aircraft stopped on the route on the movement area, facing against it. Junction conflicts are found but nothing acts on them.
 
-  Ground then issues a reroute, worded the same way, if a clear route costs no more than `RerouteMaxExtraSeconds` or `RerouteMaxFactor` times the first choice (either bound) and, off a stand, does not start by turning about (`AboutTurnDeg`).
+  Ground then issues a reroute, worded the same way, if a clear route costs no more than `RerouteBounds.MaxExtraSeconds` over the first choice or `RerouteBounds.MaxFactor` times it (either bound) and, off a stand, does not start by turning about, more than 100 degrees off its nose (`RerouteBounds.TurnsAbout`).
 
   A reroute never drives against a one-way lane, adds an avoided taxiway the first choice did not use, or enters an alley a held push has reserved. With no such route the crew hears `STBY traffic …` (`GroundTrafficSaid`) once per asking, and the request is judged again every `HeldRecheckSeconds`.
 

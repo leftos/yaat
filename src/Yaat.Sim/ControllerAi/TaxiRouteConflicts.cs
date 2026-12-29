@@ -28,15 +28,6 @@ internal sealed record GroundTraffic
     /// <summary>The route it drives or is about to drive; null when it stands with none.</summary>
     public required TaxiRoute? Route { get; init; }
 
-    /// <summary>The first segment still ahead: a passed segment never counts.</summary>
-    public required int FromSegment { get; init; }
-
-    /// <summary>When it moves along the route, seconds from now; null when nothing says.</summary>
-    public required double? StartsInSeconds { get; init; }
-
-    /// <summary>False for a clearance issued but not on the aircraft yet.</summary>
-    public required bool IsInstalled { get; init; }
-
     /// <summary>The core's entry this one was made from.</summary>
     public required RouteTraffic Entry { get; init; }
 
@@ -48,8 +39,7 @@ internal sealed record GroundTraffic
 /// <param name="Traffic">The other aircraft.</param>
 /// <param name="Kind">How they meet.</param>
 /// <param name="AlongFt">How far along the candidate the meeting begins, feet.</param>
-/// <param name="Leg">The index of the candidate's segment it is about (<see cref="RouteConflict.Leg"/>).</param>
-internal sealed record TaxiConflict(AircraftState Traffic, TaxiConflictKind Kind, double AlongFt, int Leg);
+internal sealed record TaxiConflict(AircraftState Traffic, TaxiConflictKind Kind, double AlongFt);
 
 /// <summary>
 /// Asks the core how a taxi route about to be issued meets what is left of every other ground aircraft's route
@@ -57,8 +47,6 @@ internal sealed record TaxiConflict(AircraftState Traffic, TaxiConflictKind Kind
 /// </summary>
 internal static class TaxiRouteConflicts
 {
-    private const double FeetPerSecondPerKnot = 1.68781;
-
     /// <summary>
     /// Every other aircraft on the ground of <paramref name="layout"/> that may be in the way, in ordinal callsign order
     /// (<see cref="RouteConflicts.TrafficFor"/>). An issued taxi is read from the memos now, so one issued earlier in the tick counts.
@@ -112,31 +100,7 @@ internal static class TaxiRouteConflicts
             [.. traffic.Select(entry => entry.Entry)],
             askerStartsInSeconds
         );
-        return
-        [
-            .. conflicts.Select(conflict => new TaxiConflict(
-                AircraftOf(traffic, conflict.AircraftId),
-                KindOf(conflict.Kind),
-                conflict.AlongFt,
-                conflict.Leg
-            )),
-        ];
-    }
-
-    /// <summary>
-    /// How long <paramref name="aircraft"/> takes to drive <paramref name="route"/> from where it stands, seconds: distance over its
-    /// category's taxi speed, with no allowance for corners.
-    /// </summary>
-    public static double TaxiSeconds(AircraftState aircraft, TaxiRoute route)
-    {
-        double feet = 0.0;
-        for (int i = 0; i < route.Segments.Count; i++)
-        {
-            DirectionalEdge edge = route.Segments[i].Edge;
-            feet += ((i == 0) ? GeoMath.DistanceNm(aircraft.Position, edge.ToNode.Position) : edge.DistanceNm) * GeoMath.FeetPerNm;
-        }
-
-        return feet / (CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(aircraft.AircraftType)) * FeetPerSecondPerKnot);
+        return [.. conflicts.Select(conflict => new TaxiConflict(AircraftOf(traffic, conflict.AircraftId), KindOf(conflict.Kind), conflict.AlongFt))];
     }
 
     /// <summary>The asker's row of the picture, or one made for it alone when the tick's traffic does not list it.</summary>
@@ -153,9 +117,6 @@ internal static class TaxiRouteConflicts
         {
             Aircraft = aircraft,
             Route = isInstalled ? driven : scope.Memos[aircraft.Callsign].IssuedTaxi?.Route,
-            FromSegment = entry.Route?.LegsDriven ?? 0,
-            StartsInSeconds = entry.Route?.StartsInSeconds,
-            IsInstalled = isInstalled,
             Entry = entry,
             Asker = asker,
         };
