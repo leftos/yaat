@@ -10,6 +10,10 @@ CA1/K1 (shipped) and the first soak run worth trusting. It maps onto the README'
 **Phase 1** is new groundwork, **Phases 2–4** are the radio and coordination prerequisites CA2 needs,
 **Phase 5** is **CA2**, and **Phases 6–7** are **H1**.
 
+## Where AI controllers run
+
+In solo sessions, beside the student, and in sessions a person only watches. Not in instructor rooms: what they would need there (a ready call spoken to a person on Tower who is not the student, pilot voice outside solo) waits until the owner opens those rooms to them.
+
 ## Done when
 
 ```
