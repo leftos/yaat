@@ -72,9 +72,16 @@ public partial class TimelineBookmarkVm : ObservableObject
 
     private string ReasonLine => string.IsNullOrWhiteSpace(Reason) ? string.Empty : $"\nWhy: {Reason}";
 
-    public string ToolTipText =>
+    /// <summary>The tooltip of this bookmark by itself.</summary>
+    public string OwnToolTipText =>
         (string.IsNullOrWhiteSpace(CreatorInitials) ? $"{TimeText} — {DisplayName}" : $"{TimeText} — {DisplayName} (by {CreatorInitials})")
         + ReasonLine;
+
+    /// <summary>The tooltips of every bookmark of this one's whole second, one after another; null when it is alone there.</summary>
+    public string? SecondToolTipText { private get; set; }
+
+    /// <summary>The tooltip of this bookmark's tick. Ticks of one second lie on top of each other, so each names them all.</summary>
+    public string ToolTipText => SecondToolTipText ?? OwnToolTipText;
 
     [SuppressMessage(
         "Performance",

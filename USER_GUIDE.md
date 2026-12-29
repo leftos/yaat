@@ -1950,7 +1950,9 @@ Dragged positions — along with highlights, hidden/shown datablock choices, and
 
 #### Assigning a Note to an Aircraft
 
-A **note** is a freetext reminder you can pin to a specific aircraft — "watch wake", "exam: vector to final", "trainee struggling". It shows as an extra amber line at the bottom of the aircraft's datablock on **both** the radar and ground views and follows the aircraft across the two views, reconnects, and recordings. Notes are **instructor-only**: they are never sent to the students' CRC scopes. Each note is a single line, max 64 characters. In a scenario, an aircraft starts with the **RPO note** its scenario carries as its note (a note over several lines becomes one line, and a note over 64 characters is cut); a `NOTE` you type replaces it.
+A **note** is a freetext reminder you can pin to a specific aircraft — "watch wake", "exam: vector to final", "trainee struggling". It shows as an extra amber line at the bottom of the aircraft's datablock on **both** the radar and ground views and follows the aircraft across the two views, reconnects, and recordings. Notes are **instructor-only**: they are never sent to the students' CRC scopes.
+
+Each note is a single line, max 64 characters, and keeps the case you type. In a scenario, an aircraft starts with the **RPO note** its scenario carries as its note (a note over several lines becomes one line, and a note over 64 characters is cut); a `NOTE` you type replaces it.
 
 Set or edit a note any of these ways:
 
@@ -2538,7 +2540,7 @@ While a window is active, the departure's row in the **Aircraft List** shows a l
 
 ### Timers
 
-Set a countdown reminder with `TIMER <mm:ss|seconds> [message]` (alias `TMR`). When it expires, a green SAY line appears in the terminal — your message, or `timer expired` if you didn't give one. Duration accepts `5:00`, `1:30`, or bare seconds like `90`.
+Set a countdown reminder with `TIMER <mm:ss|seconds> [message]` (alias `TMR`). When it expires, a green SAY line appears in the terminal — your message, or `timer expired` if you didn't give one. Duration accepts `5:00`, `1:30`, or bare seconds like `90`. The message keeps the case you typed.
 
 - `TIMER 5:00 release the next SWA` — a **global** instructor reminder; on expiry the terminal shows `TIMER → release the next SWA`.
 - `<callsign> TIMER 2:00 ready to copy` — attribute the timer to an aircraft; on expiry it reads as a SAY from that aircraft (`N172SP → ready to copy`).
@@ -3526,13 +3528,13 @@ Mark highlight moments on the timeline so you can scrub back to them later (a go
 
 - **🔖** — add a bookmark at the current position and type an optional name. Leave the name blank for an unnamed bookmark: the list shows it by its id and time (e.g. "bm-0 0:00:30 · AB"), and its rail tick's tooltip calls it "Bookmark 0:00:30". The default keybind **Ctrl+B** drops an unnamed bookmark instantly (configurable under **Settings › Keys**).
 - **◀🔖 / 🔖▶** — jump to the previous / next bookmark.
-- **Bookmarks ▾** — a list of all bookmarks (id, time, name, and the initials of whoever placed it); click one to jump, or use the ✎ / ✕ buttons to rename or delete.
+- **Bookmarks ▾** — a list of all bookmarks (id, time, name, and the initials of whoever placed it), each row showing its whole text, on more lines when it is long; click one to jump, or use the ✎ / ✕ buttons to rename or delete.
 
 ![The Bookmarks list open below the timeline bar, showing two bookmarks at 0:00:30 and 0:01:30 with rename and delete buttons](docs/user-guide/img/bookmarks-list.png)
 
-Bookmarks also appear as gold ticks on the rail above the slider — click a tick to seek, or right-click it to Rename/Delete. Bookmarks work in both live and playback modes.
+Bookmarks also appear as gold ticks on the rail above the slider — click a tick to seek, or right-click it to Rename/Delete. Ticks of the same second lie on top of each other, so the tooltip of each names every bookmark of that second. Bookmarks work in both live and playback modes.
 
-Everything the buttons do is also available from the command box via the **`BM`** verb — `BM Go-around 28R` to place a named bookmark, `BM LIST` to print the list with ids, `BM REN 3 Conflict`, `BM DEL 3` (or `BM DEL ALL`), and `BM GO 3` / `BM NEXT` / `BM PREV` to seek. See [COMMANDS.md](COMMANDS.md#bookmarks-bm) for the full syntax.
+Everything the buttons do is also available from the command box via the **`BM`** verb — `BM Go-around 28R` to place a named bookmark, `BM LIST` to print the list with ids, `BM REN 3 Conflict`, `BM DEL 3` (or `BM DEL ALL`), and `BM GO 3` / `BM NEXT` / `BM PREV` to seek. A typed bookmark name or flag note keeps the case you typed. See [COMMANDS.md](COMMANDS.md#bookmarks-bm) for the full syntax.
 
 **Flag a moment with a note.** `FLAG ramp is gridlocked` adds a shared bookmark at the current second, and `SWA12 FLAG took the long way` names the aircraft it is about: the bookmark list, the timeline tooltip and `BM LIST` show `SWA12: took the long way`. Without a typed callsign the flag names no aircraft, even with one selected. A flag about an aircraft an [AI controller](#ai-controller-lines) has instructed also keeps its last reason, shown in the timeline tooltip.
 

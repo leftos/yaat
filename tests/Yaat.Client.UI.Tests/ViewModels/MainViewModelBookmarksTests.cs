@@ -226,6 +226,17 @@ public class MainViewModelBookmarksTests
     }
 
     [AvaloniaFact]
+    public void TooltipOfASecondWithSeveralBookmarks_NamesEachInListOrder()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+
+        vm.ApplyBookmarks([Bm("bm-1", 10.8, "second"), Bm("bm-0", 10.2, "first"), Bm("bm-2", 11.0, "alone", "JD")]);
+
+        string shared = "0:00:10 — first\n0:00:10 — second";
+        Assert.Equal([shared, shared, "0:00:11 — alone (by JD)"], vm.Bookmarks.Select(b => b.ToolTipText));
+    }
+
+    [AvaloniaFact]
     public void ListLabel_LeadsWithTheId()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
@@ -467,15 +478,29 @@ public class MainViewModelBookmarksTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>The line is sent upper case, as every typed command is.</summary>
+    /// <summary>The verb is sent upper case, as every typed command is; the note keeps the case it was typed in.</summary>
     [AvaloniaTheory]
-    [InlineData("SWA12 FLAG took the long way", "SWA12/FLAG TOOK THE LONG WAY")]
-    [InlineData("FLAG ramp is gridlocked", "/FLAG RAMP IS GRIDLOCKED")]
-    [InlineData("SWA12 FLAG slow; FH 270", "SWA12/FLAG SLOW; FH 270")]
-    [InlineData("SWA12 FLAG stopped, at the ramp", "SWA12/FLAG STOPPED, AT THE RAMP")]
-    [InlineData("SWA12 FLAG slow; turned late", "SWA12/FLAG SLOW; TURNED LATE")]
-    [InlineData("FLAG ramp is full, then it cleared", "/FLAG RAMP IS FULL, THEN IT CLEARED")]
+    [InlineData("SWA12 FLAG took the long way", "SWA12/FLAG took the long way")]
+    [InlineData("swa12 flag Why so long", "SWA12/FLAG Why so long")]
+    [InlineData("FLAG ramp is gridlocked", "/FLAG ramp is gridlocked")]
+    [InlineData("SWA12 FLAG slow; FH 270", "SWA12/FLAG slow; FH 270")]
+    [InlineData("SWA12 FLAG stopped, at the ramp", "SWA12/FLAG stopped, at the ramp")]
+    [InlineData("SWA12 FLAG slow; turned late", "SWA12/FLAG slow; turned late")]
+    [InlineData("FLAG ramp is full, then it cleared", "/FLAG ramp is full, then it cleared")]
     public async Task TypedFlag_IsSentWithTheCallsignInFront(string typed, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await FlagVmAsync();
+
+        await TypeAsync(vm, typed);
+
+        Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("SWA12 NOTE Watch wake", "SWA12/NOTE Watch wake")]
+    [InlineData("SWA12 TIMER 30 Ready to copy", "SWA12/TIMER 30 Ready to copy")]
+    [InlineData("TIMER 1:00 check Strips", "/TIMER 1:00 check Strips")]
+    public async Task TypedNoteOrTimer_IsSentWithItsTextInTheTypedCase(string typed, string expected)
     {
         (MainViewModel vm, List<string> sent) = await FlagVmAsync();
 
@@ -494,6 +519,6 @@ public class MainViewModelBookmarksTests
         await TypeAsync(vm, typed);
 
         Assert.Empty(sent);
-        Assert.Contains("FLAG SLOW", vm.StatusText);
+        Assert.Contains("FLAG slow", vm.StatusText);
     }
 }

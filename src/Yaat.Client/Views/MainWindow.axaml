@@ -531,6 +531,7 @@
               IsEnabled="{Binding HasBookmarks}"
             />
             <Button
+              x:Name="BookmarksButton"
               Content="Bookmarks ▾"
               FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="6,2"
@@ -547,43 +548,16 @@
                         Margin="6,4"
                         IsVisible="{Binding !HasBookmarks}"
                       />
-                      <ListBox ItemsSource="{Binding Bookmarks}" MaxHeight="280" Background="Transparent" IsVisible="{Binding HasBookmarks}">
+                      <ListBox
+                        ItemsSource="{Binding Bookmarks}"
+                        MaxHeight="280"
+                        Background="Transparent"
+                        IsVisible="{Binding HasBookmarks}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      >
                         <ListBox.ItemTemplate>
                           <DataTemplate DataType="vm:TimelineBookmarkVm" x:DataType="vm:TimelineBookmarkVm">
-                            <Grid ColumnDefinitions="*,Auto,Auto">
-                              <Button
-                                Grid.Column="0"
-                                Content="{Binding ListLabel}"
-                                Command="{Binding JumpCommand}"
-                                ToolTip.Tip="Jump to bookmark"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                FontSize="{DynamicResource UiFontSizeSmall}"
-                                Padding="2,1"
-                              />
-                              <Button
-                                Grid.Column="1"
-                                Content="✎"
-                                Command="{Binding RenameCommand}"
-                                ToolTip.Tip="Rename"
-                                FontSize="{DynamicResource UiFontSizeSmall}"
-                                Padding="4,1"
-                                Background="Transparent"
-                                BorderThickness="0"
-                              />
-                              <Button
-                                Grid.Column="2"
-                                Content="✕"
-                                Command="{Binding DeleteCommand}"
-                                ToolTip.Tip="Delete"
-                                FontSize="{DynamicResource UiFontSizeSmall}"
-                                Padding="4,1"
-                                Background="Transparent"
-                                BorderThickness="0"
-                              />
-                            </Grid>
+                            <views:BookmarkRow />
                           </DataTemplate>
                         </ListBox.ItemTemplate>
                       </ListBox>

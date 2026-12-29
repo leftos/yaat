@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- Text typed with BM, NOTE and TIMER keeps the case you typed it in.
+- The Bookmarks list shows each bookmark's whole text, and a timeline tick names every bookmark of its second.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
 - An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
 - When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.

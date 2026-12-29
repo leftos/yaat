@@ -162,12 +162,26 @@ public partial class MainViewModel
         Bookmarks.Clear();
         if (bookmarks is not null)
         {
-            foreach (TimelineBookmarkDto? b in bookmarks.OrderBy(b => b.TimeSeconds).Take(MaxBookmarks))
+            List<TimelineBookmarkVm> rows = [.. bookmarks.OrderBy(b => b.TimeSeconds).Take(MaxBookmarks).Select(NewBookmarkVm)];
+            ShareToolTipsWithinASecond(rows);
+            foreach (TimelineBookmarkVm row in rows)
             {
-                Bookmarks.Add(NewBookmarkVm(b));
+                Bookmarks.Add(row);
             }
         }
         OnPropertyChanged(nameof(HasBookmarks));
+    }
+
+    private static void ShareToolTipsWithinASecond(List<TimelineBookmarkVm> rows)
+    {
+        foreach (IGrouping<double, TimelineBookmarkVm> second in rows.GroupBy(row => Math.Floor(row.TimeSeconds)).Where(group => group.Count() > 1))
+        {
+            string shared = string.Join('\n', second.Select(row => row.OwnToolTipText));
+            foreach (TimelineBookmarkVm row in second)
+            {
+                row.SecondToolTipText = shared;
+            }
+        }
     }
 
     /// <summary>Clear all bookmarks locally at a session boundary (scenario load/unload, room join).</summary>
