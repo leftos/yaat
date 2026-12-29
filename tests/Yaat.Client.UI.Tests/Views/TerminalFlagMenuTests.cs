@@ -13,6 +13,7 @@ using AvaloniaEdit.Rendering;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.UI.Tests.ViewModels;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
@@ -118,12 +119,13 @@ public class TerminalFlagMenuTests
     }
 
     [AvaloniaFact]
-    public void Flag_SendsNothing_WhenTheScenarioRestartsWhileTheNoteIsTyped()
+    public async Task Flag_SendsNothing_WhenTheScenarioRestartsWhileTheNoteIsTyped()
     {
         (Window window, TextEditor editor, List<(double Seconds, string Note, string? Callsign)> sent) = Terminal();
+        MainViewModel vm = Vm(window);
         try
         {
-            MainViewModel vm = Vm(window);
+            await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup navigation data load");
             RightClickLine(window, editor, "turning late");
             TextBox note = ClickFlag(editor).Note;
 
@@ -232,12 +234,13 @@ public class TerminalFlagMenuTests
     }
 
     [AvaloniaFact]
-    public void Flag_SendsNothing_WhenAMemberLoadsRightAfterAQuietJoin()
+    public async Task Flag_SendsNothing_WhenAMemberLoadsRightAfterAQuietJoin()
     {
         (Window window, TextEditor editor, List<(double Seconds, string Note, string? Callsign)> sent) = Terminal();
+        MainViewModel vm = Vm(window);
         try
         {
-            MainViewModel vm = Vm(window);
+            await HangGuard.AwaitOrHangAsync(vm.NavDataInitialization, "the startup navigation data load");
             vm.ApplyRoomState(RoomState(Wall));
             vm.ScenarioElapsedSeconds = 95;
             new ClientMenuHost(vm, null, editor).ShowFlagFlyout("SWA12");
