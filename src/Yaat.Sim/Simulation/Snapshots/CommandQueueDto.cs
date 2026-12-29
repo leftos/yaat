@@ -219,6 +219,13 @@ public sealed class DeferredDispatchDto
     public bool IsControllerAi { get; init; }
 
     /// <summary>
+    /// Whether this reaction delay marked its pilot as told to leave (<see cref="DeferredDispatch.MarkedToldToLeave"/>). Written
+    /// only when true, so a snapshot with none serializes as before; absent, it restores false.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MarkedToldToLeave { get; init; }
+
+    /// <summary>
     /// A reaction delay's REPORT REACHING / LEAVING answers, one per report (<see cref="DeferredDispatch.ReportPledges"/>).
     /// Written only when there is one, so a snapshot with none serializes as before; absent, the deferral restores with none.
     /// </summary>

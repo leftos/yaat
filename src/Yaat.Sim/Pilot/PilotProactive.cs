@@ -47,6 +47,7 @@ public static class PilotProactive
     /// AI Tower will transfer, until that transfer about half a mile past the runway end (7110.65 §3-9-3.b.1), and a pilot on
     /// an AI-staffed radar position an AI controller's CT moved it to, until that position's own transfer puts it on the
     /// student's frequency or the aircraft is too far from its tower plan's runway for that position to still work it.
+    /// A pilot told to leave whose contact still waits (<see cref="AircraftState.IsToldToLeave"/>) makes no call and draws no warning.
     /// A VFR check-in is recorded as a pending request (<see cref="RecordVfrCheckIn"/>): the Class B request it carries, else
     /// an initial-contact request the pilot re-calls once if the controller never answers. <paramref name="airspace"/>
     /// places the Class B ahead.
@@ -58,7 +59,8 @@ public static class PilotProactive
         Func<string, LatLon?> airportLookup
     )
     {
-        if (!IsAirborneCheckInDue(aircraft, scenario) || IsWaitingOnAnAiPosition(aircraft, scenario))
+        // A pilot told to leave opens no call, and is not warned as held: the pending contact retunes it.
+        if (aircraft.IsToldToLeave || !IsAirborneCheckInDue(aircraft, scenario) || IsWaitingOnAnAiPosition(aircraft, scenario))
         {
             return;
         }

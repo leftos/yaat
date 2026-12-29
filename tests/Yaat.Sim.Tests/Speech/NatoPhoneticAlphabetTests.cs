@@ -1,5 +1,4 @@
 using Xunit;
-using Yaat.Sim.Speech;
 
 namespace Yaat.Sim.Tests.Speech;
 

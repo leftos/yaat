@@ -281,7 +281,8 @@ public sealed class PilotContactRoster
     /// the destination/primary candidates. When <paramref name="checkEligibility"/> is set, every candidate is subject
     /// to the SOP initial-contact rules (<see cref="PilotInitialContactEligibility.CanInitiateWith"/>) as the parking /
     /// final / pattern call-ups require — an arrival still owned by approach with no handoff inbound does not call the
-    /// tower, whoever staffs it. Null when nobody should be called.
+    /// tower, whoever staffs it. Null when nobody should be called, and for a pilot told to leave the frequency whose contact
+    /// still waits out its reaction delay (<see cref="AircraftState.IsToldToLeave"/>).
     /// </summary>
     public PilotAnsweringPosition? ResolveFor(
         AircraftState aircraft,
@@ -291,7 +292,7 @@ public sealed class PilotContactRoster
         bool checkEligibility
     )
     {
-        if (Positions.Count == 0)
+        if ((Positions.Count == 0) || aircraft.IsToldToLeave)
         {
             return null;
         }

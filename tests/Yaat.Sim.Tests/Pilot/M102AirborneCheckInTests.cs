@@ -1238,6 +1238,24 @@ public class M102AirborneCheckInTests
     }
 
     [Fact]
+    public void TickAirborneCheckIn_ToldToLeave_WithAPendingHandoff_MakesNoCall()
+    {
+        (AircraftState ac, SimScenarioState sc) = TunedSetup(TrackOwner.Elsewhere);
+        ac.Track.HandoffPeer = ApproachStudent;
+        var contact = new CompoundCommand([new ParsedBlock(null, [new ContactCommand("OAK_TWR")])]);
+        SimulationEngine.DeferForReaction(ac, contact, seconds: 5, DispatchOrigin.Human, facilityHint: null);
+        Assert.Single(ac.DeferredDispatches).MarkedToldToLeave = true;
+
+        PilotProactive.TickAirborneCheckIn(ac, sc, AirspaceDatabase.Default, AirportLookup("KOAK", AirportPos));
+
+        Assert.Empty(ac.PendingPilotTransmissions);
+        Assert.Empty(ac.PendingWarnings);
+        Assert.False(ac.HasMadeInitialContact);
+        Assert.False(ac.AirborneCheckInHeldWarned);
+        Assert.Same(TrackOwner.Elsewhere, ac.TunedPosition);
+    }
+
+    [Fact]
     public void TickAirborneCheckIn_StudentOwnedTrack_PilotSentToCenter_NoHandoff_HoldsAndWarnsOnce()
     {
         (AircraftState ac, SimScenarioState sc) = TunedSetup(UnstaffedCenter);

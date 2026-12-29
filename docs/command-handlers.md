@@ -638,7 +638,7 @@ Commands/CommandDispatcher.ApplyCommand.cs  # ApplyCommandCore, the per-verb swi
 Commands/CommandDispatcher.TowerCommands.cs  # TryApplyTowerCommand and TryApplyTowerCommandCore, the nullable tower and ground switch: CROSS, takeoff clearances (ApplyClearedForTakeoff), landing and option clearances
 Commands/CommandDispatcher.PhaseGate.cs  # DispatchWithPhase and the phase gate: deferral behind a leading WAIT or give-way, ApproachAltitudeVerdict, ReachesPhaseGate, IsPhaseTransparentCommand, sibling judging, NotifyPhaseCommandAccepted
 Commands/CommandDispatcher.DryRun.cs  # DryRunValidate (the clone), DryRunApplyCommand, JudgeAtIssue (the issue-time refusal and superseded axes of a reaction-delayed command)
-Commands/CommandDispatcher.FiredBlock.cs  # BuildApplyAction and the fire-time apply of a queued block (ApplyCapturedBlock, ApplyBlockCommand, ApplyUnclaimed, FiredDirectCancelsTheApproach)
+Commands/CommandDispatcher.FiredBlock.cs  # BuildApplyAction and the fire-time apply of a queued block (ApplyCapturedBlock, ApplyBlockCommand, ApplyUnclaimed, FiredDirectCancelsTheApproach); ApplyQueueFiredBlock arms the read-back gate
 Commands/CommandDispatcher.HeldFixes.cs  # PickFixes (the flown-route aliases of the parts that act now, one warning per part dropped) and PickHeldFixes (a queued block about to fire), DroppedPartWarning
 Commands/FlownAliasFix.cs           # The fix lookup of an argument that may be a flown-route alias still to be picked (a stand-in position), and the takeoff clearance's refusal
 Commands/FlownRouteFixes.cs         # NamesOf the route being flown; Pick / PickFiled: the fixes an alias names or why it names none (AliasPick)

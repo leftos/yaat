@@ -494,6 +494,8 @@ A standby's reason is made as a `SaidReason` in its coded, written and spoken fo
 
 ## Number & identifier spelling
 
+The spellers that read no data live in `src/Yaat.Phraseology/`; the `PhraseologyVerbalizer` and `AtcNumberParser` members that do the same job are one-line calls into it, so a spelling change is made in the library.
+
 | Helper | Output | Used for |
 |--------|--------|----------|
 | `AtcNumberParser.CardinalWord(n)` | cardinal: 5 → "five", 12 → "twelve" | "N-mile final" reports |
@@ -560,4 +562,17 @@ Pilot/PilotSayBuilder.cs       # Static: pilot-style transmission text for SAY-c
                                # AIM-compliant spoken phraseology (digit-by-digit, "thousand"/"hundred"/"flight level", "Mach point X").
                                # Used by CommandDispatcher for triggered/sequenced SAY blocks AND by yaat-server's SayCommandHandler
                                # for direct controller queries — same text, different routing layer adds the controller's initials.
+```
+
+### Yaat.Phraseology (`src/Yaat.Phraseology/`)
+
+Paths are relative to `src/Yaat.Phraseology/`.
+
+```
+NumberWords.cs             # Static: digits, cardinals, degrees, headings, altitudes, speeds, miles, Mach, frequencies and flight numbers as spoken
+NameWords.cs               # Static: runways, taxiways, parking and spot names and military training routes as spoken
+Compact.cs                 # Static: the written forms of runways, headings and altitudes ("8R", "090", "FL350")
+NatoPhoneticAlphabet.cs    # Static: the one NATO letter ↔ word map, both directions
+FacilityShortname.cs       # Static: position callsign → the name a pilot says ("OAK_TWR" → "Tower")
+BannedSymbols.txt          # APIs that would make a text differ between runs or machines, failing the build
 ```

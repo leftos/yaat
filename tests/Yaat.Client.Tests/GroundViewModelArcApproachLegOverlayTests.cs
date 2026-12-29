@@ -277,6 +277,8 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             SoloRpoCommandsAllowed = false,
             RpoShowPilotSpeech = false,
             TerminalEmitter = null,
+            AwaitReadbacks = null,
+            PilotRetuned = null,
             ArtccConfig = null,
             AsdexSafetyLogicConfigs = AsdexSafetyLogicSeed.Empty,
             ToweredAirports = ToweredAirports.Empty,

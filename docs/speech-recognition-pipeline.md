@@ -898,7 +898,7 @@ Speech/AirlineDirectory.cs     # The airlines of airlines.tsv by ICAO code with 
 Speech/AirlineTelephony.cs     # Static bidirectional airline ICAO ↔ telephony map; data from OpenFlights airlines.dat (ODbL 1.0)
 Speech/AircraftTypeNames.cs    # Static ICAO type designator → spoken manufacturer/family name (e.g. C25C → "Citation"); preprocessed from vNAS AircraftSpecs
 Speech/ScenarioCallsignExtractor.cs # Pulls custom telephony designators from scenario flight-plan remarks for whisper initial_prompt seeding
-Speech/NatoPhoneticAlphabet.cs # Single canonical NATO letter ↔ word map consumed by every other Speech/ class
+# The NATO letter ↔ word map these classes read is NatoPhoneticAlphabet in src/Yaat.Phraseology/ (docs/pilot-phraseology.md, File map)
 Speech/NatoLetterNormalizer.cs # Collapses runs of NATO words ("tango uniform whiskey") into single taxiway tokens; topology-aware via the airport taxiway set
 Speech/TrafficCallsignNormalizer.cs # Collapses a spoken traffic callsign after "follow" / "behind" / "give way to" into one ICAO token (kept only when on frequency), before the NATO collapse; IsPrecededByCue keeps CallsignParser's trailing parse off that tail
 Speech/NatoNearMissResolver.cs # Levenshtein-1 rewrite of Whisper NATO mishears; runs after custom-fix collapse and before callsign extraction

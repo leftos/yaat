@@ -380,13 +380,15 @@ public class AircraftState
 
     /// <summary>
     /// The position the pilot is tuned to, or null when nothing has recorded one (the pilot is on the student's side). Set
-    /// by a human CT (to the target, <see cref="TrackOwner.Elsewhere"/> when the target resolves to no position) and a human
-    /// FCA (to <see cref="TrackOwner.Elsewhere"/>), in both solo training and RPO modes; by the airborne spawn stamp; and,
-    /// in solo training, cleared back to the student when the student accepts a handoff from another position. A student
-    /// instruction never retunes it: one given to a pilot tuned elsewhere is not heard. A scripted or AI-controller command
-    /// never tunes it. Snapshot-serialized so replays / rewinds restore post-transfer state without re-firing dependent
-    /// behavior (solo evaluator's advisory scoring; InitialClimbPhase's radar-vectors SID release). Every write clears
-    /// <see cref="TunedByAiTransfer"/>: a retune ends the move an AI controller's CT recorded.
+    /// by a controller's CT or MON (to the target, <see cref="TrackOwner.Elsewhere"/> when the target resolves to no position)
+    /// and FCA (to <see cref="TrackOwner.Elsewhere"/>), a student's or an AI controller's, in both solo training and RPO modes;
+    /// by the airborne spawn stamp; and, in solo training, cleared back to the student when the student accepts a handoff from
+    /// another position. In solo training a student contact held by the reaction delay marks it
+    /// <see cref="TrackOwner.Elsewhere"/> at issue (<see cref="IsToldToLeave"/>). A student instruction never brings a pilot
+    /// tuned elsewhere back: it is not heard. A scenario preset never tunes it. Snapshot-serialized so replays / rewinds
+    /// restore post-transfer state without re-firing dependent behavior (solo evaluator's advisory scoring;
+    /// InitialClimbPhase's radar-vectors SID release). Every write clears <see cref="TunedByAiTransfer"/>: a retune ends the
+    /// move an AI controller's CT recorded.
     /// </summary>
     public TrackOwner? TunedPosition
     {
@@ -529,6 +531,14 @@ public class AircraftState
     /// </summary>
     public bool IsTunedAwayFrom(TrackOwner? studentPosition) =>
         (TunedPosition is not null) && ((studentPosition is null) || !TunedPosition.IsSamePositionByCallsign(studentPosition));
+
+    /// <summary>
+    /// Whether the pilot has been told to leave the frequency and the contact still waits out its reaction delay: tuned to
+    /// <see cref="TrackOwner.Elsewhere"/> with the deferral that marked it pending (<see cref="DeferredDispatch.MarkedToldToLeave"/>).
+    /// The crew acknowledges and switches (AIM 4-2-3), so it opens no call of its own meanwhile.
+    /// </summary>
+    public bool IsToldToLeave =>
+        (TunedPosition?.IsSamePositionByCallsign(TrackOwner.Elsewhere) == true) && DeferredDispatches.Exists(d => d.MarkedToldToLeave);
 
     /// <summary>
     /// Scenario-elapsed seconds at which this aircraft entered the world. Stamped by

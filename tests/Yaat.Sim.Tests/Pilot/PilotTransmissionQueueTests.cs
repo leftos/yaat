@@ -94,6 +94,49 @@ public sealed class PilotTransmissionQueueTests
     }
 
     [Fact]
+    public void ExpectPilotReadback_SameTransmissionTwice_FrequencyAwaitsNobodyOnceItAirs()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        AircraftState aircraft = NewAircraft("N100AA");
+        world.AddAircraft(aircraft);
+        PilotTransmission readback = NewTransmission("N100AA");
+        aircraft.PendingPilotTransmissions.Add(readback);
+
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 10);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [readback], elapsedSeconds: 10);
+
+        Assert.Single(world.DrainReadyPilotTransmissions(elapsedSeconds: 10, rngSeed: 1, studentPosition: null));
+        Assert.Null(world.DefaultFrequency.AwaitingReadbackFrom);
+    }
+
+    [Fact]
+    public void ExpectPilotReadback_OnASecondFrequency_OnlyTheFirstAwaitsIt()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        PilotTransmission readback = NewTransmission("N100AA");
+
+        world.ExpectPilotReadback("OAK_GND", [readback], elapsedSeconds: 10);
+        world.ExpectPilotReadback("OAK_TWR", [readback], elapsedSeconds: 10);
+
+        Assert.Equal("N100AA", world.Frequency("OAK_GND").AwaitingReadbackFrom);
+        Assert.Null(world.Frequency("OAK_TWR").AwaitingReadbackFrom);
+    }
+
+    [Fact]
+    public void ExpectPilotReadback_TwoReadbacksOfOneAircraft_AreBothAwaited()
+    {
+        var world = new SimulationWorld(PushPlanStore.CreateShipped());
+        PilotTransmission first = NewTransmission("N100AA");
+        PilotTransmission second = NewTransmission("N100AA");
+
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [first], elapsedSeconds: 10);
+        world.ExpectPilotReadback(SimulationWorld.DefaultFrequencyKey, [second], elapsedSeconds: 10);
+
+        Assert.True(world.DefaultFrequency.AwaitsReadback(first));
+        Assert.True(world.DefaultFrequency.AwaitsReadback(second));
+    }
+
+    [Fact]
     public void DrainReadyPilotTransmissions_AwaitedReadbackTimesOut_OtherTransmissionsResume()
     {
         var world = new SimulationWorld(PushPlanStore.CreateShipped());

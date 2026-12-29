@@ -1,4 +1,4 @@
-namespace Yaat.Sim.Pilot;
+namespace Yaat.Phraseology;
 
 /// <summary>
 /// Maps a vNAS position callsign (e.g. "OAK_TWR", "NCT_F_APP") to the spoken short form a pilot

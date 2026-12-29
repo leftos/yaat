@@ -71,13 +71,13 @@ No optional parameters (repo rule): every caller passes `Prior`, `Tokens`, `Acou
 
 One normaliser for transcripts and spoken forms: `SpokenTokenizer.Tokenize(string)` → `IReadOnlyList<SpokenToken>`, `SpokenToken(string Text, TokenKind Kind /* Word | Digit | Nato */, int SourceWord, int SourceWordEnd)`. `SourceWord` is the whitespace-word index the token came from, and `SourceWordEnd` the exclusive end, which is past `SourceWord + 1` for a joined letter run; spans, the log-prob gate and the rewrite all use them.
 
-- `AtcNumberParser.NormalizeDigits` (`AtcNumberParser.cs:105`) does not fit (unaligned string; it also collapses `28R`, rewrites "heading to", merges runs). The tokenizer expands numbers word by word, reading the word tables through `internal static bool TryGetNumberWord(string, out NumberWordKind, out int)` on `AtcNumberParser` (tables at `:36-77`):
+- `AtcNumberParser.NormalizeDigits` does not fit (unaligned string; it also collapses `28R`, rewrites "heading to", merges runs). The tokenizer expands numbers word by word, reading the word tables through `internal static bool TryGetNumberWord(string, out NumberWordKind, out int)` on `AtcNumberParser`:
   - digit word → 1 digit; teen → 2 digits; tens + ones → 2 digits over both source words; tens alone → `t0`;
   - "oh"/"o" between number words → `0`;
   - "hundred" → `00`, or nothing when a pair follows, or `0` when a single digit follows;
   - "thousand" → `000`, `0` before a tens word, `00` before a digit word, nothing before "X hundred".
 - Lowercase, fold accents, drop apostrophes, split letter-digit boundaries (as `tools/Yaat.SpeechSandbox/WerTextNormalizer.cs:54-58`). Digit strings split to single digits; `\d{1,2}[lrc]` → digits + `left|right|center`; any other letter in a mixed token → its NATO word ("n4926f" → `november 4 9 2 6 foxtrot`).
-- NATO words → `NatoPhoneticAlphabet.WordToLetter` (`NatoPhoneticAlphabet.cs:56`) → canonical `LetterToWord` word, Kind Nato. `x ray`/`x-ray` → `xray`; niner/tree/fife → digits.
+- NATO words → `NatoPhoneticAlphabet.WordToLetter` (`src/Yaat.Phraseology/`) → canonical `LetterToWord` word, Kind Nato. `x ray`/`x-ray` → `xray`; niner/tree/fife → digits.
 - Runs of two or more single letters join (`i l s` → `ils`, as `WerTextNormalizer.cs:112`).
 - Hesitation fillers `uh um ah er erm hmm` drop. The set lives in `SpokenTokenizer.HesitationFillers`, and `WerTextNormalizer.Fillers` points at it.
 - "heavy"/"super" stay Words; the callsign matcher absorbs one directly after the code part. Never required.
@@ -100,7 +100,7 @@ Forms are deduplicated after normalisation; each keeps its raw `Text` for recogn
 
 - **Airline callsign:** telephony from the caller's override map (ICAO → telephony), else `AirlineTelephony.TryGetTelephony` (`AirlineTelephony.cs:29`).
 
-  Forms: telephony + `FlightNumberToPairedWords` and telephony + `FlightNumberToWords` (`AtcNumberParser.cs:333`, `:310`), prior 1.0 (a leading-zero or letter-suffixed flight number is spelled character by character only); telephony minus a trailing `AIR`/`AIRLINES` word, 0.95; a per-ICAO short telephony (FFT "frontier", NKS "spirit") and a split one (JBU "jet blue"), 0.95.
+  Forms: telephony + `FlightNumberToPairedWords` and telephony + `FlightNumberToWords` (`AtcNumberParser`), prior 1.0 (a leading-zero or letter-suffixed flight number is spelled character by character only); telephony minus a trailing `AIR`/`AIRLINES` word, 0.95; a per-ICAO short telephony (FFT "frontier", NKS "spirit") and a split one (JBU "jet blue"), 0.95.
 
   Flight number alone, 0.90, only when it has three or more digits (a two-digit one tokenizes like a bare runway) and no other room callsign's digits equal the flight digits.
 

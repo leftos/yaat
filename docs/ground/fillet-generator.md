@@ -66,7 +66,13 @@ Because the plan is computed against the **pre-fillet** layout and the executor 
 
 `FilletEdgeSplitPlanner.Plan` (`Fillet/FilletEdgeSplitPlanner.cs`) splits each **original** edge exactly once by the cuts that land on it, drops **only** the stub incident to a removed junction, and keeps every other sub-segment. A removed junction never appears as a surviving endpoint (its endpoints are replaced by cut nodes before any mutation).
 
+**Outward joins.** A cut merged into another arm's cut (two lead-ins leaving a junction a few degrees apart) would leave its own arm without the piece up to the next point outward. `AddOutwardLinks` adds one segment from what the cut merged into to that point on the same original edge: a surviving cut, another merged cut of the arm, or the walk step's far node.
+
+It does so only at a removed junction, for an arm that keeps a surviving cut, when the merge target lies off both the arm and that edge. It adds edges only, never a node move, and none between endpoints already joined.
+
 The correctness bar is the **no-true-disconnection** gate: structural validity + repair-counter fields all zero + parking→hold-short reachability preserved + **no pre-fillet node left reachable in only one of the pre/post-fillet layouts**.
+
+The gate ignores an aircraft's turn limits, so `FilletStandReachTests` also checks that stands stay reachable by turns an aircraft can make, naming the known losses.
 
 ### Runway-bearing parity
 

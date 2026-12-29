@@ -151,7 +151,7 @@ public class AtcNumberParserTests
     [InlineData("one twenty three forty five", "12345")]
     [InlineData("seven forty two", "742")]
     // Trailing leading-zero pair ("zero zero" → 00) — needed for flight numbers like 1500
-    // whose paired form is "fifteen zero zero" (PairToWords falls back to digit-by-digit for
+    // whose paired form is "fifteen zero zero" (NumberWords.FlightNumberPaired falls back to digit-by-digit for
     // any pair with a zero tens-digit).
     [InlineData("fifteen zero zero", "1500")]
     [InlineData("forty five zero zero", "4500")]

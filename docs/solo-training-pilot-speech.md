@@ -92,13 +92,17 @@ The readback text itself comes from `PilotResponder.BuildReadbackAsApplied` — 
 
 `PreDispatchCapture.BeforeDispatch` records which `Readback` entries the aircraft already had pending; after the dispatch, `ApplyPostDispatch` calls `World.ExpectPilotReadback` when a `Readback` entry it did not have before is now pending. Whichever site queued it arms the gate: the applied readback, the pilot's "unable" after a refused command, a contact/handoff (CT/FCA) readback or a pattern-size reply. A reply the pilot had already queued on its own does not arm it.
 
-A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it. A contact that fires from the command queue (`FH 270; CT X`) is not awaited.
+A deferred command (`WAIT`, `WAITD`, `BEHIND`, the reaction delay) is awaited the same way when it fires: `FireReadyDeferral` arms the gate for any `Readback` the fire queued (`AwaitFiredReadbacks`). A fire refused part-way still arms what it queued before the refusal (`CT X; DVIA` with no STAR to descend via). A scenario preset's deferral arms nothing, since no controller spoke it.
 
-The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command when it fired.
+A queued block that fires from the command queue (`FH 270; CT X`) is awaited too: `ApplyQueueFiredBlock` arms the gate through `DispatchContext.AwaitReadbacks` for any `Readback` the block queued, refused or not. A scenario preset's block arms nothing.
+
+The gate is armed on the frequency the instruction was spoken on, and the reply is spoken there even when the instruction retuned the pilot. For a student's instruction that is the student's frequency, whatever the pilot is tuned to, and for an AI controller's the one the pilot was tuned to when the dispatch began, or for a deferred command or queued block the one it was tuned to before it fired (`SimulationWorld.AwaitedReadbackKey`).
+
+One frequency awaits a read-back, the first that armed it: a later arm of the same one, even on another frequency, adds nothing (`SimulationWorld.ExpectPilotReadback`).
 
 Arming on the instruction's frequency matters where the tuned-away refusal is off (a standalone engine or a non-solo room), and its activity and load band count there too.
 
-A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as one from a queued block or a scenario preset) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
+A `CT`, `MON` or `FCA` read-back that no frequency awaits (such as a scenario preset's) is spoken on the frequency the pilot was on before the switch, also when the command fires late (`ContactCommandHandler.RouteReadback`). An awaited one is spoken on the frequency that awaits it, so a reaction-delayed compound with a contact (`FH 270, CT X`) has that read-back on the student's frequency, though the pilot is marked `TrackOwner.Elsewhere` while the delay runs.
 
 In normal operation the readback emerges on the very next drain (1 s) and its entry leaves the FIFO immediately, so the gate is invisible. Two consecutive controller commands to two different aircraft queue both readbacks; the second readback waits for the first.
 
@@ -292,7 +296,7 @@ A pilot tuned to an AI-staffed position (`PilotResponder.IsTunedToAiStaffedPosit
 
 A pilot tuned to a position that is neither the student's, an AI-staffed one nor its track owner (sent away by `FCA`, or a `CT` or `MON` to another unstaffed position) makes no check-in while no handoff to the student is pending (`IsHeldOffTheStudentsFrequency`). The instructor gets one warning, `check-in held, tuned to {callsign}: {check-in line}` (`tuned to another frequency` after `FCA` or an unresolved `CT`), latched by `AircraftState.AirborneCheckInHeldWarned`.
 
-The check-in stays owed until the pilot is retuned to the student (accepting the handoff, or its contact), then it is made as usual. Tests: `M102AirborneCheckInTests`.
+The check-in stays owed until the pilot is retuned to the student (accepting the handoff, or its contact), then it is made as usual. A pilot told to leave whose contact still waits (`AircraftState.IsToldToLeave`) makes no check-in and draws no warning, even with a handoff pending. Tests: `M102AirborneCheckInTests`.
 
 Where the site asks for the SOP check, it applies to **every** candidate (`PilotInitialContactEligibility.CanInitiateWith(aircraft, position, type, ctx)`): an arrival still owned by approach with no handoff inbound does not call the tower whoever staffs it — the transferring controller hands the pilot over (7110.65 §2-1-17), the pilot never self-initiates with the next position.
 
@@ -490,6 +494,10 @@ A runway-spawn CTO-preset departure (or a released held departure) handed to a n
 In solo training, `ActionArms.TryRefuseNotOnFrequency` refuses a student instruction to a pilot tuned to another position (`AircraftState.IsTunedAwayFrom(StudentPosition)`): nothing applies, no readback or "unable" is queued, and the instructor gets the terminal warning `{callsign} is not on your frequency (on {position})` (`PilotRepeat.NotOnFrequencyMessage`; it ends at "frequency" when the pilot is tuned `TrackOwner.Elsewhere` or to a position with no callsign). The warning is queued with `EmitTerminal`, so it follows the command's echo whether the sim is paused or live. The refusal itself carries no message, so the host prints no error line. `AGAIN` to such a pilot answers with the same text.
 
 The refusal covers a compound holding any command `CompoundPolicy.IsRadioInstruction` accepts: every instruction whose registry definition `ProducesPilotUnable`, plus CT/MON/FCA, ROGER/STBY, the SAY* queries, squawk and ident, CLBRV, RFIS, RTIS, SAFAL, CWT and CIFR. Exempt (`IsNeverARadioInstruction`): the verbatim `SAY`, RFISF/RTISF, `APT`, scope, track and strip entries, and sim controls. A student instruction never retunes the pilot; only the events in CONTEXT.md "Tuned position" do.
+
+A `CT`, `MON` or `FCA` held by the reaction delay takes the pilot off the student's frequency at issue (`SimulationEngine.TuneOnHumanInstruction`), so the refusal applies while the delay runs. Such a pilot is told to leave (`AircraftState.IsToldToLeave`, read from `DeferredDispatch.MarkedToldToLeave` on the pending deferral, which is snapshotted): `PilotContactRoster.ResolveFor` answers nobody for it, the delivery student's stand call (`InitialCallupCall.DeliveryStudentAt`) is withheld and `TickAirborneCheckIn` returns early, so it makes no call-up or check-in that would bring it back.
+
+When the marked deferral fires without retuning the pilot, its contact never happened: `SimulationEngine.DropUnusedToldToLeaveMark` puts the pilot back on the student's side, even with another contact still waiting. A frequency change that took effect stands whatever is refused after it, and a payload overtaken whole keeps the mark. Tests: `PerPositionFrequencyTests`, `MonitorSilenceTests`, `M102AirborneCheckInTests`.
 
 Who the student is, is the host's call, not the sim's: yaat-server decides it once per issued command (`StudentIssuer`, CONTEXT.md "Student"), carries it on `ActionInput.IssuedByStudent` and records it on `RecordedCommand.IssuedByStudent`.
 

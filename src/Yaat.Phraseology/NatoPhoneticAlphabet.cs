@@ -1,19 +1,15 @@
-namespace Yaat.Sim.Speech;
+namespace Yaat.Phraseology;
 
 /// <summary>
 /// Single canonical source for the ICAO / NATO phonetic alphabet used by the speech pipeline.
 /// Exposes both directions of the mapping (letter ↔ word), an A-Z ordered word list, and a
-/// case-insensitive word set for O(1) exact-match checks. Every other Speech/ class
-/// (<see cref="CallsignParser"/>, <see cref="NatoLetterNormalizer"/>,
-/// <see cref="NatoNearMissResolver"/>, <see cref="WhisperBiasingPrompt"/>) consumes these
-/// maps instead of defining its own copy.
+/// case-insensitive word set for O(1) exact-match checks. Callers consume these maps instead of
+/// defining their own copy.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="WhisperBiasingPrompt"/> additionally defines a scrambled order (to break the
-/// sequential-alphabet prior in whisper-large-turbo3) — that order is a local concern of the
-/// biasing prompt and is NOT exposed here. The <see cref="Words"/> list returned from this
-/// class is always A-Z ordered; callers that need a different order can permute it locally.
+/// The <see cref="Words"/> list is always A-Z ordered; callers that need a different order can permute it locally
+/// (the speech pipeline's biasing prompt scrambles it to break the sequential-alphabet prior of its model).
 /// </para>
 /// </remarks>
 public static class NatoPhoneticAlphabet
@@ -87,12 +83,12 @@ public static class NatoPhoneticAlphabet
     /// <summary>
     /// Spells a single character into its spoken form: NATO phonetic for letters, spoken digit
     /// form for '0'-'9' ("zero" … "nine"). Returns the character's uppercase string for anything
-    /// else (punctuation, non-ASCII). Used by <see cref="CallsignParser.IcaoToSpoken"/> and
+    /// else (punctuation, non-ASCII). Used by callsign and
     /// related spoken-form helpers.
     /// </summary>
     public static string SpellChar(char c)
     {
-        if (c >= '0' && c <= '9')
+        if ((c >= '0') && (c <= '9'))
         {
             return (c - '0') switch
             {
