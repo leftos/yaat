@@ -360,6 +360,54 @@ public class PositionJurisdictionTests
         Assert.Equal("NCT_APP", Resolve(engine, departure, staffed)?.Callsign);
     }
 
+    [Theory]
+    [InlineData("OAK_GND", true, "OAK_GND")]
+    [InlineData("OAK_GND", false, "OAK_TWR")]
+    [InlineData("OAK_TWR", true, "OAK_TWR")]
+    [InlineData(null, true, "OAK_TWR")]
+    public void AtTheDepartureBar_IsLocals_UnlessStillOnAStaffedGroundsFrequency(string? tunedTo, bool groundStaffed, string responsible)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AiPositionConfig> all = Staffed();
+        SimulationEngine engine = AiTestFixture.Load(
+            AiTestFixture.ParkedAtOak.Replace("\"parking\": \"SIG1\"", "\"parking\": \"29\"", StringComparison.Ordinal),
+            _zoa,
+            7,
+            []
+        );
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState departure = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, TaxiRouteProgressTests.IsAtTheDepartureBar, 600);
+        departure.TunedPosition = (tunedTo is null) ? null : all.Single(p => p.Callsign == tunedTo).Identity;
+
+        AiPositionConfig[] staffed = [.. all.Where(p => groundStaffed || (p.Role != ControlRole.Ground))];
+        Assert.Equal(responsible, Resolve(engine, departure, staffed)?.Callsign);
+    }
+
+    /// <summary>A pilot tuned to nothing was never sent to the tower: at a person's tower that stays Ground's to do.</summary>
+    [Theory]
+    [InlineData("OAK_TWR", "OAK_GND")]
+    [InlineData(null, null)]
+    public void AtTheDepartureBar_TunedToNothing_WithNoAiTower_IsGrounds_OnlyWhereAPersonWorksTheTower(string? student, string? responsible)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak.Replace("\"SIG1\"", "\"29\"", StringComparison.Ordinal), _zoa, 7, []);
+        Assert.True(engine.SendCommand(AiTestFixture.Callsign, "TAXIAUTO 30").Success);
+        AircraftState departure = AiTestFixture.TickUntil(engine, AiTestFixture.Callsign, TaxiRouteProgressTests.IsAtTheDepartureBar, 600);
+        departure.TunedPosition = null;
+        engine.Scenario!.SoloTrainingMode = student is not null;
+        engine.Scenario.StudentPosition = (student is null) ? null : TestAiPositions.OakTower(_zoa).Identity;
+
+        Assert.Equal(responsible, Resolve(engine, departure, [TestAiPositions.OakGround(_zoa)])?.Callsign);
+    }
+
     private static InitialClimbPhase InitialClimb() => new() { Departure = new DefaultDeparture(), CruiseAltitude = 5000 };
 
     private static void MakeCurrent(AircraftState aircraft, Phase phase)

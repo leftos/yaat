@@ -142,6 +142,7 @@ internal static class AiTestFixture
             IsHumanHeld = staffing.IsHumanHeld,
             IsAssignedToHuman = staffing.IsAssignedToHuman,
             StudentPosition = engine.Scenario!.StudentPosition,
+            Towers = TowersForGround.From(engine.Scenario!, staffing),
         };
 
     /// <summary>A hand-built AI tick context over an explicit aircraft list at an arbitrary sim time — for rule tests that never tick physics.</summary>

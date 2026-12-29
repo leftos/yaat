@@ -82,6 +82,8 @@ A stored heading or track is restored with `TrueHeading.FromSnapshot`, never `ne
 
 The level also rides the tape as a `StudentLowestWorkedLevel` setting change (the level code, `""` to clear), which the recorded-setting applier replays.
 
+`AircraftSnapshotDto.TunedToStudent` (the pilot is on the student's frequency, left out while false) is also added without a bump: an earlier snapshot restores false, so a pilot with no tuned position reads as never tuned.
+
 The table lists only the steps with a data *transform*; the authoritative full chain (up to `SnapshotSchemaMigrator.CurrentSchemaVersion`; v22 added `ServerSnapshotDto.Strips` / `.Tdls`, null-safe) is the `Migrate()` source. `Migrate` must tolerate leniently-deserialized nulls on the fields it touches — e.g. a legacy aircraft snapshot can carry a null `FlightPlan`, so the v3→v4 seed guards with `ac.FlightPlan is { AircraftType: null or "" }` rather than dereferencing.
 
 **Renaming a field is a bump even when the step transforms nothing** — schema 24 renamed `SharedStateDto.IsQueriedUntil` (a wall-clock `DateTime?`) to `QueriedUntilElapsedSeconds`; the legacy property is skipped on read and the new one restores null (an old recording shows no query flash rather than one that expired with the recorded session), and the step exists so the version names the change.

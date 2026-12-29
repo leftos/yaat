@@ -38,7 +38,7 @@ The numbers label the rules; they are not the serving order. Rules 0, 1, 2, 4 an
    positions protect the intersection (§3-10-9.c) — Ground does not answer a taxi request from an
    aircraft not yet clear in that sense. (Exact canonical for taxi-to-parking to be confirmed at
    implementation — flagged in README risks.)
-5. **Hand to Local.** At hold-short of the departure runway → `CT`.
+5. **Hand to Local.** Once the last runway crossing is done, approaching or holding short of the departure runway → `CT`.
 
 ## Facility-knowledge overlay
 
@@ -180,15 +180,16 @@ would obscure v1 signal.
 - **Rule 4** — `AnswerTaxiInRule`: the taxi-in request names the pilot's parking (`ParkingName`); Ground answers with a `TAXI` naming the taxiways to `@<spot>` (through the taxi route check), or
   re-picks with the pilot's next choice when the spot has been taken meanwhile (`ArrivalParkingPicker.TakenSpots`: parked on, taxied to,
   or asked for by another open request).
-- **Rule 5** — `HandToLocalRule`: `CT <Local callsign>` (from `AiPositionResolver.Catalog`) while still taxiing, no uncleared crossing
-  ahead, within `HandoffDistanceFt` = 1,200 ft of the departure bar along the route — so the pilot's "holding short, ready" call
-  (`HoldingShortPhase.OnStart`, roster-resolved) goes to Local, and the destination-runway hold stays Local's jurisdiction as CA0b left it.
+- **Rule 5** — `HandToLocalRule`: `CT <Local callsign>` (from `AiPositionResolver.Catalog`) once no runway crossing is left to
+  drive, a cleared one included (a cleared explicit hold short at a runway bar is one, and so is a crossing from the bar the taxi was given at, until the tail is across): within `HandoffDistanceFt` = 1,200 ft of the departure bar along the route, or standing at that bar. An aircraft standing there has none left, whatever its route says (a `FOLLOWG` follower drives none of its own). A pilot given `CT` back to Ground is sent again.
+
+  The pilot's "holding short, ready" call (`HoldingShortPhase`, roster-resolved) then goes to Local. At the bar, a pilot still on AI Ground's frequency stays in Ground's jurisdiction and waits to be sent to Tower, for up to `ReadyCallOnGroundWaitSeconds` (60 s); with nobody on Tower to send to, the call is made at once. Where a person works Tower, a pilot there tuned to nothing is sent too, unless it is already on the student's frequency.
 
   The core decides it (`Yaat.ControllerAi` `Rules/HandToLocal.cs`), and `HandToLocalRule` is its shell. A transfer that was given stands in the core's memory of the aircraft, which the memo reads as `GroundIntent.HandedToLocal`.
 
   The transfer is a request-queue entry. Its think time starts `TransferNoticeLeadFt` = 400 ft before the transfer comes due, so the `CT` is ready by then.
 
-  A transfer that comes due with no think time running for it (Local signs on, or the last crossing ahead is cleared, with the aircraft already within 1,200 ft) is ready at once; on the rule's first pass over an aircraft it waits its think time. Either way the position's transmission pacing applies.
+  A transfer that comes due with no think time running for it (Local signs on, or the last crossing ahead is completed, with the aircraft already within 1,200 ft) is ready at once; on the rule's first pass over an aircraft it waits its think time. Either way the position's transmission pacing applies.
 - **The pilot side** (`Pilot/TaxiInRequest.cs`): `RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; the idle
   phase the exit ends in (`HoldingAfterExitPhase`, or `HoldingInPositionPhase` after a pull-up crossing) makes the call three seconds
   later to whoever answers ground calls (`PilotContactRoster.ResolveFor(… "GND" …)` without the airborne transfer-SOP check — a landed
@@ -201,4 +202,4 @@ would obscure v1 signal.
   to a ground position or an `FCA`) whenever a *separately* staffed Local answers at the airport (AIM 4-3-14.c, 4-3-21.c) —
   a combined cab needs no release; rule 5 transfers only while someone works Local (a combined cab transfers nothing,
   §2-1-17.a — the `--positions GC` soak issues no `CT`); the terminal request line is paced like any transmission, names
-  the taxiway the route reaches the bar on (§3-1-3.a), and is repeated at every timeout instead of going silent.
+  the taxiway the route reaches the bar on, else one at the bar (§3-1-3.a), and is repeated at every timeout instead of going silent.

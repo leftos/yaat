@@ -281,7 +281,7 @@ The initial-contact sites resolve their addressee with `ResolveFor(aircraft, exp
 | Site | Wants | At airport | SOP eligibility check |
 |---|---|---|---|
 | Initial call-up, ready to taxi (`InitialCallupCall.TryMake`, from `AtParkingPhase`, `HoldingAfterPushbackPhase`, `HoldingInPositionPhase`, `HoldingShortPhase`) | `GND`; an uncleared IFR departure from the airport asks the student for its clearance first: a student who works delivery there (`StudentWorksDeliveryAt`), else the student answering ground when nobody else covers delivery (`DeliveryCoveredByAnother`) | `PilotContactRoster.SurfaceAirportOf` (ground layout, else spawn airport) | yes (`CanInitiateWith`; `CanInitiateWithStudent` for the delivery student) |
-| `HoldingShortPhase` ready for departure | `TWR` | `SurfaceAirportOf` | no (as before) |
+| `HoldingShortPhase` ready for departure (on an AI Ground frequency with a Tower to send to, once sent or after 60 s at the bar) | `TWR` | `SurfaceAirportOf` | no (as before) |
 | `LinedUpAndWaitingPhase` lined-up reminder | `TWR` | the departure runway's airport | no (as before) |
 | `LinedUpAndWaitingPhase` release request (`RunwaySpawnCall.TryRequestRelease`) | the student's `APP` or `CTR` | the runway's airport | no |
 | `FinalApproachPhase` spawn-on-final check-in | `TWR` | the runway's airport, else the approach clearance's | yes |
@@ -464,7 +464,9 @@ Any other departure, one in its initial climb included, checks in with departure
 `TickPendingRequests` (follow-ups) and the `PendingPilotTransmissions` drain gate (`SimulationEngine.DrainPilotTransmissionsInto`) key on `PilotContacts.AnyAnswering`.
 
 Known v1 limitations (tracked in `docs/plans/MAIN.md`): pilots with no tuned position share the student's frequency, whichever position answers them, and the voiced speech rate follows that frequency's load for every line; first-by-position-id wins between two same-type AI positions at one airport (no LC1/LC2 split).
-Pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-conformant on the pilot side; the AI Ground's own §2-1-17 transfer duty lands with the CA2 brain).
+Pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-conformant on the pilot side).
+
+One still tuned to an AI Ground position of the airport waits for its §2-1-17 transfer while there is a tower to send it to (`PhaseContext.TowersForGround`; with none it calls at once): it calls once sent to Tower, or after `HoldingShortPhase.ReadyCallOnGroundWaitSeconds` at the bar if it never is.
 
 ## Monitoring pilots (`MON`)
 
@@ -480,7 +482,7 @@ These ground call sites in the table above make their call through `MonitoringCa
 
 `MonitoringCall.ClearWhenAddressed`, called for an accepted command, clears it when the issuer is the monitored position or the one answering for it. A human command with no issuing position counts as the student position's. An instructor action or a timing gate alone clears nothing, and a compound carrying a `MON` leaves the mark to the `MON`.
 
-A call withheld under a mark that has cleared is made once no reaction-delayed instruction is pending. `HoldingShortPhase` retries its own each tick (`ReadyCallWithheld` in its snapshot). Tests: `MonitorCommandTests`, `MonitorSilenceTests`.
+A call withheld under a mark that has cleared is made once no reaction-delayed instruction is pending. `HoldingShortPhase` retries its own each tick (`ReadyCallWithheld` in its snapshot, which also marks a call waiting on AI Ground's transfer). Tests: `MonitorCommandTests`, `MonitorSilenceTests`.
 
 ## Initial contact and scripted clearances
 

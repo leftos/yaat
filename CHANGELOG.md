@@ -17,6 +17,7 @@
 
 ### Changed
 
+- AI Ground sends a departure to Tower only once its last runway crossing is done, and the pilot stays on Ground's frequency until then.
 - An IFR aircraft that goes around outside the pattern flies its OTG heading and altitude; a heading replaces the published missed approach.
 
 ### Fixed

@@ -30,6 +30,9 @@ public sealed record JurisdictionInputs
 
     /// <summary>The student's position; null for none.</summary>
     public required TrackOwner? StudentPosition { get; init; }
+
+    /// <summary>The towers the AI-staffed Ground positions can send departures to.</summary>
+    public required TowersForGround Towers { get; init; }
 }
 
 /// <summary>
@@ -69,7 +72,7 @@ public static class PositionJurisdiction
 
         // A departure already sent to radar is in no cab phase's jurisdiction, though it may still be flying its initial climb.
         ControlRole? phaseRole = (traffic == AirborneTraffic.TransferredToRadar) ? null : CurrentPhaseRole(aircraft);
-        if (PhaseCab(aircraft, staffed, inputs.RunwaysFor, phaseRole) is { } cab)
+        if (PhaseCab(aircraft, inputs, phaseRole) is { } cab)
         {
             return cab;
         }
@@ -127,12 +130,7 @@ public static class PositionJurisdiction
         (aircraft.Phases?.DepartureRunway ?? aircraft.Phases?.AssignedRunway)?.AirportId ?? PilotContactRoster.SurfaceAirportOf(aircraft);
 
     /// <summary>The staffed cab position of the phase's role, or null when the phase has none or nobody staffs it.</summary>
-    private static AiPositionConfig? PhaseCab(
-        AircraftState aircraft,
-        IReadOnlyList<AiPositionConfig> staffed,
-        Func<string?, IReadOnlyList<RunwayInfo>> runwaysFor,
-        ControlRole? phaseRole
-    )
+    private static AiPositionConfig? PhaseCab(AircraftState aircraft, JurisdictionInputs inputs, ControlRole? phaseRole)
     {
         if (phaseRole is not { } cabRole)
         {
@@ -140,15 +138,39 @@ public static class PositionJurisdiction
         }
 
         string? airport = AirportOf(aircraft);
+        if (GroundStillTalkingAtTheDepartureBar(aircraft, inputs, airport) is { } ground)
+        {
+            return ground;
+        }
 
         // §3-1-3.a.4: taxiing or holding ON or ALONG a runway (anything but crossing it) is local control's,
         // whatever ground phase is driving the aircraft — a back-taxi, a CLRWY pull-forward, an on-runway hold.
-        if ((cabRole == ControlRole.Ground) && RunwayOccupancy.IsAlongRunway(aircraft, runwaysFor(airport)))
+        if ((cabRole == ControlRole.Ground) && RunwayOccupancy.IsAlongRunway(aircraft, inputs.RunwaysFor(airport)))
         {
             cabRole = ControlRole.Local;
         }
 
-        return CabPosition(staffed, cabRole, airport);
+        return CabPosition(inputs.Staffed, cabRole, airport);
+    }
+
+    /// <summary>
+    /// The staffed Ground position whose frequency the pilot is still on while it holds short at its departure runway's bar: the
+    /// transfer to the tower is that position's to give (7110.65 §2-1-17.a). A pilot tuned to nothing and never put on the student's
+    /// frequency (<see cref="AircraftState.TunedToStudent"/>) counts as still on it where a person works the tower. Null
+    /// anywhere else, and for a pilot on another frequency.
+    /// </summary>
+    private static AiPositionConfig? GroundStillTalkingAtTheDepartureBar(AircraftState aircraft, JurisdictionInputs inputs, string? airport)
+    {
+        if (
+            (aircraft.Phases?.CurrentPhase is not HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway })
+            || (CabPosition(inputs.Staffed, ControlRole.Ground, airport) is not { } ground)
+        )
+        {
+            return null;
+        }
+
+        bool neverSent = (aircraft.TunedPosition is null) && !aircraft.TunedToStudent && (inputs.Towers.At(airport) is { IsPlayedByAi: false });
+        return (neverSent || aircraft.IsOnFrequencyOf(ground.Identity, inputs.StudentPosition)) ? ground : null;
     }
 
     /// <summary>
@@ -209,11 +231,10 @@ public static class PositionJurisdiction
 
     /// <summary>
     /// The cab role a phase places the aircraft under, or null when the phase is not a tower-cab phase (en-route
-    /// navigation, holds, procedures — track ownership decides those). Two transfer points are simplified for the
-    /// observer milestone and move with the brains that issue the transfers: a runway exit becomes Ground's the moment
+    /// navigation, holds, procedures — track ownership decides those). A runway exit becomes Ground's the moment
     /// the aircraft leaves the centerline (AIM 4-3-21.b/c has the pilot stay with the tower until fully clear of the
-    /// runway and told to change), and a hold-short at the departure runway becomes Local's before Ground's <c>CT</c>
-    /// (the transfer marker plan 02 gives the AI Ground brain).
+    /// runway and told to change). A hold-short at the departure runway is Local's by its phase; <see cref="Resolve"/> leaves it with
+    /// the AI Ground position whose frequency the pilot is still on.
     /// </summary>
     public static ControlRole? RoleForPhase(Phase phase) =>
         phase switch

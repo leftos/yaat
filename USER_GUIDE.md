@@ -173,7 +173,9 @@ Every terminal color is customizable under **Settings › Terminal**. The colors
 
 AI controllers run only on a local server whose `Yaat:ControllerAi:Enabled` setting is on. Under each command one gives, the terminal shows what it says (a blue **SAY** line, initials AI) and why (a dim indented line without a tag or timestamp of its own), also when the command is refused. A command the controller has no words for shows the reason alone. In a solo session the student sees these lines too.
 
-**You work Tower.** The local server staffs AI Ground only, so outside a solo session somebody in the room is taken to be working Tower, whether or not anyone holds that position. AI Ground sends departures to Tower, and holds an aircraft short of a runway that is active, in use or of unknown status while it asks, in a line such as `[AI-COORD] OAK_GND requests cross runway 28R at B for N152SP`. It still crosses a runway known to be inactive itself, so list a runway with `ARWY` before you start to use it.
+**You work Tower.** The local server staffs AI Ground only, so outside a solo session somebody in the room is taken to be working Tower, whether or not anyone holds that position. AI Ground sends a departure to Tower once its last runway crossing is behind it (a hold short of a runway that you have cleared counts as one), also when it is already holding at its own runway. If you send that aircraft back to Ground with `CT`, Ground sends it to you again.
+
+It holds an aircraft short of a runway that is active, in use or of unknown status while it asks, in a line such as `[AI-COORD] OAK_GND requests cross runway 28R at B for N152SP`. It still crosses a runway known to be inactive itself, so list a runway with `ARWY` before you start to use it.
 
 Answer by giving that aircraft `CROSS {runway}`. An unanswered request repeats every 120 seconds, each time with an amber "no answer from Tower" warning. If nobody plays Tower, those aircraft and the departures wait.
 

@@ -252,7 +252,7 @@ public sealed partial class SimulationEngine
         bool unused = (d.MarkedToldToLeave) && (!retuned) && (payload.Blocks.Count > 0);
         if (unused && (aircraft.TunedPosition?.IsSamePositionByCallsign(TrackOwner.Elsewhere) == true))
         {
-            aircraft.TunedPosition = null;
+            aircraft.TuneToStudent();
         }
     }
 

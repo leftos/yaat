@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -20,14 +21,20 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
 {
     private static readonly ILogger Log = SimLog.CreateLogger("HoldingShortPhase");
 
+    /// <summary>
+    /// How long a pilot at its departure bar waits on an AI Ground's frequency to be sent to the tower before it makes its
+    /// ready-for-departure call anyway.
+    /// </summary>
+    public const double ReadyCallOnGroundWaitSeconds = 60;
+
     private HoldShortPoint _holdShort = holdShort;
 
     /// <summary>Where the aircraft came to rest against the bar's point, judged as the hold was taken; it decides the report.</summary>
     public HoldShortArrival Arrival { get; } = arrival;
     private bool _hasAnnouncedReady;
 
-    // Set while the ready-for-departure call is withheld under a MON's monitoring mark; the call is made once the mark clears,
-    // whatever clears it. Snapshotted.
+    // Set while the ready-for-departure call is withheld, under a MON's monitoring mark or on an AI Ground's frequency; the call is
+    // made once the mark clears, whatever clears it, or Ground sends the pilot to the tower. Snapshotted.
     private bool _readyCallWithheld;
 
     // Set while the phase holds at its bar, any runway bar the crossing clearance releases, for the lead of the follow armed
@@ -124,7 +131,8 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
     /// clearance — runway crossings are controller-initiated (AIM 4-3-18.a.5, 7110.65 3-7-2), so the pilot makes no "ready" call
     /// there. The crossing hold is surfaced on the controller-facing warning lane instead (issue #194). A hold taken beyond its
     /// point makes its beyond report as its only arrival report. A pilot monitoring the tower after a MON withholds the call and
-    /// makes it once if left unaddressed (<see cref="MonitoringCall"/>).
+    /// makes it once if left unaddressed (<see cref="MonitoringCall"/>). A pilot still on an AI Ground's frequency waits for Ground
+    /// to send it to the tower (<see cref="WaitsForGroundsTransfer"/>).
     /// </summary>
     private void TryAnnounceReady(PhaseContext ctx)
     {
@@ -137,13 +145,30 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
                 is { } answering
         )
         {
-            _readyCallWithheld = !MonitoringCall.Make(ctx, answering, makesUnpromptedCall: true, () => AnnounceReady(ctx, runwayId, answering));
+            _readyCallWithheld =
+                WaitsForGroundsTransfer(ctx)
+                || !MonitoringCall.Make(ctx, answering, makesUnpromptedCall: true, () => AnnounceReady(ctx, runwayId, answering));
         }
     }
 
     /// <summary>
-    /// The ready-for-departure call withheld at the hold line under the monitoring mark, retried each tick: made once the mark
-    /// clears, or once if the pilot is left unaddressed.
+    /// Whether the pilot is still on the frequency of an AI-staffed Ground position of this airport, which sends it to the tower
+    /// (7110.65 §2-1-17.a) while somebody works one (<see cref="PhaseContext.TowersForGround"/>), and has stood at the bar for less than
+    /// <see cref="ReadyCallOnGroundWaitSeconds"/>.
+    /// </summary>
+    private bool WaitsForGroundsTransfer(PhaseContext ctx) =>
+        (ElapsedSeconds < ReadyCallOnGroundWaitSeconds)
+        && (PilotContactRoster.SurfaceAirportOf(ctx.Aircraft) is { } airport)
+        && ((ctx.TowersForGround is not { } towers) || (towers.At(airport) is not null))
+        && ctx.PilotContacts.Positions.Any(position =>
+            (position is { Agent: PilotAnsweringAgent.ControllerAi, PositionType: "GND", Owner: { } owner })
+            && ctx.Aircraft.IsOnFrequencyOf(owner, ctx.StudentPosition)
+            && position.AirportIds.Any(id => NavigationDatabase.AirportIdsMatch(id, airport))
+        );
+
+    /// <summary>
+    /// The ready-for-departure call withheld at the hold line, under the monitoring mark or on an AI Ground's frequency, retried each
+    /// tick: made once the mark clears or the pilot is sent to the tower, or once if the pilot is left unaddressed.
     /// </summary>
     private void RetryWithheldReadyCall(PhaseContext ctx)
     {

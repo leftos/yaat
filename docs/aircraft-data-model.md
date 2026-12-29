@@ -45,10 +45,12 @@ These live directly on the record, not in a satellite:
 | `Phases` | `PhaseList?` | Active phase state machine; `null` = free-flying. See [phases.md](phases.md). |
 
 A handful of cross-phase one-shot booleans and debrief timestamps also live at top level and **are** snapshot-serialized:
-`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `HasQueuedRecall`, `TunedPosition`, `MonitoringUntilAddressed`, `MonitorWithheldCallAtSeconds`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
+`HasMadeInitialContact`, `HasControllerAcknowledgedInitialContact`, `HasQueuedRecall`, `TunedPosition`, `TunedToStudent`, `MonitoringUntilAddressed`, `MonitorWithheldCallAtSeconds`, `ClearedBravoIdent`, `HasEnteredClearedBravo`, `BravoExitSinceSeconds`, `RemainOutsideBravo`, `BravoCap`, `ControllerAltitudeCommandCount`, `AirspaceUnableAdvisedCommand`, `InPhaseWarnedArea`, `HasAnnouncedLinedUpReady`,
 `NoLandingClearanceWarningActive`, `SpawnedAtSeconds`, `CompletedAtSeconds`, `CompletionReason`, `CompletionDetail`, `PendingPilotRequest`, `LastPilotTransmission`, `PendingRepeat`, `PendingRepeatCallsignOnly`.
 
 `TunedPosition` (a `TrackOwner?`; null reads as the student's side) is written by the student's or an AI controller's CT/MON/FCA, the airborne or ground spawn stamp, the student's handoff accept and `**` convert, the ERAM `QT` convert, the pilot's initial call (to the student or an AI-staffed position) and any contact naming the student.
+
+`TunedToStudent` tells the two meanings of a null `TunedPosition` apart: true when the pilot is on the student's frequency (`TuneToStudent()`, which every write that means the student goes through), false when nothing was ever recorded. Any other write of `TunedPosition` clears it. `IsOnFrequencyOf` reads both; the tuning members are in `AircraftState.Tuning.cs`.
 
 The full rules are CONTEXT.md "Tuned position", and a student instruction to a pilot tuned elsewhere is not heard ([solo-training-pilot-speech.md](solo-training-pilot-speech.md)).
 

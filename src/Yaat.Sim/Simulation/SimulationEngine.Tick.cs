@@ -1462,12 +1462,12 @@ public sealed partial class SimulationEngine
     /// The published staffing over the configuration it was resolved from; rebuilt when the scenario, the configuration or the ARTCC
     /// config changes.
     /// </summary>
-    private (SimScenarioState Scenario, ControllerAiConfig Config, ArtccConfigRoot? Artcc, HeadlessAiStaffing Staffing)? _publishedAiStaffing;
+    private (SimScenarioState Scenario, ControllerAiConfig Config, ArtccConfigRoot? Artcc, PublishedAiStaffing Staffing)? _publishedAiStaffing;
 
     /// <summary>
     /// Publishes the positions the AI staffs without asking a brain: those of the scenario's controller-AI configuration
-    /// (<see cref="SimScenarioState.ControllerAi"/>) that neither the solo student (<see cref="HeadlessAiStaffing"/>) nor a person
-    /// (<see cref="Attendance"/>) holds, so pilots call, and tune to, the same positions on every run kind. It stands in for the AI
+    /// (<see cref="SimScenarioState.ControllerAi"/>) that neither the solo student nor a person holds
+    /// (<see cref="PublishedAiStaffing"/>), so pilots call, and tune to, the same positions on every run kind. It stands in for the AI
     /// tick's staffing in a replay, and it comes before the first second of a run that starts, live, replayed or from a snapshot:
     /// a second that finds nobody answering throws the pilots' queued calls away. A configuration the ARTCC config cannot resolve
     /// is logged and publishes nobody; a scenario with no configuration is left as it is.
@@ -1486,13 +1486,12 @@ public sealed partial class SimulationEngine
             || !ReferenceEquals(cached.Artcc, scenario.ArtccConfig)
         )
         {
-            cached = (scenario, config, scenario.ArtccConfig, new HeadlessAiStaffing(ResolvePublishedAiPositions(scenario, config), scenario));
+            cached = (scenario, config, scenario.ArtccConfig, new(ResolvePublishedAiPositions(scenario, config), scenario, Attendance));
             _publishedAiStaffing = cached;
         }
 
         cached.Staffing.Refresh();
-        IReadOnlyList<string> attended = Attendance.PositionIds;
-        scenario.SetAiStaffedPositions([.. cached.Staffing.ActivePositions.Where(p => !attended.Contains(p.PositionId, StringComparer.Ordinal))]);
+        scenario.PublishAiStaffing(cached.Staffing);
     }
 
     private List<AiPositionConfig> ResolvePublishedAiPositions(SimScenarioState scenario, ControllerAiConfig config)
@@ -1997,6 +1996,7 @@ public sealed partial class SimulationEngine
             AtisLetter = PilotResponder.ResolvePrimaryFieldAtisLetter(Scenario),
             InitialContactTransfers = Scenario?.InitialContactTransfers ?? Yaat.Sim.Data.InitialContactTransferCatalog.Empty,
             PilotContacts = Scenario?.PilotContacts ?? PilotContactRoster.Empty,
+            TowersForGround = Scenario?.TowersForGround,
             IsHoldShortNodeOccupied = (occupiedNodes is not null) ? nodeId => occupiedNodes.Contains(nodeId) : null,
             OccupiedHoldShortNodes = OccupancyForExitChoice(aircraft, groundLayout, occupiedNodes, _exitSegmentOccupants),
             MarkHoldShortNodeOccupied = (occupiedNodes is not null) ? nodeId => occupiedNodes.Add(nodeId) : null,

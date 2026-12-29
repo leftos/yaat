@@ -121,6 +121,13 @@ public sealed class AircraftSnapshotDto
     public bool TunedByAiTransfer { get; init; }
 
     /// <summary>
+    /// Whether the pilot was put on the student's frequency (<see cref="AircraftState.TunedToStudent"/>). Written only when set, so a
+    /// snapshot without it deserializes with the default <see langword="false"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TunedToStudent { get; init; }
+
+    /// <summary>
     /// How many runway operations the aircraft has made in the sim (<see cref="AircraftState.RunwayOperationCount"/>). Written
     /// only when nonzero, so a snapshot without it deserializes with none.
     /// </summary>

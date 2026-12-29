@@ -29,7 +29,12 @@ internal static class RouteRows
     /// <param name="aircraft">The aircraft.</param>
     /// <returns>Its place, with the bar it holds short at.</returns>
     public static Place PlaceOf(AircraftState aircraft) =>
-        new(KindOf(aircraft), (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { } bar }) ? BarOf(bar) : null);
+        new(
+            KindOf(aircraft),
+            (aircraft.Phases?.CurrentPhase is HoldingShortPhase { HoldShort: { } bar })
+                ? BarOf(bar, aircraft.Ground.Layout?.Nodes.GetValueOrDefault(bar.NodeId))
+                : null
+        );
 
     /// <summary>
     /// The number of the route the aircraft is assigned: the same for as long as it keeps that route, however far it drives it or
@@ -78,8 +83,17 @@ internal static class RouteRows
         return RowOf(route, route.CurrentSegmentIndex, aircraft.Position, layout) with
         {
             StartsInSeconds = IsStopped(aircraft) ? null : 0.0,
+            StartBarAhead = IsStartBarAhead(aircraft, route, layout),
         };
     }
+
+    /// <summary>
+    /// Whether the bar at the route's start node is uncleared, or is a crossing's near bar with the aircraft's tail not yet past the far
+    /// one (<see cref="RunwayTailClearance.CrossingFromStart"/>).
+    /// </summary>
+    private static bool IsStartBarAhead(AircraftState aircraft, TaxiRoute route, AirportGroundLayout layout) =>
+        (route.GetHoldShortAt(route.Segments[0].FromNodeId) is { } bar)
+        && (bar.IsCleared ? (RunwayTailClearance.CrossingFromStart(aircraft, route, layout) is not null) : (route.CurrentSegmentIndex <= 0));
 
     /// <summary>A route to keep, none of it driven, with nothing said of where its aircraft is.</summary>
     /// <param name="route">The route.</param>
@@ -231,24 +245,30 @@ internal static class RouteRows
         var bars = new List<RouteBar>(route.HoldShortPoints.Count);
         for (int leg = 0; leg < route.Segments.Count; leg++)
         {
-            if (route.GetHoldShortAt(route.Segments[leg].ToNodeId) is { } bar)
+            GroundNode node = route.Segments[leg].Edge.ToNode;
+            if (route.GetHoldShortAt(node.Id) is { } bar)
             {
-                bars.Add(new RouteBar(leg, BarOf(bar)));
+                bars.Add(new RouteBar(leg, BarOf(bar, node)));
             }
         }
 
         return bars;
     }
 
-    private static HoldBar BarOf(HoldShortPoint bar) => new(bar.NodeId, KindOf(bar.Reason), bar.IsCleared);
+    private static HoldBar BarOf(HoldShortPoint bar, GroundNode? node) => new(bar.NodeId, KindOf(bar, node), bar.IsCleared);
 
-    private static BarKind KindOf(HoldShortReason reason) =>
-        reason switch
+    /// <summary>
+    /// What the bar protects. An explicit hold short at a runway's bar is told as any other until it is cleared; from then on it is a
+    /// crossing the aircraft has yet to make.
+    /// </summary>
+    private static BarKind KindOf(HoldShortPoint bar, GroundNode? node) =>
+        bar.Reason switch
         {
+            HoldShortReason.ExplicitHoldShort when bar.IsCleared && (node?.RunwayId is not null) => BarKind.RunwayCrossing,
             HoldShortReason.RunwayCrossing => BarKind.RunwayCrossing,
             HoldShortReason.DestinationRunway => BarKind.DepartureRunway,
             HoldShortReason.ExplicitHoldShort or HoldShortReason.RouteIncomplete => BarKind.Taxiway,
-            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Not a defined HoldShortReason value"),
+            _ => throw new ArgumentOutOfRangeException(nameof(bar), bar.Reason, "Not a defined HoldShortReason value"),
         };
 
     private sealed record RouteNumber(int Value);

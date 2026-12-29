@@ -50,11 +50,19 @@ public sealed record PilotAnsweringPosition(
         if (Agent == PilotAnsweringAgent.Student)
         {
             aircraft.HasMadeInitialContact = true;
-            aircraft.TunedPosition = null;
+            aircraft.TuneToStudent();
             return;
         }
 
-        aircraft.TunedPosition = SharesTheStudentsCallsign ? null : Owner;
+        if (SharesTheStudentsCallsign)
+        {
+            aircraft.TuneToStudent();
+        }
+        else
+        {
+            aircraft.TunedPosition = Owner;
+        }
+
         if (PositionId is { Length: > 0 } positionId)
         {
             aircraft.AiInitialContactPositionIds.Add(positionId);

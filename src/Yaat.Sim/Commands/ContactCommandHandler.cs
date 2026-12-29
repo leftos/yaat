@@ -240,7 +240,7 @@ public static class ContactCommandHandler
     {
         if ((ctx.StudentPosition is { } student) && string.Equals(tunedTo.Callsign, student.Callsign, StringComparison.OrdinalIgnoreCase))
         {
-            aircraft.TunedPosition = null;
+            aircraft.TuneToStudent();
             ctx.PilotRetuned?.Invoke(aircraft);
         }
         else if (ctx.IsControllerAi)

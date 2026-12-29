@@ -23,7 +23,7 @@ Nothing in the codebase answers "which position is responsible for this aircraft
   radar brains act only on tracks their identity owns.
 - **Tower-cab roles** (`AircraftState.TunedPosition` records only a transfer to a position, so an untuned ground aircraft carries no role): deterministic inference from phase family + location + `RunwayOccupancy.ClassifyBest`:
   - **Ground** owns: `AtParking` with an open taxi request, pushback phases, taxiing phases,
-    holding-short **not** at the departure runway, **aircraft crossing a runway under a
+    holding-short **not** at the departure runway, or at it while still on Ground's frequency (or tuned to nothing, and not to the student, where a person works Tower), **aircraft crossing a runway under a
     Local-approved crossing** (§3-1-3.a/c — the crosser stays on Ground's frequency; Local
     approves, Ground issues the `CROSS` and reports completion), arrivals past runway exit that
     received `CT`.
@@ -31,9 +31,8 @@ Nothing in the codebase answers "which position is responsible for this aircraft
     `ShortFinal`/`OnFinal`/landing/rollout, pattern phases, go-arounds, **and the runway itself** —
     approving/denying crossings and withholding clearances while one is in progress (§3-1-3
     opening: primary responsibility for operations on the active runway).
-- The GC→LC transfer marker is the **`CT` command**, tracked in the brains' shared memo and
-  re-derived after a snapshot restore as "holding short at departure runway with taxi complete ⇒
-  Local's".
+- The GC→LC transfer marker is the **`CT` command**, which retunes the pilot (`AircraftState.TunedPosition`); at the
+  departure bar, jurisdiction reads that.
 - Aircraft assigned to a specific human connection (`Room.AircraftAssignments`) are excluded from
   all AI jurisdiction.
 
@@ -48,7 +47,7 @@ requests) before relying on it as the transfer trigger.
 |---|---|---|
 | Parked, ready-to-taxi check-in open | **AI Ground** | `TAXI <rwy>` (pathfinder routes; phases hold short of runways automatically) |
 | Route crosses an active runway | AI Ground ↔ AI Local | Coordination bus request → `CROSS` on approval (below) |
-| Holding short of departure runway | AI Ground | `CT` (contact tower); memo → handed-to-Local |
+| Last crossing done, at or nearing the departure bar | AI Ground | `CT` (contact tower); memo → handed-to-Local |
 | Pre-takeoff departure instructions | AI Local (or omitted) | §3-9-3.a.1 — the departure frequency may be omitted when a SID with a published departure frequency is assigned (the normal soak case); the beacon code comes from the flight plan. A non-SID departure with no modeled frequency issuance files an anomaly |
 | Held for release (`Ground.HeldForRelease`) | AI radar (or human) | Real HFR/REL machinery unchanged; AI Local never issues LUAW/CTO to a held aircraft (checks the flag first — a dispatcher rejection here would be a false anomaly) |
 | Runway entry / takeoff | **AI Local** | `LUAW` / `CTO` per gates ([05](05-tower-brain.md)) |
@@ -151,10 +150,9 @@ The server already "plays" unstaffed positions. An AI-staffed position must be t
   owns the track is responsible (an AI approach keeps its arrivals through final and its departures through the
   initial climb when nobody plays the tower). Aircraft assigned to a human connection (`Room.AircraftAssignments`)
   are outside every AI jurisdiction (`IAiStaffing.IsAssignedToHuman`).
-- Two transfer points are simplified for the observer milestone and move with the brains that issue the transfers:
-  a runway exit becomes Ground's the moment the aircraft leaves the centerline (AIM 4-3-21.b/c has the pilot stay with
-  the tower until fully clear and told to change), and a hold-short at the departure runway becomes Local's before
-  Ground's `CT`.
+- A runway exit becomes Ground's the moment the aircraft leaves the centerline (AIM 4-3-21.b/c has the pilot stay with
+  the tower until fully clear and told to change). A hold-short at the departure runway is Local's by its phase, and
+  stays with the AI Ground position whose frequency the pilot is still on. Where a person works Tower, a pilot tuned to nothing counts as still on it, unless it is on the student's frequency (`AircraftState.TunedToStudent`).
 
 With a human neighbor, AI positions interact exactly as with any controller: `HO` and wait for a
 manual ACCEPT (patience watchdog → reminder line; in soak → `HandoffUnaccepted` anomaly), ACCEPT the
@@ -163,8 +161,8 @@ aircraft under the human's jurisdiction.
 
 **CA1 notes (2026-09-01):**
 
-- The GC→LC transfer is issued while the departure is still taxiing (`HandToLocalRule`, 1,200 ft short of the bar with every crossing
-  behind), so the CA0b jurisdiction simplification (the destination-runway hold is Local's) stands with no memo coupling.
+- The GC→LC transfer is issued once every crossing is behind (`HandToLocalRule`): 1,200 ft short of the departure bar, or
+  at that bar when the last crossing ends there. Jurisdiction reads the tuned position, with no memo coupling.
 - An AI-controller `CT`/`FCA` retunes the pilot (`AircraftState.TunedPosition`, `DispatchContext.IsControllerAi`); a scenario preset's does not. From any origin, one naming the student's position puts the pilot on the student's side. A scripted or AI-controller transfer never stamps `CompletionReason.HandedOff`. The readback still lands on the RPO lane in an instructor room (`DispatchContext` carries no roster).
 - `IAiStaffing.IsHumanHeld(AiPositionConfig)` asks by position (cab positions share a TCP); the crossing rule's "is Local staffed" check
   uses it together with `ActivePositions` and `PersonWorksUnstaffedTower`.

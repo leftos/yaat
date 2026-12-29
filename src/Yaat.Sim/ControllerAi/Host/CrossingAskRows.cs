@@ -50,7 +50,7 @@ internal static class CrossingAskRows
             UsedAheadByAnother =
                 (airport is not null)
                 && scope.Tick.Snapshot.Any(other => (other.Callsign != aircraft.Callsign) && UsesPavement(other, pavement, airport)),
-            TaxiwayAtBar = TaxiwayAt(aircraft, bar),
+            TaxiwayAtBar = TaxiwayAt(aircraft, bar, layout),
             CurrentTaxiway = aircraft.Ground.CurrentTaxiway,
         };
     }
@@ -99,7 +99,25 @@ internal static class CrossingAskRows
     private static bool NamesPavementEnd(string? end, string? endAirport, RunwayInfo pavement, string airport) =>
         (end is not null) && NavigationDatabase.AirportIdsMatch(endAirport, airport) && pavement.Id.Contains(end);
 
-    /// <summary>The taxiway the route reaches the bar on — the point §3-1-3.a wants named.</summary>
-    private static string? TaxiwayAt(AircraftState aircraft, HoldShortPoint bar) =>
-        aircraft.Ground.AssignedTaxiRoute?.Segments.FirstOrDefault(segment => segment.ToNodeId == bar.NodeId)?.TaxiwayName;
+    /// <summary>
+    /// The taxiway the route reaches the bar on — the point §3-1-3.a wants named — else, when the route names none there, the first
+    /// by name of the taxiways at the bar's node. Null when neither names one.
+    /// </summary>
+    private static string? TaxiwayAt(AircraftState aircraft, HoldShortPoint bar, AirportGroundLayout? layout)
+    {
+        string? onRoute = aircraft.Ground.AssignedTaxiRoute?.Segments.FirstOrDefault(segment => segment.ToNodeId == bar.NodeId)?.TaxiwayName;
+        return ((onRoute is not null) && IsTaxiwayName(onRoute))
+            ? onRoute
+            : layout
+                ?.Nodes.GetValueOrDefault(bar.NodeId)
+                ?.Edges.SelectMany(edge => (edge is GroundArc arc) ? arc.TaxiwayNames : [edge.TaxiwayName])
+                .Where(IsTaxiwayName)
+                .Order(StringComparer.Ordinal)
+                .FirstOrDefault();
+    }
+
+    private static bool IsTaxiwayName(string name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && !name.StartsWith("RWY", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(name, "RAMP", StringComparison.OrdinalIgnoreCase);
 }

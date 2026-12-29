@@ -87,6 +87,16 @@ public sealed class SimScenarioState
         AiStaffingVersion++;
     }
 
+    /// <summary>The towers AI Ground can send departures to; published with the staffing, never snapshotted.</summary>
+    public ControllerAi.TowersForGround TowersForGround { get; private set; } = Sim.ControllerAi.TowersForGround.None;
+
+    /// <summary>Publishes who the AI staffs, and the towers that follow from it.</summary>
+    public void PublishAiStaffing(ControllerAi.IAiStaffing staffing)
+    {
+        SetAiStaffedPositions(staffing.ActivePositions);
+        TowersForGround = Sim.ControllerAi.TowersForGround.From(this, staffing);
+    }
+
     /// <summary>True when the track owner is one of the AI-staffed positions.</summary>
     public bool IsAiStaffed(TrackOwner? owner) => owner is not null && _aiStaffedPositions.Any(p => p.Identity.MatchesPosition(owner));
 

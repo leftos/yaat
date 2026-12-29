@@ -66,7 +66,7 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         Staffing.Refresh();
         IReadOnlyList<AiPositionConfig> active = Staffing.ActivePositions;
         SimScenarioState scenario = inputs.Scenario;
-        scenario.SetAiStaffedPositions(active);
+        scenario.PublishAiStaffing(Staffing);
         ResetReturnedPositions(active);
 
         double now = scenario.ElapsedSeconds;
@@ -94,6 +94,7 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             IsHumanHeld = Staffing.IsHumanHeld,
             IsAssignedToHuman = Staffing.IsAssignedToHuman,
             StudentPosition = scenario.StudentPosition,
+            Towers = scenario.TowersForGround,
         };
         var view = AiWorldView.Build(inputs.Aircraft, jurisdiction);
         var issued = new CollectingSink();

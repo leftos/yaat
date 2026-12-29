@@ -1,4 +1,5 @@
 using Yaat.Sim.Data;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi.Rules;
 
@@ -9,21 +10,27 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// </summary>
 public static class CabStaffing
 {
-    public static bool LocalIsStaffed(AiRuleScope scope, string? airport)
+    public static bool LocalIsStaffed(AiRuleScope scope, string? airport) => LocalIsStaffed(scope.Tick.Scenario, scope.Tick.Staffing, airport);
+
+    private static bool LocalIsStaffed(SimScenarioState scenario, IAiStaffing staffing, string? airport)
     {
         if (string.IsNullOrWhiteSpace(airport))
         {
             return false;
         }
 
-        if (ActivePosition(scope, ControlRole.Local, airport) is not null)
+        if (LocalIsPlayed(staffing, airport))
         {
             return true;
         }
 
-        IReadOnlyList<AiPositionConfig> catalog = LocalCatalog(scope, airport);
-        return (scope.Tick.Staffing.PersonWorksUnstaffedTower && (catalog.Count > 0)) || catalog.Any(p => scope.Tick.Staffing.IsHumanHeld(p));
+        IReadOnlyList<AiPositionConfig> catalog = LocalCatalog(scenario, airport);
+        return (staffing.PersonWorksUnstaffedTower && (catalog.Count > 0)) || catalog.Any(staffing.IsHumanHeld);
     }
+
+    /// <summary>Whether the AI itself plays a Local position at the airport.</summary>
+    public static bool LocalIsPlayed(IAiStaffing staffing, string airport) =>
+        staffing.ActivePositions.Any(p => (p.Role == ControlRole.Local) && Covers(p, airport));
 
     /// <summary>
     /// Whether a person works the airport's tower: its Local is staffed (<see cref="LocalIsStaffed"/>) and no AI Local position covers it.
@@ -44,22 +51,27 @@ public static class CabStaffing
     /// The Local position a pilot at the airport is told to contact, by callsign: the catalog's first, while somebody works one.
     /// Null while nobody does (a combined cab, §2-1-17.a) and at a field with no tower cab.
     /// </summary>
-    public static string? TowerCallsign(AiRuleScope scope, string airport)
+    public static string? TowerCallsign(AiRuleScope scope, string airport) => TowerCallsign(scope.Tick.Scenario, scope.Tick.Staffing, airport);
+
+    /// <summary>The same outside a rule, from the scenario and who is staffed.</summary>
+    public static string? TowerCallsign(SimScenarioState scenario, IAiStaffing staffing, string airport)
     {
-        bool towered = (scope.Tick.Scenario.ArtccConfig is { } config) && AiPositionResolver.IsTowered(config, airport);
-        return (towered && LocalIsStaffed(scope, airport) && (LocalCatalog(scope, airport) is [var local, ..])) ? local.Callsign : null;
+        bool towered = (scenario.ArtccConfig is { } config) && AiPositionResolver.IsTowered(config, airport);
+        return (towered && LocalIsStaffed(scenario, staffing, airport) && (LocalCatalog(scenario, airport) is [var local, ..]))
+            ? local.Callsign
+            : null;
     }
 
     /// <summary>The catalog's Local positions covering the airport, in the resolver's order; empty without an ARTCC config.</summary>
-    public static IReadOnlyList<AiPositionConfig> LocalCatalog(AiRuleScope scope, string airport)
+    private static IReadOnlyList<AiPositionConfig> LocalCatalog(SimScenarioState scenario, string airport)
     {
-        if (scope.Tick.Scenario.ArtccConfig is not { } config)
+        if (scenario.ArtccConfig is not { } config)
         {
             return [];
         }
 
         IReadOnlyDictionary<string, ControlRole> overrides =
-            scope.Tick.Scenario.ControllerAi?.RoleOverrides ?? new Dictionary<string, ControlRole>(StringComparer.Ordinal);
+            scenario.ControllerAi?.RoleOverrides ?? new Dictionary<string, ControlRole>(StringComparer.Ordinal);
         return [.. AiPositionResolver.Catalog(config, airport, overrides).Where(p => (p.Role == ControlRole.Local) && Covers(p, airport))];
     }
 

@@ -181,6 +181,12 @@ public sealed class PhaseContext
         init => _pilotContacts = value;
     }
 
+    /// <summary>
+    /// The towers AI Ground can send departures to. Null in a context whose builder does not say; a pilot on AI Ground's frequency
+    /// then takes it that Ground can.
+    /// </summary>
+    public ControllerAi.TowersForGround? TowersForGround { get; init; }
+
     /// <summary>The SOP initial-contact inputs the roster's student branch evaluates.</summary>
     public InitialContactEligibilityContext ToEligibilityContext() =>
         new(StudentPosition, StudentPositionType, ArtccId, PrimaryAirportId, InitialContactTransfers);

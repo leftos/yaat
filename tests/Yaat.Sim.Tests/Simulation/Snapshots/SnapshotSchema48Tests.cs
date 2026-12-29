@@ -136,6 +136,25 @@ public class SnapshotSchema48Tests
     }
 
     [Fact]
+    public void TunedToStudent_SurvivesASnapshotRoundTrip_AndIsOmittedWhenUnset()
+    {
+        SimulationEngine engine = Engine();
+        Assert.DoesNotContain("TunedToStudent", JsonSerializer.Serialize(engine.CaptureSnapshot()), StringComparison.Ordinal);
+        engine.FindAircraft(AiTestFixture.Callsign)!.TuneToStudent();
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+
+        engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json)!);
+
+        AircraftState restored = engine.FindAircraft(AiTestFixture.Callsign)!;
+        Assert.True(restored.TunedToStudent);
+        Assert.Null(restored.TunedPosition);
+
+        // The next retune takes the pilot off the student's frequency.
+        restored.TunedPosition = TrackOwner.Elsewhere;
+        Assert.False(restored.TunedToStudent);
+    }
+
+    [Fact]
     public void RunwayOperationCount_SurvivesASnapshotRoundTrip_AndIsOmittedWhenZero()
     {
         SimulationEngine engine = Engine();

@@ -2280,23 +2280,9 @@ public sealed class TaxiingPhase : Phase
     /// </summary>
     private static CrossingStart? CrossingAhead(AircraftState aircraft, TaxiRoute route, AirportGroundLayout layout)
     {
-        if (
-            (route.CurrentSegmentIndex <= 0)
-            && (route.Segments.Count > 0)
-            && (route.GetHoldShortAt(route.Segments[0].FromNodeId) is { IsCleared: true } startBar)
-            && NeedsRunwayCrossing(startBar, layout)
-            && (FarBarAfter(route, -1, startBar, layout) is { } far)
-            && layout.Nodes.TryGetValue(startBar.NodeId, out GroundNode? startNode)
-            && layout.Nodes.TryGetValue(far.NodeId, out GroundNode? farNode)
-        )
+        if ((route.CurrentSegmentIndex <= 0) && (RunwayTailClearance.CrossingFromStart(aircraft, route, layout) is { } fromStart))
         {
-            double acrossDeg = route.Segments[0].Edge.DepartureBearing;
-            double tailPastFarFt =
-                CrossingRunwayPhase.NosePastMarkingFt(aircraft, farNode.Position, acrossDeg) - AircraftLength.ResolveFt(aircraft.AircraftType);
-            if (tailPastFarFt <= 0.0)
-            {
-                return new CrossingStart(startBar, startNode.Position, acrossDeg, AtStart: true);
-            }
+            return fromStart;
         }
 
         for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
@@ -2328,13 +2314,13 @@ public sealed class TaxiingPhase : Phase
     /// A cleared runway crossing ahead (<see cref="CrossingAhead"/>): its near bar, that bar node's position, the way across
     /// (degrees true), and whether the near bar is the route's start node, where no painted stop lies ahead to measure to.
     /// </summary>
-    private readonly record struct CrossingStart(HoldShortPoint Bar, LatLon NearBar, double AcrossDeg, bool AtStart);
+    internal readonly record struct CrossingStart(HoldShortPoint Bar, LatLon NearBar, double AcrossDeg, bool AtStart);
 
     /// <summary>
     /// The far-side bar of the crossing <paramref name="bar"/> enters — the next runway hold-short of the same runway on the route
     /// after segment <paramref name="barSegmentIndex"/> — with the index of the segment that ends at it. Pure: clears nothing.
     /// </summary>
-    private static (int NodeId, int SegmentIndex)? FarBarAfter(TaxiRoute route, int barSegmentIndex, HoldShortPoint bar, AirportGroundLayout layout)
+    internal static (int NodeId, int SegmentIndex)? FarBarAfter(TaxiRoute route, int barSegmentIndex, HoldShortPoint bar, AirportGroundLayout layout)
     {
         if (bar.TargetName is null)
         {
@@ -3405,7 +3391,7 @@ public sealed class TaxiingPhase : Phase
     /// <see cref="HoldShortReason.ExplicitHoldShort"/> the controller armed there with <c>HS &lt;rwy&gt;</c> —
     /// otherwise the aircraft creeps across at taxi speed and the far-side bar is never consumed.
     /// </summary>
-    private static bool NeedsRunwayCrossing(HoldShortPoint holdShort, AirportGroundLayout? layout)
+    internal static bool NeedsRunwayCrossing(HoldShortPoint holdShort, AirportGroundLayout? layout)
     {
         if (holdShort.Reason == HoldShortReason.RunwayCrossing)
         {

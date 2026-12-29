@@ -50,6 +50,12 @@ public sealed record FieldRoute(IReadOnlyList<RouteLeg> Legs, IReadOnlyList<Rout
     /// </summary>
     public double? LegLeftFt { get; init; }
 
+    /// <summary>
+    /// Whether the bar the route starts at is still to be put behind the aircraft: it is not cleared, or the runway crossing it leads
+    /// into is not over. That bar ends no leg, so <see cref="Bars"/> does not list it.
+    /// </summary>
+    public bool StartBarAhead { get; init; }
+
     /// <summary>The straight distance from the aircraft to the corner the leg it is on cuts, in feet; null when that leg cuts none.</summary>
     public double? CornerLeftFt { get; init; }
 }

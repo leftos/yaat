@@ -112,6 +112,61 @@ public static class RunwayTailClearance
     }
 
     /// <summary>
+    /// The cleared runway crossing <paramref name="route"/> starts with: its start node is the near bar, and
+    /// <paramref name="aircraft"/>'s tail is not past the far bar's marking. The way across is the first segment's bearing. An aircraft
+    /// past the far bar, and more than its own length from it, has made the crossing wherever the route turns then. The route's cursor
+    /// alone does not say so: it moves on a little short of a node.
+    /// </summary>
+    /// <param name="aircraft">The taxiing aircraft.</param>
+    /// <param name="route">The route it drives.</param>
+    /// <param name="layout">The airport it is on.</param>
+    /// <returns>The crossing; null when the route starts with none, or it is over.</returns>
+    internal static TaxiingPhase.CrossingStart? CrossingFromStart(AircraftState aircraft, TaxiRoute route, AirportGroundLayout layout)
+    {
+        if (BarsOfCrossingFromStart(route, layout) is not { } bars)
+        {
+            return null;
+        }
+
+        LatLon start = bars.Start.Position;
+        LatLon far = bars.Far.Position;
+        double acrossDeg = route.Segments[0].Edge.DepartureBearing;
+        double tailPastFarFt = CrossingRunwayPhase.NosePastMarkingFt(aircraft, far, acrossDeg) - AircraftLength.ResolveFt(aircraft.AircraftType);
+        bool isAcross = (tailPastFarFt > 0.0) || ((route.CurrentSegmentIndex > bars.FarSegmentIndex) && HasLeftFarBar(aircraft, start, far));
+        return isAcross ? null : new TaxiingPhase.CrossingStart(bars.StartBar, start, acrossDeg, AtStart: true);
+    }
+
+    /// <summary>The bars of a runway crossing a route starts with.</summary>
+    /// <param name="StartBar">The cleared hold short at the route's start.</param>
+    /// <param name="Start">Its node, the near bar.</param>
+    /// <param name="Far">The far bar's node.</param>
+    /// <param name="FarSegmentIndex">The route segment that ends at the far bar.</param>
+    private readonly record struct StartCrossingBars(HoldShortPoint StartBar, GroundNode Start, GroundNode Far, int FarSegmentIndex);
+
+    /// <summary>The bars of the cleared runway crossing the route starts with; null when it starts with none.</summary>
+    private static StartCrossingBars? BarsOfCrossingFromStart(TaxiRoute route, AirportGroundLayout layout)
+    {
+        if (
+            (route.Segments.Count == 0)
+            || (route.GetHoldShortAt(route.Segments[0].FromNodeId) is not { IsCleared: true } startBar)
+            || !TaxiingPhase.NeedsRunwayCrossing(startBar, layout)
+            || (TaxiingPhase.FarBarAfter(route, -1, startBar, layout) is not { } far)
+            || !layout.Nodes.TryGetValue(startBar.NodeId, out GroundNode? start)
+            || !layout.Nodes.TryGetValue(far.NodeId, out GroundNode? farNode)
+        )
+        {
+            return null;
+        }
+
+        return new StartCrossingBars(startBar, start, farNode, far.SegmentIndex);
+    }
+
+    /// <summary>Whether the aircraft is farther from the near bar than the far bar is, and more than its own length from the far one.</summary>
+    private static bool HasLeftFarBar(AircraftState aircraft, LatLon nearBar, LatLon farBar) =>
+        (GeoMath.DistanceNm(aircraft.Position, nearBar) > GeoMath.DistanceNm(farBar, nearBar))
+        && ((GeoMath.DistanceNm(aircraft.Position, farBar) * GeoMath.FeetPerNm) > AircraftLength.ResolveFt(aircraft.AircraftType));
+
+    /// <summary>
     /// The end of the runway <paramref name="bar"/> holds short of, as the pilot names it: an active runway by its active end
     /// (<see cref="RunwayCrossingEnd.Spoken"/>); otherwise the end whose heading is nearest <paramref name="reference"/> (the
     /// runway being cleared) when the two are within 45° (a parallel), else the end nearest the aircraft.

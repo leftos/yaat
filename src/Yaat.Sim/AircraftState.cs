@@ -14,7 +14,7 @@ using Yaat.Sim.Training;
 
 namespace Yaat.Sim;
 
-public class AircraftState
+public partial class AircraftState
 {
     private static readonly ILogger Log = SimLog.CreateLogger("AircraftState");
 
@@ -379,47 +379,6 @@ public class AircraftState
     public bool HasQueuedRecall { get; set; }
 
     /// <summary>
-    /// The position the pilot is tuned to, or null when nothing has recorded one (the pilot is on the student's side). Set
-    /// by a controller's CT or MON (to the target, <see cref="TrackOwner.Elsewhere"/> when the target resolves to no position)
-    /// and FCA (to <see cref="TrackOwner.Elsewhere"/>), a student's or an AI controller's, in both solo training and RPO modes;
-    /// by the airborne spawn stamp; and, in solo training, cleared back to the student when the student accepts a handoff from
-    /// another position. In solo training a student contact held by the reaction delay marks it
-    /// <see cref="TrackOwner.Elsewhere"/> at issue (<see cref="IsToldToLeave"/>). A student instruction never brings a pilot
-    /// tuned elsewhere back: it is not heard. A scenario preset never tunes it. Snapshot-serialized so replays / rewinds
-    /// restore post-transfer state without re-firing dependent behavior (solo evaluator's advisory scoring;
-    /// InitialClimbPhase's radar-vectors SID release). Every write clears <see cref="TunedByAiTransfer"/>: a retune ends the
-    /// move an AI controller's CT recorded.
-    /// </summary>
-    public TrackOwner? TunedPosition
-    {
-        get => _tunedPosition;
-        set
-        {
-            _tunedPosition = value;
-            TunedByAiTransfer = false;
-        }
-    }
-
-    private TrackOwner? _tunedPosition;
-
-    /// <summary>
-    /// The pilot is on <see cref="TunedPosition"/> because an AI controller's CT moved it there (<see cref="TuneByAiTransfer"/>);
-    /// cleared by the next retune. A pilot moved to an AI-staffed radar position this way waits for that position's own
-    /// transfer before checking in with the student. Snapshot-serialized.
-    /// </summary>
-    public bool TunedByAiTransfer { get; private set; }
-
-    /// <summary>
-    /// Retunes the pilot to <paramref name="position"/> on an AI controller's CT and records that move
-    /// (<see cref="TunedByAiTransfer"/>).
-    /// </summary>
-    public void TuneByAiTransfer(TrackOwner position)
-    {
-        TunedPosition = position;
-        TunedByAiTransfer = true;
-    }
-
-    /// <summary>
     /// How many runway operations the aircraft has made in the sim, one at each: a liftoff off a runway
     /// (<see cref="GroundFrame.LiftOff"/>, or a helicopter's off a runway), a touch-and-go's touchdown, a stop-and-go's complete
     /// stop (not its touchdown), a full-stop touchdown on a runway and a low approach's threshold crossing. The touch-and-go,
@@ -523,22 +482,6 @@ public class AircraftState
         FiledCruiseAltitudeFt = FlightPlan.Altitude.CruiseFeet;
         ClimbViaCruiseCapFt = FlightPlan.Altitude.ClimbViaCapFeet;
     }
-
-    /// <summary>
-    /// Whether the pilot has left the student's frequency: tuned to a position (<see cref="TunedPosition"/>) that is not
-    /// <paramref name="studentPosition"/> by callsign, or tuned to any position when there is no student. Compared by
-    /// callsign, never by TCP, because tower-cab positions (OAK_GND, OAK_TWR) share one.
-    /// </summary>
-    public bool IsTunedAwayFrom(TrackOwner? studentPosition) =>
-        (TunedPosition is not null) && ((studentPosition is null) || !TunedPosition.IsSamePositionByCallsign(studentPosition));
-
-    /// <summary>
-    /// Whether the pilot has been told to leave the frequency and the contact still waits out its reaction delay: tuned to
-    /// <see cref="TrackOwner.Elsewhere"/> with the deferral that marked it pending (<see cref="DeferredDispatch.MarkedToldToLeave"/>).
-    /// The crew acknowledges and switches (AIM 4-2-3), so it opens no call of its own meanwhile.
-    /// </summary>
-    public bool IsToldToLeave =>
-        (TunedPosition?.IsSamePositionByCallsign(TrackOwner.Elsewhere) == true) && DeferredDispatches.Exists(d => d.MarkedToldToLeave);
 
     /// <summary>
     /// Scenario-elapsed seconds at which this aircraft entered the world. Stamped by
@@ -1085,6 +1028,7 @@ public class AircraftState
             HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
             TunedByAiTransfer = dto.TunedByAiTransfer,
+            TunedToStudent = dto.TunedToStudent,
             RunwayOperationCount = dto.RunwayOperationCount,
             LastRunwayUse = dto.LastRunwayUse is null ? null : LastRunwayUse.FromSnapshot(dto.LastRunwayUse),
             TowerPlan = dto.TowerPlan is null ? null : TowerPlan.FromSnapshot(dto.TowerPlan, dto.RunwayOperationCount),
@@ -1238,6 +1182,7 @@ public class AircraftState
             HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),
             TunedByAiTransfer = TunedByAiTransfer,
+            TunedToStudent = TunedToStudent,
             RunwayOperationCount = RunwayOperationCount,
             LastRunwayUse = LastRunwayUse?.ToSnapshot(),
             TowerPlan = TowerPlan?.ToSnapshot(),

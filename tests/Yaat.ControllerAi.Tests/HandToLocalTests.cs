@@ -58,10 +58,10 @@ public class HandToLocalTests
 
     [Theory]
     [InlineData(BarKind.RunwayCrossing, false, false)]
-    [InlineData(BarKind.RunwayCrossing, true, true)]
+    [InlineData(BarKind.RunwayCrossing, true, false)]
     [InlineData(BarKind.Taxiway, false, false)]
     [InlineData(BarKind.Taxiway, true, true)]
-    public void BarBeforeTheDepartureRunways_HoldsTheTransferBack_UntilItIsCleared(BarKind kind, bool isCleared, bool sent)
+    public void BarBeforeTheDepartureRunways_HoldsTheTransferBack_ACrossingEvenOnceItIsCleared(BarKind kind, bool isCleared, bool sent)
     {
         AircraftPicture departure = Pictures.Taxiing(Callsign, 1100).WithBar(1, kind, isCleared);
 
@@ -70,8 +70,98 @@ public class HandToLocalTests
         Assert.Equal(sent ? 1 : 0, At(600 + Ample, departure).Count);
     }
 
+    [Fact]
+    public void ClearedCrossing_HoldsTheTransferBack_UntilItsLegIsDrivenAndTheAircraftTaxies()
+    {
+        AircraftPicture before = Pictures.Taxiing(Callsign, 1100).WithBar(1, BarKind.RunwayCrossing, isCleared: true);
+        AircraftPicture beyond = before.WithRoute(route => route with { LegsDriven = 2 });
+
+        Assert.Empty(At(600, before));
+        Assert.Empty(At(600 + Ample, before));
+        Assert.Empty(At(601 + Ample, beyond with { Place = new Place(PlaceKind.CrossingRunway, null) }));
+
+        Assert.Single(At(602 + Ample, beyond));
+    }
+
+    [Fact]
+    public void BarTheRouteStartsAt_HoldsTheTransferBack_UntilItIsBehind()
+    {
+        AircraftPicture behind = Pictures.Taxiing(Callsign, 1100);
+        AircraftPicture ahead = behind.WithRoute(route => route with { StartBarAhead = true });
+
+        Assert.Empty(At(600, ahead));
+        Assert.Empty(At(600 + Ample, ahead));
+
+        Assert.Single(At(601 + Ample, behind));
+    }
+
+    [Fact]
+    public void BetweenTwoClearedCrossings_NobodyIsSent()
+    {
+        AircraftPicture between = Pictures
+            .Taxiing(Callsign, 1100)
+            .WithBar(0, BarKind.RunwayCrossing, isCleared: true)
+            .WithBar(1, BarKind.RunwayCrossing, isCleared: true);
+
+        Assert.Empty(At(600, between));
+        Assert.Empty(At(600 + Ample, between));
+        Assert.Null(_memories.For(Callsign).ThinkingRule);
+    }
+
+    [Fact]
+    public void StandingAtTheDepartureBar_WithNoCrossingLeft_IsSentFromThere_Once()
+    {
+        AircraftPicture standing = AtTheDepartureBar(Pictures.Taxiing(Callsign, 0).WithBar(0, BarKind.RunwayCrossing, isCleared: true));
+        Assert.Equal(0, HandToLocal.DueAtFt(Picture(600, "OAK_TWR", standing), Callsign, NewDesk()));
+
+        IssuedInstruction said = SentAt(610, standing);
+
+        Assert.Equal(new Instruction.Contact("OAK_TWR"), said.Instruction);
+        Assert.Equal("at the departure-runway bar, last crossing done: transferred to OAK_TWR", said.Why.Detail);
+        Report(611, said, ReportKind.Carried);
+        Assert.Null(HandToLocal.DueAtFt(Picture(630, "OAK_TWR", standing), Callsign, _desk));
+        Assert.Empty(At(630, standing));
+    }
+
+    [Fact]
+    public void StandingAtTheDepartureBar_WithACrossingOnAnUndrivenRoute_IsSentFromThere_Once()
+    {
+        AircraftPicture standing = AtTheDepartureBar(Pictures.Taxiing(Callsign, 0).WithBar(1, BarKind.RunwayCrossing, isCleared: true));
+
+        IssuedInstruction said = SentAt(610, standing);
+
+        Assert.Equal(new Instruction.Contact("OAK_TWR"), said.Instruction);
+        Assert.Equal("at the departure-runway bar, last crossing done: transferred to OAK_TWR", said.Why.Detail);
+        Report(611, said, ReportKind.Carried);
+        Assert.Empty(At(630, standing));
+    }
+
     [Theory]
-    [InlineData("stopped at the departure bar")]
+    [InlineData("cleared past the bar")]
+    [InlineData("at a crossing's bar")]
+    [InlineData("at a taxiway's bar")]
+    public void StandingAtABar_WithTheTransferNotDue_IsLeftAlone(string why)
+    {
+        AircraftPicture departure = Pictures.Taxiing(Callsign, 0);
+        AircraftPicture standing = why switch
+        {
+            "cleared past the bar" => departure with
+            {
+                Place = new Place(PlaceKind.HoldingShort, new HoldBar(30, BarKind.DepartureRunway, IsCleared: true)),
+            },
+            "at a crossing's bar" => departure with
+            {
+                Place = new Place(PlaceKind.HoldingShort, new HoldBar(20, BarKind.RunwayCrossing, IsCleared: false)),
+            },
+            "at a taxiway's bar" => departure with { Place = new Place(PlaceKind.HoldingShort, new HoldBar(20, BarKind.Taxiway, IsCleared: false)) },
+            _ => throw new ArgumentOutOfRangeException(nameof(why), why, "Not a case of this test"),
+        };
+
+        Assert.Empty(At(600, standing));
+        Assert.Empty(At(600 + Ample, standing));
+    }
+
+    [Theory]
     [InlineData("another position's")]
     [InlineData("nobody's")]
     [InlineData("at no known field")]
@@ -81,7 +171,6 @@ public class HandToLocalTests
         AircraftPicture due = Pictures.Taxiing(Callsign, 300);
         AircraftPicture aircraft = why switch
         {
-            "stopped at the departure bar" => due with { Place = new Place(PlaceKind.HoldingShort, due.Route!.Bars[0].Bar) },
             "another position's" => due with { ResponsiblePositionId = "OAK_TWR" },
             "nobody's" => due with { ResponsiblePositionId = null },
             "at no known field" => due with { FieldId = null },
@@ -200,6 +289,12 @@ public class HandToLocalTests
         Assert.Empty(At(600, departure));
         return Assert.Single(At(nowSeconds, departure));
     }
+
+    private static AircraftPicture AtTheDepartureBar(AircraftPicture departure) =>
+        departure with
+        {
+            Place = new Place(PlaceKind.HoldingShort, departure.Route!.Bars.Single(bar => bar.Bar.Kind == BarKind.DepartureRunway).Bar),
+        };
 
     private void Report(double nowSeconds, IssuedInstruction said, ReportKind kind)
     {

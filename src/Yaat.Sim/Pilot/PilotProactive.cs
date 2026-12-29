@@ -109,7 +109,7 @@ public static class PilotProactive
     {
         PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: true);
         aircraft.HasMadeInitialContact = true;
-        aircraft.TunedPosition = null;
+        aircraft.TuneToStudent();
         if (aircraft.FlightPlan.IsVfr)
         {
             RecordVfrCheckIn(aircraft, scenario, airspace, airportLookup, line);

@@ -6,10 +6,11 @@ using Yaat.ControllerAi.Routes;
 namespace Yaat.ControllerAi.Rules;
 
 /// <summary>
-/// Ground rule: a departure taxiing up to its runway, with every crossing behind it, is sent to the tower shortly before the
-/// runway's bar (7110.65 §2-1-17.a), so that the pilot reports ready there. While nobody works the tower, nobody is sent. The
-/// host ranks a due transfer among the position's other work, so the rule is run in parts: a pass over the position's aircraft,
-/// then each transfer that is due when its turn comes.
+/// Ground rule: a departure is sent to the tower once its last runway crossing is done, since crossings stay on Ground's frequency
+/// (7110.65 §3-1-3, §2-1-17.a; AIM 4-3-14.a): taxiing up to its runway, shortly before the runway's bar, or standing at that bar
+/// when the last crossing ends there. A crossing already cleared still holds it back until it is driven. While nobody works the
+/// tower, nobody is sent. The host ranks a due transfer among the position's other work, so the rule is run in parts: a pass over
+/// the position's aircraft, then each transfer that is due when its turn comes.
 /// </summary>
 internal static class HandToLocal
 {
@@ -82,22 +83,40 @@ internal static class HandToLocal
             return false;
         }
 
-        string detail = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{distanceFt:F0} ft from the departure-runway bar, no crossing ahead: transferred to {tower}"
-        );
+        string detail = IsAtTheDepartureBar(picture.AircraftOf(aircraftId).Place)
+            ? $"at the departure-runway bar, last crossing done: transferred to {tower}"
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{distanceFt:F0} ft from the departure-runway bar, no crossing ahead: transferred to {tower}"
+            );
         return desk.TryIssue(aircraftId, new Instruction.Contact(tower), new Reason(RuleName, detail));
     }
 
     private static double? DistanceWithin(TrafficPicture picture, AircraftPicture aircraft, Desk desk, double withinFt)
     {
-        if (desk.IsStanding(RuleName, aircraft.Id) || (RouteAhead.DepartureBar(aircraft.Place, aircraft.Route) is not { } bar))
+        if (desk.IsStanding(RuleName, aircraft.Id) || HasCrossingLeft(aircraft) || (ToDepartureBarFt(aircraft) is not { } distanceFt))
         {
             return null;
         }
 
-        return ((bar.DistanceFt <= withinFt) && (TowerFor(picture, aircraft) is not null)) ? bar.DistanceFt : null;
+        return ((distanceFt <= withinFt) && (TowerFor(picture, aircraft) is not null)) ? distanceFt : null;
     }
+
+    /// <summary>
+    /// Whether a runway crossing on the route is still to be driven, cleared or not, one the route starts with included. None is once the
+    /// aircraft stands at its departure bar, whatever the route says: one that followed another there drove none of its own.
+    /// </summary>
+    private static bool HasCrossingLeft(AircraftPicture aircraft) =>
+        (aircraft.Route is { } route)
+        && !IsAtTheDepartureBar(aircraft.Place)
+        && (route.StartBarAhead || route.Bars.Any(bar => (bar.Bar.Kind == BarKind.RunwayCrossing) && (bar.Leg >= route.LegsDriven)));
+
+    /// <summary>How far the departure runway's bar is, when the aircraft stops there next: 0 once it stands there.</summary>
+    private static double? ToDepartureBarFt(AircraftPicture aircraft) =>
+        IsAtTheDepartureBar(aircraft.Place) ? 0 : RouteAhead.DepartureBar(aircraft.Place, aircraft.Route)?.DistanceFt;
+
+    private static bool IsAtTheDepartureBar(Place place) =>
+        place is { Kind: PlaceKind.HoldingShort, Bar: { Kind: BarKind.DepartureRunway, IsCleared: false } };
 
     private static string? TowerFor(TrafficPicture picture, AircraftPicture aircraft) =>
         (aircraft.FieldId is { } fieldId) ? picture.FieldOf(fieldId).TowerPosition : null;

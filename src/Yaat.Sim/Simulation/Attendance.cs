@@ -60,6 +60,9 @@ public sealed class Attendance
     /// <summary>Whether an attended position holds this TCP.</summary>
     public bool IsTcpAttended(Tcp tcp) => _positions.Any(p => p.Tcp is not null && p.Tcp.Id == tcp.Id);
 
+    /// <summary>Whether an attended position is this track owner's.</summary>
+    public bool IsOwnerAttended(TrackOwner owner) => _positions.Any(p => p.Owner?.MatchesPosition(owner) == true);
+
     /// <summary>
     /// The attended TCP that currently owns <paramref name="tcp"/> through the student facility's consolidation
     /// hierarchy and the manual overrides, or null when the scenario carries no ARTCC configuration, no student

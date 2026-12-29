@@ -225,7 +225,7 @@ public static partial class TrackEngine
             && ((previousOwner is null) || !previousOwner.IsSamePositionByCallsign(student))
         )
         {
-            aircraft.TunedPosition = null;
+            aircraft.TuneToStudent();
         }
     }
 
