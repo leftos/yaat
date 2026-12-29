@@ -5658,11 +5658,7 @@ public static partial class PilotResponder
     /// TTS-only spelling fixups inappropriate for terminal display: "x-ray" → "xray" and
     /// de-hyphenating word-joined hyphens ("three-mile" → "three mile").
     /// </summary>
-    internal static string NormalizeForTts(string text)
-    {
-        string speech = XRayWordRegex().Replace(text, "xray");
-        return InnerHyphenRegex().Replace(speech, " ");
-    }
+    internal static string NormalizeForTts(string text) => SpokenText.Normalize(text);
 
     /// <summary>
     /// CIFP-style approach id ("I28R", "R28R-Y", "VIS28R") to ATC-spoken form
@@ -5750,12 +5746,6 @@ public static partial class PilotResponder
 
     [GeneratedRegex(@"^\s*unable\b[:,\s\-–—]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LeadingUnableRegex();
-
-    [GeneratedRegex(@"\bx-ray\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex XRayWordRegex();
-
-    [GeneratedRegex(@"(?<=\w)-(?=\w)")]
-    private static partial Regex InnerHyphenRegex();
 }
 
 internal static partial class PilotResponderLog

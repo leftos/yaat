@@ -419,10 +419,10 @@ internal static class TaxiChooser
     }
 
     /// <summary>The standby's reason when several aircraft block the route.</summary>
-    internal static readonly SaidReason MultipleAircraft = SaidReason.Plain("multiple aircraft on your route");
+    internal static readonly SaidReason MultipleAircraft = SaidReason.Of("multiple aircraft on your route", new MultipleOnRoute());
 
     /// <summary>The standby's reason when no route can be put into words.</summary>
-    internal static readonly SaidReason WorkingOnRoute = SaidReason.Plain("working on your route");
+    internal static readonly SaidReason WorkingOnRoute = SaidReason.Of("working on your route", new WorkingOnRoute());
 
     private static SaidReason Said(RouteCheck check, List<TaxiConflict> blockers) =>
         (blockers.Count == 1)

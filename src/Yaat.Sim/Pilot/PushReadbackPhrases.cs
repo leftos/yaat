@@ -7,7 +7,7 @@ namespace Yaat.Sim.Pilot;
 /// <summary>
 /// A piece of a radio transmission in its two forms: the terminal text, identifiers as typed, and the spoken text, identifiers
 /// spelled the way <see cref="PhraseologyVerbalizer"/> speaks taxiways, gates and spots. A pilot's push readback
-/// (<see cref="PushReadbackPhrases"/>) and a controller's instruction (<see cref="ControllerSpeech"/>) are built from it.
+/// (<see cref="PushReadbackPhrases"/>) is built from it.
 /// </summary>
 /// <param name="Terminal">The terminal text.</param>
 /// <param name="Tts">The spoken text.</param>

@@ -460,6 +460,8 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
 `ControllerSpeech.Say(ParsedCommand, ControllerSpeechContext)` gives the words an AI controller says for a command it issued, as a `PilotSpeechText` (written and spoken), in 7110.65 phraseology. Nothing is said that the command does not hold, apart from what the context supplies.
 
+The words themselves are in `Yaat.Phraseology`: `Say` maps the command to a `ControllerItem` (`TaxiItem`, `CrossRunwayItem`, `HoldPositionItem`, `ContactItem`, `PushbackItem`, `StandByItem`), puts it in an `Utterance`, and `ControllerWords.Say` words it.
+
 `ControllerAi/Host/TransmissionWords.For` builds the context and calls it; yaat-server shows the written form in the terminal under the AI's command ([controller-ai.md](controller-ai.md), What the controller says and why). The AI positions still issue the canonical command, and the words are not voiced.
 
 Every transmission starts with the callsign (an airline's telephony and flight number, else the registration), with `heavy` or `super` by wake class (§2-4-14, §2-4-20). The position's radio name follows on its first transmission to the aircraft (§2-4-8, `FirstTransmission`) and not on later ones. A U.S. registration is cut to its last three characters only when `ShortenRegistration` is set (§2-4-9); an airline callsign has no short form.
@@ -490,7 +492,9 @@ The caller settles the route first with `GroundCommandHandler.SettleRunwayCrossi
 
 It throws `ArgumentException` for a `TAXI` it would word when the context has no `TaxiRoute`, and for a `CT` naming a position when the context has no `ContactTarget` or one with another callsign.
 
-A standby's reason is made as a `SaidReason` in its coded, written and spoken forms ([controller-ai.md](controller-ai.md)). In words, traffic is its airline's telephony, else its model or manufacturer (`AirlinerModelNames.TypeWords`: `737`, "seven thirty-seven", §2-4-21.b), with `heavy` or `super`; a pushback reason says `company` or the airline before the type. Traffic nothing names is just `traffic`.
+A standby's reason is made as a `SaidReason` in its coded, written and spoken forms ([controller-ai.md](controller-ai.md)). `SaidReason.Of` takes the coded text and a `StandbyReason`, whose written and spoken words come from `ControllerWords.Reason`.
+
+In words, traffic is its airline's telephony, else its model or manufacturer (`AirlinerModelNames.TypeWords`: `737`, "seven thirty-seven", §2-4-21.b), with `heavy` or `super`; a pushback reason says `company` or the airline before the type. Traffic nothing names is just `traffic`.
 
 ## Number & identifier spelling
 
@@ -541,13 +545,13 @@ Pilot/PhraseologyVerbalizer.cs # Static: inverts a PhraseologyRule for a given a
                                # Picks the first-declared rule per CanonicalCommandType by default; a Varied pilot speaks one row of the rule's PilotVariants for its load band (BandRows, PickVariant), chosen by a seeded VariantPick draw.
 Pilot/ClauseVerbalization.cs # Record struct: one readback clause as VerbalizeClause spoke it (Text, null when no rule speaks the command; OfferedQuietRows, whether a Quiet-band pick left Quiet rows beside the canonical, so the readback skips the quiet flavour)
 Pilot/ApproachReadbackName.cs  # Static: an approach's readback name, type and variant before the runway ("ILS runway two eight right", "RNAV Zulu runway 28R"); from a typed id (ForShorthand), a resolved CifpApproachProcedure (ForProcedure), an id's type-and-runway (TypeAndRunway, the on-final check-in) or a circling id (ForCirclingId, "VOR Alpha"; also `PhraseologyVerbalizer.SpellApproach`). Shared by the CAPP/JAPP/PTAC readbacks, EAPP and PilotResponder.SpokenApproachName.
-Pilot/ControllerSpeech.cs      # Static: Say(ParsedCommand, ControllerSpeechContext) → PilotSpeechText?, an AI controller's words for a command it issued (The controller's words)
+Pilot/ControllerSpeech.cs      # Static: Say(ParsedCommand, ControllerSpeechContext) → PilotSpeechText?, an AI controller's words for a command it issued (The controller's words): maps the command to a Yaat.Phraseology item, which ControllerWords words
 Pilot/ControllerSpeechContext.cs # Record: what Say needs beyond the command; ControllerTaxiRoute (settled route, UnsaidBars, unnamed runway end) and ControllerContactTarget
 ControllerAi/Host/TransmissionWords.cs # Static: For(engine, AiCommandRequest) → the words for a command before it is dispatched (controller-ai.md)
-Pilot/AirlinerModelNames.cs    # Static: the model a controller names an airliner by, by ICAO type designator, else the manufacturer (TypeWords)
+Pilot/AirlinerModelNames.cs    # Static: TypeWords, the model a controller names an airliner by (Yaat.Phraseology's AirlinerModels), else the manufacturer
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
-Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule). Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
-Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push. ControllerSpeech builds its instructions from PushWords too.
+Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule); its written and spoken forms come from Yaat.Phraseology's TrafficWords. Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
+Pilot/PushReadbackPhrases.cs   # Static: the one sentence builder for PUSH/PUSHM readbacks (PushWords) — the handler's RSP + CommandResult.PilotReadback and the verbalizer's parse-only form for a queued push.
                                # Uses PhraseologyVerbalizer for rule-backed commands; ground spawn / "going around" / airborne-spawn / VFR closed-traffic check-ins live here directly
                                # Adds light seeded Quiet-frequency flavor (ApplyQuietFlavor, picked by VariantPick over the canonical Terminal body, never added to safety-critical wording) to the spoken form only; the Terminal stays canonical.
                                # Also: BuildTrafficInSight / BuildFieldInSight / BuildHoldingShortTaxi (requestFurtherTaxi appends "request further taxi" at a route-incomplete hold, issue #461) / BuildHoldingShortCrossing / BuildClearOfRunway / BuildGoingAround / BuildApproachingMinimumsNoLandingClearance / BuildUnable / BuildUnablePatternSize / BuildLostSightOf*
@@ -574,5 +578,20 @@ NameWords.cs               # Static: runways, taxiways, parking and spot names a
 Compact.cs                 # Static: the written forms of runways, headings and altitudes ("8R", "090", "FL350")
 NatoPhoneticAlphabet.cs    # Static: the one NATO letter ↔ word map, both directions
 FacilityShortname.cs       # Static: position callsign → the name a pilot says ("OAK_TWR" → "Tower")
+Said.cs                    # Record: what is said, as its written and spoken texts
+Phrase.cs                  # Record struct (internal): a piece of a text in both forms, joined with +; runway, taxiway and stand pieces
+Utterance.cs               # Records: Item, the closed base of one thing said, and Utterance, one transmission (callsign, framing, items)
+ControllerItem.cs          # Records: a controller's ground instructions (taxi, cross, hold position, contact, pushback, stand by) and their values (TaxiTo, StandName, PathPiece, RunwaysOnTheWay, PushPlace, PushFacing)
+ControllerWords.cs         # Static: Say(Utterance) → Said for a controller's items, and Reason(StandbyReason)
+StandbyReason.cs           # Records: why a crew is told to stand by; HostReason carries words the host made
+StandbyWords.cs            # Static (internal): the words of each StandbyReason
+Traffic.cs                 # Records: other traffic by name, wake word and operator; TrafficWords words it
+AirlinerModels.cs          # Static: ICAO type designator → the airliner model a controller names it by
+CallsignForms.cs           # Record: a callsign's full and short forms, as the host makes them, and WakeWord
+Framing.cs                 # Record: the station named, and CallsignPlace in the written and spoken texts
+Name.cs                    # Record: a name no rule spells, with both forms from the host
+Compass.cs                 # CompassPoint and Compass: the eight points a direction is said by
+StandNoun.cs               # Enum: the noun before a stand's name, picked by the host
+SpokenText.cs              # Static: Normalize, the voice-only fixups of a spoken text
 BannedSymbols.txt          # APIs that would make a text differ between runs or machines, failing the build
 ```

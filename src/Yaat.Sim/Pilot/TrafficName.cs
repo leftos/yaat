@@ -13,7 +13,6 @@ namespace Yaat.Sim.Pilot;
 /// <param name="Spoken">The same as said ("hawaiian heavy"); a designator standing for the name is spelled.</param>
 internal sealed record TrafficName(string Coded, string Written, string Spoken)
 {
-    private const string Unnamed = "traffic";
     private const int FragmentMaxLetters = 3;
 
     /// <summary>The name of <paramref name="aircraft"/>; null when it has neither an airline nor a type.</summary>
@@ -27,17 +26,16 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
             return null;
         }
 
-        (string written, string spoken) = Words(airline, type);
-        string suffix = WakeSuffix(aircraft.AircraftType);
-        return new TrafficName(coded + suffix, written + suffix, spoken + suffix);
+        Said said = TrafficWords.Of(new Traffic(NameFrom(Words(airline, type)), WakeOf(aircraft.AircraftType)));
+        return new TrafficName(coded + WakeSuffix(aircraft.AircraftType), said.Written, said.Spoken);
     }
 
     /// <summary>
     /// The written and spoken words: the airline's telephony, else the type's manufacturer (7110.65 §2-4-21), else the type
-    /// designator (spelled when spoken), else "traffic". A telephony that is the airline's own code ("UPS") and ATR are
-    /// written in capitals.
+    /// designator (spelled when spoken); null when there is no type either. A telephony that is the airline's own code ("UPS") and
+    /// ATR are written in capitals.
     /// </summary>
-    private static (string Written, string Spoken) Words(string? airline, string type)
+    private static (string Written, string Spoken)? Words(string? airline, string type)
     {
         if ((airline is not null) && (AirlineWords(airline) is { } telephony))
         {
@@ -46,7 +44,7 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
 
         if (type.Length == 0)
         {
-            return (Unnamed, Unnamed);
+            return null;
         }
 
         return ManufacturerWords(type) ?? (type, string.Join(' ', type.Select(NatoPhoneticAlphabet.SpellChar)));
@@ -78,15 +76,21 @@ internal sealed record TrafficName(string Coded, string Written, string Spoken)
         return (written, spoken);
     }
 
+    /// <summary>The words as the library takes a name; null when there are none.</summary>
+    internal static Name? NameFrom((string Written, string Spoken)? words) => (words is { } said) ? new Name(said.Written, said.Spoken) : null;
+
     /// <summary>" heavy" or " super" by the type's wake class, else nothing.</summary>
-    internal static string WakeSuffix(string aircraftType)
+    internal static string WakeSuffix(string aircraftType) => TrafficWords.WakeSuffix(WakeOf(aircraftType));
+
+    /// <summary>The wake word by the type's wake class.</summary>
+    internal static WakeWord WakeOf(string aircraftType)
     {
         AircraftCategory category = AircraftCategorization.Categorize(aircraftType);
         return WakeTurbulenceData.WakeClassForType(aircraftType, category) switch
         {
-            WakeTurbulenceData.WakeClass.Heavy => " heavy",
-            WakeTurbulenceData.WakeClass.Super => " super",
-            _ => "",
+            WakeTurbulenceData.WakeClass.Heavy => WakeWord.Heavy,
+            WakeTurbulenceData.WakeClass.Super => WakeWord.Super,
+            _ => WakeWord.None,
         };
     }
 }

@@ -76,7 +76,7 @@ public abstract record Item { private protected Item() { } }
 
 **No data file ships with the library.** `airlines.tsv` comes from OpenFlights under the ODbL, and `aircraft-types.tsv` comes from vNAS with no stated licence. airport-life may be sold, so both stay in Yaat.Sim.
 
-**A taxiway is spelled unless it has a name of its own.** Players name taxiways with a letter and taxilanes with a letter and a number, which the speller says right. A word is spelled letter by letter today; `Name.Spoken` is the way out.
+**A taxiway is spelled unless it has a name of its own.** Players name taxiways with a letter and taxilanes with a letter and a number, which the speller says right. A word is spelled letter by letter today; `Name.Spoken` is the way out, which no built item takes yet: each holds a taxiway as its plain name.
 
 ## 4. The sentences move, the rule table stays
 
@@ -94,13 +94,15 @@ With them go the variant sets, the test that guards what a variant may drop, `Va
 
 The old classes keep their names in Yaat.Sim as thin shells that fill items and call the library, as the core's steps do. Existing tests stay unedited.
 
+**Built so far:** parts 1 and 2. The built types have no `Key` (on `CallsignForms`) and no `Part` yet: an `Utterance` holds its items directly, so the types of section 2 are the design, not the code.
+
 **What proves it:** before a family moves, a temporary test writes every text of that family (written, spoken, instructor's) for its test inputs and for three recorded sessions. After the move the two lists are equal.
 
 | Part | Moves | Lands on |
 |---|---|---|
 | **0. Types on paper** (YAAT-4503) | Eleven utterances written out as records before any type is built: the eight of the review and three of airport-life's (a taxi clearance, its read-back, a request to push) | the design |
-| **1. Base** (YAAT-4504) | The project, `Said`, the frame, the spellers without data; the two `COPY` lines in yaat-server's `Dockerfile`, which names each project | `main`, then merged into `feat/controller-ai` the same day |
-| **2. Controllers on the ground** (YAAT-4504) | `ControllerSpeech`, standby reasons, `TrafficName`'s sentences, model names | `feat/controller-ai`: they exist only there |
+| **1. Base** (YAAT-4504), built | The project, `Said`, the frame, the spellers without data; the two `COPY` lines in yaat-server's `Dockerfile`, which names each project | `main`, then merged into `feat/controller-ai` the same day |
+| **2. Controllers on the ground** (YAAT-4504), built | `ControllerSpeech`, standby reasons, `TrafficName`'s sentences, model names | `feat/controller-ai`: they exist only there |
 | **3. Pilots' call-ups** (YAAT-4506) | Request to push, ready to taxi, holding short, lined up: no variants, no traffic names | `main`, merged the same day; may run beside part 2 |
 | **4. Sentences and read-backs** (YAAT-4505) | `Phrases` with every controller sentence, the verbalizer, the read-back builders, handler-made read-backs, SAY answers | `main`, after the feature branch has merged |
 | **5. The other own calls** (YAAT-4506) | One family a landing: position reports, runway and exit reports, go-arounds and unables, follow and spacing, airspace | `main`, one builder on one branch at a time |

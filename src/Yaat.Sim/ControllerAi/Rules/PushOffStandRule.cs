@@ -565,15 +565,27 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// What is said after <c>STBY</c> to a push held for <paramref name="holder"/>, which waits to push off
     /// <paramref name="stand"/> ahead of it and reserves its ramp area: "behind company B737 at parking RON9 for push".
     /// </summary>
-    internal static SaidReason BehindForPushSaid(AircraftState asker, AircraftState holder, string stand) =>
-        SaidReason.Plain("behind ") + Traffic(asker, holder) + SaidReason.Plain(" at ") + NamedStand(stand) + SaidReason.Plain(" for push");
+    internal static SaidReason BehindForPushSaid(AircraftState asker, AircraftState holder, string stand)
+    {
+        TrafficSaid traffic = Traffic(asker, holder);
+        return SaidReason.Of(
+            $"behind {traffic.Coded} at {CodedStand(stand)} for push",
+            new BehindForPush(traffic.Named, ControllerSpeech.StandNamed(stand))
+        );
+    }
 
     /// <summary>
     /// What is said after <c>STBY</c> to a taxi request held for <paramref name="holder"/>, which waits to push off
     /// <paramref name="stand"/> ahead of it and reserves its alley: "company B737 pushing off parking RON9 ahead of you".
     /// </summary>
-    internal static SaidReason PushingAheadSaid(AircraftState asker, AircraftState holder, string stand) =>
-        Traffic(asker, holder) + SaidReason.Plain(" pushing off ") + NamedStand(stand) + SaidReason.Plain(" ahead of you");
+    internal static SaidReason PushingAheadSaid(AircraftState asker, AircraftState holder, string stand)
+    {
+        TrafficSaid traffic = Traffic(asker, holder);
+        return SaidReason.Of(
+            $"{traffic.Coded} pushing off {CodedStand(stand)} ahead of you",
+            new PushingAhead(traffic.Named, ControllerSpeech.StandNamed(stand))
+        );
+    }
 
     /// <summary>
     /// Whether the push waits silently behind an earlier asker on its ramp still inside its think time
@@ -964,7 +976,7 @@ public sealed class PushOffStandRule : IQueueServingRule
 
         if (holders.Count >= 3)
         {
-            return SaidReason.Plain("multiple aircraft pushing in your area");
+            return SaidReason.Of("multiple aircraft pushing in your area", new MultiplePushing());
         }
 
         if (holders.Count == 2)
@@ -973,59 +985,70 @@ public sealed class PushOffStandRule : IQueueServingRule
         }
 
         AircraftState pusher = holders[0];
-        SaidReason traffic = Traffic(asker, pusher);
+        TrafficSaid traffic = Traffic(asker, pusher);
         return StandOf(pusher) is { } stand
-            ? traffic + SaidReason.Plain(" pushing off ") + NamedStand(stand)
-            : traffic + SaidReason.Plain(" pushing in your area");
+            ? SaidReason.Of($"{traffic.Coded} pushing off {CodedStand(stand)}", new TrafficPushing(traffic.Named, ControllerSpeech.StandNamed(stand)))
+            : SaidReason.Of($"{traffic.Coded} pushing in your area", new TrafficPushing(traffic.Named, null));
     }
 
     private static SaidReason TwoPushers(AircraftState first, AircraftState second)
     {
         if ((StandOf(first) is not { } firstStand) || (StandOf(second) is not { } secondStand))
         {
-            return SaidReason.Plain("traffic pushing in your area");
+            return SaidReason.Of("traffic pushing in your area", new TrafficPushing(OperatedTraffic.Unnamed, null));
         }
 
-        return SaidReason.Plain("traffic pushing off ") + TwoStands(firstStand, secondStand);
+        return SaidReason.Of(
+            $"traffic pushing off {CodedStands(firstStand, secondStand)}",
+            new TwoPushing(ControllerSpeech.StandNamed(firstStand), ControllerSpeech.StandNamed(secondStand))
+        );
     }
 
     /// <summary>
-    /// Two stands as the standby names them, each with the noun of its kind (<see cref="PilotResponder.StandNoun"/>): one
+    /// Two stands as the command's text names them, each with the noun of its kind (<see cref="PilotResponder.StandNoun"/>): one
     /// noun for two gates ("gates S5 and S6") or two parking stands ("parking RON9 and RON10"), otherwise each stand with
     /// its own noun ("gate S5 and parking RON9", "gate S5 and CARGO1").
     /// </summary>
-    private static SaidReason TwoStands(string first, string second)
+    private static string CodedStands(string first, string second)
     {
         string firstNoun = PilotResponder.StandNoun(first);
         string secondNoun = PilotResponder.StandNoun(second);
         if ((firstNoun.Length > 0) && string.Equals(firstNoun, secondNoun, StringComparison.Ordinal))
         {
             string shared = string.Equals(firstNoun, "gate", StringComparison.Ordinal) ? "gates" : firstNoun;
-            return SaidReason.Plain($"{shared} ")
-                + SaidReason.Stand(first, firstNoun)
-                + SaidReason.Plain(" and ")
-                + SaidReason.Stand(second, firstNoun);
+            return $"{shared} {first} and {second}";
         }
 
-        return NamedStand(first, firstNoun) + SaidReason.Plain(" and ") + NamedStand(second, secondNoun);
+        return $"{CodedStand(first)} and {CodedStand(second)}";
     }
 
-    private static SaidReason NamedStand(string stand) => NamedStand(stand, PilotResponder.StandNoun(stand));
-
-    private static SaidReason NamedStand(string stand, string noun) =>
-        SaidReason.Plain((noun.Length > 0) ? $"{noun} " : "") + SaidReason.Stand(stand, noun);
+    /// <summary>A stand as the command's text names it: "gate S5", or its name alone when it takes no noun.</summary>
+    private static string CodedStand(string stand)
+    {
+        string noun = PilotResponder.StandNoun(stand);
+        return (noun.Length > 0) ? $"{noun} {stand}" : stand;
+    }
 
     /// <summary>
     /// What is said after <c>STBY</c> for <paramref name="holders"/> taxiing into the alley behind the asking aircraft:
     /// one names the traffic, two or more say traffic; null when there are none.
     /// </summary>
-    internal static SaidReason? InboundSaid(AircraftState asker, IReadOnlyList<AircraftState> holders) =>
-        holders.Count switch
+    internal static SaidReason? InboundSaid(AircraftState asker, IReadOnlyList<AircraftState> holders)
+    {
+        if (holders.Count == 0)
         {
-            0 => null,
-            1 => Traffic(asker, holders[0]) + SaidReason.Plain(" taxiing into the alley behind you"),
-            _ => SaidReason.Plain("traffic taxiing into the alley behind you"),
-        };
+            return null;
+        }
+
+        TrafficSaid traffic = (holders.Count == 1) ? Traffic(asker, holders[0]) : TrafficSaid.Unnamed;
+        return SaidReason.Of($"{traffic.Coded} taxiing into the alley behind you", new TaxiingIntoAlley(traffic.Named));
+    }
+
+    /// <summary>Other traffic as the command's text codes it, and as the words name it.</summary>
+    private readonly record struct TrafficSaid(string Coded, OperatedTraffic Named)
+    {
+        public static TrafficSaid Unnamed { get; } = new("traffic", OperatedTraffic.Unnamed);
+    }
 
     /// <summary>
     /// The traffic called by <paramref name="other"/> for <paramref name="asker"/>: the operator then the type, where the
@@ -1034,38 +1057,30 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// has none, and the type its model or manufacturer (<see cref="AirlinerModelNames.TypeWords"/>) with "heavy" or "super" by its wake
     /// class, else "traffic".
     /// </summary>
-    internal static SaidReason Traffic(AircraftState asker, AircraftState other)
+    private static TrafficSaid Traffic(AircraftState asker, AircraftState other)
     {
         string type = ScenarioFleetRealism.BaseType(other.AircraftType);
         if (type.Length == 0)
         {
-            return SaidReason.Plain("traffic");
+            return TrafficSaid.Unnamed;
         }
 
-        string suffix = TrafficName.WakeSuffix(other.AircraftType);
-        SaidReason typeSaid =
-            (AirlinerModelNames.TypeWords(type) is { } words)
-                ? new SaidReason(type, words.Written + suffix, words.Spoken + suffix)
-                : new SaidReason(type, "traffic", "traffic");
-
+        var model = new Traffic(TrafficName.NameFrom(AirlinerModelNames.TypeWords(type)), TrafficName.WakeOf(other.AircraftType));
         string? askerAirline = ScenarioFleetRealism.AirlineOf(asker.Callsign);
         string? otherAirline = ScenarioFleetRealism.AirlineOf(other.Callsign);
         if ((askerAirline is not null) && string.Equals(askerAirline, otherAirline, StringComparison.Ordinal))
         {
-            return SaidReason.Plain("company ") + typeSaid;
+            return new TrafficSaid($"company {type}", new OperatedTraffic(new OwnCompany(), model));
         }
 
         if (otherAirline is null)
         {
-            return typeSaid;
+            return new TrafficSaid(type, new OperatedTraffic(null, model));
         }
 
-        return (TrafficName.AirlineWords(otherAirline) is { } telephony)
-            ? new SaidReason($"{otherAirline} ", $"{telephony.Written} ", $"{telephony.Spoken} ") + typeSaid
-            : typeSaid with
-            {
-                Coded = $"{otherAirline} {type}",
-            };
+        TrafficOperator? airline =
+            (TrafficName.NameFrom(TrafficName.AirlineWords(otherAirline)) is { } telephony) ? new OtherAirline(telephony) : null;
+        return new TrafficSaid($"{otherAirline} {type}", new OperatedTraffic(airline, model));
     }
 
     /// <summary>
