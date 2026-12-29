@@ -305,7 +305,7 @@ Views/
   DataGridWindow.axaml.cs       # Pop-out data grid window
   GridColumnOrder.cs  # Internal static Merge(saved, columns): reconciles a saved or imported Aircraft List column order with the grid's columns, so a column added since (Age) lands beside its neighbour; used by the grid's restore and the chooser's import staging
   ColumnChooserWindow.axaml.cs  # Aircraft List column chooser over a ColumnChooserState (opened by MainWindow.ShowColumnChooserAsync); Import/Export open the hub with the column layout ticked: an imported column layout stages in the chooser's rows (OK applies, Cancel drops), other items apply at once (LiveImported)
-  TerminalPanelView.axaml.cs    # Auto-scroll with user-scroll detection; inserts recorded lines in place as playback reaches them (OnEntriesRevealed); right-click menu: Rewind to…, Flag…, Clear
+  TerminalPanelView.axaml.cs    # Auto-scroll with user-scroll detection; inserts recorded lines in place as playback reaches them (OnEntriesRevealed); right-click menu: Rewind to…, Flag…, Clear; an AI controller's reason (Why) is its text alone, indented, and a copy leaves the indent out
   TerminalWindow.axaml.cs       # Pop-out terminal (shares MainViewModel)
   OpenWindows.cs                # Weak registry of the app's open windows (WindowOpened/WindowClosed class handlers, registered in App.Initialize); works without a desktop lifetime, so Settings reads it to block every other window
   PopupTopmost.cs               # App-wide class handler (registered in App.Initialize) that makes every open Popup topmost (context menus, submenus, flyouts, code-built popups), so a menu from an unpinned window draws over a pinned one

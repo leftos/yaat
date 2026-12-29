@@ -144,6 +144,8 @@ public sealed partial class UserPreferences
         ("terminalChatColor", Color),
         ("terminalTdlsColor", Color),
         ("terminalStripColor", Color),
+        ("terminalControllerSayColor", Color),
+        ("terminalWhyColor", Color),
         ("clearTerminalOnScenarioLoad", Flag),
         ("soundCueSayEnabled", Flag),
         ("soundCueSaySound", OneOf("say-soft-tap", "say-soft-pop", "say-glass-tick", "custom")),

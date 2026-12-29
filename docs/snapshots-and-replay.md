@@ -515,6 +515,8 @@ Since the hosted server and a user's client can be on different builds, the two 
 
 **`bookmarks.json`** persists the room's shared timeline bookmarks (GitHub issue #288). Bookmarks are server-authoritative per-room state (`SimScenarioState.Bookmarks`), synced to every RPO via the `BookmarksChanged` broadcast and the `RoomStateDto.Bookmarks` join seed. A `FLAG` is one of these bookmarks, its note the name, with `TimelineBookmark.Callsign` set when it names an aircraft.
 
+`TimelineBookmark.Reason` then holds the AI controller's last reason for that aircraft by the flag's second (the terminal log's `Why` line), which `bug_bundle.py bookmarks` prints.
+
 The client still injects `bookmarks.json` at save time via `RecordingArchive.WriteBookmarks(bytes, …)` (a copy-into-fresh-`Create` rebuild, not Update mode) from `SaveRecording`/`SaveBugReportBundle` — its `Bookmarks` mirror equals the server's list.
 
 On **load**, the *server* reads the entry via `RecordingArchive.ReadBookmarks()` in `RoomEngine.LoadRecordingArchiveAsync`, seeds `SimScenarioState.Bookmarks` (re-minting ids), and broadcasts — so every RPO in the room sees the loaded recording's bookmarks, not just whoever loaded it.
@@ -629,7 +631,7 @@ layouts     artcc-config logs      install     validate
 
 `terminal-log` reads the archive's `terminal-log.json.br` — the room's broadcast terminal stream (commands, responses, SAY, warnings, chat), one line per entry with its sim-elapsed `t=`.
 
-It filters by `--callsign` / `--kind` / `--from` / `--to`, dumps the filtered entries with `--json`, or emits SubRip captions with `--srt` (`--hold`, `--offset`) for the FOLLOW montage; `--exclude-kind` drops kinds, and `--captions` is the video-caption preset (no command, response or strip echoes, no solo-training notices, a 30 s repeat skip, cues timed by reading speed).
+It filters by `--callsign` / `--kind` / `--from` / `--to`, dumps the filtered entries with `--json`, or emits SubRip captions with `--srt` (`--hold`, `--offset`) for the FOLLOW montage; `--exclude-kind` drops kinds, and `--captions` is the video-caption preset (no command, response or strip echoes, no AI controller `Why` lines, no solo-training notices, a 30 s repeat skip, cues timed by reading speed).
 
 An archive with no terminal log (`HasTerminalLog` false, or the entry absent) prints `no terminal log in <path> (recorded before the feature)` and exits 1.
 

@@ -1469,7 +1469,9 @@ public sealed partial class UserPreferences
             _data.TerminalErrorColor,
             _data.TerminalChatColor,
             _data.TerminalTdlsColor,
-            _data.TerminalStripColor
+            _data.TerminalStripColor,
+            _data.TerminalControllerSayColor,
+            _data.TerminalWhyColor
         );
 
     /// <summary>Raised after <see cref="SetTerminalColors"/> persists; subscribers refresh terminal styling.</summary>
@@ -2564,6 +2566,8 @@ public sealed partial class UserPreferences
         _data.TerminalChatColor = scheme.Chat;
         _data.TerminalTdlsColor = scheme.Tdls;
         _data.TerminalStripColor = scheme.Strip;
+        _data.TerminalControllerSayColor = scheme.ControllerSay;
+        _data.TerminalWhyColor = scheme.Why;
         Save();
         TerminalColorsChanged?.Invoke();
     }
@@ -3528,6 +3532,8 @@ public sealed partial class UserPreferences
             TerminalChatColor = GetFieldOr(obj, "terminalChatColor", TerminalColorScheme.DefaultChat),
             TerminalTdlsColor = GetFieldOr(obj, "terminalTdlsColor", TerminalColorScheme.DefaultTdls),
             TerminalStripColor = GetFieldOr(obj, "terminalStripColor", TerminalColorScheme.DefaultStrip),
+            TerminalControllerSayColor = GetFieldOr(obj, "terminalControllerSayColor", TerminalColorScheme.DefaultControllerSay),
+            TerminalWhyColor = GetFieldOr(obj, "terminalWhyColor", TerminalColorScheme.DefaultWhy),
             SignatureHelpPlacement = GetFieldOr(obj, "signatureHelpPlacement", "Above"),
             AutoExpandSuggestionOnEnter = GetFieldOr(obj, "autoExpandSuggestionOnEnter", true),
             DataGridFontSize = GetFieldOr(obj, "dataGridFontSize", 12),
@@ -4073,6 +4079,8 @@ public sealed partial class UserPreferences
         public string TerminalChatColor { get; set; } = TerminalColorScheme.DefaultChat;
         public string TerminalTdlsColor { get; set; } = TerminalColorScheme.DefaultTdls;
         public string TerminalStripColor { get; set; } = TerminalColorScheme.DefaultStrip;
+        public string TerminalControllerSayColor { get; set; } = TerminalColorScheme.DefaultControllerSay;
+        public string TerminalWhyColor { get; set; } = TerminalColorScheme.DefaultWhy;
         public string SignatureHelpPlacement { get; set; } = "Above";
         public bool AutoExpandSuggestionOnEnter { get; set; } = true;
         public int DataGridFontSize { get; set; } = 12;

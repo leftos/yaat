@@ -51,6 +51,11 @@ internal sealed class TerminalColorizer : DocumentColorizingTransformer
             [TerminalEntryKind.Chat] = Parse(scheme.Chat, Brushes.Cyan),
             [TerminalEntryKind.Tdls] = Parse(scheme.Tdls, new SolidColorBrush(Color.Parse("#FFB000"))),
             [TerminalEntryKind.Strip] = Parse(scheme.Strip, new SolidColorBrush(Color.Parse("#C586C0"))),
+            [TerminalEntryKind.ControllerSay] = Parse(
+                scheme.ControllerSay,
+                new SolidColorBrush(Color.Parse(TerminalColorScheme.DefaultControllerSay))
+            ),
+            [TerminalEntryKind.Why] = Parse(scheme.Why, new SolidColorBrush(Color.Parse(TerminalColorScheme.DefaultWhy))),
         };
 
     private static IBrush Parse(string hex, IBrush fallback)

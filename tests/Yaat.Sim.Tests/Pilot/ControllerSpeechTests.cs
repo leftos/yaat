@@ -225,6 +225,19 @@ public sealed partial class ControllerSpeechTests
         Assert.EndsWith("contact norcal departure, one three five point one", said.Tts);
     }
 
+    [Theory]
+    [InlineData("Monterey Tower", "MRY_APP", "Monterey Approach", "contact Approach, 133.0")]
+    [InlineData("Oakland Tower", "NCT_DEP", "NorCal Departure", "contact NorCal Departure, 133.0")]
+    [InlineData("Oakland Tower", "OAK_36_CTR", "Oakland Center", "contact Oakland Center, 133.0")]
+    public void Contact_LeavesOutTheLocationBothRadioNamesCarry(string speaker, string callsign, string target, string expected)
+    {
+        var contact = new ControllerContactTarget(callsign, target, 133.0, SameFacility: false);
+
+        PilotSpeechText said = Said($"CT {callsign}", Later("SWA919", "B738") with { RadioName = speaker, ContactTarget = contact });
+
+        Assert.Equal($"Southwest 919, {expected}", said.Terminal);
+    }
+
     [Fact]
     public void Push_Approved_NamesTheTaxiwayAndFacing()
     {
@@ -406,6 +419,7 @@ public sealed partial class ControllerSpeechTests
             ShortenRegistration = false,
             TaxiRoute = null,
             CrossingTaxiway = null,
+            CrossingClearedRunways = [],
             CrossingHoldShortRunway = null,
             ContactTarget = null,
             PushAtYourDiscretion = false,

@@ -52,7 +52,7 @@ public static class ReservedTaxiHold
         {
             SaidReason said = PushOffStandRule.PushingAheadSaid(ask.Aircraft, held.Holder, held.Stand);
             string why = $"taxi requested; standby: {held.Holder.Callsign} pushing off {held.Stand} ahead of you (it holds the alley)";
-            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {said.Coded}", new AiIntent(ask.Rule, why), ask.Request);
+            scope.TryStandBy(ask.Aircraft, ask.Memo, said, new AiIntent(ask.Rule, why), ask.Request);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class TaxiDeferrals
         }
 
         var intent = new AiIntent(ask.Rule, $"taxi requested; standby: passed over earlier, {why}");
-        if (scope.TryAnswer(ask.Aircraft, ask.Memo, "STBY", intent, ask.Request))
+        if (scope.TryStandBy(ask.Aircraft, ask.Memo, null, intent, ask.Request))
         {
             _stoodBy[ask.Aircraft.Callsign] = firstAsk;
         }

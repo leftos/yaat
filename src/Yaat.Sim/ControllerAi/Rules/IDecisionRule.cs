@@ -76,7 +76,7 @@ public sealed class AiRuleScope
     /// it. Returns false when the rule must try again on a later tick.
     /// </summary>
     public bool TryIssue(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent) =>
-        Send(aircraft.Callsign, memo, canonical, intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
+        Send(aircraft.Callsign, memo, new Wording(canonical, null), intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
 
     /// <summary>
     /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from the request's first ask, so a
@@ -84,34 +84,41 @@ public sealed class AiRuleScope
     /// first notices the request, so the position has seen every other request of that tick before it answers one.
     /// </summary>
     public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request) =>
-        Send(
-            aircraft.Callsign,
-            memo,
-            canonical,
-            intent,
-            Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.FirstRequestedAtSeconds)
-        );
+        Answer(aircraft, memo, new Wording(canonical, null), intent, request);
+
+    /// <summary>
+    /// <see cref="TryAnswer"/> with a standby: <c>STBY</c>, then <paramref name="reason"/>'s coded text when there is one. The reason's
+    /// words go with the request (<see cref="AiCommandRequest.StandbyWords"/>), so what is said is what the command carries.
+    /// </summary>
+    internal bool TryStandBy(AircraftState aircraft, AiAircraftMemo memo, SaidReason? reason, AiIntent intent, PilotPendingRequest request) =>
+        Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null) : new Wording($"STBY {reason.Coded}", reason.Words), intent, request);
 
     /// <summary>Words an instruction a core rule gave at <see cref="Desk"/> and issues it.</summary>
     internal void Send(IssuedInstruction issued) =>
         Send(
             issued.AircraftId,
             new MemoTable(Memos).MemoFor(issued.AircraftId),
-            InstructionWords.For(issued.Instruction),
+            new Wording(InstructionWords.For(issued.Instruction), null),
             new AiIntent(issued.Why.Rule, issued.Why.Detail),
             issued.Number
         );
 
     public AiAircraftMemo MemoFor(AircraftState aircraft) => new MemoTable(Memos).MemoFor(aircraft.Callsign);
 
-    private bool Send(string callsign, AiAircraftMemo memo, string canonical, AiIntent intent, long? number)
+    /// <summary>A command's text, with the words of the reason a standby carries.</summary>
+    private readonly record struct Wording(string Canonical, PilotSpeechText? StandbyWords);
+
+    private bool Answer(AircraftState aircraft, AiAircraftMemo memo, Wording wording, AiIntent intent, PilotPendingRequest request) =>
+        Send(aircraft.Callsign, memo, wording, intent, Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.FirstRequestedAtSeconds));
+
+    private bool Send(string callsign, AiAircraftMemo memo, Wording wording, AiIntent intent, long? number)
     {
         if (number is not { } issued)
         {
             return false;
         }
 
-        var request = new AiCommandRequest(issued, Position, callsign, canonical, intent);
+        var request = new AiCommandRequest(issued, Position, callsign, wording.Canonical, intent, wording.StandbyWords);
         Tick.Sink.Issue(request);
         memo.RememberRequest(request);
         return true;

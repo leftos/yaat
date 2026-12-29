@@ -48,7 +48,7 @@ public class ControllerAiServiceTests
         scenario.ControllerAi = config;
         engine.ControllerAi = service;
 
-        sink.Issue(new AiCommandRequest(1, tower, AiTestFixture.Callsign, "CTO", new AiIntent("probe", "")));
+        sink.Issue(new AiCommandRequest(1, tower, AiTestFixture.Callsign, "CTO", new AiIntent("probe", ""), null));
         AiTestFixture.Tick(engine, 1);
 
         Assert.Equal(["OAK_GND", "OAK_TWR"], order);
@@ -251,7 +251,7 @@ public class ControllerAiServiceTests
         long before = engine.ControllerAi.Numbers.Next();
 
         staffing.Held = ground.PositionId;
-        sink.Issue(new AiCommandRequest(before, ground, AiTestFixture.Callsign, "CTO", new AiIntent("probe", "")));
+        sink.Issue(new AiCommandRequest(before, ground, AiTestFixture.Callsign, "CTO", new AiIntent("probe", ""), null));
         AiTestFixture.Tick(engine, 2);
         Assert.Equal(0, groundBrain.Resets);
 
@@ -380,7 +380,7 @@ public class ControllerAiServiceTests
         );
 
     private static void Issue(AiTickContext context, AiPositionConfig from, string canonical) =>
-        context.Sink.Issue(new AiCommandRequest(1, from, AiTestFixture.Callsign, canonical, new AiIntent("probe", "")));
+        context.Sink.Issue(new AiCommandRequest(1, from, AiTestFixture.Callsign, canonical, new AiIntent("probe", ""), null));
 
     private sealed class ScriptedBrain(AiPositionConfig position, Action<AiTickContext> tick) : IPositionBrain
     {

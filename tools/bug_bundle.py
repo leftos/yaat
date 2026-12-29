@@ -14,7 +14,7 @@ Subcommands:
     terminal-log  Room broadcast terminal log (commands, responses, SAY, warnings, chat);
                   filter by --callsign / --kind / --from / --to, dump as --json, or burn
                   --srt SubRip captions (--hold, --offset) for a replay video.
-    bookmarks  Timeline bookmarks and FLAG notes by time: time, callsign, name, creator.
+    bookmarks  Timeline bookmarks and FLAG notes by time: time, callsign, name, creator, the AI's reason.
     history   Per-callsign chronological events: commands + phase / route / target / approach changes.
     phases    Per-callsign phase-transition timeline (subset of history).
     phase-state  Per-callsign current-phase DTO over time: its type and fields, one block per change.
@@ -937,9 +937,9 @@ def cmd_actions(args: argparse.Namespace) -> int:
 
 # The `--captions` preset drops the instructor-facing entries that would read as noise in a video:
 # the controller's command echo, which is the Command kind (e.g. "CAINH") or the Strip kind for a
-# flight-strip command (RoomEngine.BroadcastCommandResult), and the sim's response to it (Response).
-# Matched case-insensitively against the entry's Kind.
-CAPTION_EXCLUDED_KINDS = frozenset({"COMMAND", "RESPONSE", "STRIP"})
+# flight-strip command (RoomEngine.BroadcastCommandResult), and the sim's response to it (Response), and
+# an AI controller's reason for its command (Why). Matched case-insensitively against the entry's Kind.
+CAPTION_EXCLUDED_KINDS = frozenset({"COMMAND", "RESPONSE", "STRIP", "WHY"})
 
 # The solo-training notices ride the shared Warning kind, so the preset drops them by their text
 # markers: TickProcessor.BroadcastSoloTrainingEvents writes "Solo {Severity}: {Description}" for
@@ -1083,6 +1083,7 @@ def cmd_bookmarks(args: argparse.Namespace) -> int:
         else:
             lines = [
                 f"t={b['TimeSeconds']:.1f}  {b.get('Callsign') or '-'}  {b.get('Name') or '(unnamed)'}  {b.get('CreatorInitials') or '-'}"
+                + (f"  why: {b['Reason']}" if b.get("Reason") else "")
                 for b in bookmarks
             ]
             write_output("\n".join(lines), args.out)
@@ -2477,7 +2478,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_term.add_argument("--offset", type=float, default=0.0, help="seconds added to every caption start (default 0; --srt only)")
     p_term.set_defaults(func=cmd_terminal_log)
 
-    p_bm = sub.add_parser("bookmarks", help="timeline bookmarks and FLAG notes by time: time, callsign, name, creator")
+    p_bm = sub.add_parser("bookmarks", help="timeline bookmarks and FLAG notes by time: time, callsign, name, creator, the AI's reason")
     _add_bundle_arg(p_bm)
     _add_out_arg(p_bm)
     p_bm.add_argument("--json", action="store_true", help="structured JSON output")

@@ -2338,6 +2338,9 @@ public record TimelineBookmarkDto(string Id, double TimeSeconds, string? Name, s
 {
     /// <summary>Callsign of the aircraft a <c>FLAG</c> is about; null for a flag about none and for every other bookmark.</summary>
     public string? Callsign { get; init; }
+
+    /// <summary>Why an AI controller gave that aircraft its last command by then; null when none had.</summary>
+    public string? Reason { get; init; }
 }
 
 /// <summary>Pushed whenever the room's shared bookmark set changes (add/rename/delete or recording load).</summary>

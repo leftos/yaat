@@ -3,6 +3,7 @@ using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.ControllerAi;
 
@@ -38,13 +39,16 @@ internal static class TaxiInstruction
     public const double NameCurrentTaxiwayMinFt = 750.0;
 
     /// <summary>How a taxi command of an AI position reaches the ground handler: scripted, its result heard by no controller.</summary>
-    public static GroundCommandHandler.TaxiDispatch DispatchOf(AiRuleScope scope) =>
+    public static GroundCommandHandler.TaxiDispatch DispatchOf(AiRuleScope scope) => DispatchOf(scope.Tick.Scenario, scope.Tick.World);
+
+    /// <summary><see cref="DispatchOf(AiRuleScope)"/> for a caller outside a rule's tick.</summary>
+    public static GroundCommandHandler.TaxiDispatch DispatchOf(SimScenarioState scenario, SimulationWorld world) =>
         new(
-            scope.Tick.Scenario.AutoCrossRunwayMode,
-            scope.Tick.Scenario.ActiveRunways,
+            scenario.AutoCrossRunwayMode,
+            scenario.ActiveRunways,
             IsScenarioScripted: true,
             ResultReachesController: false,
-            () => scope.Tick.World.GetSnapshot(),
+            () => world.GetSnapshot(),
             GroundCommandHandler.DepartureRunwayClearance.Taxi
         );
 

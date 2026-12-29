@@ -225,7 +225,7 @@ A direct or `CFIX` whose aircraft has sequenced its typed fix (`TrackedCommand.H
 _Avoid_: completed direct (a direct also completes when no route is left to fly)
 
 **Flag**:
-A timeline bookmark with a note: the `FLAG <note>` command places it at the current second, about the aircraft typed before the verb or about none; a right-click's Flag… places it at the second of the click or of the clicked terminal line. It is never recorded in the action log.
+A timeline bookmark with a note: the `FLAG <note>` command places it at the current second, about the aircraft typed before the verb or about none; a right-click's Flag… places it at the second of the click or of the clicked terminal line. A flag about an aircraft also carries the AI controller's last reason for it by that second, when there is one. It is never recorded in the action log.
 
 **Latent restriction**:
 A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom.
@@ -1596,6 +1596,9 @@ One aircraft's use of a runway's surface as a departure from that runway sees it
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
+
+**Why line**:
+An AI controller's reason for a command, shown in the terminal as a dim indented line under it (terminal kind `Why`).
 
 ## Tooling
 

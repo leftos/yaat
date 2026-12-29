@@ -29,6 +29,9 @@ public partial class TimelineBookmarkVm : ObservableObject
     /// <summary>Callsign of the aircraft a flag is about; null for a flag about none and for every other bookmark.</summary>
     public string? Callsign { get; init; }
 
+    /// <summary>Why an AI controller gave that aircraft its last command by then; null when none had.</summary>
+    public string? Reason { get; init; }
+
     public required Action<TimelineBookmarkVm> RenameRequested { private get; init; }
     public required Action<TimelineBookmarkVm> DeleteRequested { private get; init; }
     public required Func<TimelineBookmarkVm, Task> JumpRequested { private get; init; }
@@ -67,8 +70,11 @@ public partial class TimelineBookmarkVm : ObservableObject
     /// </summary>
     public string ListLabel => (Label is { } label ? $"{Id}  {TimeText}  {label}" : $"{Id}  {TimeText}") + CreatorSuffix;
 
+    private string ReasonLine => string.IsNullOrWhiteSpace(Reason) ? string.Empty : $"\nWhy: {Reason}";
+
     public string ToolTipText =>
-        string.IsNullOrWhiteSpace(CreatorInitials) ? $"{TimeText} — {DisplayName}" : $"{TimeText} — {DisplayName} (by {CreatorInitials})";
+        (string.IsNullOrWhiteSpace(CreatorInitials) ? $"{TimeText} — {DisplayName}" : $"{TimeText} — {DisplayName} (by {CreatorInitials})")
+        + ReasonLine;
 
     [SuppressMessage(
         "Performance",

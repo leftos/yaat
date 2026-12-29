@@ -59,6 +59,14 @@ def test_bookmarks_are_listed_by_time_with_callsign_name_and_creator(tool: Any, 
     ]
 
 
+def test_a_flag_with_the_ais_reason_shows_it(tool: Any, tmp_path: Path, capsys: Any) -> None:
+    path = _bundle(tmp_path, [{**FLAG, "Reason": "route clear"}])
+
+    assert tool.main(["bookmarks", str(path)]) == 0
+
+    assert capsys.readouterr().out.splitlines() == ["t=754.0  SWA12  took the long way  LA  why: route clear"]
+
+
 def test_bookmarks_json_is_the_sorted_records(tool: Any, tmp_path: Path, capsys: Any) -> None:
     path = _bundle(tmp_path, [FLAG, UNNAMED])
 

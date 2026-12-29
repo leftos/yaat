@@ -135,7 +135,7 @@ stays the whole-feature map.
 | [ ] | H1 | Smallest useful soak | **v1 slice phases 6–7** ([12](12-milestone-v1-scope.md)); after CA2. Detector framework (TDD) + Tier A + stuck-aircraft + ai-rejection + gridlock + separation, findings.jsonl + summary, per-finding snapshots + bookmarks. Target: GC+LC, one scenario, one seed |
 | [ ] | H2 | Scale | Generator traffic source, episode loop, seed matrices, `--parallel`, `report` aggregation, disk budget |
 | [ ] | CA3 | Live-room hosting | Built: the room hosts the AI (`RoomEngine.EnsureControllerAi` and `DispatchPendingAiCommandsAsync`, `HeadlessAiCommandSink`, `RoomAiStaffing`), and a person taking a position and leaving it is covered by yaat-server `RoomAiHostingTests`. Open: per-position TTS voices |
-| [ ] | H4 | Live attach | Built: the config gate, which staffs Ground on every fresh load ([09](09-live-attach.md)). Open: `AIPOS` wiring, `RoomSoakMonitor` in the live tick, terminal surfacing |
+| [ ] | H4 | Live attach | Built: the config gate, which staffs Ground on every fresh load ([09](09-live-attach.md)). Open: `AIPOS` wiring, `RoomSoakMonitor` in the live tick, finding surfacing in the terminal |
 | [ ] | H3 | Full detector set | Tier B and Tier C remainder (gridlock and separation are in H1), threshold config + per-scenario overrides, false-positive burn-down |
 | [ ] | K2 | Extraction tool + SFO knowledge | [10](10-facility-knowledge.md): `tools/facility_ops_extract.py` (LLM-assisted offline, human-reviewed); `KSFO.json` proves the schema on the harder tower |
 | [ ] | H5 | Determinism + triage | `verify` subcommand (snapshot-restore → replay-to-finding → assert recurrence), `bug_bundle.py soak-triage`, `docs/soak-testing.md` |
@@ -328,4 +328,4 @@ Carried from the main plan at the 2026-09-05 reorganization: the review follow-u
 
 ### Captured steers
 
-- [ ] CA3/H4: when watching the AI live with TTS on, each AI position speaks its own instructions with a randomly assigned unique TTS voice (`BroadcastPilotTransmission` speaker id + a controller-phraseology verbalizer)
+- [ ] CA3/H4: when watching the AI live with TTS on, each AI position speaks its own instructions with a randomly assigned unique TTS voice (`BroadcastPilotTransmission` speaker id; the words are `ControllerSpeech`'s, shown in the terminal today)

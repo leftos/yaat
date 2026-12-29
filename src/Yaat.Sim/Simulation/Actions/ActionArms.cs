@@ -59,7 +59,10 @@ internal static class ActionArms
         // Before the dispatch: a pattern entry or approach clearance replaces the boundary hold this reads, and the
         // read-backs the aircraft already has pending are what the post-dispatch step compares against to arm the
         // frequency's read-back gate for this instruction's read-back alone.
-        var capture = PreDispatchCapture.BeforeDispatch(aircraft, ctx.IssuedByStudent);
+        PreDispatchCapture capture = PreDispatchCapture.BeforeDispatch(aircraft, ctx.IssuedByStudent) with
+        {
+            AiPositionId = AiConnectionId.TryParse(ctx.Input.ConnectionId, out string positionId) ? positionId : null,
+        };
         List<DeferredDispatch> pendingAiPushes = PendingAiPushesOf(aircraft);
         CommandResult result;
         if (delay is double seconds)

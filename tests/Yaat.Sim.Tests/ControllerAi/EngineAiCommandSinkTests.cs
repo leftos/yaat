@@ -35,7 +35,7 @@ public class EngineAiCommandSinkTests
         AiTestFixture.Tick(engine, 7);
         var sink = new EngineAiCommandSink(engine);
 
-        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "TAXI D C B 28R", Intent));
+        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "TAXI D C B 28R", Intent, null));
 
         AiCommandOutcome outcome = Assert.Single(sink.DrainOutcomes());
         Assert.True(outcome.Success, outcome.Reason);
@@ -61,7 +61,7 @@ public class EngineAiCommandSinkTests
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
         var sink = new EngineAiCommandSink(engine);
 
-        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "CTO", Intent));
+        sink.Issue(new AiCommandRequest(1, ground, AiTestFixture.Callsign, "CTO", Intent, null));
 
         AiCommandOutcome outcome = Assert.Single(sink.DrainOutcomes());
         Assert.False(outcome.Success);

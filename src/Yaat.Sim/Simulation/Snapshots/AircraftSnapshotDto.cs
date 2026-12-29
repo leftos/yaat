@@ -86,6 +86,13 @@ public sealed class AircraftSnapshotDto
     public List<string>? AiInitialContactPositionIds { get; init; }
 
     /// <summary>
+    /// <see cref="AircraftState.AiSpokenToByPositionIds"/>, sorted. Null when none and left out of the JSON then, so an older
+    /// snapshot restores an aircraft no AI position has spoken to; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? AiSpokenToByPositionIds { get; init; }
+
+    /// <summary>
     /// Controller callsign-use acknowledgement for VFR Class C entry. Non-required so older
     /// snapshots deserialize cleanly with the default <see langword="false"/>.
     /// </summary>

@@ -74,6 +74,18 @@ public class MainViewModelBookmarksTests
     }
 
     [AvaloniaFact]
+    public void AFlagsReason_ShowsInTheTooltip_AndIsKeptInTheSnapshot()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+
+        vm.ApplyBookmarks([Bm("a", 5, "why push", "JD") with { Callsign = "SWA919", Reason = "way out clear" }, Bm("b", 6, "none")]);
+
+        Assert.Contains("way out clear", vm.Bookmarks[0].ToolTipText, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", vm.Bookmarks[1].ToolTipText, StringComparison.Ordinal);
+        Assert.Equal(["way out clear", null], vm.SnapshotBookmarks().Select(b => b.Reason));
+    }
+
+    [AvaloniaFact]
     public void ApplyBookmarks_Null_ClearsCollection()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
@@ -275,7 +287,7 @@ public class MainViewModelBookmarksTests
 
     /// <summary>The flag stands at the click, not at the send, and the server's refusal shows in the status line.</summary>
     [AvaloniaFact]
-    public void AircraftFlag_KeepsTheSecondOfTheClick_WhileTheClockRunsOn()
+    public async Task AircraftFlag_KeepsTheSecondOfTheClick_WhileTheClockRunsOn()
     {
         List<(double Seconds, string Note, string? Callsign)> sent = [];
         var vm = new MainViewModel(new FakeFilePickerService())
@@ -287,6 +299,7 @@ public class MainViewModelBookmarksTests
                 return Task.FromResult(new CommandResultDto(false, "refused by the server"));
             },
         };
+        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
         var anchor = new Border();
         var window = new Window { Content = anchor };
         window.ShowAndRunLayout();

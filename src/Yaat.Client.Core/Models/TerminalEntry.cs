@@ -47,6 +47,15 @@ public enum TerminalEntryKind
     /// that hides both the command echo and the response in one click.
     /// </summary>
     Strip,
+
+    /// <summary>
+    /// What an AI controller says with a command it gives. Shown and hidden with <see cref="Say"/>, in a color of its own; it is
+    /// no pilot's line, so it raises no speech bubble and no sound.
+    /// </summary>
+    ControllerSay,
+
+    /// <summary>An AI controller's reason for the command above it, shown under it as its text alone.</summary>
+    Why,
 }
 
 public sealed class TerminalEntry

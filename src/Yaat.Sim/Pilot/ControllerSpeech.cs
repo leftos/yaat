@@ -139,34 +139,59 @@ public static class ControllerSpeech
             .HoldShortPoints.Where(bar => IsRunwayOnTheWay(bar) && !taxiRoute.UnsaidBars.Contains(bar))
             .Where(bar => GroundCommandHandler.BarSegment(route, bar) != int.MaxValue)
             .OrderBy(bar => GroundCommandHandler.BarSegment(route, bar));
-        PushWords words = PushWords.None;
-        var crossed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        (List<string> cleared, string? holdShort) = RunwaysAhead(
+            bars,
+            bar => PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, named, taxiRoute.UnnamedEnd)
+        );
+        return Crossings(cleared, holdShort);
+    }
+
+    /// <summary>
+    /// The runways <paramref name="bars"/>, in the route's order, are cleared to cross, each once, up to the first bar that is not
+    /// cleared, and that bar's runway as the one to hold short of; nothing beyond it.
+    /// </summary>
+    /// <param name="bars">The runway bars ahead.</param>
+    /// <param name="endOf">The runway end a bar is said by.</param>
+    internal static (List<string> Cleared, string? HoldShort) RunwaysAhead(IEnumerable<HoldShortPoint> bars, Func<HoldShortPoint, string> endOf)
+    {
+        List<string> cleared = [];
         foreach (HoldShortPoint bar in bars)
         {
-            string end = PhraseologyVerbalizer.RunwayEndNamed(bar.TargetName!, named, taxiRoute.UnnamedEnd);
+            string end = endOf(bar);
             if (!bar.IsCleared)
             {
-                return words + HoldShortOf(end);
+                return (cleared, end);
             }
 
-            if (crossed.Add(end))
+            if (!cleared.Contains(end, StringComparer.OrdinalIgnoreCase))
             {
-                words += PushWords.Plain(", cross ") + Runway(end);
+                cleared.Add(end);
             }
         }
 
-        return words;
+        return (cleared, null);
     }
 
-    private static PushWords HoldShortOf(string runway) => PushWords.Plain(", hold short of ") + Runway(runway);
+    /// <summary>", cross runway 28L" for each of <paramref name="cleared"/>, then ", hold short of runway 30" when there is one.</summary>
+    private static PushWords Crossings(IReadOnlyList<string> cleared, string? holdShort)
+    {
+        PushWords words = PushWords.None;
+        foreach (string runway in cleared)
+        {
+            words += PushWords.Plain(", cross ") + Runway(runway);
+        }
+
+        return (holdShort is null) ? words : words + PushWords.Plain(", hold short of ") + Runway(holdShort);
+    }
 
     /// <summary>Whether <paramref name="bar"/> is a runway's bar on the way, other than the departure runway's own.</summary>
     private static bool IsRunwayOnTheWay(HoldShortPoint bar) =>
         (bar.Reason != HoldShortReason.DestinationRunway) && (bar.TargetName is { Length: > 0 }) && HoldingShortPhase.ProtectsRunway(bar);
 
     /// <summary>
-    /// "cross runway 28R at B" (7110.65 3-7-2.a), then ", hold short of runway 28L" when another runway ahead is not cleared. Null
-    /// unless the command crosses one runway and says nothing else.
+    /// "cross runway 28R at B" (7110.65 3-7-2.a), then each runway already cleared to cross before the next hold short
+    /// (3-7-2.c) and ", hold short of runway 30" when one ahead is not cleared. Null unless the command crosses one runway and says
+    /// nothing else.
     /// </summary>
     private static PushWords? Cross(CrossRunwayCommand cross, ControllerSpeechContext context)
     {
@@ -181,12 +206,12 @@ public static class ControllerSpeech
             words += PushWords.Plain(" at ") + PushWords.Taxiway(taxiway);
         }
 
-        return (context.CrossingHoldShortRunway is { } next) ? words + HoldShortOf(next) : words;
+        return words + Crossings(context.CrossingClearedRunways, context.CrossingHoldShortRunway);
     }
 
     /// <summary>
-    /// "contact Tower, 127.2" (7110.65 2-1-17.b): within the facility the position's function alone, for another facility its
-    /// radio name. Null for a bare <c>CT</c>, which names no position.
+    /// "contact Tower, 127.2" (7110.65 2-1-17.b): within the facility, or between a tower and a TRACON of the same name, the
+    /// position's function alone, else its radio name; a center keeps its name. Null for a bare <c>CT</c>, which names no position.
     /// </summary>
     private static PushWords? Contact(ContactCommand contact, ControllerSpeechContext context)
     {
@@ -204,14 +229,28 @@ public static class ControllerSpeech
 
         string function = FacilityShortname.From(target.Callsign);
         bool hasFunction = !string.Equals(function, target.Callsign.Trim(), StringComparison.Ordinal);
+        bool sharesTheName = (function != "Center") && HaveTheSameLocation(context.RadioName, target.RadioName);
+        bool leavesLocationOut = target.SameFacility || sharesTheName;
         var frequency = new PushWords(
             target.FrequencyMhz.ToString("0.0##", CultureInfo.InvariantCulture),
             PhraseologyVerbalizer.FrequencyToWords(target.FrequencyMhz)
         );
         return PushWords.Plain("contact ")
-            + RadioName((target.SameFacility && hasFunction) ? function : target.RadioName)
+            + RadioName((leavesLocationOut && hasFunction) ? function : target.RadioName)
             + PushWords.Plain(", ")
             + frequency;
+    }
+
+    /// <summary>Whether two radio names are equal but for their last word ("Monterey Tower", "Monterey Approach").</summary>
+    private static bool HaveTheSameLocation(string one, string other) =>
+        (LocationOf(one) is { } location) && string.Equals(location, LocationOf(other), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A radio name without its last word; null for a name of one word.</summary>
+    private static string? LocationOf(string radioName)
+    {
+        string name = radioName.Trim();
+        int lastSpace = name.LastIndexOf(' ');
+        return (lastSpace < 0) ? null : name[..lastSpace].TrimEnd();
     }
 
     /// <summary>

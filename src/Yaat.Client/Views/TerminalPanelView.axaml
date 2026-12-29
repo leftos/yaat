@@ -92,6 +92,14 @@
               ToolTip.Tip="Timestamp shown per line. Click to cycle: wall-clock / sim-elapsed / both."
             />
             <ToggleButton
+              x:Name="WhyToggle"
+              Classes="terminal-chip"
+              IsChecked="{Binding ShowWhyEntries}"
+              Content="Why"
+              Foreground="{DynamicResource YaatTextBrush}"
+              ToolTip.Tip="Show why the AI controller gave each command. Shift+Click: solo (toggle to restore)."
+            />
+            <ToggleButton
               x:Name="CmdToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowCommandEntries}"
@@ -117,7 +125,7 @@
               Classes="terminal-chip"
               IsChecked="{Binding ShowSayEntries}"
               Content="SAY"
-              ToolTip.Tip="Show pilot/SAY transmissions. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Show what pilots and the AI controller say. Shift+Click: solo (toggle to restore)."
             />
             <ToggleButton
               x:Name="WrnToggle"

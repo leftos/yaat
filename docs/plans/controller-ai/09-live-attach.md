@@ -16,6 +16,8 @@ Every fresh scenario load on an enabled server staffs AI Ground at the primary a
 
 A person who holds the position stands the AI down, and it starts with no memory when they leave ([02](02-positions-and-handoffs.md) partial staffing).
 
+The terminal shows what the AI says with each command and why ([controller-ai.md](../../controller-ai.md), What the controller says and why).
+
 Not built:
 
 - A mentor/instructor-only room command (working name `AIPOS <position> ON|OFF`; exact verb owned by the core plan and registered like any command) routed through `RoomEngine`, mutating `ControllerAiConfig.EnabledPositionIds` as a recorded setting change.

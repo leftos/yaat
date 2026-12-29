@@ -75,7 +75,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 - Hosts drain the log: the soak harness turns entries into findings
   ([08](08-detectors-and-findings.md)); live rooms emit `[AI]` warning terminal lines.
 - **Decision log:** every issued command carries an `AiIntent` tag (position, triggering rule,
-  rationale) recorded alongside the outcome — the triage flow uses it to attribute
+  rationale) recorded alongside the outcome (a live room shows it as the command's **Why line**) — the triage flow uses it to attribute
   separation findings (AI misjudgment vs sim bug).
 
 ## House-rule obligations

@@ -486,7 +486,7 @@ public class StudentSpeechTests
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
         var sink = new EngineAiCommandSink(engine);
-        var request = new AiCommandRequest(1, ground, AiTestFixture.Callsign, "TAXIAUTO 30", new AiIntent("test", "because"));
+        var request = new AiCommandRequest(1, ground, AiTestFixture.Callsign, "TAXIAUTO 30", new AiIntent("test", "because"), null);
 
         sink.Issue(request);
 

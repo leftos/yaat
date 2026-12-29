@@ -928,8 +928,8 @@ public sealed class PushOffStandRule : IQueueServingRule
         }
 
         Log.PushbackHeld(aircraft.Callsign, reason.Logged);
-        string canonical = reason.Said is { } said ? $"STBY {said.Coded}" : "STBY";
-        if (!ask.Scope.TryAnswer(aircraft, ask.Memo, canonical, new AiIntent(Name, $"pushback requested; standby: {reason.Logged}"), ask.Request))
+        var intent = new AiIntent(Name, $"pushback requested; standby: {reason.Logged}");
+        if (!ask.Scope.TryStandBy(aircraft, ask.Memo, reason.Said, intent, ask.Request))
         {
             return;
         }

@@ -357,6 +357,14 @@ public class AircraftState
     public SortedSet<string> AiInitialContactPositionIds { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// The vNAS position ids of the AI positions that have spoken to this aircraft: each names itself on its first transmission
+    /// only (7110.65 2-4-8). Kept apart from <see cref="AiInitialContactPositionIds"/>, which records the pilot's own first call.
+    /// Written with every accepted AI command, live and replayed: a position's <c>CT</c> takes its id out again, since it has sent the
+    /// aircraft away, and every other command puts it in. Snapshot-serialized in sorted order.
+    /// </summary>
+    public SortedSet<string> AiSpokenToByPositionIds { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Set when the controller has used this aircraft's callsign in a successful live command.
     /// In solo training this satisfies the Class C "two-way radio communications established"
     /// entry gate after the pilot's initial contact (AIM §3-2-4).
@@ -1062,6 +1070,7 @@ public class AircraftState
             HasBeenAirborne = dto.HasBeenAirborne,
             HasMadeInitialContact = dto.HasMadeInitialContact,
             AiInitialContactPositionIds = new SortedSet<string>(dto.AiInitialContactPositionIds ?? [], StringComparer.Ordinal),
+            AiSpokenToByPositionIds = new SortedSet<string>(dto.AiSpokenToByPositionIds ?? [], StringComparer.Ordinal),
             HasControllerAcknowledgedInitialContact = dto.HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = dto.HasQueuedRecall,
             TunedPosition = dto.TunedPosition is null ? null : TrackOwner.FromSnapshot(dto.TunedPosition),
@@ -1214,6 +1223,7 @@ public class AircraftState
             HasBeenAirborne = HasBeenAirborne,
             HasMadeInitialContact = HasMadeInitialContact,
             AiInitialContactPositionIds = AiInitialContactPositionIds.Count == 0 ? null : [.. AiInitialContactPositionIds],
+            AiSpokenToByPositionIds = AiSpokenToByPositionIds.Count == 0 ? null : [.. AiSpokenToByPositionIds],
             HasControllerAcknowledgedInitialContact = HasControllerAcknowledgedInitialContact,
             HasQueuedRecall = HasQueuedRecall,
             TunedPosition = TunedPosition?.ToSnapshot(),

@@ -298,6 +298,8 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "TerminalChatColor", "Chat:", TerminalChannels, Colour),
             SettingWithin(s, "TerminalTdlsColor", "vTDLS (PDC):", TerminalChannels, Colour),
             SettingWithin(s, "TerminalStripColor", "Flight strips:", TerminalChannels, Colour),
+            SettingWithin(s, "TerminalControllerSayColor", "SAY (AI controller):", TerminalChannels, Colour),
+            SettingWithin(s, "TerminalWhyColor", "Why (AI controller):", TerminalChannels, Colour),
         ];
     }
 

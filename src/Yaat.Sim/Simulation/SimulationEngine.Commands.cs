@@ -41,6 +41,9 @@ public sealed record PreDispatchCapture(
     bool? IssuedByStudent
 )
 {
+    /// <summary>The AI position that gives the command, or null for a person's.</summary>
+    public string? AiPositionId { get; init; }
+
     /// <summary>Takes the captures for <paramref name="aircraft"/>: what the dispatch is about to change behind it.</summary>
     /// <param name="aircraft">The aircraft about to be dispatched to.</param>
     /// <param name="issuedByStudent">The issuer verdict of the action (<see cref="ArmContext.IssuedByStudent"/>).</param>
@@ -354,6 +357,11 @@ public sealed partial class SimulationEngine
             (bravo, pathAdvisory) = JudgeBravoAtDispatch(aircraft, instruction, capture, judged, flags.SoloTrainingMode);
         }
 
+        if (capture.AiPositionId is { } speaker)
+        {
+            RememberAiSpeaker(aircraft, speaker, instruction.Applied);
+        }
+
         if (flags.Human)
         {
             TuneOnHumanInstruction(aircraft, instruction);
@@ -368,6 +376,22 @@ public sealed partial class SimulationEngine
         if (scenario is { } room)
         {
             RecordBravoDispatchOutcome(aircraft, pathAdvisory, room, flags.SoloTrainingMode, flags.Answering);
+        }
+    }
+
+    /// <summary>
+    /// Records that the AI position <paramref name="positionId"/> has spoken to the aircraft, or forgets it when the instruction is a
+    /// <c>CT</c> that sends the aircraft away: its next call there is a first transmission again (7110.65 2-4-8).
+    /// </summary>
+    private static void RememberAiSpeaker(AircraftState aircraft, string positionId, CompoundCommand instruction)
+    {
+        if (instruction.Blocks.SelectMany(block => block.Commands).Any(command => command is ContactCommand))
+        {
+            aircraft.AiSpokenToByPositionIds.Remove(positionId);
+        }
+        else
+        {
+            aircraft.AiSpokenToByPositionIds.Add(positionId);
         }
     }
 

@@ -43,8 +43,8 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Adds a bookmark named by <paramref name="note"/> at <paramref name="timeSeconds"/>, about the aircraft
     /// <paramref name="callsign"/> names (null for none), kept as given since that aircraft may have left. Refused without a
-    /// note, or at a time before the scenario's start or after its current second. It counts against the same cap; the
-    /// message carries the new id.
+    /// note, or at a time before the scenario's start or after its current second. It carries the AI controller's last reason for
+    /// that aircraft by then (<see cref="TimelineBookmark.Reason"/>). It counts against the same cap; the message carries the new id.
     /// </summary>
     public CommandResult AddFlag(double timeSeconds, string note, string? callsign, string? initials)
     {
@@ -67,7 +67,46 @@ public sealed partial class SimulationEngine
         return AppendBookmark(id => new TimelineBookmark(id, timeSeconds, NormalizeBookmarkText(note), NormalizeBookmarkText(initials))
         {
             Callsign = callsign,
+            Reason = LastReasonFor(scenario, callsign, timeSeconds),
         });
+    }
+
+    /// <summary>
+    /// The reason an AI controller gave for its last command to <paramref name="callsign"/> at or before
+    /// <paramref name="timeSeconds"/>, as the terminal showed it; null when there is none.
+    /// </summary>
+    /// <remarks>
+    /// The terminal log is in the order its lines were appended, and keeps those of a run a rewind and take-over dropped. Read
+    /// from the end, a line later than one appended after it belongs to such a run and is passed over.
+    /// </remarks>
+    private static string? LastReasonFor(SimScenarioState scenario, string? callsign, double timeSeconds)
+    {
+        if (callsign is null)
+        {
+            return null;
+        }
+
+        double earliestSeen = double.PositiveInfinity;
+        for (int i = scenario.TerminalLog.Count - 1; i >= 0; i--)
+        {
+            RecordedTerminalEntry line = scenario.TerminalLog[i];
+            if (line.ElapsedSeconds > earliestSeen)
+            {
+                continue;
+            }
+
+            earliestSeen = line.ElapsedSeconds;
+            if (
+                (line.Kind == RecordedTerminalEntry.WhyKind)
+                && (line.ElapsedSeconds <= timeSeconds)
+                && string.Equals(line.Callsign, callsign, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return line.Message;
+            }
+        }
+
+        return null;
     }
 
     private CommandResult AppendBookmark(Func<string, TimelineBookmark> create)

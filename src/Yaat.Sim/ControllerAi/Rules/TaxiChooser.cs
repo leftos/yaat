@@ -159,7 +159,7 @@ internal static class TaxiChooser
         if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
         {
             var standby = new AiIntent(ask.Rule, $"taxi requested; standby: {hold.Logged}");
-            scope.TryAnswer(ask.Aircraft, ask.Memo, $"STBY {hold.Said.Coded}", standby, ask.Request);
+            scope.TryStandBy(ask.Aircraft, ask.Memo, hold.Said, standby, ask.Request);
         }
     }
 

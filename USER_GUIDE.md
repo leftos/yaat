@@ -159,6 +159,8 @@ HH:MM:SS  CMD  AB  UAL123  FH 270
   - **Light gray** — server response/feedback (RSP)
   - **Gray** — system message (SYS)
   - **Green** — SAY (instructor messages)
+  - **Blue** — SAY with initials AI, what an [AI controller](#ai-controller-lines) says
+  - **Dim gray, indented** — why the AI controller gave the command above
   - **Orange** — warnings (WRN)
   - **Red** — errors (ERR)
   - **Cyan** — chat messages (CHAT)
@@ -166,6 +168,12 @@ HH:MM:SS  CMD  AB  UAL123  FH 270
   - **Violet** — flight-strip commands and feedback (STRP)
 
 Every terminal color is customizable under **Settings › Terminal**. The colors named here are the Dark theme's; in the Light theme each channel still at its default shows a darker equivalent (white becomes near-black).
+
+#### AI Controller Lines
+
+AI controllers run only on a local server whose `Yaat:ControllerAi:Enabled` setting is on. Under each command one gives, the terminal shows what it says (a blue **SAY** line, initials AI) and why (a dim indented line without a tag or timestamp of its own), also when the command is refused. A command the controller has no words for shows the reason alone. In a solo session the student sees these lines too.
+
+The **Why** chip hides the reasons, and the **SAY** chip hides what pilots and AI controllers say. The **Filter...** box keeps or hides a reason together with its command, and copying leaves out the indent.
 
 #### Timestamp Mode
 
@@ -183,7 +191,7 @@ The same menu's **Flag…** [flags](#bookmarks) the line's second with a note, n
 
 #### Filters
 
-The terminal header includes toggle buttons to filter entries by kind: **CMD**, **RSP**, **SYS**, **SAY**, **WRN**, **ERR**, **CHAT**, **TDLS**, **STRP**. Click a toggle to hide/show that kind. The **STRP** toggle hides flight-strip command echoes and their feedback in one click, which is handy when strip traffic is burying requests and commands.
+The terminal header includes toggle buttons to filter entries by kind: **Why**, **CMD**, **RSP**, **SYS**, **SAY**, **WRN**, **ERR**, **CHAT**, **TDLS**, **STRP**. Click a toggle to hide/show that kind. The **STRP** toggle hides flight-strip command echoes and their feedback in one click, which is handy when strip traffic is burying requests and commands.
 
 **Shift+Click** a toggle to *solo* that channel (hide all others); Shift+Click it again to restore the previous set. Hidden entries remain in the backing store — toggling a filter back on restores all entries. All entries are always written to the client log file regardless of filter state. Filter state persists across sessions. The **Filter...** box beside the toggles shows only lines containing its text (a callsign, say); the **✕** beside it clears it.
 
@@ -3520,7 +3528,7 @@ Bookmarks also appear as gold ticks on the rail above the slider — click a tic
 
 Everything the buttons do is also available from the command box via the **`BM`** verb — `BM Go-around 28R` to place a named bookmark, `BM LIST` to print the list with ids, `BM REN 3 Conflict`, `BM DEL 3` (or `BM DEL ALL`), and `BM GO 3` / `BM NEXT` / `BM PREV` to seek. See [COMMANDS.md](COMMANDS.md#bookmarks-bm) for the full syntax.
 
-**Flag a moment with a note.** `FLAG ramp is gridlocked` adds a shared bookmark at the current second, and `SWA12 FLAG took the long way` names the aircraft it is about: the bookmark list, the timeline tooltip and `BM LIST` show `SWA12: took the long way`. Without a typed callsign the flag names no aircraft, even with one selected.
+**Flag a moment with a note.** `FLAG ramp is gridlocked` adds a shared bookmark at the current second, and `SWA12 FLAG took the long way` names the aircraft it is about: the bookmark list, the timeline tooltip and `BM LIST` show `SWA12: took the long way`. Without a typed callsign the flag names no aircraft, even with one selected. A flag about an aircraft an [AI controller](#ai-controller-lines) has instructed also keeps its last reason, shown in the timeline tooltip.
 
 The rest of the line is the note, commas and semicolons included. Any room member may flag any aircraft, whoever controls it, in any room. A bare `FLAG` is refused.
 

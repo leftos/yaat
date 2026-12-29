@@ -152,7 +152,7 @@ public partial class MainViewModel
 
     /// <summary>Snapshot the current bookmarks for embedding into a recording archive on save.</summary>
     public IReadOnlyList<TimelineBookmark> SnapshotBookmarks() =>
-        [.. Bookmarks.Select(b => new TimelineBookmark(b.Id, b.TimeSeconds, b.Name, b.CreatorInitials) { Callsign = b.Callsign })];
+        [.. Bookmarks.Select(b => new TimelineBookmark(b.Id, b.TimeSeconds, b.Name, b.CreatorInitials) { Callsign = b.Callsign, Reason = b.Reason })];
 
     private void OnBookmarksChanged(BookmarksChangedDto dto) => Dispatcher.UIThread.Post(() => ApplyBookmarks(dto.Bookmarks));
 
@@ -339,6 +339,7 @@ public partial class MainViewModel
             Name = bookmark.Name,
             CreatorInitials = bookmark.CreatorInitials,
             Callsign = bookmark.Callsign,
+            Reason = bookmark.Reason,
             RenameRequested = RequestRenameBookmark,
             DeleteRequested = bm => _ = SendDeleteBookmarkAsync(bm.Id),
             JumpRequested = bm => RewindToSeconds(bm.TimeSeconds),

@@ -457,6 +457,8 @@ public partial class SettingsViewModel
             Field("terminalChatColor", vm => vm.TerminalChatColor, (vm, v) => vm.TerminalChatColor = v),
             Field("terminalTdlsColor", vm => vm.TerminalTdlsColor, (vm, v) => vm.TerminalTdlsColor = v),
             Field("terminalStripColor", vm => vm.TerminalStripColor, (vm, v) => vm.TerminalStripColor = v),
+            Field("terminalControllerSayColor", vm => vm.TerminalControllerSayColor, (vm, v) => vm.TerminalControllerSayColor = v),
+            Field("terminalWhyColor", vm => vm.TerminalWhyColor, (vm, v) => vm.TerminalWhyColor = v),
             Field("clearTerminalOnScenarioLoad", vm => vm.ClearTerminalOnScenarioLoad, (vm, v) => vm.ClearTerminalOnScenarioLoad = v),
             Field("soundCueSayEnabled", vm => vm.SoundCueSayEnabled, (vm, v) => vm.SoundCueSayEnabled = v),
             Field("soundCueSaySound", vm => vm.SoundCueSaySoundId, (vm, v) => vm.StageSoundCueSound(SoundCue.Say, v)),

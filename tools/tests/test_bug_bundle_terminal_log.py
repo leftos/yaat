@@ -29,6 +29,7 @@ SYSTEM = "System"
 SAY_PILOT = "SayPilot"
 WARNING = "Warning"
 STRIP = "Strip"
+WHY = "Why"
 
 
 def _load_module() -> Any:
@@ -267,6 +268,16 @@ def test_captions_drops_command_echoes_responses_and_solo_warning(tool: Any, tmp
         "\n"
         "2\n00:00:03,000 --> 00:00:04,500\nready for departure\n"
     )
+
+
+def test_captions_drops_the_ai_controllers_why_lines(tool: Any, tmp_path: Path, capsys: Any) -> None:
+    path = _bundle(tmp_path, [_entry(0.0, CHAT, "", "hold position"), _entry(5.0, WHY, "SWA12", "traffic ahead")])
+
+    assert tool.main(["terminal-log", str(path), "--srt", "--captions"]) == 0
+
+    out = capsys.readouterr().out
+    assert "hold position" in out
+    assert "traffic ahead" not in out
 
 
 def test_captions_drops_repeat_within_30s_keeps_after(tool: Any, tmp_path: Path, capsys: Any) -> None:

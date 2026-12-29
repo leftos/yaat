@@ -1389,6 +1389,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _showStripEntries = true;
 
+    [ObservableProperty]
+    private bool _showWhyEntries = true;
+
     public event Action? TerminalFilterChanged;
 
     /// <summary>
@@ -1466,6 +1469,8 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnShowStripEntriesChanged(bool value) => OnTerminalToggleChanged();
 
+    partial void OnShowWhyEntriesChanged(bool value) => OnTerminalToggleChanged();
+
     partial void OnTerminalSearchTextChanged(string value) => TerminalFilterChanged?.Invoke();
 
     [RelayCommand]
@@ -1514,56 +1519,22 @@ public partial class MainViewModel : ObservableObject
         ApplyVisibilityProgrammatic([kind]);
     }
 
-    private HashSet<TerminalEntryKind> CurrentVisibleKinds()
-    {
-        var visible = new HashSet<TerminalEntryKind>();
-        if (ShowCommandEntries)
-        {
-            visible.Add(TerminalEntryKind.Command);
-        }
+    /// <summary>The kinds with a chip of their own in the terminal's header; every other kind follows one of them or always shows.</summary>
+    private static readonly TerminalEntryKind[] TerminalChipKinds =
+    [
+        TerminalEntryKind.Why,
+        TerminalEntryKind.Command,
+        TerminalEntryKind.Response,
+        TerminalEntryKind.System,
+        TerminalEntryKind.Say,
+        TerminalEntryKind.Warning,
+        TerminalEntryKind.Error,
+        TerminalEntryKind.Chat,
+        TerminalEntryKind.Tdls,
+        TerminalEntryKind.Strip,
+    ];
 
-        if (ShowResponseEntries)
-        {
-            visible.Add(TerminalEntryKind.Response);
-        }
-
-        if (ShowSystemEntries)
-        {
-            visible.Add(TerminalEntryKind.System);
-        }
-
-        if (ShowSayEntries)
-        {
-            visible.Add(TerminalEntryKind.Say);
-        }
-
-        if (ShowWarningEntries)
-        {
-            visible.Add(TerminalEntryKind.Warning);
-        }
-
-        if (ShowErrorEntries)
-        {
-            visible.Add(TerminalEntryKind.Error);
-        }
-
-        if (ShowChatEntries)
-        {
-            visible.Add(TerminalEntryKind.Chat);
-        }
-
-        if (ShowTdlsEntries)
-        {
-            visible.Add(TerminalEntryKind.Tdls);
-        }
-
-        if (ShowStripEntries)
-        {
-            visible.Add(TerminalEntryKind.Strip);
-        }
-
-        return visible;
-    }
+    private HashSet<TerminalEntryKind> CurrentVisibleKinds() => [.. TerminalChipKinds.Where(IsEntryVisible)];
 
     private void ApplyVisibilityProgrammatic(HashSet<TerminalEntryKind> visible)
     {
@@ -1579,6 +1550,7 @@ public partial class MainViewModel : ObservableObject
             ShowChatEntries = visible.Contains(TerminalEntryKind.Chat);
             ShowTdlsEntries = visible.Contains(TerminalEntryKind.Tdls);
             ShowStripEntries = visible.Contains(TerminalEntryKind.Strip);
+            ShowWhyEntries = visible.Contains(TerminalEntryKind.Why);
         }
         finally
         {
@@ -1590,53 +1562,7 @@ public partial class MainViewModel : ObservableObject
 
     private void PersistTerminalFilters()
     {
-        var hidden = new HashSet<TerminalEntryKind>();
-        if (!ShowCommandEntries)
-        {
-            hidden.Add(TerminalEntryKind.Command);
-        }
-
-        if (!ShowResponseEntries)
-        {
-            hidden.Add(TerminalEntryKind.Response);
-        }
-
-        if (!ShowSystemEntries)
-        {
-            hidden.Add(TerminalEntryKind.System);
-        }
-
-        if (!ShowSayEntries)
-        {
-            hidden.Add(TerminalEntryKind.Say);
-        }
-
-        if (!ShowWarningEntries)
-        {
-            hidden.Add(TerminalEntryKind.Warning);
-        }
-
-        if (!ShowErrorEntries)
-        {
-            hidden.Add(TerminalEntryKind.Error);
-        }
-
-        if (!ShowChatEntries)
-        {
-            hidden.Add(TerminalEntryKind.Chat);
-        }
-
-        if (!ShowTdlsEntries)
-        {
-            hidden.Add(TerminalEntryKind.Tdls);
-        }
-
-        if (!ShowStripEntries)
-        {
-            hidden.Add(TerminalEntryKind.Strip);
-        }
-
-        _preferences.SetHiddenTerminalKinds(hidden);
+        _preferences.SetHiddenTerminalKinds([.. TerminalChipKinds.Where(kind => !IsEntryVisible(kind))]);
         TerminalFilterChanged?.Invoke();
     }
 
@@ -1646,12 +1572,13 @@ public partial class MainViewModel : ObservableObject
             TerminalEntryKind.Command => ShowCommandEntries,
             TerminalEntryKind.Response => ShowResponseEntries,
             TerminalEntryKind.System => ShowSystemEntries,
-            TerminalEntryKind.Say => ShowSayEntries,
+            TerminalEntryKind.Say or TerminalEntryKind.ControllerSay => ShowSayEntries,
             TerminalEntryKind.Warning => ShowWarningEntries,
             TerminalEntryKind.Error => ShowErrorEntries,
             TerminalEntryKind.Chat => ShowChatEntries,
             TerminalEntryKind.Tdls => ShowTdlsEntries,
             TerminalEntryKind.Strip => ShowStripEntries,
+            TerminalEntryKind.Why => ShowWhyEntries,
             _ => true,
         };
 
@@ -1668,9 +1595,34 @@ public partial class MainViewModel : ObservableObject
             return true;
         }
 
-        return Contains(entry.Callsign, query) || Contains(entry.Initials, query) || Contains(entry.Message, query);
+        TerminalEntry judged = (entry.Kind == TerminalEntryKind.Why) ? (CommandAbove(entry) ?? entry) : entry;
+        return Contains(judged.Callsign, query) || Contains(judged.Initials, query) || Contains(judged.Message, query);
 
         static bool Contains(string? value, string query) => value is not null && value.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The command a reason is shown under: the last one to its aircraft before it. The text filter judges the reason by it, so the
+    /// two are kept or left out together. Null once the command has been trimmed from the log.
+    /// </summary>
+    private TerminalEntry? CommandAbove(TerminalEntry why)
+    {
+        int index = TerminalEntries.Count - 1;
+        while ((index >= 0) && !ReferenceEquals(TerminalEntries[index], why))
+        {
+            index--;
+        }
+
+        for (index--; index >= 0; index--)
+        {
+            TerminalEntry entry = TerminalEntries[index];
+            if ((entry.Kind == TerminalEntryKind.Command) && string.Equals(entry.Callsign, why.Callsign, StringComparison.OrdinalIgnoreCase))
+            {
+                return entry;
+            }
+        }
+
+        return null;
     }
 
     public IEnumerable<TerminalEntry> GetFilteredTerminalEntries() => TerminalEntries.Where(IsEntryVisible);
@@ -2030,6 +1982,7 @@ public partial class MainViewModel : ObservableObject
         _showChatEntries = !hidden.Contains(TerminalEntryKind.Chat);
         _showTdlsEntries = !hidden.Contains(TerminalEntryKind.Tdls);
         _showStripEntries = !hidden.Contains(TerminalEntryKind.Strip);
+        _showWhyEntries = !hidden.Contains(TerminalEntryKind.Why);
         _terminalTimestampMode = _preferences.TerminalTimestampMode;
         // The docked Ground view is instance #1 and goes through the same factory as the extra Ground
         // windows (MainViewModel.ViewInstances.cs), so a window opened later is wired identically.

@@ -2735,7 +2735,7 @@ you really want that name.
 `BM LIST`, `BM GO`, `BM NEXT` and `BM PREV` act on your own client — the listing goes to your
 terminal only, and seeking moves your timeline. Adds, renames and deletes are shared with the room.
 
-**`FLAG <note>`** adds a shared bookmark at the current second, named by the note. Prefix a callsign to say which aircraft it is about: `SWA12 FLAG took the long way` shows as `SWA12: took the long way` in the **Bookmarks ▾** list, the timeline tooltip and `BM LIST`. `FLAG ramp is gridlocked` names no aircraft, even with one selected.
+**`FLAG <note>`** adds a shared bookmark at the current second, named by the note. Prefix a callsign to say which aircraft it is about: `SWA12 FLAG took the long way` shows as `SWA12: took the long way` in the **Bookmarks ▾** list, the timeline tooltip and `BM LIST`. `FLAG ramp is gridlocked` names no aircraft, even with one selected. On a local server running AI controllers, a flag about an aircraft also keeps the AI's last reason for it, shown in the timeline tooltip.
 
 The rest of the line is the note, commas and semicolons included, with or without a callsign. Any room member may flag any aircraft, whoever controls it. `FLAG` works in every room and is never part of the recorded actions; a bare `FLAG` is refused.
 

@@ -33,6 +33,12 @@ public sealed record ControllerSpeechContext
     public required string? CrossingTaxiway { get; init; }
 
     /// <summary>
+    /// The ends of the runways a <c>CROSS</c> also says to cross, in the route's order and each once: those after the one crossed
+    /// that the aircraft is already cleared over, before the next it holds short of. Empty when there is none.
+    /// </summary>
+    public required IReadOnlyList<string> CrossingClearedRunways { get; init; }
+
+    /// <summary>
     /// The end of the next runway on its route the aircraft has no clearance to cross, which a <c>CROSS</c> tells it to hold short of
     /// ("28L"); null when there is none.
     /// </summary>

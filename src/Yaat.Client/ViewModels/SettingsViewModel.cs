@@ -571,6 +571,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private string _terminalStripColor = TerminalColorScheme.DefaultStrip;
 
     [ObservableProperty]
+    private string _terminalControllerSayColor = TerminalColorScheme.DefaultControllerSay;
+
+    [ObservableProperty]
+    private string _terminalWhyColor = TerminalColorScheme.DefaultWhy;
+
+    [ObservableProperty]
     private int _groundSatelliteImageBrightness = 50;
 
     [ObservableProperty]
@@ -1176,6 +1182,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _terminalChatColor = terminalColors.Chat;
         _terminalTdlsColor = terminalColors.Tdls;
         _terminalStripColor = terminalColors.Strip;
+        _terminalControllerSayColor = terminalColors.ControllerSay;
+        _terminalWhyColor = terminalColors.Why;
         _groundSatelliteImageBrightness = _preferences.GroundSatelliteImageBrightness;
         _airportEditorShowImagery = _preferences.AirportEditorShowImagery;
         _airportEditorImageryBrightness = _preferences.AirportEditorImageryBrightness;
@@ -1500,7 +1508,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 TerminalErrorColor,
                 TerminalChatColor,
                 TerminalTdlsColor,
-                TerminalStripColor
+                TerminalStripColor,
+                TerminalControllerSayColor,
+                TerminalWhyColor
             )
         );
         _preferences.SetGroundLayerSettings(
@@ -2535,6 +2545,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         TerminalChatColor = colors.Chat;
         TerminalTdlsColor = colors.Tdls;
         TerminalStripColor = colors.Strip;
+        TerminalControllerSayColor = colors.ControllerSay;
+        TerminalWhyColor = colors.Why;
         ClearTerminalOnScenarioLoad = defaults.ClearTerminalOnScenarioLoad;
         ResetSoundCues(defaults);
     }
@@ -2686,6 +2698,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnTerminalTdlsColorChanged(string value) => VisualSettingsChanged?.Invoke();
 
     partial void OnTerminalStripColorChanged(string value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnTerminalControllerSayColorChanged(string value) => VisualSettingsChanged?.Invoke();
+
+    partial void OnTerminalWhyColorChanged(string value) => VisualSettingsChanged?.Invoke();
 
     partial void OnDataGridFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 

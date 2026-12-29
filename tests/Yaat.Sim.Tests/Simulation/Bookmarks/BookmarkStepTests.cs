@@ -259,6 +259,62 @@ public class BookmarkStepTests
         Assert.Equal("bm-0", result.Message);
     }
 
+    [Theory]
+    [InlineData(9, null)]
+    [InlineData(10, "first")]
+    [InlineData(29.5, "first")]
+    [InlineData(30, "second")]
+    [InlineData(42, "second")]
+    public void AddFlag_CarriesTheAircraftsLastReasonByThen(double second, string? expected)
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.TerminalLog.AddRange([
+            Line(10, "Command", "SWA12", "STBY"),
+            Line(10, RecordedTerminalEntry.WhyKind, "SWA12", "first"),
+            Line(20, RecordedTerminalEntry.WhyKind, "UAL5", "another's"),
+            Line(30, RecordedTerminalEntry.WhyKind, "SWA12", "second"),
+            Line(35, "Response", "SWA12", "Hold position"),
+        ]);
+
+        engine.AddFlag(second, "note", "swa12", "XX");
+        engine.AddFlag(second, "about none", null, "XX");
+
+        Assert.Equal([expected, null], Bookmarks(engine).Select(b => b.Reason));
+
+        static RecordedTerminalEntry Line(double at, string kind, string callsign, string message) =>
+            new(at, DateTime.UnixEpoch.AddSeconds(at), "AI", kind, callsign, message);
+    }
+
+    /// <summary>A rewind and take-over leaves the dropped run's lines in the log, ahead of the lines appended after it.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("new")]
+    public void AddFlag_NeverTakesAReasonFromAnAbandonedRun(string? newReason)
+    {
+        if (Engine() is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.ElapsedSeconds = 800;
+        engine.Scenario.TerminalLog.AddRange([Line(700, RecordedTerminalEntry.WhyKind, "abandoned"), Line(610, "Command", "STBY")]);
+        if (newReason is not null)
+        {
+            engine.Scenario.TerminalLog.Add(Line(650, RecordedTerminalEntry.WhyKind, newReason));
+        }
+
+        engine.AddFlag(760, "note", "SWA12", "XX");
+
+        Assert.Equal(newReason, Assert.Single(Bookmarks(engine)).Reason);
+
+        static RecordedTerminalEntry Line(double at, string kind, string message) =>
+            new(at, DateTime.UnixEpoch.AddSeconds(at), "AI", kind, "SWA12", message);
+    }
+
     [Fact]
     public void AddFlag_ForAnAircraftThatLeft_KeepsTheCallsign()
     {

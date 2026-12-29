@@ -152,7 +152,7 @@ public class AiPacingTests
     public void Memo_BoundedRetry_BacksOffAndGivesUpAfterTwoRetries()
     {
         var memo = new AiAircraftMemo();
-        var request = new AiCommandRequest(1, null!, "N152SP", "TAXI B 28R", new AiIntent("probe", ""));
+        var request = new AiCommandRequest(1, null!, "N152SP", "TAXI B 28R", new AiIntent("probe", ""), null);
 
         memo.MarkIssued(request, 10, 15);
         memo.Intent = GroundIntent.TaxiIssued;

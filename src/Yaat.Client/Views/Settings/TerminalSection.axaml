@@ -181,8 +181,26 @@
                 HorizontalAlignment="Left"
               />
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="SAY (AI controller):" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <ColorPicker
+                Color="{Binding TerminalControllerSayColor, Converter={StaticResource HexColorConverter}}"
+                IsAlphaEnabled="False"
+                Width="200"
+                HorizontalAlignment="Left"
+              />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Why (AI controller):" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <ColorPicker
+                Color="{Binding TerminalWhyColor, Converter={StaticResource HexColorConverter}}"
+                IsAlphaEnabled="False"
+                Width="200"
+                HorizontalAlignment="Left"
+              />
+            </StackPanel>
             <TextBlock
-              Text="Foreground colors per terminal channel. Pilot Speech is sim-initiated transmissions in RPO mode; SAY is controller-issued SAY-class verbs; vTDLS is the ACARS-style PDC delivery line; Flight strips is strip-command echoes and feedback. Applied settings take effect in the live terminal immediately."
+              Text="Foreground colors per terminal channel. Pilot Speech is sim-initiated transmissions in RPO mode; SAY is controller-issued SAY-class verbs; vTDLS is the ACARS-style PDC delivery line; Flight strips is strip-command echoes and feedback; the AI controller's SAY and Why are what it says with a command and its reason. Applied settings take effect in the live terminal immediately."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"

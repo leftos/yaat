@@ -159,7 +159,7 @@ public class AircraftMemosTests
 
     private static AiCommandRequest Issue(AircraftMemos memos, AiPositionConfig position, string callsign)
     {
-        var request = new AiCommandRequest(memos.ByCallsign.Count + 1, position, callsign, Canonical, new AiIntent("probe", "memo test"));
+        var request = new AiCommandRequest(memos.ByCallsign.Count + 1, position, callsign, Canonical, new AiIntent("probe", "memo test"), null);
         var memo = new AiAircraftMemo();
         memo.MarkIssued(request, 0, 15);
         memos.ByCallsign[callsign] = memo;
