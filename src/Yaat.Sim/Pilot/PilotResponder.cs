@@ -897,6 +897,17 @@ public static partial class PilotResponder
     private static PilotSpeechText SayReport(AircraftState aircraft, PilotCallItem item) =>
         SayCall(aircraft, new Framing(null, CallsignPlace.First, CallsignPlace.Left), item);
 
+    private static PilotSpeechText SayFollow(AircraftState aircraft, FollowCall call, string lead) => SayReport(aircraft, new FollowItem(call, lead));
+
+    private static ExtensionLeg ExtensionLegFor(string legWord) =>
+        legWord switch
+        {
+            "upwind" => ExtensionLeg.Upwind,
+            "crosswind" => ExtensionLeg.Crosswind,
+            "downwind" => ExtensionLeg.Downwind,
+            _ => throw new ArgumentOutOfRangeException(nameof(legWord), legWord, "not a leg a follower extends"),
+        };
+
     /// <summary>Words a pilot's own call in the shared phraseology library.</summary>
     private static PilotSpeechText SayCall(AircraftState aircraft, Framing framing, PilotCallItem item)
     {
@@ -907,7 +918,7 @@ public static partial class PilotResponder
         );
         Said said = PilotWords.Say(new Utterance(callsign, framing, [item]));
         // Returned as the library words it, since a changed word would move later calls in a replay. ForVoice changes two replies.
-        return new PilotSpeechText(said.Written, said.Spoken);
+        return new PilotSpeechText(said.Written, said.Spoken) { RpoTerminal = said.WrittenForInstructor };
     }
 
     /// <summary>
@@ -4302,17 +4313,8 @@ public static partial class PilotResponder
     /// be maintained relative to the lead. Pilot side; controller will likely re-sequence. Spoken
     /// and solo terminal forms omit the lead callsign; the RPO terminal names it as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildUnableToMaintainSeparation(AircraftState aircraft, string leadCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "unable to maintain separation, breaking off the follow.",
-            $"{spoken}, unable to maintain separation, breaking off the follow."
-        )
-        {
-            RpoTerminal = $"unable to maintain separation from {leadCallsign}, breaking off the follow.",
-        };
-    }
+    public static PilotSpeechText BuildUnableToMaintainSeparation(AircraftState aircraft, string leadCallsign) =>
+        SayFollow(aircraft, new FollowCall.SeparationLost(), leadCallsign);
 
     /// <summary>
     /// Pilot transmission when a taxi follow (<c>FOLLOWG</c>) finds no taxi route onto its traffic's path: the follower holds
@@ -4400,17 +4402,8 @@ public static partial class PilotResponder
     /// and asks for taxi instructions. Spoken and solo terminal forms say "traffic"; the RPO terminal names the lead as a
     /// diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildLostTrafficHolding(AircraftState aircraft, string leadCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "Lost sight of traffic, holding position, request taxi instructions",
-            $"{spoken}, lost the traffic, holding, request taxi."
-        )
-        {
-            RpoTerminal = $"Lost sight of {leadCallsign}, holding position, request taxi instructions",
-        };
-    }
+    public static PilotSpeechText BuildLostTrafficHolding(AircraftState aircraft, string leadCallsign) =>
+        SayFollow(aircraft, new FollowCall.TrafficLost(), leadCallsign);
 
     /// <summary>
     /// Pilot advisory when a following aircraft has extended its current pattern leg
@@ -4421,17 +4414,8 @@ public static partial class PilotResponder
     /// as necessary and advises ATC). Spoken and solo terminal forms say "the traffic"; the RPO
     /// terminal names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildFollowExtendingUnableToTurn(AircraftState aircraft, string targetCallsign, string legWord)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            $"extending {legWord} behind the traffic, unable to turn — request instructions.",
-            $"{spoken}, extending {legWord} behind the traffic, unable to turn — request instructions."
-        )
-        {
-            RpoTerminal = $"extending {legWord} behind {targetCallsign}, unable to turn — request instructions.",
-        };
-    }
+    public static PilotSpeechText BuildFollowExtendingUnableToTurn(AircraftState aircraft, string targetCallsign, string legWord) =>
+        SayFollow(aircraft, new FollowCall.UnableToTurn(ExtensionLegFor(legWord)), targetCallsign);
 
     /// <summary>
     /// Pilot advisory when a follower that extended its leg past the traffic's base turn to build spacing has run out of room
@@ -4439,17 +4423,8 @@ public static partial class PilotResponder
     /// asks for a base turn (AIM 5-5-12.a.2 — advise ATC when unable). Reason first, then the request. Spoken and solo
     /// terminal forms say "the traffic"; the RPO terminal names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildUnableToFollowExtendingDownwind(AircraftState aircraft, string targetCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "unable to follow the traffic, extending downwind, request base turn.",
-            $"{spoken}, unable to follow the traffic, extending downwind, request base turn."
-        )
-        {
-            RpoTerminal = $"unable to follow {targetCallsign}, extending downwind, request base turn.",
-        };
-    }
+    public static PilotSpeechText BuildUnableToFollowExtendingDownwind(AircraftState aircraft, string targetCallsign) =>
+        SayFollow(aircraft, new FollowCall.UnableToFollow(), targetCallsign);
 
     /// <summary>
     /// Pilot response to a commanded pattern size below the aircraft's turn-radius minimum
@@ -4545,31 +4520,16 @@ public static partial class PilotResponder
     /// advise the controller). Spoken and solo terminal forms say "the traffic"; the RPO terminal
     /// names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildSTurnsForSpacing(AircraftState aircraft, string targetCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText("S-turning for spacing behind the traffic.", $"{spoken}, S-turning for spacing behind the traffic.")
-        {
-            RpoTerminal = $"S-turning for spacing behind {targetCallsign}.",
-        };
-    }
+    public static PilotSpeechText BuildSTurnsForSpacing(AircraftState aircraft, string targetCallsign) =>
+        SayFollow(aircraft, new FollowCall.STurning(), targetCallsign);
 
     /// <summary>
     /// Pilot advisory when a follower level with or ahead of the traffic it was told to follow turns out to fall in behind it
     /// (AIM 4-3-5 — a pilot advises the controller before a major maneuver for spacing). Spoken and solo terminal forms say
     /// "the traffic"; the RPO terminal names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildFallingInBehind(AircraftState aircraft, string targetCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "We're ahead of the traffic, turning out to fall in behind.",
-            $"{spoken}, we're ahead of the traffic, turning out to fall in behind."
-        )
-        {
-            RpoTerminal = $"We're ahead of {targetCallsign}, turning out to fall in behind.",
-        };
-    }
+    public static PilotSpeechText BuildFallingInBehind(AircraftState aircraft, string targetCallsign) =>
+        SayFollow(aircraft, new FollowCall.FallingInBehind(), targetCallsign);
 
     /// <summary>
     /// Pilot advisory when a follower already extending the traffic's pre-base leg along the downwind starts a spacing
@@ -4577,17 +4537,8 @@ public static partial class PilotResponder
     /// maneuvering for spacing advise the controller). Spoken and solo terminal forms say "the traffic"; the RPO terminal
     /// names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildExtendingDownwindForSpacing(AircraftState aircraft, string targetCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "extending downwind for spacing behind the traffic.",
-            $"{spoken}, extending downwind for spacing behind the traffic."
-        )
-        {
-            RpoTerminal = $"extending downwind for spacing behind {targetCallsign}.",
-        };
-    }
+    public static PilotSpeechText BuildExtendingDownwindForSpacing(AircraftState aircraft, string targetCallsign) =>
+        SayFollow(aircraft, new FollowCall.ExtendingDownwind(), targetCallsign);
 
     /// <summary>
     /// Pilot advisory when a follower finds itself level with or ahead of the traffic it is following on base or final (or
@@ -4597,17 +4548,8 @@ public static partial class PilotResponder
     /// call says only that the follower will be behind it. Spoken and solo terminal forms say "the traffic"; the RPO terminal
     /// names the lead as a diagnostic.
     /// </summary>
-    public static PilotSpeechText BuildTurningDownwindForSpacing(AircraftState aircraft, string targetCallsign)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText(
-            "turning downwind for spacing behind the traffic, request base turn.",
-            $"{spoken}, turning downwind for spacing behind the traffic, request base turn."
-        )
-        {
-            RpoTerminal = $"turning downwind for spacing behind {targetCallsign}, request base turn.",
-        };
-    }
+    public static PilotSpeechText BuildTurningDownwindForSpacing(AircraftState aircraft, string targetCallsign) =>
+        SayFollow(aircraft, new FollowCall.TurningDownwind(), targetCallsign);
 
     /// <summary>
     /// Pilot airborne-spawn check-in fired by <see cref="PilotProactive.TickAirborneCheckIn"/>

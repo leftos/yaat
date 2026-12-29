@@ -550,6 +550,89 @@ public class PilotWordsTests
     public void LeavingAltitude_WithNothingAssigned_SaysNoForPart() =>
         AssertReports(new LeavingAltitudeItem(5000, null), "leaving 5,000.", "november five, leaving five thousand.");
 
+    public static TheoryData<FollowCall, string, string, string> FollowCalls() =>
+        new()
+        {
+            {
+                new FollowCall.SeparationLost(),
+                "unable to maintain separation, breaking off the follow.",
+                "unable to maintain separation, breaking off the follow.",
+                "unable to maintain separation from N10194, breaking off the follow."
+            },
+            {
+                new FollowCall.TrafficLost(),
+                "Lost sight of traffic, holding position, request taxi instructions",
+                "lost the traffic, holding, request taxi.",
+                "Lost sight of N10194, holding position, request taxi instructions"
+            },
+            {
+                new FollowCall.UnableToTurn(ExtensionLeg.Upwind),
+                "extending upwind behind the traffic, unable to turn — request instructions.",
+                "extending upwind behind the traffic, unable to turn — request instructions.",
+                "extending upwind behind N10194, unable to turn — request instructions."
+            },
+            {
+                new FollowCall.UnableToTurn(ExtensionLeg.Crosswind),
+                "extending crosswind behind the traffic, unable to turn — request instructions.",
+                "extending crosswind behind the traffic, unable to turn — request instructions.",
+                "extending crosswind behind N10194, unable to turn — request instructions."
+            },
+            {
+                new FollowCall.UnableToTurn(ExtensionLeg.Downwind),
+                "extending downwind behind the traffic, unable to turn — request instructions.",
+                "extending downwind behind the traffic, unable to turn — request instructions.",
+                "extending downwind behind N10194, unable to turn — request instructions."
+            },
+            {
+                new FollowCall.UnableToFollow(),
+                "unable to follow the traffic, extending downwind, request base turn.",
+                "unable to follow the traffic, extending downwind, request base turn.",
+                "unable to follow N10194, extending downwind, request base turn."
+            },
+            {
+                new FollowCall.STurning(),
+                "S-turning for spacing behind the traffic.",
+                "S-turning for spacing behind the traffic.",
+                "S-turning for spacing behind N10194."
+            },
+            {
+                new FollowCall.FallingInBehind(),
+                "We're ahead of the traffic, turning out to fall in behind.",
+                "we're ahead of the traffic, turning out to fall in behind.",
+                "We're ahead of N10194, turning out to fall in behind."
+            },
+            {
+                new FollowCall.ExtendingDownwind(),
+                "extending downwind for spacing behind the traffic.",
+                "extending downwind for spacing behind the traffic.",
+                "extending downwind for spacing behind N10194."
+            },
+            {
+                new FollowCall.TurningDownwind(),
+                "turning downwind for spacing behind the traffic, request base turn.",
+                "turning downwind for spacing behind the traffic, request base turn.",
+                "turning downwind for spacing behind N10194, request base turn."
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(FollowCalls))]
+    public void Follow_NamesTheLeadToTheInstructorOnly(FollowCall call, string written, string spoken, string instructor)
+    {
+        Said said = Say(new FollowItem(call, "N10194"), NoStation, WakeWord.None);
+
+        Assert.Equal(written, said.Written);
+        Assert.Equal($"november five, {spoken}", said.Spoken);
+        Assert.Equal(instructor, said.WrittenForInstructor);
+    }
+
+    [Fact]
+    public void EveryFollowCall_IsCovered() =>
+        Assert.Equal(Kinds(typeof(FollowCall)), FollowCalls().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+
+    [Fact]
+    public void OtherCalls_HaveNoInstructorText() => Assert.Null(Say(new NothingToRepeatItem(), NoStation, WakeWord.None).WrittenForInstructor);
+
     /// <summary>One item of every kind, with the framing it takes.</summary>
     public static TheoryData<PilotCallItem, Framing> FramedItems() =>
         new()
@@ -577,6 +660,7 @@ public class PilotWordsTests
             { new PassingAltitudeItem(5000, null), NoStation },
             { new LeavingAltitudeItem(5000, null), NoStation },
             { new CallsignOnlyItem(), CallsignAlone },
+            { new FollowItem(new FollowCall.STurning(), "N10194"), NoStation },
             { new TowerCheckInItem("28R", NoVector, null), Recall },
             { new RadarCheckInItem(new VerticalState.Level(6000), NoVector, null), Recall },
             { VfrCheckIn(new VfrIntent.RequestLanding()), Recall },

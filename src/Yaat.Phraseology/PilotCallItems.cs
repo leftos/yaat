@@ -221,3 +221,47 @@ public sealed record PassingAltitudeItem(int AltitudeFt, int? ForFt) : PilotCall
 /// <param name="AltitudeFt">The altitude in feet MSL.</param>
 /// <param name="ForFt">The altitude it is going to; null when none is assigned.</param>
 public sealed record LeavingAltitudeItem(int AltitudeFt, int? ForFt) : PilotCallItem;
+
+/// <summary>The leg a follower is extending. Not <see cref="PatternLeg"/>: it has upwind and no base or final.</summary>
+public enum ExtensionLeg
+{
+    Upwind,
+    Crosswind,
+    Downwind,
+}
+
+/// <summary>What a follower says about its follow.</summary>
+public abstract record FollowCall
+{
+    private FollowCall() { }
+
+    /// <summary>Separation cannot be kept, so the follow is broken off.</summary>
+    public sealed record SeparationLost : FollowCall;
+
+    /// <summary>The traffic is lost from sight, so the follower holds and asks for taxi instructions.</summary>
+    public sealed record TrafficLost : FollowCall;
+
+    /// <summary>The leg is extended as far as it goes and the follower cannot turn.</summary>
+    /// <param name="Leg">The leg being extended.</param>
+    public sealed record UnableToTurn(ExtensionLeg Leg) : FollowCall;
+
+    /// <summary>The follow is given up: the downwind goes on and a base turn is asked for.</summary>
+    public sealed record UnableToFollow : FollowCall;
+
+    /// <summary>S-turns to open the spacing.</summary>
+    public sealed record STurning : FollowCall;
+
+    /// <summary>A turn out to fall in behind traffic the follower is ahead of.</summary>
+    public sealed record FallingInBehind : FollowCall;
+
+    /// <summary>The downwind is extended to open the spacing.</summary>
+    public sealed record ExtendingDownwind : FollowCall;
+
+    /// <summary>A turn to the downwind to let the traffic pass, asking for a base turn.</summary>
+    public sealed record TurningDownwind : FollowCall;
+}
+
+/// <summary>A follower's call about its follow or its spacing.</summary>
+/// <param name="Call">What is said.</param>
+/// <param name="Lead">The traffic followed, by callsign: said in the instructor's text only.</param>
+public sealed record FollowItem(FollowCall Call, string Lead) : PilotCallItem;
