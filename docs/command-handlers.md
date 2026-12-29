@@ -12,7 +12,7 @@
 - [phases.md](phases.md) owns the `CanAcceptCommand` / `CommandAcceptance` contract (`Allowed` / `Rejected` / `ClearsPhase`) and the `PhaseList`
   install/clear lifecycle. This doc references that contract; it does not restate it.
 - [tick-loop.md](tick-loop.md) owns when triggered blocks fire (the `UpdateCommandQueue` step).
-- `architecture.md` owns the "which files to add a new command" index (enum → registry → scheme → parser). This doc covers the rest of the chain:
+- [architecture/command-parsing.md](architecture/command-parsing.md) owns the "which files to add a new command" index (enum → registry → scheme → parser). This doc covers the rest of the chain:
   which switch arm, which handler, dimension classification, VFR/IFR gating, dry-run safety, and phase-acceptance wiring.
 
 This doc covers **`src/Yaat.Sim/Commands/`** only. The entry point is `CommandDispatcher.DispatchCompound`; everything below is what happens after a
@@ -462,7 +462,7 @@ string must not repeat the aircraft's callsign: the broadcast is per-aircraft an
 
 ## Adding a new command's effect
 
-Enum + registry + scheme + parser are covered in `architecture.md`. Inside the dispatcher:
+Enum + registry + scheme + parser are covered in [architecture/command-parsing.md](architecture/command-parsing.md). Inside the dispatcher:
 
 1. **Pick the switch arm.** Phase-interactive tower/ground verb → `TryApplyTowerCommandCore` (and `ApplyCommandCore` too if it can arrive without a phase or
    be queued/triggered). Plain airborne/nav/flight verb → `ApplyCommandCore`.

@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-4551 Two UI test assemblies crashed at start on the Windows builder: Win32Exception, access is denied — Urgent · Gate, test-all and CI runs
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 - [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
 
@@ -16,6 +17,16 @@
     - [ ] YAAT-4210 YAAT-4204 B2: an arrival taxiing into a reserved alley is taxied with a hold short at its entrance · ships when ready
   - [ ] YAAT-4211 Watch mode: run a scenario with AI-staffed positions, show each AI decision's reason, and FLAG moments for feedback · ships when ready
     - [ ] YAAT-4490 The AI's reasons say in one short line what it weighed
+    - [ ] YAAT-4530 First live look at AI Ground: what the client showed
+      - [ ] YAAT-4532 AI Ground answers a pilot before the pilot has called
+      - [ ] YAAT-4533 AI Ground says things about other traffic and crossings that are not true
+      - [ ] YAAT-4534 One slow runway queue floods the terminal and the timeline with AI warnings
+      - [ ] YAAT-4535 An arrival left on its runway exit for ten minutes raises no AI warning
+      - [ ] YAAT-4536 The Bookmarks list cuts AI bookmarks before the kind of problem
+      - [ ] YAAT-4537 Notes typed with FLAG and BM are stored in capitals
+      - [ ] YAAT-4541 A departure sent to a person on Tower makes no ready call, and arrivals call Ground unasked
+      - [ ] YAAT-4549 AI Ground taxis departures to a runway the room has not listed active without telling Tower
+      - [ ] YAAT-4550 AI Ground sends a departure to Tower before its last cleared crossing is done
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
   - [ ] YAAT-4218 AI Local: releases through the rundown list, VFR departure handling and hand-off once turned · ships when ready
@@ -30,10 +41,14 @@
   - [ ] YAAT-4250 Add rudimentary AI Approach and AI Center brains: vector RV-SID departures to the first fix, climb to cruise after handoff, space arrivals before the Local handoff · ships when ready
   - [ ] YAAT-4410 Controller AI plan layer: scan, plan, act, monitor (Local runway schedule first)
     - [ ] YAAT-4412 Plan layer slice 1: the 05 takeoff, landing and line-up-and-wait gates as pure predicates with anticipated separation
-      - [ ] YAAT-4440 Tower gates 2: takeoff gate against arrivals, landers and intersecting runways
-        - [ ] YAAT-4457 Tower gates 2b: takeoff gate against crossing runways, their wake and go-arounds, and Oakland 15/33
       - [ ] YAAT-4441 Tower gates 3: landing gate with anticipated separation
+        - [ ] YAAT-4523 Tower gates 3a: landing gate against same-runway traffic, in the shared core, with departures filled by the sim · ships when ready
+        - [ ] YAAT-4524 Tower gates 3b: the landing gate times landers on their exit approach and airborne leaders · ships when ready
+        - [ ] YAAT-4525 Tower gates 3c: the landing gate and an aircraft in position, with and without full core safety logic · ships when ready
+        - [ ] YAAT-4526 Tower gates 3d: the landing gate against crossing runways and their wake · ships when ready
       - [ ] YAAT-4442 Tower gates 4: line-up-and-wait gate
+      - [ ] YAAT-4544 AI Tower's takeoff gate misses an aircraft for the second in which it leaves the bar
+      - [ ] YAAT-4545 AI Tower's gates miss a go-around from the other end before it reaches its threshold
     - [ ] YAAT-4413 Plan layer slice 2: picture, first-come-first-served RunwaySchedule, executor, reflex path and plan record
     - [ ] YAAT-4414 Plan layer slice 3: cost function, a bounded second strategy, and the plan record in recordings
     - [ ] YAAT-4415 Plan layer slice 4: Local levers, each with its effect on the aircraft and its closing step
@@ -51,19 +66,17 @@
   - [ ] YAAT-4428 An AI controller briefs the human who takes over its position · ships when ready
   - [ ] YAAT-4429 AI Ground and Local handle helicopters: air-taxi, ramp departures and landings at the ramp or a taxiway · ships when ready
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
-  - [ ] YAAT-4462 Shared AI core step 5: the wait graph and taxi route conflicts move
-  - [ ] YAAT-4463 Shared AI core step 6: the route service and the taxi choice move
   - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
-  - [ ] YAAT-4469 Shared AI core step 11: crossing requests, approvals and claims move, then the Local brain
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
-  - [ ] YAAT-4466 AI Tower crossings: a waiting departure can be passed over for ever by newer crossing requests
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
     - [ ] YAAT-4505 Shared words 3: pilots' read-backs
     - [ ] YAAT-4506 Shared words 4: pilots' own calls
-    - [ ] YAAT-4511 Shared words: one stand, callsign and wake helper for controllers and pilots
+  - [ ] YAAT-4521 AI Tower: a departure waiting to cross can still be passed over when arrivals keep closing its runway
+  - [ ] YAAT-4528 Record where a departure turned away, so it owes no wake at a crossing it never reached · ships when ready
+  - [ ] YAAT-4543 A pilot at the bar also refuses a takeoff clearance for traffic moving toward it or unable to clear
 
 ## Bug reports and feature requests
 
@@ -289,7 +302,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (20/38 done)
+### 1 Defects (20/41 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -334,6 +347,9 @@
   - [ ] YAAT-1608 Refuse a KCOS TAXI C2 A2 A that leaves a larger aircraft's tail over the 35L hold line
   - [ ] YAAT-1811 Far-side gate: a tail clearance spanning a cleared next-runway near bar hides it from the onward scan
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
+- [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
+- [ ] YAAT-4548 Auto-cross of inactive runways clears every crossing when no active runway is listed
+- [ ] YAAT-4553 FOLLOWG pairs a runway's hold-short bars by order, not by side
 
 ### 2 Refinements and rulings (9/10 done)
 
@@ -370,6 +386,7 @@
 - [ ] YAAT-3549 Bare CROSS EXP marks pick hold shorts in list order, not route order
 - [ ] YAAT-3551 RES naming the held runway both to cross and to hold short re-arms the bar and releases anyway
 - [ ] YAAT-3716 Apply an HS given ahead of a TAXI in one transmission to the new taxi route
+- [ ] YAAT-4555 TAXI C B R B at Oakland ignores R and drives straight down B
 
 ## Server: CRC, ERAM, vEDST and rooms
 
@@ -759,7 +776,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (28/70 done)
+### 1 Defects (28/71 done)
 - [ ] YAAT-336 Immediate preset CTO for a departure held for release is dropped instead of waiting for the release
 - [ ] YAAT-753 Line up on the end the aircraft holds at when CTO names a combined runway id
 - [ ] YAAT-1318 Keep a block's TAXI readback and run order the same whichever of TAXI and CROSS comes first
@@ -805,6 +822,7 @@
   - [ ] YAAT-2236 Enforce the VFR-only command policy at Sim dispatch, not only in the client
   - [ ] YAAT-2950 Typed VP does not accept the CRC F9 form (BOS*BTV C172/G 065)
   - [ ] YAAT-2957 Typed DA ignores the facility scratchpad length that CRC DA applies
+- [ ] YAAT-4529 A queued or conditional heading that fires on a missed approach or pattern leg is announced but not flown
 
 ### 2 Refinements and rulings (5/17 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
@@ -843,7 +861,7 @@
 
 ## Runway safety and solo scoring
 
-### 1 Defects (6/35 done)
+### 1 Defects (6/36 done)
 - [ ] YAAT-1787 RPO advisor and SameRunwaySeparation treat a restricted low approach (3-10-10) as a departing leader
 - [ ] YAAT-1371 Project a braking stop-and-go to its stop before judging the go-around (late go-around behind it) · release vNext+1
 - [ ] YAAT-1881 Floor the occupied-runway go-around edge band at the runway's half-width when a bar is painted very near
@@ -876,6 +894,7 @@
   - [ ] YAAT-1497 Latch a live-traffic shadow's landed-on-runway flag at every ASDE-X facility, not only the primary airport
   - [ ] YAAT-1582 Keep an aircraft past its departure phase from reading as an arrival in a parallel's ASDE-X box
   - [ ] YAAT-1610 Keep ASDE-X CONVERGING when a two-arrival handover finds no RWY OCCUPIED to replace it
+- [ ] YAAT-4516 Solo scoring grades some wake waits behind a departure by other seconds than 7110.65 and the tower gate
 
 ### 2 Refinements and rulings (4/25 done)
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
@@ -905,6 +924,7 @@
 - [ ] YAAT-3446 ASDE-X parity plan: stale "configured taxiways" row and line references
 - [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 - [ ] YAAT-4406 Solo scoring after YAAT-4270: exposure across a transfer gap, rejected-takeoff occupant, approach re-judged after a rewind
+- [ ] YAAT-4527 Solo evaluation: a takeoff clearance given while another aircraft still stands on the runway ahead is a finding
 
 ## Pushback, tug moves and stands
 
@@ -1006,7 +1026,7 @@
 
 ## Ground traffic: follow, give-way and conflicts
 
-### 1 Defects (4/16 done)
+### 1 Defects (4/17 done)
 - [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it · release vNext+1
 - [ ] YAAT-4371 Cause: Deferred GIVEWAY judged off the wrong model · release vNext+1
   - [ ] YAAT-2126 Keep a deferred give-way waiting when its taxi route stops building
@@ -1041,6 +1061,7 @@
   - [ ] YAAT-3917 TAXI A after a push at KSFO E3K beside E2 turns within the parked aircraft's floor and is not held
   - [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
 - [ ] YAAT-4409 A deferred BEHIND waiter near a junction makes its own traffic yield to it, and both wait forever
+- [ ] YAAT-4515 A taxier cleared to cross a runway stops past its marking for an aircraft lined up there, and both wait for ever
 
 ### 2 Refinements and rulings (1/3 done)
 - [ ] YAAT-4244 Model jet blast toward small aircraft resting behind a taxiing jet
@@ -1295,10 +1316,11 @@
 - [ ] YAAT-3714 Carry the RPO form on solo proactive pilot lines and across snapshots
 - [ ] YAAT-3720 Say straight-out for CTO MSO in the refusal and status text
 - [ ] YAAT-3724 Put no TDLS climb via in force on a SID with a radar-vector segment or no published crossing restrictions
+- [ ] YAAT-4546 Odd words in some check-ins: leaving 12000 for 12000, flight following to nowhere, runway THE RUNWAY
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (15/45 done)
+### 1 Defects (15/47 done)
 - [ ] YAAT-4235 PilotVoiceService.DisposeAsync is never called, is not safe twice, and can race the synthesizer's prewarm
 - [ ] YAAT-298 Server admin settings are stored but nothing reads them: wire them up or remove them
 - [ ] YAAT-344 Bundle import: reject a favorite set with no name instead of throwing in the planner
@@ -1334,6 +1356,8 @@
   - [ ] YAAT-2765 Main aircraft list: a saved sort can restore reversed (DataGrid 12.1 queues Sort)
   - [ ] YAAT-3834 Aircraft List: wrap a long pending command in the expanded row at the window's edge
   - [ ] YAAT-3835 Aircraft List: keep a row one line high when an aircraft has several pending commands
+- [ ] YAAT-4538 Terminal tags pilot speech lines ??? when sim-initiated speech is shown
+- [ ] YAAT-4539 The popped-out terminal opens at the top and does not follow new lines
 
 ### 2 Refinements and rulings (26/42 done)
 - [ ] YAAT-23 Track the local user's accepted commands per scenario and airport
@@ -1558,6 +1582,7 @@
 - [ ] YAAT-4472 Stands stay cut off after filleting because the only corner onto them is an arc too tight to steer (35 stands, EWR A pier)
 - [ ] YAAT-4474 Stands stay cut off after filleting because cuts of neighbouring junctions cross or both corners were dropped (LEX 10, EWR H1, JLN GA17)
 - [ ] YAAT-4477 Airport maps hold taxiway points far from the field (ANC K 166,000 ft, CMH C8 48.7 million ft from the junction)
+- [ ] YAAT-4556 UPS arrivals at Oakland park on the north field and Redding Caravans at passenger gates
 
 ## Scenarios, spawning and fleets
 
@@ -1808,15 +1833,17 @@
 - [ ] YAAT-1539 Give AI controllers their own TTS voice, and make AI coordination (crossing requests, approvals) audible and visible · ships when ready
 - [ ] YAAT-704 Carry the controller AI across room engine rebuilds when live AI hosting lands · ships when ready
 - [ ] YAAT-4264 A garbled emergency call re-calls after about 3 s once emergency transmissions exist · ships when ready
-- [ ] YAAT-4455 A scenario preset's queued contact fired inside a student's command holds the student's frequency for its read-back
 - [ ] YAAT-4476 After a go-around, a queued OTG climb-out lowers the missed approach altitude, and its heading is announced but not flown
-- [ ] YAAT-4501 Solo evaluation reads the wake intervals from the shared core's table
 - [ ] YAAT-4507 The simulated tower clears a departure while another taxis to a different bar of the runway with a stored takeoff clearance
-- [/] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
-- [/] YAAT-4509 The simulated tower clears two departures at once off crossing runways
+- [ ] YAAT-4508 A hold-for-release departure is cleared for takeoff without checking the runway or the wake
+- [ ] YAAT-4509 The simulated tower clears two departures at once off crossing runways
 - [ ] YAAT-4512 A released departure with an older stored takeoff clearance loses its release and holds for ever
 - [ ] YAAT-4513 A departure that spawns lined up is cleared for takeoff without a runway or wake check
 - [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
+- [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
+- [ ] YAAT-4552 AI Ground looks at a runway crossing again when the aircraft gets there · ships when ready
+- [ ] YAAT-4554 A heavy that breaks off its approach short of the runway still costs the next departure its wake wait · ships when ready
+- [ ] YAAT-4557 Add an early-morning Oakland cargo scenario, both ways on B, to the AI Ground soak · ships when ready
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1872,6 +1899,9 @@
 - [ ] YAAT-1188 Audit type-routed solo pilot lines against the student's worked range
 - [ ] YAAT-2259 Split PilotProactive.TickArrivalApproachRequest under the complexity limit
 - [ ] YAAT-2784 Measure the Class B release walk against the flown downwind and upwind restart copies
+
+### No milestone
+- [ ] YAAT-4542 A pilot's follow-up timer starts when the call is queued, before it has been said
 
 ## Crossing speeds and speed revert
 
@@ -1984,6 +2014,8 @@
 ### No milestone
 - [ ] YAAT-2452 Check whether a terminal route-end course overrides AT {lastfix} FH {hdg} on the tick the fix is sequenced
 - [ ] YAAT-2721 HttpFileCache: validate a fetched body before it replaces the cached file
+- [ ] YAAT-4518 Aircraft landing on Oakland's runway 33 aim 286 ft past its threshold: the displacement is counted twice
+- [ ] YAAT-4522 Read the CIFP altitude code V as at or above, not at
 
 ## Replay, snapshots and recordings
 
@@ -2202,7 +2234,7 @@
 
 ## Gate, test-all and CI runs
 
-### 1 Defects (2/3 done)
+### 1 Defects (2/4 done)
 - [ ] YAAT-3820 Route test-all to Windows when the yaat files the Windows-only server test projects compile from change
 
 ### 2 Refinements and rulings (0/0 done)
@@ -2274,7 +2306,7 @@
 - [ ] YAAT-271 Use linear release add in the yaat-nextup profile; note test-all's silent test phase
 - [ ] YAAT-350 Correct three stale speech-pipeline comments and doc lines (LocalLlmService CUDA, ScenarioCallsignExtractor prompt, LM-Kit csproj note)
 - [ ] YAAT-422 Fix doc drift: PostPhysics step count, JsonIgnore field list, stray User Guide item
-- [ ] YAAT-472 Cut the context every yaat session and subagent loads: CLAUDE.md and the architecture index
+- [ ] YAAT-472 Cut the context every yaat session and subagent loads: CLAUDE.md and the architecture index · ships when ready
 - [ ] YAAT-531 Re-read the four drifted docs the 2026-10-08 scan found outside YAAT-126
 - [ ] YAAT-579 Write yaat's agent overlays (docs/agents/implementer.md and siblings)
 - [ ] YAAT-1013 Boil settled mocks down to a decision record and a rebuild recipe

@@ -1,6 +1,6 @@
 ---
 name: aviation-sim-expert
-description: "Aviation-realism consultant and reviewer for YAAT. Use when designing or reviewing flight physics, aircraft performance, pilot AI behaviour, ATC procedures and separation, phraseology and radio comms, airspace rules, phase transitions or any automatic aircraft behaviour; grounds every ruling in the local FAA 7110.65 / AIM markdown."
+description: "Aviation-realism consultant and reviewer for YAAT. Use when designing or reviewing flight physics, aircraft performance, pilot AI behaviour, ATC procedures and separation, phraseology and radio comms, airspace rules, phase transitions or any automatic aircraft behaviour; grounds every ruling in the local FAA markdown: Order JO 7110.65 (controllers), the AIM (pilots), AC 90-66C (non-towered operations), AC 91-79B (landing distance and runway excursions), AC 150/5300-13B (taxiway, taxilane and apron clearances), the Airplane Flying Handbook, the Pilot's Handbook of Aeronautical Knowledge, and 14 CFR Parts 1, 61 and 91 (extracts)."
 model: opus
 effort: medium
 color: blue

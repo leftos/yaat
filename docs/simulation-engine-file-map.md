@@ -2,7 +2,7 @@
 
 Per-file map of `src/Yaat.Sim/Simulation/` outside the folders that have their own doc, plus the engine-owned verb folders (`Coast/`, `Coordination/`, `Bookmarks/`, `Transport/`) and `Soak/` and `Testing/`.
 
-The `SimulationEngine` partials, the spine and the oracle are in [tick-loop.md](tick-loop.md); actions in [command-pipeline.md](command-pipeline.md); replay and snapshots in [snapshots-and-replay.md](snapshots-and-replay.md); strips, vTDLS and ERAM state in [flight-strips.md](flight-strips.md), [vtdls.md](vtdls.md) and [crc-display-state.md](crc-display-state.md). The Task Index and the layers are in [architecture.md](architecture.md).
+The `SimulationEngine` partials, the spine and the oracle are in [tick-loop.md](tick-loop.md); actions in [command-pipeline.md](command-pipeline.md); replay and snapshots in [snapshots-and-replay.md](snapshots-and-replay.md); strips, vTDLS and ERAM state in [flight-strips.md](flight-strips.md), [vtdls.md](vtdls.md) and [crc-display-state.md](crc-display-state.md). The layers are in [architecture.md](architecture.md), and its Areas table leads to the task rows.
 
 ## File map
 

@@ -465,7 +465,7 @@ The auto-routed drive over nonmovement pavement from the start to the first clea
 _Avoid_: bridge (the start bridge is the short hop-limited search tried first), approach leg (the free-space drive to the route's first node)
 
 **Ramp edge**:
-Where a parking area's ramp begins on an arrival's route: the end of the route's last movement-area segment. An `@GATE` taxi to a full parking area holds at the first ramp-lane node from there whose tail clears every movement-area centreline by the wingtip floor, never deeper (`GroundCommandHandler.CutAtAreaRampEdge`, docs/architecture.md Task Index).
+Where a parking area's ramp begins on an arrival's route: the end of the route's last movement-area segment. An `@GATE` taxi to a full parking area holds at the first ramp-lane node from there whose tail clears every movement-area centreline by the wingtip floor, never deeper (`GroundCommandHandler.CutAtAreaRampEdge`, task rows in docs/architecture/command-handlers.md).
 
 **Ramp side**:
 The side of the landing runway an arrival's own parking or class puts it on; a bare `EXIT {runway}` turns that way where the runway goes there (`ArrivalExitSide.Resolve`, docs/landing-and-runway-exit.md).
@@ -1667,6 +1667,9 @@ How many airports a precompute tool compute run works on at once, each holding i
 **Algorithm hash**:
 The part of a precompute cache key that names the code that produced an entry: a hash of the source files that feed the computation, generated at build time (`PrecomputeSourceHashes`). The layout and push-target halves have separate hashes, so a change to the push-target planner alone, or to an airport's sidecars, invalidates only push targets; the tug planner's `Tug*.cs` files are in the push set alone.
 
+**Area**:
+A part of YAAT with its own doc, `docs/architecture/<area>.md`, holding its task rows, footguns and test locations; the Areas table of `docs/architecture.md` lists them.
+
 **At-risk tests**:
 The tests outside a sim-behaviour brief's file list that pin the behaviour it changes; the brief names each with a ruling (update the expectation, keep it green unedited, or stop and report), as the `yaat-nextup` profile's Brief shape says.
 
@@ -1731,7 +1734,7 @@ The `SttMode` that decodes greedily and takes the best guess only, at the lowest
 The draft pull request from a marker's `feat/<name>` into `main`, one per repo, opened with the marker; CI runs on each push to it, and `/ship` Phase 2F merges it with `--rebase` once every line under the marker is done.
 
 **File map**:
-The `## File map` section that ends a subsystem doc: one entry per file the doc owns, as a fenced tree or a file table; the place a new, moved or removed file is recorded (`docs/README.md` lists the docs, and `architecture.md`'s Deep docs the file-map docs for files no subsystem doc owns).
+The `## File map` section that ends a subsystem doc: one entry per file the doc owns, as a fenced tree or a file table; the place a new, moved or removed file is recorded (`docs/README.md` lists the docs, with the file-map docs for files no subsystem doc owns at the end of its Subsystem docs list).
 
 **Flush**:
 Crossing every arrival held short of a runway at once, in a burst of crossing clearances, when each will be past the far hold marking before the next arrival crosses that runway's threshold (`sfo-local-video-lessons.md` T11).
@@ -1854,7 +1857,7 @@ A push target planned from a held pose that ends within 10 ft and 10° of that p
 A phraseology rule the speech mapper matches but `PhraseologyVerbalizer` never speaks: it covers how speech recognition writes a phrase (a misheard or split word), not how a pilot says it.
 
 **Task Index**:
-The table at the top of `docs/architecture.md` (and of yaat-server's) that maps a kind of change to the files to read for it, in order; the first stop before searching source.
+The task rows of the area docs (`docs/architecture/<area>.md`), and in yaat-server the table at the top of its `docs/architecture.md`: each maps a kind of change to the files to read for it, in order; the first stop before searching source.
 
 **Version-pinned test**:
 A recording test that pins behaviour which only makes sense on the airport as recorded (a restored mid-taxi route, recorded node ids). It runs on the archive's bundled layout through `RecordingGroundData.VersionPinned(archivePath, why)`, and its fixture's ids are never remapped.

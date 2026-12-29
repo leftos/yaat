@@ -4,7 +4,7 @@ The controller AI (`src/Yaat.ControllerAi/` and `src/Yaat.Sim/ControllerAi/`) st
 
 An AI position issues only what a student on it could say or enter at the scope: every command sink asks `StudentSpeech` before it dispatches.
 
-Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md). This doc maps its files; the Task Index and the layers are in [architecture.md](architecture.md).
+Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md). This doc maps its files; its task rows are in [architecture/controller-ai.md](architecture/controller-ai.md) and the layers in [architecture.md](architecture.md).
 
 ## Running in a room
 

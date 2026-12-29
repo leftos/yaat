@@ -255,6 +255,51 @@ public sealed partial class EnsureSherpaNativesTests
         }
     }
 
+    // Stop closes the request queue before it marks the listener stopped. The hook parks the serve loop between two
+    // requests while the test stands in that gap, so the loop asks for the next request from a queue already closed.
+    [Fact]
+    public async Task Loopback_Dispose_While_The_Loop_Asks_For_The_Next_Request_Does_Not_Throw()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsWindows(), "The request queue and its deferred close are Windows kernel behaviour.");
+        TaskCompletionSource parked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim letGo = new(false);
+        int passes = 0;
+        LoopbackSource source = new(() =>
+        {
+            if (++passes == 2)
+            {
+                parked.TrySetResult();
+                letGo.Wait(HangGuard);
+            }
+        });
+        bool disposing = false;
+        try
+        {
+            using HttpClient client = new();
+            using HttpResponseMessage response = await client
+                .GetAsync(new Uri(source.BaseUrl + "missing"), TestContext.Current.CancellationToken)
+                .WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+            await parked.Task.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+
+            source.BeginClosing();
+            CloseRequestQueue(source.Listener);
+            Assert.True(source.Listener.IsListening, "Closing the request queue alone marked the listener stopped.");
+            letGo.Set();
+            await Task.WhenAny(source.Serving).WaitAsync(HangGuard, TestContext.Current.CancellationToken);
+
+            disposing = true;
+            source.Dispose();
+        }
+        finally
+        {
+            letGo.Set();
+            if (!disposing)
+            {
+                source.Dispose();
+            }
+        }
+    }
+
     // A sleeping poll on a state the product sets, with a hang guard as its deadline: a passing run leaves at once.
     private static bool WaitUntil(Func<bool> condition, TimeSpan guard)
     {
@@ -272,16 +317,31 @@ public sealed partial class EnsureSherpaNativesTests
         return true;
     }
 
-    // Stop's close of the request queue is deferred while any reference to its SafeHandle is held, so the test holds
-    // one of its own. HttpListener keeps the session it started in the private _currentSession field.
-    private static SafeHandle RequestQueueHandle(HttpListener listener)
+    // What Stop does to the queue before it marks the listener stopped.
+    private static void CloseRequestQueue(HttpListener listener)
+    {
+        object session = ListenerSession(listener);
+        MethodInfo close =
+            session.GetType().GetMethod("CloseRequestQueueHandle", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException($"{session.GetType().FullName} has no CloseRequestQueueHandle, so the queue cannot be closed.");
+        close.Invoke(session, null);
+    }
+
+    // HttpListener keeps the session it started in the private _currentSession field.
+    private static object ListenerSession(HttpListener listener)
     {
         FieldInfo sessionField =
             typeof(HttpListener).GetField("_currentSession", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("HttpListener._currentSession is gone, so the receive hold cannot reach the request queue.");
-        object session =
-            sessionField.GetValue(listener)
+            ?? throw new InvalidOperationException("HttpListener._currentSession is gone, so the test cannot reach the request queue.");
+        return sessionField.GetValue(listener)
             ?? throw new InvalidOperationException("HttpListener._currentSession was null, so the listener had not started.");
+    }
+
+    // Stop's close of the request queue is deferred while any reference to its SafeHandle is held, so the test holds
+    // one of its own.
+    private static SafeHandle RequestQueueHandle(HttpListener listener)
+    {
+        object session = ListenerSession(listener);
 
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         PropertyInfo? property = session.GetType().GetProperty("RequestQueueHandle", Any);
@@ -440,8 +500,9 @@ public sealed partial class EnsureSherpaNativesTests
     /// <summary>
     /// A loopback HTTP server serving chosen paths, 404 for everything else, and recording each request in order. Its
     /// Dispose ends the serve loop through the loop's own cancellation, because Stop alone cannot abort a receive the
-    /// P/Invoke stub had taken the queue's reference for but not yet issued. A response still in flight at Dispose is
-    /// dropped: the abort of its send is the stop's, not a fault.
+    /// P/Invoke stub had taken the queue's reference for but not yet issued. Whatever the listener throws once Dispose
+    /// has begun, the abort of a response still in flight included, is the stop's and ends the loop quietly; anything it
+    /// throws before that faults the loop.
     /// </summary>
     private sealed class LoopbackSource : IDisposable
     {
@@ -451,9 +512,15 @@ public sealed partial class EnsureSherpaNativesTests
         private readonly Dictionary<string, byte[]> _routes = new(StringComparer.Ordinal);
         private readonly List<string> _requested = [];
         private readonly Task _serving;
+        private readonly Action _beforeReceive;
 
         public LoopbackSource()
+            : this(static () => { }) { }
+
+        /// <summary>Starts the server with a hook the serve loop runs at the top of each pass, before it asks for a request.</summary>
+        public LoopbackSource(Action beforeReceive)
         {
+            _beforeReceive = beforeReceive;
             BaseUrl = $"http://localhost:{FreePort()}/";
             _listener.Prefixes.Add(BaseUrl);
             _listener.Start();
@@ -464,6 +531,9 @@ public sealed partial class EnsureSherpaNativesTests
 
         /// <summary>The listener, so the receive hold can reach the request queue Stop closes.</summary>
         public HttpListener Listener => _listener;
+
+        /// <summary>The serve loop.</summary>
+        public Task Serving => _serving;
 
         /// <summary>Set once the serve loop has ended, whichever way it ended.</summary>
         public bool ServeEnded => _serving.IsCompleted;
@@ -487,9 +557,12 @@ public sealed partial class EnsureSherpaNativesTests
             }
         }
 
+        /// <summary>The first step of <see cref="Dispose"/>: tells the serve loop the server is closing.</summary>
+        public void BeginClosing() => _closing.Cancel();
+
         public void Dispose()
         {
-            _closing.Cancel();
+            BeginClosing();
             _listener.Stop();
             _listener.Close();
 
@@ -512,14 +585,17 @@ public sealed partial class EnsureSherpaNativesTests
 
         private async Task ServeAsync()
         {
-            while (_listener.IsListening)
+            // From BeginClosing on, anything the listener throws ends the loop: Dispose cancels before it stops, and Stop
+            // closes the request queue before it marks the listener stopped, so IsListening cannot tell.
+            while (!_closing.IsCancellationRequested)
             {
+                _beforeReceive();
                 Task<HttpListenerContext> receive;
                 try
                 {
                     receive = _listener.GetContextAsync();
                 }
-                catch (Exception) when (!_listener.IsListening)
+                catch (Exception) when (_closing.IsCancellationRequested)
                 {
                     return;
                 }
@@ -541,7 +617,7 @@ public sealed partial class EnsureSherpaNativesTests
                     );
                     return;
                 }
-                catch (Exception) when (!_listener.IsListening)
+                catch (Exception) when (_closing.IsCancellationRequested)
                 {
                     return;
                 }

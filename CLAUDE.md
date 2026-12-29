@@ -44,11 +44,13 @@ Read log files first before speculating about runtime errors:
 
 ## Architecture
 
-> **Architecture entry point: [`docs/architecture.md`](docs/architecture.md)** (Task Index, Layers, Integration Footguns, test locations, Deep docs). Per-file detail lives in each subsystem doc's `## File map`, listed in [`docs/README.md`](docs/README.md). Keep the owning File map, and the Task Index or Layers when a task or a project changes, up to date before each commit (the `architecture-updater` agent checks them).
+> **Architecture entry point: [`docs/architecture.md`](docs/architecture.md)** (Areas, Layers, cross-area footguns). Each area doc in `docs/architecture/` holds its task rows, footguns and test locations, and links its subsystem docs.
 >
-> **Exploring the codebase?** Start from the docs map ([`docs/README.md`](docs/README.md) → `architecture.md` Task Index → the matching subsystem doc), not source from scratch. When delegating exploration to a subagent, use the user-level `Explore` agent (it follows this docs-first protocol automatically); otherwise put "read `docs/architecture.md` + the relevant `docs/*.md` first" in the agent's prompt.
+> Per-file detail lives in each subsystem doc's `## File map`, listed in [`docs/README.md`](docs/README.md). Keep the owning File map, and the area doc's task rows or the index's Layers when a task or a project changes, up to date before each commit (the `architecture-updater` agent checks them).
+>
+> **Exploring the codebase?** Start from the docs map ([`docs/README.md`](docs/README.md) → `architecture.md` Areas → the area doc → the subsystem doc), not source from scratch. When delegating exploration to a subagent, use the user-level `Explore` agent (it follows this docs-first protocol automatically); otherwise put "read `docs/architecture.md`, the area doc and the relevant `docs/*.md` first" in the agent's prompt.
 
-Subsystem docs: before exploring or editing a subsystem, open its doc from [docs/README.md](docs/README.md) (Subsystem docs, Reference material, Reference repos), then the docs/architecture.md Task Index.
+Subsystem docs: before exploring or editing a subsystem, go from the docs/architecture.md Areas table to the area doc, then the subsystem doc; [docs/README.md](docs/README.md) lists them all (Subsystem docs, Reference material, Reference repos).
 
 **Yaat.Sim** is shared by every client project and by yaat-server.
 
@@ -135,7 +137,7 @@ Tests: writing or debugging one, read tests/CLAUDE.md and docs/test-harness.md f
 ### Build & Format
 
 - **No `-q` flag**: Never pass `-q` to any dotnet command — causes spurious errors.
-- **prek**: commit hooks run only the checks scoped to the staged files; the pre-push stage runs the gated `dotnet build` itself, so a `git push` runs bare. Commit with a plain gated `git commit` (no `--local`), from the main checkout or a worktree alike: the gate routes the commit's pre-commit stage to the builder. Do not pre-run `prek run` in a heavy gate before committing, since the commit runs the same hooks and a `prek` command never routes. Never run `prek run --all-files`, whose stash/reapply can drop unstaged work. Every hook entry runs through `pwsh` or `node`, never a bare `bash`, which resolves to WSL's from PowerShell. Run `dotnet format` only through the hooks, with no `-v q`, `--nologo` or extra flags.
+- **prek**: commit hooks run only the checks scoped to the staged files; the pre-push stage runs four whole-solution checks at once, each gated by itself (`tools/hooks/push-check.ps1`: build, unused usings, info-level style, analyzers), so a `git push` runs bare; a push of any branch but `main` and `feat/*` is a backup and runs none. Commit with a plain gated `git commit` (no `--local`), from the main checkout or a worktree alike: the gate routes the commit's pre-commit stage to the builder. Do not pre-run `prek run` in a heavy gate before committing, since the commit runs the same hooks and a `prek` command never routes. Never run `prek run --all-files`, whose stash/reapply can drop unstaged work. Every hook entry runs through `pwsh` or `node`, never a bare `bash`, which resolves to WSL's from PowerShell. Run `dotnet format` only through the hooks, and fix a style finding of the push with `pwsh tools/gate.ps1 csharp format <file>`; no `-v q`, `--nologo` or extra flags.
 
 ### Documentation
 
