@@ -768,10 +768,10 @@ public static partial class CommandSchemeParser
         ParsedInput? textArgMatch = ParseTextArgCommand(trimmed, scheme);
         if (textArgMatch is not null)
         {
-            return textArgMatch;
+            return KeepTypedNote(textArgMatch, input.Trim());
         }
 
-        return ParseSpaceSeparated(trimmed, scheme, out failure);
+        return KeepTypedNoteBehindAs(ParseSpaceSeparated(trimmed, scheme, out failure), input.Trim(), scheme);
     }
 
     /// <summary>

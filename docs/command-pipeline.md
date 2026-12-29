@@ -469,6 +469,7 @@ Commands/CommandRegistry.cs         # Single source of truth: CommandDefinition 
 Commands/CommandScheme.cs           # CanonicalCommandType → CommandPattern (aliases only); Default() from registry
 Commands/CommandSchemeParser.cs     # Parse/ParseCompound (;/, syntax); ExpandSpeedUntil; concatenation fallback; ToCanonical()
 Commands/CommandSchemeParser.SendingPicks.cs  # Partial of CommandSchemeParser: where a route-fix alias stands in a line (its part, its piece), and so whether it waits for its part (StaysForItsPart), is a takeoff clearance's (IsInTakeoffClearance) or a condition's fix (IsFixOfACondition); SeparateParts
+Commands/CommandSchemeParser.TypedText.cs  # Partial of CommandSchemeParser: KeepTypedNote keeps the case typed in a FLAG note, a BM name, a NOTE and a TIMER message
 Commands/RouteFixAliasNames.cs      # RouteFixAlias and the `&rte`, `&rteN`, `&nav`, `&navN` slot names (Parse / IsAlias / IsFlown); every other name is null
 Commands/RouteFixAliasText.cs       # TryPickOnSending: the aliases of a line picked on sending (client and ActionRouter), those of a waiting part left standing
 Commands/ConditionalList.cs         # Unified conditional list: pending queue trigger blocks + DeferredDispatches (WAIT/WAITD/BEHIND)

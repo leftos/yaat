@@ -2573,7 +2573,7 @@ Coordination commands manage departure releases between tower and approach contr
 | `RDPOS [listId] <line>` | Move a release to a 1-based line in the list |
 | `RDTXT [/listId] <text>` | Set a held (unsent) release's message text; `/listId` names the list when the sender is on several |
 
-The `text` of `RDH` and `RDTXT` runs to the end of the line, separators included: `RDTXT /1 HOLD, GO` sets the message `HOLD, GO` rather than chaining a `GO`. Put the message last when chaining (`HO 3G; RDTXT /1 HOLD, GO`).
+The `text` of `RDH` and `RDTXT` is sent in capitals and runs to the end of the line, separators included: `RDTXT /1 HOLD, GO` sets the message `HOLD, GO` rather than chaining a `GO`. Put the message last when chaining (`HO 3G; RDTXT /1 HOLD, GO`).
 
 `RDH` on an aircraft whose item on the list is already sent (Unacknowledged or Acknowledged) is refused like `RD`: `<callsign> already has a coordination item on list <id>`. `RDH` with text on an aircraft whose item is still Unsent is refused (`<callsign> already has an unsent item on list <id>: change its text with RDTXT, then send it with RDH`), as is the CRC hold-at-line entry with text; plain `RDH` still sends it. `RDH` or `RDR` naming a list from a position that does not send on it is refused: `TCP <tcp> is not a sender on list <id>`.
 
@@ -2701,8 +2701,8 @@ sim is paused and scale with sim rate).
 | `TIMER CANCEL <id>` | Cancel a specific timer by its id (shown in the timers panel). |
 | `TIMER CANCEL ALL` | Cancel every running timer. |
 
-Duration accepts `mm:ss` (`5:00`, `1:30`) or bare seconds (`90`). The message is free text and may
-contain commas. The **timers panel** on the command bar shows each running timer's live countdown
+Duration accepts `mm:ss` (`5:00`, `1:30`) or bare seconds (`90`). The message is free text, may
+contain commas and keeps the case typed. The **timers panel** on the command bar shows each running timer's live countdown
 (`mm:ss`), its label, and a one-click cancel (`✕`); the panel button's caption is the soonest timer's
 remaining time. `TMR` is an alias for `TIMER`.
 
@@ -2716,7 +2716,7 @@ initials of whoever placed each one, and they are saved into recordings. `BOOKMA
 | Command | Effect |
 |---------|--------|
 | `BM` | Add an unnamed bookmark at the current position (the same thing **Ctrl+B** does). |
-| `BM <name>` | Add a bookmark named `<name>` — the rest of the line is free text and may contain commas. |
+| `BM <name>` | Add a bookmark named `<name>` — the rest of the line is free text, may contain commas and keeps the case typed. |
 | `BM ADD <name>` | Same, but forces `<name>` to be taken literally even if it starts with a sub-verb. |
 | `BM LIST` | Print every bookmark (id, time, name, creator) to **your** terminal only. |
 | `BM REN <id> <name>` | Rename a bookmark. Omit `<name>` to clear it back to unnamed. |
@@ -2737,7 +2737,7 @@ terminal only, and seeking moves your timeline. Adds, renames and deletes are sh
 
 **`FLAG <note>`** adds a shared bookmark at the current second, named by the note. Prefix a callsign to say which aircraft it is about: `SWA12 FLAG took the long way` shows as `SWA12: took the long way` in the **Bookmarks ▾** list, the timeline tooltip and `BM LIST`. `FLAG ramp is gridlocked` names no aircraft, even with one selected. On a local server running AI controllers, a flag about an aircraft also keeps the AI's last reason for it, shown in the timeline tooltip.
 
-The rest of the line is the note, commas and semicolons included, with or without a callsign. Any room member may flag any aircraft, whoever controls it. `FLAG` works in every room and is never part of the recorded actions; a bare `FLAG` is refused.
+The rest of the line is the note, commas and semicolons included, with or without a callsign, and keeps the case typed. Any room member may flag any aircraft, whoever controls it. `FLAG` works in every room and is never part of the recorded actions; a bare `FLAG` is refused.
 
 ### Add Aircraft (ADD)
 
@@ -2954,7 +2954,7 @@ Make an aircraft broadcast information. Output uses spoken pilot phraseology per
 
 | Command | Effect |
 |---------|--------|
-| `SAY text` | Aircraft broadcasts the text verbatim (alias: `SAYF`) |
+| `SAY text` | Aircraft broadcasts the text, sent in capitals (alias: `SAYF`) |
 | `SSPD` | Aircraft reports current speed (e.g. `two five zero knots`; includes Mach at/above FL240) |
 | `SMACH` | Aircraft reports current Mach number (e.g. `Mach point seven eight`) |
 | `SEAPP` | Aircraft reports expected approach (e.g. `Expecting the ILS 19L approach`) or `Negative, no approach assigned`; for an expected visual, `Expecting the visual approach runway 28R` |
