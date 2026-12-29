@@ -37,6 +37,7 @@ public sealed class ObserverBrain(AiPositionConfig position) : IPositionBrain
         };
         foreach (IDecisionRule rule in _rules)
         {
+            context.CurrentRule = rule.Name;
             rule.Evaluate(scope);
         }
     }

@@ -3534,6 +3534,10 @@ Everything the buttons do is also available from the command box via the **`BM`*
 
 The rest of the line is the note, commas and semicolons included. Any room member may flag any aircraft, whoever controls it, in any room. A bare `FLAG` is refused.
 
+**Problems an AI controller notices.** On a local server with [AI Ground](#ai-controller-lines) on, a problem it notices, such as an aircraft that is not moving, shows as an amber warning line in the terminal (initials AI) and adds a bookmark such as `AI OAK_GND: aircraft not moving`, naming the aircraft when the problem is about one. A conflict alert's bookmark adds the pair, a failed rule's the rule name, and a runway-information disagreement's the airport.
+
+The same problem of the same aircraft adds no second bookmark within 10 minutes of scenario time. When one of the AI's rules fails, the room runs on: the AI gives no commands that second and forgets what it was doing, though it keeps its choice of runway.
+
 **Flag from a right-click.** **Flag…** is in every aircraft menu on the Radar, the ground view and the Aircraft List (delayed spawns and live-traffic aircraft included) and in the [terminal's right-click menu](#scrub-to-a-moment). It opens a popup titled with the aircraft and the moment (**Flag — SWA123 at 12:34**, or **Flag at 12:34** for a line with no aircraft). Type what to look at and press **Enter**; an empty note adds nothing.
 
 The flag stands at the second you clicked (from the terminal, the line's second), however long the note takes to type. If the scenario is loaded or restarted, a recording is loaded, or you join or leave a room meanwhile, nothing is added and the status bar reads **The scenario changed: flag not added**.

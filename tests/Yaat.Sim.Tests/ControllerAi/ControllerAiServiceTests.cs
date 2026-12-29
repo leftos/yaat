@@ -336,7 +336,7 @@ public class ControllerAiServiceTests
     }
 
     [Fact]
-    public void Tick_BrainThrows_WhatWasIssuedBeforeIsStillDispatched()
+    public void Tick_BrainThrows_NothingOfThatTickIsDispatched()
     {
         if (_zoa is null)
         {
@@ -356,11 +356,46 @@ public class ControllerAiServiceTests
                 throw new InvalidOperationException("probe");
             }
         );
+        uint before = engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code;
 
         Assert.Throws<InvalidOperationException>(engine.TickControllerAi);
 
-        Assert.Equal(["SQ 4321", "SQ 4322"], engine.ControllerAi!.Sink.DrainOutcomes().Select(o => o.Request.Canonical));
-        Assert.Equal(4322u, engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code);
+        Assert.Empty(engine.ControllerAi!.Sink.DrainOutcomes());
+        Assert.Equal(before, engine.FindAircraft(AiTestFixture.Callsign)!.Transponder.Code);
+    }
+
+    [Fact]
+    public void Tick_RuleThrows_RecordsTheRuleAndForgetsWhatWasIssued()
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
+        AiPositionConfig tower = TestAiPositions.OakTower(_zoa!);
+        SimulationEngine engine = LoadScripted(
+            _zoa!,
+            ground,
+            context => Issue(context, ground, "SQ 4321"),
+            tower,
+            context =>
+            {
+                context.CurrentRule = "probe-rule";
+                Issue(context, tower, "SQ 4322");
+                throw new InvalidOperationException("probe");
+            }
+        );
+
+        Assert.Throws<InvalidOperationException>(engine.TickControllerAi);
+
+        AiAnomalyEvent failed = Assert.Single(engine.Scenario!.AiAnomalies.Drain());
+        Assert.Equal(
+            (AiAnomalyKind.RuleFailed, tower.PositionId, "probe-rule", AiAnomalyEventKind.Opened),
+            (failed.Kind, failed.PositionId, failed.SubjectKey, failed.Event)
+        );
+        Assert.Equal("probe-rule: InvalidOperationException: probe", failed.Detail);
+        Assert.All(engine.ControllerAi!.Brains, brain => Assert.Equal(1, Assert.IsType<ScriptedBrain>(brain).Resets));
+
+        Assert.Throws<InvalidOperationException>(engine.TickControllerAi);
+
+        Assert.Empty(engine.Scenario.AiAnomalies.Drain());
     }
 
     private static SimulationEngine LoadScripted(
@@ -386,9 +421,11 @@ public class ControllerAiServiceTests
     {
         public AiPositionConfig Position => position;
 
+        public int Resets { get; private set; }
+
         public void Tick(AiTickContext context) => tick(context);
 
-        public void Reset() { }
+        public void Reset() => Resets++;
     }
 
     private sealed class ResetCountingBrain(AiPositionConfig position) : IPositionBrain

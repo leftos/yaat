@@ -87,6 +87,12 @@ public sealed class AiTickContext
 
     /// <summary>What the AI positions have asked of and approved for each other; carried tick to tick, forgotten on a reset.</summary>
     public required AiCoordinationBus Coordination { get; init; }
+
+    /// <summary>
+    /// The name of the rule running now, which a brain sets before each call into a rule so that a throw can be laid to it; null
+    /// while a brain works outside its rules.
+    /// </summary>
+    public string? CurrentRule { get; set; }
 }
 
 /// <summary>A per-position controller brain. Brains tick in (role rank, position id) order; each acts only on its own jurisdiction.</summary>

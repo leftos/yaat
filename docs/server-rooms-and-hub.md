@@ -41,6 +41,8 @@ per room. Each wall-clock tick (`RunTickLoop`, `:92`):
      (`Simulation/Headless/HeadlessRoom`) and the test harness call the same method, so every live-kind run evolves the
      same way; reconstruction runs the same spine under a `ReconstructionHost`.
    - **Controller AI around each second:** `AdvanceLiveSecond` first calls `EnsureControllerAi`, which builds or drops the room's AI service and publishes its staffing ([controller-ai.md](controller-ai.md), Running in a room), and `ProcessRoomSecond` then awaits `RoomEngine.DispatchPendingAiCommandsAsync` under the tick gate, so an AI command is stamped with the second it was issued in at any sim rate.
+
+     `RoomTickLoopService.AdvanceSecondAsync` then awaits `RoomEngine.ReportAiAnomaliesAsync`; a controller-AI rule that throws costs the room only that second's AI commands, the brains' memory and the coordination bus ([controller-ai.md](controller-ai.md), Problems the AI notices).
    - **Ends with one `BroadcastSimState(room)` per processed wall-tick** (after the sim-second loop, in
      `ProcessRoomSecond`) so the client's elapsed clock stays live — the timeline label/scrubber and the base for
      the relative +15/−15 skips. The end-of-tape branch sets the paused state first, so that final tick's broadcast

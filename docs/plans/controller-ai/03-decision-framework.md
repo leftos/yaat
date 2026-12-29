@@ -65,15 +65,16 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 | `UnansweredPilotRequest` | open pilot request past the follow-up horizon while AI-staffed, or a taxi request AI Ground holds in a circle of waits it cannot break, or has no route in words for |
 | `HandoffUnaccepted` | HO pending past the patience watchdog |
 | `ConflictAlertInAiJurisdiction` | CA pair involving AI-controlled traffic |
-| `GoAroundIssued` | informational — frequent GAs indicate a sequencing bug |
 | `CoordinationTimeout` | bus request unanswered |
-| `CoordinationCompleteMissing` | crossing completed on the ground but no §3-1-3.c completion report reached Local |
+| `KnowledgeConflict` | facility knowledge names runways that violate the tailwind limits |
+| `PushbackHeld` | a parked aircraft's pushback request AI Ground keeps answering with standby |
+| `RuleFailed` | a rule threw; the tick's commands are dropped, and the brains and the coordination bus cleared (the runway choice stays) |
 
 - **Bounded retry:** a rule may retry a rejected command at most **2** times with pacing backoff;
   then the aircraft is marked stuck (safety rules still apply) and left alone. An unexpected
   rejection is *the product* for the soak harness — retrying forever would mask bugs.
 - Hosts drain the log: the soak harness turns entries into findings
-  ([08](08-detectors-and-findings.md)); live rooms emit `[AI]` warning terminal lines.
+  ([08](08-detectors-and-findings.md)); live rooms show each as a warning terminal line with initials AI and a timeline bookmark ([controller-ai.md](../../controller-ai.md), Problems the AI notices).
 - **Decision log:** every issued command carries an `AiIntent` tag (position, triggering rule,
   rationale) recorded alongside the outcome (a live room shows it as the command's **Why line**) — the triage flow uses it to attribute
   separation findings (AI misjudgment vs sim bug).

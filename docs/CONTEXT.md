@@ -1553,6 +1553,9 @@ One controller's clock, frequency pacing and memory of each aircraft, with the n
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
 
+**Episode (AI anomaly)**:
+One problem of one AI position and subject in the anomaly log, from the second it opens until it closes; while it is open the same problem is not recorded again (`AiAnomalyLog`). Not a soak run's episode.
+
 **Field frame**:
 The flat plane a ground layout's places are given to the core in, as feet east and north of the airport reference point (`FieldPoint`, `FieldFrame`).
 
@@ -1615,6 +1618,9 @@ One aircraft's use of a runway's surface as a departure from that runway sees it
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
+
+**Watch mode**:
+A person watching the controller AI work a room in the client, reading each command's reason and flagging moments for feedback (docs/plans/controller-ai/09-live-attach.md).
 
 **Why line**:
 An AI controller's reason for a command, shown in the terminal as a dim indented line under it (terminal kind `Why`).

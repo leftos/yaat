@@ -43,10 +43,13 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
         };
         foreach (IDecisionRule rule in _watchdogs)
         {
+            context.CurrentRule = rule.Name;
             rule.Evaluate(scope);
         }
 
+        context.CurrentRule = _approveCrossing.Name;
         _approveCrossing.Evaluate(scope);
+        context.CurrentRule = _handToDeparture.Name;
         _handToDeparture.Evaluate(scope);
     }
 

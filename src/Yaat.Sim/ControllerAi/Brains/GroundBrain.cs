@@ -66,6 +66,7 @@ public sealed class GroundBrain : IPositionBrain
         };
         foreach (IDecisionRule rule in _watchdogs)
         {
+            context.CurrentRule = rule.Name;
             rule.Evaluate(scope);
         }
 
@@ -82,19 +83,26 @@ public sealed class GroundBrain : IPositionBrain
     /// </summary>
     private void ServeQueue(AiRuleScope scope)
     {
+        // Ranked before the first rule reads it, so that a throw while ranking is laid to no rule.
+        scope.Tick.CurrentRule = null;
+        _ = scope.GroundQueue;
         foreach (IQueueServingRule rule in _servers)
         {
+            scope.Tick.CurrentRule = rule.Name;
             rule.BeginPass(scope);
         }
 
+        scope.Tick.CurrentRule = _pushOffStand.Name;
         _pushOffStand.DecideHolds(scope);
         foreach (QueuedRequest entry in scope.GroundQueue.Entries)
         {
+            scope.Tick.CurrentRule = OwnerOf(entry.Kind).Name;
             OwnerOf(entry.Kind).Serve(scope, entry);
         }
 
         foreach (IQueueServingRule rule in _servers)
         {
+            scope.Tick.CurrentRule = rule.Name;
             rule.EndPass(scope);
         }
     }

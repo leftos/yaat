@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.Data;
@@ -15,8 +16,19 @@ namespace Yaat.Sim.ControllerAi;
 /// bit-identical for the AI, by design); only the numbering of instructions goes on. A position a person held and left is
 /// reset the same way, on its own.
 /// </summary>
+/// <remarks>
+/// When a brain throws, none of the tick's commands reaches the sink, <see cref="AiAnomalyKind.RuleFailed"/> opens for the
+/// rule, every brain and the crossings they coordinate are reset, and the exception goes on to the host, marked for
+/// <see cref="IsRuleFault"/>. The brains had already noted the dropped commands as issued, and would wait for effects that never
+/// come. The runways in use, which depend on no command, are kept.
+/// </remarks>
 public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IAiStaffing staffing, IAiCommandSink sink, ControllerAiConfig config)
 {
+    private const string RuleFaultKey = "Yaat.ControllerAiRule";
+    private const string OutsideAnyRule = "brain";
+
+    private static readonly ILogger Log = SimLog.CreateLogger("AiControllerService");
+
     public IReadOnlyList<IPositionBrain> Brains { get; } =
     [.. brains.OrderBy(b => ControlRoles.Rank(b.Position.Role)).ThenBy(b => b.Position.PositionId, StringComparer.Ordinal)];
 
@@ -42,6 +54,12 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
 
     /// <summary>The positions a person held on the last tick; the brain of one the AI gets back is reset first.</summary>
     private readonly HashSet<string> _heldByPerson = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="exception"/> was thrown by a brain during <see cref="Tick"/>, so a host can let the room go on
+    /// without the tick's AI commands.
+    /// </summary>
+    public static bool IsRuleFault(Exception exception) => exception.Data.Contains(RuleFaultKey);
 
     public void Tick(AiTickInputs inputs)
     {
@@ -106,16 +124,8 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         };
         Coordination.Prune(view.Snapshot, active);
 
-        try
-        {
-            TickBrains(active, context);
-        }
-        finally
-        {
-            // A brain that throws has already noted its commands, and those of the brains before it, as issued.
-            issued.PassTo(Sink);
-        }
-
+        TickBrains(active, context, issued);
+        issued.PassTo(Sink);
         TickCount++;
     }
 
@@ -139,20 +149,50 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         }
     }
 
-    private void TickBrains(IReadOnlyList<AiPositionConfig> active, AiTickContext context)
+    private void TickBrains(IReadOnlyList<AiPositionConfig> active, AiTickContext context, CollectingSink issued)
     {
-        foreach (IPositionBrain brain in Brains)
+        foreach (IPositionBrain brain in Brains.Where(brain => active.Any(p => p.PositionId == brain.Position.PositionId)))
         {
-            if (active.Any(p => p.PositionId == brain.Position.PositionId))
+            context.CurrentRule = null;
+            try
             {
                 brain.Tick(context);
             }
+            catch (Exception ex)
+            {
+                RecordRuleFault(brain.Position, context, issued.Count, ex);
+                ForgetIssued();
+                throw;
+            }
         }
+    }
+
+    private static void RecordRuleFault(AiPositionConfig position, AiTickContext context, int droppedCommands, Exception exception)
+    {
+        string rule = context.CurrentRule ?? OutsideAnyRule;
+        Log.AiRuleThrew(exception, position.Callsign, rule, droppedCommands);
+        exception.Data[RuleFaultKey] = rule;
+        context.Anomalies.Open(
+            AiAnomalyKind.RuleFailed,
+            position.PositionId,
+            rule,
+            context.ElapsedSeconds,
+            $"{rule}: {exception.GetType().Name}: {exception.Message}"
+        );
     }
 
     public void Reset()
     {
         RunwayInUse.Clear();
+        ForgetIssued();
+    }
+
+    /// <summary>
+    /// Forgets what the brains issued and asked of each other. The runways in use stay: they follow from the weather, not from any
+    /// command.
+    /// </summary>
+    private void ForgetIssued()
+    {
         Coordination.Clear();
         foreach (IPositionBrain brain in Brains)
         {
@@ -164,6 +204,8 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
     private sealed class CollectingSink : IAiCommandSink
     {
         private readonly List<AiCommandRequest> _issued = [];
+
+        public int Count => _issued.Count;
 
         public void Issue(AiCommandRequest request) => _issued.Add(request);
 
@@ -180,4 +222,13 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
             _issued.Clear();
         }
     }
+}
+
+internal static partial class AiControllerServiceLog
+{
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "{Position}: AI rule {Rule} threw; {Dropped} command(s) of this tick dropped and the AI's memory reset"
+    )]
+    internal static partial void AiRuleThrew(this ILogger logger, Exception exception, string position, string rule, int dropped);
 }
