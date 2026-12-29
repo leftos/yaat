@@ -79,8 +79,8 @@ public sealed class AiRuleScope
         Send(aircraft.Callsign, memo, new Wording(canonical, null), intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
 
     /// <summary>
-    /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from the request's first ask, so a
-    /// later asker never jumps one that asked first only because its clock restarted; it never ends on the tick the rule
+    /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from when the request was heard, so a
+    /// later caller never jumps one heard first only because its clock restarted; it never ends on the tick the rule
     /// first notices the request, so the position has seen every other request of that tick before it answers one.
     /// </summary>
     public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request) =>
@@ -104,7 +104,7 @@ public sealed class AiRuleScope
     internal bool TryAnswer(TaxiAsk ask, Instruction instruction, string detail, SaidReason? standbySaid)
     {
         var why = new Reason(ask.Rule, detail);
-        if (Desk.TryAnswer(ask.Aircraft.Callsign, instruction, why, ask.Request.FirstRequestedAtSeconds) is not { } issued)
+        if (Desk.TryAnswer(ask.Aircraft.Callsign, instruction, why, ask.Request.ControllerHeardAtSeconds) is not { } issued)
         {
             return false;
         }
@@ -148,7 +148,7 @@ public sealed class AiRuleScope
     private static Wording WordingOf((string Canonical, PilotSpeechText Words) standby) => new(standby.Canonical, standby.Words);
 
     private bool Answer(AircraftState aircraft, AiAircraftMemo memo, Wording wording, AiIntent intent, PilotPendingRequest request) =>
-        Send(aircraft.Callsign, memo, wording, intent, Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.FirstRequestedAtSeconds));
+        Send(aircraft.Callsign, memo, wording, intent, Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.ControllerHeardAtSeconds));
 
     private bool Send(string callsign, AiAircraftMemo memo, Wording wording, AiIntent intent, long? number)
     {

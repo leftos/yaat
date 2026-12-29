@@ -30,7 +30,7 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
         var answered = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (Applies(aircraft))
+            if (Applies(aircraft, scope.Now))
             {
                 answered.Add(aircraft.Callsign);
                 continue;
@@ -87,9 +87,14 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
 
     public void EndPass(AiRuleScope scope) { }
 
-    public static bool Applies(AircraftState aircraft) =>
+    /// <summary>The aircraft the rule acts on: stopped on the ground where a departure calls ready to taxi, its open call heard.</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <param name="nowSeconds">The tick's time: a request whose call is not heard by then is not answered.</param>
+    /// <returns>Whether the rule answers its request.</returns>
+    public static bool Applies(AircraftState aircraft, double nowSeconds) =>
         aircraft.IsOnGround
-        && aircraft.PendingPilotRequest is { IsOpen: true, Unheard: false, Kind: PilotPendingRequestKind.Taxi, TaxiIn: false, ParkingName: null }
+        && aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi, TaxiIn: false, ParkingName: null } request
+        && request.IsHeardBy(nowSeconds)
         && aircraft.Phases?.CurrentPhase
             is AtParkingPhase
                 or HoldingAfterPushbackPhase

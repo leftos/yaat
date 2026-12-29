@@ -54,16 +54,17 @@ public static class PilotRequestTracker
         PilotRequestContext context
     )
     {
-        double firstRequestedAt =
-            ((aircraft.PendingPilotRequest is { IsOpen: true, Kind: var existingKind } existing) && (existingKind == kind))
-                ? existing.FirstRequestedAtSeconds
-                : nowSeconds;
+        PilotPendingRequest? replaced =
+            ((aircraft.PendingPilotRequest is { IsOpen: true, Kind: var existingKind } existing) && (existingKind == kind)) ? existing : null;
 
         PilotPendingRequest request = new()
         {
             Kind = kind,
             ResponseState = PilotPendingRequestResponseState.None,
-            FirstRequestedAtSeconds = firstRequestedAt,
+            FirstRequestedAtSeconds = replaced?.FirstRequestedAtSeconds ?? nowSeconds,
+            HeardAtSeconds = replaced?.HeardAtSeconds,
+            AwaitingAir =
+                replaced?.AwaitingAir ?? aircraft.PendingPilotTransmissions.Any(t => string.Equals(t.Text, line.Terminal, StringComparison.Ordinal)),
             LastRequestedAtSeconds = nowSeconds,
             NextFollowUpDueSeconds = nowSeconds + FollowUpDelaySeconds(kind),
             LastPilotLine = line.Terminal,

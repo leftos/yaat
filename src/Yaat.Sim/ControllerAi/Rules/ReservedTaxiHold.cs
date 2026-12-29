@@ -136,7 +136,7 @@ public sealed class TaxiDeferrals
     /// </summary>
     public void NoteUnanswered(AiRuleScope scope, TaxiAsk ask)
     {
-        bool thought = scope.Now >= ask.Request.FirstRequestedAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule);
+        bool thought = scope.Now >= ask.Request.ControllerHeardAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule);
         if (thought && !scope.Pacing.CanTransmit(scope.Now))
         {
             _deferred[ask.Aircraft.Callsign] = ask.Request.FirstRequestedAtSeconds;

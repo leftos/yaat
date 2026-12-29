@@ -166,7 +166,7 @@ internal static class TaxiChooser
 
     private static bool IsReady(AiRuleScope scope, TaxiAsk ask) =>
         scope.Pacing.CanTransmit(scope.Now)
-        && (scope.Now >= ask.Request.FirstRequestedAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule));
+        && (scope.Now >= ask.Request.ControllerHeardAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule));
 
     /// <summary>One request put to the core: the question, and what its answer's tickets and ids stand for.</summary>
     private sealed class Judging

@@ -143,20 +143,20 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
         TryTransmit(memory, aircraftId, rule) ? MarkIssued(memory) : null;
 
     /// <summary>
-    /// <see cref="TryInstruct"/> for the answer to a pilot's request: the think time runs from the first ask, so a later asker
+    /// <see cref="TryInstruct"/> for the answer to a pilot's request: the think time runs from when the call was heard, so a later caller
     /// never goes ahead only because another's think time started again. It never ends on the tick the rule notices the
     /// request, so the controller has seen every request of that tick before it answers one.
     /// </summary>
     /// <param name="memory">The aircraft's memory.</param>
     /// <param name="aircraftId">The aircraft's id.</param>
     /// <param name="rule">The rule's name.</param>
-    /// <param name="firstAskedAtSeconds">When the pilot first asked.</param>
+    /// <param name="heardAtSeconds">When the pilot's call was heard.</param>
     /// <returns>Null when the rule must try again on a later tick.</returns>
-    public long? TryAnswer(AircraftMemory memory, string aircraftId, string rule, double firstAskedAtSeconds)
+    public long? TryAnswer(AircraftMemory memory, string aircraftId, string rule, double heardAtSeconds)
     {
         memory.StartThinking(rule, _nowSeconds);
         bool noticedEarlier = _nowSeconds > memory.ThinkingSinceSeconds;
-        return (noticedEarlier && TryTransmitAfter(firstAskedAtSeconds, aircraftId, rule)) ? MarkIssued(memory) : null;
+        return (noticedEarlier && TryTransmitAfter(heardAtSeconds, aircraftId, rule)) ? MarkIssued(memory) : null;
     }
 
     /// <summary>
@@ -166,10 +166,10 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// <param name="aircraftId">The aircraft's id.</param>
     /// <param name="instruction">The answer.</param>
     /// <param name="why">Why, and the rule whose think time it is.</param>
-    /// <param name="firstAskedAtSeconds">When the pilot first asked.</param>
+    /// <param name="heardAtSeconds">When the pilot's call was heard.</param>
     /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
-    public IssuedInstruction? TryAnswer(string aircraftId, Instruction instruction, Reason why, double firstAskedAtSeconds) =>
-        (TryAnswer(memories.For(aircraftId), aircraftId, why.Rule, firstAskedAtSeconds) is { } number)
+    public IssuedInstruction? TryAnswer(string aircraftId, Instruction instruction, Reason why, double heardAtSeconds) =>
+        (TryAnswer(memories.For(aircraftId), aircraftId, why.Rule, heardAtSeconds) is { } number)
             ? Record(number, aircraftId, instruction, why)
             : null;
 

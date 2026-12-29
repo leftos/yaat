@@ -425,7 +425,7 @@ public class MonitorSilenceTests
         Assert.NotNull(aircraft.MonitoringUntilAddressed);
 
         // The tower working the cab alone can answer it (the taxi-in rule applies) and does, with the parking the pilot asked for.
-        Assert.True(AnswerTaxiInRule.Applies(aircraft));
+        Assert.True(AnswerTaxiInRule.Applies(aircraft, engine.Scenario!.ElapsedSeconds));
         string parking = aircraft.PendingPilotRequest!.ParkingName!;
         Assert.True(engine.DispatchAiCommand(tower, AiTestFixture.Callsign, $"TAXIAUTO @{parking}").Success);
 

@@ -935,6 +935,9 @@ A number said as grouped words ("eleven thousand", "two fifty") rather than as s
 **Handler readback**:
 A readback clause a command handler builds itself and returns on `CommandResult.PilotReadback` (`HandlerReadback`), because it names what the handler resolved (an approach clearance's approach); it may carry a builder variant set and the spoken captures (`Variants`, `Captures`) so a varied pilot picks its final clause from the band's rows.
 
+**Heard request**:
+A pilot request whose call a controller has heard: its line has finished airing clean, or it waits for no airing. The controller AI answers only a heard request (`PilotPendingRequest.IsHeardBy`). See [solo-training-pilot-speech.md](solo-training-pilot-speech.md#colliding-calls).
+
 **Held canonical**:
 A clause spoken as its canonical text in every load band because it has no shorter form that keeps its meaning (a military route clearance, the Class B clearance, LAHSO, a cross-fix restriction with a speed, a circling approach clearance, CVA, airborne FOLLOW, PTAC); only the callsign position or an acknowledgement word may change.
 

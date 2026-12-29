@@ -16,31 +16,31 @@ public enum QueuedRequestKind
 }
 
 /// <summary>
-/// One aircraft's claim on the queue before it is ranked: what it asks for, when the pilot first asked (null for a claim
+/// One aircraft's claim on the queue before it is ranked: what it asks for, when the pilot's call was heard (null for a claim
 /// with no pilot request, such as a runway crossing or a transfer to Local), and the distance to the bar for a crossing or a
 /// transfer (zero otherwise).
 /// </summary>
-public readonly record struct QueueCandidate(QueuedRequestKind Kind, double? FirstAskSeconds, double BarDistanceFt);
+public readonly record struct QueueCandidate(QueuedRequestKind Kind, double? HeardAtSeconds, double BarDistanceFt);
 
 /// <summary>
 /// One ranked entry: the aircraft, what it asks for, the urgency tier it ranks at after the age promotion (1 is the most
-/// urgent), when the pilot first asked (null for a crossing or a transfer), and the distance to the bar for a crossing or a
+/// urgent), when the pilot's call was heard (null for a crossing or a transfer), and the distance to the bar for a crossing or a
 /// transfer.
 /// </summary>
-public sealed record QueuedRequest(AircraftState Aircraft, QueuedRequestKind Kind, int EffectiveTier, double? FirstAskSeconds, double BarDistanceFt);
+public sealed record QueuedRequest(AircraftState Aircraft, QueuedRequestKind Kind, int EffectiveTier, double? HeardAtSeconds, double BarDistanceFt);
 
 /// <summary>
 /// The position's pending requests in the order it serves them, derived afresh each tick from the jurisdiction (never
 /// stored, so a snapshot restore or a brain reset keeps it). Ranked by effective tier, then — within a tier — claims with no
-/// request time (crossings and transfers) before pilot requests, the former by distance to the bar, requests by the first ask;
-/// the callsign's ordinal order breaks any tie. An entry whose pilot first asked more than
+/// request time (crossings and transfers) before pilot requests, the former by distance to the bar, requests by when their call was heard;
+/// the callsign's ordinal order breaks any tie. An entry whose call was heard more than
 /// <see cref="AgePromotionSeconds"/> ago ranks one tier higher, once. The role filter (which claims an aircraft makes) and
 /// the urgency function (which tier a claim gets) are the caller's, so another position can rank its own requests the
 /// same way; <see cref="ForGround"/> gives Ground's.
 /// </summary>
 public sealed class GroundRequestQueue
 {
-    /// <summary>How long an entry waits after its first ask before it ranks one tier higher.</summary>
+    /// <summary>How long an entry waits after its call was heard before it ranks one tier higher.</summary>
     public const double AgePromotionSeconds = 300;
 
     /// <summary>Ground speed above which an aircraft counts as moving, knots.</summary>
@@ -93,8 +93,8 @@ public sealed class GroundRequestQueue
                 }
 
                 int tier = urgency(aircraft, candidate);
-                int effective = Promoted(tier, candidate.FirstAskSeconds, now);
-                entries.Add(new QueuedRequest(aircraft, candidate.Kind, effective, candidate.FirstAskSeconds, candidate.BarDistanceFt));
+                int effective = Promoted(tier, candidate.HeardAtSeconds, now);
+                entries.Add(new QueuedRequest(aircraft, candidate.Kind, effective, candidate.HeardAtSeconds, candidate.BarDistanceFt));
             }
         }
 
@@ -103,7 +103,7 @@ public sealed class GroundRequestQueue
     }
 
     /// <summary>
-    /// Ground's queue for the scope: every open pilot request Ground answers, every crossing it would clear and every transfer
+    /// Ground's queue for the scope: every open pilot request Ground has heard and answers, every crossing it would clear and every transfer
     /// to Local it owes.
     /// </summary>
     public static GroundRequestQueue ForGround(AiRuleScope scope) =>
@@ -176,8 +176,8 @@ public sealed class GroundRequestQueue
     private static bool StoppedOnMovementArea(AircraftState aircraft, AirportGroundLayout? layout) =>
         (layout is not null) && !RampLaneReposition.StartsOffMovementArea(layout, aircraft.Position, atParking: false, aircraft.AircraftType);
 
-    private static int Promoted(int tier, double? firstAskSeconds, double now) =>
-        (firstAskSeconds is { } asked) && ((now - asked) > AgePromotionSeconds) ? Math.Max(1, tier - 1) : tier;
+    private static int Promoted(int tier, double? heardAtSeconds, double now) =>
+        (heardAtSeconds is { } heard) && ((now - heard) > AgePromotionSeconds) ? Math.Max(1, tier - 1) : tier;
 
     private static int Compare(QueuedRequest a, QueuedRequest b)
     {
@@ -192,11 +192,11 @@ public sealed class GroundRequestQueue
     }
 
     /// <summary>
-    /// The ranking before the callsign: effective tier, claims with no first ask (crossings, transfers) before requests, first
-    /// ask, distance to the bar.
+    /// The ranking before the callsign: effective tier, claims with no pilot request (crossings, transfers) before requests, when
+    /// the call was heard, distance to the bar.
     /// </summary>
-    private static (int Tier, int Claim, double FirstAsk, double BarDistanceFt) SortKey(QueuedRequest entry) =>
-        (entry.EffectiveTier, entry.FirstAskSeconds is null ? 0 : 1, entry.FirstAskSeconds ?? 0, entry.BarDistanceFt);
+    private static (int Tier, int Claim, double HeardAt, double BarDistanceFt) SortKey(QueuedRequest entry) =>
+        (entry.EffectiveTier, entry.HeardAtSeconds is null ? 0 : 1, entry.HeardAtSeconds ?? 0, entry.BarDistanceFt);
 
     /// <summary>The aircraft's open pilot request when Ground answers its kind and the rule that owns it acts on it.</summary>
     private static QueueCandidate? GroundRequestOf(AiRuleScope scope, AircraftState aircraft)
@@ -207,22 +207,24 @@ public sealed class GroundRequestQueue
         }
 
         QueuedRequestKind? kind = RequestKindOf(scope, aircraft);
-        return kind is { } owned ? new QueueCandidate(owned, request.FirstRequestedAtSeconds, 0) : null;
+        return kind is { } owned ? new QueueCandidate(owned, request.ControllerHeardAtSeconds, 0) : null;
     }
 
     private static QueuedRequestKind? RequestKindOf(AiRuleScope scope, AircraftState aircraft)
     {
-        if (AnswerTaxiOutRule.Applies(aircraft))
+        if (AnswerTaxiOutRule.Applies(aircraft, scope.Now))
         {
             return QueuedRequestKind.TaxiOut;
         }
 
-        if (AnswerTaxiInRule.Applies(aircraft))
+        if (AnswerTaxiInRule.Applies(aircraft, scope.Now))
         {
             return QueuedRequestKind.TaxiIn;
         }
 
-        return (scope.Tick.LayoutFor(aircraft) is { } layout) && PushOffStandRule.Applies(aircraft, layout) ? QueuedRequestKind.Pushback : null;
+        return (scope.Tick.LayoutFor(aircraft) is { } layout) && PushOffStandRule.Applies(aircraft, layout, scope.Now)
+            ? QueuedRequestKind.Pushback
+            : null;
     }
 
     /// <summary>The next uncleared runway crossing bar the aircraft is holding at or within the crossing rule's pre-clear distance of.</summary>

@@ -12,7 +12,7 @@ using Yaat.Sim.Training;
 
 namespace Yaat.Sim;
 
-public sealed class SimulationWorld
+public sealed partial class SimulationWorld
 {
     private static readonly ILogger Log = SimLog.CreateLogger("SimulationWorld");
 
@@ -715,7 +715,7 @@ public sealed class SimulationWorld
                     foreach (PilotTransmission transmission in lines)
                     {
                         RecordLastPilotTransmission(transmission, elapsedSeconds);
-                        MarkRequestHeard(transmission);
+                        MarkRequestHeard(transmission, elapsedSeconds);
                         result.Add(transmission with { FrequencyKey = entry.Key });
                     }
                 }
@@ -775,24 +775,6 @@ public sealed class SimulationWorld
     }
 
     /// <summary>
-    /// The controller's command answered the very request <paramref name="droppedRecall"/> voiced: its words were heard in
-    /// effect, so the request stops waiting to be heard. A re-call dropped for any other reason (an unrelated command
-    /// answering a check-in, a pilot retuned away) leaves the request unheard until the pilot's re-ask airs clean.
-    /// </summary>
-    private static void MarkAnsweredRequestHeard(AircraftState aircraft, PilotTransmission droppedRecall, string? answeredRequestLine)
-    {
-        if (
-            (answeredRequestLine is not null)
-            && string.Equals(droppedRecall.Text, answeredRequestLine, StringComparison.Ordinal)
-            && (aircraft.PendingPilotRequest is { Unheard: true } request)
-            && string.Equals(droppedRecall.Text, request.LastPilotLine, StringComparison.Ordinal)
-        )
-        {
-            request.Unheard = false;
-        }
-    }
-
-    /// <summary>
     /// Sets each aircraft's <see cref="AircraftState.HasQueuedRecall"/> from the queues: true exactly while a re-call of
     /// its own waits on the frequency it is tuned to. Runs after every step that queues, airs or drops a re-call (the
     /// drain's collisions, clean airings and stranded drops, and a controller command's cancel), so it changes on the
@@ -849,22 +831,6 @@ public sealed class SimulationWorld
     }
 
     /// <summary>
-    /// Marks the speaking aircraft's pending request unheard when the line that voices it went out garbled, and heard again
-    /// when it goes out clean (its re-call, or a later re-ask of the same words), so a controller AI answers only what it
-    /// heard.
-    /// </summary>
-    private void MarkRequestHeard(PilotTransmission transmission)
-    {
-        if (
-            (FindAircraft(transmission.Callsign)?.PendingPilotRequest is { } request)
-            && string.Equals(transmission.Text, request.LastPilotLine, StringComparison.Ordinal)
-        )
-        {
-            request.Unheard = transmission.IsGarbled;
-        }
-    }
-
-    /// <summary>
     /// Records a dequeued line as the speaking aircraft's last transmission, or clears its pending repeat when the line
     /// is that repeat itself. A line whose aircraft is gone, or that went out garbled, is broadcast but recorded nowhere:
     /// a garbled line was never heard, so a say again cannot repeat it.
@@ -905,10 +871,11 @@ public sealed class SimulationWorld
                 ac.PendingRepeat = false;
                 ac.PendingRepeatCallsignOnly = false;
 
-                // Nothing will re-air a garbled call now, so its request stops waiting to be heard.
+                // Nothing will air or re-air a waiting call now, so its request stops waiting to be heard.
                 if (ac.PendingPilotRequest is { } request)
                 {
                     request.Unheard = false;
+                    request.AwaitingAir = false;
                 }
             }
 

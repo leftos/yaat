@@ -78,12 +78,7 @@ public class GroundRulesTests
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
         engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
-        AircraftState aircraft = AiTestFixture.TickUntil(
-            engine,
-            AiTestFixture.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
-            15
-        );
+        AircraftState aircraft = TickUntilHeard(engine, AiTestFixture.Callsign, PilotPendingRequestKind.Taxi, 15);
         var probe = new RuleProbe(engine, ground);
         var rule = new AnswerTaxiOutRule();
         double now = engine.Scenario!.ElapsedSeconds;
@@ -131,12 +126,7 @@ public class GroundRulesTests
             [ground]
         );
         engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
-        AircraftState aircraft = AiTestFixture.TickUntil(
-            engine,
-            AiTestFixture.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
-            15
-        );
+        AircraftState aircraft = TickUntilHeard(engine, AiTestFixture.Callsign, PilotPendingRequestKind.Taxi, 15);
         Assert.Equal(StandDeparture.Either, ParkedStandDeparture.Of(aircraft, aircraft.Ground.Layout));
         var probe = new RuleProbe(engine, ground);
         var rule = new AnswerTaxiOutRule();
@@ -189,12 +179,7 @@ public class GroundRulesTests
         Assert.Equal(PilotPendingRequestResponseState.Satisfied, aircraft.PendingPilotRequest!.ResponseState);
 
         int budget = 400 + (int)InitialCallupCall.PostPushSetupDelaySeconds(AircraftCategory.Jet);
-        AircraftState pushed = AiTestFixture.TickUntil(
-            engine,
-            AiTestFixture.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
-            budget
-        );
+        AircraftState pushed = TickUntilHeard(engine, AiTestFixture.Callsign, PilotPendingRequestKind.Taxi, budget);
         Assert.Contains("pushed back from gate", pushed.PendingPilotRequest!.LastPilotLine, StringComparison.OrdinalIgnoreCase);
 
         // The push rule has nothing more to do; the pushed aircraft is taxied out as any other is.
@@ -1600,12 +1585,7 @@ public class GroundRulesTests
         Assert.StartsWith("PUSH ", push.Canonical, StringComparison.Ordinal);
         Assert.True(engine.SendCommand(pushed.Callsign, push.Canonical).Success, push.Canonical);
         int budget = 400 + (int)InitialCallupCall.PostPushSetupDelaySeconds(AircraftCategory.Jet);
-        AiTestFixture.TickUntil(
-            engine,
-            pushed.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
-            budget
-        );
+        TickUntilHeard(engine, pushed.Callsign, PilotPendingRequestKind.Taxi, budget);
         Assert.IsType<HoldingAfterPushbackPhase>(pushed.Phases!.CurrentPhase);
         PilotPendingRequest pushRequest = Assert.IsType<PilotPendingRequest>(parked.PendingPilotRequest);
         Assert.True(
@@ -2120,7 +2100,7 @@ public class GroundRulesTests
         AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
         var line = new PilotSpeechText("Oakland Ground, at 25, request taxi to parking RON9.", "…");
         PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.TaxiIn("Oakland Ground", "RON9"));
-        Assert.True(AnswerTaxiInRule.Applies(taxier));
+        Assert.True(AnswerTaxiInRule.Applies(taxier, now));
         AircraftState blocker = HoldingOnTopOf(engine, asker);
         var probe = new RuleProbe(engine, ground);
         var push = new PushOffStandRule();
@@ -2261,7 +2241,7 @@ public class GroundRulesTests
         AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
         var line = new PilotSpeechText("Oakland Ground, at RON9, ready to taxi.", "…");
         PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.Facility("Oakland Ground"));
-        Assert.True(AnswerTaxiOutRule.Applies(taxier));
+        Assert.True(AnswerTaxiOutRule.Applies(taxier, now));
         AircraftState blocker = HoldingOnTopOf(engine, asker);
         var probe = new RuleProbe(engine, ground);
         var push = new PushOffStandRule();
@@ -2310,7 +2290,7 @@ public class GroundRulesTests
         AskedAt(asker, PilotPendingRequestKind.Pushback, now - GroundRequestQueue.AgePromotionSeconds - 100);
         var line = new PilotSpeechText("Oakland Ground, ready to taxi.", "…");
         PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, now - 10, line, PilotRequestContext.Facility("Oakland Ground"));
-        Assert.True(AnswerTaxiOutRule.Applies(taxier));
+        Assert.True(AnswerTaxiOutRule.Applies(taxier, now));
         AircraftState blocker = HoldingOnTopOf(engine, asker);
         var probe = new RuleProbe(engine, ground);
         var push = new PushOffStandRule();
@@ -2638,9 +2618,11 @@ public class GroundRulesTests
         SimulationEngine engine = AiTestFixture.Load(scenario, _zoa, 7, [ground]);
         // A standby settles 20 s after it is said, inside the effect deadline (reaction delay plus grace).
         const double standbySettles = 20;
-        SetReactionDelay(engine, 10);
+        // The taxier's own stand call comes just after its taxi-in is answered: the delay leaves time to hear that call and
+        // answer it with a push, which takes the place of the taxi before it starts.
+        SetReactionDelay(engine, 20);
         AircraftState reserving = PushbackRequested(engine, AiTestFixture.Callsign, 15);
-        AircraftState blocked = PushbackRequested(engine, SecondCallsign, 180);
+        AircraftState blocked = AiTestFixture.TickUntil(engine, SecondCallsign, ac => ac.PendingPilotRequest is { IsOpen: true }, 180);
         AircraftState taxier = engine.FindAircraft(taxierCallsign)!;
         double now = engine.Scenario!.ElapsedSeconds;
         // Both pushes have waited past the age promotion, so they rank with the parked taxi-in asker, ahead of it by first ask.
@@ -2978,7 +2960,7 @@ public class GroundRulesTests
         taxier.Ground.ParkingSpot = subject.Ground.ParkingSpot;
         var line = new PilotSpeechText($"Oakland Ground, request taxi to parking {parking}.", "…");
         PilotRequestTracker.RecordRequest(taxier, PilotPendingRequestKind.Taxi, askedAt, line, PilotRequestContext.TaxiIn("Oakland Ground", parking));
-        Assert.True(AnswerTaxiInRule.Applies(taxier), $"{callsign} is not a taxi-in asker");
+        Assert.True(AnswerTaxiInRule.Applies(taxier, askedAt), $"{callsign} is not a taxi-in asker");
         engine.World.AddAircraft(taxier);
         return taxier;
     }
@@ -3214,12 +3196,7 @@ public class GroundRulesTests
 
     /// <summary>Ticks the stand call, the aircraft's open pushback request: 5 s after spawn, later when another call holds the pacing slot.</summary>
     private static AircraftState PushbackRequested(SimulationEngine engine, string callsign, int budgetSeconds) =>
-        AiTestFixture.TickUntil(
-            engine,
-            callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback },
-            budgetSeconds
-        );
+        TickUntilHeard(engine, callsign, PilotPendingRequestKind.Pushback, budgetSeconds);
 
     /// <summary>The push rule over a minute of evaluations past the think time issues nothing for <paramref name="aircraft"/>.</summary>
     private static void AssertRuleIssuesNothing(SimulationEngine engine, AiPositionConfig ground, AircraftState aircraft)
@@ -3347,12 +3324,7 @@ public class GroundRulesTests
 
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa, 7, [ground]);
-        AircraftState aircraft = AiTestFixture.TickUntil(
-            engine,
-            AiTestFixture.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi },
-            15
-        );
+        AircraftState aircraft = TickUntilHeard(engine, AiTestFixture.Callsign, PilotPendingRequestKind.Taxi, 15);
         var probe = new RuleProbe(engine, ground);
         var rule = new AnswerTaxiOutRule();
         double now = engine.Scenario!.ElapsedSeconds + AiPacing.ThinkMaxSeconds;
@@ -4682,12 +4654,7 @@ public class GroundRulesTests
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
         SimulationEngine engine = AiTestFixture.Load(AiTestFixture.OnFinalAtOak, _zoa, 7, [ground]);
         Assert.True(engine.SendCommand(AiTestFixture.Callsign, "CLAND").Success);
-        AircraftState aircraft = AiTestFixture.TickUntil(
-            engine,
-            AiTestFixture.Callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi, ParkingName: not null },
-            500
-        );
+        AircraftState aircraft = TickUntilHeard(engine, AiTestFixture.Callsign, PilotPendingRequestKind.Taxi, 500);
         string requested = aircraft.PendingPilotRequest!.ParkingName!;
         var probe = new RuleProbe(engine, ground);
         var rule = new AnswerTaxiInRule();
@@ -4750,11 +4717,11 @@ public class GroundRulesTests
 
         // The same aircraft with a departure's ready-to-taxi request is the taxi-out rule's, so the setup qualifies.
         PilotRequestTracker.RecordRequest(aircraft, PilotPendingRequestKind.Taxi, now, line, PilotRequestContext.Facility("Oakland Ground"));
-        Assert.True(AnswerTaxiOutRule.Applies(aircraft));
+        Assert.True(AnswerTaxiOutRule.Applies(aircraft, now));
 
         PilotRequestTracker.RecordRequest(aircraft, PilotPendingRequestKind.Taxi, now, line, PilotRequestContext.TaxiIn("Oakland Ground", null));
-        Assert.False(AnswerTaxiOutRule.Applies(aircraft));
-        Assert.False(AnswerTaxiInRule.Applies(aircraft));
+        Assert.False(AnswerTaxiOutRule.Applies(aircraft, now));
+        Assert.False(AnswerTaxiInRule.Applies(aircraft, now));
 
         var probe = new RuleProbe(engine, ground);
         IDecisionRule[] rules = [new AnswerTaxiInRule(), new AnswerTaxiOutRule()];

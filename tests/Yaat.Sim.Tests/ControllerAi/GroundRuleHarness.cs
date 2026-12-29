@@ -54,8 +54,26 @@ internal static class GroundRuleHarness
             line,
             PilotRequestContext.TaxiIn("Oakland Ground", parking)
         );
-        Assert.True(AnswerTaxiInRule.Applies(aircraft), $"{aircraft.Callsign} is not a taxi-in asker");
+        Assert.True(AnswerTaxiInRule.Applies(aircraft, askedAt), $"{aircraft.Callsign} is not a taxi-in asker");
     }
+
+    /// <summary>
+    /// Ticks until the aircraft's request of <paramref name="kind"/> is open, within <paramref name="budgetSeconds"/>, and then until
+    /// its call has been heard, so a rule run from there on may answer it.
+    /// </summary>
+    internal static AircraftState TickUntilHeard(SimulationEngine engine, string callsign, PilotPendingRequestKind kind, int budgetSeconds)
+    {
+        AiTestFixture.TickUntil(engine, callsign, ac => (ac.PendingPilotRequest is { IsOpen: true } open) && (open.Kind == kind), budgetSeconds);
+        return AiTestFixture.TickUntil(
+            engine,
+            callsign,
+            ac => ac.PendingPilotRequest?.IsHeardBy(engine.Scenario!.ElapsedSeconds) == true,
+            HeardBudgetSeconds
+        );
+    }
+
+    /// <summary>Seconds of a busy frequency and the call's own airtime a request may take to be heard.</summary>
+    private const int HeardBudgetSeconds = 120;
 
     internal static bool IsMove(AiCommandRequest issued) =>
         issued.Canonical.StartsWith("PUSH ", StringComparison.Ordinal) || issued.Canonical.StartsWith("TAXI ", StringComparison.Ordinal);

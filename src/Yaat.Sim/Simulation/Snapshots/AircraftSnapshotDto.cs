@@ -637,6 +637,20 @@ public sealed class PilotPendingRequestDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Unheard { get; init; }
+
+    /// <summary>
+    /// The second the request's first clean airing ended (<c>PilotPendingRequest.HeardAtSeconds</c>). Optional and left out
+    /// while null, so a snapshot without it reads the request as heard from when it was asked; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeardAtSeconds { get; init; }
+
+    /// <summary>
+    /// A line voicing the request has not yet gone out clean (<c>PilotPendingRequest.AwaitingAir</c>). Optional and left out
+    /// while false, so a snapshot without it restores no call waiting; no migrator step.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AwaitingAir { get; init; }
 }
 
 public sealed class ApproachScoreDto

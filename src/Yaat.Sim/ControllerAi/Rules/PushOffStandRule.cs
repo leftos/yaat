@@ -44,8 +44,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 ///
 /// <para>A wait that cannot end on its own opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly with the standby that
 /// finds it — the stand has no push plan, or every target is unflyable or blocked by something that cannot clear
-/// (<see cref="PushChoice"/>) — and any wait does at the first standby once it is <see cref="PushbackHeldAgeSeconds"/> old, counted from the
-/// request's first ask.</para>
+/// (<see cref="PushChoice"/>) — and any wait does at the first standby once it is <see cref="PushbackHeldAgeSeconds"/> old, counted from
+/// when its call was heard.</para>
 ///
 /// <para>A held push reserves what it waits for, its ramp area and its stand alley, on the same tick (<see
 /// cref="AiRuleScope.Reservations"/>). Every pushback answer is decided, in queue order, before the walk serves its first
@@ -69,9 +69,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// <summary>How far ahead along a taxier's remaining route, feet, reaching a node of the stand's alley holds the push.</summary>
     public const double InboundHorizonFt = 1000.0;
 
-    /// <summary>
-    /// How long, seconds from the request's first ask, a push may stay held before it opens a <see cref="AiAnomalyKind.PushbackHeld"/> anomaly.
-    /// </summary>
+    /// <summary>How long after its call was heard, seconds, a push may be held before it opens a <see cref="AiAnomalyKind.PushbackHeld"/>.</summary>
     public const double PushbackHeldAgeSeconds = 600.0;
 
     private static readonly ILogger Log = SimLog.CreateLogger("PushOffStandRule");
@@ -206,7 +204,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// <summary>The ask of an aircraft the rule acts on (<see cref="Applies"/>, its request open); null for any other.</summary>
     private Ask? AskOf(AiRuleScope scope, AircraftState aircraft, AiAircraftMemo memo, AirportGroundLayout layout)
     {
-        if (!Applies(aircraft, layout) || (aircraft.PendingPilotRequest is not { } request))
+        if (!Applies(aircraft, layout, scope.Now) || (aircraft.PendingPilotRequest is not { } request))
         {
             return null;
         }
@@ -457,15 +455,17 @@ public sealed class PushOffStandRule : IQueueServingRule
     internal int ReplansMadeFor(string callsign) => _waits.TryGetValue(callsign, out PushbackWait? wait) ? wait.Replans.ReplansMade : 0;
 
     /// <summary>
-    /// The aircraft the rule acts on: on the ground, still parked on a push-back stand, its pushback request open, and no
-    /// push already under way.
+    /// The aircraft the rule acts on: on the ground, still parked on a push-back stand, its open pushback request heard by
+    /// <paramref name="nowSeconds"/>, and no push already under way.
     /// </summary>
     /// <param name="aircraft">The aircraft.</param>
     /// <param name="layout">The ground layout it is on, or null when its airport has none.</param>
+    /// <param name="nowSeconds">The tick's time.</param>
     /// <returns>Whether the rule answers its pushback request.</returns>
-    public static bool Applies(AircraftState aircraft, AirportGroundLayout? layout) =>
+    public static bool Applies(AircraftState aircraft, AirportGroundLayout? layout, double nowSeconds) =>
         aircraft.IsOnGround
-        && (aircraft.PendingPilotRequest is { IsOpen: true, Unheard: false, Kind: PilotPendingRequestKind.Pushback })
+        && (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback } request)
+        && request.IsHeardBy(nowSeconds)
         && (aircraft.Phases?.CurrentPhase is AtParkingPhase)
         && (ParkedStandDeparture.Of(aircraft, layout) == StandDeparture.PushBack)
         && !PushUnderWay(aircraft);
@@ -604,7 +604,7 @@ public sealed class PushOffStandRule : IQueueServingRule
 
     /// <summary>
     /// The first pushback entry ahead of this one in the queue, on a stand in the same ramp area, still inside its think time
-    /// (which runs from its first ask): the push then waits silently for it, so a later asker with a shorter think time never
+    /// (which runs from when it was heard): the push then waits silently for it, so a later asker with a shorter think time never
     /// jumps it. Null when there is none.
     /// </summary>
     private AircraftState? ThinkingAskerAhead(Ask ask, GroundNode standNode)
@@ -626,7 +626,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     }
 
     private bool StillThinking(AiRuleScope scope, QueuedRequest entry) =>
-        (entry.FirstAskSeconds is { } asked) && (scope.Now < asked + AiPacing.ThinkTimeSeconds(entry.Aircraft.Callsign, Name));
+        (entry.HeardAtSeconds is { } heard) && (scope.Now < heard + AiPacing.ThinkTimeSeconds(entry.Aircraft.Callsign, Name));
 
     /// <summary>
     /// Whether <paramref name="other"/> is parked on a stand of the same ramp area as <paramref name="standNode"/>: the same
@@ -927,7 +927,7 @@ public sealed class PushOffStandRule : IQueueServingRule
     /// "Standby" (<c>STBY</c>) while the push must wait, once per asking: the request goes to standby and the crew asks
     /// again later (<see cref="PilotRequestTracker.StandbyFollowUpDelaySeconds"/>), when it is answered again. The standby
     /// carries <paramref name="reason"/>'s said text after <c>STBY</c> when it has one. The standby that finds the wait
-    /// <paramref name="hopeless"/>, or comes once the request is <see cref="PushbackHeldAgeSeconds"/> old from its first ask, opens a
+    /// <paramref name="hopeless"/>, or comes once the request is <see cref="PushbackHeldAgeSeconds"/> old since it was heard, opens a
     /// <see cref="AiAnomalyKind.PushbackHeld"/> anomaly naming the stand and why it waits.
     /// </summary>
     private void Standby(Ask ask, string stand, HoldReason reason, bool hopeless)
@@ -945,15 +945,14 @@ public sealed class PushOffStandRule : IQueueServingRule
             return;
         }
 
-        PushbackWait wait = ask.Wait;
-        double age = ask.Scope.Now - wait.RequestedAtSeconds;
+        double age = ask.Scope.Now - ask.Request.ControllerHeardAtSeconds;
         if (!hopeless && (age < PushbackHeldAgeSeconds))
         {
             return;
         }
 
-        wait.Flagged = true;
-        string why = hopeless ? "nothing it waits for can clear" : $"still held {age:F0} s after its first ask";
+        ask.Wait.Flagged = true;
+        string why = hopeless ? "nothing it waits for can clear" : $"still held {age:F0} s after its call was heard";
         ask.Scope.Tick.Anomalies.Open(
             AiAnomalyKind.PushbackHeld,
             ask.Scope.Position.PositionId,

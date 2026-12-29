@@ -216,12 +216,7 @@ public class PushServiceTests
     }
 
     private static AircraftState PushbackRequested(SimulationEngine engine, string callsign, int budgetSeconds) =>
-        AiTestFixture.TickUntil(
-            engine,
-            callsign,
-            ac => ac.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Pushback },
-            budgetSeconds
-        );
+        TickUntilHeard(engine, callsign, PilotPendingRequestKind.Pushback, budgetSeconds);
 
     private static string JetAt(string stand) =>
         AiTestFixture

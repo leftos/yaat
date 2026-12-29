@@ -36,7 +36,7 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
         var answered = new HashSet<string>(StringComparer.Ordinal);
         foreach (AircraftState aircraft in scope.Jurisdiction)
         {
-            if (Applies(aircraft))
+            if (Applies(aircraft, scope.Now))
             {
                 answered.Add(aircraft.Callsign);
                 continue;
@@ -108,9 +108,14 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
         }
     }
 
-    public static bool Applies(AircraftState aircraft) =>
+    /// <summary>The aircraft the rule acts on: stopped on the ground where an arrival asks to taxi in, its open call, naming a spot, heard.</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <param name="nowSeconds">The tick's time: a request whose call is not heard by then is not answered.</param>
+    /// <returns>Whether the rule answers its request.</returns>
+    public static bool Applies(AircraftState aircraft, double nowSeconds) =>
         aircraft.IsOnGround
-        && aircraft.PendingPilotRequest is { IsOpen: true, Unheard: false, Kind: PilotPendingRequestKind.Taxi, TaxiIn: true, ParkingName: not null }
+        && aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi, TaxiIn: true, ParkingName: not null } request
+        && request.IsHeardBy(nowSeconds)
         // A taxiway spawn bound for its own field asks for parking from where it spawned (AtParkingPhase).
         && aircraft.Phases?.CurrentPhase is HoldingAfterExitPhase or HoldingInPositionPhase or AtParkingPhase;
 }

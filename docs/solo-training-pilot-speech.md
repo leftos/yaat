@@ -38,7 +38,7 @@ Builders push entries via `PilotResponder.QueueSoloPilotTransmission` (Readback/
 
 A `CT` or `MON` naming the student's position, the student's own included, leaves `TunedPosition` null, so that pilot takes turns with the student's other pilots. Pilots on different keys never wait for each other, and frequencies are walked in key order so a replay speaks in the same order.
 
-Each tick, `SimulationEngine.TickPostPhysics` calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
+Each tick, the spine's pilot-transmissions step (`SimulationEngine.DrainPilotTransmissionsInto`) calls `World.DrainReadyPilotTransmissions`, which drains, then dequeues frequency by frequency:
 
 1. **Drain.** Move every aircraft's `PendingPilotTransmissions` onto the frequency it is tuned to; a read-back that a frequency awaits goes onto that frequency instead, else a line that names its frequency (`PilotTransmission.FrequencyKey`: a transfer's read-back or a SAY answer) goes onto that one. An aircraft a transfer has moved then releases the controller-response gate it held on its old frequency.
 2. **Awaited-readback gate.** `FrequencyState` holds awaited readbacks in FIFO order, as the `AwaitingReadback` entries of its `ExchangeState` list (the exact `PilotTransmission` awaited and the second it was added; every readback gets its own entry).
@@ -153,7 +153,9 @@ The draw is stateless: it is keyed on the frequency, the two callsigns, the seco
 
 The other pilots' calls wait too, until the earliest re-call is due or a controller transmits on that frequency (AIM 4-2-2, listen before calling); an answered garble holds them longer (below).
 
-**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain. A dropped re-call never airs, so the request it voiced stops counting as unheard.
+**What removes a re-call.** An accepted command to the pilot removes a blocked initial contact, and the re-call of a request the command closed or put on standby (`SimulationWorld.CancelPilotRecalls`). Any other re-call keys after the read-back. A say-again-only compound removes none. A re-call whose pilot has retuned or left the world is dropped at the next drain.
+
+When the command answered the very request the dropped re-call voiced, that request stops counting as unheard; a re-call dropped for another reason leaves it unheard until a re-ask airs clean.
 
 **Answering a garble.** The controller's say again or stand by moves the waiting re-calls (`FrequencyState.AnswerRecalls`), replacing the second each had. A say again keys each one 1 to 4 s after the answer (`SpokenFormDraws.DrawRecallReleaseSeconds`), a stand by 20 to 30 s after it (`DrawStandByHoldSeconds`), each draw seeded by callsign and answer second. The other pilots' own calls then wait until every re-call has aired, even if the controller transmits again or the re-calls collide again.
 
@@ -168,7 +170,11 @@ A stand by answers a call, so with neither it is refused (`Stand by: no pilot ha
 
 `SimulationEngine.StandByUnaddressedCaller` puts that pilot's open request on standby (an initial contact excepted), releases the response gate and holds the pilot's own calls 20 to 30 s (`FrequencyState.StandByCaller`); read-backs, repeats and re-calls still air, and other pilots may call. It does not establish two-way communications, since the reply names no callsign (AIM 3-2-4).
 
-**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder, its re-call is dropped, or the room discards pilot transmissions (nobody answering pilots). The controller AI does not answer an unheard request, nor count it as unanswered.
+**Unheard requests.** When the garbled line is the one that voices the pilot's open request, `PilotPendingRequest.Unheard` is set until that line airs cleanly, by its re-call or a later reminder, a command answering the request drops its re-call, or the room discards pilot transmissions (nobody answering pilots).
+
+**Heard requests.** `PilotRequestTracker.RecordRequest` sets `PilotPendingRequest.AwaitingAir` when the request's line is queued, and its first clean airing stamps `HeardAtSeconds` with the second that airing ends (its start plus `FrequencyState.EstimateAirtimeSeconds`); a later re-ask does not move it.
+
+The controller AI neither answers a request nor counts it as unanswered until `IsHeardBy` holds: not unheard, not awaiting the air, and the airing over. A request that waits for no airing, a monitoring pilot's silent call among them, counts as heard from when it was asked.
 
 The training DTO hides what the student has not heard: `PendingPilotRequest` is null while the request is unheard, and `HasMadeInitialContact` is false for an unacknowledged contact while `AircraftState.HasQueuedRecall` is set ([training-hub-contract.md](training-hub-contract.md)).
 
@@ -451,7 +457,7 @@ The radar-side proactive calls (`TickAirborneCheckIn`, `TickArrivalApproachReque
 
 Any other departure, one in its initial climb included, checks in with departure (AIM 5-2-9).
 
-`TickPendingRequests` (follow-ups) and both `PendingPilotTransmissions` drain gates (`SimulationEngine.TickPostPhysics`, `TickProcessor.BroadcastPilotTransmissions`) key on `PilotContacts.AnyAnswering`.
+`TickPendingRequests` (follow-ups) and the `PendingPilotTransmissions` drain gate (`SimulationEngine.DrainPilotTransmissionsInto`) key on `PilotContacts.AnyAnswering`.
 
 Known v1 limitations (tracked in `docs/plans/MAIN.md`): pilots with no tuned position share the student's frequency, whichever position answers them, and the voiced speech rate follows that frequency's load for every line; first-by-position-id wins between two same-type AI positions at one airport (no LC1/LC2 split).
 Pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-conformant on the pilot side; the AI Ground's own §2-1-17 transfer duty lands with the CA2 brain).
@@ -463,7 +469,7 @@ Pilots holding short self-switch to the tower without a `CT` (AIM 4-3-14.a-confo
 These ground call sites in the table above make their call through `MonitoringCall.Make`: the initial call-up, the hold-line ready-for-departure call, the lined-up call and the taxi-in request. While the mark stands, `PilotRequestTracker.TryQueueFollowUp` also holds an open request's follow-up. `Make` decides in this order:
 
 - A call to the student on a position other than the monitored one is made aloud (the delivery clearance request of a pilot monitoring an AI ground). The student holding the monitored position, or answering its calls, is that position.
-- Otherwise, when the answering or monitored position is AI-staffed, the call is made and its transmission dropped, so the pending request is recorded and the AI still serves the aircraft.
+- Otherwise, when the answering or monitored position is AI-staffed, the call is made and its transmission dropped, so the pending request is recorded, counts as heard at once, and the AI still serves the aircraft.
 - Otherwise it is withheld and `MonitorWithheldCallAtSeconds` records when it would first have been made. The hold-line and taxi-in calls are made once, `MonitoringCall.UnpromptedCallDelaySeconds` later, with the mark still set.
 
 `CT`, `FCA` and a new `MON` clear or replace the mark, as does `AircraftState.EndGroundMonitoring` on leaving the ground (`GroundFrame.LiftIntoAirTaxi`, a helicopter's air taxi, keeps it).
@@ -676,7 +682,7 @@ Pilot/PilotTransmission.cs     # Record: Callsign, Text, SpeechText, SourceKind,
 Pilot/PilotTransmissionLines.cs # The terminal forms of a garbled line, shared by every host: BlockedStudentLine ("(blocked)"), MarkGarbled and GarbledRpoLine.
 Pilot/AircraftLastPilotTransmission.cs # The latest line an aircraft spoke (Text, SpeechText, Kind, SourceKind, CanonicalAirtimeSeconds, AtSeconds), `AircraftState.LastPilotTransmission`, written at dequeue by `SimulationWorld.RecordLastPilotTransmission`; snapshot-serialized.
 Pilot/PilotSpeechRate.cs       # Static LoadFactor(FrequencyLoadBand): the factor the client multiplies its Speech Speed by, 1.1 for Busy and 1.0 for Normal and Quiet.
-Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled.
+Pilot/PilotPendingRequest.cs   # Snapshot-serialized pending pilot request model for solo-training follow-up reminders; Unheard marks a request whose line went out garbled; AwaitingAir and HeardAtSeconds say when a controller has heard it (IsHeardBy).
 Pilot/ImplicitBravoClearance.cs # Solo only: decides whether a heading/DCT/pattern entry/approach clearance implies a Class B clearance (waiting pilot, 120/300 s level ray, airport inside a Bravo); CaptureWait runs before dispatch (ActionArms.Aviation), TryGrant in ApplyPostDispatch grants the Class B clearance (per Class B, AircraftState.GrantBravoClearance) and the readback clause; GrantExplicit / ResolveCleared serve CLBRV; ApplyRemainOutside / ResolveRemainOutside / FindRemainOutsideConflict serve RMOB. See docs/airspace-database.md.
 Pilot/BravoCap.cs              # Record: the solo pilot's own cap beneath a Class B shelf while a phase runs (area, shelf volume id, cap ft MSL, prior ceiling and target altitude); `AircraftState.BravoCap` owns it and alone writes the ceiling for it. See docs/airspace-database.md "In-phase Class B cap".
 Pilot/BravoCapScope.cs         # Static: who the cap applies to (airborne VFR, any running phase but a military route, aerial refuelling or the boundary hold; a surface-area departure is treated as cleared), the shelf it sits under (FindCappingVolume, ShelvesAlongTrack), the controller assignment it cannot let the pilot fly (ConflictingAssignment) and why it ends (ReleaseReason).

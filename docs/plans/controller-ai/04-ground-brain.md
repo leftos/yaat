@@ -78,7 +78,7 @@ would obscure v1 signal.
 
 ## CA1 implementation notes (2026-09-01)
 
-- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers, every crossing rule 2 would clear and every transfer to Local rule 5 owes.
+- **Request queue** — `GroundRequestQueue` is derived from the jurisdiction each tick, never stored. Its entries are every open pilot request Ground answers and has heard, every crossing rule 2 would clear and every transfer to Local rule 5 owes.
 
   `GroundBrain` walks it in order and asks each entry's owning rule to serve it; pacing lets only the first transmission through. Watchdogs run before the walk.
 
@@ -91,9 +91,9 @@ would obscure v1 signal.
   5. Any other taxi request (a stand, spot or ramp).
   6. A pushback request.
 
-  Within a tier crossings and transfers come first, by distance to the bar, then pilot requests by first ask; the callsign breaks ties. A request first asked more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
+  Within a tier crossings and transfers come first, by distance to the bar, then pilot requests by when their call was heard; the callsign breaks ties. A request heard more than `AgePromotionSeconds` = 300 s ago ranks one tier higher, once.
 
-  The think time of an answer to a pilot request runs from its first ask (`AiRuleScope.TryAnswer`), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
+  The think time of an answer to a pilot request runs from when its call was heard (`AiRuleScope.TryAnswer`; `PilotPendingRequest.ControllerHeardAtSeconds`, the end of its first clean airing), which never transmits on the tick the rule first notices the request. A push waits silently while an earlier pushback asker on the same ramp area is still inside its think time.
 
   A held pushback reserves what it waits for ("Stage B: reservations" below); any other held entry reserves nothing, and an entry that takes nothing reserved is still served while it waits.
 - **Rule 0** — `PushOffStandRule`: a jet or turboprop's pushback request from a push-back stand ⇒ `PUSH` to a target of the stand's plan that the live check grades Clear, one push at a time per ramp area, else `STBY`; a standby held by a same-ramp pusher or an inbound alley taxier carries its reason, naming the traffic by operator and type with its stand and the stand's noun (`STBY company B738 pushing off gate S5`), and one with no clear target is bare.
@@ -127,7 +127,7 @@ would obscure v1 signal.
 
   A hopeless push (no push plan, or no target blocked by something that can clear: an aircraft parked waiting on it, one with no open request or one Ground has given up on cannot) reserves nothing and opens `PushbackHeld` at its first standby.
 
-  Any other held push opens `PushbackHeld` at its first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from its first ask.
+  Any other held push opens `PushbackHeld` at its first standby once the request is `PushOffStandRule.PushbackHeldAgeSeconds` (600 s) old, counted from when its call was heard.
 
   A taxi request passed over because the position could not transmit, and still unanswerable when next reached (no runway in use; the requested stand taken and no other fitting), gets a plain `STBY`, once per asking (`TaxiDeferrals`). A deferral is forgotten once its aircraft leaves Ground's jurisdiction.
 - **Taxi route check** (YAAT-4431) — rules 1 and 4 answer through `TaxiChooser`. Every taxi it issues is a `TAXI` naming the taxiways (`TAXI T U W 30`, `TAXI W U TE @29`), or the bare destination when the route names none. A last taxiway that is a numbered variant of the one before it is left out for a full-length departure (`W1` for 30, 7110.65 3-7-2), as long as the shorter words drive the same route. An intersection departure names it, and a lettered one is always named (`TAXI C B 28R`).
