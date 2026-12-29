@@ -81,13 +81,6 @@ internal static class RouteRows
         };
     }
 
-    /// <summary>A route the aircraft is not on yet, seen from its first leg, with nothing said of when it is driven.</summary>
-    /// <param name="route">The route; at least one segment.</param>
-    /// <param name="position">Where the aircraft is.</param>
-    /// <param name="layout">The ground layout the route is on.</param>
-    /// <returns>The route.</returns>
-    public static FieldRoute CandidateOf(TaxiRoute route, LatLon position, AirportGroundLayout layout) => RowOf(route, 0, position, layout);
-
     /// <summary>A route to keep, none of it driven, with nothing said of where its aircraft is.</summary>
     /// <param name="route">The route.</param>
     /// <param name="layout">The ground layout the route is on.</param>
@@ -95,10 +88,20 @@ internal static class RouteRows
     public static FieldRoute NotDriven(TaxiRoute route, AirportGroundLayout layout) => new(LegsOf(route, layout), BarsOf(route), 0, 0);
 
     /// <summary>
+    /// A route the aircraft would drive from where it is, none of it driven and nothing said of when it starts. One with no segments,
+    /// for an aircraft that already stands where it goes, has no legs.
+    /// </summary>
+    /// <param name="route">The route.</param>
+    /// <param name="position">Where the aircraft is.</param>
+    /// <param name="layout">The ground layout the route is on.</param>
+    /// <returns>The route.</returns>
+    public static FieldRoute CandidateOf(TaxiRoute route, LatLon position, AirportGroundLayout layout) => RowOf(route, 0, position, layout);
+
+    /// <summary>
     /// A route as seen from a position, with nothing said of when it is driven. How much of it is driven is the end of the segment in
     /// progress less the straight distance from the position to there.
     /// </summary>
-    /// <param name="route">The route; at least one segment.</param>
+    /// <param name="route">The route.</param>
     /// <param name="segment">The index of the segment in progress; the segment count or more on a finished route.</param>
     /// <param name="position">Where the aircraft is.</param>
     /// <param name="layout">The ground layout the route is on.</param>
@@ -109,7 +112,7 @@ internal static class RouteRows
         int driven = Math.Clamp(segment, 0, legs.Count);
         if (driven == legs.Count)
         {
-            return new FieldRoute(legs, BarsOf(route), driven, legs[^1].EndFt);
+            return new FieldRoute(legs, BarsOf(route), driven, (legs.Count == 0) ? 0 : legs[^1].EndFt);
         }
 
         DirectionalEdge edge = route.Segments[driven].Edge;

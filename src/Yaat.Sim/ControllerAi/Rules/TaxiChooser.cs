@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.ControllerAi.Routes;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Phases.Ground;
@@ -66,10 +67,10 @@ internal static class TaxiChooser
     public const double HeldRecheckSeconds = 5.0;
 
     /// <summary>A reroute costing at most this much more than the shortest route is taken, seconds.</summary>
-    public const double RerouteMaxExtraSeconds = 60.0;
+    public const double RerouteMaxExtraSeconds = RerouteBounds.MaxExtraSeconds;
 
     /// <summary>A reroute costing at most this many times the shortest route is taken.</summary>
-    public const double RerouteMaxFactor = 1.5;
+    public const double RerouteMaxFactor = RerouteBounds.MaxFactor;
 
     /// <summary>A reroute leaving more than this off the aircraft's heading turns it about, and is not taken, degrees.</summary>
     public const double AboutTurnDeg = 100.0;

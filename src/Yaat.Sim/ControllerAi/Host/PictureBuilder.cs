@@ -175,7 +175,10 @@ internal static class PictureBuilder
             deferral.IsControllerAi
         );
 
-    private static FieldDirection DirectionOf(TrueHeading heading)
+    /// <summary>A heading as the core compares directions.</summary>
+    /// <param name="heading">The heading.</param>
+    /// <returns>The unit vector along it.</returns>
+    public static FieldDirection DirectionOf(TrueHeading heading)
     {
         (double east, double north) = Math.SinCos(heading.ToRadians());
         return new FieldDirection(east, north);

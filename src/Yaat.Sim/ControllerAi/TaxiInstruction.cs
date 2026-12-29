@@ -25,7 +25,11 @@ internal sealed record PlannedTaxi(TaxiRoute Route, TaxiDestination Destination)
 internal sealed record TaxiWording(AiRuleScope Scope, AircraftState Aircraft, AirportGroundLayout Layout, PlannedTaxi Planned);
 
 /// <summary>An explicit taxi clearance (<c>TAXI T U W 30</c>) and the route it resolves to.</summary>
-internal sealed record ExplicitTaxi(string Canonical, TaxiRoute Resolved);
+internal sealed record ExplicitTaxi(string Canonical, TaxiRoute Resolved)
+{
+    /// <summary>The taxiways it names, in order; empty when it names the destination alone.</summary>
+    public required IReadOnlyList<string> Taxiways { get; init; }
+}
 
 /// <summary>
 /// The taxi clearances AI Ground issues, each with the exact route it gives: resolved as the dispatcher resolves the command, with
@@ -154,7 +158,7 @@ internal static class TaxiInstruction
         }
 
         TaxiRoute? route = GroundCommandHandler.ResolveTaxiRoute(aircraft, taxi, layout, DispatchOf(scope));
-        return ((route is not null) && EndTogether(route, planned.Route)) ? new ExplicitTaxi(canonical, route) : null;
+        return ((route is not null) && EndTogether(route, planned.Route)) ? new ExplicitTaxi(canonical, route) { Taxiways = taxiways } : null;
     }
 
     /// <summary>

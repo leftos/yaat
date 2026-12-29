@@ -1598,6 +1598,9 @@ Where a taxi route about to be issued meets another aircraft: a head-on, an occu
 **Route number**:
 The name the picture gives the taxi route an aircraft is assigned, which may be another than the one it drives: kept while the route is, extensions included, 0 for none, and compared for equality only (`AircraftPicture.RouteNumber`, `RouteRows.NumberOf`).
 
+**Route service**:
+The host's search for taxi routes as the core asks it (`IRouteSearch`, `Host/RouteService`): it finds a route and puts it into words.
+
 **Runway user**:
 One aircraft's use of a runway as the core sees it (`RunwayUser`): what it is doing on or over it and where, from which the crossing gate decides.
 
@@ -1618,6 +1621,9 @@ One aircraft's use of a runway's surface as a departure from that runway sees it
 
 **Takeoff gate**:
 The AI Tower's check of whether a departure may be cleared for takeoff now, giving every reason it may not and when each ends (docs/plans/controller-ai/14-tower-gates.md).
+
+**Ticket** (controller AI):
+The number the route service gives a route it found, good only with the service that gave it, so within one tick, and never saved or given twice (`RouteInMind.Ticket`).
 
 **Watch mode**:
 A person watching the controller AI work a room in the client, reading each command's reason and flagging moments for feedback (docs/plans/controller-ai/09-live-attach.md).

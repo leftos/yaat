@@ -338,15 +338,21 @@ public sealed record LeaderDeparture(
 ```csharp
 namespace Yaat.ControllerAi.Services;
 
-public sealed record RouteQuery(string AircraftId, TaxiGoal Goal, IReadOnlySet<(int From, int To)> ForbiddenMoves);
+public sealed record RouteQuery(
+    string AircraftId, TaxiGoal Goal, IReadOnlySet<(int From, int To)> ForbiddenMoves,
+    int? BetweenEndsOf);                                      // an earlier route's ticket: search between its ends
 public sealed record RouteInMind(int Ticket, FieldRoute Route);
-public sealed record WordedRoute(
-    IReadOnlyList<string> Taxiways, FieldRoute Route,        // the route those words give
-    bool AgainstTheFlow, IReadOnlyList<string> AvoidedTaxiways);
+public sealed record WordedRoute                              // required properties
+{
+    int Ticket;                                               // names the route the words give
+    IReadOnlyList<string> Taxiways; FieldRoute Route;         // the words and the route they give
+    bool AgainstTheFlow; IReadOnlyList<string> AvoidedTaxiways;
+    FieldDirection? LeavesToward;                             // null when the route has no legs
+}
 
 public interface IRouteSearch
 {
-    /// The host router's own route from where the aircraft stands; null when there is none. Never issued as it is.
+    /// The host router's route, from where the aircraft stands or between an earlier route's ends; null when there is none. Never issued as it is.
     RouteInMind? Find(RouteQuery query);
     /// The words for that route and the route the words give; null when no wording gives a route.
     WordedRoute? Word(RouteInMind route);
@@ -364,6 +370,10 @@ public interface IPushCheck
 }
 public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
+
+**As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; nothing calls it yet. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
+
+`StandbyCause` (section 5) still needs a cause for "no route in words"; neither the cause nor the enum is built. `FieldServices` is not built.
 
 - **Deterministic:** a service answers for the picture's instant, changes nothing, and gives the same answer to the same question within a tick. The core asks in a fixed order on one thread.
 - **Tickets** name a host route for the current tick only and are never saved. A `Taxi` instruction carries the one that was chosen, good for the tick in which the host applies it, for a host that cannot find a route from names. What the core remembers is the `FieldRoute`.
@@ -557,6 +567,7 @@ Notes on single steps:
 - **Step 5** is built, in parts. Part 1 is the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`.
 
   Part 2 is the picture carrying what the route check needs, and the core finding route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`). Part 3 makes `TaxiRouteConflicts` a shell over them and moves the issued taxi into `AircraftMemory`; `NearestSegment` and `TaxiSeconds` keep their bodies until the taxi choice moves.
+- **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`, with no caller yet.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
