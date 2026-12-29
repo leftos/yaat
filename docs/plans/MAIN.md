@@ -28,11 +28,11 @@
     - [ ] YAAT-4490 The AI's reasons say in one short line what it weighed
     - [ ] YAAT-4530 First live look at AI Ground: what the client showed
       - [ ] YAAT-4533 AI Ground says things about other traffic and crossings that are not true
-      - [/] YAAT-4534 One slow runway queue floods the terminal and the timeline with AI warnings
-      - [/] YAAT-4535 An arrival left on its runway exit for ten minutes raises no AI warning
-      - [ ] YAAT-4541 A departure sent to a person on Tower makes no ready call, and arrivals call Ground unasked
+      - [!] YAAT-4541 A departure sent to a person on Tower makes no ready call, and arrivals call Ground unasked
       - [ ] YAAT-4549 AI Ground taxis departures to a runway the room has not listed active without telling Tower
-      - [ ] YAAT-4550 AI Ground sends a departure to Tower before its last cleared crossing is done
+        - [ ] YAAT-4585 AI Ground asks Tower before it taxis a departure to a runway the room has not listed, and the AI Tower answers
+        - [ ] YAAT-4586 The student on Tower answers AI Ground's runway request with APREQ OK, UNABLE or STBY
+        - [ ] YAAT-4587 Light-aircraft pilots ask Ground for an intersection departure or another runway
   - [ ] YAAT-4216 AI Local: judge departure corridors from SID geometry, not runway spacing · ships when ready
   - [ ] YAAT-4217 AI Local: protect go-arounds across runways and issue traffic advisories and safety alerts · ships when ready
   - [ ] YAAT-4218 AI Local: releases through the rundown list, VFR departure handling and hand-off once turned · ships when ready
@@ -77,7 +77,7 @@
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
     - [ ] YAAT-4505 Shared words 3: pilots' read-backs
-    - [/] YAAT-4506 Shared words 4: pilots' own calls
+    - [ ] YAAT-4506 Shared words 4: pilots' own calls
   - [ ] YAAT-4521 AI Tower: a departure waiting to cross can still be passed over when arrivals keep closing its runway
   - [ ] YAAT-4528 Record where a departure turned away, so it owes no wake at a crossing it never reached · ships when ready
   - [ ] YAAT-4543 A pilot at the bar also refuses a takeoff clearance for traffic moving toward it or unable to clear
@@ -85,8 +85,9 @@
   - [ ] YAAT-4576 AI Ground routes San Francisco traffic one way when landing 28: A clockwise, B split at E
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
-  - [ ] YAAT-4579 A garbled repeat call closes and reopens the AI's unanswered-pilot warning
   - [ ] YAAT-4582 Split docs/controller-ai.md by subject · ships when ready
+  - [ ] YAAT-4589 AI Ground works Oakland's north field by the ruled flows: exits cleared first, C, D and J, a way to the Old T's picked per aircraft · ships when ready
+  - [ ] YAAT-4591 AI Ground crosses 28R twice from 28L at P to the Old T's, and finds no words from G to GA9 at Oakland
 
 ## Bug reports and feature requests
 
@@ -257,6 +258,8 @@
 - [ ] YAAT-1508 Synthesise a stand-in far hold bar for an offset crossing whose layout lacks one (943 R8)
 - [ ] YAAT-1514 Census stitched vs direct offset-crossing pairs after YAAT-921; strip :link from the shown current taxiway
 - [ ] YAAT-3445 Line-up route start node can land on another taxiway: cap the virtual approach or require a connected start node
+- [ ] YAAT-4588 TAXI C2 from A2 at Colorado Springs drives along runway 17R/35L to get there
+- [ ] YAAT-4590 An aircraft parked on OLD1 at Oakland shuts OLD2 behind it, both ways
 
 ## Ground commands: grammar and readbacks
 
@@ -2311,7 +2314,7 @@
 - [ ] YAAT-390 Name the app tools that verify a feature in its issue plan
 - [ ] YAAT-3819 Document checking a pair's yaat-server half against main before chasing a branch-only red
 
-### 3 Hygiene and tests (67/110 done)
+### 3 Hygiene and tests (69/110 done)
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
 - [ ] YAAT-3998 Split or map the oversized Yaat.Sim and client files agents re-read
 - [ ] YAAT-2304 Document the routed census regenerate (--env, --bring-tracked), never --local
@@ -2324,9 +2327,7 @@
 - [ ] YAAT-271 Use linear release add in the yaat-nextup profile; note test-all's silent test phase
 - [ ] YAAT-350 Correct three stale speech-pipeline comments and doc lines (LocalLlmService CUDA, ScenarioCallsignExtractor prompt, LM-Kit csproj note)
 - [ ] YAAT-422 Fix doc drift: PostPhysics step count, JsonIgnore field list, stray User Guide item
-- [ ] YAAT-472 Cut the context every yaat session and subagent loads: CLAUDE.md and the architecture index · ships when ready
 - [ ] YAAT-531 Re-read the four drifted docs the 2026-10-08 scan found outside YAAT-126
-- [ ] YAAT-579 Write yaat's agent overlays (docs/agents/implementer.md and siblings)
 - [ ] YAAT-1013 Boil settled mocks down to a decision record and a rebuild recipe
 - [ ] YAAT-1171 Run prek's cheatsheet check beside the build hook (priority groups) if timing shows a gain
 - [ ] YAAT-1389 Fix the tick-loop order in tick-loop.md and navigator.md; document DebugSink and the fresh-tree test ceiling
