@@ -505,7 +505,7 @@ A sidecar `standDepartureAreas` entry that classifies every stand on one side (l
 Ground aircraft stopped waiting for one another in a circle, none of which can leave it by itself. The ground conflict detector reports each to the RPO once and changes nothing (`GroundConflictDetector.WaitGraph.cs`, docs/conflict-and-visual-detection.md).
 
 **Wait graph** (AI Ground):
-The record of what each AI Ground hold waits on, waiter to aircraft, carried tick to tick (`GroundWaitGraph`); a **Reservation** never holds an aircraft its push reaches through any chain of these waits.
+The record of what each AI Ground hold waits on, waiter to aircraft, carried tick to tick (the core's `WaitGraph`, behind `GroundWaitGraph`); a **Reservation** never holds an aircraft its push reaches through any chain of these waits.
 _Avoid_: wait-for graph (the ground conflict detector's, see **Edge kind** and **Wait cycle**)
 
 **Wait on the stand**:
@@ -1537,6 +1537,9 @@ One controller's clock, frequency pacing and memory of each aircraft, with the n
 **Developer**:
 The person flagging an AI controller's decisions in watch mode or a coaching session; not "mentor" or "instructor", which are VATSIM roles.
 
+**Field frame**:
+The flat plane a ground layout's places are given to the core in, as feet east and north of the airport reference point (`FieldPoint`, `FieldFrame`).
+
 **Guard**:
 A check that vetoes an AI command at the moment of issue against the live world (a takeoff, landing or line-up-and-wait gate, the runway crossing gate), using the same separation predicates as the plan.
 
@@ -1556,7 +1559,7 @@ What an aircraft last did as a departure on a runway (a takeoff, touch-and-go, s
 Another aircraft that is, was or will be a departure, or uses the runway from its other end, as the judged departure sees it (`LeaderRow`): its wake facts, its use from the other end and its spacing ahead.
 
 **Leg (taxi route)**:
-One stretch of an assigned taxi route in the picture, ending at a place and a distance from the route's start (`RouteLeg`).
+One stretch of an assigned taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
 
 **Picture**:
 The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.

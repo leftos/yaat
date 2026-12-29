@@ -1,3 +1,4 @@
+using Yaat.ControllerAi.Waits;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
@@ -140,116 +141,35 @@ public sealed class GroundReservations
 /// </summary>
 public sealed class GroundWaitGraph
 {
-    private readonly Dictionary<string, WaitEdges> _edges = new(StringComparer.Ordinal);
+    private readonly WaitGraph _graph = new();
 
-    /// <summary>
-    /// Records what <paramref name="waiter"/> waits on now, written by the rule named <paramref name="owner"/>: the edges replace
-    /// the waiter's earlier ones (an aircraft has one request, so one rule waits for it); an empty set clears the owner's edges.
-    /// The graph keeps a copy of <paramref name="waitsOn"/>, so a later change to the caller's set never changes the edges.
-    /// </summary>
-    public void Set(string owner, string waiter, IReadOnlySet<string> waitsOn)
-    {
-        if (waitsOn.Count == 0)
-        {
-            Clear(owner, waiter);
-            return;
-        }
+    /// <inheritdoc cref="WaitGraph.Set(string, string, IReadOnlySet{string})"/>
+    public void Set(string owner, string waiter, IReadOnlySet<string> waitsOn) => _graph.Set(owner, waiter, waitsOn);
 
-        _edges[waiter] = new WaitEdges(owner, new HashSet<string>(waitsOn, StringComparer.Ordinal));
-    }
+    /// <inheritdoc cref="WaitGraph.Set(string, string, string)"/>
+    public void Set(string owner, string waiter, string holder) => _graph.Set(owner, waiter, holder);
 
-    /// <summary>
-    /// Records that <paramref name="waiter"/> waits on <paramref name="holder"/> alone, written by the rule named
-    /// <paramref name="owner"/>.
-    /// </summary>
-    public void Set(string owner, string waiter, string holder) => Set(owner, waiter, new HashSet<string>(StringComparer.Ordinal) { holder });
+    /// <inheritdoc cref="WaitGraph.Clear"/>
+    public void Clear(string owner, string waiter) => _graph.Clear(owner, waiter);
 
-    /// <summary>
-    /// Clears <paramref name="waiter"/>'s edges when the rule named <paramref name="owner"/> wrote them: its request is answered,
-    /// withdrawn or no longer held. Edges another rule wrote stay.
-    /// </summary>
-    public void Clear(string owner, string waiter)
-    {
-        if (_edges.TryGetValue(waiter, out WaitEdges? edges) && string.Equals(edges.Owner, owner, StringComparison.Ordinal))
-        {
-            _edges.Remove(waiter);
-        }
-    }
+    /// <inheritdoc cref="WaitGraph.KeepOwned"/>
+    public void KeepOwned(string owner, IReadOnlySet<string> stillItsOwn) => _graph.KeepOwned(owner, stillItsOwn);
 
-    /// <summary>
-    /// Clears the edges the rule named <paramref name="owner"/> wrote for every waiter not in <paramref name="stillItsOwn"/>: its
-    /// request no longer applies, or it left the position's jurisdiction.
-    /// </summary>
-    public void KeepOwned(string owner, IReadOnlySet<string> stillItsOwn)
-    {
-        List<string> dropped = [.. _edges.Where(kv => IsOwnedBy(kv.Value, owner) && !stillItsOwn.Contains(kv.Key)).Select(kv => kv.Key)];
-        foreach (string waiter in dropped)
-        {
-            _edges.Remove(waiter);
-        }
-    }
-
-    private static bool IsOwnedBy(WaitEdges edges, string owner) => string.Equals(edges.Owner, owner, StringComparison.Ordinal);
-
-    /// <summary>Drops the edges of every waiter not in <paramref name="present"/> (an aircraft that left the world).</summary>
-    public void KeepOnly(IReadOnlySet<string> present)
-    {
-        foreach (string gone in _edges.Keys.Where(waiter => !present.Contains(waiter)).ToList())
-        {
-            _edges.Remove(gone);
-        }
-    }
+    /// <inheritdoc cref="WaitGraph.KeepOnly"/>
+    public void KeepOnly(IReadOnlySet<string> present) => _graph.KeepOnly(present);
 
     /// <summary>Forgets every edge: a snapshot restore resets the brain.</summary>
-    public void Reset() => _edges.Clear();
+    public void Reset() => _graph.Reset();
 
     /// <summary>
     /// Every aircraft reached from <paramref name="direct"/> through any chain of waits, <paramref name="direct"/> included: the
     /// recorded edges, and each reached aircraft's yields as <paramref name="snapshot"/> shows them: an aircraft the ground conflict
     /// detector holds for another (<see cref="AircraftGroundOps.AutoYieldTarget"/>) or one ordered to give way to another
-    /// (<see cref="HoldDirective.YieldTarget"/>, <see cref="DeferredDispatch.GiveWayTarget"/>) waits on it.
-    /// Walked breadth first in ordinal callsign order with a visited set, so the set is the same on every run and a cycle ends
-    /// the walk.
+    /// (<see cref="HoldDirective.YieldTarget"/>, <see cref="DeferredDispatch.GiveWayTarget"/>) waits on it
+    /// (<see cref="WaitGraph.Reach"/>).
     /// </summary>
-    public HashSet<string> Reach(IReadOnlySet<string> direct, IReadOnlyList<AircraftState> snapshot)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var pending = new Queue<string>(direct.Order(StringComparer.Ordinal));
-        while (pending.TryDequeue(out string? next))
-        {
-            if (!seen.Add(next))
-            {
-                continue;
-            }
-
-            foreach (string callsign in WaitsOf(next, snapshot).Where(callsign => !seen.Contains(callsign)).Order(StringComparer.Ordinal))
-            {
-                pending.Enqueue(callsign);
-            }
-        }
-
-        return seen;
-    }
-
-    /// <summary>
-    /// What <paramref name="waiter"/> waits on now: its recorded edges, and the aircraft it yields to in
-    /// <paramref name="snapshot"/>.
-    /// </summary>
-    private IEnumerable<string> WaitsOf(string waiter, IReadOnlyList<AircraftState> snapshot)
-    {
-        if (_edges.TryGetValue(waiter, out WaitEdges? edges))
-        {
-            foreach (string callsign in edges.WaitsOn)
-            {
-                yield return callsign;
-            }
-        }
-
-        foreach (string yieldsTo in YieldTargetsOf(waiter, snapshot))
-        {
-            yield return yieldsTo;
-        }
-    }
+    public HashSet<string> Reach(IReadOnlySet<string> direct, IReadOnlyList<AircraftState> snapshot) =>
+        _graph.Reach(direct, callsign => YieldTargetsOf(callsign, snapshot));
 
     /// <summary>
     /// The callsigns <paramref name="callsign"/> yields to as <paramref name="snapshot"/> shows it: the ground conflict detector's
@@ -268,7 +188,4 @@ public sealed class GroundWaitGraph
             .Where(target => !string.IsNullOrEmpty(target))
             .Select(target => target!);
     }
-
-    /// <summary>One waiter's edges: the rule that wrote them and the callsigns it waits on.</summary>
-    private sealed record WaitEdges(string Owner, IReadOnlySet<string> WaitsOn);
 }

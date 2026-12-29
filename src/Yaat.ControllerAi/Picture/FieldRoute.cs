@@ -3,7 +3,23 @@ namespace Yaat.ControllerAi.Picture;
 /// <summary>One leg of a taxi route.</summary>
 /// <param name="To">The number of the place it ends at.</param>
 /// <param name="EndFt">How far its end is from the start of the route.</param>
-public sealed record RouteLeg(int To, double EndFt);
+public sealed record RouteLeg(int To, double EndFt)
+{
+    /// <summary>The number of the place it starts at.</summary>
+    public int From { get; init; }
+
+    /// <summary>Its own length, in feet: sums of these, leg by leg, not differences of <see cref="EndFt"/>.</summary>
+    public double LengthFt { get; init; }
+
+    /// <summary>The line it is driven along, in travel order: a curve as its chords, a bent straight through each bend.</summary>
+    public IReadOnlyList<FieldPoint> Shape { get; init; } = [];
+
+    /// <summary>The number of the place at the corner a curved leg cuts; null on a leg that cuts none.</summary>
+    public int? CornerNode { get; init; }
+
+    /// <summary>The straight distance from the leg's start to that corner, in feet; null on a leg that cuts none.</summary>
+    public double? CornerFt { get; init; }
+}
 
 /// <summary>A bar at the end of a leg.</summary>
 /// <param name="Leg">The leg's index in <see cref="FieldRoute.Legs"/>.</param>

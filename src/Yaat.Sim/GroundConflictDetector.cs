@@ -117,7 +117,7 @@ public static partial class GroundConflictDetector
     private const double RouteClearanceBoundFactor = 1.5;
 
     /// <summary>Chords per fillet arc when measuring route clearance; 8 keeps the sampling error well under a foot.</summary>
-    private const int ArcClearanceSamples = 8;
+    internal const int ArcClearanceSamples = 8;
 
     /// <summary>Step (ft) along the held aircraft's route when searching for its give-way stop (<see cref="GiveWayStop"/>).</summary>
     private const double GiveWayStopStepFt = 5.0;
