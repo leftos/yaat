@@ -1,6 +1,8 @@
 # Controller AI
 
-The controller AI (`src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver. Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md). This doc maps its files; the Task Index and the layers are in [architecture.md](architecture.md).
+The controller AI (`src/Yaat.Sim/ControllerAi/`) staffs positions the room leaves open: identity, the position resolver, staffing and jurisdiction, the anomaly ledger, the service and its sinks, and the ground brain with its taxi and crossing rules, pacing and runway-in-use resolver. Its design and open work are in [plans/controller-ai/README.md](plans/controller-ai/README.md).
+
+This doc maps its files; its task rows are in [architecture/controller-ai.md](architecture/controller-ai.md) and the layers in [architecture.md](architecture.md).
 
 ## File map
 

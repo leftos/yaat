@@ -2,7 +2,7 @@
 
 Per-file map of the root-level files of `src/Yaat.Sim/` and its small folders with no subsystem doc of their own (`Asdex/`, `Situation/`, `Training/`, `Logging/`, `Diagnostics/`): aircraft state and its satellites, flight physics, the conflict and ground detectors, visual detection.
 
-Aircraft performance, live traffic, weather and wind, and the landing files are in their subsystem docs' File maps ([aircraft-performance.md](aircraft-performance.md), [live-traffic.md](live-traffic.md), [weather-and-wind.md](weather-and-wind.md), [landing-and-runway-exit.md](landing-and-runway-exit.md)). The Task Index and the layers are in [architecture.md](architecture.md); how the aircraft model fits together is [aircraft-data-model.md](aircraft-data-model.md).
+Aircraft performance, live traffic, weather and wind, and the landing files are in their subsystem docs' File maps ([aircraft-performance.md](aircraft-performance.md), [live-traffic.md](live-traffic.md), [weather-and-wind.md](weather-and-wind.md), [landing-and-runway-exit.md](landing-and-runway-exit.md)). The layers are in [architecture.md](architecture.md), and its Areas table leads to the task rows; how the aircraft model fits together is [aircraft-data-model.md](aircraft-data-model.md).
 
 ## File map
 

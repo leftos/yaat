@@ -1,6 +1,6 @@
 # Test Map — where a behaviour is pinned, and where a new test belongs
 
-> The almanac of **classes of test**, keyed by subsystem the way [`architecture.md`](./architecture.md)'s Task Index is keyed. It answers two questions before you write a test: *is this behaviour already pinned somewhere?* and *which shape and folder does the new test take?*
+> The almanac of **classes of test**, keyed by subsystem much as the task rows are grouped by area ([`architecture.md`](./architecture.md), Areas). It answers two questions before you write a test: *is this behaviour already pinned somewhere?* and *which shape and folder does the new test take?*
 >
 > It is deliberately not a per-file listing (a listing rots on contact and is derivable with `rg`); each row names a shape, two to four representative files, what the shape pins, the harness it needs, and the placement rule.
 >
@@ -63,7 +63,7 @@ Every test in the repo is one of these. The subsystem index in §4 refers back t
 
 ## 4. Subsystem index
 
-Vocabulary follows the Task Index in [`architecture.md`](./architecture.md). "Shapes" refer to §3.
+Vocabulary follows the task rows in the area docs ([`architecture.md`](./architecture.md), Areas). "Shapes" refer to §3.
 
 | Subsystem (doc) | Shapes | Lives in | Representative classes | Add a new test here when… |
 |---|---|---|---|---|

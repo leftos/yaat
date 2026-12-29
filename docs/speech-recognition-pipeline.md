@@ -814,7 +814,7 @@ models).
 
 ## Related Docs
 
-- [`docs/architecture.md`](architecture.md) — the Task Index and layers; this doc's File map below lists the speech files.
+- [`docs/architecture/pilot-and-speech.md`](architecture/pilot-and-speech.md) — the speech task rows and test locations; [`docs/architecture.md`](architecture.md) has the layers. This doc's File map below lists the speech files.
 - [`docs/command-aliases/`](command-aliases/) — ATCTrainer and VICE alias data (`atctrainer-commands.json`, `vice-commands.json`, rebuilt by `build.py`).
 - [`COMMANDS.md`](../COMMANDS.md) — user-facing command reference.
 

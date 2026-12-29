@@ -1,6 +1,6 @@
 # Client file map
 
-Per-file map of the client projects `src/Yaat.Client.Core/`, `src/Yaat.Client.InputSynthesis/` and `src/Yaat.Client/` for the files no subsystem doc owns. A file a subsystem doc owns (radar and ground rendering, command input, context menus, settings, `MainViewModel`, speech, Discord, logging) is listed in that doc's File map instead; [README.md](README.md) lists them. The Task Index and the layers are in [architecture.md](architecture.md).
+Per-file map of the client projects `src/Yaat.Client.Core/`, `src/Yaat.Client.InputSynthesis/` and `src/Yaat.Client/` for the files no subsystem doc owns. A file a subsystem doc owns (radar and ground rendering, command input, context menus, settings, `MainViewModel`, speech, Discord, logging) is listed in that doc's File map instead; [README.md](README.md) lists them. The layers are in [architecture.md](architecture.md), and its Areas table leads to the task rows.
 
 ## File map
 

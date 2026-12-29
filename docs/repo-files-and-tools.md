@@ -2,7 +2,7 @@
 
 Per-file map of the repo root's scripts and agent files, the scripts under `tools/`, and the standalone CLI tools (`tools/Yaat.LayoutInspector`, `tools/stash-procedure.py`, `tools/build-surface-temp-data.py`, `tools/yaat-crc-config`).
 
-The speech sandbox is in [speech-recognition-pipeline.md](speech-recognition-pipeline.md), the Discord bot in [discord-integration.md](discord-integration.md), and the browser front-ends in [flight-strips.md](flight-strips.md) and [vtdls.md](vtdls.md). The Task Index and the layers are in [architecture.md](architecture.md).
+The speech sandbox is in [speech-recognition-pipeline.md](speech-recognition-pipeline.md), the Discord bot in [discord-integration.md](discord-integration.md), and the browser front-ends in [flight-strips.md](flight-strips.md) and [vtdls.md](vtdls.md). The layers are in [architecture.md](architecture.md), and its Areas table leads to the task rows.
 
 ## File map
 

@@ -46,8 +46,9 @@ as a symptom of something broader; they usually already suspect. Reproduce the
 instance, but prefer an assertion that catches the class ("no aircraft exceeds
 the ground turn rate during a fillet arc" over "this aircraft exits at K4").
 
-**1c.** Identify the affected code area and read the source. Open the subsystem
-doc from `docs/architecture.md`'s task index before exploring.
+**1c.** Identify the affected code area and read the source. Go from
+`docs/architecture.md`'s Areas table to the area doc, then the subsystem doc it
+links, before exploring.
 
 ## Step 2: Write the failing test FIRST
 

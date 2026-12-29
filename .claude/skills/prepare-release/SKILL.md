@@ -499,11 +499,11 @@ Apply **every** version bump decided in 2.6 — `<Version>` in `Directory.Build.
 
 ### 5.3 Update the file maps
 
-Add each new file to the owning subsystem doc's `## File map` (`docs/README.md` lists them), and update the `docs/architecture.md` Task Index or Layers when a new kind of change or a new project arrived (unless 3.2's doc updates already covered it).
+Add each new file to the owning subsystem doc's `## File map` (`docs/README.md` lists them), and update the task rows in the owning area doc (`docs/architecture/<area>.md`) when a new kind of change arrived, or the `docs/architecture.md` Layers for a new project (unless 3.2's doc updates already covered it).
 
 ### 5.4 Stage and commit
 
-Stage these explicit files only (no `git add -A`): `Directory.Build.props`, `CHANGELOG.md`, the renamed showcase if there is one, `docs/architecture.md` and each File-map doc if changed, **every user-facing doc updated in step 3.2** (e.g. `COMMANDS.md`, `docs/command-cheatsheet.json`, `docs/command-cheatsheet.html`, `USER_GUIDE.md`, `INSTALL.md`, etc.), and the screenshots reviewed in 3.3. List them explicitly so the user can audit before commit.
+Stage these explicit files only (no `git add -A`): `Directory.Build.props`, `CHANGELOG.md`, the renamed showcase if there is one, `docs/architecture.md`, each `docs/architecture/*.md` area doc and each File-map doc if changed, **every user-facing doc updated in step 3.2** (e.g. `COMMANDS.md`, `docs/command-cheatsheet.json`, `docs/command-cheatsheet.html`, `USER_GUIDE.md`, `INSTALL.md`, etc.), and the screenshots reviewed in 3.3. List them explicitly so the user can audit before commit.
 
 If the release commit is a partial commit of a dirty tree, follow the partial-commit protocol in `changelog-and-commit`'s `reference.md` ("Partial commits under prek") — stash the remainder including untracked files, commit with explicit paths, pop, then `git show --stat HEAD` to confirm nothing extra landed.
 

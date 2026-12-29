@@ -6,7 +6,9 @@
 
 ## Locating files
 
-→ **[`architecture.md`](./architecture.md)** — the entry point: the *Task Index* ("I need to change X, which files?", tasks mapped straight to the files in order of relevance), the layers, the integration footguns, where tests live, and the deep-docs list. **Read this first.**
+→ **[`architecture.md`](./architecture.md)** — the entry point: the [*Areas* table](./architecture.md#areas), the layers, the integration footguns that cross areas, the test projects and the deep-docs list. **Read this first.**
+
+The Areas table leads to the area doc that holds your task's row ("I need to change X, which files?", files in order of relevance), with that area's footguns and test locations.
 
 Per-file detail lives in each subsystem doc's `## File map` section: to find which doc lists a source file, or where to add a new file's entry, open the doc below that owns its folder. Files no subsystem doc owns are in the file-map docs at the end of the list.
 

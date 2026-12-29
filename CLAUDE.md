@@ -44,11 +44,13 @@ Read log files first before speculating about runtime errors:
 
 ## Architecture
 
-> **Architecture entry point: [`docs/architecture.md`](docs/architecture.md)** (Task Index, Layers, Integration Footguns, test locations, Deep docs). Per-file detail lives in each subsystem doc's `## File map`, listed in [`docs/README.md`](docs/README.md). Keep the owning File map, and the Task Index or Layers when a task or a project changes, up to date before each commit (the `architecture-updater` agent checks them).
+> **Architecture entry point: [`docs/architecture.md`](docs/architecture.md)** (Areas, Layers, cross-area footguns). Each area doc in `docs/architecture/` holds its task rows, footguns and test locations, and links its subsystem docs.
 >
-> **Exploring the codebase?** Start from the docs map ([`docs/README.md`](docs/README.md) → `architecture.md` Task Index → the matching subsystem doc), not source from scratch. When delegating exploration to a subagent, use the user-level `Explore` agent (it follows this docs-first protocol automatically); otherwise put "read `docs/architecture.md` + the relevant `docs/*.md` first" in the agent's prompt.
+> Per-file detail lives in each subsystem doc's `## File map`, listed in [`docs/README.md`](docs/README.md). Keep the owning File map, and the area doc's task rows or the index's Layers when a task or a project changes, up to date before each commit (the `architecture-updater` agent checks them).
+>
+> **Exploring the codebase?** Start from the docs map ([`docs/README.md`](docs/README.md) → `architecture.md` Areas → the area doc → the subsystem doc), not source from scratch. When delegating exploration to a subagent, use the user-level `Explore` agent (it follows this docs-first protocol automatically); otherwise put "read `docs/architecture.md`, the area doc and the relevant `docs/*.md` first" in the agent's prompt.
 
-Subsystem docs: before exploring or editing a subsystem, open its doc from [docs/README.md](docs/README.md) (Subsystem docs, Reference material, Reference repos), then the docs/architecture.md Task Index.
+Subsystem docs: before exploring or editing a subsystem, go from the docs/architecture.md Areas table to the area doc, then the subsystem doc; [docs/README.md](docs/README.md) lists them all (Subsystem docs, Reference material, Reference repos).
 
 **Yaat.Sim** is shared by every client project and by yaat-server.
 

@@ -1,6 +1,6 @@
 # Client settings, View menu and layouts
 
-How the desktop client's configuration surfaces fit together: the Settings window, Scenario defaults against the session flyout, the Import / Export hub, the View menu and its hotkeys, and layouts. It records the design rulings a change to any of them keeps; the files to open for a given change are in [`architecture.md`](architecture.md)'s Task Index, and the user-facing description is in [`../USER_GUIDE.md`](../USER_GUIDE.md).
+How the desktop client's configuration surfaces fit together: the Settings window, Scenario defaults against the session flyout, the Import / Export hub, the View menu and its hotkeys, and layouts. It records the design rulings a change to any of them keeps; the files to open for a given change are in the task rows of [`architecture/client-settings-and-windows.md`](architecture/client-settings-and-windows.md), and the user-facing description is in [`../USER_GUIDE.md`](../USER_GUIDE.md).
 
 ## Settings window
 
@@ -192,7 +192,9 @@ Copying view settings from the loaded scenario is a source in the Apply Layout d
 - **A new preference key needs a bundle decision.** Place it in `BundledRules` with a validation rule, or in `UnbundledKeys` with a reason; `SettingsBundlePreferencesTests.EverySettingsSectionPreference_IsAllowlistedOrNamedExcluded` fails until it is.
 - **A new view gets "Settings for this view…".** Its right-click menu appends `ViewSettingsMenu`'s item after the shared aircraft menu, pinned per view by `ViewSettingsMenuTests`.
 - **A new View menu pop-out gets an item under Windows.** `ViewMenuPopOutTests.ViewMenu_HasAPopOutItemForEveryDockablePanel` fails otherwise, and an item with a hotkey shows it (`ViewMenu_PopOutAndBarItems_ShowTheirCurrentHotkey`).
-- **A new hotkey is a preference plus a keybind descriptor.** Its `UserPreferences` field and its entry in the view model's keybind list give it its Keys row, its search entry, its clash check and its reset; dispatch goes through `WindowHotkeys` (the Task Index row "Add or rebind a configurable hotkey"). Every configurable hotkey, take control and quick bookmark included, dispatches there, never in `MainWindow.OnKeyDown`: a key matched only in the main window is dead whenever its panel is popped out.
+- **A new hotkey is a preference plus a keybind descriptor.** Its `UserPreferences` field and its entry in the view model's keybind list give it its Keys row, its search entry, its clash check and its reset; dispatch goes through `WindowHotkeys` (the task row "Add or rebind a configurable hotkey" in [architecture/client-settings-and-windows.md](architecture/client-settings-and-windows.md)).
+
+  Every configurable hotkey, take control and quick bookmark included, dispatches there, never in `MainWindow.OnKeyDown`: a key matched only in the main window is dead whenever its panel is popped out.
 - **A new session setting is decided as a default or room-only.** A room setting either gets a Scenario defaults control in the same form as the flyout's, or a line in the "Room only" card.
 
 ## File map

@@ -150,7 +150,7 @@ git -C "$YAAT" push --force-with-lease origin pr-<PR>:<head-branch>
 
 Resolve it as `/ship-to-main` Phase 2 does: keep both sides, placing the bot's `## Unreleased` block above the newest release header and leaving `main`'s released sections untouched; confirm with `rg -n '^(<<<<<<<|=======|>>>>>>>)' CHANGELOG.md` that no markers remain; then `git add --resolved CHANGELOG.md` (a refusal means markers remain: resolve them, never fall back to a plain `git add`) and `git rebase --continue`.
 
-The same rule covers `docs/plans/*.md`, `docs/architecture.md` and a subsystem doc's `## File map` section when both sides only added lines — keep `main`'s lines first, then the PR's; a block with a removal or a rewritten heading is resolved by hand.
+The same rule covers `docs/plans/*.md`, `docs/architecture.md`, `docs/architecture/*.md` and a subsystem doc's `## File map` section when both sides only added lines — keep `main`'s lines first, then the PR's; a block with a removal or a rewritten heading is resolved by hand.
 
 The rebase may run from the session worktree: `pr-<PR>` is checked out nowhere else, and only `checkout main` is the trap (Trap 6).
 
