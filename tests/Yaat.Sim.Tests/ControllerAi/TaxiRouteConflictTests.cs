@@ -47,6 +47,24 @@ public class TaxiRouteConflictTests
     }
 
     [Fact]
+    public void TrafficFor_WithALayoutTheAskerIsNotOn_Throws()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Oak oak = NewOak();
+        AircraftState asker = AskerAtTS1(oak);
+        AiRuleScope scope = ScopeOf(oak, asker);
+        AirportGroundLayout elsewhere = SfoLayout();
+
+        ArgumentException thrown = Assert.Throws<ArgumentException>(() => TaxiRouteConflicts.TrafficFor(scope, asker, elsewhere));
+
+        Assert.Equal("layout", thrown.ParamName);
+    }
+
+    [Fact]
     public void PassedSegments_NeverCount()
     {
         if (_zoa is null)

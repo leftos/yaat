@@ -110,7 +110,12 @@ internal static class PictureBuilder
             TaxiSpeedKts = CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(aircraft.AircraftType)),
         };
 
-    private static AircraftPicture AircraftOf(AiRuleScope scope, AircraftState aircraft, DeparturePosition nextPositions)
+    /// <summary>One aircraft's row of the picture.</summary>
+    /// <param name="scope">The rule scope of the tick.</param>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <param name="nextPositions">Finds the position that works a departure next.</param>
+    /// <returns>The row.</returns>
+    public static AircraftPicture AircraftOf(AiRuleScope scope, AircraftState aircraft, DeparturePosition nextPositions)
     {
         AirportGroundLayout? layout = aircraft.IsOnGround ? scope.Tick.LayoutFor(aircraft) : null;
         FieldRoute? route = RouteRows.RouteOf(aircraft, layout);

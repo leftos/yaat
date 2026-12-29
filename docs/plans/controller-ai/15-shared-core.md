@@ -20,7 +20,7 @@ The dividing question is: would a different game's controller need this decision
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved. Built: Local's conductor (`Rules/LocalConductor`); `LocalBrain` runs the watchdogs, calls it, and words and sends what it returns |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
-| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), and the route conflicts (`Routes/RouteConflicts`), which nothing in Yaat.Sim calls yet |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), and the route conflicts (`Routes/RouteConflicts`; `TaxiRouteConflicts` is its shell, keeping the nearest segment and the taxi time until the taxi choice moves) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built (Yaat.Sim keeps all four as shells) |
@@ -440,11 +440,11 @@ An instruction with no report at all by its deadline counts as refused. An accep
 
 **As built so far:** a `Desk` per position holds its `Pacing` and reaches its `AircraftMemory` records through `IAircraftMemories`.
 
-An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), and the bar and time of the crossing last cleared or asked for.
+An `AircraftMemory` holds the thinking rule, the instruction in flight with its deadline, the awaited numbers, the retry ledger, the standing instruction, the rules that have seen the aircraft, the last intent (`AircraftIntent`), the bar and time of the crossing last cleared or asked for, and the taxi issued that the aircraft has not been assigned yet (`RememberedTaxi`).
 
 A standing instruction is one a core rule gave; its rule does not act for the aircraft again until it is refused, dropped or cleared. The "handed to Local" intent is read from it. `Desk.TryGive` gives an instruction that does not stand, as Ground's `Cross` is.
 
-Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
+Yaat.Sim keeps each memory inside its `AiAircraftMemo` (`Host/MemoTable.cs`), beside what the rules outside the core read; the memo's `IssuedTaxi` keeps the route itself, and setting it is what writes the core's copy. `IAircraftMemories` goes at step 14. `TeamState` and saving are not built.
 
 ```csharp
 public sealed record TeamState(
@@ -554,9 +554,9 @@ Notes on single steps:
 - **Step 3** keeps the "handed to departure" mark as the standing instruction of `AircraftMemory`, which `HandToDepartureRule` clears when the role changes.
 - **Step 3** changes the jitter's values, so the soak comparison restarts from its commit.
 - **Step 4** keeps `HandToLocalRule` and `TaxiRouteProgress` as shells: the picture carries each aircraft's place and assigned route (`Host/RouteRows`), and the core reads the next bar (`Routes/RouteAhead`). `CabStaffing` stays in Yaat.Sim. The Ground request queue still ranks the transfer among the position's other work, so `HandToLocal` runs in parts: a pass over the position's aircraft, then each due transfer at its turn.
-- **Step 5** is built in parts. Part 1 is done: the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`. Those leg members are filled ahead of their readers, which come with the route conflicts and the issued taxi in the next parts.
+- **Step 5** is built, in parts. Part 1 is the wait graph, the flat geometry (`FieldPoint`, `FieldMath`, `Host/FieldFrame`) and the route leg's `From`, `LengthFt`, `Shape`, `CornerNode` and `CornerFt`.
 
-  Part 2 is done: the picture carries what the route check needs, and the core finds route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`) beside `TaxiRouteConflicts`, which still serves every caller. Part 3 switches the callers to the core.
+  Part 2 is the picture carrying what the route check needs, and the core finding route conflicts (`Routes/RouteConflicts`, `Routes/TimedRoute`, the issued taxi as `IssuedRoute`). Part 3 makes `TaxiRouteConflicts` a shell over them and moves the issued taxi into `AircraftMemory`; `NearestSegment` and `TaxiSeconds` keep their bodies until the taxi choice moves.
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
@@ -617,6 +617,7 @@ Fake services are tables from question to answer, and they fail on a question th
 | The core's flat polyline gives another clearance than `GroundConflictDetector.EdgeClearanceFt`, which itself walks an arc as chords (`ArcClearanceSamples`) | Compared on every OAK and SFO edge and along router routes (`FieldFrameComparisonTests`): the core is within the frame's scale error of the true distance. Today's clearance is off by up to about 0.07% of the way along a segment, because `GeoMath` projects and measures with different Earth sizes (YAAT-4510), so the nearest leg now and then differs near a shared node |
 | Two brains' worth of shells and `IAircraftMemories` outlive the migration | Step 14 removes them and `InternalsVisibleTo`. It is not optional |
 | Parallel steps collide in `AircraftPicture` and `PictureBuilder` | One row file per step. A property is added only with its reader |
+| The core tells an aircraft facing against a leg by a dot product in the flat frame | Accepted: within 0.01 degrees of square to the leg it may answer otherwise than a comparison of bearings |
 | The crossing gate loses a case when phases become rows | Its existing lander, back-taxi and holder tests run through the shell unchanged |
 
 ## Owner decisions

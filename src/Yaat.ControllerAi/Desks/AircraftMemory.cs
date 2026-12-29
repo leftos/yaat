@@ -1,10 +1,25 @@
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Routes;
 using Yaat.ControllerAi.Rules;
 
 namespace Yaat.ControllerAi.Desks;
 
+/// <summary>A taxi the controller issued, kept until the aircraft has been assigned a route since.</summary>
+/// <param name="Route">The route issued, none of it driven; each leg with its shape.</param>
+/// <param name="RouteNumberBefore">The number of the route the aircraft was assigned when it was issued; 0 when it had none.</param>
+/// <param name="IssuedAtSeconds">When it was issued, on the host's clock.</param>
+internal sealed record RememberedTaxi(FieldRoute Route, int RouteNumberBefore, double IssuedAtSeconds)
+{
+    /// <summary>Whether the aircraft has been assigned a route since, this taxi's or a newer one's.</summary>
+    /// <param name="routeNumber">The number of the route it is assigned now (<see cref="AircraftPicture.RouteNumber"/>).</param>
+    /// <returns>False while it has no route, or still the one from before.</returns>
+    public bool IsInstalled(int routeNumber) => (routeNumber != 0) && (routeNumber != RouteNumberBefore);
+}
+
 /// <summary>
 /// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
-/// rule whose instruction stands, the rules that have seen it, what was last done for it and the crossing that was about.
+/// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about and the taxi
+/// issued that it does not drive yet.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -54,6 +69,18 @@ internal sealed class AircraftMemory
 
     /// <summary>When a crossing was last asked for; kept once it is settled.</summary>
     public double CrossingAskedAtSeconds { get; set; }
+
+    /// <summary>The taxi last issued that the aircraft has not been assigned yet; null when there is none.</summary>
+    public RememberedTaxi? IssuedTaxi { get; set; }
+
+    /// <summary>
+    /// <see cref="IssuedTaxi"/> as the route check asks for it: in flight while nothing has been reported on the instruction given at
+    /// that very time.
+    /// </summary>
+    public IssuedRoute? IssuedRoute =>
+        (IssuedTaxi is { } issued)
+            ? new IssuedRoute(issued.Route, issued.IssuedAtSeconds, (InFlight is not null) && (IssuedAtSeconds == issued.IssuedAtSeconds))
+            : null;
 
     /// <summary>Notes what was just done for the aircraft. A transfer to the tower that stood may then be made again.</summary>
     /// <param name="intent">What was done.</param>

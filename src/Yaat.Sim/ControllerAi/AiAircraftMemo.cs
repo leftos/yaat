@@ -1,6 +1,7 @@
 using Yaat.ControllerAi;
 using Yaat.ControllerAi.Desks;
 using Yaat.ControllerAi.Rules;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 
@@ -30,10 +31,10 @@ public sealed record IssuedTaxi(TaxiRoute Route, TaxiDestination Destination, do
 
 /// <summary>
 /// What a brain remembers about one aircraft between ticks. The core's <see cref="AircraftMemory"/> holds the think time, the
-/// instruction in flight, the bounded-retry ledger, the mark of an instruction that stands, the last intent and the crossing asked
-/// for; this class adds what only the rules outside the core read: the watchdog's movement anchor, the issued and the held taxi,
-/// and the text of the last command. Never snapshotted; every field is re-derivable from world state or safe to
-/// reset — a reset costs timing (a think time restarts, a transfer may be repeated), never correctness.
+/// instruction in flight, the bounded-retry ledger, the mark of an instruction that stands, the last intent, the crossing asked
+/// for and the issued taxi as data; this class adds what only the rules outside the core read: the watchdog's movement anchor, the
+/// issued taxi's own route, the held taxi, and the text of the last command. Never snapshotted; every field is re-derivable from
+/// world state or safe to reset — a reset costs timing (a think time restarts, a transfer may be repeated), never correctness.
 /// </summary>
 public sealed class AiAircraftMemo
 {
@@ -44,9 +45,13 @@ public sealed class AiAircraftMemo
     public const double RetryBackoffSeconds = AircraftMemory.RetryBackoffSeconds;
 
     private AiCommandRequest? _lastRequest;
+    private IssuedTaxi? _issuedTaxi;
 
     /// <summary>The core's memory of the aircraft.</summary>
     internal AircraftMemory Memory { get; } = new();
+
+    /// <summary>The ground layout the aircraft is on, whose frame <see cref="IssuedTaxi"/>'s route is told to the core in.</summary>
+    internal AirportGroundLayout? GroundLayout { get; set; }
 
     /// <summary>Where the aircraft last made net progress, and when — the stuck-aircraft watchdog's anchor.</summary>
     public LatLon? MovementAnchor { get; set; }
@@ -88,9 +93,19 @@ public sealed class AiAircraftMemo
 
     /// <summary>
     /// The taxi clearance the brain issued the aircraft that it does not drive yet; null before one, after one the host rejected,
-    /// and once the aircraft has a newer route (<see cref="ForgetInstalledTaxi"/>).
+    /// and once the aircraft has a newer route (<see cref="ForgetInstalledTaxi"/>). Setting it is the one way the core's copy
+    /// (<see cref="AircraftMemory.IssuedTaxi"/>) changes.
     /// </summary>
-    public IssuedTaxi? IssuedTaxi { get; set; }
+    /// <exception cref="InvalidOperationException">A taxi is set and <see cref="GroundLayout"/> is not.</exception>
+    public IssuedTaxi? IssuedTaxi
+    {
+        get => _issuedTaxi;
+        set
+        {
+            Memory.IssuedTaxi = (value is null) ? null : RememberedOf(value);
+            _issuedTaxi = value;
+        }
+    }
 
     /// <summary>
     /// The first ask of the taxi request whose wait never ends by itself (<see cref="TaxiDecision.Hold"/>): held in a circle of waits
@@ -101,7 +116,7 @@ public sealed class AiAircraftMemo
     /// <summary>Forgets the issued taxi once <paramref name="aircraft"/> has been assigned its route or another's.</summary>
     public void ForgetInstalledTaxi(AircraftState aircraft)
     {
-        if ((IssuedTaxi is { } issued) && (aircraft.Ground.AssignedTaxiRoute is { } assigned) && !ReferenceEquals(assigned, issued.AssignedBefore))
+        if ((Memory.IssuedTaxi is { } issued) && issued.IsInstalled(RouteRows.NumberOf(aircraft)))
         {
             IssuedTaxi = null;
         }
@@ -155,6 +170,13 @@ public sealed class AiAircraftMemo
     {
         IssuedTaxi = null;
         return _lastRequest;
+    }
+
+    private RememberedTaxi RememberedOf(IssuedTaxi issued)
+    {
+        AirportGroundLayout layout =
+            GroundLayout ?? throw new InvalidOperationException("An issued taxi needs its ground layout; take the memo from AiRuleScope.MemoFor");
+        return new RememberedTaxi(RouteRows.NotDriven(issued.Route, layout), RouteRows.NumberOf(issued.AssignedBefore), issued.IssuedAtSeconds);
     }
 
     private static GroundIntent IntentOf(AircraftIntent intent) =>

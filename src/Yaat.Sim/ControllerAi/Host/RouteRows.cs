@@ -37,10 +37,13 @@ internal static class RouteRows
     /// </summary>
     /// <param name="aircraft">The aircraft.</param>
     /// <returns>0 without a route.</returns>
-    public static int NumberOf(AircraftState aircraft) =>
-        (aircraft.Ground.AssignedTaxiRoute is { } route)
-            ? Numbers.GetValue(route, _ => new RouteNumber(Interlocked.Increment(ref _lastNumber))).Value
-            : 0;
+    public static int NumberOf(AircraftState aircraft) => NumberOf(aircraft.Ground.AssignedTaxiRoute);
+
+    /// <summary>The number of an assigned route, as <see cref="NumberOf(AircraftState)"/> gives it.</summary>
+    /// <param name="assigned">The route; null for none.</param>
+    /// <returns>0 for none.</returns>
+    public static int NumberOf(TaxiRoute? assigned) =>
+        (assigned is null) ? 0 : Numbers.GetValue(assigned, _ => new RouteNumber(Interlocked.Increment(ref _lastNumber))).Value;
 
     /// <summary>
     /// Whether the aircraft is on a runway to land, roll out, line up or take off, by its phase. One that has left the runway and
@@ -77,6 +80,19 @@ internal static class RouteRows
             StartsInSeconds = IsStopped(aircraft) ? null : 0.0,
         };
     }
+
+    /// <summary>A route the aircraft is not on yet, seen from its first leg, with nothing said of when it is driven.</summary>
+    /// <param name="route">The route; at least one segment.</param>
+    /// <param name="position">Where the aircraft is.</param>
+    /// <param name="layout">The ground layout the route is on.</param>
+    /// <returns>The route.</returns>
+    public static FieldRoute CandidateOf(TaxiRoute route, LatLon position, AirportGroundLayout layout) => RowOf(route, 0, position, layout);
+
+    /// <summary>A route to keep, none of it driven, with nothing said of where its aircraft is.</summary>
+    /// <param name="route">The route.</param>
+    /// <param name="layout">The ground layout the route is on.</param>
+    /// <returns>The route.</returns>
+    public static FieldRoute NotDriven(TaxiRoute route, AirportGroundLayout layout) => new(LegsOf(route, layout), BarsOf(route), 0, 0);
 
     /// <summary>
     /// A route as seen from a position, with nothing said of when it is driven. How much of it is driven is the end of the segment in

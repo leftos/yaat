@@ -1,5 +1,7 @@
 using Xunit;
 using Yaat.ControllerAi.Desks;
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Routes;
 using Yaat.ControllerAi.Rules;
 
 namespace Yaat.ControllerAi.Tests;
@@ -184,6 +186,44 @@ public class AircraftMemoryTests
         memory.StopThinking("another");
         Assert.Null(memory.ThinkingRule);
     }
+
+    [Theory]
+    [InlineData(4, 0, false)]
+    [InlineData(4, 4, false)]
+    [InlineData(4, 5, true)]
+    [InlineData(4, 3, true)]
+    [InlineData(0, 0, false)]
+    [InlineData(0, 1, true)]
+    public void IssuedTaxi_IsInstalled_OnceTheAircraftHasAnotherRoute(int before, int now, bool isInstalled) =>
+        Assert.Equal(isInstalled, new RememberedTaxi(NoLegs, before, 5).IsInstalled(now));
+
+    /// <summary>The instruction in flight is the issued taxi's only when both were given at one time, and only until it is reported on.</summary>
+    [Theory]
+    [InlineData(5, false, true)]
+    [InlineData(6, false, false)]
+    [InlineData(5, true, false)]
+    public void IssuedRoute_IsInFlight_WhileItsOwnInstructionIs(double instructedAt, bool isReported, bool isInFlight)
+    {
+        var memory = new AircraftMemory { IssuedTaxi = new RememberedTaxi(NoLegs, 0, 5) };
+        memory.MarkIssued(1, instructedAt, 15);
+        if (isReported)
+        {
+            memory.Settle(Report(1, ReportKind.Carried), 7);
+        }
+
+        Assert.Equal(new IssuedRoute(NoLegs, 5, isInFlight), memory.IssuedRoute);
+    }
+
+    [Fact]
+    public void IssuedRoute_WithNoTaxiIssued_IsNone()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 5, 15);
+
+        Assert.Null(memory.IssuedRoute);
+    }
+
+    private static readonly FieldRoute NoLegs = new([], [], 0, 0);
 
     private static AircraftMemory RefusedOnceThenIssued(long number)
     {

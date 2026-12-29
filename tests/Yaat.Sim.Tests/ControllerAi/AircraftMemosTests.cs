@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation;
 
@@ -155,6 +156,83 @@ public class AircraftMemosTests
 
         Assert.Equal(["N1"], present);
         Assert.Equal(["N1"], memos.ByCallsign.Keys);
+    }
+
+    /// <summary>What the route check is told of an issued taxi is what the memo holds: set, installed, refused and set again.</summary>
+    [Fact]
+    public void IssuedTaxi_IsSeenByTheRouteCheck_UntilItIsInstalledOrRefused()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = Engine();
+        AirportGroundLayout layout = engine.ResolveGroundLayout(engine.FindAircraft(AiTestFixture.Callsign)!)!;
+        TaxiRoute issued = RouterRoutes.StandToRunway(layout);
+        LatLon start = issued.Segments[0].Edge.FromNode.Position;
+        LatLon end = issued.Segments[^1].Edge.ToNode.Position;
+        AircraftState asker = GroundRuleHarness.HoldingOnTheTaxiway(engine, layout, "N1", end, start);
+        AircraftState other = GroundRuleHarness.HoldingOnTheTaxiway(engine, layout, "N2", start, end);
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        var probe = new RuleProbe(engine, ground);
+        const double now = 100;
+        AiAircraftMemo memo = probe.Scope([asker, other], now).MemoFor(other);
+        var request = new AiCommandRequest(1, ground, other.Callsign, Canonical, new AiIntent("probe", "memo test"), null);
+        memo.MarkIssued(request, now, 15);
+        Assert.Null(Seen());
+
+        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        Assert.Same(issued, Seen());
+
+        memo.ForgetInstalledTaxi(other);
+        Assert.Same(issued, memo.IssuedTaxi?.Route);
+        Assert.Same(issued, Seen());
+
+        other.Ground.AssignedTaxiRoute = new TaxiRoute { Segments = [.. issued.Segments], HoldShortPoints = [] };
+        memo.ForgetInstalledTaxi(other);
+        Assert.Null(memo.IssuedTaxi);
+        other.Ground.AssignedTaxiRoute = null;
+        Assert.Null(Seen());
+
+        memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        Assert.Same(issued, Seen());
+        memo.ForgetRefused();
+        Assert.Null(memo.IssuedTaxi);
+        Assert.Null(Seen());
+
+        TaxiRoute? Seen() => Assert.Single(TaxiRouteConflicts.TrafficFor(probe.Scope([asker, other], now), asker, layout)).Route;
+    }
+
+    [Fact]
+    public void IssuedTaxi_SetWithoutAGroundLayout_Throws_AndKeepsWhatItHeld()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = Engine();
+        AirportGroundLayout layout = engine.ResolveGroundLayout(engine.FindAircraft(AiTestFixture.Callsign)!)!;
+        TaxiRoute issued = RouterRoutes.StandToRunway(layout);
+        LatLon start = issued.Segments[0].Edge.FromNode.Position;
+        LatLon end = issued.Segments[^1].Edge.ToNode.Position;
+        AircraftState asker = GroundRuleHarness.HoldingOnTheTaxiway(engine, layout, "N1", end, start);
+        AircraftState other = GroundRuleHarness.HoldingOnTheTaxiway(engine, layout, "N2", start, end);
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        var probe = new RuleProbe(engine, ground);
+        const double now = 100;
+        AiAircraftMemo memo = probe.Scope([asker, other], now).MemoFor(other);
+        memo.MarkIssued(new AiCommandRequest(1, ground, other.Callsign, Canonical, new AiIntent("probe", "memo test"), null), now, 15);
+        var held = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
+        memo.IssuedTaxi = held;
+        memo.GroundLayout = null;
+        var replacement = new TaxiRoute { Segments = [.. issued.Segments], HoldShortPoints = [] };
+
+        Assert.Throws<InvalidOperationException>(() => memo.IssuedTaxi = new IssuedTaxi(replacement, TaxiDestination.ToRunway("30"), now + 1, null));
+
+        Assert.Same(held, memo.IssuedTaxi);
+        Assert.Same(issued, Assert.Single(TaxiRouteConflicts.TrafficFor(probe.Scope([asker, other], now), asker, layout)).Route);
     }
 
     private static AiCommandRequest Issue(AircraftMemos memos, AiPositionConfig position, string callsign)

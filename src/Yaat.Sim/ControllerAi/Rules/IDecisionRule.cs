@@ -103,7 +103,13 @@ public sealed class AiRuleScope
             issued.Number
         );
 
-    public AiAircraftMemo MemoFor(AircraftState aircraft) => new MemoTable(Memos).MemoFor(aircraft.Callsign);
+    /// <summary>The aircraft's memo, a new one when there is none, with the ground layout the aircraft is on now.</summary>
+    public AiAircraftMemo MemoFor(AircraftState aircraft)
+    {
+        AiAircraftMemo memo = new MemoTable(Memos).MemoFor(aircraft.Callsign);
+        memo.GroundLayout = Tick.LayoutFor(aircraft);
+        return memo;
+    }
 
     /// <summary>A command's text, with the words of the reason a standby carries.</summary>
     private readonly record struct Wording(string Canonical, PilotSpeechText? StandbyWords);
