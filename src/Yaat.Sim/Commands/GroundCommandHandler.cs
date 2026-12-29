@@ -647,6 +647,12 @@ public static partial class GroundCommandHandler
         /// (<see cref="HoldShortAnnotator.IsBarLeavingRunway"/>), as an arrival's does on its exit.
         /// </summary>
         public IReadOnlyCollection<HoldShortPoint> UnsaidBars { get; init; } = [];
+
+        /// <summary>
+        /// The carried crossing's bar where the route only leaves that runway, one of <see cref="UnsaidBars"/>; null otherwise. The
+        /// pilot's readback passes it in silence too, unless the controller named that runway.
+        /// </summary>
+        public HoldShortPoint? CarriedLeavingBar { get; init; }
     }
 
     /// <summary>What settles a route's runway crossings beyond the aircraft, its layout and the route.</summary>
@@ -676,12 +682,18 @@ public static partial class GroundCommandHandler
         );
         TaxiRouteAutoCross.Apply(route, rules.AutoCrossRunwayMode, rules.ActiveRunways.For(groundLayout.AirportId));
         List<HoldShortPoint> unsaid = SilentBarsOf(leftRunwayBar, route, aircraft);
-        if ((carriedBar is not null) && !unsaid.Contains(carriedBar) && LeavesRunwayAt(groundLayout, route, carriedBar))
+        HoldShortPoint? leavingBar = ((carriedBar is not null) && LeavesRunwayAt(groundLayout, route, carriedBar)) ? carriedBar : null;
+        if ((leavingBar is not null) && !unsaid.Contains(leavingBar))
         {
-            unsaid.Add(carriedBar);
+            unsaid.Add(leavingBar);
         }
 
-        return new TaxiCrossings(implicitCrossLabel, leftRunwayBar) { StandingRunway = StandingRunwayOf(aircraft), UnsaidBars = unsaid };
+        return new TaxiCrossings(implicitCrossLabel, leftRunwayBar)
+        {
+            StandingRunway = StandingRunwayOf(aircraft),
+            UnsaidBars = unsaid,
+            CarriedLeavingBar = leavingBar,
+        };
     }
 
     /// <summary>Whether <paramref name="route"/> reaches <paramref name="bar"/> from its runway's side, leaving that runway.</summary>
@@ -713,9 +725,11 @@ public static partial class GroundCommandHandler
         // runway, or is landing on or exiting one (it must taxi past that runway's hold-short
         // bars to finish clearing the runway it just landed on, not hold short of the runway it
         // is leaving), and the new route's first runway crossing is for that same runway, a
-        // directed TAXI (one naming a destination or a further taxiway) authorizes that crossing,
-        // and the pilot readback states the crossing explicitly. A bare TAXI on the aircraft's own
-        // taxiway never reaches this point: IsBareTaxiOnOwnTaxiway refuses it before the route is built.
+        // directed TAXI (one naming a destination or a further taxiway) authorizes that crossing.
+        // The pilot readback states it, except at a bar the route only leaves that runway by, which
+        // is passed in silence unless the controller named the runway (ReadbackSilentBars). A bare
+        // TAXI on the aircraft's own taxiway never reaches this point: IsBareTaxiOnOwnTaxiway
+        // refuses it before the route is built.
         // A cleared crossing works the same way once stopping would leave part of the aircraft
         // past the runway's entry holding-position marking — its nose past it, whether the
         // crossing phase is running or the taxi has not yet handed over to it: a TAXI that leaves
@@ -1144,6 +1158,7 @@ public static partial class GroundCommandHandler
         {
             LeftRunwayBar = crossings.LeftRunwayBar,
             StandingRunway = crossings.StandingRunway,
+            CarriedLeavingBar = crossings.CarriedLeavingBar,
         };
         return CommandDispatcher.Ok(msg) with
         {
@@ -1642,6 +1657,12 @@ public static partial class GroundCommandHandler
         /// unless the clearance names it (<see cref="PhraseologyVerbalizer.TaxiRouteReadbackInputs.StandingRunway"/>). Null otherwise.
         /// </summary>
         public string? StandingRunway { get; init; }
+
+        /// <summary>
+        /// The bar the route only leaves a carried crossing's runway by (<see cref="TaxiCrossings.CarriedLeavingBar"/>), left unread
+        /// unless the clearance or a covered command names that runway. Null otherwise.
+        /// </summary>
+        public HoldShortPoint? CarriedLeavingBar { get; init; }
     }
 
     /// <summary>
@@ -1827,10 +1848,27 @@ public static partial class GroundCommandHandler
             new PhraseologyVerbalizer.RunwayEndChooser(source.Aircraft, layout, source.ActiveRunways)
         )
         {
-            SilentBars = SilentBarsOf(source.LeftRunwayBar, route, source.Aircraft),
+            SilentBars = ReadbackSilentBars(source, rebuild),
             StandingRunway = source.StandingRunway,
             BackTaxiRunway = BackTaxiRunway(asCleared, route, source),
         };
+    }
+
+    /// <summary>
+    /// The bars the readback passes in silence: <see cref="SilentBarsOf"/>, and the bar an aircraft still leaving a runway leaves
+    /// it by (<see cref="TaxiRouteReadbackSource.CarriedLeavingBar"/>), which nobody said it may cross, unless the clearance's
+    /// <c>CROSS</c> or a command <paramref name="rebuild"/> covers names that runway.
+    /// </summary>
+    private static List<HoldShortPoint> ReadbackSilentBars(TaxiRouteReadbackSource source, RouteReadbackCrossings rebuild)
+    {
+        List<HoldShortPoint> silent = SilentBarsOf(source.LeftRunwayBar, source.Route, source.Aircraft);
+        IEnumerable<string> cleared = [.. source.AsCleared.CrossRunways ?? [], .. rebuild.NamedRunways];
+        if ((source.CarriedLeavingBar is { } bar) && !cleared.Any(runway => HoldShortAnnotator.TargetMatches(bar.TargetName, runway)))
+        {
+            silent.Add(bar);
+        }
+
+        return silent;
     }
 
     /// <summary>
