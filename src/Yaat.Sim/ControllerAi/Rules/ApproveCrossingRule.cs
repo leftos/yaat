@@ -17,13 +17,24 @@ public sealed class ApproveCrossingRule : IDecisionRule
 
     public void Evaluate(AiRuleScope scope)
     {
-        List<string> fieldIds = [.. scope.Position.AirportIds.Where(id => !string.IsNullOrEmpty(id)).Select(NavigationDatabase.NormalizeAirport)];
         var checks = new TickCrossingChecks(scope.Tick);
-        foreach (
-            CoordinationSaid said in ApproveCrossing.Evaluate(scope.Position.PositionId, fieldIds, scope.Now, scope.Tick.Coordination.Ledger, checks)
-        )
+        Show(
+            scope,
+            checks,
+            ApproveCrossing.Evaluate(scope.Position.PositionId, FieldIdsOf(scope.Position), scope.Now, scope.Tick.Coordination.Ledger, checks)
+        );
+    }
+
+    /// <summary>The airports the position answers for, in the order it takes them.</summary>
+    internal static IReadOnlyList<string> FieldIdsOf(AiPositionConfig position) =>
+        [.. position.AirportIds.Where(id => !string.IsNullOrEmpty(id)).Select(NavigationDatabase.NormalizeAirport)];
+
+    /// <summary>Puts what the position says about each crossing on that crosser's terminal.</summary>
+    internal static void Show(AiRuleScope scope, TickCrossingChecks checks, IReadOnlyList<CoordinationSaid> said)
+    {
+        foreach (CoordinationSaid line in said)
         {
-            checks.Find(said.AircraftId)?.PendingWarnings.Add(CoordinationWords.For(scope.Position.Callsign, said));
+            checks.Find(line.AircraftId)?.PendingWarnings.Add(CoordinationWords.For(scope.Position.Callsign, line));
         }
     }
 

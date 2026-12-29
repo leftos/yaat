@@ -1,3 +1,6 @@
+using Yaat.ControllerAi.Coordination;
+using Yaat.ControllerAi.Rules;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 
 namespace Yaat.Sim.ControllerAi.Brains;
@@ -7,7 +10,8 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// the interphone (<see cref="ApproveCrossingRule"/>, 7110.65 §3-1-3), and hands each IFR departure off its
 /// airport's runways to departure control about half a mile past the runway end (<see cref="HandToDepartureRule"/>,
 /// 7110.65 §3-9-3.b.1), paced like a real frequency. Per-aircraft memos remember what was issued; last tick's outcomes
-/// settle them before any rule runs.
+/// settle them before any rule runs. The watchdogs run first; then the core runs the other two rules in their order
+/// (<see cref="LocalConductor"/>), and this class words and sends what they said.
 /// </summary>
 public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
 {
@@ -18,7 +22,7 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
         new HandoffUnacceptedRule(),
         new ConflictAlertInAiJurisdictionRule(),
     ];
-    private readonly ApproveCrossingRule _approveCrossing = new();
+    private readonly LocalConductor _conductor = new();
     private readonly HandToDepartureRule _handToDeparture = new();
     private readonly AircraftMemos _memos = new(position);
 
@@ -47,15 +51,34 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
             rule.Evaluate(scope);
         }
 
-        context.CurrentRule = _approveCrossing.Name;
-        _approveCrossing.Evaluate(scope);
-        context.CurrentRule = _handToDeparture.Name;
-        _handToDeparture.Evaluate(scope);
+        Conduct(scope);
     }
 
     public void Reset()
     {
         _memos.Clear();
         _handToDeparture.Reset();
+    }
+
+    private void Conduct(AiRuleScope scope)
+    {
+        AiTickContext context = scope.Tick;
+        var checks = new TickCrossingChecks(context);
+        int before = scope.Desk.IssuedThisTick.Count;
+        var tick = new LocalTick(
+            Position.PositionId,
+            ApproveCrossingRule.FieldIdsOf(Position),
+            scope.Now,
+            context.Coordination.Ledger,
+            checks,
+            () => _handToDeparture.PictureFor(scope),
+            rule => context.CurrentRule = rule
+        );
+        IReadOnlyList<CoordinationSaid> said = _conductor.Evaluate(tick, scope.Desk);
+
+        context.CurrentRule = ApproveCrossing.RuleName;
+        ApproveCrossingRule.Show(scope, checks, said);
+        context.CurrentRule = _handToDeparture.Name;
+        HandToDepartureRule.SendSince(scope, before);
     }
 }

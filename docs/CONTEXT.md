@@ -1539,7 +1539,7 @@ The text of an AI standby's reason as the command carries it after `STBY`, with 
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
 
 **Conductor**:
-The list of a position's rules in the order they run, which the core is to hold; until it moves, the brains in `Yaat.Sim` conduct (`GroundBrain`, `LocalBrain`; docs/plans/controller-ai/15-shared-core.md).
+The list of a position's rules in the order they run, which the core is to hold: Local's is there (`LocalConductor`), while `GroundBrain` still conducts in `Yaat.Sim` (docs/plans/controller-ai/15-shared-core.md).
 
 **Coordination bus**:
 The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger**). Unrelated to the STARS coordination channels of the RD lists.

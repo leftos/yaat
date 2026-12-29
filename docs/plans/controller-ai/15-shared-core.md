@@ -18,7 +18,7 @@ The dividing question is: would a different game's controller need this decision
 | Current file | Goes to | Note |
 |---|---|---|
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
-| `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved |
+| `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved. Built: Local's conductor (`Rules/LocalConductor`); `LocalBrain` runs the watchdogs, calls it, and words and sends what it returns |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
 | `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), and the route conflicts (`Routes/RouteConflicts`), which nothing in Yaat.Sim calls yet |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
@@ -499,7 +499,7 @@ Once per second of game time, after movement:
 4. **Apply** `Issued` in list order. Each gets a report, at the earliest on the next tick.
 5. **Show** `Coordination` and compare `OpenFindings` with your ledger, if you have one.
 
-**As built so far:** there is no `ControllerTeam` yet. Each Yaat.Sim brain starts its desk's tick and settles that position's outcomes on it, and each rule runs from the brain. `AiControllerService` passes the seed and the `InstructionNumbers` in `AiTickContext`.
+**As built so far:** there is no `ControllerTeam` yet. Each Yaat.Sim brain starts its desk's tick and settles that position's outcomes on it, and each rule runs from the brain, except that Local's crossing and departure rules run from the core's `LocalConductor`, which `LocalBrain` calls. `AiControllerService` passes the seed and the `InstructionNumbers` in `AiTickContext`.
 
 The gap after a transmission is a pure function of the seed, the position id and the position's transmission count, so no random stream is carried.
 
@@ -560,7 +560,7 @@ Notes on single steps:
 - **Step 7:** the picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
-- **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Part 2 is built: Ground's asking rule is in the core (`Rules/RunwayCrossing`), with `Host/CrossingAskRows` and `Host/TickCrossingChecks` reading the traffic for it, and `RunwayCrossingRule` as its shell. The Local conductor follows.
+- **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Part 2 is built: Ground's asking rule is in the core (`Rules/RunwayCrossing`), with `Host/CrossingAskRows` and `Host/TickCrossingChecks` reading the traffic for it, and `RunwayCrossingRule` as its shell. Part 3 is built: the Local conductor is in the core (`Rules/LocalConductor`, with its `LocalTick`), running the approving rule and then hand-to-departure, which completes the step.
 - **Step 12** keeps a `TakeoffGate.Evaluate` shell, which the takeoff gate tests in `Yaat.Sim.Tests` call. It added none of the `AircraftKind` properties marked 12: the rows carry what the gate reads.
 - **Step 12** leaves two lists of who uses a runway (`SurfaceUse`, `RunwayUser`) for step 14 to join.
 - **Step 13** is built. The core holds the rules and the tables; `Gates/{DepartureSpacing, LeadDeparture, OppositeDirection}` and `Host/LeaderRows` fill the leader rows.

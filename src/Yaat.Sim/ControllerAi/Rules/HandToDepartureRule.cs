@@ -54,6 +54,18 @@ public sealed class HandToDepartureRule : IDecisionRule
 
     public void Evaluate(AiRuleScope scope)
     {
+        TrafficPicture picture = PictureFor(scope);
+        int before = scope.Desk.IssuedThisTick.Count;
+        _rule.Evaluate(picture, scope.Position.PositionId, scope.Desk);
+        SendSince(scope, before);
+    }
+
+    /// <summary>
+    /// What the core rule reads this tick. Before building it, settles the departures already transferred; after, logs each
+    /// transfer due with no departure position. Called once a tick, before the core rule runs.
+    /// </summary>
+    internal TrafficPicture PictureFor(AiRuleScope scope)
+    {
         foreach (AircraftState aircraft in scope.Tick.Snapshot)
         {
             SettleTransferred(scope, aircraft);
@@ -61,8 +73,12 @@ public sealed class HandToDepartureRule : IDecisionRule
 
         TrafficPicture picture = PictureBuilder.Build(scope, _departure);
         LogMissingPositions(picture, scope.Position.PositionId, scope.Desk);
-        int before = scope.Desk.IssuedThisTick.Count;
-        _rule.Evaluate(picture, scope.Position.PositionId, scope.Desk);
+        return picture;
+    }
+
+    /// <summary>Words and issues what the desk gave out after its first <paramref name="before"/> instructions of the tick.</summary>
+    internal static void SendSince(AiRuleScope scope, int before)
+    {
         foreach (IssuedInstruction issued in scope.Desk.IssuedThisTick.Skip(before))
         {
             scope.Send(issued);
