@@ -39,19 +39,21 @@ internal static class PictureCheck
         CheckIds($"{nameof(RunwayPicture.Users)} of runway {runway.Id}", runway.Users.Select(user => user.AircraftId));
 
     /// <summary>
-    /// Checks that the question's lists are sorted by aircraft id, ordinal, with no aircraft twice in one, that no leader is the departure
-    /// itself, and that its numbers are finite.
+    /// Checks that the question's lists are sorted by aircraft id, ordinal, with no aircraft twice in one, that no leader and no row of
+    /// crossing traffic is the departure itself, and that its numbers are finite.
     /// </summary>
     /// <param name="question">The question.</param>
     /// <exception cref="ArgumentException">
-    /// A list is unsorted or repeats an aircraft, a leader is the departure itself, or a number is not finite.
+    /// A list is unsorted or repeats an aircraft, a leader or a row of crossing traffic is the departure itself, or a number is not finite.
     /// </exception>
     public static void Check(TakeoffQuestion question)
     {
         TakeoffRunway runway = question.Runway;
         CheckIds($"{nameof(TakeoffRunway.Arrivals)} to runway {runway.End}", runway.Arrivals.Select(arrival => arrival.AircraftId));
         CheckIds($"{nameof(TakeoffRunway.Surface)} of runway {runway.End}", runway.Surface.Select(use => use.AircraftId));
+        CheckIds($"{nameof(TakeoffRunway.CrossingClaimants)} of runway {runway.End}", runway.CrossingClaimants);
         CheckLeaders(question);
+        CheckCrossing(question);
         CheckNumber(nameof(TakeoffQuestion.NowSeconds), question.NowSeconds);
         CheckNumber(nameof(TakeoffQuestion.LagSeconds), question.LagSeconds);
         CheckNumber($"{nameof(TakeoffRunway.ArrivalCutoffNm)} of runway {runway.End}", runway.ArrivalCutoffNm);
@@ -134,6 +136,33 @@ internal static class PictureCheck
             CheckNumber($"{nameof(LeaderSpacing.DistanceSeconds)} of {leader.AircraftId}", leader.Ahead?.DistanceSeconds);
             CheckNumbers(leader.Wake);
         }
+    }
+
+    private static void CheckCrossing(TakeoffQuestion question)
+    {
+        CheckIds($"{nameof(TakeoffQuestion.Crossing)} of runway {question.Runway.End}", question.Crossing.Select(row => row.AircraftId));
+        string departure = question.Departure.AircraftId;
+        foreach (CrossingTrafficRow row in question.Crossing)
+        {
+            if (string.Equals(row.AircraftId, departure, StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"A row of crossing traffic is the departure '{departure}' itself; give rows for other aircraft only");
+            }
+
+            CheckNumbers(row);
+        }
+    }
+
+    private static void CheckNumbers(CrossingTrafficRow row)
+    {
+        string id = row.AircraftId;
+        CheckNumber($"{nameof(CrossingPreceding.ReleasedInSeconds)} of {id}", row.Ahead?.ReleasedInSeconds);
+        CheckNumber($"{nameof(CrossingArrival.EarliestSeconds)} of {id}", row.Arrival?.EarliestSeconds);
+        CheckNumber($"{nameof(CrossingArrival.ThresholdSeconds)} of {id}", row.Arrival?.ThresholdSeconds);
+        CheckNumber($"{nameof(CrossingArrival.ThresholdDistanceNm)} of {id}", row.Arrival?.ThresholdDistanceNm);
+        CheckNumber($"{nameof(CrossingArrival.PassAfterRollSeconds)} of {id}", row.Arrival?.PassAfterRollSeconds);
+        CheckNumber($"{nameof(CrossingArrival.CutoffNm)} of {id}", row.Arrival?.CutoffNm);
+        CheckNumber($"{nameof(CrossingWake.ClockStartedAtSeconds)} of {id}", row.Wake?.ClockStartedAtSeconds);
     }
 
     private static void CheckNumbers(LeaderWake leader)

@@ -35,4 +35,11 @@ internal sealed record GateInputs
     /// nothing of any other aircraft.
     /// </summary>
     public IntendedDeparture? Intended { get; init; }
+
+    /// <summary>
+    /// The aircraft whose crossing claims the runway in use, sorted ordinal, each once: approved to cross it, or cleared across and not
+    /// there yet. The caller asks <see cref="Rules.RunwayClaims.Of"/>, after every approval of this tick is given; the gate reads no
+    /// approvals itself.
+    /// </summary>
+    public IReadOnlyList<string> CrossingClaimants { get; init; } = [];
 }

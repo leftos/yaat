@@ -7,7 +7,7 @@ Labels: **REG** = 7110.65 or AIM minimum. **NOTE** = owner's field note. **JUDGE
 ## Read this first
 
 1. **"Blocked solely by the arrival gate" is no LUAW rule.** It describes the one case where line up and wait is wrong: an airborne arrival to the same runway cannot be waited out by an aircraft sitting on that runway. LUAW is for waiting out traffic that leaves: a lander rolling out, a preceding departure, or traffic on an intersecting runway.
-2. **OAK 15/33 does not intersect 28L or 28R.** Its south-east end stops 728 ft short of 28R's centreline and 1,993 ft short of 28L's. The guard's `Intersecting` test sees nothing there, yet 33 arrivals fly over both 28s, and 15 departures do too. SFO's 1s and 28s do intersect.
+2. **OAK 15/33 does not intersect 28L or 28R.** Its south-east pavement end stops 441 ft short of 28R's centreline and 1,704 ft short of 28L's (728 and 1,993 ft from 33's landing threshold, 286 ft in). The guard's `Intersecting` test sees nothing there, yet 33 arrivals fly over both 28s, 15 departures do too, and so can a 15 lander that rolls on or goes around. SFO's 1s and 28s do intersect.
 3. **A takeoff clearance does not end the LUAW landing veto; the start of the roll does** (3-9-4.c.1(a), 3-10-5.e.1). `RunwaySafetyAdvisor.AwaitsTakeoffClearanceOnRunway` stops counting the aircraft once it is cleared, so making it internal and reusing it as the map proposes would clear an arrival too early.
 4. **"Present ground speed is safe for both gates" is wrong for a leader.** It makes the leader land, and so clear the runway, too early on paper.
 5. **Checking only the latest departure for wake misses an interval** (B752, then B738, then C172; see decision 8).
@@ -210,12 +210,16 @@ A leader on a parallel that has not started its roll counts only once it holds a
 | Operation | Against 28R | Against 28L |
 |---|---|---|
 | Landing 33 | path crosses 728 ft before the 33 threshold, 4,452 ft from 28R's | 1,993 ft before, 3,681 ft from 28L's |
-| Departing 15 | path crosses 728 ft past the runway end | 1,993 ft past |
+| Departing 15 | path crosses 441 ft past the pavement end | 1,704 ft past |
 | Departing 33 | straight-out paths do not cross; TL1's 28R right turn does | same |
 
 `TryResolveRunwayRelation` finds the 15 case as `ProjectedConverging`, which the guard ignores. It returns nothing for 33, because its search starts at the threshold. The gate needs the final approach side as well, out to 1 NM. Time a 33 arrival to 28L's path, which it reaches 18 s before its threshold at 65 kt.
 
 **OAK 30 and the 28s** cross about 2.5 to 3.5 NM beyond the runway ends, outside the 1 NM rule. That conflict is go-around protection (NT4), not this gate.
+
+**OAK 15 against arrivals to 30**: a departure from 15 crosses 30's final about 2,500 ft before its start, 2.7 NM along 15. The last mile of a final counts at any distance (3-10-4.a sets no limit).
+
+**OAK 12 and 15** cross for each other: about 2,500 ft past 12's departure end, inside the 1 NM rule, and 12,700 ft past 15's. A departure from either counts the other's traffic. A lander counts up to 1 NM past its own runway's far end, so a 12 lander counts against a 15 departure and a 15 lander does not count against a 12 departure.
 
 **Worked cases.**
 

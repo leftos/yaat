@@ -49,8 +49,13 @@ public static class ArrivalSpacing
         return Math.Min(spare, secondsToCutoff - latestStart);
     }
 
-    /// <summary>One still lining up can take as long as from the hold short, and one not at its bar yet has the taxi to it as well.</summary>
-    private static double? LatestRollStart(TakeoffQuestion question)
+    /// <summary>
+    /// Seconds from the clearance to the latest start of the roll; null when the departure's way to the runway is not known. One still
+    /// lining up can take as long as from the hold short, and one not at its bar yet has the taxi to it as well.
+    /// </summary>
+    /// <param name="question">The departure and the lag.</param>
+    /// <returns>The seconds, or null.</returns>
+    internal static double? LatestRollStart(TakeoffQuestion question)
     {
         DepartureRow departure = question.Departure;
         bool established = departure.InPosition && !departure.LiningUp;

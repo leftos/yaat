@@ -24,9 +24,14 @@ public static class SurfaceBlocks
             SurfaceUseKind.LanderOffPavement => LanderBlock(use, GateBlockKind.RunwayFouled, departure, nowSeconds),
             SurfaceUseKind.OnSurface => new GateBlock(GateBlockKind.RunwayOccupied, use.AircraftId, OccupiedRule, null),
             SurfaceUseKind.Fouling => new GateBlock(GateBlockKind.RunwayFouled, use.AircraftId, OccupiedRule, null),
-            SurfaceUseKind.Crossing => new GateBlock(GateBlockKind.CrossingInProgress, use.AircraftId, "3-1-3", null),
+            SurfaceUseKind.Crossing => CrossingBlock(use.AircraftId),
             _ => throw new ArgumentOutOfRangeException(nameof(use), use.Kind, "Not a defined SurfaceUseKind value"),
         };
+
+    /// <summary>The block of an aircraft that crosses the runway, or whose crossing claims it before it is there.</summary>
+    /// <param name="aircraftId">The aircraft.</param>
+    /// <returns>The block.</returns>
+    internal static GateBlock CrossingBlock(string aircraftId) => new(GateBlockKind.CrossingInProgress, aircraftId, "3-1-3", null);
 
     /// <summary>
     /// The block a lander makes, or null when a departure at the hold short can be cleared behind it: turning off, and clear

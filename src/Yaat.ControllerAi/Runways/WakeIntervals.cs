@@ -12,8 +12,8 @@ public static class WakeIntervals
 {
     /// <summary>
     /// The interval a departure from the full length of the same runway, or of a parallel less than 2,500 ft away, waits behind another
-    /// departure, from that one's start of takeoff roll (3-9-6 NOTE 2). Intersection departures (3-9-7) and crossing flight paths (3-9-8,
-    /// 3-9-9) are not covered.
+    /// departure, from that one's start of takeoff roll (3-9-6 NOTE 2). Two departures whose flight paths cross on intersecting or
+    /// converging runways wait as long (3-9-8.b.4, 3-9-9.c), as on one runway. Intersection departures (3-9-7) are not covered.
     /// </summary>
     /// <param name="lead">The category of the departure ahead.</param>
     /// <param name="follower">The category of the departure behind it.</param>

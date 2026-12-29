@@ -35,7 +35,6 @@ public static class WakeOwed
             return held ?? candidate;
         }
 
-        bool later = (held.OpensAtSeconds is { } heldOpens) && !(candidate.OpensAtSeconds <= heldOpens);
-        return later ? candidate : held;
+        return held.OrLaterEnding(candidate);
     }
 }

@@ -51,6 +51,7 @@ internal static class TakeoffRows
                 ArrivalCutoffNm = SfoCutoffs.ArrivalAtRollNm(inputs.Runway.AirportId),
                 Arrivals = ArrivalRows.Of(inputs),
                 Surface = surface,
+                CrossingClaimants = inputs.CrossingClaimants,
             },
             Leaders = leaders,
         };

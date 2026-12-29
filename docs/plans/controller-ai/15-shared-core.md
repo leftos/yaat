@@ -258,6 +258,7 @@ public sealed record TakeoffRunway
     public required double? ArrivalCutoffNm { get; init; }                     // a local rule, SFO's 2 NM
     public required IReadOnlyList<ArrivalRow> Arrivals { get; init; }          // by AircraftId
     public required IReadOnlyList<SurfaceUse> Surface { get; init; }           // by AircraftId
+    public IReadOnlyList<string> CrossingClaimants { get; init; }              // RunwayClaims.Of, sorted ordinal
 }
 
 public sealed record TakeoffQuestion
@@ -267,10 +268,26 @@ public sealed record TakeoffQuestion
     public required DepartureRow Departure { get; init; }
     public required TakeoffRunway Runway { get; init; }
     public required IReadOnlyList<LeaderRow> Leaders { get; init; }            // by AircraftId
+    public IReadOnlyList<CrossingTrafficRow> Crossing { get; init; }           // by AircraftId
 }
 ```
 
 `Leaders` holds the other aircraft that are, were or will be a departure, or use the runway from the other end. The core judges departures ahead, their wake turbulence and traffic from the other end from these rows.
+
+`CrossingClaimants` closes the gate for each aircraft whose crossing claims the departure's runway. `Crossing` holds the other aircraft on runways whose pavement or flight path crosses the departure's; Yaat.Sim does not fill it yet. `Gates/CrossingPavements` finds which runway ends those are.
+
+```csharp
+public sealed record CrossingTrafficRow(string AircraftId, CrossingPreceding? Ahead, CrossingArrival? Arrival, CrossingWake? Wake);
+public enum CrossingPrecedingKind { Departure, Lander }
+// Ahead stays for 5 s after the release, with a negative ReleasedInSeconds: one in position is cleared only then.
+public sealed record CrossingPreceding(CrossingPrecedingKind Kind, double? ReleasedInSeconds);
+// CutoffNm is null where no local rule applies, and for an arrival of same-runway category I or II.
+public sealed record CrossingArrival(
+    double? EarliestSeconds, double? ThresholdSeconds, double? ThresholdDistanceNm, double? PassAfterRollSeconds, double? CutoffNm);
+// Wake is not read for a row with an Arrival and no Ahead: the departure goes before it.
+public sealed record CrossingWake(
+    WakeCategory Category, WakeCategory DepartureCategory, double? ClockStartedAtSeconds, bool OnGroundAtCrossing);
+```
 
 The takeoff gate's `SurfaceUse` rows and the crossing gate's `RunwayUser` rows are two lists of who uses a runway. Step 14 joins them.
 

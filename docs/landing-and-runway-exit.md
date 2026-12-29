@@ -96,7 +96,7 @@ That coupling is why the jet's `FlareDescentRate` is 370 fpm rather than the 200
 
 ## Displaced thresholds: which datum
 
-`RunwayInfo.ThresholdLatitude`/`Longitude` are **pavement** ends — the nav database builds them from the vNAS `start_location`/`end_location`, which ignore any displacement.
+`RunwayInfo.ThresholdLatitude`/`Longitude` are **pavement** ends — the nav database builds them from the vNAS `start_location`/`end_location`, which ignore any displacement. The exception is a runway whose navdata itself starts at the displaced threshold: Oakland 33's starts at its landing threshold, 286 ft in from the pavement end.
 
 The displacement lives on the airport map, so an end's landing threshold only exists once a `AirportGroundLayout` is in hand: `LandingThreshold.Resolve(runway, layout)` (or the `GroundRunway` overload, for callers that already looked the ground runway up). Both fall back to the pavement threshold when there is no layout, which is what every pre-existing replay depends on.
 

@@ -38,7 +38,7 @@ public enum GateBlockKind
     /// <summary>The departure's taxi route still has a runway crossing to make, cleared or not.</summary>
     CrossingUnmade,
 
-    /// <summary>Another aircraft is crossing the runway.</summary>
+    /// <summary>Another aircraft is crossing the runway, or is cleared or approved to cross it.</summary>
     CrossingInProgress,
 
     /// <summary>Another aircraft is lined up, or cleared to line up or take off, and is not rolling.</summary>
@@ -56,7 +56,16 @@ public enum GateBlockKind
 /// <param name="AircraftId">The other aircraft; null when the reason is the evaluated aircraft's own state.</param>
 /// <param name="Rule">The 7110.65 paragraph, as <c>3-9-6.a</c>.</param>
 /// <param name="OpensAtSeconds">The second on the host's clock at which this reason ends; null when it waits on an event, not on time.</param>
-public sealed record GateBlock(GateBlockKind Kind, string? AircraftId, string Rule, double? OpensAtSeconds);
+public sealed record GateBlock(GateBlockKind Kind, string? AircraftId, string Rule, double? OpensAtSeconds)
+{
+    /// <summary>
+    /// Of this block and <paramref name="other"/> the one that ends later: one with no opening time ends after any that has one. This one
+    /// when they end together.
+    /// </summary>
+    /// <param name="other">The other block.</param>
+    /// <returns>The block.</returns>
+    internal GateBlock OrLaterEnding(GateBlock other) => (OpensAtSeconds is { } opens) && !(other.OpensAtSeconds <= opens) ? other : this;
+}
 
 /// <summary>A gate's answer: every reason it is closed, and when it opens and closes. Times are seconds on the host's clock.</summary>
 public sealed record GateResult
