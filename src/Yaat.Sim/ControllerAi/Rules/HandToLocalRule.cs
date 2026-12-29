@@ -5,8 +5,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// <summary>
 /// Ground rule 5: a departure taxiing up to its runway, with every crossing behind it, is transferred to the tower
 /// (<c>CT OAK_TWR</c>) shortly before the hold-short bar (7110.65 §2-1-17.a), so the pilot's "holding short, ready"
-/// call goes to Local. Only while someone — an AI position or a human — holds Local at the airport: a combined cab
-/// transfers nothing. The core decides it (<see cref="HandToLocal"/>) from the tick's picture
+/// call goes to Local. Only while someone works Local at the airport (<see cref="CabStaffing.LocalIsStaffed"/>): a combined
+/// cab transfers nothing. The core decides it (<see cref="HandToLocal"/>) from the tick's picture
 /// (<see cref="AiRuleScope.Picture"/>) and gives the instruction at the position's desk; the wording stays here. The transfer is
 /// served from the position's request queue (<see cref="QueuedRequestKind.Transfer"/>).
 /// </summary>

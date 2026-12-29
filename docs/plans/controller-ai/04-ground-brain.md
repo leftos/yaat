@@ -160,8 +160,8 @@ would obscure v1 signal.
   at OAK that yields `12`; K1's knowledge overlay and `--runway` are the real answers).
 - **Rule 2** — `RunwayCrossingRule`: `TaxiRouteProgress.NextUnclearedCrossing` finds the first uncleared runway-crossing bar ahead (an
   uncleared taxiway hold or the departure bar coming first means "not yet"); the rule acts when the aircraft is holding at it or within
-  `PreClearDistanceFt` = 500 ft of it. **Nobody holds Local** (no active AI Local, no human on a Local position — `IAiStaffing.
-  IsHumanHeld(AiPositionConfig)`) ⇒ combined-position semantics: `CROSS <end>` (the runway's active end, else the end nearest the aircraft, `RunwayCrossingEnd.Spoken`)
+  `PreClearDistanceFt` = 500 ft of it. **Nobody works Local** (no active AI Local, no human on a Local position — `IAiStaffing.
+  IsHumanHeld(AiPositionConfig)` — and no `PersonWorksUnstaffedTower`, which a room that is not solo sets) ⇒ combined-position semantics: `CROSS <end>` (the runway's active end, else the end nearest the aircraft, `RunwayCrossingEnd.Spoken`)
   once `CrossingSafety.IsSafe` holds, which takes the crossing gate clear — no other aircraft Departing / Landing / OnSurface / ShortFinal on the pavement, none inside the
   final gate (3 NM, or 90 s to the threshold within 10 NM, on the approach course and not climbing, below 2,500 ft AGL — an
   overflight is not an arrival), the crosser not under a hold; a merely crossing occupant elsewhere does not close it. A departure
@@ -199,6 +199,6 @@ would obscure v1 signal.
   speed (§3-7-2.a.7.1: only a §3-10-10 altitude-restricted low approach authorizes a crossing under an aircraft, and the AI
   never asks for one); the taxi-in call waits for the tower's release (`AircraftGroundOps.ReleasedToGround`, set by a `CT`
   to a ground position or an `FCA`) whenever a *separately* staffed Local answers at the airport (AIM 4-3-14.c, 4-3-21.c) —
-  a combined cab needs no release; rule 5 transfers only while someone holds Local (a combined cab transfers nothing,
+  a combined cab needs no release; rule 5 transfers only while someone works Local (a combined cab transfers nothing,
   §2-1-17.a — the `--positions GC` soak issues no `CT`); the terminal request line is paced like any transmission, names
   the taxiway the route reaches the bar on (§3-1-3.a), and is repeated at every timeout instead of going silent.

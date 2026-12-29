@@ -8,8 +8,8 @@ namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Ground rule 2: each runway a taxi route crosses needs local control's approval (7110.65 §3-1-3.a), one crossing at
-/// a time (§3-7-2.a.3). The core decides it (<see cref="RunwayCrossing"/>): when nobody, human or AI, holds Local at the airport, or
-/// the runway is inactive, Ground clears the crossing itself once it is safe; otherwise it asks Local and crosses on the approval.
+/// a time (§3-7-2.a.3). The core decides it (<see cref="RunwayCrossing"/>): when nobody works Local at the airport
+/// (<see cref="CabStaffing.LocalIsStaffed"/>), or the runway is inactive, Ground clears the crossing itself once it is safe; otherwise it asks Local and crosses on the approval.
 /// This class reads the traffic for the core (<see cref="CrossingAskRows"/>, <see cref="CrossingRows"/>) for each crossing in the
 /// position's request queue, issues the crossing it clears, puts the request on the crosser's terminal and keeps the
 /// <see cref="AiAnomalyKind.CoordinationTimeout"/> episode of one still not approved two minutes after it was asked for.

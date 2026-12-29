@@ -452,6 +452,8 @@ public class ControllerAiServiceTests
 
         public bool IsHumanHeld(AiPositionConfig position) => position.PositionId == Held;
 
+        public bool PersonWorksUnstaffedTower => false;
+
         public bool IsAssignedToHuman(string callsign) => false;
     }
 

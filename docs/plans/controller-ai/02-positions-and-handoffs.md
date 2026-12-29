@@ -87,7 +87,7 @@ today. Design:
   Not built: the completion report (§3-1-3.c, which lets Local re-open the runway without inferring completion from occupancy) with its `CoordinationCompleteMissing` anomaly ([03](03-decision-framework.md)), a denial, counts, conditions and cancel.
 - **AI Ground + human Local:** the AI cannot "call" a human. v1 rule: hold the crosser short and
   emit one paced terminal request line ("GC requests cross 28L at F for N123AB"); the human either
-  issues `CROSS` themselves or the room's `AutoCrossRunway` setting handles it. Unanswered past a
+  issues `CROSS` themselves or the room's `AutoCrossRunway` setting handles it. In a room that is not solo, somebody with no position counts as that human (`IAiStaffing.PersonWorksUnstaffedTower`). Unanswered past a
   watchdog threshold → anomaly (in a solo-training context this is the student's job, so it surfaces
   as a reminder, not a bug).
 - **Deliberately deferred:** promoting crossing requests to a first-class canonical command with a
@@ -103,15 +103,15 @@ rather than the server timers where they are the receiving party.
 The server already "plays" unstaffed positions. An AI-staffed position must be treated like a
 *human-staffed* one by those services, or they race the brain:
 
-- `SimulationEngine.TickAutoAccept` (was `TickProcessor.ProcessAutoAccept`): already skips CRC-controlled TCPs
-  (`TrackEngine.IsHandoffPeerControlledByCrc`, shared with `HandoffUnacceptedRule`) and the solo `StudentPosition`. Add a third skip:
-  `IAiStaffing.IsAiControlled(handoffPeer)`. The AI brain ACCEPTs on its own (deterministic 5–15 s
-  delay drawn from the AI's seed), exercising the real accept path.
-- `TickSoloPointoutApproval` (was the auto-ack): same skip, and it is load-bearing now — in solo mode the body approves a point-out to an unattended recipient after the auto-accept delay, so an AI-attended recipient must be skipped or the AI never answers by rule; outside solo a point-out has no timeout; AI acknowledges pointouts by rule.
-- Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): suppressed for airports
-  whose Local position is AI-staffed — the AI Local issues the CTO itself with real sequencing.
-  This lives in Yaat.Sim, so `SimScenarioState` needs the staffing answer (an
-  `IsLocalAiStaffed(airportId)` predicate kept current by the host).
+- `SimulationEngine.TickAutoAccept` (was `TickProcessor.ProcessAutoAccept`): skips CRC-controlled TCPs
+  (`TrackEngine.IsHandoffPeerControlledByCrc`, shared with `HandoffUnacceptedRule`) and the solo `StudentPosition`.
+  Not built: a third skip for AI-staffed peers (`SimScenarioState.IsAiStaffed` answers the question), with the AI brain
+  accepting on its own after a deterministic 5–15 s delay drawn from the AI's seed.
+- `TickSoloPointoutApproval` (was the auto-ack): in solo mode it approves a point-out to a recipient no CRC client attends
+  after the auto-accept delay; outside solo a point-out has no timeout. Not built: the same skip for an AI-staffed
+  recipient, and AI acknowledging pointouts by rule.
+- Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): solo rooms only. Not built: suppression at airports
+  whose Local position is AI-staffed, so that the AI Local issues the CTO itself with real sequencing.
 - `ProcessDeferredAutoTrack` / `ProcessFlightPlanCreatorAutoTrack`: **unchanged** — auto-track *to*
   an AI position is exactly right (it is NAS behavior, and both already respect "don't overwrite an
   existing owner").
@@ -123,7 +123,8 @@ The server already "plays" unstaffed positions. An AI-staffed position must be t
 - Server implementation composes `PositionRegistry.IsTcpControlledByCrc` (with consolidation), the
   solo `StudentPosition`, and the `ControllerAiConfig` enable set. A position is AI-controlled iff
   enabled in config **and** not human-held. A human connecting to an AI position's TCP suspends that
-  brain (memos retained for the session; `Reset()` on resume so intent re-derives).
+  brain (memos retained for the session; `Reset()` on resume so intent re-derives). In a room that is not solo it also
+  says a person works an unstaffed tower (`PersonWorksUnstaffedTower`).
 - Headless implementation is pure config.
 
 **CA0a notes (2026-09-01, from the implementation + aviation review):**
@@ -166,6 +167,6 @@ aircraft under the human's jurisdiction.
   behind), so the CA0b jurisdiction simplification (the destination-runway hold is Local's) stands with no memo coupling.
 - An AI-controller `CT`/`FCA` retunes the pilot (`AircraftState.TunedPosition`, `DispatchContext.IsControllerAi`); a scenario preset's does not. From any origin, one naming the student's position puts the pilot on the student's side. A scripted or AI-controller transfer never stamps `CompletionReason.HandedOff`. The readback still lands on the RPO lane in an instructor room (`DispatchContext` carries no roster).
 - `IAiStaffing.IsHumanHeld(AiPositionConfig)` asks by position (cab positions share a TCP); the crossing rule's "is Local staffed" check
-  uses it together with `ActivePositions`.
+  uses it together with `ActivePositions` and `PersonWorksUnstaffedTower`.
 - Rule 2 with a staffed Local is a terminal request line and a coordination-bus request, with `CoordinationTimeout` while unapproved. An AI Local approves on the bus; a human Local answers by clearing the crossing.
 - `InitialClimbPhase.UpdateRvSidHeadingHold` releases an RV-SID heading hold 5 s after the pilot is tuned away from the student to any position that does not classify as tower cab (TWR, GND, DEL). An AI Local's `CT <departure>` therefore releases it, and a transfer to a tower-cab position does not.

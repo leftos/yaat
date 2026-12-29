@@ -1540,6 +1540,9 @@ A place on a taxi route where the aircraft stops until it is cleared on (`HoldBa
 **Coded form**:
 The text of an AI standby's reason as the command carries it after `STBY`, with airlines and types as codes (`traffic SWA on W`), beside its written and spoken words (`SaidReason`).
 
+**Combined cab**:
+An airport where nobody works Local, so Ground works the runway itself and there is no tower to transfer to (§2-1-17.a; `CabStaffing`).
+
 **Commitment**:
 How readily an AI position's plan revises what it has already set in motion, in named steps (Frozen, Firm, Flexible, Fluid); no step unlocks a revision 7110.65 lacks (docs/plans/controller-ai/13-plan-layer.md).
 

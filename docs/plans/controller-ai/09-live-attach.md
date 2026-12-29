@@ -16,6 +16,8 @@ Every fresh scenario load on an enabled server staffs AI Ground at the primary a
 
 A person who holds the position stands the AI down, and it starts with no memory when they leave ([02](02-positions-and-handoffs.md) partial staffing).
 
+In a room that is not solo, somebody in the room counts as working an unstaffed Tower: AI Ground asks for runway crossings and hands departures to Tower rather than working a combined cab.
+
 The terminal shows what the AI says with each command and why ([controller-ai.md](../../controller-ai.md), What the controller says and why).
 
 Not built:
