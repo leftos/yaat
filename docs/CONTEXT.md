@@ -327,7 +327,7 @@ _Avoid_: wait cycle (aircraft already stopped, found by the ground conflict dete
 A sidecar `cornerFillets` entry that edits the fillet of one taxiway corner, named by the corner's pre-fillet apex, its two taxiways and each arm's true bearing from the apex. It carries up to four edits: `suppress`, `radiusFt`, `force` and `tangentFt` (docs/ground/fillet-generator.md, "Per-corner overrides").
 
 **Crossing claim**:
-A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`CrossingSafety`, which leaves some claimants out). The takeoff and landing gates stay closed while another aircraft's crossing claims the judged runway.
+A runway crossing that claims a runway before the crosser is on it: approved between the AI positions, or cleared across a bar the aircraft holds at or is near (`RunwayClaims`). The controller AI holds back a crossing that would free a takeoff clearance onto a claimed runway (`CrossingSafety`, which leaves some claimants out), and a newer one whose claim would keep an older asker waiting to depart. The takeoff and landing gates stay closed while another aircraft's crossing claims the judged runway.
 
 **Crossing ledger**:
 The record of the runway crossings the positions of one run have asked of each other and approved, held in the controller AI's core (`CrossingLedger`).

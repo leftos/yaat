@@ -45,7 +45,11 @@ public static class RunwayClaims
     internal static bool Claims(ClaimRow aircraft, IReadOnlySet<string> approved) =>
         approved.Contains(aircraft.AircraftId) || (aircraft.OnGroundAtField && (ClaimsByWhatItDoes(aircraft) || ClaimsByWhatItWasTold(aircraft)));
 
-    private static bool IsEndOf(string endId, ClaimRunway runway) =>
+    /// <summary>Whether the end is one of the runway's two.</summary>
+    /// <param name="endId">The id of a runway end.</param>
+    /// <param name="runway">The runway.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsEndOf(string endId, ClaimRunway runway) =>
         string.Equals(endId, runway.End1Id, StringComparison.Ordinal) || string.Equals(endId, runway.End2Id, StringComparison.Ordinal);
 
     private static bool ClaimsByWhatItDoes(ClaimRow aircraft) =>

@@ -169,6 +169,108 @@ public partial class CrossingCoordinationE2ETests
         Assert.True(across.Count == all.Length, $"across: {string.Join(", ", across)}; {PhasesOf(all)}\n{string.Join("\n", log)}");
     }
 
+    private static bool Claims28R(SimulationEngine engine, AircraftState aircraft) =>
+        RunwayClaims
+            .Of(TickNow(engine), "SFO", RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("SFO"))!)
+            .Contains(aircraft.Callsign);
+
+    [Fact]
+    public void AnAircraftWaitingOnANewerCrosser_KeepsNobodyFromCrossing_AllThreeGetAcross()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig[] staffed = [TestAiPositions.SfoGround(_zoa), TestAiPositions.TowerCab(_zoa, "SFO_TWR", ControlRole.Local, "SFO")];
+        SimulationEngine engine = AiTestFixture.LoadWith(
+            AiTestFixture.ParkedAtOak.Replace("\"OAK\"", "\"SFO\"").Replace("SIG1", "B12"),
+            _zoa,
+            7,
+            staffed,
+            null,
+            p => p.Role == ControlRole.Local ? new LocalBrain(p) : new GroundBrain(p)
+        );
+        AiControllerService brains = engine.ControllerAi!;
+        engine.ControllerAi = null;
+        AircraftState departure = QueuedToCross(engine, "N8RR", ("28L", "E"), "28R", behindFt: 0);
+        CommandResult takeoff = engine.SendCommand(departure.Callsign, "CTO");
+        Assert.True(takeoff.Success, takeoff.Message);
+        AircraftState newer = QueuedToCross(engine, "N2SB", ("28R", "C"), "28L", behindFt: 0);
+        AiTestFixture.Tick(engine, 60);
+        // Far enough out that its crossing is given while it is still short of its bar, where a give way stops it.
+        AircraftState waiting = QueuedToCross(engine, "N1GW", ("28R", "L"), "28L", behindFt: 900);
+        AircraftState[] all = [departure, newer, waiting];
+        SimScenarioState scenario = engine.Scenario!;
+        scenario.ActiveRunways = ActiveRunways.Empty.With(
+            "SFO",
+            [new ActiveRunway("28L", ActiveRunwayUse.Both), new ActiveRunway("28R", ActiveRunwayUse.Both)]
+        );
+        engine.ControllerAi = brains;
+        departure.Ground.Hold = HoldDirective.HoldPosition;
+        newer.Ground.Hold = HoldDirective.HoldPosition;
+        HoldShortPoint bar = waiting.Ground.AssignedTaxiRoute!.HoldShortPoints.First(p => p.Reason == HoldShortReason.RunwayCrossing);
+        AiTestFixture.TickUntil(engine, waiting.Callsign, _ => bar.IsCleared, 300);
+        Assert.IsNotType<CrossingRunwayPhase>(waiting.Phases?.CurrentPhase);
+        // It gives way to one parked out of the way that gives way to the newer one: with no route to judge by, both holds stand.
+        AircraftState parked = ParkedOutOfTheWay(engine, "N5PK");
+        // The command wants a route, which the parked one must not have, so its hold is set as the command would set it.
+        parked.Ground.Hold = HoldDirective.GiveWay(newer.Callsign);
+        CommandResult giveWay = engine.SendCommand(waiting.Callsign, $"GIVEWAY {parked.Callsign}");
+        Assert.True(giveWay.Success, giveWay.Message);
+
+        departure.Ground.Hold = null;
+        var started = new HashSet<string>();
+        var across = new HashSet<string>();
+        var log = new List<string>();
+        engine.WarningEmitted += (_, warning) => log.Add($"{scenario.ElapsedSeconds:F0} {warning}");
+        for (int t = 0; (t < 900) && (across.Count < all.Length); t++)
+        {
+            if (t == 30)
+            {
+                // The one behind claims 28R, so the departure waits for it, while it itself waits on the newer one.
+                Assert.True(Claims28R(engine, waiting), $"claims nothing: {PhasesOf(all)}");
+                Assert.True(
+                    GroundWaitChain.WaitsOn(
+                        waiting,
+                        newer.Callsign,
+                        all.Append(parked).ToDictionary(aircraft => aircraft.Callsign, StringComparer.OrdinalIgnoreCase)
+                    ),
+                    $"waits on nobody: {PhasesOf(all)}"
+                );
+                newer.Ground.Hold = null;
+            }
+
+            if (across.Contains(newer.Callsign) && (waiting.Ground.Hold is not null))
+            {
+                CommandResult resume = engine.SendCommand(waiting.Callsign, "RES");
+                Assert.True(resume.Success, resume.Message);
+            }
+
+            AiTestFixture.Tick(engine, 1);
+            foreach (AircraftState aircraft in all)
+            {
+                if (aircraft.Phases?.CurrentPhase is CrossingRunwayPhase)
+                {
+                    started.Add(aircraft.Callsign);
+                }
+                else if (started.Contains(aircraft.Callsign))
+                {
+                    across.Add(aircraft.Callsign);
+                }
+            }
+        }
+
+        Assert.True(across.Count == all.Length, $"across: {string.Join(", ", across)}; {PhasesOf(all)}\n{string.Join("\n", log)}");
+    }
+
+    private static AircraftState ParkedOutOfTheWay(SimulationEngine engine, string callsign)
+    {
+        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("SFO")!;
+        GroundNode stand = layout.FindParkingByName("B12")!;
+        return SfoGroundHarness.SpawnAt(new SfoGround(engine, layout), callsign, "C172", (stand, new TrueHeading(0)), new HoldingInPositionPhase());
+    }
+
     private static void AssertNobodyCrossesInFrontOfARoll(SimulationEngine engine, AircraftState[] all, List<string> log)
     {
         string at = $"at {engine.Scenario!.ElapsedSeconds:F0}s ({PhasesOf(all)})\n{string.Join("\n", log)}";

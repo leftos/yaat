@@ -36,6 +36,12 @@ public sealed record CrossingRequest
     /// <summary>When the approval was given; null while the request is open.</summary>
     public double? ApprovedAtSeconds { get; init; }
 
+    /// <summary>
+    /// Since when, while still open, it has had a newer request to hold back (7110.65 §2-1-4), the seconds in which either crossing was
+    /// unsafe included; null while it has none, and from the approval of one it let past until it holds another back.
+    /// </summary>
+    public double? HoldingBackSinceSeconds { get; init; }
+
     /// <summary>The approval has been used: the crossing clearance is issued and not yet seen on the bar.</summary>
     public bool IsUsed { get; init; }
 

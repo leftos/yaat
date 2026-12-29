@@ -377,6 +377,7 @@ public class RunwayCrossingTests
                 CrosserToBarFt = 0,
                 Holders = [],
                 OtherRunways = [],
+                WaitingOnCrosser = [],
             };
     }
 }

@@ -115,6 +115,7 @@ public class LocalConductorTests
                 CrosserToBarFt = 0,
                 Holders = [],
                 OtherRunways = [],
+                WaitingOnCrosser = [],
             };
         }
     }

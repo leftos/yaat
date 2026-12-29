@@ -28,6 +28,9 @@ public sealed record CrossingCheck
 
     /// <summary>The runways, other than the crossed one, that the crosser itself holds a takeoff clearance for.</summary>
     public required IReadOnlyList<OtherTakeoffRunway> OtherRunways { get; init; }
+
+    /// <summary>The ids of the aircraft that wait on the crosser, directly or through others; sorted, ordinal, each once.</summary>
+    public required IReadOnlyList<string> WaitingOnCrosser { get; init; }
 }
 
 /// <summary>An aircraft with a takeoff clearance for the crossed runway, and what may keep it from using it.</summary>

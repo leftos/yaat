@@ -205,6 +205,7 @@ public class CrossingSafetyTests
     [InlineData("a holder twice")]
     [InlineData("claimants out of order")]
     [InlineData("holders of a bar out of order")]
+    [InlineData("those waiting on the crosser out of order")]
     [InlineData("crosser at an unknown distance")]
     [InlineData("holder at an unknown distance")]
     [InlineData("claimant at an unknown distance")]
@@ -218,6 +219,7 @@ public class CrossingSafetyTests
             "a holder twice" => With(Ready, Ready),
             "claimants out of order" => Freeing(Crossing, first),
             "holders of a bar out of order" => Freeing(Crossing with { OwnBar = new OwnBar(1, true, ["B", "A"]) }),
+            "those waiting on the crosser out of order" => Alone() with { WaitingOnCrosser = ["B", "A"] },
             "crosser at an unknown distance" => Alone() with { CrosserToBarFt = double.NaN },
             "holder at an unknown distance" => With(Ready with { ToCrossersBarFt = double.NaN }),
             "claimant at an unknown distance" => Freeing(Crossing with { ToCrossersBarFt = double.NaN }),
@@ -239,6 +241,7 @@ public class CrossingSafetyTests
             CrosserToBarFt = CrosserToBarFt,
             Holders = [],
             OtherRunways = [],
+            WaitingOnCrosser = [],
         };
 
     private static CrossingCheck With(params TakeoffHolder[] holders) => Alone() with { Holders = holders };

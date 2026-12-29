@@ -31,13 +31,26 @@ public sealed class CrossingLedger
     /// <returns>True while it stands.</returns>
     public bool IsRequested(string aircraftId, int barNode) => _crossings.ContainsKey((aircraftId, barNode));
 
-    /// <summary>Approves a request that stands; nothing happens when none does.</summary>
+    /// <summary>Approves a request that stands, which ends the time of its hold on newer ones; nothing happens when none does.</summary>
     /// <param name="aircraftId">The aircraft.</param>
     /// <param name="barNode">The node of the crossing's bar.</param>
     /// <param name="positionId">The position that approves.</param>
     /// <param name="nowSeconds">The time.</param>
     public void Approve(string aircraftId, int barNode, string positionId, double nowSeconds) =>
-        Replace(aircraftId, barNode, standing => standing with { ApprovedBy = positionId, ApprovedAtSeconds = nowSeconds });
+        Replace(
+            aircraftId,
+            barNode,
+            standing => standing with { ApprovedBy = positionId, ApprovedAtSeconds = nowSeconds, HoldingBackSinceSeconds = null }
+        );
+
+    /// <summary>
+    /// Records since when an open request has had newer ones to hold back; nothing happens when no open request stands.
+    /// </summary>
+    /// <param name="aircraftId">The aircraft.</param>
+    /// <param name="barNode">The node of the crossing's bar.</param>
+    /// <param name="sinceSeconds">The time it started; null when it has none to hold back.</param>
+    public void HoldBackSince(string aircraftId, int barNode, double? sinceSeconds) =>
+        Replace(aircraftId, barNode, standing => standing.IsApproved ? standing : standing with { HoldingBackSinceSeconds = sinceSeconds });
 
     /// <summary>Takes back an approval not used yet; the request is open again.</summary>
     /// <param name="aircraftId">The aircraft.</param>
@@ -65,6 +78,11 @@ public sealed class CrossingLedger
     /// <param name="fieldId">The field, as normalised by the host.</param>
     /// <returns>The requests, in the ledger's order.</returns>
     public IReadOnlyList<CrossingRequest> OpenRequests(string fieldId) => InOrder(crossing => !crossing.IsApproved && IsAt(crossing, fieldId));
+
+    /// <summary>The requests at a field still waiting for their crossing clearance, approved or not.</summary>
+    /// <param name="fieldId">The field, as normalised by the host.</param>
+    /// <returns>The requests, in the ledger's order.</returns>
+    public IReadOnlyList<CrossingRequest> UnusedRequests(string fieldId) => InOrder(crossing => !crossing.IsUsed && IsAt(crossing, fieldId));
 
     /// <summary>The approvals a position has given that have not been used.</summary>
     /// <param name="positionId">The position.</param>

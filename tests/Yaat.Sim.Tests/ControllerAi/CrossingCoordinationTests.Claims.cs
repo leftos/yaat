@@ -110,7 +110,7 @@ public partial class CrossingCoordinationTests
     }
 
     [Fact]
-    public void AnotherCrossersApproval_AndTheHoldersEarlierUnusedOne_NeverBothStandAfterTheTick()
+    public void AnotherCrossersNewerRequest_LeavesTheHoldersEarlierUnusedApprovalStanding()
     {
         if (_zoa is null)
         {
@@ -129,12 +129,92 @@ public partial class CrossingCoordinationTests
         stage.Bus.Request(CrossingOf(stage, AiTestFixture.Callsign, stage.Bar.NodeId, "28R", approved));
         stage.LocalAt(approved + AiPacing.ThinkMaxSeconds);
 
-        Assert.NotNull(stage.Approval);
-        Assert.Null(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
-        Assert.True(stage.Bus.IsRequested(Holder, HeldBar(holder)));
+        Assert.NotNull(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+        Assert.Null(stage.Approval);
+        Assert.True(stage.Bus.IsRequested(AiTestFixture.Callsign, stage.Bar.NodeId));
         stage.LocalAt(approved + AiPacing.ThinkMaxSeconds + 1);
-        Assert.NotNull(stage.Approval);
+        Assert.NotNull(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+        Assert.Null(stage.Approval);
+    }
+
+    [Fact]
+    public void ADepartureWaitingOnAClaim_IsServedBeforeANewerCrossingOfItsRunway()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        AircraftState holder = HeldAt28LOnItsWayTo28R(stage);
+        AircraftState newer = HoldingAt("N7CR", OuterBarOffTheRoute(stage, holder), "28R/10L");
+        stage.Others.Add(holder);
+        stage.Others.Add(newer);
+        // The first of the stream has its crossing already, and claims 28R until it is across.
+        Claim28R(stage, ClaimKind.CrossInItsReactionDelay);
+        double asked = stage.Engine.Scenario!.ElapsedSeconds;
+        stage.Bus.Request(CrossingOf(stage, Holder, HeldBar(holder), "28L", asked));
+        stage.Bus.Request(CrossingOf(stage, newer.Callsign, HeldBar(newer), "28R", asked + 1));
+
+        stage.LocalAt(asked + 1 + AiPacing.ThinkMaxSeconds);
+
         Assert.Null(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+        Assert.Null(stage.Bus.ApprovalFor(newer.Callsign, HeldBar(newer)));
+
+        AiTestFixture.TickUntil(stage.Engine, AiTestFixture.Callsign, _ => stage.Claims().Count == 0, 120);
+        stage.LocalAt(Math.Max(stage.Engine.Scenario.ElapsedSeconds, asked + 2 + AiPacing.ThinkMaxSeconds));
+
+        Assert.NotNull(stage.Bus.ApprovalFor(Holder, HeldBar(holder)));
+        Assert.Null(stage.Bus.ApprovalFor(newer.Callsign, HeldBar(newer)));
+    }
+
+    [Fact]
+    public void ACrosserAheadOfAnOlderDepartureOnItsTaxiway_GoesFirst()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = StageHeldShort(_zoa);
+        AircraftState holder = HeldAt28LOnItsWayTo28R(stage);
+        AircraftState ahead = HoldingAt("N7CR", FarSideBar(stage), "28R/10L");
+        stage.Others.Add(holder);
+        stage.Others.Add(ahead);
+        double asked = stage.Engine.Scenario!.ElapsedSeconds;
+        stage.Bus.Request(CrossingOf(stage, Holder, HeldBar(holder), "28L", asked));
+        stage.Bus.Request(CrossingOf(stage, ahead.Callsign, HeldBar(ahead), "28R", asked + 1));
+
+        stage.LocalAt(asked + 1 + AiPacing.ThinkMaxSeconds);
+
+        Assert.NotNull(stage.Bus.ApprovalFor(ahead.Callsign, HeldBar(ahead)));
+    }
+
+    /// <summary>The departure held at its 28L bar, its route going on across 28L to the 28R bar it takes off from.</summary>
+    private static AircraftState HeldAt28LOnItsWayTo28R(Stage stage)
+    {
+        AircraftState holder = HeldAt28LWithItsTakeoffInItsPhases(stage);
+        holder.Ground.AssignedTaxiRoute = TaxiPathfinder.FindRoute(
+            stage.Layout,
+            HeldBar(holder),
+            FarSideBar(stage).Id,
+            AircraftCategory.Piston,
+            WakeTurbulenceData.WakeClass.Small
+        );
+        Assert.NotNull(holder.Ground.AssignedTaxiRoute);
+        return holder;
+    }
+
+    /// <summary>A 28R bar across the runway from the departure that its route does not come to.</summary>
+    private static GroundNode OuterBarOffTheRoute(Stage stage, AircraftState holder)
+    {
+        HashSet<int> onTheRoute = [.. holder.Ground.AssignedTaxiRoute!.Segments.Select(segment => segment.ToNodeId)];
+        LatLon from = holder.Position;
+        return stage
+            .Layout.Nodes.Values.Where(node => IsBarOf(node, stage.Pavement) && (node.Id != stage.Bar.NodeId) && !onTheRoute.Contains(node.Id))
+            .OrderByDescending(node => GeoMath.DistanceNm(node.Position, from))
+            .ThenBy(node => node.Id)
+            .First();
     }
 
     [Fact]

@@ -78,6 +78,12 @@ internal static class CrossingRows
                         [.. traffic.Select(other => ClaimantOf(other, asked, runway, byCallsign))]
                     )),
             ],
+            WaitingOnCrosser =
+            [
+                .. traffic
+                    .Where(other => (other != crosser) && GroundWaitChain.WaitsOn(other, crosser.Callsign, byCallsign))
+                    .Select(other => other.Callsign),
+            ],
         };
     }
 

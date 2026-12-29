@@ -138,6 +138,7 @@ internal static class PictureCheck
     public static void Check(CrossingCheck check)
     {
         CheckNumber(nameof(CrossingCheck.CrosserToBarFt), check.CrosserToBarFt);
+        CheckIds(nameof(CrossingCheck.WaitingOnCrosser), check.WaitingOnCrosser);
         CheckIds(nameof(CrossingCheck.Holders), check.Holders.Select(holder => holder.AircraftId));
         foreach (TakeoffHolder holder in check.Holders)
         {
