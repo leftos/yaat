@@ -1543,12 +1543,12 @@ public sealed partial class SimulationEngine
     /// The speed "reduce to final approach speed" means for this arrival: Vapp — its Vref plus the wind/gust additive
     /// <see cref="Phases.Tower.FinalApproachPhase"/> flies — never bare Vref.
     /// </summary>
-    private double TowerFinalApproachSpeedKts(AircraftState follower, RunwayInfo runway)
+    internal double TowerFinalApproachSpeedKts(AircraftState follower, RunwayInfo runway)
     {
-        double vref = AircraftPerformance.ApproachSpeed(follower.AircraftType, AircraftCategorization.Categorize(follower.AircraftType));
+        AircraftCategory category = AircraftCategorization.Categorize(follower.AircraftType);
         return SameRunwayArrivalProtection.FinalApproachSpeedKts(
-            vref,
-            AircraftPerformance.WindApproachAdditive(World.Weather, runway.TrueHeading.Degrees)
+            AircraftPerformance.ApproachSpeed(follower.AircraftType, category),
+            ApproachWindAdditive.Total(follower.AircraftType, category, LandingWind.At(World.Weather, runway), runway.TrueHeading.Degrees)
         );
     }
 

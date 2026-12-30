@@ -1745,7 +1745,7 @@ The circle round a reporting station, under **station surface winds**, inside wh
 Each reporting airport's own METAR wind, flown near that airport and blended by distance in between (`SurfaceWindField`), in weather marked `stationSurfaceWinds`, which live weather alone sets.
 
 **Surface wind layer**:
-A weather profile's lowest wind layer (layer 0): the wind the runway in use, the approach-speed additives and the reported METAR read, and the ground too except under **station surface winds**, where it counts only away from the stations. Live weather builds it at 0 ft by averaging METARs.
+A weather profile's lowest wind layer (layer 0): the wind the runway in use and the reported METAR read, and approach speeds and the ground too except under **station surface winds**, where it counts only away from the stations. Live weather builds it at 0 ft by averaging METARs.
 _Avoid_: ground wind
 
 **Wind frame mark**:

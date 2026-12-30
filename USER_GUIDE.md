@@ -2594,7 +2594,7 @@ The airports fetched are the underlying airports of every STARS facility in your
 
 Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are true, as METARs and forecasts give them, and the wind blows from that direction.
 
-In live weather an aircraft near a reporting airport, in the air or on the ground, flies that airport's own METAR wind and gust. Between airports the winds are blended by distance, and from 40 to 50 NM away from the nearest one they give way to the averaged surface layer. Approach speeds, the runway in use and the exits-ahead forecast still use the averaged layer. YAAT uses the newest report of each airport and leaves out any more than 90 minutes old.
+In live weather an aircraft near a reporting airport, in the air or on the ground, flies that airport's own METAR wind and gust. Between airports winds blend by distance, giving way to the averaged surface layer 40 to 50 NM out. An arrival's approach speed follows its landing airport's own report (else the nearest within 50 NM); the runway in use, the averaged layer. Only each airport's newest report counts, none over 90 minutes old.
 
 Load Live Weather also downloads a NOAA GFS wind grid (0.25° forecast, newest posted cycle, the forecast hour nearest now) covering your ARTCC from NOMADS and sends it to the room, so winds aloft vary across the ARTCC instead of being one set of layers. The status bar shows the download while it runs, and the METAR window's **Winds aloft:** line names the grid's run afterwards (see [Viewing METARs](#viewing-metars)).
 
@@ -2627,11 +2627,13 @@ The editor has two panels:
 
 Type a layer's direction as a true direction, as a METAR gives it: the column reads **Dir (°T)**. Every weather you load is read this way, whether it comes from a file, the vNAS data API or the editor. Weather applied from the editor, live weather included, flies its wind layers and not each airport's own wind.
 
-**Variable wind:** winds are no longer perfectly steady. A layer with **Gusts** produces real gusts — groundspeed readouts wobble, approach speeds rise (pilots fly Vref plus a wind additive on gusty days), headwinds shorten takeoff rolls and landing rollouts — and a **±Var (°)** value makes the direction wander within that arc around the mean (crab hunting on final). Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface.
+**Variable wind:** a layer with **Gusts** produces real gusts — groundspeed wobbles, approach speeds rise (jets and large turboprops add half the headwind plus the gust, up to 20 kt; pistons and turboprops to 12,500 lb add half the gust; helicopters none), headwinds shorten takeoff and landing rolls — and a **±Var (°)** value swings the direction within that arc around the mean (crab hunting on final).
+
+Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface, and a gust still counts on approach.
 
 **Crosswind landings:** an arrival on final turns its nose into the wind (crabs) to stay on the centreline, judging the wind over the last few seconds rather than each gust, and keeps the crab until it touches down, when the nose swings straight along the runway. A crosswind alone does not send it around.
 
-Re-issued METARs report what a real observing system would: the 2-minute mean wind (so successive reports differ slightly), the authored gust and `dddVddd` groups, `VRB` when the spread warrants it, and a `PK WND` remark when the 10-minute peak exceeds 25 knots. Each aircraft experiences its own decorrelated wobble, but everything shares the same mean wind — and layers without gusts or variability stay exactly steady, so existing scenarios behave as before.
+Re-issued METARs report as a real station would: the 2-minute mean wind (so successive reports differ slightly), the authored gust and `dddVddd` groups, `VRB` when the spread warrants it, and a `PK WND` remark when the 10-minute peak exceeds 25 knots. Each aircraft experiences its own decorrelated wobble, but everything shares the same mean wind — and layers without gusts or variability stay steady.
 
 **Saving format:** If the editor has a single period, it saves as a v1 weather profile (compatible with ATCTrainer). With two or more periods, it saves as a v2 weather timeline.
 

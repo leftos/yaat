@@ -2099,10 +2099,9 @@ public class SameRunwayArrivalProtectionEngineTests(ITestOutputHelper output)
         {
             AircraftCategory category = AircraftCategorization.Categorize(Follower.AircraftType);
             double vref = AircraftPerformance.ApproachSpeed(Follower.AircraftType, category);
-            return SameRunwayArrivalProtection.FinalApproachSpeedKts(
-                vref,
-                AircraftPerformance.WindApproachAdditive(Engine.World.Weather, Runway.TrueHeading.Degrees)
-            );
+            var wind = LandingWind.At(Engine.World.Weather, Runway);
+            double additive = ApproachWindAdditive.Total(Follower.AircraftType, category, wind, Runway.TrueHeading.Degrees);
+            return SameRunwayArrivalProtection.FinalApproachSpeedKts(vref, additive);
         }
 
         /// <summary>

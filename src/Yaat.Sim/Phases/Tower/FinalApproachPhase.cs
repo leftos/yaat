@@ -628,10 +628,7 @@ public sealed class FinalApproachPhase : Phase
         _spacingCeilingKts ??= ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed;
     }
 
-    /// <summary>
-    /// Starts the stages of the speed schedule ahead of the bleed when the aircraft starts outside the FAS trigger, and returns
-    /// its distance to the threshold.
-    /// </summary>
+    /// <summary>Starts the speed stages ahead of the bleed on a start outside the FAS trigger; returns the distance to the threshold.</summary>
     private double StartSpeedSchedule(PhaseContext ctx)
     {
         double fas = FinalApproachSpeedKts(ctx);
@@ -887,9 +884,8 @@ public sealed class FinalApproachPhase : Phase
         // controller-issued speed commands.
         if (!lateralOnly && !_fasSet && !ctx.Targets.HasExplicitSpeedCommand)
         {
-            // Vapp = Vref + half the steady headwind + the full gust increment (capped at
-            // 20 kt): standard windy-day technique, and the controller-visible reason
-            // tight in-trail spacing degrades in gusts.
+            // Vapp carries the additive of the aircraft's kind for the reported wind (ApproachWindAdditive), the
+            // controller-visible reason tight in-trail spacing degrades in gusts.
             double fas = FinalApproachSpeedKts(ctx);
             double decelRate = AircraftPerformance.DecelRate(ctx.AircraftType, ctx.Category);
             double reachGate = EffectiveFasReachGateNm(ctx);
@@ -1461,10 +1457,13 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>
-    /// Vapp: Vref + half the steady headwind + the full gust increment (capped at 20 kt), on the assigned runway's heading.
+    /// Vapp on the assigned runway's heading: the approach speed plus the additive for the landing airport's reported wind.
     /// </summary>
-    private double FinalApproachSpeedKts(PhaseContext ctx) =>
-        AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, ctx.Weather, _runwayHeading.Degrees);
+    private double FinalApproachSpeedKts(PhaseContext ctx)
+    {
+        var wind = LandingWind.For(ctx, new LatLon(_thresholdLat, _thresholdLon));
+        return AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, wind, _runwayHeading.Degrees);
+    }
 
     private void TickApproachFlapStage(PhaseContext ctx, double distNm, double fas, double decelRate)
     {

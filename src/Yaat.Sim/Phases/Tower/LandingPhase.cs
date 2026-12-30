@@ -636,6 +636,7 @@ public sealed partial class LandingPhase : Phase
     /// </summary>
     internal static LandingPlan BuildPlan(AircraftState aircraft, AircraftCategory category, WeatherProfile? weather, LandingGeometry geometry)
     {
+        var wind = LandingWind.At(weather, aircraft.Phases?.AssignedRunway?.AirportId, new LatLon(geometry.ThresholdLat, geometry.ThresholdLon));
         return new LandingPlan
         {
             FieldElevation = geometry.FieldElevation,
@@ -645,9 +646,8 @@ public sealed partial class LandingPhase : Phase
             RunwayId = aircraft.Phases?.AssignedRunway?.Designator,
             FlareEntryAgl = CategoryPerformance.FlareAltitude(category),
             FlareFpm = CategoryPerformance.FlareDescentRate(category),
-            // FCTM: the gust correction is maintained to touchdown; only the steady-headwind
-            // half of the approach additive bleeds off in the flare.
-            Vref = CategoryPerformance.ApproachSpeed(category) + AircraftPerformance.GustApproachAdditive(weather),
+            // The gust part is held to the flare and bled off there: TickFlare ramps Vref down to Vtd, which has none.
+            Vref = CategoryPerformance.ApproachSpeed(category) + ApproachWindAdditive.GustPart(aircraft.AircraftType, category, wind),
             Vtd = AircraftPerformance.TouchdownSpeed(aircraft.AircraftType, category),
             CoastSpeed = CategoryPerformance.RolloutCoastSpeed(category),
             DefaultDecel = CategoryPerformance.RolloutDecelRate(category),
@@ -2268,17 +2268,16 @@ public sealed partial class LandingPhase : Phase
     // --- Helpers ---
 
     /// <summary>
-    /// The stabilization gate's speed limit: <c>max(1.3 x Vref, Vapp + 10 kt)</c>, both from the aircraft's type, the source
-    /// <see cref="FinalApproachPhase"/> flies, so the gate judges the aircraft on the speed it was told to fly. Vref is the
-    /// type's approach speed plus the gust additive; Vapp is that approach speed plus the wind additive. The plan's own Vref
-    /// (flare, rollout, exit forecast) stays on the category. Returned with the name of the term that governs it.
+    /// The stabilization gate's speed limit: <c>max(1.3 x Vref, Vapp + 10 kt)</c>, both from the type and the reported wind, as
+    /// <see cref="FinalApproachPhase"/> flies them (<see cref="AircraftPerformance.TypeVrefKts"/>), so the gate judges the speed told to
+    /// fly. The plan's own Vref (flare, rollout, exit forecast) stays on the category. Returned with the name of the governing term.
     /// </summary>
     private static (double Kts, string Term) StabilizedSpeedLimit(PhaseContext ctx, LandingPlan plan)
     {
-        double vrefTerm = AircraftPerformance.TypeVrefKts(ctx.AircraftType, ctx.Category, ctx.Weather) * StabilizedSpeedFactor;
+        var wind = LandingWind.For(ctx, new LatLon(plan.ThresholdLat, plan.ThresholdLon));
+        double vrefTerm = AircraftPerformance.TypeVrefKts(ctx.AircraftType, ctx.Category, wind) * StabilizedSpeedFactor;
         double vappTerm =
-            AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, ctx.Weather, plan.RunwayHeading.Degrees)
-            + StabilizedVappMarginKts;
+            AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, wind, plan.RunwayHeading.Degrees) + StabilizedVappMarginKts;
         return vrefTerm >= vappTerm ? (vrefTerm, "1.3·Vref") : (vappTerm, "Vapp+10");
     }
 

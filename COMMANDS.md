@@ -1680,9 +1680,9 @@ Once a follower is **on final** behind the traffic and catches up to less than t
 
 Inside 5 nm it's committed to the approach: no lateral maneuvering, only the stabilized-approach speed and go-around logic. On downwind the follower instead extends the downwind (above), the usual pattern spacing tool. In all cases the follower only ever *slows* to maintain spacing — it never speeds up to chase a lead that is too far ahead (that's what extending the downwind is for).
 
-Sometimes the follower simply **cannot** sequence behind much-slower traffic: its own approach speed exceeds the lead's by more than 10 kt, so no amount of slowing will open the gap (e.g. a Cessna 210 told to follow a 56-kt Cessna 152).
+Sometimes the follower **cannot** sequence behind much-slower traffic: its approach speed (on final with the whole wind additive, before it only the gust part) exceeds the lead's by more than 10 kt, so slowing cannot open the gap (e.g. a Cessna 210 told to follow a 56-kt Cessna 152).
 
-When that is so and it is on base or final closing inside 0.8 nm of the still-airborne lead, it **breaks off the follow and goes around** ("unable to maintain separation, going around") rather than overtaking or cutting in front of the traffic it was told to follow (AIM §4-3-3 — never overtake/cut in front). The go-around is the **Traffic spacing** automatic go-around; with it off the follower reports "unable to maintain separation" and drops the follow.
+When that is so and it is on base or final closing inside 0.8 nm of the still-airborne lead, it **breaks off the follow and goes around** ("unable to maintain separation, going around") rather than overtaking or cutting in front of that traffic (AIM §4-3-3). The go-around is the **Traffic spacing** automatic go-around; with it off the follower reports "unable to maintain separation" and drops the follow.
 
 It climbs out and re-enters the pattern; re-sequence it (or break it out) and re-issue `FOLLOW` as needed.
 

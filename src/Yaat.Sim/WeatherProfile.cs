@@ -101,7 +101,29 @@ public class WeatherProfile
     /// profile and immutable, and its reference is written last, so the tick thread and a hub thread may both call this at
     /// once: a reader sees no field (and builds an equal one) or a whole one.
     /// </summary>
-    public SurfaceWindSample? SurfaceWindAt(LatLon position)
+    public SurfaceWindSample? SurfaceWindAt(LatLon position) => StationField()?.SampleAt(position);
+
+    /// <summary>
+    /// The reported wind a pilot landing at <paramref name="airportId"/> works his approach speed from. In weather that flies its
+    /// stations' winds it is one report: the airport's own, else the one nearest <paramref name="position"/>
+    /// (<see cref="SurfaceWindField.ReportedFor"/>). In other weather, and with no station near enough, it is the surface layer
+    /// (layer 0) as authored; calm without layers. No METAR is parsed here once the field is built.
+    /// </summary>
+    public LandingWind LandingWindFor(string? airportId, LatLon position)
+    {
+        if (StationField()?.ReportedFor(airportId, position) is { } reported)
+        {
+            return reported;
+        }
+
+        return WindLayers.Count > 0 ? SurfaceLayerWind(WindLayers[0]) : LandingWind.Calm;
+    }
+
+    private static LandingWind SurfaceLayerWind(WindLayer layer) =>
+        LandingWind.Of(layer.Direction, layer.Speed, layer.Gusts, layer.Variable ?? false);
+
+    /// <summary>The field of the stations' winds; null in weather that does not fly them or has no usable station.</summary>
+    private SurfaceWindField? StationField()
     {
         if (!FliesStationWinds)
         {
@@ -115,7 +137,7 @@ public class WeatherProfile
             Volatile.Write(ref _surfaceWindField, field);
         }
 
-        return field.HasStations ? field.SampleAt(position) : null;
+        return field.HasStations ? field : null;
     }
 
     private List<WindLayer> _windLayers = [];

@@ -625,7 +625,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
     "avoid adjustments requiring alternate decreases and increases", is the only licence for the hold).
   - **The simulated local controller's "reduce to final approach speed".** Inside `TowerSpeedAuthorityNm` (10 NM — the arrival is
     assumed on the tower frequency) and only when the student is on a ground position (`SimScenarioState.IsStudentGroundPosition`:
-    `StudentPositionType == "GND"`, which the classifier assigns to GND, GC and DEL), a predicted conflict is answered with Vapp (`FinalApproachSpeedKts` = Vref + `WindApproachAdditive`) instead of the §5-7-3.c
+    `StudentPositionType == "GND"`, which the classifier assigns to GND, GC and DEL), a predicted conflict is answered with Vapp (Vref + `ApproachWindAdditive.Total`) instead of the §5-7-3.c
     floor, under §5-7-3.f ("lower speeds may be assigned when operationally advantageous"). The instruction is a one-way latch
     (`AircraftApproachState.SameRunwayProtectionFasInstructed`, snapshot schema 27): it is re-stamped every tick without being
     re-announced (the AXMUL-style `RNS` and `FlightPhysics.AutoCancelSpeedAtFinal` both null the ceiling), it is **held** through

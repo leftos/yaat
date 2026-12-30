@@ -171,12 +171,9 @@ amplitudes drive physics but never fabricate a reported group). FMH-1 coding: sp
 G group. `SpeciCriteria` wind checks are double-gated: vs the last issued report (hysteresis) AND vs a recent observation
 (wind shift ≥45° within 15 min at ≥10 kt; squall +16 kt within ~2 min to ≥22 kt); VRB endpoints never shift.
 
-Pilots fly the wind too: `AircraftPerformance.WindApproachAdditive` (Vapp = Vref + ½ steady headwind + full gust increment,
-cap 20 kt — Boeing FCTM/Airbus FCOM) feeds `FinalApproachPhase`'s speed targets, and the gust-only part
-(`GustApproachAdditive`) is maintained to touchdown on `LandingPhase.Vref` and the follow-overtake floor. `AircraftPerformance.FinalApproachSpeedKts` (Vapp) and `TypeVrefKts` (type approach speed + gust additive) expose the two figures; the landing stabilization gate's speed limit reads them. On the ground,
-`AircraftState.IndicatedAirspeed` carries WHEEL speed; `GroundFrame` owns the liftoff/touchdown conversions (rotation at Vr
-indicated — headwind shortens the roll by the v² law; touchdown wheel speed = TAS − headwind). See
-[flight-physics.md](flight-physics.md).
+Pilots fly it too: `ApproachWindAdditive.Total` makes Vapp. Jets and heavier turboprops add half the steady headwind plus the gust; pistons, and turboprops of 12,500 lb or less (wake category L without an FAA weight), half the gust; helicopters nothing; cap 20 kt; a variable wind has no headwind part.
+
+Its gust part (`GustPart`) is held to the flare and bled there. The follow-overtake check reads Vapp on final and in the landing with a runway, else approach speed plus gust part. On the ground, `AircraftState.IndicatedAirspeed` carries WHEEL speed, converted by `GroundFrame`; see [flight-physics.md](flight-physics.md).
 
 Calibration acceptance tests (`WindCalibrationTests`) pin the constants — tune constants, never tests.
 
@@ -295,8 +292,8 @@ Ground samples (`FlightPhysics` on the ground, ground shadows) go through `GetGr
 
 Consumers without a position:
 
-- The exits-ahead touchdown forecast and `WindObservation` interpolate the layers at an altitude (the field elevation and `SurfaceElevationFt()`), as unmarked ground samples do at the aircraft's.
-- The approach-speed additives (`AircraftPerformance.WindApproachAdditive`, `GustApproachAdditive`) and runway-in-use selection read layer 0 itself.
+- `WindObservation` interpolates the layers at `SurfaceElevationFt()`, as unmarked ground samples do at the aircraft's; so does the exits-ahead forecast (field elevation) outside station-wind weather.
+- Runway-in-use selection reads layer 0 itself.
 
 ### Station surface winds (`Weather/SurfaceWindField.cs`)
 
@@ -322,7 +319,9 @@ Weather with `FliesStationWinds` (live weather) flies, near an airport, that air
 
 The weather editor builds a new profile without `stationSurfaceWinds`, so weather applied from it flies its layers.
 
-Runway selection (`RunwayInUseResolver.SampleWind`) turns a marked layer's direction magnetic with the declination at the airport on the session's magnetic-model date (null for an airport without runways), and takes an unmarked number as it stands. The approach-speed additive reads the number as it stands against a true runway heading.
+Runway selection (`RunwayInUseResolver.SampleWind`) turns a marked layer's direction magnetic with the declination at the airport on the session's magnetic-model date (null for an airport without runways), and takes an unmarked number as it stands.
+
+The approach speed reads one report, not this blend: `WeatherProfile.LandingWindFor` gives the landing airport's own, else the nearest within 50 NM, else layer 0.
 
 ## Magnetic declination (`MagneticDeclination.cs`)
 
@@ -518,7 +517,7 @@ The behaviors above already have regression coverage — find the right harness 
 - **`DeclinationCachePosition` is snapshotted** (`AircraftSnapshotDto.DeclinationCachePosition`), so a restored aircraft keeps the position its `Declination` was computed at and recomputes where the original did. It is `null` only for an aircraft whose cache was cold, or from a snapshot written before the field existed. Looping `ReplayFromStartTo(t)` — which resets to `t=0` every call — is still wrong for a declination check; use `FastForwardTo(target, …)` to advance from current state.
 - **`ParsedMetarOverrides` is `[JsonIgnore]`** (`WeatherProfile.cs`) and only populated by `WeatherTimeline.GetWeatherAt` during a transition window; `GetWeatherForAirport` checks it before its own cache (`WeatherProfile.cs`). After a snapshot round-trip mid-transition the overrides are gone and ceilings/visibility revert to parsing the raw METAR text — a subtle replay divergence to watch for if interpolated weather "jumps" on restore.
 - **`WindGrid` is `[JsonIgnore]`; the weather text carries `WindGridHash` and `WindGridRegistry.Attach` resolves it.** A hash whose grid is not registered, or on weather that is not live weather, flies the layer path with only a log warning. A saved weather file therefore embeds the grid bytes (`windGridGrib2`) and Load Weather re-uploads them, because a bare hash would load silently on the FD layers on any server that no longer holds the grid; a file with a hash and no usable bytes is stripped client-side and warns. A profile rebuilt from a weather timeline carries no grid.
-- **Position-aware and position-less readers must not be mixed up.** Airborne consumers sample at their position, and so does the ground in weather that flies station surface winds; the exits-ahead touchdown forecast, approach-speed additives, runway-in-use and `WindObservation` take the layers, whose layer 0 is an average in live weather.
+- **Position-aware and position-less readers must not be mixed up.** Airborne consumers sample at their position, and so does the ground in weather that flies station surface winds; the exits-ahead forecast (at the threshold) included. Approach speeds take `LandingWindFor`; runway-in-use and `WindObservation` take the layers, whose layer 0 is an average in live weather.
 
   A new wind reader picks one deliberately (see the task row "Change the live surface wind or who reads it" in [architecture/phases-and-physics.md](architecture/phases-and-physics.md)).
 - **The WMM epoch is fixed on its first read** (`MagneticDeclination.EpochDate`; a test process may pin it first with `PinEvaluationDate`). A long-lived process whose date passes the newest bundled epoch clamps to the last valid day; declination will not track the calendar past that point.
@@ -565,6 +564,8 @@ WeatherTimeline.cs             # Time-based weather evolution: list of WeatherPe
 WeatherTimelineParser.cs       # Static v1/v2 auto-detection parser: checks for "periods" array → WeatherTimeline, else → WeatherProfile (WindGridRegistry.Attach resolves its grid); ParseTimeline rebuilds only a timeline
                                # Returns WeatherParseResult discriminated union (Timeline | Profile | Error)
 Weather/SurfaceWindField.cs    # The surface wind, ground elevation and altimeter at a position, blended from the profile's METAR stations toward layer 0
+LandingWind.cs                 # One report's mean and gust, for the approach speed
+ApproachWindAdditive.cs        # The approach-speed wind additive, by kind of aircraft
 Weather/WindFrameMark.cs       # Mark(json): sets windDirectionsAreTrue on a weather profile or timeline JSON, keeping every other field
 Weather/Grib2Reader.cs         # Static: Read(bytes) decodes NOMADS-style GRIB2 (grid 3.0 lat/lon, product 4.0, simple packing 5.0, bitmap 0/255) into Grib2Message; anything else, a truncated file, a grid over MaxGridPoints, a file over MaxDecodedPoints or a section 7 without a new section 4, a non-finite reference value or value, or a binary/decimal scale outside ±127/±38 throws Grib2FormatException
 Weather/Grib2Message.cs        # Grib2Message (one decoded field, values reordered to a south-west origin, NaN where the bitmap marks missing) + Grib2LatLonGrid (section 3 grid, micro-degrees)

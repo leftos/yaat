@@ -154,8 +154,8 @@ public static class AirborneFollowHelper
     public const double MaxSpeedAdjustFinalKts = 10.0;
 
     /// <summary>
-    /// Margin (kt) by which a follower's minimum approach speed must exceed the lead's
-    /// ground speed for a follow to count as a STRUCTURAL overtake — one the follower
+    /// Margin (kt) by which a follower's approach speed on its leg must exceed the lead's
+    /// indicated airspeed for a follow to count as a STRUCTURAL overtake — one the follower
     /// can never sequence by speed alone because even its slowest sustainable approach
     /// speed outruns the lead. Below this margin the in-pattern speed reduction can still
     /// open the gap, so no break-off is warranted (e.g. a C172 behind a C172).
@@ -1183,18 +1183,15 @@ public static class AirborneFollowHelper
         (ctx.Aircraft.Approach.FollowingCallsign is { } leadCallsign) && (ctx.AircraftLookup?.Invoke(leadCallsign) is { IsOnGround: true });
 
     /// <summary>
-    /// The floor of pre-final spacing: Vapp on the assigned runway — Vref plus half the steady headwind plus the full gust
-    /// increment, capped at 20 kt (manufacturer technique, <see cref="AircraftPerformance.WindApproachAdditive"/>) — or the
+    /// The floor of pre-final spacing: Vapp on the assigned runway in the wind its airport reports
+    /// (<see cref="AircraftPerformance.FinalApproachSpeedKts"/>), as <see cref="FinalApproachPhase"/> flies it, or the
     /// bare approach speed with no runway assigned. The assigned runway's heading, not the final approach course, so the floor
     /// does not jump at the hand-off to final on an offset (LDA/SDF) final.
     /// </summary>
-    internal static double PreFinalSpacingFloorKts(PhaseContext ctx)
-    {
-        double approachSpeed = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
-        return ctx.Aircraft.Phases?.AssignedRunway is { } runway
-            ? approachSpeed + AircraftPerformance.WindApproachAdditive(ctx.Weather, runway.TrueHeading.Degrees)
-            : approachSpeed;
-    }
+    internal static double PreFinalSpacingFloorKts(PhaseContext ctx) =>
+        ctx.Aircraft.Phases?.AssignedRunway is { } runway
+            ? AircraftPerformance.FinalApproachSpeedKts(ctx.AircraftType, ctx.Category, LandingWind.For(ctx), runway.TrueHeading.Degrees)
+            : AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
 
     /// <summary>
     /// Space an approach follower on its lead by speed before final approach speed: <see cref="GetAdjustedSpeed"/> about the
@@ -2147,8 +2144,8 @@ public static class AirborneFollowHelper
     /// keep clear of its lead and should break off the follow and go around rather than
     /// run into it — whether by overtaking from behind or cutting in front (AIM 4-3-3
     /// NOTE 1 prohibits both; AIM 5-5-12.a.2: notify ATC when unable to maintain visual
-    /// separation). Fires only for a STRUCTURAL overtake — the follower's minimum
-    /// approach speed (Vref) exceeds the lead's ground speed by more than
+    /// separation). Fires only for a STRUCTURAL overtake — the follower's
+    /// approach speed on its leg exceeds the lead's indicated airspeed by more than
     /// <see cref="StructuralOvertakeMarginKts"/>, so the in-pattern speed reduction
     /// cannot open the gap — with the lead still airborne, the straight-line gap inside
     /// <see cref="FollowBreakOffGapNm"/>, and the two aircraft still closing. Recoverable
@@ -2175,8 +2172,6 @@ public static class AirborneFollowHelper
             return false;
         }
 
-        double followerVref = FollowerVrefKts(ctx);
-
         double gap = GeoMath.DistanceNm(ctx.Aircraft.Position, lead.Position);
         if (gap >= FollowBreakOffGapNm)
         {
@@ -2192,23 +2187,27 @@ public static class AirborneFollowHelper
             return false;
         }
 
-        Log.FollowStructuralOvertakeOfGapNm(ctx.Aircraft.Callsign, targetCallsign, gap, FollowBreakOffGapNm, followerVref, lead.IndicatedAirspeed);
+        double ownKts = FollowerApproachSpeedKts(ctx);
+        Log.FollowStructuralOvertakeOfGapNm(ctx.Aircraft.Callsign, targetCallsign, gap, FollowBreakOffGapNm, ownKts, lead.IndicatedAirspeed);
         return true;
     }
 
     /// <summary>
-    /// True when the follower's slowest sustainable approach speed still outruns the lead by more than
+    /// True when the slowest the follower flies on its leg still outruns the lead by more than
     /// <see cref="StructuralOvertakeMarginKts"/>: slowing down cannot keep it behind. Anything within the margin is recoverable
     /// by the speed adjustment or an S-turn. IAS is compared to IAS: both fly the same final into the same wind, so the airspeed
     /// difference is the wind-independent measure of "can I slow to the lead's speed" (the ground-frame closure is a separate
-    /// check). The lead's instantaneous IAS includes the wind additive (it flies the same weather), so the follower's floor
-    /// carries the gust part too, or the comparison is biased permissive by exactly the additive.
+    /// check). The follower's figure is its Vapp on final and its approach speed plus the gust part before it; the lead's is
+    /// the airspeed it flies, whatever wind additive that holds.
     /// </summary>
     internal static bool IsStructuralOvertake(PhaseContext ctx, AircraftState lead) =>
-        FollowerVrefKts(ctx) > lead.IndicatedAirspeed + StructuralOvertakeMarginKts;
+        FollowerApproachSpeedKts(ctx) > lead.IndicatedAirspeed + StructuralOvertakeMarginKts;
 
-    private static double FollowerVrefKts(PhaseContext ctx) =>
-        AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category) + AircraftPerformance.GustApproachAdditive(ctx.Weather);
+    /// <summary>Vapp where the follower flies it, on the final to its runway or landing; elsewhere it may slow further.</summary>
+    private static double FollowerApproachSpeedKts(PhaseContext ctx) =>
+        ctx.Aircraft.Phases is { AssignedRunway: not null, EffectivePhase: FinalApproachPhase or LandingPhase }
+            ? PreFinalSpacingFloorKts(ctx)
+            : AircraftPerformance.TypeVrefKts(ctx.AircraftType, ctx.Category, LandingWind.For(ctx));
 
     /// <summary>
     /// True when the straight-line range between two aircraft is decreasing this tick.
@@ -3177,7 +3176,7 @@ internal static partial class AirborneFollowHelperLog
     [LoggerMessage(
         Level = LogLevel.Debug,
         Message = "[Follow] {Callsign}: structural overtake of {Target} — gap={Gap:F2}nm (break-off floor {Floor:F1}nm), "
-            + "Vref {Vref:F0}kt vs lead IAS {LeadIas:F0}kt; breaking off + going around"
+            + "own approach speed {OwnKts:F0}kt vs lead IAS {LeadIas:F0}kt; breaking off + going around"
     )]
     internal static partial void FollowStructuralOvertakeOfGapNm(
         this ILogger logger,
@@ -3185,7 +3184,7 @@ internal static partial class AirborneFollowHelperLog
         string target,
         double gap,
         double floor,
-        double vref,
+        double ownKts,
         double leadIas
     );
 

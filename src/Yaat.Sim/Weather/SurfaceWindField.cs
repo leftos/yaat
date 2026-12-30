@@ -111,6 +111,34 @@ public sealed class SurfaceWindField
         return blend.Reach > 0 ? blend.Over(_farField, _farMean) : _farField;
     }
 
+    /// <summary>
+    /// The wind of one report, not blended: that of <paramref name="airportId"/>'s own station, else, where the airport reports none
+    /// or is not known (null), that of the station nearest <paramref name="position"/>. Null when none is within
+    /// <see cref="MaxReachNm"/>.
+    /// </summary>
+    public LandingWind? ReportedFor(string? airportId, LatLon position)
+    {
+        string? icao = airportId is null ? null : MetarParser.ToIcao(airportId);
+        LandingWind? nearest = null;
+        double nearestNm = MaxReachNm;
+        foreach (ref readonly Station station in _stations.AsSpan())
+        {
+            if (string.Equals(station.Icao, icao, StringComparison.OrdinalIgnoreCase))
+            {
+                return station.Reported;
+            }
+
+            double distanceNm = GeoMath.DistanceNm(position, station.Position);
+            if (distanceNm <= nearestNm)
+            {
+                nearestNm = distanceNm;
+                nearest = station.Reported;
+            }
+        }
+
+        return nearest;
+    }
+
     /// <summary>1 to <see cref="FullReachNm"/>, falling linearly to 0 at <see cref="MaxReachNm"/>.</summary>
     private static double ReachAt(double distanceNm) => Math.Clamp((MaxReachNm - distanceNm) / (MaxReachNm - FullReachNm), 0.0, 1.0);
 
@@ -157,7 +185,11 @@ public sealed class SurfaceWindField
             report.AltimeterInHg ?? farAltimeterInHg,
             true
         );
-        return new Station(airport.Position, 0, wind, MeanVector.Of(wind), report.AltimeterInHg.HasValue);
+        return new Station(airport.Position, 0, wind, MeanVector.Of(wind), report.AltimeterInHg.HasValue)
+        {
+            Icao = MetarParser.ToIcao(report.StationId),
+            Reported = LandingWind.Of(report.WindDirectionDeg ?? 0, speedKts, report.WindGustKts, variable),
+        };
     }
 
     /// <summary>Half the clockwise arc of the report's dddVddd group, or null without one.</summary>
@@ -189,7 +221,13 @@ public sealed class SurfaceWindField
     }
 
     /// <summary>One reporting station.</summary>
-    private readonly record struct Station(LatLon Position, double CoreRadiusNm, SurfaceWindSample Wind, MeanVector Mean, bool ReportsAltimeter);
+    private readonly record struct Station(LatLon Position, double CoreRadiusNm, SurfaceWindSample Wind, MeanVector Mean, bool ReportsAltimeter)
+    {
+        public required string Icao { get; init; }
+
+        /// <summary>The report's wind as it stands, for a pilot who has the report rather than the wind around him.</summary>
+        public required LandingWind Reported { get; init; }
+    }
 
     /// <summary>A mean wind as its FROM vector, which is what a blend averages.</summary>
     private readonly record struct MeanVector(double NorthKts, double EastKts)

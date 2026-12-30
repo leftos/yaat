@@ -211,7 +211,7 @@ public static class FinalApproachExitForecast
     /// headwind), measured along the runway heading from the landing threshold — never the aircraft's crabbed heading.
     /// <para>
     /// The arrival speed is what the flare starts from: the final approach speed <see cref="FinalApproachPhase"/> flies (the type's
-    /// <see cref="AircraftPerformance.ApproachSpeed"/> plus <see cref="AircraftPerformance.WindApproachAdditive"/>), never above the
+    /// <see cref="AircraftPerformance.ApproachSpeed"/> plus <see cref="ApproachWindAdditive.Total"/>), never above the
     /// plan's Vref, which the flare's speed ramp starts at. The touchdown speed is the plan's Vtd, never above the arrival speed —
     /// <c>LandingPhase.TickTouchdown</c> takes the lower of the two — and the wheel speed is its true airspeed less the headwind, as
     /// <see cref="GroundFrame.EnterGround"/> converts it at touchdown.
@@ -227,13 +227,12 @@ public static class FinalApproachExitForecast
     {
         double tanAngle = Math.Tan(GlideSlopeGeometry.AngleForCategory(category) * Math.PI / 180.0);
 
-        double phaseSeconds = WindVariation.PhaseSecondsFor(aircraft.Callsign);
-        WindAtAltitude wind = WindInterpolator.GetWindAt(weather, plan.FieldElevation, simTimeSeconds, phaseSeconds);
+        var threshold = new LatLon(plan.ThresholdLat, plan.ThresholdLon);
+        WindAtAltitude wind = SurfaceWindAt(threshold, plan.FieldElevation, aircraft, weather, simTimeSeconds);
         double headwindKts = WindInterpolator.HeadwindComponentKts(wind.DirectionDeg, wind.SpeedKts, plan.RunwayHeading.Degrees);
 
-        double finalApproachIas =
-            AircraftPerformance.ApproachSpeed(aircraft.AircraftType, category)
-            + AircraftPerformance.WindApproachAdditive(weather, plan.RunwayHeading.Degrees);
+        var landingWind = LandingWind.At(weather, aircraft.Phases?.AssignedRunway?.AirportId, threshold);
+        double finalApproachIas = AircraftPerformance.FinalApproachSpeedKts(aircraft.AircraftType, category, landingWind, plan.RunwayHeading.Degrees);
         double arrivalIas = Math.Min(plan.Vref, finalApproachIas);
         double touchdownIas = Math.Min(arrivalIas, plan.Vtd);
 
@@ -249,6 +248,29 @@ public static class FinalApproachExitForecast
         double wheelSpeedKts = Math.Max(0, WindInterpolator.IasToTas(touchdownIas, plan.FieldElevation) - headwindKts);
         LatLon position = GeoMath.ProjectPoint(new LatLon(plan.ThresholdLat, plan.ThresholdLon), plan.RunwayHeading, alongFt / GeoMath.FeetPerNm);
         return new TouchdownForecast(position, alongFt, wheelSpeedKts);
+    }
+
+    /// <summary>
+    /// The wind the wheels are forecast to meet at <paramref name="threshold"/>, sampled as the physics samples it for an aircraft on
+    /// the ground there (<see cref="WindInterpolator.GetGroundWindComponents"/>): the position's own in weather that flies its
+    /// stations' winds, the averaged surface layer beyond their reach, and the layers without a position in any other weather.
+    /// </summary>
+    private static WindAtAltitude SurfaceWindAt(
+        LatLon threshold,
+        double fieldElevationFt,
+        AircraftState aircraft,
+        WeatherProfile? weather,
+        double simTimeSeconds
+    )
+    {
+        double phaseSeconds = WindVariation.PhaseSecondsFor(aircraft.Callsign);
+        if (weather?.SurfaceWindAt(threshold) is not { } surface)
+        {
+            return WindInterpolator.GetWindAt(weather, fieldElevationFt, simTimeSeconds, phaseSeconds);
+        }
+
+        double sampledFt = surface.InReach ? fieldElevationFt : surface.ElevationFt;
+        return WindInterpolator.GetWindAt(weather, new WindSamplePoint(threshold, aircraft.Declination), sampledFt, simTimeSeconds, phaseSeconds);
     }
 
     /// <summary>

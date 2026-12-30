@@ -235,7 +235,7 @@ public static class SameRunwayArrivalProtection
 
     /// <summary>
     /// The "final approach speed" a tower instruction means: Vapp — <paramref name="vrefKts"/> plus the wind/gust
-    /// additive <see cref="AircraftPerformance.WindApproachAdditive"/> supplies (the
+    /// additive <see cref="ApproachWindAdditive.Total"/> supplies (the
     /// <see cref="Phases.Tower.FinalApproachPhase"/> Vapp formula), never bare Vref.
     /// </summary>
     public static double FinalApproachSpeedKts(double vrefKts, double windAdditiveKts) => vrefKts + windAdditiveKts;

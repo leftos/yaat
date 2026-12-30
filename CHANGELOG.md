@@ -18,6 +18,8 @@
 - After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
 - In solo sessions, the session report says "Not graded", not an A, when you had traffic but gave no command and made no scope entry.
 - On a taxi route back over the line it leaves a runway by, HS and CROSS {runway} mean the way back, and TAXI with CROSS reads the crossing back.
+- Light aircraft add half the gust to their approach speed and nothing for headwind; helicopters add nothing; a variable wind's gust now counts.
+- An aircraft on final goes around behind slower traffic when its real approach speed, wind included, would keep closing on it.
 
 ### Fixed
 
@@ -34,7 +36,7 @@
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
 - Completing a callsign by typing in front of it, such as `asa` before `1225`, picks that aircraft, not the first match of the letters typed.
 - Winds blow from their real direction, no longer turned by the magnetic variation; a direction typed into a weather layer is now true, like a METAR.
-- In live weather, aircraft near an airport fly that airport's own reported wind and gusts, not one wind averaged over the whole center.
+- In live weather, aircraft near an airport fly its own reported wind and gusts, approach speeds included, not one wind averaged over the whole center.
 - In a crosswind, arrivals crab to hold the centreline, capture the glideslope and land, instead of drifting off and going around over the runway.
 
 ## v0.22.2-beta [2026/12/26]

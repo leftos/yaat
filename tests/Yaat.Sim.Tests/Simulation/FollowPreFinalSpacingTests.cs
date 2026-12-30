@@ -688,7 +688,13 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
     {
         SimulationEngine engine = BuildEngine();
         RunwayInfo rwy = Oak28R();
-        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = rwy.TrueHeading.Degrees, Speed = 15 }] };
+        var surface = new WindLayer
+        {
+            Direction = rwy.TrueHeading.Degrees,
+            Speed = 15,
+            Gusts = 25,
+        };
+        engine.World.Weather = new WeatherProfile { WindLayers = [surface] };
         AircraftState follower = AddInterceptFollower(engine, "C172", 6.0, 0.8, 90);
         AircraftState lead = AddLeadOffFinal(engine, "C172", 5.6, 0.4, 90);
         TickSeconds(engine, follower, 1.0);
@@ -704,7 +710,7 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
         double vapp = AircraftPerformance.FinalApproachSpeedKts(
             "C172",
             AircraftCategorization.Categorize("C172"),
-            engine.World.Weather,
+            LandingWind.At(engine.World.Weather, rwy),
             rwy.TrueHeading.Degrees
         );
         Assert.True(vapp > ApproachSpeed("C172"), $"Vapp {vapp:F1} kt over the bare {ApproachSpeed("C172"):F1} kt");

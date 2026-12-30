@@ -457,73 +457,16 @@ public static class AircraftPerformance
         return CategoryPerformance.ApproachSpeed(cat);
     }
 
-    /// <summary>Boeing FCTM / Airbus FCOM cap on the total wind additive applied to Vref.</summary>
-    private const double MaxWindAdditiveKts = 20.0;
-
     /// <summary>
-    /// Full approach-speed wind additive (Boeing FCTM / Airbus FCOM, FSF ALAR 8.2):
-    /// Vapp = Vref + half the steady headwind component + the full gust increment
-    /// (reported gust minus sustained), total capped at 20 kt. Tailwind never subtracts.
-    /// The gust increment comes from the layer's AUTHORED gusts only — pilots fly the
-    /// additive from the reported G group, so a spread-only wind with no G group adds
-    /// nothing. The runway heading is true, and so is the layer direction in weather marked
-    /// <see cref="WeatherProfile.WindDirectionsAreTrue"/>. An unmarked layer's magnetic number is read
-    /// as it stands, as the rest of the flight model reads it (the declination error in the cosine is
-    /// small for a wind anywhere near the runway axis).
+    /// Vapp, the final approach speed flown: the type's <see cref="ApproachSpeed"/> plus the whole
+    /// <see cref="ApproachWindAdditive.Total"/> on the runway's true heading.
     /// </summary>
-    public static double WindApproachAdditive(WeatherProfile? weather, double runwayTrueHeadingDeg)
-    {
-        if (weather is null || weather.WindLayers.Count == 0)
-        {
-            return 0;
-        }
+    public static double FinalApproachSpeedKts(string aircraftType, AircraftCategory category, in LandingWind wind, double runwayTrueHeadingDeg) =>
+        ApproachSpeed(aircraftType, category) + ApproachWindAdditive.Total(aircraftType, category, wind, runwayTrueHeadingDeg);
 
-        WindLayer surface = weather.WindLayers[0];
-        if (surface.Variable ?? false)
-        {
-            return 0;
-        }
-
-        double headwind = Math.Max(0, WindInterpolator.HeadwindComponentKts(surface.Direction, surface.Speed, runwayTrueHeadingDeg));
-        return Math.Min((0.5 * headwind) + AuthoredGustExcess(surface), MaxWindAdditiveKts);
-    }
-
-    /// <summary>
-    /// The gust-only part of the wind additive, maintained to touchdown per the FCTM
-    /// (only the steady-headwind half bleeds off in the flare).
-    /// </summary>
-    public static double GustApproachAdditive(WeatherProfile? weather)
-    {
-        if (weather is null || weather.WindLayers.Count == 0)
-        {
-            return 0;
-        }
-
-        WindLayer surface = weather.WindLayers[0];
-        if (surface.Variable ?? false)
-        {
-            return 0;
-        }
-
-        return Math.Min(AuthoredGustExcess(surface), MaxWindAdditiveKts);
-    }
-
-    /// <summary>
-    /// Vapp, the final approach speed flown: the type's <see cref="ApproachSpeed"/> plus the
-    /// <see cref="WindApproachAdditive"/> (already capped at 20 kt) on the runway's true heading.
-    /// </summary>
-    public static double FinalApproachSpeedKts(
-        string aircraftType,
-        AircraftCategory category,
-        WeatherProfile? weather,
-        double runwayTrueHeadingDeg
-    ) => ApproachSpeed(aircraftType, category) + WindApproachAdditive(weather, runwayTrueHeadingDeg);
-
-    /// <summary>The type's Vref: its <see cref="ApproachSpeed"/> plus the <see cref="GustApproachAdditive"/>.</summary>
-    public static double TypeVrefKts(string aircraftType, AircraftCategory category, WeatherProfile? weather) =>
-        ApproachSpeed(aircraftType, category) + GustApproachAdditive(weather);
-
-    private static double AuthoredGustExcess(WindLayer surface) => surface.Gusts is { } gust && gust > surface.Speed ? gust - surface.Speed : 0;
+    /// <summary>The type's Vref: its <see cref="ApproachSpeed"/> plus the gust part of the wind additive.</summary>
+    public static double TypeVrefKts(string aircraftType, AircraftCategory category, in LandingWind wind) =>
+        ApproachSpeed(aircraftType, category) + ApproachWindAdditive.GustPart(aircraftType, category, wind);
 
     public static double TouchdownSpeed(string aircraftType, AircraftCategory cat)
     {

@@ -111,7 +111,7 @@ public sealed class Yaat2298PtacGoAroundTests(ITestOutputHelper output)
                 vapp = AircraftPerformance.FinalApproachSpeedKts(
                     aircraft.AircraftType,
                     AircraftCategorization.Categorize(aircraft.AircraftType),
-                    engine.World.Weather,
+                    LandingWind.At(engine.World.Weather, runway),
                     runway.TrueHeading.Degrees
                 );
             }

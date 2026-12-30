@@ -532,7 +532,12 @@ public class SpeedCommandTests
 
     /// <summary>Vapp on <paramref name="rwy"/> with <paramref name="weather"/>: the value a close-in start must reach.</summary>
     private static double ExpectedVapp(RunwayInfo rwy, WeatherProfile? weather) =>
-        AircraftPerformance.FinalApproachSpeedKts(B738, AircraftCategorization.Categorize(B738), weather, rwy.TrueHeading.Degrees);
+        AircraftPerformance.FinalApproachSpeedKts(
+            B738,
+            AircraftCategorization.Categorize(B738),
+            LandingWind.At(weather, rwy),
+            rwy.TrueHeading.Degrees
+        );
 
     /// <summary>An IFR B738 on final <paramref name="alongNm"/> from <paramref name="rwy"/>'s threshold, 500 ft at 160 kt indicated.</summary>
     private static AircraftState MakeArrivalOnFinal(RunwayInfo rwy, double alongNm) =>
