@@ -70,6 +70,9 @@
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
+  - [ ] YAAT-4664 AI Ground hears a refusal that comes at the end of a command run delay · release vNext
+  - [ ] YAAT-4665 An aircraft AI Ground has given up on is told to stand by, and stays flagged for the RPO · release vNext
+  - [ ] YAAT-4666 An arrival AI Ground has given up on is taxied clear of the runway exit before it is told to stand by · release vNext
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
   - [ ] YAAT-4502 Shared words: everything controllers and pilots say, written and spoken, for yaat and airport-life
@@ -1211,7 +1214,7 @@
 
 ## Runway exits and landing rollout
 
-### 1 Defects (18/45 done)
+### 1 Defects (19/45 done)
 - [ ] YAAT-353 Stop a landed aircraft re-accelerating on the exit route before the hold-bar stop (C172 OAK 28R H: +1 kt) · release vNext+1
 - [ ] YAAT-365 Check RunwayExitPhase's exit-preference reference compares survive a restore
 - [ ] YAAT-368 RunwayExitPhase: a re-issued EXIT snapshotted before the next tick restores as already committed (live and replay diverge)
@@ -1238,7 +1241,6 @@
   - [ ] YAAT-1949 CANCLAND during a LAHSO rollout clears the target but the landing still stops at the point
   - [ ] YAAT-2194 Clear an arrival's landing clearance once it has landed
 - [ ] YAAT-4640 A light aircraft that turns off within 2 s of a crabbed touchdown swerves
-- [ ] YAAT-4662 An arrival asks Ground for a stand other than the one in its flight plan remarks · ships when ready
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-1302 Bring a runway exit's tail-clear arrival to one sub-tick of braking before CompleteExit
@@ -1678,7 +1680,7 @@
 
 ## Weather and winds
 
-### 1 Defects (5/15 done)
+### 1 Defects (7/15 done)
 - [ ] YAAT-713 Place the surface wind layer at each station's own elevation
 - [ ] YAAT-790 Count tape-named wind grids another room registered against the recording cap
 - [ ] YAAT-791 Say Saved weather, not Live weather, in the saved-load GFS warning
@@ -1686,8 +1688,6 @@
 - [ ] YAAT-3184 Use one test for whether room weather is loaded across the client
 - [ ] YAAT-4184 Live weather for ZUA: no ARTCC boundary, so the GFS grid fetch returns NoBoundary
 - [ ] YAAT-4185 FD winds-aloft fallback is dead: AWC retired the wind/temp tables for every region but other_pac
-- [ ] YAAT-4624 Live weather: an aircraft near an airport flies that airport's own METAR wind, not one averaged over the whole center · release vNext
-  - [ ] YAAT-4644 The runway in use, reissued METARs and the ERAM wind request read each airport's own wind · release vNext
 - [ ] YAAT-4636 Blended weather between two periods is missed when an airport is named by its FAA id
 
 ### 2 Refinements and rulings (1/6 done)
@@ -2465,10 +2465,6 @@
 - [ ] YAAT-4485 Typed NOTE and BM lose or refuse text after a comma or semicolon when a callsign is in front
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
 - [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
-
-## No project
-
-- [ ] YAAT-4659 Split yaat-server's TrainingHub.cs by the client feature its methods serve · ships when ready
 
 ## Design files
 
