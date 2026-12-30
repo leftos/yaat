@@ -12,8 +12,9 @@ namespace Yaat.Sim.Phases.Tower;
 /// <see cref="CategoryPerformance.RejectedTakeoffDecelRate"/> to a stop. Completes into
 /// <see cref="Ground.HoldingInPositionPhase"/> (installed alongside it by
 /// <see cref="RejectedTakeoff.Install"/>) with a "stopped on the runway, standing by" call —
-/// the aircraft holds where it stopped and awaits an exit or taxi instruction
-/// (AIM 4-3-18.a: movement on the movement area needs ATC approval). If the stop cannot be
+/// the aircraft holds where it stopped and awaits a taxi instruction or a new line-up or takeoff clearance; it cannot take an exit instruction
+/// (AIM 4-3-18.a: movement on the movement area needs ATC approval). At the stop a roll given up leaves
+/// <see cref="AircraftGroundOps.RejectedTakeoff"/>. If the stop cannot be
 /// made on the remaining pavement the roll honestly continues past the departure end — the
 /// case arresting systems exist for (P/CG ARRESTING SYSTEM: "aircraft cannot be stopped …
 /// during aborted takeoff"; AIM 4-3-6.d declared distances) — and the overrun is surfaced to
@@ -40,6 +41,11 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
     private double _thresholdLon;
     private double _pavementLengthFt;
 
+    // Of a roll given up only, for the record it leaves.
+    private double? _peakGroundSpeedKts;
+    private DepartureInstruction? _departure;
+    private int? _assignedAltitude;
+
     public override string Name => "Rejected Takeoff";
 
     /// <summary>
@@ -56,6 +62,13 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
     /// <returns>A phase that brakes from its first tick.</returns>
     public static RejectedTakeoffPhase Declining(double rollElapsedSeconds) =>
         new(rollElapsedSeconds) { DeclinedBeforeTheRoll = true, _reactionRemainingSeconds = 0 };
+
+    /// <summary>The braking of a takeoff given up during its roll.</summary>
+    /// <param name="rollElapsedSeconds">The roll clock of the takeoff phase that ends.</param>
+    /// <param name="clearance">What the takeoff clearance said, for the record left at the stop.</param>
+    /// <returns>A phase that brakes after the reaction time.</returns>
+    internal static RejectedTakeoffPhase GivingUp(double rollElapsedSeconds, RefusedTakeoff clearance) =>
+        new(rollElapsedSeconds) { _departure = clearance.Departure, _assignedAltitude = clearance.AssignedAltitude };
 
     /// <summary>Callsign of the blocking occupant the predicted stop point runs past, or null when the stop fits — drives the evaluator's no-separation Safety finding.</summary>
     public string? CannotStopShortOf { get; set; }
@@ -79,6 +92,9 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
             CannotStopShortOf = CannotStopShortOf,
             RollElapsedSeconds = _rollElapsedSeconds,
             DeclinedBeforeTheRoll = DeclinedBeforeTheRoll ? true : null,
+            PeakGroundSpeedKts = _peakGroundSpeedKts,
+            Departure = _departure?.ToSnapshot(),
+            AssignedAltitude = _assignedAltitude,
         };
 
     public static RejectedTakeoffPhase FromSnapshot(RejectedTakeoffPhaseDto dto)
@@ -98,6 +114,9 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         phase.OverrunReported = dto.OverrunReported;
         phase.AutoTriggered = dto.AutoTriggered;
         phase.CannotStopShortOf = dto.CannotStopShortOf;
+        phase._peakGroundSpeedKts = dto.PeakGroundSpeedKts;
+        phase._departure = dto.Departure is { } departure ? DepartureInstruction.FromSnapshot(departure) : null;
+        phase._assignedAltitude = dto.AssignedAltitude;
         return phase;
     }
 
@@ -113,6 +132,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         ctx.Targets.TargetTrueHeading = _runwayHeading;
         ctx.Targets.TargetSpeed = null;
         ctx.Targets.PreferredTurnDirection = null;
+        NoteSpeed(ctx.Aircraft);
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -142,6 +162,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
             double reactionStartSeconds = _rollElapsedSeconds;
             _rollElapsedSeconds += ctx.DeltaSeconds;
             ctx.Aircraft.IndicatedAirspeed += profile.SpeedAt(_rollElapsedSeconds) - profile.SpeedAt(reactionStartSeconds);
+            NoteSpeed(ctx.Aircraft);
             return false;
         }
 
@@ -156,6 +177,7 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
         {
             ctx.Aircraft.IndicatedAirspeed = 0;
             Log.RejectedTakeoffStoppedOnTheRunway(ctx.Aircraft.Callsign);
+            LeaveARecord(ctx);
             Pilot.PilotResponder.RouteByTunedPosition(
                 ctx.Aircraft,
                 Pilot.PilotReportRouting.From(ctx),
@@ -166,6 +188,38 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
 
         ctx.Aircraft.IndicatedAirspeed = speed;
         return false;
+    }
+
+    private void NoteSpeed(AircraftState aircraft)
+    {
+        if (!DeclinedBeforeTheRoll)
+        {
+            _peakGroundSpeedKts = Math.Max(_peakGroundSpeedKts ?? 0, aircraft.GroundSpeed);
+        }
+    }
+
+    /// <summary>
+    /// Leaves <see cref="AircraftGroundOps.RejectedTakeoff"/> at the stop. A clearance declined before the roll leaves none, nor does a braking
+    /// restored from a snapshot that did not keep what the clearance said.
+    /// </summary>
+    private void LeaveARecord(PhaseContext ctx)
+    {
+        RunwayInfo? runway = ctx.Aircraft.Phases?.DepartureRunway ?? ctx.Runway;
+        if (DeclinedBeforeTheRoll || (runway is null) || (_departure is null) || (_peakGroundSpeedKts is not { } peakKts))
+        {
+            return;
+        }
+
+        ctx.Aircraft.Ground.RejectedTakeoff = new RejectedTakeoffRecord
+        {
+            StoppedAtSeconds = ctx.ScenarioElapsedSeconds,
+            PeakGroundSpeedKts = peakKts,
+            Runway = runway.Designator,
+            DepartureBarNodeId = ctx.Aircraft.Ground.RunwayEntryBarNodeId,
+            Departure = _departure,
+            AssignedAltitude = _assignedAltitude,
+            ByController = !AutoTriggered,
+        };
     }
 
     /// <summary>

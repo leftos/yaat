@@ -1889,6 +1889,16 @@ public sealed class RejectedTakeoffPhaseDto : PhaseDto
     // The pilot declined before the roll began. Written only when set: absent, as on older snapshots, reads as a roll given up.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? DeclinedBeforeTheRoll { get; init; }
+
+    // Of a roll given up: the highest groundspeed so far (kt) and what its clearance said. Absent for a declined clearance and on older snapshots.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PeakGroundSpeedKts { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DepartureInstructionDto? Departure { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedAltitude { get; init; }
 }
 
 public sealed class InitialClimbPhaseDto : PhaseDto

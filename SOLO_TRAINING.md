@@ -254,6 +254,8 @@ A departure cleared for takeoff refuses it for traffic that blocks the runway or
 
 When you work Tower, clear it again once the traffic has gone; it calls ready again 120 seconds after refusing at the bar. The simulated tower clears it again in its turn with the same heading, circuit, exit and altitude (unless the refused clearance was for another runway), even one you never transferred; a new taxi clearance ends that for one you never transferred.
 
+A pilot who declines lined up, before the takeoff roll begins ("unable, traffic on the runway"), stands on the runway without a clearance. When you work Tower, clear it again once the traffic has gone. The simulated tower clears it again once the runway is free and its usual delay has run from the refusal, with the same departure and altitude.
+
 Solo pilots make calls when the scenario and phase call for them. Common examples:
 
 - Parked departures call ready to taxi after the initial delay.

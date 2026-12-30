@@ -502,14 +502,16 @@ internal static partial class DepartureClearanceHandler
         ?? ClearForDeparture(aircraft, request, ctx, taxiDispatch, logger);
 
     /// <summary>
-    /// A takeoff or line-up clearance ends the pilot's refusal of the last one (<see cref="AircraftGroundOps.RefusedTakeoff"/>); a takeoff
-    /// clearance notes the transmission it was given in (<see cref="AircraftGroundOps.TakeoffClearedInTransmission"/>).
+    /// A takeoff or line-up clearance ends the pilot's refusal of the last one (<see cref="AircraftGroundOps.RefusedTakeoff"/>) and the record of
+    /// a takeoff given up (<see cref="AircraftGroundOps.RejectedTakeoff"/>); a takeoff clearance notes the transmission it was given in
+    /// (<see cref="AircraftGroundOps.TakeoffClearedInTransmission"/>).
     /// </summary>
     private static void RecordClearance(AircraftState aircraft, CommandResult result, ClearanceType clearance, int givenIn)
     {
         if (result.Success)
         {
             aircraft.Ground.RefusedTakeoff = null;
+            aircraft.Ground.RejectedTakeoff = null;
             aircraft.Ground.TakeoffClearedInTransmission = clearance == ClearanceType.ClearedForTakeoff ? givenIn : null;
         }
     }

@@ -324,9 +324,13 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
 - **Departures** (`SimulationEngine.ProcessDueDepartures`, in `TickPrePhysics` right after `ProcessRunwaySpawnAutoTakeoffs`, solo rooms only). A ground departure the student transferred is cleared for takeoff (`AutoIssueTakeoffClearance`, scripted, terminal note "[Sim tower] Cleared for takeoff, runway 28R").
 
-  It must be at its departure runway (holding short of it, or lined up with its release), `SimulatedTowerCtoDelaySeconds` after the transfer, and `SimulatedTowerRunwayGuard.ReasonToWait` must find the runway clear. The delay is 5–20 s, an FNV-1a draw on the callsign salted `simulated-tower-cto:` (replay-safe).
+  It must be at its departure runway (holding short of it, lined up with its release, or standing on it after its pilot declined lined up), `SimulatedTowerCtoDelaySeconds` after the transfer, and `SimulatedTowerRunwayGuard.ReasonToWait` must find the runway clear. The delay is 5–20 s, an FNV-1a draw on the callsign salted `simulated-tower-cto:` (replay-safe).
 
   A departure the student never transferred holds, unless it refused a takeoff clearance it had: `AircraftGroundOps.RefusedTakeoff` (its `AtSeconds`) then stands in for the transfer (the earlier of the two when it has both) until a `TAXI`, `RTAXI` or `TAXIAUTO` ends it. It is then due at any bar of its departure runway, even one its route only crosses or it was told to hold short of.
+
+  A pilot who declined his takeoff clearance lined up ("unable, traffic on the runway", [phases.md](phases.md) "Rejected takeoff") is cleared again where he stands on the runway (`RejectedTakeoff.AwaitsAnotherClearance`), transferred or not and released or not.
+
+  His delay runs from that refusal, never from an earlier transfer or release. The guard counts him as lined up and waiting, so he and the departures behind him do not wait for each other. A pilot who gave up a roll is not cleared on the runway.
 
   The tower's next clearance repeats the refused one's heading, circuit, exit and altitude; a refused clearance for another runway is not repeated, and the tower gives a plain one.
 
@@ -350,7 +354,7 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   It also waits on a runway crossing it ahead of the departure's start (3-9-8): while traffic departing, landing or on it has not passed the intersection, while anyone is cleared for takeoff there (from the clearance on) or is on the way there with a stored takeoff clearance within the 90 s reach, or while an arrival to it is inside the final gate.
 
-  An aircraft lining up or lined up there without a takeoff clearance does not count, nor does a takeoff whose roll starts beyond the intersection. A departure that starts beyond the intersection waits for nothing on that runway.
+  An aircraft lining up or lined up there without a takeoff clearance does not count, nor does one whose pilot declined it lined up and still stands there, nor does a takeoff whose roll starts beyond the intersection. A departure that starts beyond the intersection waits for nothing on that runway.
 
   It waits as well for every aircraft of the kinds a pilot at the bar refuses a clearance for, whether or not that pilot would notice it (`DepartureBarRefusal.InTheWay`, below), giving the reason "{callsign} on final ({rwy})", "{callsign} coming the other way ({rwy})" or "{callsign} yet to leave the runway ({rwy})".
 
@@ -575,6 +579,8 @@ A leader rolling ahead, a landing rollout or touch-and-go ahead that moves away,
 A clearance given at the bar is judged there. One stored for the taxi is judged when the bar comes within stopping distance and the aircraft can still stop (`TaxiingPhase`, and `CrossingRunwayPhase` for a bar just past a crossing), or where the taxi would use it if the aircraft already stands at the bar.
 
 `AircraftGroundOps.RefusedTakeoff` records the refusal (`Phases/Tower/RefusedTakeoff`: its second, departure instruction and altitude). After a refusal at a crossing bar the aircraft departs from the runway it was taxiing to.
+
+A clearance declined lined up, before the roll, is recorded there too (`RejectedTakeoff.Decline`); that pilot stands on the runway rather than holding short, and makes no ready call.
 
 Afterwards, where somebody answers for the tower, the `Takeoff` request is open again (`PilotRequestTracker.ReopenTakeoff`), so the ready call follows 120 s later; one refused while taxiing makes the ordinary ready call at the bar.
 

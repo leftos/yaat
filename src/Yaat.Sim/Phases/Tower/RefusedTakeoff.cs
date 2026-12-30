@@ -3,7 +3,10 @@ using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
 
-/// <summary>A takeoff clearance the pilot refused at its bar (<see cref="DepartureBarRefusal"/>): when, and what the clearance said.</summary>
+/// <summary>
+/// A takeoff clearance the pilot refused, at its bar (<see cref="DepartureBarRefusal"/>) or lined up before the roll
+/// (<see cref="RejectedTakeoff.AwaitsAnotherClearance"/>): when, and what the clearance said.
+/// </summary>
 /// <param name="AtSeconds">Scenario-elapsed seconds of the refusal.</param>
 /// <param name="Departure">
 /// The departure it instructed; a <see cref="DefaultDeparture"/> when it was for another runway than the aircraft departs from now.

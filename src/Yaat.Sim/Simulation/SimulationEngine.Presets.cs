@@ -74,14 +74,16 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Holding short of its departure runway, or lined up on it as a runway spawn that has its release (<see cref="HasItsRelease"/>): where the
-    /// automatic takeoff clearances are given. Any other departure lined up waits for its controller's clearance.
+    /// Holding short of its departure runway, lined up on it as a runway spawn that has its release (<see cref="HasItsRelease"/>), or standing on it
+    /// after its pilot declined a takeoff clearance there (<see cref="RejectedTakeoff.AwaitsAnotherClearance"/>): where the automatic takeoff
+    /// clearances are given. Any other departure lined up waits for its controller's clearance.
     /// </summary>
     internal static bool IsAtItsDepartureRunway(AircraftState aircraft) =>
         aircraft.Phases?.CurrentPhase switch
         {
             HoldingShortPhase hs => DepartureBarRefusal.IsItsDepartureBar(aircraft, hs.HoldShort),
             LinedUpAndWaitingPhase => HasItsRelease(aircraft),
+            HoldingInPositionPhase => RejectedTakeoff.AwaitsAnotherClearance(aircraft),
             _ => false,
         };
 

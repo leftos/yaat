@@ -256,9 +256,10 @@ internal static class DepartureBarRefusal
         );
 
     /// <summary>
-    /// The takeoff clearance the aircraft holds, stored or already built into its departure phases, as the record of its refusal now.
+    /// The takeoff clearance the aircraft holds, stored or already built into its departure phases, as the record of its refusal now. Asked before
+    /// those phases are dropped.
     /// </summary>
-    private static RefusedTakeoff WhatItSaid(PhaseContext ctx)
+    internal static RefusedTakeoff WhatItSaid(PhaseContext ctx)
     {
         PhaseList phases = ctx.Aircraft.Phases!;
         if (phases.DepartureClearance is { } stored)
@@ -288,28 +289,32 @@ internal static class DepartureBarRefusal
             ? exit.ClimbTargetFt
             : null;
 
-    /// <summary>
-    /// Says "unable" and undoes the clearance, remembering it as <paramref name="refused"/>. Where nobody in the room answers for the tower, a
-    /// departure that was released gets its release back, which the clearance had used up.
-    /// </summary>
+    /// <summary>Says "unable" and undoes the clearance, remembering it as <paramref name="refused"/>.</summary>
     private static void GiveTheClearanceBack(PhaseContext ctx, HoldShortPoint bar, BarTraffic other, RefusedTakeoff refused)
     {
         AircraftState aircraft = ctx.Aircraft;
         Log.TakeoffRefusedAtTheBar(aircraft.Callsign, bar.TargetName ?? "?", other.Aircraft.Callsign, other.Reason);
+        Undo(ctx, refused, DepartureRunwayBefore(ctx));
+        PilotResponder.RouteByTunedPosition(aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildUnable(aircraft, other.PilotWords));
+    }
+
+    /// <summary>
+    /// Undoes the clearance the pilot refused, remembering it as <paramref name="refused"/>, and has the aircraft depart from
+    /// <paramref name="departure"/> again. Where nobody in the room answers for the tower, a departure that was released gets its release back,
+    /// which the clearance had used up; where somebody does, a release still standing ends, since the next clearance is that controller's.
+    /// </summary>
+    internal static void Undo(PhaseContext ctx, RefusedTakeoff refused, RunwayInfo departure)
+    {
+        AircraftState aircraft = ctx.Aircraft;
         if ((aircraft.Phases!.DepartureClearance is null) && DepartureClearanceHandler.IsCircuitDeparture(refused.Departure))
         {
             TakeDownTheCircuit(aircraft, refused.Departure);
         }
 
         DepartureClearanceHandler.RevertDepartureClearance(aircraft);
-        bool isForAnotherRunway = RestoreDepartureRunway(ctx);
+        bool isForAnotherRunway = RestoreDepartureRunway(aircraft, departure);
         aircraft.Ground.RefusedTakeoff = isForAnotherRunway ? refused.ForAnotherRunway() : refused;
-        if (ctx.SoloTrainingMode && (aircraft.Ground.ReleasedAtSeconds > 0) && (TowerAnswering(ctx) is null))
-        {
-            aircraft.Ground.ReleasedForDeparture = true;
-        }
-
-        PilotResponder.RouteByTunedPosition(aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildUnable(aircraft, other.PilotWords));
+        aircraft.Ground.ReleasedForDeparture = ctx.SoloTrainingMode && (aircraft.Ground.ReleasedAtSeconds > 0) && (TowerAnswering(ctx) is null);
     }
 
     /// <summary>
@@ -329,16 +334,23 @@ internal static class DepartureBarRefusal
     }
 
     /// <summary>
-    /// Gives the aircraft back the runway it departed from before the clearance: the one its taxi route was given for when the clearance was for
-    /// another, a runway the route only crosses, else the one it was cleared from, which a closed-traffic clearance had replaced by the pattern's.
-    /// Returns whether the clearance was for another runway.
+    /// The runway an aircraft at a bar departed from before the clearance: the one its taxi route was given for when the clearance was for
+    /// another, a runway the route only crosses, else the one it was cleared from.
     /// </summary>
-    private static bool RestoreDepartureRunway(PhaseContext ctx)
+    private static RunwayInfo DepartureRunwayBefore(PhaseContext ctx)
     {
-        AircraftState aircraft = ctx.Aircraft;
+        RunwayInfo cleared = RunwaySpawnCall.RunwayOf(ctx.Aircraft)!;
+        return (RunwayTheTaxiWasFor(ctx) is { } own) && !own.Id.Overlaps(cleared.Id) ? own : cleared;
+    }
+
+    /// <summary>
+    /// Gives the aircraft <paramref name="departure"/> back as its runway, which a closed-traffic clearance had replaced by the pattern's. Returns
+    /// whether the clearance was for another runway.
+    /// </summary>
+    private static bool RestoreDepartureRunway(AircraftState aircraft, RunwayInfo departure)
+    {
         PhaseList phases = aircraft.Phases!;
         RunwayInfo cleared = RunwaySpawnCall.RunwayOf(aircraft)!;
-        RunwayInfo departure = (RunwayTheTaxiWasFor(ctx) is { } own) && !own.Id.Overlaps(cleared.Id) ? own : cleared;
         phases.AssignedRunway = departure;
         phases.DepartureRunway = null;
         aircraft.Procedure.DepartureRunway = departure.Designator;

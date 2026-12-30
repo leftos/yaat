@@ -277,9 +277,13 @@ internal static class SimulatedTowerRunwayGuard
             : null;
     }
 
-    /// <summary>The runway end the aircraft is lined up on and waiting; null when it is not.</summary>
+    /// <summary>
+    /// The runway end the aircraft is lined up on and waiting, its pilot having declined a clearance there or not; null when it is not.
+    /// </summary>
     private static RunwayInfo? LinedUpEndOf(AircraftState aircraft) =>
-        aircraft.Phases?.CurrentPhase is LinedUpAndWaitingPhase ? RunwaySpawnCall.RunwayOf(aircraft) : null;
+        (aircraft.Phases?.CurrentPhase is LinedUpAndWaitingPhase) || RejectedTakeoff.AwaitsAnotherClearance(aircraft)
+            ? RunwaySpawnCall.RunwayOf(aircraft)
+            : null;
 
     /// <summary>The departure and every other that waits for its clearance, without <paramref name="other"/>.</summary>
     private static IEnumerable<AircraftState> WaitingDeparturesBut(AircraftState other, Judged judged) =>
@@ -289,13 +293,15 @@ internal static class SimulatedTowerRunwayGuard
 
     /// <summary>
     /// At the bar of its departure runway, or lined up, with no clearance to go on, taken or waiting out the pilot's reaction delay: whoever is
-    /// behind it cannot move. A clearance stored on a hold nothing has satisfied is none.
+    /// behind it cannot move. A clearance stored on a hold nothing has satisfied is none, and so is one the pilot declined lined up; one who gave
+    /// up a roll waits for no clearance and is an obstacle.
     /// </summary>
     private static bool IsWaitingForItsClearance(AircraftState aircraft) =>
         aircraft.Phases?.CurrentPhase switch
         {
             HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway } => !IsTakeoffAboutToHappen(aircraft),
             LinedUpAndWaitingPhase linedUp => !linedUp.HasTakeoffClearance && !RunwayClearance.HasPendingEntry(aircraft),
+            HoldingInPositionPhase => RejectedTakeoff.AwaitsAnotherClearance(aircraft) && !RunwayClearance.HasPendingEntry(aircraft),
             _ => false,
         };
 
@@ -371,7 +377,7 @@ internal static class SimulatedTowerRunwayGuard
     /// <summary>
     /// How <paramref name="other"/> uses the crossing <paramref name="pavement"/> short of the intersection: cleared for takeoff and not rolling
     /// yet, judged by the end it is cleared from and where its roll starts, or using it now (<see cref="UseReason"/>). One lining up or lined up
-    /// without a takeoff clearance does not restrict the departure.
+    /// without a takeoff clearance, or lined up with one its pilot declined, does not restrict the departure.
     /// </summary>
     private static string? CrossingUseReason(AircraftState other, RunwayInfo pavement, Judged judged)
     {
@@ -382,7 +388,7 @@ internal static class SimulatedTowerRunwayGuard
                 : $"{other.Callsign} cleared for takeoff on runway {cleared.Designator}, short of runway {judged.Runway.Designator}";
         }
 
-        if (other.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase)
+        if ((other.Phases?.CurrentPhase is LineUpPhase or LinedUpAndWaitingPhase) || RejectedTakeoff.AwaitsAnotherClearance(other))
         {
             return null;
         }

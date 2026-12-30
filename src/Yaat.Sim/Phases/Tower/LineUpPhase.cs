@@ -241,11 +241,29 @@ public sealed partial class LineUpPhase : Phase
         RollingMode = DetectRollingModeFromPhaseList(ctx);
         _needsRestoreRebuild = false;
         ctx.Aircraft.IsOnGround = true;
+        NoteTheBarItLeaves(ctx.Aircraft);
 
         if (TryResolveRunway(ctx, out RunwayInfo? rwy))
         {
             PlanFromCurrentPose(ctx, rwy);
         }
+    }
+
+    /// <summary>
+    /// Notes the hold line the line-up starts from (<see cref="AircraftGroundOps.RunwayEntryBarNodeId"/>): the one held at, or, for a taxi or a
+    /// crossing that goes on without a stop, the one its stored clearance applied at. A line-up from the runway itself follows neither.
+    /// </summary>
+    private static void NoteTheBarItLeaves(AircraftState aircraft)
+    {
+        int? bar = (aircraft.Phases is { CurrentIndex: > 0 } phases ? phases.Phases[phases.CurrentIndex - 1] : null) switch
+        {
+            HoldingShortPhase hold => hold.HoldShort.NodeId,
+            TaxiingPhase or CrossingRunwayPhase => aircraft.Ground.AssignedTaxiRoute is { } route
+                ? DepartureClearanceHandler.DepartureHoldShort(route)?.NodeId
+                : null,
+            _ => null,
+        };
+        aircraft.Ground.RunwayEntryBarNodeId = bar ?? aircraft.Ground.RunwayEntryBarNodeId;
     }
 
     /// <summary>

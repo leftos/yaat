@@ -138,7 +138,8 @@ internal static class RejectedTakeoff
         dep.GroundSpeed < (beginsRoll ? RunwayOccupancy.DepartingMinGroundSpeedKts : RollUnderwayMinKts);
 
     /// <summary>
-    /// The pilot declines the clearance and stops where he is lined up (§3-9-6.a is a "does not begin takeoff roll" rule), braking at once.
+    /// The pilot declines the clearance and stops where he is lined up (§3-9-6.a is a "does not begin takeoff roll" rule), braking at once. The
+    /// clearance is undone as one refused at the bar is, but for the runway: he departs from the one he stands on, whatever his taxi was for.
     /// </summary>
     private static void Decline(PhaseContext ctx, RunwayInfo runway, Blocker blocker, double rollElapsedSeconds)
     {
@@ -153,8 +154,21 @@ internal static class RejectedTakeoff
         }
 
         Route(ctx, Pilot.PilotResponder.BuildUnable(ctx.Aircraft, "traffic on the runway"));
+        RefusedTakeoff refused = DepartureBarRefusal.WhatItSaid(ctx);
         StopForThePilot(ctx, blocker, RejectedTakeoffPhase.Declining(rollElapsedSeconds));
+        DepartureBarRefusal.Undo(ctx, refused, Pilot.RunwaySpawnCall.RunwayOf(ctx.Aircraft) ?? runway);
     }
+
+    /// <summary>
+    /// Whether the pilot declined his takeoff clearance lined up (<see cref="Decline"/>) and now stands on the runway he departs from until he is
+    /// cleared again. One who gave up a roll has no refusal, and does not wait for a clearance there.
+    /// </summary>
+    public static bool AwaitsAnotherClearance(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is HoldingInPositionPhase)
+        && (aircraft.Ground.RefusedTakeoff is not null)
+        && GroundWaitChain.StandsStill(aircraft)
+        && (Pilot.RunwaySpawnCall.RunwayOf(aircraft) is { } runway)
+        && RunwayOccupancy.IsOnPavement(aircraft, runway);
 
     private static void Reject(PhaseContext ctx, RunwayInfo runway, Blocker blocker, double rollElapsedSeconds)
     {
@@ -171,7 +185,7 @@ internal static class RejectedTakeoff
         }
 
         Route(ctx, Pilot.PilotResponder.BuildRejectingTakeoffTrafficOnRunway(dep));
-        StopForThePilot(ctx, blocker, new RejectedTakeoffPhase(rollElapsedSeconds));
+        StopForThePilot(ctx, blocker, RejectedTakeoffPhase.GivingUp(rollElapsedSeconds, DepartureBarRefusal.WhatItSaid(ctx)));
     }
 
     private static void StopForThePilot(PhaseContext ctx, Blocker blocker, RejectedTakeoffPhase braking)
@@ -539,9 +553,8 @@ internal static class RejectedTakeoff
         }
 
         phase.CannotStopShortOf = occupant.Callsign;
-        departure.PendingWarnings.Add(
-            $"{departure.Callsign} is rejecting the takeoff but cannot stop short of {occupant.Callsign} on the runway (7110.65 3-9-6.a)"
-        );
+        string what = phase.DeclinedBeforeTheRoll ? "refuses the takeoff clearance" : "is rejecting the takeoff";
+        departure.PendingWarnings.Add($"{departure.Callsign} {what} but cannot stop short of {occupant.Callsign} on the runway (7110.65 3-9-6.a)");
         Log.RejectedTakeoffCannotStopShortOf(departure.Callsign, occupant.Callsign);
     }
 
@@ -591,7 +604,7 @@ internal static class RejectedTakeoff
     /// phase so its reaction window keeps accelerating on the same spool ramp the roll was flying.
     /// </summary>
     public static RejectedTakeoffPhase? Install(PhaseContext ctx, double rollElapsedSeconds) =>
-        Install(ctx, new RejectedTakeoffPhase(rollElapsedSeconds));
+        Install(ctx, RejectedTakeoffPhase.GivingUp(rollElapsedSeconds, DepartureBarRefusal.WhatItSaid(ctx)));
 
     private static RejectedTakeoffPhase? Install(PhaseContext ctx, RejectedTakeoffPhase reject)
     {

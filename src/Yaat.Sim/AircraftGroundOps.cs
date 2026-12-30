@@ -572,11 +572,23 @@ public class AircraftGroundOps
     public double? LeftStudentFrequencyAtSeconds { get; set; }
 
     /// <summary>
-    /// The takeoff clearance the pilot last refused at its departure bar for traffic on the runway; null once it is cleared again, has a new taxi
-    /// clearance or has left the ground. Where the tower is simulated silently, it stands in for the transfer of a departure the student never
-    /// transferred, which nobody else would clear again, and the tower's next clearance says what this one said.
+    /// The takeoff clearance the pilot last refused for traffic on the runway, at its departure bar or lined up before the roll; null once it is
+    /// cleared again, has a new taxi clearance or has left the ground. Where the tower is simulated silently, it stands in for the transfer of a
+    /// departure the student never transferred, which nobody else would clear again, and the tower's next clearance says what this one said.
     /// </summary>
     public RefusedTakeoff? RefusedTakeoff { get; set; }
+
+    /// <summary>
+    /// The takeoff last given up during its roll, by the pilot or by the controller's cancellation, set when the aircraft comes to rest; null once
+    /// it is cleared to line up or take off again, or has left the ground. A taxi clearance keeps it.
+    /// </summary>
+    public RejectedTakeoffRecord? RejectedTakeoff { get; set; }
+
+    /// <summary>
+    /// The node of the hold line the aircraft last left to line up, which need not be the one its taxi route ends at; null for one that came by
+    /// none, and once it has a new taxi clearance or has left the ground. A second line-up from where it stands keeps it.
+    /// </summary>
+    public int? RunwayEntryBarNodeId { get; set; }
 
     /// <summary>
     /// The transmission the last takeoff clearance given before lining up came in, which its read-back names too; null when none was
@@ -677,6 +689,8 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = RefusedTakeoff?.ToSnapshot(),
+            RejectedTakeoff = RejectedTakeoff?.ToSnapshot(),
+            RunwayEntryBarNodeId = RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = TakeoffClearedInTransmission,
             TakeoffClearedAtSeconds = TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
@@ -743,6 +757,8 @@ public class AircraftGroundOps
             ReleasedAtSpawnGate = dto.ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = dto.RefusedTakeoff is { } refusedTakeoff ? RefusedTakeoff.FromSnapshot(refusedTakeoff) : null,
+            RejectedTakeoff = dto.RejectedTakeoff is { } rejectedTakeoff ? RejectedTakeoffRecord.FromSnapshot(rejectedTakeoff) : null,
+            RunwayEntryBarNodeId = dto.RunwayEntryBarNodeId,
             TakeoffClearedInTransmission = dto.TakeoffClearedInTransmission,
             TakeoffClearedAtSeconds = dto.TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,

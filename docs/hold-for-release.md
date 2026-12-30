@@ -102,7 +102,7 @@ So withholding runway-entry clearance keeps a held departure off the runway with
 
   A CTO waiting in the aircraft's queue or as a held timed preset fires on the next tick. What follows depends on the room. In an **RPO room** nothing departs on its own: `SimulationEngine.ProcessDueDepartures` clears `ReleasedForDeparture` on the next tick, and the released departure waits for the RPO's `CTO` or its timed preset (which fires now that the hold is lifted).
 
-  In a **solo room** `ProcessDueDepartures` waits until the aircraft is at its **departure** runway — holding short of it, or lined up on it as a runway spawn with no scripted takeoff that asked for its release or was released through the spawn gate (`IsAtItsDepartureRunway`).
+  In a **solo room** `ProcessDueDepartures` waits until the aircraft is at its **departure** runway — holding short of it, lined up on it as a runway spawn with no scripted takeoff that asked for its release or was released through the spawn gate, or standing on it after its pilot declined lined up (`IsAtItsDepartureRunway`).
 
   Then, once a deterministic 5–20 s readback jitter has elapsed and `SimulatedTowerRunwayGuard` finds the runway free ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "The silent simulated tower"), it auto-issues `CTO` (`AutoIssueTakeoffClearance`, terminal note "[HFR] Released — cleared for takeoff").
 
@@ -111,6 +111,10 @@ So withholding runway-entry clearance keeps a held departure off the runway with
   A released departure that is already cleared for takeoff (its own waiting CTO fired) or airborne gets no auto-`CTO`: its `ReleasedForDeparture` is cleared instead. `HoldingShortPhase` accepts CTO as `ClearsPhase` → the normal line-up → takeoff → climb sequence runs.
 
   A released departure that refuses its takeoff clearance at the bar ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "Refused takeoff clearance at the departure bar") gets its release back in a solo room where nobody answers for the tower, and is cleared again once the runway is free.
+
+  So does one that declines lined up, before its roll; it is cleared again where it stands on the runway, with its delay counted from the refusal and no new release.
+
+  Where a student or an AI works the tower, a release still standing when the pilot refuses, at the bar or lined up, ends: the next clearance is that controller's.
 
   Any other released departure the controller lines up waits for the controller's own `CTO`. The jitter is FNV-1a over the callsign (`DeterministicHash`, no salt, no RNG state) so replays reproduce; the spawn jitter uses `World.Rng` (the deterministic `SerializableRandom`).
 

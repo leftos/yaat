@@ -319,6 +319,22 @@ public class Issue410RejectedTakeoffTests
         Assert.Contains(dep.PendingWarnings, w => w.Contains("cannot stop short", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(13, 505, "refuses the takeoff clearance")]
+    [InlineData(60, 700, "is rejecting the takeoff")]
+    public void CannotStopShort_TheWarningTellsARefusalFromAReject(double iasKts, double downfieldFt, string what)
+    {
+        RunwayInfo runway = Runway28R();
+        AircraftState dep = MakeRollingDeparture(runway, iasKts);
+        AircraftState occ = MakeLuawOccupant(runway, downfieldFt);
+        PhaseContext ctx = Ctx(dep, runway, occ, autoReject: true);
+        dep.Phases!.Start(ctx);
+        PhaseRunner.Tick(dep, ctx);
+
+        string warning = Assert.Single(dep.PendingWarnings, w => w.Contains("cannot stop short", StringComparison.Ordinal));
+        Assert.Equal($"DEP1 {what} but cannot stop short of OCC1 on the runway (7110.65 3-9-6.a)", warning);
+    }
+
     [Fact]
     public void AutoRejectDisabled_DepartureLiftsOffUnimpeded()
     {

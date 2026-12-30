@@ -18,6 +18,7 @@ public sealed partial class SimulationEngine
     /// <see cref="SimulatedTowerCtoDelaySeconds"/> after the transfer, or after its pilot refused an earlier takeoff clearance for traffic on the
     /// runway (<see cref="IsDueForSimulatedTowerTakeoff"/>).</item>
     /// </list>
+    /// For a pilot who declined his clearance lined up, both delays count from the refusal (<see cref="DeclinedLinedUpAtSeconds"/>).
     /// They are taken by the time of the release or the transfer, then by callsign, and each is cleared when the runway is free
     /// (<see cref="SimulatedTowerRunwayGuard"/>), counting those cleared before it in the pass. One that has to wait keeps its release or its
     /// transfer, is asked about again next second, and does not stop the next. In an RPO room a released departure is released and nothing more,
@@ -44,7 +45,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Ends the release of every departure it has nothing left to clear for: all of them in an RPO room, else one cleared or gone. One gone has no
-    /// refused takeoff clearance to make good either.
+    /// refused takeoff clearance to make good either, no takeoff given up and no line it entered the runway by.
     /// </summary>
     private void EndUsedReleases(List<AircraftState> traffic, bool solo)
     {
@@ -53,6 +54,8 @@ public sealed partial class SimulationEngine
             if (!ac.IsOnGround)
             {
                 ac.Ground.RefusedTakeoff = null;
+                ac.Ground.RejectedTakeoff = null;
+                ac.Ground.RunwayEntryBarNodeId = null;
             }
 
             if (!ac.Ground.ReleasedForDeparture)
@@ -89,14 +92,24 @@ public sealed partial class SimulationEngine
     }
 
     private static double DueSinceSeconds(AircraftState ac) =>
-        ac.Ground.ReleasedForDeparture ? ac.Ground.ReleasedAtSeconds : TransferredOrRefusedAtSeconds(ac) ?? 0;
+        ac.Ground.ReleasedForDeparture ? ReleasedOrDeclinedAtSeconds(ac) : TransferredOrRefusedAtSeconds(ac) ?? 0;
+
+    /// <summary>
+    /// When the pilot, standing on the runway, declined the clearance he had there; null for any other. He used up his release or his transfer with
+    /// that clearance, so the time of neither starts a delay for the next.
+    /// </summary>
+    private static double? DeclinedLinedUpAtSeconds(AircraftState ac) =>
+        RejectedTakeoff.AwaitsAnotherClearance(ac) ? ac.Ground.RefusedTakeoffAtSeconds : null;
+
+    private static double ReleasedOrDeclinedAtSeconds(AircraftState ac) => DeclinedLinedUpAtSeconds(ac) ?? ac.Ground.ReleasedAtSeconds;
 
     /// <summary>
     /// When the simulated tower's delay started for the departure: at the student's transfer or, for one never transferred before it refused the
-    /// takeoff clearance it had, at that refusal. Null for neither.
+    /// takeoff clearance it had, or that declined it lined up, at that refusal. Null for neither.
     /// </summary>
     private static double? TransferredOrRefusedAtSeconds(AircraftState ac) =>
-        (ac.Ground.LeftStudentFrequencyAtSeconds, ac.Ground.RefusedTakeoffAtSeconds) switch
+        DeclinedLinedUpAtSeconds(ac)
+        ?? (ac.Ground.LeftStudentFrequencyAtSeconds, ac.Ground.RefusedTakeoffAtSeconds) switch
         {
             ({ } transferred, { } refused) => Math.Min(transferred, refused),
             var (transferred, refused) => transferred ?? refused,
@@ -134,13 +147,14 @@ public sealed partial class SimulationEngine
     private readonly Dictionary<string, string> _simulatedTowerWaitReasons = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// A departure released at least <see cref="ReleaseAutoCtoJitterSeconds"/> ago, at its departure runway, with no clearance taken there or
-    /// waiting out the pilot's reaction delay: one the controller is lining up waits for the controller's own takeoff clearance.
+    /// A departure released, or declined lined up, at least <see cref="ReleaseAutoCtoJitterSeconds"/> ago, at its departure runway, with no
+    /// clearance taken there or waiting out the pilot's reaction delay: one the controller is lining up waits for the controller's own takeoff
+    /// clearance.
     /// </summary>
     private static bool IsDueAfterItsRelease(AircraftState ac, SimScenarioState scenario) =>
         ac.Ground.ReleasedForDeparture
         && IsAtItsDepartureRunway(ac)
-        && (scenario.ElapsedSeconds - ac.Ground.ReleasedAtSeconds >= ReleaseAutoCtoJitterSeconds(ac.Callsign))
+        && (scenario.ElapsedSeconds - ReleasedOrDeclinedAtSeconds(ac) >= ReleaseAutoCtoJitterSeconds(ac.Callsign))
         && !RunwayClearance.IsGoingOnFromTheBar(ac)
         && !RunwayClearance.HasPendingEntry(ac);
 

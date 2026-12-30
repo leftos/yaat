@@ -22,6 +22,26 @@ public sealed class RefusedTakeoffDto
     public int? AssignedAltitude { get; init; }
 }
 
+/// <summary>A <see cref="Phases.Tower.RejectedTakeoffRecord"/>: a takeoff given up during its roll, from the stop on.</summary>
+public sealed class RejectedTakeoffRecordDto
+{
+    public required double StoppedAtSeconds { get; init; }
+    public required double PeakGroundSpeedKts { get; init; }
+    public required string Runway { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DepartureBarNodeId { get; init; }
+
+    public required DepartureInstructionDto Departure { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedAltitude { get; init; }
+
+    /// <summary>Written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ByController { get; init; }
+}
+
 /// <summary>One aircraft a tow under way was planned against (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>).</summary>
 public sealed class TowJudgedNeighbourDto
 {
@@ -259,10 +279,18 @@ public sealed class AircraftGroundOpsDto
     public double? LeftStudentFrequencyAtSeconds { get; init; }
 
     /// <summary>
-    /// The takeoff clearance the pilot last refused at its bar, or null. Optional: earlier snapshots restore null.
+    /// The takeoff clearance the pilot last refused, at its bar or lined up, or null. Optional: earlier snapshots restore null.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RefusedTakeoffDto? RefusedTakeoff { get; init; }
+
+    /// <summary>The takeoff last given up during its roll, or null. Optional: earlier snapshots restore null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RejectedTakeoffRecordDto? RejectedTakeoff { get; init; }
+
+    /// <summary>The node of the hold line the aircraft last left to line up, or null. Optional: earlier snapshots restore null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RunwayEntryBarNodeId { get; init; }
 
     /// <summary>The transmission the takeoff clearance in force was given in, or null. Optional: earlier snapshots restore null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
