@@ -844,6 +844,9 @@ The content a varied spoken clause may never drop, add or reorder against its ca
 The variant rows of a clause a readback builder renders itself instead of reading a rule (an altitude restriction, an expedite, a cross-fix restriction, an approach clearance, join or expect, a visual clearance, an airborne follow), a `BuilderVariantSet` in `PhraseologyRules.BuilderVariantSets`; the builder returns its canonical with its set and `VerbalizeBuilderClause` picks among the canonical and the band's rows.
 _Avoid_: variant row (a rule's own `PilotVariantSet` row)
 
+**Center-worked pair**:
+In solo scoring, two IFR aircraft a center (`CTR`) student is scored on against 5 NM: at least one is not owned by a STARS position. "Handed over" marks an aircraft that came from an approach control (a STARS position owned it before any ERAM position did) and has not yet grown clear of the center's traffic (`IfrSeparationMinima`; docs/solo-training-evaluation.md).
+
 **Chained readback**:
 A readback of two or more commands (a CAPP with a route or crossing before it included): it never takes a chatty row or the quiet "alright," / ", thanks" flavour, a quiet frequency speaks the normal-band words and a busy one keeps its terse rows on every clause. A single command, conditioned or not, is not chained.
 

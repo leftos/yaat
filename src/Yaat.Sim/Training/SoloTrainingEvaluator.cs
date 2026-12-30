@@ -108,20 +108,14 @@ public sealed record SoloTrainingServiceContext(
 
 public sealed class SoloTrainingEvaluator
 {
-    // Largest horizontal minimum any pair can require (terminal radar, 7110.65 §5-5-4). Class B (1.5),
-    // Class B/C target resolution (0.25), and the advisory threshold are all smaller. PairTooFarToInteract's
-    // broad-phase reject assumes this is the max value ResolveRequirement can return — if solo scenarios ever
-    // extend to en-route 5 NM separation, raise this constant and the broad-phase bound together.
-    private const double TerminalRadarHorizontalNm = 3.0;
-    private const double IfrVerticalFt = 1000.0;
     private const double ClassBHeavyOrTurbojetHorizontalNm = 1.5;
     private const double ClassBTargetResolutionNm = 0.25;
     private const double ClassBVerticalFt = 500.0;
     private const double ClassCTargetResolutionNm = 0.25;
     private const double ClassCVerticalFt = 500.0;
-    private const double WarningMargin = 1.10;
-    private const double WarningLookaheadSeconds = 30.0;
-    private const double CoachLookaheadSeconds = 60.0;
+    internal const double WarningMargin = 1.10;
+    internal const double WarningLookaheadSeconds = 30.0;
+    internal const double CoachLookaheadSeconds = 60.0;
 
     private readonly Dictionary<string, TrackedEvent> _events = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _advisoryProofs = new(StringComparer.OrdinalIgnoreCase);
@@ -130,6 +124,7 @@ public sealed class SoloTrainingEvaluator
     private readonly List<SafetyAlertProof> _safetyAlertProofs = [];
     private readonly List<ImpreciseAdvisoryProof> _impreciseAdvisories = [];
     private readonly SameRunwaySeparationTracker _sameRunwayTracker = new();
+    private readonly IfrSeparationMinima _ifrMinima = new();
     private readonly HashSet<string> _judgedApproaches = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _studentApproaches = new(StringComparer.OrdinalIgnoreCase);
 
@@ -307,6 +302,7 @@ public sealed class SoloTrainingEvaluator
     {
         var pass = new EvaluationPass(scenarioElapsedSeconds, serviceContext, aircraft);
         var eligible = aircraft.Where(IsEligibleAirborneTarget).ToList();
+        _ifrMinima.ObserveOwners(aircraft);
 
         Dictionary<string, (int Count, double Ms)>? timings = DiagnosticPhaseTimings;
         Stopwatch? sw = timings is null ? null : Stopwatch.StartNew();
@@ -337,13 +333,14 @@ public sealed class SoloTrainingEvaluator
 
     private void EvaluatePairs(List<AircraftState> eligible, AirspaceDatabase airspace, EvaluationPass pass)
     {
+        _ifrMinima.ForgetCleared(eligible, pass.Context);
         for (int i = 0; i < eligible.Count; i++)
         {
             for (int j = i + 1; j < eligible.Count; j++)
             {
                 AircraftState a = eligible[i];
                 AircraftState b = eligible[j];
-                if ((!IsCoveredByVisualFollow(a, b)) && (!PairTooFarToInteract(a, b)))
+                if ((!IsCoveredByVisualFollow(a, b)) && (!PairTooFarToInteract(a, b, pass.Context)))
                 {
                     EvaluatePair(a, b, airspace, pass);
                 }
@@ -354,24 +351,33 @@ public sealed class SoloTrainingEvaluator
     /// <summary>
     /// One pair's samples: its separation finding scores only while either aircraft is the student's traffic
     /// (<see cref="IsStudentTraffic"/>); the advisory and safety-alert samples that follow it are judged per recipient
-    /// (<see cref="IsStudentServiceRecipient"/>).
+    /// (<see cref="IsStudentServiceRecipient"/>), on proximity (3 NM) and not on the 5 NM a center-worked pair is scored against.
     /// </summary>
     private void EvaluatePair(AircraftState a, AircraftState b, AirspaceDatabase airspace, EvaluationPass pass)
     {
-        SeparationTrainingSample? separationSample = SamplePair(a, b, airspace, pass.Seconds);
-        if (separationSample is null)
-        {
-            RecordAll(pass, SampleNoMinimaAdvisoryPair(a, b, airspace, pass.Seconds, pass.Context));
-            return;
-        }
-
-        if ((IsStudentTraffic(a, pass.Context)) || (IsStudentTraffic(b, pass.Context)))
+        SeparationTrainingSample? proximitySample = SamplePair(a, b, pass.Seconds, PairRequirements.Resolve(a, b, airspace));
+        SeparationTrainingSample? separationSample = IfrSeparationMinima.IsCenterWorked(a, b, pass.Context)
+            ? SampleCenterWorkedPair(a, b, pass.Seconds)
+            : proximitySample;
+        if ((separationSample is not null) && ((IsStudentTraffic(a, pass.Context)) || (IsStudentTraffic(b, pass.Context))))
         {
             Record(pass, separationSample.Event);
         }
 
-        RecordAll(pass, SampleAdvisoryPair(a, b, separationSample.Requirement, separationSample.Event, pass.Seconds, pass.Context));
+        RecordAll(
+            pass,
+            proximitySample is null
+                ? SampleNoMinimaAdvisoryPair(a, b, airspace, pass.Seconds, pass.Context)
+                : SampleAdvisoryPair(a, b, proximitySample.Requirement, proximitySample.Event, pass.Seconds, pass.Context)
+        );
     }
+
+    private SeparationTrainingSample? SampleCenterWorkedPair(AircraftState a, AircraftState b, double scenarioElapsedSeconds) =>
+        _ifrMinima.IsSparedHandover(a, b) ? null : SamplePair(a, b, scenarioElapsedSeconds, PairRequirements.EnRoute);
+
+    /// <summary>Whether the pair would raise a separation finding of any severity if held to a center's 5 NM, now or at a lookahead.</summary>
+    internal static bool RaisesUnderCenter(AircraftState a, AircraftState b) =>
+        SamplePair(a, b, scenarioElapsedSeconds: 0.0, PairRequirements.EnRoute) is not null;
 
     private void Record(EvaluationPass pass, TrainingEventSample sample)
     {
@@ -911,6 +917,7 @@ public sealed class SoloTrainingEvaluator
         _safetyAlertProofs.Clear();
         _impreciseAdvisories.Clear();
         _sameRunwayTracker.Reset();
+        _ifrMinima.Reset();
         _judgedApproaches.Clear();
         _studentApproaches.Clear();
         _lastDebriefs = null;
@@ -922,22 +929,14 @@ public sealed class SoloTrainingEvaluator
 
     internal static SeparationRequirement? ResolveRequirement(AircraftState a, AircraftState b, AirspaceDatabase airspace, double lookaheadSeconds)
     {
-        // VFR-on-top is an IFR flight (AIM §4-4-8) but is never provided IFR separation
-        // (7110.65 §7-3-1 NOTE 2), so it is the VFR party for every minimum below — including
-        // in Class B, where it takes the reduced Class B VFR standard, not 3 NM / 1000 ft.
-        bool aVfrForSeparation = a.FlightPlan.IsVfr || a.FlightPlan.Altitude.IsVfrOnTop;
-        bool bVfrForSeparation = b.FlightPlan.IsVfr || b.FlightPlan.Altitude.IsVfrOnTop;
+        // VFR-on-top is the VFR party for every minimum below — including in Class B, where it takes
+        // the reduced Class B VFR standard, not 3 NM / 1000 ft.
+        bool aVfrForSeparation = !IfrSeparationMinima.IsSeparatedAsIfr(a);
+        bool bVfrForSeparation = !IfrSeparationMinima.IsSeparatedAsIfr(b);
 
         if (!aVfrForSeparation && !bVfrForSeparation)
         {
-            return new SeparationRequirement(
-                "IFR radar separation",
-                SoloTrainingEventCategory.Separation,
-                "7110.65 §5-5-4, §5-5-5, §4-5-1",
-                TerminalRadarHorizontalNm,
-                IfrVerticalFt,
-                "Maintain at least 3 NM radar separation or 1,000 ft vertical separation between IFR aircraft."
-            );
+            return IfrSeparationMinima.Terminal;
         }
 
         HashSet<AirspaceClass> applicableClasses = FindApplicableAirspaceClasses(a, b, airspace, lookaheadSeconds);
@@ -1149,7 +1148,7 @@ public sealed class SoloTrainingEvaluator
 
     /// <summary>
     /// Broad-phase reject for the O(n²) separation/advisory pairwise loop: a pair whose current lateral
-    /// separation already exceeds every requirement (max <see cref="TerminalRadarHorizontalNm"/> ×
+    /// separation already exceeds every requirement (max 5 NM for a center-worked pair, else 3 NM, ×
     /// <see cref="WarningMargin"/>) plus the most they could converge over the longest lookahead
     /// (<see cref="CoachLookaheadSeconds"/>, bounded by the sum of ground speeds) cannot produce any
     /// sample from <see cref="SamplePair"/> or <see cref="SampleNoMinimaAdvisoryPair"/>. Skipping it is
@@ -1157,29 +1156,31 @@ public sealed class SoloTrainingEvaluator
     /// teardown — so this is a pure speedup, not a rule change. Conservative on every axis (uses the
     /// largest minima, the warning margin, and a head-on closure upper bound).
     /// </summary>
-    private static bool PairTooFarToInteract(AircraftState a, AircraftState b)
+    private static bool PairTooFarToInteract(AircraftState a, AircraftState b, SoloTrainingServiceContext serviceContext)
     {
+        double largestMinimumNm = IfrSeparationMinima.IsCenterWorked(a, b, serviceContext)
+            ? IfrSeparationMinima.EnRouteHorizontalNm
+            : IfrSeparationMinima.TerminalHorizontalNm;
         double currentHorizontalNm = GeoMath.DistanceNm(a.Position, b.Position);
         double maxClosureNm = (Math.Max(a.GroundSpeed, 0.0) + Math.Max(b.GroundSpeed, 0.0)) * CoachLookaheadSeconds / 3600.0;
-        double broadPhaseNm = (TerminalRadarHorizontalNm * WarningMargin) + maxClosureNm;
+        double broadPhaseNm = (largestMinimumNm * WarningMargin) + maxClosureNm;
         return currentHorizontalNm > broadPhaseNm;
     }
 
-    private static SeparationTrainingSample? SamplePair(AircraftState a, AircraftState b, AirspaceDatabase airspace, double scenarioElapsedSeconds)
+    private static SeparationTrainingSample? SamplePair(AircraftState a, AircraftState b, double scenarioElapsedSeconds, PairRequirements minima)
     {
         (double HorizontalNm, double VerticalFt) current = ComputeSeparation(a, b, lookaheadSeconds: 0.0);
         (double HorizontalNm, double VerticalFt) projected30 = ComputeSeparation(a, b, WarningLookaheadSeconds);
         (double HorizontalNm, double VerticalFt) projected60 = ComputeSeparation(a, b, CoachLookaheadSeconds);
-        SeparationRequirement? currentRequirement = ResolveRequirement(a, b, airspace, lookaheadSeconds: 0.0);
-        SeparationRequirement? projected30Requirement = ResolveRequirement(a, b, airspace, WarningLookaheadSeconds);
-        SeparationRequirement? projected60Requirement = ResolveRequirement(a, b, airspace, CoachLookaheadSeconds);
+        (SeparationRequirement? currentRequirement, SeparationRequirement? projected30Requirement, SeparationRequirement? projected60Requirement) =
+            minima;
 
         bool currentViolation = (currentRequirement is not null) && Violates(current.HorizontalNm, current.VerticalFt, currentRequirement);
         bool warningViolation =
             (projected30Requirement is not null) && Violates(projected30.HorizontalNm, projected30.VerticalFt, projected30Requirement);
         bool coachViolation =
             (projected60Requirement is not null) && Violates(projected60.HorizontalNm, projected60.VerticalFt, projected60Requirement);
-        bool warningMargin = (currentRequirement is not null) && WithinWarningMargin(current.HorizontalNm, current.VerticalFt, currentRequirement);
+        bool warningMargin = minima.IsWithinWarningMargin(a, b, current.HorizontalNm, current.VerticalFt);
 
         SoloTrainingEventSeverity? severity =
             currentViolation ? SoloTrainingEventSeverity.Safety
@@ -1275,7 +1276,7 @@ public sealed class SoloTrainingEvaluator
     )
     {
         (double HorizontalNm, double VerticalFt) current = ComputeSeparation(a, b, lookaheadSeconds: 0.0);
-        if ((current.HorizontalNm > TerminalRadarHorizontalNm) || (current.VerticalFt > IfrVerticalFt))
+        if ((current.HorizontalNm > IfrSeparationMinima.TerminalHorizontalNm) || (current.VerticalFt > IfrSeparationMinima.VerticalFt))
         {
             return [];
         }
@@ -1287,8 +1288,8 @@ public sealed class SoloTrainingEvaluator
             classCContext ? "Class C traffic advisory service" : "Traffic advisory service",
             SoloTrainingEventCategory.AdvisoryVisual,
             classCContext ? "7110.65 §7-8-2, §2-1-21" : "7110.65 §2-1-21",
-            TerminalRadarHorizontalNm,
-            IfrVerticalFt,
+            IfrSeparationMinima.TerminalHorizontalNm,
+            IfrSeparationMinima.VerticalFt,
             classCContext
                 ? "Provide Class C traffic advisories to participating aircraft when traffic is proximate."
                 : "Provide traffic advisories to participating aircraft when traffic is proximate and workload permits."
@@ -1679,7 +1680,7 @@ public sealed class SoloTrainingEvaluator
         }
     }
 
-    private static (double HorizontalNm, double VerticalFt) ComputeSeparation(AircraftState a, AircraftState b, double lookaheadSeconds)
+    internal static (double HorizontalNm, double VerticalFt) ComputeSeparation(AircraftState a, AircraftState b, double lookaheadSeconds)
     {
         LatLon aPosition = ProjectPosition(a, lookaheadSeconds);
         LatLon bPosition = ProjectPosition(b, lookaheadSeconds);
@@ -1704,9 +1705,6 @@ public sealed class SoloTrainingEvaluator
 
     private static bool Violates(double horizontalNm, double verticalFt, SeparationRequirement requirement) =>
         (horizontalNm < requirement.RequiredHorizontalNm) && (verticalFt < requirement.RequiredVerticalFt);
-
-    private static bool WithinWarningMargin(double horizontalNm, double verticalFt, SeparationRequirement requirement) =>
-        (horizontalNm < requirement.RequiredHorizontalNm * WarningMargin) && (verticalFt < requirement.RequiredVerticalFt * WarningMargin);
 
     /// <summary>
     /// Findings for rejected-takeoff episodes (issue #410), sampled from the braking phase's own
