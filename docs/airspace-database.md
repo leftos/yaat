@@ -1,7 +1,7 @@
 # Airspace Database & Boundary-Crossing Detection
 
 > Read this before touching anything under `src/Yaat.Sim/Data/Airspace/`, `AirspaceBoundaryHoldPhase`,
-> `PilotProactive.TickAirspaceBoundaryRespect`, `PilotProactive.TickBravoCap` (`Pilot/BravoCap*.cs`), `Pilot/BravoPathPredictor.cs`, or the Class B/C separation-minima path in
+> `PilotProactive.TickAirspaceBoundaryRespect`, `PilotProactive.TickBravoCap` (`Pilot/BravoCap.cs`, `Pilot/BravoCapScope.cs`), `Pilot/BravoPathPredictor.cs`, or the Class B/C separation-minima path in
 > `SoloTrainingEvaluator`. This is the point-in-polygon containment engine plus its two consumers.
 > The proactive ticks run in the shared post-physics step, which both repos drive.
 

@@ -311,7 +311,7 @@ Every leaf ends in command text. `Yaat.Client.Core` already references Avalonia 
 
 ## Steps
 
-- [ ] 2. (Briefs 1–7e and the builder refactor, briefs 1–14 of [context-menu-builder-refactor.md](./context-menu-builder-refactor.md), landed on `feat/context-menu-quick-commands`.) Build the menu-item catalog (stable IDs, label, default flight-rules tag, applicability predicate, builder) in `Yaat.Client.Core`, and move the radar, ground and aircraft-list builders onto it; All Commands reproduces today's full tree
+- [ ] 2. (Briefs 1–7e and the builder refactor, designed in [context-menu-builder.md](../context-menu-builder.md), landed on `feat/context-menu-quick-commands`.) Build the menu-item catalog (stable IDs, label, default flight-rules tag, applicability predicate, builder) in `Yaat.Client.Core`, and move the radar, ground and aircraft-list builders onto it; All Commands reproduces today's full tree
 - [x] Icon strip (steer 2026-09-30; landed with step 3 as `QuickCommandGlyphs` and `QuickCommandStrip`, the editor's icon preview is step 5's): before any text entry, the menu can show up to two rows of five icons as quick commands.
 
   Mock the icons for the commands in a Design artifact first (drafted 2026-09-30: 41 glyphs in five families plus three situational menus, [canvas](https://claude.ai/artifact/AhkuqL62rExSMDap2agsu4), repo copy [canvases/quick-command-icons/](./canvases/quick-command-icons/); the user approved the set, with Cancel landing clearance sharing the Cancel takeoff glyph since no situation offers both).

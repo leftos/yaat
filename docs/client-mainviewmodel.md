@@ -152,9 +152,9 @@ A scenario becomes active through **three** distinct entry points, and they all 
 
 | Path | Trigger | Entry method | Carries |
 |---|---|---|---|
-| **Loader** | This client invoked `LoadScenario` | `ApplyScenarioResult(LoadScenarioResultDto)` (`Scenario.cs`) | full `AllAircraft`, sim state, session settings, active runways and the active-runways prompt; also pushes **this RPO's** preferences to the server |
-| **Broadcast** | Another client loaded a scenario | `OnScenarioLoaded(ScenarioLoadedDto)` (`Scenario.cs`) | same fields and active runways; does **not** push preferences (only the loading RPO does) and never prompts |
-| **Join / reconnect** | `JoinRoom` returned a room with a scenario | `ApplyRoomState(RoomStateDto)` (`Rooms.cs`) | snapshot incl. `ElapsedSeconds`/`IsPlayback`/`TapeEnd` and active runways |
+| **Loader** | This client invoked `LoadScenario` | `ApplyScenarioResult(LoadScenarioResultDto)` (`MainViewModel.Scenario.cs`) | full `AllAircraft`, sim state, session settings, active runways and the active-runways prompt; also pushes **this RPO's** preferences to the server |
+| **Broadcast** | Another client loaded a scenario | `OnScenarioLoaded(ScenarioLoadedDto)` (`MainViewModel.Scenario.cs`) | same fields and active runways; does **not** push preferences (only the loading RPO does) and never prompts |
+| **Join / reconnect** | `JoinRoom` returned a room with a scenario | `ApplyRoomState(RoomStateDto)` (`MainViewModel.Rooms.cs`) | snapshot incl. `ElapsedSeconds`/`IsPlayback`/`TapeEnd` and active runways |
 
 `ScenarioBootstrap` (`ScenarioBootstrap.cs`) is a small record that exists precisely so the three differently-named
 DTOs project into one shape (`ScenarioId`, `ScenarioName`, `PrimaryAirportId`, `PositionDisplayConfig` — its `TcpCode`, `ActivePosition` and `ScratchpadMaxLength` reach `ActiveTcp`, `MainViewModel.ActivePosition` and `MainViewModel.ScratchpadMaxLength` through `SetActivePositionFromServer`, which `OnPositionDisplayChanged` and the scenario unload call too; a pick in the active-position dropdown clears `ActivePosition` until the server answers; an ERAM position sets `ActiveTcp` to `C{sector}` and raises `PropertyChanged` for `ActivePosition`, `ActingCallsign` and `ActingTrackFacilityId` after `ActiveTcp`, which `ScopeViewModel.Viewer` follows —,
@@ -198,7 +198,7 @@ Settings window calls it on each Apply (so the `DiscordRichPresenceEnabled` togg
 is the raw scenario id). `MainViewModel.RichPresence` is a settable `IRichPresencePublisher?` that `MainWindow` assigns;
 left null (a headless test host, unless the test assigns a fake) every call is a no-op.
 
-`ClearScenarioState` (`Scenario.cs`) is the symmetric teardown: it nulls the active-scenario properties, clears the published Discord presence, clears the active runways and closes the session-setup popup, clears `Aircraft`, clears the ground layout / video maps / shown paths, and resets session settings to a neutral `SessionSettingsDto`.
+`ClearScenarioState` (`MainViewModel.Scenario.cs`) is the symmetric teardown: it nulls the active-scenario properties, clears the published Discord presence, clears the active runways and closes the session-setup popup, clears `Aircraft`, clears the ground layout / video maps / shown paths, and resets session settings to a neutral `SessionSettingsDto`.
 
 ### Active runways and the load prompt
 

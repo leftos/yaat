@@ -64,6 +64,8 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`radar-profiles.md`](./radar-profiles.md) — Radar profiles, zoom bands, pref sets, the views dock and brightness
 - [`radar-datablocks.md`](./radar-datablocks.md) — datablock templates and fields, the ERAM look, the EuroScope tag mode
 - [`radar-datablock-layout.md`](./radar-datablock-layout.md) — what a datablock says: flash slots, IDENT, conflict and beacon alerts, deconfliction
+- [`client-context-menus.md`](./client-context-menus.md) — what the right-click menus offer, item by item, and how they are built and tested
+- [`context-menu-builder.md`](./context-menu-builder.md) — the design rules of the right-click menu builder: no menu varies by view, what a view's section may add, the point menu
 - [`radar-menus.md`](./radar-menus.md) — the Radar's field menus, right-click menus and menu cue
 - [`radar-entries.md`](./radar-entries.md) — typed entries, keys, clicks and the pointer-handler ladder
 - [`radar-tools.md`](./radar-tools.md) — measure lines, min-sep, rings, PTL, heading vector, map tools, bubbles, TPA and ATPA cones
