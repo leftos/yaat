@@ -22,7 +22,8 @@ namespace Yaat.Sim.Pilot;
 /// and every gate otherwise. Names the airport's sidecar lists in <c>nonGateParking</c> (the runway and terminal markers
 /// SMF and FLL draw as parking, and placeholders such as SMF's GA, FAA and TEXT) are never in any pool. Spots another
 /// aircraft holds (<see cref="TakenSpots"/>) are skipped, and so is a drawn stand no taxi route reaches from where the
-/// aircraft stands.
+/// aircraft stands. The stand the flight plan's remarks name comes before all of this: <see cref="Pick(AircraftState, AirportGroundLayout?,
+/// IReadOnlyList{AircraftState}, int, AirportSidecarCatalog)"/> asks for it whenever it can be had, whatever the operator's pool holds.
 /// </summary>
 public static class ArrivalParkingPicker
 {
@@ -66,15 +67,18 @@ public static class ArrivalParkingPicker
     private const string CargoApronPrefix = "CARGO";
 
     /// <summary>
-    /// The pick for <paramref name="aircraft"/> over the layout's parking names. <paramref name="sidecars"/> supplies the
+    /// The pick for <paramref name="aircraft"/> over the layout's parking names. The stand the flight plan's remarks name is
+    /// picked, whatever the salt and the operator's pool, when no other aircraft holds it and a taxi route reaches it; a remark
+    /// naming only a parking area gets a free stand of the area (<see cref="PickFreeStandInArea"/>) on the same terms. Otherwise
+    /// the pick is a draw: <paramref name="sidecars"/> supplies the
     /// airport's <c>gaOperators</c>, so an operator the airport lists is pooled as general aviation, and its
     /// <c>nonGateParking</c>, whose names are left out before any pool is drawn. A drawn stand no taxi route reaches
     /// (<see cref="GroundCommandHandler.TaxiReachesStand"/>) leaves the pool and the pilot draws again, up to
     /// <see cref="MaxUnreachableDraws"/> stands.
     /// </summary>
     /// <returns>
-    /// The picked name; null with no layout, when the layout has no parking names, when the operator's pool is empty, and when no
-    /// route reaches any stand drawn.
+    /// The picked name; null with no layout, and, when the remarks give no stand to ask for, when the layout has no parking names,
+    /// when the operator's pool is empty, and when no route reaches any stand drawn.
     /// </returns>
     public static string? Pick(
         AircraftState aircraft,
@@ -91,8 +95,69 @@ public static class ArrivalParkingPicker
 
         IReadOnlySet<string> nonGate = sidecars.GetNonGateParking(layout.AirportId);
         var names = ParkingNames(layout).Where(n => !nonGate.Contains(n)).ToList();
+        if (RemarkStand(aircraft, layout, names, others) is { } remarked)
+        {
+            return remarked;
+        }
+
         List<string> pool = FreePool(aircraft.Callsign, names, TakenSpots(others, aircraft.Callsign), sidecars.GetGaOperators(layout.AirportId));
         return DrawReachable(aircraft, layout, pool, salt);
+    }
+
+    /// <summary>
+    /// The stand the flight plan's remarks give the arrival: the stand they name when it is one of <paramref name="names"/>, or
+    /// with only an area a free stand of it; null when they give none that can be had.
+    /// </summary>
+    private static string? RemarkStand(
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        IReadOnlyList<string> names,
+        IReadOnlyList<AircraftState> others
+    )
+    {
+        if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks, layout.HasStand) is not { } remark)
+        {
+            return null;
+        }
+
+        if (remark.Stand is { } asked)
+        {
+            return NamedStand(aircraft, layout, names.FirstOrDefault(n => string.Equals(n, asked, StringComparison.OrdinalIgnoreCase)), others);
+        }
+
+        return (remark.Area is { } area) ? AreaStand(aircraft, layout, area, others) : null;
+    }
+
+    /// <summary><paramref name="stand"/> when no other aircraft holds it and a taxi route reaches it, else null.</summary>
+    private static string? NamedStand(AircraftState aircraft, AirportGroundLayout layout, string? stand, IReadOnlyList<AircraftState> others)
+    {
+        if (stand is null)
+        {
+            return null;
+        }
+
+        if (TakenSpots(others, aircraft.Callsign).Contains(stand))
+        {
+            Log.TheRemarkStandIsHeld(aircraft.Callsign, stand);
+            return null;
+        }
+
+        return Reached(aircraft, layout, stand);
+    }
+
+    /// <summary>A free stand of the remarks' parking <paramref name="area"/> a taxi route reaches, else null.</summary>
+    private static string? AreaStand(AircraftState aircraft, AirportGroundLayout layout, string area, IReadOnlyList<AircraftState> others) =>
+        (PickFreeStandInArea(aircraft.Callsign, aircraft.AircraftType, layout, area, others) is { } stand) ? Reached(aircraft, layout, stand) : null;
+
+    private static string? Reached(AircraftState aircraft, AirportGroundLayout layout, string stand)
+    {
+        if (GroundCommandHandler.TaxiReachesStand(aircraft, layout, stand))
+        {
+            return stand;
+        }
+
+        Log.NoTaxiRouteReachesTheStand(aircraft.Callsign, stand);
+        return null;
     }
 
     /// <summary>
@@ -505,6 +570,9 @@ internal sealed record ParkingAreaPool(IReadOnlyList<string> Names, int AreaStan
 
 internal static partial class ArrivalParkingPickerLog
 {
-    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: no taxi route reaches {Stand}; draws again")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: no taxi route reaches {Stand}; draws")]
     internal static partial void NoTaxiRouteReachesTheStand(this ILogger logger, string callsign, string stand);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: the remarks' stand {Stand} is held by another aircraft; draws instead")]
+    internal static partial void TheRemarkStandIsHeld(this ILogger logger, string callsign, string stand);
 }

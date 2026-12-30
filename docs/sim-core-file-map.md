@@ -77,7 +77,7 @@ FlightPlanAltitude.cs          # Parser + formatter for the CRC altitude grammar
 Data/EramFixResolver.cs        # ERAM fix forms shared by the Sim and the server: fix name, FRD and lat/long checks (IsFixName,
                                # IsFrdForm, ParseLatLong, IsAltitudeFixForm), ParseLocation (a field 68 location → position) and
                                # Resolve(fix) → position for the altitude-fix latch.
-FlightPlanParking.cs           # Reads where an arrival parks from its flight-plan remarks (`/V/ GATE F14, 28R`, `/V/ PARKING SIGNATURE, 28R`, `PARKING AT CUTTER`) into a ParkingRemark (area and/or stand). A VATSIM scenario convention (no FAA field). Read by Phases/ArrivalExitSide.cs and by GroundCommandHandler for `@GATE`.
+FlightPlanParking.cs           # Reads where an arrival parks from its flight-plan remarks (`/V/ GATE F14, 28R`, `/V/ PARKING SIGNATURE, 28R`, `PARKING AT CUTTER`) into a ParkingRemark (area and/or stand). A VATSIM scenario convention (no FAA field). Read by Phases/ArrivalExitSide.cs, by Pilot/ArrivalParkingPicker.cs for the stand an arrival asks for, and by GroundCommandHandler for `@GATE`.
 FlightPlanVoice.cs             # Couples FP remarks ↔ voice type (AircraftVoice.Type: 1=Full/2=ReceiveOnly/3=TextOnly). Remarks are
                                # canonical: ParseVoiceType reads a /v//r//t/ marker (full implied when absent), ApplyVoiceMarker writes it.
                                # A VATSIM convention (no FAA field). Driven by ERAM QB /v|/r|/t and the SetVoiceType hub; derived on amend + load.
