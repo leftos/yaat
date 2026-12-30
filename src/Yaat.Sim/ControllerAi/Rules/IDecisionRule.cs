@@ -93,25 +93,18 @@ public sealed class AiRuleScope
     internal bool TryStandBy(AircraftState aircraft, AiAircraftMemo memo, SaidReason? reason, AiIntent intent, PilotPendingRequest request) =>
         Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null) : WordingOf(InstructionWords.ForReason(reason)), intent, request);
 
-    /// <summary>
-    /// <see cref="TryAnswer"/> with a core instruction: <see cref="Desk"/> gives it, and its words are sent.
-    /// </summary>
+    /// <summary>Words the core's answer to a pilot request, which has its number from <see cref="Desk"/>, and issues it.</summary>
     /// <param name="ask">The request answered.</param>
-    /// <param name="instruction">The answer.</param>
-    /// <param name="detail">The rationale.</param>
+    /// <param name="issued">The answer.</param>
     /// <param name="standbySaid">The reason the crew hears of a standby; null for every other instruction.</param>
-    /// <returns>False when the rule must try again on a later tick.</returns>
-    internal bool TryAnswer(TaxiAsk ask, Instruction instruction, string detail, SaidReason? standbySaid)
-    {
-        var why = new Reason(ask.Rule, detail);
-        if (Desk.TryAnswer(ask.Aircraft.Callsign, instruction, why, ask.Request.ControllerHeardAtSeconds) is not { } issued)
-        {
-            return false;
-        }
-
-        Wording wording = WordingOf(instruction, standbySaid);
-        return Send(issued.AircraftId, ask.Memo, wording, new AiIntent(why.Rule, why.Detail), issued.Number);
-    }
+    internal void SendAnswer(TaxiAsk ask, IssuedInstruction issued, SaidReason? standbySaid) =>
+        Send(
+            issued.AircraftId,
+            ask.Memo,
+            WordingOf(issued.Instruction, standbySaid),
+            new AiIntent(issued.Why.Rule, issued.Why.Detail),
+            issued.Number
+        );
 
     /// <summary>Words an instruction a core rule gave at <see cref="Desk"/> and issues it.</summary>
     internal void Send(IssuedInstruction issued) =>

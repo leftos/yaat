@@ -18,7 +18,7 @@ Before each live second `RoomEngine.EnsureControllerAi` builds the service from 
 
 Under each command an AI position gives, the terminal shows what it says (kind `ControllerSay`, a SAY line with initials AI) and why (kind `Why`, the command's `AiIntent.Rationale`), all with one timestamp, for a refused command too. A command with no words shows its reason alone. Only a room that runs the AI has these lines, and a solo room shows them to the student too.
 
-`RoomEngine.DispatchPendingAiCommandsAsync` asks `TransmissionWords.For` before it dispatches, since the dispatch changes what the words are read from; the wording is [pilot-phraseology.md](pilot-phraseology.md) (The controller's words). A standby's reason travels in `AiCommandRequest.StandbyWords`, from `AiRuleScope.TryStandBy` or from `AiRuleScope.TryAnswer` with an `Instruction.Standby`.
+`RoomEngine.DispatchPendingAiCommandsAsync` asks `TransmissionWords.For` before it dispatches, since the dispatch changes what the words are read from; the wording is [pilot-phraseology.md](pilot-phraseology.md) (The controller's words). A standby's reason travels in `AiCommandRequest.StandbyWords`, from `AiRuleScope.TryStandBy` or from `AiRuleScope.SendAnswer` with an `Instruction.Standby`.
 
 `AircraftState.AiSpokenToByPositionIds` remembers which AI positions have spoken to an aircraft, so only a first transmission names the position. It is snapshotted, and a position's `CT` takes its id out again.
 

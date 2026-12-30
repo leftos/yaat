@@ -14,4 +14,11 @@ public abstract record Finding
     /// <param name="RunwayEnd">The runway end the request names.</param>
     /// <param name="AskedAtSeconds">When it was last asked for.</param>
     public sealed record CoordinationTimeout(string PositionId, string AircraftId, string RunwayEnd, double AskedAtSeconds) : Finding;
+
+    /// <summary>A taxi request waits, and nothing the controller does ends the wait.</summary>
+    /// <param name="PositionId">The position asked.</param>
+    /// <param name="AircraftId">The aircraft that asks.</param>
+    /// <param name="FirstAskedAtSeconds">When the request was first made, in the picture's time.</param>
+    /// <param name="Detail">Why the wait never ends.</param>
+    public sealed record EndlessTaxiWait(string PositionId, string AircraftId, double FirstAskedAtSeconds, string Detail) : Finding;
 }

@@ -386,7 +386,7 @@ public interface IPushCheck
 public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
 
-**As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; the core's `Rules/TaxiChoice` asks through it, and AI Ground calls that through `TaxiChooser`. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
+**As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; the core's `Rules/TaxiChoice` asks through it, and AI Ground calls that through `Rules/TaxiAnswer`, from `TaxiChooser`. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
 
 `StandbyCause` (section 5) is built with the causes the taxi choice gives. `FieldServices` is not built.
 
@@ -436,7 +436,7 @@ public sealed record TickResult(
 
 `Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
 
-`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute`, `NoRoute`, `PushingAhead` and `NotSaid`. `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`), from which `TaxiChooser` makes `Taxi` or `Standby` and gives it at the desk; `Host/InstructionWords` words it, `Standby` with the reason the host words (`ForStandby`).
+`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute`, `NoRoute`, `PushingAhead` and `NotSaid`. `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`), from which `Rules/TaxiAnswer` makes `Taxi` or `Standby` and gives it at the desk; `Host/InstructionWords` words it, `Standby` with the reason the host words (`ForStandby`).
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -589,7 +589,7 @@ Notes on single steps:
 - **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`. The second is built: the core's choice (`Rules/TaxiChoice` over `Rules/TaxiQuestion`), `StandbyCause`, the picture's `PilotAsk` and the waiting request in `AircraftMemory`.
 
   The third is built: `TaxiChooser` is the shell over that choice, the held taxi and the wait that never ends are read from `AircraftMemory` while the memo keeps the words, and `Host/RouteService` words the routes. The fourth is built: `Taxi` and `Standby` are core instructions, given at the desk and worded by `Host/InstructionWords`.
-- **Step 7** is being built in landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged. The second is built: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the plain standbys owed to requests passed over (`Rules/TaxiDeferrals`), with `ReservedTaxiHold` and its `TaxiDeferrals` as shells, and the picture's `PilotAsk` says whether the request is answered and when it was heard and first asked.
+- **Step 7** is being built in landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged. The second is built: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the plain standbys owed to requests passed over (`Rules/TaxiDeferrals`), with `ReservedTaxiHold` and its `TaxiDeferrals` as shells, and the picture's `PilotAsk` says whether the request is answered and when it was heard and first asked. The third is built: the core answers a taxi request (`Rules/TaxiAnswer`) with a `TaxiReply`, which `TaxiChooser` words and sends, and a wait that never ends is a `Finding` (`EndlessTaxiWait`).
 
   The picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.

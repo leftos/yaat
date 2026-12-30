@@ -45,21 +45,14 @@ public static class ReservedTaxiHold
     }
 
     /// <summary>
-    /// Records the asker's wait on the holder of <paramref name="held"/> and tells the crew to stand by for its push, once per asking.
-    /// </summary>
-    internal static void StandBy(AiRuleScope scope, TaxiAsk ask, GroundReservation held) =>
-        Send(scope, ask, ReservedHold.StandBy(QuestionOf(scope, ask), held.Row), held);
-
-    /// <summary>
     /// The reservation that holds <paramref name="ask"/> on <paramref name="route"/>, another than the first it was checked on; null when
     /// none does.
     /// </summary>
-    internal static GroundReservation? ReservationOn(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) =>
-        (ReservedHold.ReservationOn(QuestionOf(scope, ask), () => RouteOn(scope, ask, _ => route)) is { } taken)
-            ? scope.Reservations.MadeFrom(taken)
-            : null;
+    internal static Reservation? ReservationOn(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) =>
+        ReservedHold.ReservationOn(QuestionOf(scope, ask), () => RouteOn(scope, ask, _ => route));
 
-    private static HoldQuestion QuestionOf(AiRuleScope scope, TaxiAsk ask) =>
+    /// <summary>The request as the core judges whether a reservation holds it.</summary>
+    internal static HoldQuestion QuestionOf(AiRuleScope scope, TaxiAsk ask) =>
         new()
         {
             Asker = scope.Picture.AircraftOf(ask.Aircraft.Callsign),

@@ -115,11 +115,7 @@ public sealed class AiAircraftMemo
     /// The first ask of the taxi request whose wait never ends by itself (<see cref="TaxiDecision.Hold"/>): held in a circle of waits
     /// nothing breaks, or with no route that can be put into words; null when none is.
     /// </summary>
-    public double? EndlessWaitAskedAtSeconds
-    {
-        get => Memory.EndlessWaitAskedAtSeconds;
-        set => Memory.EndlessWaitAskedAtSeconds = value;
-    }
+    public double? EndlessWaitAskedAtSeconds => Memory.EndlessWaitAskedAtSeconds;
 
     /// <summary>Forgets the issued taxi once <paramref name="aircraft"/> has been assigned its route or another's.</summary>
     public void ForgetInstalledTaxi(AircraftState aircraft)
