@@ -21,6 +21,9 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
     private bool _airborne;
     private double _rollElapsedSeconds;
     private double _runUpRemainingSeconds;
+
+    // The first ground-roll tick has passed: what the pilot does before the roll, and the warning at its start, are settled.
+    private bool _rollBegun;
     private double _fieldElevation;
     private TrueHeading _runwayHeading;
     private double _thresholdLat;
@@ -54,7 +57,20 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             RollElapsedSeconds = _rollElapsedSeconds,
             RunUpRemainingSeconds = _runUpRemainingSeconds > 0 ? _runUpRemainingSeconds : null,
             PursuesRunwaylessLeadAfterClimb = PursuesRunwaylessLeadAfterClimb ? true : null,
+            RollYetToBegin = Status switch
+            {
+                PhaseStatus.Active when !_rollBegun => true,
+                PhaseStatus.Pending when _rollBegun => false,
+                _ => null,
+            },
         };
+
+    /// <summary>
+    /// A takeoff that takes over a roll already under way: nobody decides any more whether it begins, so the pilot does not decline it and
+    /// the controller gets no warning about its start.
+    /// </summary>
+    /// <returns>The phase, not started.</returns>
+    public static TakeoffPhase TakingOverARoll() => new() { _rollBegun = true };
 
     public static TakeoffPhase FromSnapshot(TakeoffPhaseDto dto)
     {
@@ -70,6 +86,9 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
         phase.Departure = departure;
         phase._rollElapsedSeconds = dto.RollElapsedSeconds;
         phase._runUpRemainingSeconds = dto.RunUpRemainingSeconds ?? 0;
+        // A run-up pending says the same as the field, for a snapshot taken before the field existed.
+        bool isPastItsRunUp = (phase.Status != PhaseStatus.Pending) && (phase._runUpRemainingSeconds <= 0);
+        phase._rollBegun = dto.RollYetToBegin is { } yetToBegin ? !yetToBegin : isPastItsRunUp;
         phase.PursuesRunwaylessLeadAfterClimb = dto.PursuesRunwaylessLeadAfterClimb ?? false;
         return phase;
     }
@@ -195,11 +214,19 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
 
     private bool TickGroundRoll(PhaseContext ctx)
     {
+        bool beginsRoll = !_rollBegun;
+        _rollBegun = true;
+
         // A blocking occupant ahead can end the roll before Vr: the reject installs its own
         // phases (RejectedTakeoffPhase → HoldingInPositionPhase) and this phase is over.
-        if (RejectedTakeoff.TryTrigger(ctx, _rollElapsedSeconds))
+        if (RejectedTakeoff.TryTrigger(ctx, _rollElapsedSeconds, beginsRoll))
         {
             return false;
+        }
+
+        if (beginsRoll)
+        {
+            RejectedTakeoff.WarnIfRollBeginsUnseparated(ctx);
         }
 
         if (_rollElapsedSeconds <= 0)

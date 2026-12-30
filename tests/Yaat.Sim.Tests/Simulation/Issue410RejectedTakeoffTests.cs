@@ -66,7 +66,7 @@ public class Issue410RejectedTakeoffTests
         // must not creep forward through a reaction window first.
         RunwayInfo runway = Runway28R();
         AircraftState dep = MakeRollingDeparture(runway, iasKts: 0);
-        AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 5000);
+        AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 4000);
         PhaseContext ctx = Ctx(dep, runway, occ, autoReject: true);
         dep.Phases!.Start(ctx);
 
@@ -88,14 +88,30 @@ public class Issue410RejectedTakeoffTests
     }
 
     [Fact]
-    public void LowSpeedRoll_BlockerFarDownfield_StillRejects()
+    public void LowSpeedRoll_BlockerTooFarToNotice_GoesOn_WithOneWarning()
     {
-        // Low-speed regime (below ~80 kt for a jet, roll underway): reject for ANY blocking
-        // occupant ahead, even one far enough downfield to overfly — stopping is cheap, and
-        // §3-9-6.a does not let a departure roll toward an occupied runway.
+        // He does not see an aircraft lined up two miles ahead, so nothing stops him; the controller is told the rule is broken.
         RunwayInfo runway = Runway28R();
         AircraftState dep = MakeRollingDeparture(runway, iasKts: 40);
         AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 11000);
+        PhaseContext ctx = Ctx(dep, runway, occ, autoReject: true);
+        dep.Phases!.Start(ctx);
+
+        (bool airborne, double _) = RunRoll(dep, ctx, occ, seconds: 120);
+
+        Assert.True(airborne, $"An occupant he does not notice must not stop the roll (IAS={dep.IndicatedAirspeed:F0})");
+        Assert.Single(dep.PendingWarnings, w => w.Contains("same runway separation is not met", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LowSpeedRoll_BlockerHeNotices_Rejects()
+    {
+        // Low-speed regime (below ~80 kt for a jet, roll underway): reject for ANY blocking
+        // occupant he notices ahead — stopping is cheap, and §3-9-6.a does not let a departure
+        // roll toward an occupied runway.
+        RunwayInfo runway = Runway28R();
+        AircraftState dep = MakeRollingDeparture(runway, iasKts: 40);
+        AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 4000);
         PhaseContext ctx = Ctx(dep, runway, occ, autoReject: true);
         dep.Phases!.Start(ctx);
 
@@ -471,7 +487,7 @@ public class Issue410RejectedTakeoffTests
     {
         RunwayInfo runway = Runway28R();
         AircraftState dep = MakeRollingDeparture(runway, iasKts: 80);
-        AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 5000);
+        AircraftState occ = MakeLuawOccupant(runway, downfieldFt: 4000);
         PhaseContext ctx = Ctx(dep, runway, occ, autoReject: true);
         dep.Phases!.Start(ctx);
 

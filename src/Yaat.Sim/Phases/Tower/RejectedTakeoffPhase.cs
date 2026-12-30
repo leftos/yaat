@@ -18,6 +18,9 @@ namespace Yaat.Sim.Phases.Tower;
 /// case arresting systems exist for (P/CG ARRESTING SYSTEM: "aircraft cannot be stopped …
 /// during aborted takeoff"; AIM 4-3-6.d declared distances) — and the overrun is surfaced to
 /// the instructor and the solo evaluator.
+///
+/// A clearance declined on a rolling line-up (<see cref="Declining"/>) brakes here too, but at once: no roll had begun, so there is no
+/// takeoff thrust to take off first.
 /// </summary>
 /// <param name="rollElapsedSeconds">
 /// The roll clock of the takeoff being interrupted, so the reaction window keeps accelerating on
@@ -39,8 +42,20 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
 
     public override string Name => "Rejected Takeoff";
 
-    /// <summary>True when the pilot initiated the reject (blocked runway), false for a CTOC-commanded abort — the solo evaluator scores only the former as a §3-9-6.a event.</summary>
+    /// <summary>
+    /// True for the pilot's own refusal or reject (blocked runway), false for a CTOC-commanded abort — the solo evaluator scores only the
+    /// former as a §3-9-6.a event. <see cref="DeclinedBeforeTheRoll"/> tells the refusal from the reject.
+    /// </summary>
     public bool AutoTriggered { get; set; }
+
+    /// <summary>True when the pilot declined the clearance before the roll began, false for a roll given up.</summary>
+    public bool DeclinedBeforeTheRoll { get; private init; }
+
+    /// <summary>The braking of a pilot who declines the takeoff clearance while still rolling out of the line-up.</summary>
+    /// <param name="rollElapsedSeconds">The roll clock of the takeoff phase that ends.</param>
+    /// <returns>A phase that brakes from its first tick.</returns>
+    public static RejectedTakeoffPhase Declining(double rollElapsedSeconds) =>
+        new(rollElapsedSeconds) { DeclinedBeforeTheRoll = true, _reactionRemainingSeconds = 0 };
 
     /// <summary>Callsign of the blocking occupant the predicted stop point runs past, or null when the stop fits — drives the evaluator's no-separation Safety finding.</summary>
     public string? CannotStopShortOf { get; set; }
@@ -63,11 +78,17 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
             AutoTriggered = AutoTriggered,
             CannotStopShortOf = CannotStopShortOf,
             RollElapsedSeconds = _rollElapsedSeconds,
+            DeclinedBeforeTheRoll = DeclinedBeforeTheRoll ? true : null,
         };
 
     public static RejectedTakeoffPhase FromSnapshot(RejectedTakeoffPhaseDto dto)
     {
-        var phase = new RejectedTakeoffPhase(dto.RollElapsedSeconds) { Status = (PhaseStatus)dto.Status, ElapsedSeconds = dto.ElapsedSeconds };
+        var phase = new RejectedTakeoffPhase(dto.RollElapsedSeconds)
+        {
+            Status = (PhaseStatus)dto.Status,
+            ElapsedSeconds = dto.ElapsedSeconds,
+            DeclinedBeforeTheRoll = dto.DeclinedBeforeTheRoll ?? false,
+        };
         phase.RestoreRequirements(dto.Requirements);
         phase._reactionRemainingSeconds = dto.ReactionRemainingSeconds;
         phase._runwayHeading = TrueHeading.FromSnapshot(dto.RunwayHeadingDeg);

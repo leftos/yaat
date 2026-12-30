@@ -352,7 +352,7 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   An aircraft lining up or lined up there without a takeoff clearance does not count, nor does a takeoff whose roll starts beyond the intersection. A departure that starts beyond the intersection waits for nothing on that runway.
 
-  It waits as well for an aircraft the pilot at the bar would refuse the clearance for (`DepartureBarRefusal.InTheWay`, below), giving the reason "{callsign} on final ({rwy})", "{callsign} coming the other way ({rwy})" or "{callsign} yet to leave the runway ({rwy})".
+  It waits as well for every aircraft of the kinds a pilot at the bar refuses a clearance for, whether or not that pilot would notice it (`DepartureBarRefusal.InTheWay`, below), giving the reason "{callsign} on final ({rwy})", "{callsign} coming the other way ({rwy})" or "{callsign} yet to leave the runway ({rwy})".
 
   It is checked every second and the reason is logged at debug level once per change.
 
@@ -556,19 +556,21 @@ A refusal about YAAT's own command forms is never voiced: the RPO-only commands 
 
 ## Refused takeoff clearance at the departure bar
 
-`Phases/Tower/DepartureBarRefusal`: a pilot cleared for takeoff with traffic that blocks the runway or is coming toward it says only "unable" and where the traffic is, and gives the clearance back (`DepartureClearanceHandler.RevertDepartureClearance`).
+`Phases/Tower/DepartureBarRefusal`: a pilot cleared for takeoff with traffic that blocks the runway or is coming toward it, and that it notices, says only "unable" and where the traffic is, and gives the clearance back (`DepartureClearanceHandler.RevertDepartureClearance`).
 
 The queued readback of that clearance alone is dropped: a readback carries the number of the transmission that gave its clearance (`PilotTransmission.TakeoffClearanceTransmission`), which the aircraft notes for the clearance it holds (`AircraftGroundOps.TakeoffClearedInTransmission`).
 
-Two sets of traffic count, and the nearest aircraft of either gives the words (`BarTraffic.PilotWords`) and the reason the tower and the log use (`BarTraffic.Reason`):
+Two sets of traffic count, and the nearest noticed aircraft of either gives the words (`BarTraffic.PilotWords`) and the reason the tower and the log use (`BarTraffic.Reason`):
 
 - "Yet to leave" the runway ahead (`DepartureBarRefusal`): lining up, lined up or in a takeoff not yet rolling on that pavement, or standing still over it, and not one the departure lines up ahead of (`LineUpRoom`).
 - Coming toward it or unable to get clear (`DepartureBarTraffic.KindOf`): on the ground, one taking off or landing that rolls toward the entry point from either end; any aircraft past the hold line taxiing along the runway, except one behind the entry moving away; one braking after a rejected takeoff; a stop-and-go ahead before its second roll; a rollout ahead that will hold short; and live traffic (no phases) moving along the runway toward the entry.
 - In the air: an arrival within `OccupiedRunwayGoAround.DecisionWindowSeconds` of its threshold that has yet to pass; a departure or go-around that has neither passed nor left the centreline; and a helicopter low over the pavement that comes toward the entry, or ahead of it hovers, lands or goes along the runway.
 
+Traffic on final and opposite-direction traffic in the air are always noticed; anything else is asked of `RunwayTrafficNotice.Notices` from the bar ([phases.md](phases.md) "Rejected takeoff"). The simulated tower's `InTheWay` is not filtered.
+
 "traffic on final" is an airborne arrival, "opposite direction traffic" a departure or go-around in the air from the other end, and "traffic on the runway" everything else.
 
-A leader rolling ahead, a landing rollout or touch-and-go ahead that moves away, and an aircraft crossing do not count. A line-up clearance is never refused, and the `AutoRejectTakeoffOnOccupiedRunway` setting has no part in it. Which traffic counts, and from when, is a judgement of what a pilot would accept, not a published rule.
+A leader rolling ahead, a landing rollout or touch-and-go ahead that moves away, and an aircraft crossing do not count. A line-up clearance is never refused, and the `AutoRejectTakeoffOnOccupiedRunway` setting has no part in it. Which traffic counts, when the pilot notices it, and from when, is a judgement of what a pilot would accept, not a published rule.
 
 A clearance given at the bar is judged there. One stored for the taxi is judged when the bar comes within stopping distance and the aircraft can still stop (`TaxiingPhase`, and `CrossingRunwayPhase` for a bar just past a crossing), or where the taxi would use it if the aircraft already stands at the bar.
 

@@ -394,6 +394,9 @@ _Avoid_: intersection takeoff (the AIM's term for the same departure; the code a
 **Late-parked** (aircraft, of a push):
 An aircraft that parks at a stand inside a waiting push's path after the push was accepted, so the plan never judged it (`AircraftGroundOps.TowJudgedNeighbours`). The push waits for it on its stand and the RPO is warned once to give a new `PUSH`; it counts only while it is at parking or waits on its stand under a `TAXI` (docs/ground/pushback.md, A push waiting on its stand).
 
+**Noticed traffic**:
+An aircraft on the runway ahead that a pilot cleared for takeoff would see, by its size, what it does, its distance and the visibility; only noticed traffic makes him refuse or reject (`RunwayTrafficNotice`). The towers and the separation rules count every aircraft.
+
 **Override effect**:
 What a matched corner fillet override did to the layout, one per override in the fillet report (`FilletOverrideEffect`): `Applied` (the edits shaped the corner), `NotReachable` (the junction has fewer than two edges, is a runway centerline projection, or is one the pass does not fillet and the override does not force) or `Rejected` (a force or pin was refused and the pass planned again without it).
 

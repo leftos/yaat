@@ -13,7 +13,9 @@ namespace Yaat.Sim.Phases.Tower;
 /// <summary>
 /// The pilot's refusal of a takeoff clearance before it enters the runway: with another aircraft ahead that has not begun its roll, or that stands
 /// on the runway, and with one that comes toward it or cannot get clear (<see cref="DepartureBarTraffic"/>), it says "unable" and where the traffic
-/// is, gives the clearance back and stays at its bar until it is cleared again. A clearance given at the bar is judged there
+/// is, gives the clearance back and stays at its bar until it is cleared again. It refuses only for traffic it notices
+/// (<see cref="RunwayTrafficNotice"/>); the simulated tower waits for all of it (<see cref="InTheWay"/>).
+/// A clearance given at the bar is judged there
 /// (<see cref="RefusesAtTheBar"/>), one stored for the taxi when the bar comes within stopping distance (<see cref="RefusesOnTheWay"/>). A line-up
 /// clearance is never refused. Whether a roll already begun is given up is <see cref="RejectedTakeoff"/>'s, with its session setting; this holds
 /// whatever that is.
@@ -26,7 +28,7 @@ internal static class DepartureBarRefusal
     /// The nearest aircraft that keeps <paramref name="departure"/> from lining up at <paramref name="from"/> and starting its roll at once: on
     /// <paramref name="runway"/>, either end, not rolling yet or standing still (<see cref="HasYetToLeave"/>), and not one it lines up ahead of
     /// (<see cref="LineUpRoom"/>), or coming toward it or unable to get clear of the runway, wherever it is (<see cref="DepartureBarTraffic"/>).
-    /// Null when nobody does.
+    /// Null when nobody does. Whether the pilot would notice it plays no part.
     /// </summary>
     /// <param name="departure">The departure at its bar or on its way there.</param>
     /// <param name="runway">The runway end it departs from.</param>
@@ -35,6 +37,18 @@ internal static class DepartureBarRefusal
     /// <param name="layout">The airport's ground layout; may be null.</param>
     /// <returns>The aircraft in the way and where it is, or null.</returns>
     public static BarTraffic? InTheWay(
+        AircraftState departure,
+        RunwayInfo runway,
+        (LatLon Position, TrueHeading Heading) from,
+        (IReadOnlyList<AircraftState> Aircraft, double NowSeconds) traffic,
+        AirportGroundLayout? layout
+    ) => Nearest(AllInTheWay(departure, runway, from, traffic, layout), from.Position);
+
+    private static BarTraffic? Nearest(IEnumerable<BarTraffic> traffic, LatLon from) =>
+        traffic.MinBy(other => GeoMath.DistanceNm(from, other.Aircraft.Position));
+
+    /// <summary>Every aircraft <see cref="InTheWay"/> picks the nearest of.</summary>
+    private static IEnumerable<BarTraffic> AllInTheWay(
         AircraftState departure,
         RunwayInfo runway,
         (LatLon Position, TrueHeading Heading) from,
@@ -51,8 +65,7 @@ internal static class DepartureBarRefusal
             .Select(other => new BarTraffic(other, BarTrafficKind.OnRunway))
             .Concat(
                 others.Select(other => DepartureBarTraffic.KindOf(other, entry) is { } kind ? new BarTraffic(other, kind) : null).OfType<BarTraffic>()
-            )
-            .MinBy(other => GeoMath.DistanceNm(from.Position, other.Aircraft.Position));
+            );
     }
 
     /// <summary>Those that have yet to leave the runway (<see cref="HasYetToLeave"/>) and that the departure does not line up ahead of.</summary>
@@ -213,10 +226,21 @@ internal static class DepartureBarRefusal
         (ctx.GroundLayout?.Nodes.GetValueOrDefault(bar.NodeId) is { } node)
         && (GeoMath.DistanceNm(ctx.Aircraft.Position, node.Position) * GeoMath.FeetPerNm <= TaxiingPhase.SetBackStopTakeFt);
 
-    private static BarTraffic? Blocker(PhaseContext ctx, (LatLon Position, TrueHeading Heading) from) =>
-        ((ctx.ListAircraft is { } traffic) && (RunwaySpawnCall.RunwayOf(ctx.Aircraft) is { } runway))
-            ? InTheWay(ctx.Aircraft, runway, from, (traffic(), ctx.ScenarioElapsedSeconds), ctx.GroundLayout)
-            : null;
+    /// <summary>The nearest aircraft in the way that the pilot notices from the bar; one in the air that comes at him he always does.</summary>
+    private static BarTraffic? Blocker(PhaseContext ctx, (LatLon Position, TrueHeading Heading) from)
+    {
+        if ((ctx.ListAircraft is not { } traffic) || (RunwaySpawnCall.RunwayOf(ctx.Aircraft) is not { } runway))
+        {
+            return null;
+        }
+
+        var lookout = new RunwayLookout(ctx.Aircraft, from.Position, runway, ctx.GroundLayout, ctx.Weather);
+        return Nearest(
+            AllInTheWay(ctx.Aircraft, runway, from, (traffic(), ctx.ScenarioElapsedSeconds), ctx.GroundLayout)
+                .Where(other => (other.Kind != BarTrafficKind.OnRunway) || RunwayTrafficNotice.Notices(lookout, other.Aircraft)),
+            from.Position
+        );
+    }
 
     /// <summary>
     /// Whether the aircraft holding at <paramref name="bar"/> departs from there: at the bar its taxi route ends at for the departure, or, once it

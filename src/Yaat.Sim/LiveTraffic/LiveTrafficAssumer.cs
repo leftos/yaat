@@ -436,7 +436,7 @@ public static class LiveTrafficAssumer
         if (runway is not null && kind == RunwayUseKind.Departing)
         {
             ac.Phases = new PhaseList { AssignedRunway = runway, DepartureRunway = runway };
-            ac.Phases.Add(new TakeoffPhase());
+            ac.Phases.Add(TakeoffPhase.TakingOverARoll());
             // Assumed already rolling: where its roll began was not seen.
             GroundFrame.RecordRunwayUse(ac, runway, ctx.ScenarioElapsedSeconds, null, null);
             ac.Procedure.DepartureRunway = runway.Designator;

@@ -1874,28 +1874,6 @@ public sealed class TouchAndGoPhaseDto : PhaseDto
     public double RollElapsedSeconds { get; init; }
 }
 
-public sealed class TakeoffPhaseDto : PhaseDto
-{
-    public required bool Airborne { get; init; }
-    public required double FieldElevation { get; init; }
-    public required double RunwayHeadingDeg { get; init; }
-    public required double ThresholdLat { get; init; }
-    public required double ThresholdLon { get; init; }
-    public DepartureInstructionDto? Departure { get; init; }
-    public double RollElapsedSeconds { get; init; }
-
-    /// <summary>The brakes-held run-up a static-start type has still to hold before it releases the brakes
-    /// (<see cref="Phases.Tower.TakeoffPhase.RunUpRemainingSeconds"/>); written only while one is pending, and absent reads as no
-    /// run-up pending, so a snapshot taken before it existed needs no migration.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? RunUpRemainingSeconds { get; init; }
-
-    /// <summary>The pending pursuit a climb armed for a lead with no runway
-    /// (<see cref="Phases.Tower.TakeoffPhase.PursuesRunwaylessLeadAfterClimb"/>); written only when armed, and absent reads as
-    /// false, so a snapshot taken before it existed needs no migration.</summary>
-    public bool? PursuesRunwaylessLeadAfterClimb { get; init; }
-}
-
 public sealed class RejectedTakeoffPhaseDto : PhaseDto
 {
     public required double ReactionRemainingSeconds { get; init; }
@@ -1907,6 +1885,10 @@ public sealed class RejectedTakeoffPhaseDto : PhaseDto
     public required bool AutoTriggered { get; init; }
     public string? CannotStopShortOf { get; init; }
     public double RollElapsedSeconds { get; init; }
+
+    // The pilot declined before the roll began. Written only when set: absent, as on older snapshots, reads as a roll given up.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? DeclinedBeforeTheRoll { get; init; }
 }
 
 public sealed class InitialClimbPhaseDto : PhaseDto

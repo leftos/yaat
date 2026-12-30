@@ -17,6 +17,7 @@
 
 ### Changed
 
+- A departing pilot refuses or rejects only for traffic near enough to notice; a warning tells you when a takeoff roll begins with the runway not clear.
 - A San Francisco scenario without its own active runways is offered the SOP's preferred configuration for the wind, such as landing 28 and departing 01.
 - AI Ground sends a departure to Tower only once its last runway crossing is done, and the pilot stays on Ground's frequency until then.
 - An IFR aircraft that goes around outside the pattern flies its OTG heading and altitude; a heading replaces the published missed approach.

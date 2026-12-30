@@ -44,7 +44,21 @@ internal static class PrecedingDepartureBlock
     /// where the leader is projected to be when the decision bites — the distance the reject/decline
     /// chain measures its stop against — and equals <paramref name="dFt"/> when nothing blocks.
     /// </summary>
-    public static bool Blocks(AircraftState departure, AircraftState leader, RunwayInfo runway, double dFt, out double projectedDistanceFt)
+    public static bool Blocks(AircraftState departure, AircraftState leader, RunwayInfo runway, double dFt, out double projectedDistanceFt) =>
+        ((departure.GroundSpeed < RejectedTakeoff.RollUnderwayMinKts) || IsOppositeDirection(leader, runway))
+            ? BlocksTheRollStart(departure, leader, runway, dFt, out projectedDistanceFt)
+            : BlocksOnceRolling(departure, leader, dFt, out projectedDistanceFt);
+
+    /// <summary>
+    /// As <see cref="Blocks"/>, for a roll that begins now whatever speed the line-up brought: 7110.65 §3-9-6.a governs its start.
+    /// </summary>
+    public static bool BlocksTheRollStart(
+        AircraftState departure,
+        AircraftState leader,
+        RunwayInfo runway,
+        double dFt,
+        out double projectedDistanceFt
+    )
     {
         if (IsOppositeDirection(leader, runway))
         {
@@ -52,9 +66,7 @@ internal static class PrecedingDepartureBlock
             return true;
         }
 
-        return departure.GroundSpeed < RejectedTakeoff.RollUnderwayMinKts
-            ? BlocksBeforeRollStarts(departure, leader, runway, dFt, out projectedDistanceFt)
-            : BlocksOnceRolling(departure, leader, dFt, out projectedDistanceFt);
+        return BlocksBeforeRollStarts(departure, leader, runway, dFt, out projectedDistanceFt);
     }
 
     /// <summary>

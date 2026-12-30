@@ -1337,7 +1337,9 @@ A second `LUAW` on a runway that already has an aircraft holding in position (ei
 
 `CTO` issued while another aircraft is **holding in position on that runway without its own takeoff clearance** also warns everywhere (7110.65 3-9-6 same-runway separation): an aircraft already lining up additionally will not taxi through the traffic — it stops behind the occupant and continues once the runway is clear.
 
-**Refused takeoff clearance.** A pilot cleared for takeoff before it has left its departure bar refuses it for traffic that blocks the runway or is coming toward it, from full length and intersections alike. It says only "unable" and where the traffic is (the nearest, if several), with no readback of the clearance, and holds short without one; give `CTO` again once the traffic has gone.
+**Refused takeoff clearance.** A pilot cleared for takeoff before it has left its departure bar refuses it for traffic that blocks the runway or is coming toward it and that it notices, from full length and intersections alike.
+
+Arrivals on final and opposite-direction traffic in the air are always noticed; other aircraft by their size, what they do, their distance and the visibility ([USER_GUIDE.md](USER_GUIDE.md#warnings), "What a pilot notices"). The simulated and AI Tower count all of it. It says only "unable" and where the traffic is (the nearest, if several), with no readback of the clearance, and holds short without one; give `CTO` again once the traffic has gone.
 
 - "unable, traffic on final": an arrival within about 30 seconds of the threshold, where it would go around at once, that has yet to pass the departing aircraft (one landing to hold short beyond it counts until it is down).
 - "unable, opposite direction traffic": a departure or go-around in the air, coming from the other end. One told to hold counts until it has passed, turned away or left the centreline.

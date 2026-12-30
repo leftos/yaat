@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
@@ -30,6 +31,8 @@ public class TailOverThePavementBlocksDepartureTests
         ExitPose pose = Assert.IsType<ExitPose>(HighSpeedExitFixture.TailOverThePavementOnAHighSpeedExit("KSFO", "28R", "B77W"));
         AircraftState exiting = pose.Stopped();
         AircraftState dep = MakeRollingDeparture(pose.Runway, iasKts: 60);
+        // Near enough for the pilot to notice a heavy stopped at an exit.
+        dep.Position = GateTraffic.PointAlong(pose.Runway, GateTraffic.AlongFt(exiting.Position, pose.Runway) - 3500);
         var ctx = new PhaseContext
         {
             ActiveRunways = ActiveRunways.Empty,

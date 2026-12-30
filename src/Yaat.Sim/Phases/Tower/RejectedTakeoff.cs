@@ -1,7 +1,11 @@
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.ControllerAi.Gates;
+using Yaat.Sim.ControllerAi.Rules;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Training;
 
 namespace Yaat.Sim.Phases.Tower;
 
@@ -20,7 +24,8 @@ namespace Yaat.Sim.Phases.Tower;
 /// unsafe operation; 14 CFR 91.3(a) — the pilot in command is the final authority as to the
 /// operation of the aircraft). Before the roll is underway at all the pilot simply declines the
 /// clearance — §3-9-6.a constrains beginning the takeoff roll, and P/CG ABORT terminates a
-/// maneuver that has begun — so a standstill blocker draws "unable" and a hold, not an abort.
+/// maneuver that has begun — so a blocker at a standstill, or at taxi speed on the first tick of
+/// the takeoff phase, draws "unable" and a hold, not an abort.
 ///
 /// Blocking occupants come from <see cref="RunwayOccupancy.Classify"/>: anything OnSurface or
 /// Landing always blocks; a Crossing blocks unless projected past the runway holding-position
@@ -29,10 +34,13 @@ namespace Yaat.Sim.Phases.Tower;
 /// before the roll starts, and once it is underway a projected rendezvous with a leader still
 /// on the ground (an opposite-direction roller always); an aircraft past a hold line off the pavement (Fouling) blocks
 /// only with some part of it over the pavement; airborne approach traffic
-/// (ShortFinal/OnFinal) is the go-around logic's problem. Stated simplifications: the sim pilot
-/// always sees the occupant (no visibility model), and occupants on intersecting runways
-/// (§3-9-8) are not considered. <see cref="StopMarginFt"/> stands in for the unmodeled aircraft
-/// length: every distance test measures to the occupant's reference point minus that margin, so
+/// (ShortFinal/OnFinal) is the go-around logic's problem. The pilot acts only on an occupant he
+/// notices (<see cref="RunwayTrafficNotice"/>), and accepts one turning off that will be clear when
+/// he gets there and a departure ahead that already flies away from him; the controller's CTOC and
+/// the warning at the start of the roll count every one.
+/// Stated simplification: occupants on intersecting runways (§3-9-8) are not considered.
+/// <see cref="StopMarginFt"/> stands in for the unmodeled aircraft length: every distance test
+/// measures to the occupant's reference point minus that margin, so
 /// the roll is judged against its tail, not its GPS antenna.
 /// </summary>
 internal static class RejectedTakeoff
@@ -80,66 +88,246 @@ internal static class RejectedTakeoff
     }
 
     /// <summary>
-    /// Rejects (or, from a standstill, declines) the takeoff when a blocking occupant sits on the
-    /// runway ahead and doctrine says stop. Called from <see cref="TakeoffPhase"/> each
-    /// ground-roll tick with the roll clock it has flown so far; gated by the session setting.
-    /// Helicopters never auto-reject (no rolling takeoff, Vr = 0 degenerates the whole decision) and
-    /// live-traffic shadows are feed-driven. Returns true when the takeoff phase is over (reject
-    /// installed or clearance declined).
+    /// Before the roll is under way, declines the takeoff when the pilot notices a blocking occupant on the runway ahead; once it is,
+    /// rejects it when doctrine says stop. Called from
+    /// <see cref="TakeoffPhase"/> each ground-roll tick with the roll clock it has flown so far, and
+    /// whether this tick begins the roll; gated by the session setting. Helicopters never auto-reject
+    /// (no rolling takeoff, Vr = 0 degenerates the whole decision) and live-traffic shadows are
+    /// feed-driven. Returns true when the takeoff phase is over (reject installed or clearance
+    /// declined).
     /// </summary>
-    public static bool TryTrigger(PhaseContext ctx, double rollElapsedSeconds)
+    public static bool TryTrigger(PhaseContext ctx, double rollElapsedSeconds, bool beginsRoll)
     {
         AircraftState dep = ctx.Aircraft;
-        if ((!ctx.AutoRejectTakeoffOnOccupiedRunway) || (ctx.ListAircraft is null) || (ctx.Category == AircraftCategory.Helicopter) || (dep.IsShadow))
+        if ((!ctx.AutoRejectTakeoffOnOccupiedRunway) || (ctx.Category == AircraftCategory.Helicopter) || (dep.IsShadow))
         {
             return false;
         }
 
-        RunwayInfo? runway = dep.Phases?.DepartureRunway ?? ctx.Runway;
-        if (runway is null)
+        bool isBeforeTheRoll = IsBeforeTheRoll(dep, beginsRoll);
+        if ((RunwayOf(ctx) is not { } runway) || (NearestNoticed(ctx, runway, isBeforeTheRoll) is not { } blocker))
         {
             return false;
         }
 
-        AircraftState? occupant = FindBlockingOccupant(ctx.ListAircraft(), dep, runway, ctx.GroundLayout, out double distanceFt);
-        if (occupant is null)
+        // The low-speed limit is an indicated airspeed, which taxi speed and a headwind reach with no roll to continue: ask it of a roll only.
+        if (!isBeforeTheRoll && !ShouldReject(dep, ctx.Category, blocker.DistanceFt - StopMarginFt))
         {
             return false;
         }
 
-        double effectiveDistanceFt = distanceFt - StopMarginFt;
-        if (!ShouldReject(dep, ctx.Category, effectiveDistanceFt))
+        if (isBeforeTheRoll)
         {
-            return false;
+            Decline(ctx, runway, blocker, rollElapsedSeconds);
         }
-
-        if (dep.GroundSpeed < RollUnderwayMinKts)
+        else
         {
-            // The roll has not begun — the pilot declines the clearance and holds (§3-9-6.a is a
-            // "does not begin takeoff roll" rule; there is no maneuver to abort yet).
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.RejectedTakeoffDecliningTakeoffClearanceOnRunway(dep.Callsign, occupant.Callsign, runway.Designator, distanceFt);
-            }
-            Route(ctx, Pilot.PilotResponder.BuildUnable(dep, "traffic on the runway"));
-            Install(ctx, rollElapsedSeconds);
-            return true;
-        }
-
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.RejectedTakeoffRejectingTakeoffOnRunwayFt(dep.Callsign, occupant.Callsign, runway.Designator, distanceFt, dep.GroundSpeed);
-        }
-        Route(ctx, Pilot.PilotResponder.BuildRejectingTakeoffTrafficOnRunway(dep));
-        RejectedTakeoffPhase? phase = Install(ctx, rollElapsedSeconds);
-        if (phase is not null)
-        {
-            phase.AutoTriggered = true;
-            WarnIfCannotStopShort(dep, ctx.Category, occupant, effectiveDistanceFt, phase);
+            Reject(ctx, runway, blocker, rollElapsedSeconds);
         }
 
         return true;
     }
+
+    private static RunwayInfo? RunwayOf(PhaseContext ctx) => ctx.Aircraft.Phases?.DepartureRunway ?? ctx.Runway;
+
+    /// <summary>
+    /// Whether there is no maneuver to abort yet: at a standstill, or on the tick that begins the roll at a speed a rolling line-up taxis at.
+    /// A takeoff phase that begins faster than any taxi took over a roll already under way.
+    /// </summary>
+    private static bool IsBeforeTheRoll(AircraftState dep, bool beginsRoll) =>
+        dep.GroundSpeed < (beginsRoll ? RunwayOccupancy.DepartingMinGroundSpeedKts : RollUnderwayMinKts);
+
+    /// <summary>
+    /// The pilot declines the clearance and stops where he is lined up (§3-9-6.a is a "does not begin takeoff roll" rule), braking at once.
+    /// </summary>
+    private static void Decline(PhaseContext ctx, RunwayInfo runway, Blocker blocker, double rollElapsedSeconds)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.RejectedTakeoffDecliningTakeoffClearanceOnRunway(
+                ctx.Aircraft.Callsign,
+                blocker.Aircraft.Callsign,
+                runway.Designator,
+                blocker.DistanceFt
+            );
+        }
+
+        Route(ctx, Pilot.PilotResponder.BuildUnable(ctx.Aircraft, "traffic on the runway"));
+        StopForThePilot(ctx, blocker, RejectedTakeoffPhase.Declining(rollElapsedSeconds));
+    }
+
+    private static void Reject(PhaseContext ctx, RunwayInfo runway, Blocker blocker, double rollElapsedSeconds)
+    {
+        AircraftState dep = ctx.Aircraft;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.RejectedTakeoffRejectingTakeoffOnRunwayFt(
+                dep.Callsign,
+                blocker.Aircraft.Callsign,
+                runway.Designator,
+                blocker.DistanceFt,
+                dep.GroundSpeed
+            );
+        }
+
+        Route(ctx, Pilot.PilotResponder.BuildRejectingTakeoffTrafficOnRunway(dep));
+        StopForThePilot(ctx, blocker, new RejectedTakeoffPhase(rollElapsedSeconds));
+    }
+
+    private static void StopForThePilot(PhaseContext ctx, Blocker blocker, RejectedTakeoffPhase braking)
+    {
+        if (Install(ctx, braking) is { } phase)
+        {
+            phase.AutoTriggered = true;
+            WarnIfCannotStopShort(ctx.Aircraft, ctx.Category, blocker.Aircraft, blocker.DistanceFt - StopMarginFt, phase);
+        }
+    }
+
+    /// <summary>
+    /// Tells the controller that the roll begins now with another aircraft on the runway (7110.65 §3-1-3) or without the same runway separation
+    /// of §3-9-6, whether or not the pilot notices the other one and whatever the session setting for rejects. The caller asks once, on the
+    /// tick the roll begins.
+    /// </summary>
+    public static void WarnIfRollBeginsUnseparated(PhaseContext ctx)
+    {
+        AircraftState dep = ctx.Aircraft;
+        if (dep.IsShadow || (ctx.ListAircraft is null) || (RunwayOf(ctx) is not { } runway))
+        {
+            return;
+        }
+
+        IReadOnlyList<AircraftState> aircraft = ctx.ListAircraft();
+        var roll = new Roll(dep, runway, ctx.GroundLayout, IsBeginning: true);
+        if (Nearest(Blockers(aircraft, roll).Concat(NotYetGone(aircraft, roll, ctx.ScenarioElapsedSeconds))) is not { } blocker)
+        {
+            return;
+        }
+
+        string other = blocker.Aircraft.Callsign;
+        dep.PendingWarnings.Add($"{dep.Callsign} begins its takeoff roll on runway {runway.Designator} with {other} {WhatIsNotMet(blocker, runway)}");
+        Log.RollBeginsUnseparated(dep.Callsign, other, runway.Designator, blocker.DistanceFt);
+    }
+
+    private static string WhatIsNotMet(Blocker blocker, RunwayInfo runway)
+    {
+        const string SeparationNotMet = "same runway separation is not met (7110.65 3-9-6)";
+        if (HasLiftedOff(blocker))
+        {
+            return $"not far enough ahead: {SeparationNotMet}";
+        }
+
+        if (blocker.Kind == RunwayUseKind.Landing)
+        {
+            return $"landing on it: {SeparationNotMet}";
+        }
+
+        return LandsOrDepartsOn(blocker, runway) ? $"still on it: {SeparationNotMet}" : "on the runway (7110.65 3-1-3)";
+    }
+
+    /// <summary>
+    /// An aircraft on the ground that uses <paramref name="runway"/> to take off or has landed on it, rather than to cross or stand on.
+    /// </summary>
+    private static bool LandsOrDepartsOn(Blocker blocker, RunwayInfo runway)
+    {
+        AircraftState other = blocker.Aircraft;
+        if ((blocker.Kind == RunwayUseKind.Departing) || IsLeavingAsALander(other, runway))
+        {
+            return true;
+        }
+
+        if (other.Phases is not { } phases)
+        {
+            return (blocker.Kind == RunwayUseKind.OnSurface) && (other.LiveTraffic is { LandedOnRunway: true });
+        }
+
+        return phases.RunsOn(runway) && IsTakeoffOrLanding(phases.CurrentPhase);
+    }
+
+    /// <summary>A crossing that came to rest with its tail inside the runway's line is leaving it too, but no landing brought it there.</summary>
+    private static bool IsLeavingAsALander(AircraftState other, RunwayInfo runway) =>
+        RunwayTrafficNotice.IsLeaving(other, runway) && (other.Phases?.CurrentPhase is not HoldingInPositionPhase { EndsBrokenOffFollow: true });
+
+    private static bool IsTakeoffOrLanding(Phase? phase) =>
+        phase
+            is LineUpPhase
+                or LinedUpAndWaitingPhase
+                or TakeoffPhase
+                or HelicopterTakeoffPhase
+                or RejectedTakeoffPhase
+                or LandingPhase
+                or HelicopterLandingPhase
+                or TouchAndGoPhase
+                or StopAndGoPhase;
+
+    /// <summary>
+    /// Those that keep the roll from beginning though they no longer use the runway by <see cref="RunwayOccupancy.Classify"/>: one that landed
+    /// here and is not clear of it (§3-9-6.b), and one that departed here and climbs too close ahead (§3-9-6.a).
+    /// </summary>
+    private static IEnumerable<Blocker> NotYetGone(IReadOnlyList<AircraftState> aircraft, Roll roll, double nowSeconds)
+    {
+        foreach (AircraftState other in aircraft.Where(other => !ReferenceEquals(other, roll.Departure)))
+        {
+            double aheadFt = AheadFt(other, roll);
+            if (aheadFt <= 0)
+            {
+                continue;
+            }
+
+            if (HasYetToClear(other, roll))
+            {
+                yield return new Blocker(other, aheadFt, RunwayUseKind.OnSurface);
+            }
+            else if (ClimbsTooClose(other, roll, aheadFt, nowSeconds))
+            {
+                yield return new Blocker(other, aheadFt, RunwayUseKind.Departing);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Leaving the runway with its middle on the pavement or, by the layout's hold lines, a part of it past the line, however soon it will be
+    /// gone.
+    /// </summary>
+    private static bool HasYetToClear(AircraftState other, Roll roll) =>
+        RunwayTrafficNotice.IsLeaving(other, roll.Runway)
+        && (
+            RunwayOccupancy.IsOnPavement(other, roll.Runway)
+            || (
+                (roll.Layout is { } layout)
+                && RunwayOccupancy.IsLayoutOf(layout, roll.Runway)
+                && RunwayOccupancy.AnyPartPastTheHoldLine(other, roll.Runway, layout)
+            )
+        );
+
+    /// <summary>
+    /// Took off here, is over the runway still and not turned away, and lacks the distance of §3-9-6.a, judged where it will be one reaction
+    /// window from now as <see cref="PrecedingDepartureBlock"/> judges a leader.
+    /// </summary>
+    private static bool ClimbsTooClose(AircraftState other, Roll roll, double aheadFt, double nowSeconds)
+    {
+        if (!HasDepartedFrom(other, roll.Runway, nowSeconds) || GateTraffic.HasTurnedAway(other, roll.Runway))
+        {
+            return false;
+        }
+
+        double runFt = PrecedingDepartureBlock.ProjectedGroundRunFt(other, ReactionSeconds);
+        return !SameRunwaySeparation.DepartureBehindDepartureSatisfied(
+            precedingCrossedRunwayEnd: GateTraffic.AlongFt(other.Position, roll.Runway) + runFt >= roll.Runway.PavementLengthFt,
+            precedingAirborne: true,
+            aheadFt + runFt,
+            SameRunwaySeparation.ResolveSrsCategory(other),
+            SameRunwaySeparation.ResolveSrsCategory(roll.Departure)
+        );
+    }
+
+    /// <summary>Its last use of a runway was a takeoff from this end, recently enough that it still climbs out from it.</summary>
+    private static bool HasDepartedFrom(AircraftState other, RunwayInfo runway, double nowSeconds) =>
+        !other.IsOnGround
+        && (other.Phases?.CurrentPhase is not (GoAroundPhase or LowApproachPhase))
+        && (other.LastRunwayUse is { AirborneAtSeconds: { } airborneAt, ToCome: null } use)
+        && (nowSeconds - airborneAt <= LastRunwayUse.LongestWakeSeconds)
+        && NavigationDatabase.AirportIdsMatch(use.AirportId, runway.AirportId)
+        && runway.IsActiveEnd(use.Designator);
 
     private static void Route(PhaseContext ctx, Pilot.PilotSpeechText speech) =>
         Pilot.PilotResponder.RouteByTunedPosition(ctx.Aircraft, Pilot.PilotReportRouting.From(ctx), speech);
@@ -159,57 +347,115 @@ internal static class RejectedTakeoff
         out double distanceFt
     )
     {
-        distanceFt = double.MaxValue;
-        AircraftState? nearest = null;
+        Blocker? nearest = Nearest(Blockers(aircraft, new Roll(departure, runway, layout, IsBeginning: false)));
+        distanceFt = nearest?.DistanceFt ?? double.MaxValue;
+        return nearest?.Aircraft;
+    }
 
-        foreach (AircraftState other in aircraft)
+    /// <summary>A departure judged against its runway.</summary>
+    /// <param name="Departure">The departure.</param>
+    /// <param name="Runway">The runway end it departs from.</param>
+    /// <param name="Layout">The airport's ground layout; may be null.</param>
+    /// <param name="IsBeginning">Judged for the start of the roll (§3-9-6), whatever its speed, rather than for where it is in the roll.</param>
+    private readonly record struct Roll(AircraftState Departure, RunwayInfo Runway, AirportGroundLayout? Layout, bool IsBeginning);
+
+    /// <summary>An aircraft the departure may not roll toward, and its along-runway distance (ft) ahead when the decision bites.</summary>
+    private sealed record Blocker(AircraftState Aircraft, double DistanceFt, RunwayUseKind Kind);
+
+    private static Blocker? Nearest(IEnumerable<Blocker> blockers) => blockers.MinBy(blocker => blocker.DistanceFt);
+
+    /// <summary>
+    /// The nearest aircraft that blocks and that the pilot notices, less those turning off in time and those that fly away from him.
+    /// <paramref name="isBeforeTheRoll"/> judges a leader on the ground for the start of the roll, however fast he taxis out of the line-up.
+    /// </summary>
+    private static Blocker? NearestNoticed(PhaseContext ctx, RunwayInfo runway, bool isBeforeTheRoll)
+    {
+        if (ctx.ListAircraft is null)
         {
-            if (ReferenceEquals(other, departure))
-            {
-                continue;
-            }
-
-            RunwayUse? use = RunwayOccupancy.Classify(other, runway, layout);
-            if (use is null)
-            {
-                continue;
-            }
-
-            double dFt = GeoMath.AlongTrackDistanceNm(other.Position, departure.Position, runway.TrueHeading) * GeoMath.FeetPerNm;
-            if (dFt <= 0)
-            {
-                continue;
-            }
-
-            // A preceding departure is judged where it will be, not where it is, so it reports the
-            // projected distance the reject chain must measure against; every other kind is judged
-            // where it sits.
-            double candidateFt = dFt;
-            bool blocks = use.Kind switch
-            {
-                RunwayUseKind.OnSurface => true,
-                RunwayUseKind.Landing => true,
-                RunwayUseKind.Crossing => !ProjectedClearOfRunway(other, runway, ArrivalTimeSeconds(departure, dFt)),
-                RunwayUseKind.Departing => PrecedingDepartureBlock.Blocks(departure, other, runway, dFt, out candidateFt),
-                // Past the hold line off the pavement: in the departure's path only with a part over the pavement.
-                RunwayUseKind.Fouling => RunwayOccupancy.AnyPartOverStrictPavement(
-                    AircraftBody.Of(other.AircraftType),
-                    AircraftBody.AllParts,
-                    (other.Position, other.TrueHeading.Degrees),
-                    runway
-                ),
-                _ => false,
-            };
-
-            if (blocks && (candidateFt < distanceFt))
-            {
-                distanceFt = candidateFt;
-                nearest = other;
-            }
+            return null;
         }
 
-        return nearest;
+        AircraftState dep = ctx.Aircraft;
+        var lookout = new RunwayLookout(dep, dep.Position, runway, ctx.GroundLayout, ctx.Weather);
+        return Nearest(
+            Blockers(ctx.ListAircraft(), new Roll(dep, runway, ctx.GroundLayout, isBeforeTheRoll))
+                .Where(blocker =>
+                    !FliesAway(blocker, runway) && !WillHaveTurnedOff(blocker, dep, runway) && RunwayTrafficNotice.Notices(lookout, blocker.Aircraft)
+                )
+        );
     }
+
+    /// <summary>A departure ahead already in the air, going his way: he goes, and the distance to it is the controller's.</summary>
+    private static bool FliesAway(Blocker blocker, RunwayInfo runway) =>
+        HasLiftedOff(blocker) && (GeoMath.AbsBearingDifference(blocker.Aircraft.TrueTrack.Degrees, runway.TrueHeading.Degrees) < 90);
+
+    private static bool HasLiftedOff(Blocker blocker) =>
+        !blocker.Aircraft.IsOnGround && ((blocker.Kind == RunwayUseKind.Departing) || IsClimbingOut(blocker.Aircraft));
+
+    /// <summary>Live traffic that climbs over the runway, which has no phase to tell its takeoff from a landing.</summary>
+    private static bool IsClimbingOut(AircraftState aircraft) =>
+        (aircraft.Phases is null) && !aircraft.IsOnGround && (aircraft.VerticalSpeed > RunwayOccupancy.NotClimbingMaxFpm);
+
+    /// <summary>
+    /// Turning off the runway, moving, and projected clear of it when the departure gets there: the pilot accepts it. One whose stop keeps its
+    /// tail inside the runway's line never is.
+    /// </summary>
+    private static bool WillHaveTurnedOff(Blocker blocker, AircraftState departure, RunwayInfo runway) =>
+        RunwayTrafficNotice.IsTurningOff(blocker.Aircraft, runway)
+        && (blocker.Aircraft.Phases?.CurrentPhase is not RunwayExitPhase { StopsTailInsideRunwayLine: true })
+        && !GroundWaitChain.StandsStill(blocker.Aircraft)
+        && ProjectedClearOfRunway(blocker.Aircraft, runway, ArrivalTimeSeconds(departure, blocker.DistanceFt));
+
+    private static IEnumerable<Blocker> Blockers(IReadOnlyList<AircraftState> aircraft, Roll roll) =>
+        aircraft.Where(other => !ReferenceEquals(other, roll.Departure)).Select(other => BlockerOf(other, roll)).OfType<Blocker>();
+
+    private static Blocker? BlockerOf(AircraftState other, Roll roll)
+    {
+        if (RunwayOccupancy.Classify(other, roll.Runway, roll.Layout) is not { } use)
+        {
+            return null;
+        }
+
+        double aheadFt = AheadFt(other, roll);
+        if (aheadFt <= 0)
+        {
+            return null;
+        }
+
+        return Blocks(other, use.Kind, roll, aheadFt, out double distanceFt) ? new Blocker(other, distanceFt, use.Kind) : null;
+    }
+
+    private static double AheadFt(AircraftState other, Roll roll) =>
+        GeoMath.AlongTrackDistanceNm(other.Position, roll.Departure.Position, roll.Runway.TrueHeading) * GeoMath.FeetPerNm;
+
+    private static bool Blocks(AircraftState other, RunwayUseKind kind, Roll roll, double aheadFt, out double distanceFt)
+    {
+        // A preceding departure is judged where it will be, not where it is, so it reports the
+        // projected distance the reject chain must measure against; every other kind is judged
+        // where it sits.
+        distanceFt = aheadFt;
+        return kind switch
+        {
+            RunwayUseKind.OnSurface => true,
+            RunwayUseKind.Landing when roll.IsBeginning && IsClimbingOut(other) => LeaderBlocks(other, roll, aheadFt, out distanceFt),
+            RunwayUseKind.Landing => true,
+            RunwayUseKind.Crossing => !ProjectedClearOfRunway(other, roll.Runway, ArrivalTimeSeconds(roll.Departure, aheadFt)),
+            RunwayUseKind.Departing => LeaderBlocks(other, roll, aheadFt, out distanceFt),
+            // Past the hold line off the pavement: in the departure's path only with a part over the pavement.
+            RunwayUseKind.Fouling => RunwayOccupancy.AnyPartOverStrictPavement(
+                AircraftBody.Of(other.AircraftType),
+                AircraftBody.AllParts,
+                (other.Position, other.TrueHeading.Degrees),
+                roll.Runway
+            ),
+            _ => false,
+        };
+    }
+
+    private static bool LeaderBlocks(AircraftState leader, Roll roll, double aheadFt, out double distanceFt) =>
+        roll.IsBeginning
+            ? PrecedingDepartureBlock.BlocksTheRollStart(roll.Departure, leader, roll.Runway, aheadFt, out distanceFt)
+            : PrecedingDepartureBlock.Blocks(roll.Departure, leader, roll.Runway, aheadFt, out distanceFt);
 
     /// <summary>
     /// Whether a rolling departure with a blocking occupant <paramref name="effectiveDistanceFt"/>
@@ -257,22 +503,26 @@ internal static class RejectedTakeoff
     /// reaction window's continued acceleration (along the roll's spool ramp) plus the max-effort
     /// braking run (v²/2a).
     /// </summary>
-    public static bool CanStopShort(AircraftState departure, AircraftCategory cat, double effectiveDistanceFt)
+    public static bool CanStopShort(AircraftState departure, AircraftCategory cat, double effectiveDistanceFt) =>
+        StoppingDistanceFt(departure, cat, ReactionSeconds) <= effectiveDistanceFt;
+
+    private static double StoppingDistanceFt(AircraftState departure, AircraftCategory cat, double reactionSeconds)
     {
         var profile = GroundRollProfile.For(departure.AircraftType, cat);
         double rollElapsed = GroundRollProfile.RollClockSeconds(departure, profile);
-        double gsAfterReaction = profile.SpeedAt(rollElapsed + ReactionSeconds);
-        double reactionFt = (profile.DistanceKtSecondsAt(rollElapsed + ReactionSeconds) - profile.DistanceKtSecondsAt(rollElapsed)) * KtSecondsToFt;
+        double gsAfterReaction = profile.SpeedAt(rollElapsed + reactionSeconds);
+        double reactionFt = (profile.DistanceKtSecondsAt(rollElapsed + reactionSeconds) - profile.DistanceKtSecondsAt(rollElapsed)) * KtSecondsToFt;
         double decel = Math.Max(CategoryPerformance.RejectedTakeoffDecelRate(cat), 1.0);
         double brakeFt = (gsAfterReaction * gsAfterReaction) / (2.0 * decel) * KtSecondsToFt;
-        return (reactionFt + brakeFt) <= effectiveDistanceFt;
+        return reactionFt + brakeFt;
     }
 
     /// <summary>
     /// Surfaces the outcome the feature exists to prevent: a reject whose predicted stop point
     /// runs past the blocking occupant. Non-blocking — the physics stays honest and the braking
     /// proceeds — but the instructor gets an amber line now and the solo evaluator a Safety
-    /// finding (§3-9-6.a) via <see cref="RejectedTakeoffPhase.CannotStopShortOf"/>.
+    /// finding (§3-9-6.a) via <see cref="RejectedTakeoffPhase.CannotStopShortOf"/>. A clearance declined before
+    /// the roll brakes without a reaction window, and is measured so.
     /// </summary>
     public static void WarnIfCannotStopShort(
         AircraftState departure,
@@ -282,7 +532,8 @@ internal static class RejectedTakeoff
         RejectedTakeoffPhase phase
     )
     {
-        if (CanStopShort(departure, cat, effectiveDistanceFt))
+        double reactionSeconds = phase.DeclinedBeforeTheRoll ? 0 : ReactionSeconds;
+        if (StoppingDistanceFt(departure, cat, reactionSeconds) <= effectiveDistanceFt)
         {
             return;
         }
@@ -339,7 +590,10 @@ internal static class RejectedTakeoff
     /// is the roll clock of the <see cref="TakeoffPhase"/> being interrupted, carried into the braking
     /// phase so its reaction window keeps accelerating on the same spool ramp the roll was flying.
     /// </summary>
-    public static RejectedTakeoffPhase? Install(PhaseContext ctx, double rollElapsedSeconds)
+    public static RejectedTakeoffPhase? Install(PhaseContext ctx, double rollElapsedSeconds) =>
+        Install(ctx, new RejectedTakeoffPhase(rollElapsedSeconds));
+
+    private static RejectedTakeoffPhase? Install(PhaseContext ctx, RejectedTakeoffPhase reject)
     {
         AircraftState dep = ctx.Aircraft;
         if (dep.Phases is null)
@@ -360,7 +614,6 @@ internal static class RejectedTakeoff
             return null;
         }
 
-        var reject = new RejectedTakeoffPhase(rollElapsedSeconds);
         dep.Phases.ReplaceUpcoming([reject, new HoldingInPositionPhase()]);
         dep.Phases.AdvanceToNext(ctx);
         FlightPhysics.NotifyPhaseAdvanced(dep);
@@ -431,6 +684,12 @@ internal static partial class RejectedTakeoffLog
         double distance,
         double gs
     );
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[RejectedTakeoff] {Callsign}: roll begins unseparated from {Occupant} on runway {Runway}, {Distance:F0} ft ahead"
+    )]
+    internal static partial void RollBeginsUnseparated(this ILogger logger, string callsign, string occupant, string runway, double distance);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[RejectedTakeoff] {Callsign}: cannot stop short of {Occupant}")]
     internal static partial void RejectedTakeoffCannotStopShortOf(this ILogger logger, string callsign, string occupant);

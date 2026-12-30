@@ -428,7 +428,7 @@ auto-reject); `FlightPhysics.UpdatePosition`'s clamp stays a last-resort backsto
 
 - **Blockers** come from `RunwayOccupancy.Classify`: anything `OnSurface` or `Landing` blocks; a `Fouling` aircraft (past the hold line, off the pavement) blocks only with a body part over the strict paved half-width (`RunwayOccupancy.AnyPartOverStrictPavement`); a `Crossing` blocks unless it is projected past the
   `ClearOfRunwayStandoffFt` (250 ft) hold-line standoff — not the pavement edge — by the time the departure arrives; a preceding `Departing` aircraft
-  blocks per `PrecedingDepartureBlock`: at a standstill, 7110.65 §3-9-6.a is applied at roll start — the leader projected `ReactionSeconds`
+  blocks per `PrecedingDepartureBlock`: before the roll, 7110.65 §3-9-6.a is applied at roll start — the leader projected `ReactionSeconds`
   ahead must have crossed the runway end or be airborne (`SameRunwaySeparation.WillBeFlying`; a decelerating leader never is) with the
   SRS-category spacing (`RequiredDepartureBehindDepartureFt`: 3,000 / 4,500 / 6,000 ft) — else the clearance is declined; once rolling the
   question is collision, so the leader blocks only when the trailer's projected roll reaches it while it is still on the ground, and the usual
@@ -437,15 +437,19 @@ auto-reject); `FlightPhysics.UpdatePosition`'s clamp stays a last-resort backsto
   ahead; at or above it reject only when `!CanOverfly` — the liftoff point (`IasToTas(Vr)` minus headwind, in the ground frame) plus
   `RejectedTakeoffOverflyMarginFt` (3000 / 2000 / 1500 ft, all-engines sized) does not fit inside the effective distance. Past V1 the same
   `!CanOverfly` test is the emergency reject.
-- **Before the runway the pilot refuses instead.** `DepartureBarRefusal` turns down a takeoff clearance at (or on the way to) the departure bar while traffic blocks the runway or is coming toward it, whatever `AutoRejectTakeoffOnOccupiedRunway` says ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "Refused takeoff clearance at the departure bar").
-- **A standstill declines, it does not abort.** Below `RollUnderwayMinKts` (5 kt groundspeed) the pilot answers "unable, traffic on the runway" and
-  goes straight to `HoldingInPositionPhase` — there is no maneuver to terminate yet.
+- **The pilot acts only on what he notices** (`RunwayTrafficNotice.Notices`): by the other's size, what it does, its distance and half the METAR visibility; traffic Tower named to him always, and traffic coming toward him at any distance within the visibility.
+  The distances are judgements (the table is in [USER_GUIDE.md](../USER_GUIDE.md#warnings)). The nearest aircraft that blocks and is noticed decides. He also accepts a departure ahead already airborne and flying his way, and an aircraft turning off this runway that will be clear when he gets there (never one whose stop leaves its tail inside the line). `DepartureBarRefusal.InTheWay` (the simulated tower), the AI gates and the CTOC check count every aircraft.
+- **A roll that begins with the runway not clear is warned** (`WarnIfRollBeginsUnseparated`, a `PendingWarnings` line), on `TakeoffPhase`'s first ground-roll tick unless the pilot declines, whatever the pilot notices and whatever the session setting.
+  It adds to the blockers an aircraft leaving this runway with a part still on it or past its hold line, and a departure climbing out too close ahead (§3-9-6.a). `TakeoffPhase.TakingOverARoll` (an assumed live aircraft) and a snapshot of a roll under way are never judged as a first tick.
+- **Before the runway the pilot refuses instead.** `DepartureBarRefusal` turns down a takeoff clearance at (or on the way to) the departure bar while noticed traffic blocks the runway or is coming toward it, whatever `AutoRejectTakeoffOnOccupiedRunway` says ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "Refused takeoff clearance at the departure bar").
+- **Before the roll the pilot declines, he does not abort.** Below `RollUnderwayMinKts`, or on the first tick below the taxi speed `RunwayOccupancy.DepartingMinGroundSpeedKts`, the pilot answers "unable, traffic on the runway" and
+  brakes at once (`RejectedTakeoffPhase.Declining`, no reaction window) into `HoldingInPositionPhase` — there is no maneuver to terminate yet.
 - **`RejectedTakeoff.Install` is the single construction site** for both the auto trigger and the controller's CTOC mid-roll abort (the
   go-around's two-site divergence, #283, is the precedent). It replaces the upcoming chain with `[RejectedTakeoffPhase, HoldingInPositionPhase]`:
   `ReactionSeconds` (2 s) of continued acceleration, then `CategoryPerformance.RejectedTakeoffDecelRate` (8.0 / 6.5 / 5.5 kt/s — the invariant is
   rollout < expedite-exit < RTO) with `TakeoffPhase`-style direct IAS integration and centerline cross-track steering.
-- **Findings live on the phase, never on `Ground` flags.** `AutoTriggered`, `CannotStopShortOf` and `OverrunReported` are snapshotted on
-  `RejectedTakeoffPhase`; `SoloTrainingEvaluator` samples them while the phase is current (Warning for any pilot-initiated reject, plus Safety for
+- **Findings live on the phase, never on `Ground` flags.** `AutoTriggered`, `DeclinedBeforeTheRoll`, `CannotStopShortOf` and `OverrunReported` are snapshotted on
+  `RejectedTakeoffPhase`; `SoloTrainingEvaluator` samples them while the phase is current (Warning for any pilot-initiated refusal or reject, plus Safety for
   cannot-stop-short and pavement overrun; a CTOC-commanded abort scores nothing). A per-aircraft `Ground` flag that outlived the phase false-positived
   the next clean reject.
 - **CTOC's V1 gate converts through `GroundFrame.IasForGroundSpeed`** — the on-ground IAS field carries groundspeed, so a headwind would otherwise
@@ -605,9 +609,10 @@ DepartureBarRefusal.cs         # The pilot's "unable" to a takeoff clearance bef
 DepartureBarTraffic.cs         # Traffic a departure at its bar refuses for because it comes toward it or cannot get clear (on the ground, on final, climbing out, a low helicopter), and BarTraffic's pilot words and tower reason
 RefusedTakeoff.cs              # Record of a refused takeoff clearance: the refusal's second, departure instruction and assigned altitude
 LinedUpAndWaitingPhase.cs      # Hold at threshold; await ClearedForTakeoff
-TakeoffPhase.cs                # Ground roll→Vr→400ft AGL; each roll tick offers RejectedTakeoff.TryTrigger a shot at ending the roll
-RejectedTakeoff.cs             # Rejected-takeoff trigger/decision/install (issue #410): blocker scan via RunwayOccupancy (OnSurface/Landing always, Crossing unless projected clear, a preceding Departing per PrecedingDepartureBlock), Takeoff Safety Training Aid decision table (low-speed reject for any blocker; high-speed/past-V1 reject only when liftoff+overfly margin doesn't fit), single construction site shared with the CTOC mid-roll abort; gated by AutoRejectTakeoffOnOccupiedRunway; IsAtOrPastV1 is the one V1 test the CTOC handler and the PastV1 situation flag share
-PrecedingDepartureBlock.cs     # Whether a preceding rolling/airborne departure blocks the trailer: §3-9-6.a landmark spacing (SameRunwaySeparation) projected to roll start at a standstill, a projected-rendezvous collision test once rolling, opposite-direction rollers always
+TakeoffPhase.cs                # Ground roll→Vr→400ft AGL; each roll tick offers RejectedTakeoff.TryTrigger a shot at ending the roll, and the first asks for the roll-start warning
+RunwayTrafficNotice.cs         # Whether a pilot cleared for takeoff notices another aircraft on the runway ahead (size, what it does, distance, visibility), and which aircraft are leaving or turning off his runway
+RejectedTakeoff.cs             # Rejected-takeoff trigger/decision/install (issue #410): blocker scan via RunwayOccupancy (OnSurface/Landing always, Crossing unless projected clear, a preceding Departing per PrecedingDepartureBlock), Takeoff Safety Training Aid decision table (low-speed reject for any blocker; high-speed/past-V1 reject only when liftoff+overfly margin doesn't fit), single construction site shared with the CTOC mid-roll abort; gated by AutoRejectTakeoffOnOccupiedRunway; acts only on noticed traffic; WarnIfRollBeginsUnseparated warns of a roll begun with the runway not clear; IsAtOrPastV1 is the one V1 test the CTOC handler and the PastV1 situation flag share
+PrecedingDepartureBlock.cs     # Whether a preceding rolling/airborne departure blocks the trailer: §3-9-6.a landmark spacing (SameRunwaySeparation) projected to roll start before the roll (BlocksTheRollStart), a projected-rendezvous collision test once rolling, opposite-direction rollers always
 RejectedTakeoffPhase.cs        # 2s reaction (25.109(a)(2)) then max-effort braking on the centerline (RejectedTakeoffDecelRate) → "stopped on the runway, standing by" → HoldingInPositionPhase; honest overrun past the pavement end raises a solo-eval finding
 InitialClimbPhase.cs           # Climb to 1500ft AGL, assigned, or the TDLS default initial altitude, or the sent PDC's, a bare CTO stored (AircraftProcedure.SidInitialAltitudeFt); activates SID via mode; RV SID heading hold until transfer to a radar position +5s; hands off to DepartureProcedurePhase at the TERPS gate for charted heading/course SID legs
 DepartureProcedurePhase.DirectTurn.cs  # A direct-to-fix leg's published turn flown as published up to 270° (`ArmDirectTurn`, `FlyDirectLeg`), held until the heading is established; partial of DepartureProcedurePhase

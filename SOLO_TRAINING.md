@@ -250,7 +250,7 @@ You work your own position and the positions you choose below it (the Session se
 
 The simulated tower's takeoff clearance can also wait for wake behind any earlier departure on that runway or a parallel, up to 3 minutes behind a heavy on a close parallel; wake behind live traffic is not timed yet.
 
-A departure cleared for takeoff refuses it for traffic that blocks the runway or is coming toward it, saying "unable, traffic on final", "unable, opposite direction traffic" or "unable, traffic on the runway", and holds short without a clearance. [COMMANDS.md](COMMANDS.md) "Refused takeoff clearance" lists the traffic that counts; the simulated tower waits for the same traffic.
+A departure cleared for takeoff refuses it for traffic that blocks the runway or is coming toward it and that the pilot notices ([USER_GUIDE.md](USER_GUIDE.md#warnings), "What a pilot notices"), saying "unable, traffic on final", "unable, opposite direction traffic" or "unable, traffic on the runway", and holds short without a clearance. [COMMANDS.md](COMMANDS.md) "Refused takeoff clearance" lists the traffic that counts; the simulated tower waits for all of it, noticed or not.
 
 When you work Tower, clear it again once the traffic has gone; it calls ready again 120 seconds after refusing at the bar. The simulated tower clears it again in its turn with the same heading, circuit, exit and altitude (unless the refused clearance was for another runway), even one you never transferred; a new taxi clearance ends that for one you never transferred.
 

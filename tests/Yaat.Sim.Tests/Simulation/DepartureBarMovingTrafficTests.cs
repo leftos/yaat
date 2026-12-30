@@ -21,6 +21,7 @@ public class DepartureBarMovingTrafficTests
     private const string OnFinal = "unable, traffic on final";
     private const string Opposite = "unable, opposite direction traffic";
     private const string OnRunway = "unable, traffic on the runway";
+    private const string RollWarning = "begins its takeoff roll on runway 28R with SWA300 still on it: same runway separation is not met";
     private const string Pilot = "SWA200";
     private const string Other = "SWA300";
 
@@ -192,6 +193,161 @@ public class DepartureBarMovingTrafficTests
         room.Send(Pilot, "CTO");
         Assert.True(room.TickUntil(() => !pilot.IsOnGround, 200), $"never took off: {room.Heard(Pilot)}");
         Assert.Equal(1, room.TimesSaid(Pilot, "unable"));
+    }
+
+    /// <summary>One he is too far from to notice costs him nothing, while the simulated tower still waits for it.</summary>
+    [Fact]
+    public void StandingFarDownTheRunway_IsNotNoticedAtTheBar_ButKeepsTheTowerWaiting()
+    {
+        if (LoadAt("SFO") is not { } room)
+        {
+            return;
+        }
+
+        AircraftState pilot = DepartureBarRefusalTests.AtTheBar(room, Pilot, "28R", 0);
+        room.LineUpAt(Other, "28R", GateTraffic.AlongFt(pilot.Position, SfoDepartureRoom.Runway("28R")) + 9000);
+        Assert.Contains(Other, room.ReasonToWait(pilot, "28R"), StringComparison.Ordinal);
+
+        room.Send(Pilot, "CTO");
+        room.Engine.TickOneSecond();
+
+        Assert.True(pilot.Phases?.CurrentPhase is LineUpPhase, $"{pilot.Phases?.CurrentPhase?.Name}, heard {room.Heard(Pilot)}");
+        Assert.Equal(0, room.TimesSaid(Pilot, "unable"));
+    }
+
+    /// <summary>On the way to the bar, and standing at it with a clearance stored for the taxi, he refuses only for one he notices.</summary>
+    [Theory]
+    [InlineData("on the way", 3000, true)]
+    [InlineData("on the way", 9000, false)]
+    [InlineData("at the bar", 3000, true)]
+    [InlineData("at the bar", 9000, false)]
+    public void StoredClearance_IsRefusedOnlyForOneHeNotices(string where, double aheadFt, bool refuses)
+    {
+        if (LoadAt("SFO") is not { } room)
+        {
+            return;
+        }
+
+        AircraftState pilot = room.TaxiTowards(Pilot, "28R", "CTO", where == "on the way" ? 5 : 0);
+        if (where == "at the bar")
+        {
+            pilot.IndicatedAirspeed = 0;
+        }
+
+        room.LineUpAt(Other, "28R", GateTraffic.AlongFt(room.DepartureBarOf(pilot).Position, SfoDepartureRoom.Runway("28R")) + aheadFt);
+
+        Assert.True(room.TickUntil(() => pilot.Phases?.CurrentPhase is HoldingShortPhase or LineUpPhase, 30), "never got to the bar");
+        if (refuses)
+        {
+            DepartureBarRefusalTests.AssertRefused(room, pilot, "28R", OnRunway);
+            return;
+        }
+
+        Assert.IsType<LineUpPhase>(pilot.Phases?.CurrentPhase);
+        Assert.Equal(0, room.TimesSaid(Pilot, "unable"));
+    }
+
+    [Fact]
+    public void RollBegunBehindALanderTooFarToNotice_LiftsOff_WithOneWarning()
+    {
+        if (RollingBehindALander(8000, rejects: true) is not var (room, pilot, warnings))
+        {
+            return;
+        }
+
+        Assert.True(room.TickUntil(() => !pilot.IsOnGround, 90), $"never lifted off: {room.Heard(Pilot)}");
+        Assert.Single(warnings, warning => warning.Contains(RollWarning, StringComparison.Ordinal));
+        Assert.Equal(0, room.TimesSaid(Pilot, "unable"));
+        Assert.Equal(0, room.TimesSaid(Pilot, "aborting takeoff"));
+    }
+
+    /// <summary>The first tick of a rolling line-up is still before the roll: he declines, as from a standstill.</summary>
+    [Fact]
+    public void RollingLineUpBehindALanderHeNotices_SaysUnable_AndStopsLinedUp()
+    {
+        if (RollingBehindALander(4000, rejects: true) is not var (room, pilot, warnings))
+        {
+            return;
+        }
+
+        room.Engine.TickOneSecond();
+        Assert.True(Assert.IsType<RejectedTakeoffPhase>(pilot.Phases?.CurrentPhase).AutoTriggered);
+        Assert.True(pilot.IndicatedAirspeed < 13, $"still speeding up: {pilot.IndicatedAirspeed:F1} kt");
+        Assert.True(room.TickUntil(() => pilot.Phases?.CurrentPhase is HoldingInPositionPhase, 30), $"never stopped: {room.Heard(Pilot)}");
+        Assert.True(room.TickUntil(() => room.TimesSaid(Pilot, OnRunway) > 0, 30), $"heard {room.Heard(Pilot)}");
+        room.TickUntil(() => false, 10);
+
+        Assert.Equal(0, pilot.IndicatedAirspeed);
+        Assert.InRange(GeoMath.AbsBearingDifference(pilot.TrueHeading.Degrees, SfoDepartureRoom.Runway("28R").TrueHeading.Degrees), 0, 2);
+        Assert.Equal(1, room.TimesSaid(Pilot, OnRunway));
+        Assert.Equal(0, room.TimesSaid(Pilot, "aborting takeoff"));
+        Assert.DoesNotContain(warnings, warning => warning.Contains(RollWarning, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WithAutomaticRejectsOff_HeRolls_WithOneWarning()
+    {
+        if (RollingBehindALander(4000, rejects: false) is not var (room, pilot, warnings))
+        {
+            return;
+        }
+
+        room.TickUntil(() => false, 10);
+
+        Assert.IsType<TakeoffPhase>(pilot.Phases?.CurrentPhase);
+        Assert.True(pilot.IndicatedAirspeed > 30, $"at {pilot.IndicatedAirspeed:F0} kt");
+        Assert.Single(warnings, warning => warning.Contains(RollWarning, StringComparison.Ordinal));
+        Assert.Equal(0, room.TimesSaid(Pilot, "unable"));
+    }
+
+    [Fact]
+    public void RestoredInTheRoll_ItsStartIsNotJudgedAgain()
+    {
+        if (RollingBehindALander(8000, rejects: true) is not var (room, _, warnings))
+        {
+            return;
+        }
+
+        room.TickUntil(() => false, 3);
+        Assert.Single(warnings, warning => warning.Contains(RollWarning, StringComparison.Ordinal));
+        room.Engine.RestoreFromSnapshot(room.Engine.CaptureSnapshot());
+
+        Assert.True(room.TickUntil(() => !room.Aircraft(Pilot).IsOnGround, 90), $"never lifted off: {room.Heard(Pilot)}");
+        Assert.Single(warnings, warning => warning.Contains(RollWarning, StringComparison.Ordinal));
+        Assert.Equal(0, room.TimesSaid(Pilot, "unable"));
+    }
+
+    /// <summary>
+    /// The pilot comes out of a rolling line-up at 13 kt at the start of SFO 28R, its takeoff phase not begun, with a B738 rolling out at 100 kt
+    /// so many feet ahead. The list collects the warnings given for the pilot from here on.
+    /// </summary>
+    private static (SfoDepartureRoom Room, AircraftState Pilot, List<string> Warnings)? RollingBehindALander(double aheadFt, bool rejects)
+    {
+        if (LoadAt("SFO") is not { } room)
+        {
+            return null;
+        }
+
+        room.Engine.Scenario!.AutoRejectTakeoffOnOccupiedRunway = rejects;
+        room.Engine.Scenario.RpoShowPilotSpeech = true;
+        RunwayInfo runway = SfoDepartureRoom.Runway("28R");
+        AircraftState other = room.Aircraft(Other);
+        other.Ground.Layout = room.Layout;
+        Put(other, runway, new LandingPhase(), (aheadFt, 0, 100));
+        AircraftState pilot = room.LineUpAt(Pilot, "28R", 0);
+        pilot.IndicatedAirspeed = 13;
+        pilot.Phases = new PhaseList { AssignedRunway = runway };
+        pilot.Phases.Add(new TakeoffPhase());
+        pilot.Phases.Add(Climb());
+        var warnings = new List<string>();
+        room.Engine.WarningEmitted += (callsign, warning) =>
+        {
+            if (callsign == Pilot)
+            {
+                warnings.Add(warning);
+            }
+        };
+        return (room, pilot, warnings);
     }
 
     private static SfoDepartureRoom? LoadAt(string airport) =>

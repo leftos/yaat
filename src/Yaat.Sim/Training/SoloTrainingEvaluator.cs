@@ -1710,8 +1710,8 @@ public sealed class SoloTrainingEvaluator
 
     /// <summary>
     /// Findings for rejected-takeoff episodes (issue #410), sampled from the braking phase's own
-    /// state while it is current — so each event goes inactive once the aircraft stops. A
-    /// pilot-initiated reject (blocked runway) is the trainable §3-9-6.a event on its own; the
+    /// state while it is current — so each event goes inactive once the aircraft stops. The
+    /// pilot's own refusal or reject (blocked runway) is the trainable §3-9-6.a event on its own; the
     /// stop running past the blocking occupant, and an overrun of the pavement end, each escalate
     /// to a Safety finding. A CTOC-commanded abort (AutoTriggered false) is the controller
     /// *fixing* the situation and scores nothing by itself.
