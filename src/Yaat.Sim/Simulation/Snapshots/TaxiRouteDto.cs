@@ -112,6 +112,13 @@ public sealed class HoldShortPointDto
     public bool? RecrossesLandingRunway { get; init; }
 
     /// <summary>
+    /// The node the route's exit pass over this bar arrives from (<see cref="HoldShortPoint.ExemptFromNodeId"/>). Null, and not
+    /// written, when the bar binds on every pass; null too on snapshots before schema 68, whose bars then bind on every pass.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ExemptFromNodeId { get; init; }
+
+    /// <summary>
     /// True when a <c>CROSS … EXP</c> expedited this crossing (<see cref="HoldShortPoint.IsExpedited"/>). Null otherwise and on older
     /// snapshots, and not written while null, so every other bar — and every snapshot 0 — serializes as before.
     /// </summary>

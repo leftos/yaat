@@ -391,6 +391,8 @@ More fields are the same kind (nullable, written only when set, null on older sn
 
 `HoldingShortPhaseDto.Arrival` (`HoldShortArrival?`: `BeyondWithoutUnableCall` or `BeyondAfterUnableCall`) is where the aircraft came to rest against the bar's point, which decides the report; omitted for a hold taken at or short of the point and on older snapshots, both restoring as `HeldShort` (no schema bump).
 
+`HoldShortPointDto.ExemptFromNodeId` (int?, written only when set; schema 68) is the node a route's exit pass over the bar arrives from (`HoldShortPoint.ExemptFromNodeId`). No data transformation: an older snapshot reads null, so its bars bind on every pass. 67 is skipped because the controller-AI feature branch writes its snapshots as 67.
+
 `HoldShortPointDto.IsExpedited` (bool?, written only when true, absent on older snapshots; no schema bump) is a `CROSS … EXP` crossing's expedite, kept on the bar; `CrossingRunwayPhaseDto.IsExpedited` (bool?, same rule) is the expedite a crossing phase flies under.
 `CrossingRunwayPhaseDto.SaidNotClear` (bool?) with `NotClearRestSeconds` (double?, the rest time counted toward the not-clear call).
 `CrossingRunwayPhaseDto.TailClearanceSuppressed` (bool?), `TailFullSegmentCount` (int?), `TailCutFt` (double?) and `HeldShortBarNodeId` (int?, the node id of the other runway's hold-short bar that set where a crossing ending at rest stops) are the crossing's tail-clearance decision; all nullable and additive, no schema bump.

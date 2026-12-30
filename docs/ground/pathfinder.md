@@ -292,7 +292,15 @@ Without the bias, `TAXI C D J HS C@J` never commits down J at all — the no-des
 
 `HS <target>` and `RES HS <target>` land on an already-resolved, possibly already-cleared route, so they take a different path: `HoldShortAnnotator.PlanExplicitHoldShort` (classify, pure) + `ApplyExplicitHoldShort` (commit). It is the **only** post-hoc writer — `GroundCommandHandler.TryHoldShort` and `TryApplyRouteCrossingsAndHoldShorts` both funnel through it, and planning every target before committing any keeps a multi-target `RES HS 28R 09L` atomic.
 
-Because `AnnotateHoldShorts` keeps exactly one `HoldShortPoint` per runway crossing, on the **entry side**, an existing point *is* the authoritative near-side bar — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across. Rules:
+`AnnotateHoldShorts` keeps one `HoldShortPoint` per hold-short **node**: at a crossing's entry bar, not its far bar. A point may also sit on a bar the route leaves a runway by, and can serve two passes of its node, an exit and a later entry.
+
+An existing point therefore *is* the authoritative bar for its target — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across.
+
+**Which pass binds** (`Data/Airport/TaxiRoute.HoldPasses.cs`). When a route both leaves and enters a runway over one bar, `TaxiRoute.StampExitPasses` (run by `RouteMaterialiser`) sets the point's `ExemptFromNodeId` to the node the exit pass arrives from. It stays null for a `DestinationRunway` hold, or when an entry arrives from that same node, and the bar then binds on every pass.
+
+The stop is placed by the mark ([hold-short-placement.md](hold-short-placement.md) § Placement is not selection). The taxi phase and the commands do not read it: they look a bar up by node (`GetHoldShortAt`), and nothing calls the pass-aware lookups (`HoldAtSegmentEnd`, `HoldAtStart`, `HoldAhead`, `BindingSegmentIndexAhead`) outside their own file.
+
+Rules:
 
 - An existing point for the target is **re-armed**: `ExplicitHoldShort`, `IsCleared = false`, `ClearedByAutoCross = false`. The clearance is revoked whatever set it (AutoCross via `TaxiRouteAutoCross.Apply`, an earlier `CROSS`, the implicit first-crossing clearance) — the controller's hold-short is the most recent instruction. Re-arming only the `Reason` and leaving `IsCleared` set is what let an aircraft taxi straight across a runway it had just been told to hold short of.
 - A bar is **behind** the aircraft only if `IsCleared && segmentIndex < CurrentSegmentIndex`. Testing `IsCleared` first is load-bearing: `TaxiingPhase.BuildResumePhases` bumps `CurrentSegmentIndex` past the bar the aircraft is *stopped at*, so the index alone would read a legitimate hold as "already passed". If every candidate bar is behind, the outcome is `AlreadyEntered` and the command is rejected.
@@ -1045,6 +1053,7 @@ Both live in `src/Yaat.Sim/Data/Airport/ExplicitPathOptions.cs`.
 | `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` | Graph types: `GroundNode`, `GroundArc`, `IGroundEdge`, `DirectionalEdge`, taxiway/runway lookup helpers. |
 | `src/Yaat.Sim/Data/Airport/TaxiStartChooser.cs` | `FirstRoutable`: the first taxi start (`AirportGroundLayout.TaxiStartCandidates`) the caller's resolution routes from, shared by `TryTaxi`, `FOLLOWG`'s planner and the client's route preview. |
 | `src/Yaat.Sim/Data/Airport/TaxiRoute.cs` | Output type: segments, hold-shorts, warnings, implied one-way lanes, destination, current index. |
+| `src/Yaat.Sim/Data/Airport/TaxiRoute.HoldPasses.cs` | Which pass of a hold-short bar binds: the exit-pass stamp and the lookups by node and by pass. |
 | `src/Yaat.Sim/Commands/GroundCommandHandler.cs` | `TryTaxi`/`TryTaxiAuto` entry point. |
 | `src/Yaat.Sim/Commands/GroundCommandHandler.CurrentTaxiway.cs` | The occupied taxiway (`OccupiedTaxiway`) and the taxiway put in front of a clearance (`CurrentTaxiwayPrepend`, `PrependTaxiwayJoiningPath`). |
 | `src/Yaat.Sim/Commands/GroundCommandHandler.MissingTaxiwayHold.cs` | `ApplyMissingTaxiwayFallbacks`: where a route needing an uncleared taxiway is held, and the turn-back refusal. |

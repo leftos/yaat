@@ -6,7 +6,7 @@ namespace Yaat.Sim.Data.Airport;
 /// <summary>
 /// A resolved taxi route: an ordered sequence of segments with hold-short points.
 /// </summary>
-public sealed class TaxiRoute
+public sealed partial class TaxiRoute
 {
     public required List<TaxiRouteSegment> Segments { get; init; }
     public required List<HoldShortPoint> HoldShortPoints { get; init; }
@@ -270,18 +270,7 @@ public sealed class TaxiRoute
     /// <summary>
     /// Check if the given node is a hold-short point in this route.
     /// </summary>
-    public HoldShortPoint? GetHoldShortAt(int nodeId)
-    {
-        foreach (HoldShortPoint hs in HoldShortPoints)
-        {
-            if (hs.NodeId == nodeId)
-            {
-                return hs;
-            }
-        }
-
-        return null;
-    }
+    public HoldShortPoint? GetHoldShortAt(int nodeId) => HoldOfNode(nodeId);
 
     /// <summary>
     /// The first hold short still ahead of the aircraft and not cleared, in the order the route reaches them rather than the
@@ -824,6 +813,7 @@ public sealed class TaxiRoute
                     Reason = hs.Reason,
                     ClearedByAutoCross = hs.ClearedByAutoCross,
                     RecrossesLandingRunway = hs.RecrossesLandingRunway ? true : null,
+                    ExemptFromNodeId = hs.ExemptFromNodeId,
                     IsExpedited = hs.IsExpedited ? true : null,
                     TailOverRunwayNodeId = hs.TailOverRunwayNodeId,
                     Unable = hs.Unable,
@@ -914,6 +904,7 @@ public sealed class TaxiRoute
                         IsCleared = hs.IsSatisfied,
                         ClearedByAutoCross = hs.ClearedByAutoCross,
                         RecrossesLandingRunway = hs.RecrossesLandingRunway ?? false,
+                        ExemptFromNodeId = hs.ExemptFromNodeId,
                         IsExpedited = hs.IsExpedited ?? false,
                         Latitude = hs.Latitude,
                         Longitude = hs.Longitude,
@@ -973,6 +964,14 @@ public sealed class HoldShortPoint
 
     /// <summary>Runway ID or taxiway name this hold-short protects.</summary>
     public string? TargetName { get; init; }
+
+    /// <summary>
+    /// The neighbour node the route's exit pass over this bar arrives from, or the bar's own <see cref="NodeId"/> when the route
+    /// starts on the bar and leaves the runway there. The bar does not hold the aircraft on that pass: it is leaving the runway,
+    /// and stopping there would keep its tail over it. Null when the bar binds on every pass. Set by
+    /// <see cref="TaxiRoute.StampExitPasses"/>.
+    /// </summary>
+    public int? ExemptFromNodeId { get; set; }
 
     /// <summary>Whether this hold-short has been cleared (e.g., CROSS command issued).</summary>
     public bool IsCleared { get; set; }

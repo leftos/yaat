@@ -133,13 +133,16 @@ public static class VirtualNode
         int currentId = nodeId;
         GroundNode currentNode = node;
         double lastBearing = double.NaN;
+        int? segmentIndex = PassAfterExit(route, nodeId);
 
         while (remaining > 0)
         {
-            if (FindApproachEdge(route, currentId) is not { } approachEdge)
+            if (ApproachEdgeOf(route, currentId, segmentIndex) is not { } approachEdge)
             {
                 break;
             }
+
+            segmentIndex--;
 
             GroundNode approachNode = approachEdge.FromNode;
             var arc = approachEdge.Edge as GroundArc;
@@ -441,6 +444,36 @@ public static class VirtualNode
         }
 
         return bestSameTaxiway ?? bestAny;
+    }
+
+    /// <summary>
+    /// The segment that reaches <paramref name="nodeId"/> on the pass its hold short binds, when the route first leaves a runway
+    /// over that bar (<see cref="HoldShortPoint.ExemptFromNodeId"/>); null for every other node.
+    /// </summary>
+    private static int? PassAfterExit(TaxiRoute route, int nodeId)
+    {
+        if (route.HoldOfNode(nodeId)?.ExemptFromNodeId is not { } exemptFrom)
+        {
+            return null;
+        }
+
+        int index = route.Segments.FindIndex(seg => (seg.ToNodeId == nodeId) && (seg.FromNodeId != exemptFrom));
+        return index >= 0 ? index : null;
+    }
+
+    /// <summary>
+    /// The edge a setback walk goes back along from <paramref name="nodeId"/>. A walk on a pass after an exit follows the route's
+    /// segments (<paramref name="segmentIndex"/>), since the nodes next to the bar are passed twice too and the first arrival at
+    /// them is the exit's.
+    /// </summary>
+    private static DirectionalEdge? ApproachEdgeOf(TaxiRoute route, int nodeId, int? segmentIndex)
+    {
+        if (segmentIndex is not { } index)
+        {
+            return FindApproachEdge(route, nodeId);
+        }
+
+        return index >= 0 ? route.Segments[index].Edge : null;
     }
 
     /// <summary>

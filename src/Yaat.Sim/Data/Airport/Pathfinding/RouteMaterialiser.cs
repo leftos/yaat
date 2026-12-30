@@ -113,7 +113,7 @@ public static class RouteMaterialiser
             }
         }
 
-        return new TaxiRoute
+        var route = new TaxiRoute
         {
             Segments = segments,
             HoldShortPoints = holdShorts,
@@ -124,6 +124,8 @@ public static class RouteMaterialiser
             DestinationParking = ctx.Destination.ParkingName,
             DestinationSpot = ctx.Destination.SpotName,
         };
+        route.StampExitPasses(ctx.Layout);
+        return route;
     }
 
     /// <summary>

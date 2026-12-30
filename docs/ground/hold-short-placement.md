@@ -186,6 +186,8 @@ The shape that breaks a naive pairing: **the crossing point can also be a taxiwa
 
 Pair by which side of the runway's centreline the route comes from and goes to at each bar (`RouteRunwayBars.Of`), never by taxiway name.
 
+**A line passed twice is stopped at on the entry side.** When a route leaves a runway over a bar and later comes back to it (`HoldShortPoint.ExemptFromNodeId`, [pathfinder.md](./pathfinder.md#hold-short-handling--truncation)), `VirtualNode.OffsetBefore` walks the setback back along the segments of the later pass, so the painted stop is not on the runway side of the line. A route that starts on the line and gets a lead-in leg in front of it (`TaxiApproachLeg.Prepend`) is not stamped again, so its stop is still painted for the first pass.
+
 The runtime half of the same case: a bar on the route's **own start node** (`segments[0].FromNodeId`) is invisible to `ArriveAtNode` — it is no segment's ToNode — so `TaxiingPhase` takes that stop itself, in one of two ways.
 
 With the nose short of the bar's marking, `TaxiingPhase.TryHoldAtRouteStartNode` takes it. It is checked **every tick** until the hold binds or stops applying, not once: a re-route can arrive with the aircraft still rolling toward the bar from beyond the 150 ft parked radius (a runway-exit hand-off on a sparse stretch whose nearest node is the bar), and a one-shot early check would let it sail across the runway uncleared.

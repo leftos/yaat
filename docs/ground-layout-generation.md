@@ -744,6 +744,7 @@ TaxiRoute.cs                   # Resolved path: TaxiRouteSegment (DirectionalEdg
                                # alike, resolves through ResolveSegment, so two nodes joined by more than one edge restore to the same one
                                # RemainingDistanceFt(position, segmentCount): the distance along the route to the end of its first segmentCount segments, the leg in progress
                                # measured straight from the position (a chord on a fillet); shared by FollowingPhase's route-end cap, FollowRoutePlanner and TaxiingPhase's bar check
+TaxiRoute.HoldPasses.cs        # Partial of TaxiRoute: which pass of a hold-short bar binds (HoldShortPoint.ExemptFromNodeId, set by StampExitPasses) and the hold lookups by node and by pass
 TaxiTurnAboutShape.cs          # Enum None/FromFarEnd/InPlace: how a TAXI turns an aircraft about on the straight edge it stood mid-way along (TaxiRoute.TurnAboutShape + TurnAboutTargetNodeId, set by GroundCommandHandler.ReportTurnAbout; sent to the ground overlay, which draws it as sent)
 AutoCrossRunwayMode.cs         # Enum Off/All/InactiveOnly: which runway crossings the scenario pre-clears (InactiveOnly leaves the active-runway list's runways to a CROSS)
 TaxiRouteAutoCross.cs          # Applies the AutoCrossRunwayMode to a route's RunwayCrossing hold-shorts; reused at TAXI-resolution, on a mid-session mode change and on an ARWY under InactiveOnly (SimulationWorld.ApplyAutoCrossToActiveTaxiRoutes)
