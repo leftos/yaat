@@ -35,6 +35,7 @@ public sealed class AirportSidecarCatalog
     private readonly Dictionary<string, HashSet<string>> _cargoOperatorsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _gaOperatorsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _nonGateParkingByAirport = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HashSet<string>> _helipadsByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ParkingAreaAlias>> _parkingAreasByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<ExitCapacityRule>> _exitCapacityByAirport = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _movementAreaByAirport = new(StringComparer.OrdinalIgnoreCase);
@@ -82,6 +83,7 @@ public sealed class AirportSidecarCatalog
             MergeNames(_cargoOperatorsByAirport, key, airport.CargoOperators);
             MergeNames(_gaOperatorsByAirport, key, airport.GaOperators);
             MergeNames(_nonGateParkingByAirport, key, airport.NonGateParking);
+            MergeNames(_helipadsByAirport, key, airport.Helipads);
             MergeParkingAreas(key, airport.ParkingAreas);
             MergeExitCapacity(key, airport.ExitCapacity);
             MergeNames(_movementAreaByAirport, key, airport.MovementAreaTaxiways);
@@ -461,6 +463,13 @@ public sealed class AirportSidecarCatalog
     /// (<see cref="Yaat.Sim.Pilot.ArrivalParkingPicker"/>). Never null — returns an empty set when the airport lists none.
     /// </summary>
     public IReadOnlySet<string> GetNonGateParking(string airportId) => NamesFor(_nonGateParkingByAirport, airportId);
+
+    /// <summary>
+    /// The parking names the airport's sidecar lists in <c>helipads</c>, in ordinal order: the layout build makes each parking
+    /// feature of a listed name a helipad (<see cref="Yaat.Sim.Data.Airport.GeoJsonParser"/>). Never null — returns an
+    /// empty list when the airport lists none.
+    /// </summary>
+    public IReadOnlyList<string> GetHelipads(string airportId) => [.. NamesFor(_helipadsByAirport, airportId).Order(StringComparer.Ordinal)];
 
     /// <summary>
     /// The parking areas a flight-plan remark may name at the airport, in load order, the first match winning. Never null —

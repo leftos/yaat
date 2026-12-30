@@ -42,9 +42,10 @@ public static class AirportSidecarHash
     }
 
     /// <summary>
-    /// The hash of the sidecar sections the layout build reads, the stand lead-ins and the spot-edge chains: the airport's
+    /// The hash of the sidecar sections the layout build reads, the stand lead-ins, the spot-edge chains, the corner fillet
+    /// overrides and the helipads: the airport's
     /// sidecars (the files <see cref="For"/> hashes) are loaded and their merged sections hashed by
-    /// <see cref="OfLayoutSidecar"/>, so an edit to either stales the layout half of a precompute entry while any other
+    /// <see cref="OfLayoutSidecar"/>, so an edit to any of them stales the layout half of a precompute entry while any other
     /// sidecar edit leaves it current.
     /// </summary>
     /// <param name="artccsBaseDir">The ARTCCs data directory.</param>
@@ -60,28 +61,38 @@ public static class AirportSidecarHash
 
         // The load's warnings are dropped here: the sidecar catalog's own load reports them.
         var catalog = new AirportSidecarCatalog(AirportSidecarLoader.LoadFiles(SidecarFilesOf(artccsBaseDir, airportId)).Airports);
-        return OfLayoutSidecar(catalog.GetStandLeadIns(airportId), catalog.GetSpotEdges(airportId), catalog.GetCornerFillets(airportId));
+        return OfLayoutSidecar(
+            catalog.GetStandLeadIns(airportId),
+            catalog.GetSpotEdges(airportId),
+            catalog.GetCornerFillets(airportId),
+            catalog.GetHelipads(airportId)
+        );
     }
 
     /// <summary>
-    /// The SHA-256 of a canonical form of <paramref name="leadIns"/>, <paramref name="spotEdges"/> and
-    /// <paramref name="cornerFillets"/>: one line per lead-in, in order, of its stand, taxiway, latitude and longitude
+    /// The SHA-256 of a canonical form of <paramref name="leadIns"/>, <paramref name="spotEdges"/>,
+    /// <paramref name="cornerFillets"/> and <paramref name="helipads"/>: one line per lead-in, in order, of its stand, taxiway,
+    /// latitude and longitude
     /// (round-trip invariant text), tab-separated; then, only when there are chains, a <c>spotEdges</c> line and per chain, in
     /// order, a <c>chain</c> line with its name followed by one tab-led line per point of its kind, spot, junction taxiways,
     /// taxiway, latitude and longitude (empty when absent); then, only when there are corner overrides, a
     /// <c>cornerFillets</c> line and one <c>corner</c> line per override with every field of it, each override's taxiway pair
     /// ordered (ordinal, then by bearing) with its bearings and tangents following, and the overrides sorted by apex latitude,
-    /// apex longitude and that ordered pair. Notes are left out, since they do not shape the layout. An airport without chains
-    /// or corner overrides so hashes exactly as its lead-ins alone; none of the three gives the SHA-256 of the empty string.
+    /// apex longitude and that ordered pair; then, only when there are helipads, a <c>helipads</c> line and one line per name,
+    /// upper-cased (invariant) and in ordinal order. Notes are left out, since they do not shape the layout. An airport without
+    /// chains, corner overrides or helipads so hashes exactly as its lead-ins alone; none of the four gives the SHA-256 of the
+    /// empty string.
     /// </summary>
     /// <param name="leadIns">An airport's stand lead-ins (<see cref="AirportSidecarCatalog.GetStandLeadIns"/>).</param>
     /// <param name="spotEdges">An airport's spot-edge chains (<see cref="AirportSidecarCatalog.GetSpotEdges"/>).</param>
     /// <param name="cornerFillets">An airport's per-corner fillet overrides (<see cref="AirportSidecarCatalog.GetCornerFillets"/>).</param>
+    /// <param name="helipads">An airport's sidecar helipads (<see cref="AirportSidecarCatalog.GetHelipads"/>).</param>
     /// <returns>The hash, lowercase hex.</returns>
     public static string OfLayoutSidecar(
         IReadOnlyList<StandLeadIn> leadIns,
         IReadOnlyList<SpotEdgeChain> spotEdges,
-        CornerFilletOverrides cornerFillets
+        CornerFilletOverrides cornerFillets,
+        IReadOnlyList<string> helipads
     )
     {
         var canonical = new StringBuilder();
@@ -108,7 +119,23 @@ public static class AirportSidecarHash
             }
         }
 
+        AppendHelipads(canonical, helipads);
         return Sha256Hex(Encoding.UTF8.GetBytes(canonical.ToString()));
+    }
+
+    /// <summary>Appends a <c>helipads</c> line and one line per name, upper-cased and in ordinal order; nothing when there are none.</summary>
+    private static void AppendHelipads(StringBuilder canonical, IReadOnlyList<string> helipads)
+    {
+        if (helipads.Count == 0)
+        {
+            return;
+        }
+
+        canonical.Append("helipads\n");
+        foreach (string name in helipads.Select(n => n.ToUpperInvariant()).Order(StringComparer.Ordinal))
+        {
+            canonical.Append(name).Append('\n');
+        }
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ namespace Yaat.Client.Tests.Authoring;
 /// <summary>
 /// The Airport Editor's view model keeps the open map when an open fails, shows why, and selects a raw feature by index.
 /// </summary>
-public sealed class AirportEditorViewModelTests : IDisposable
+public sealed partial class AirportEditorViewModelTests : IDisposable
 {
     private readonly AirportEditorTestFolder _folder = new();
 
@@ -1426,7 +1426,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     // The shared parse and the movement-area verdicts, as the real runner builds them, for the run's own document.
     private static AirportEditorValidationOutcome RealOutcome(AirportEditorValidationTarget target)
     {
-        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None);
+        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []);
         AirportMapValidationResult validation = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
         MovementAreaClassification? classification = validation.Layout is { } layout
             ? MovementAreaClassification.Build(layout, AirportSidecarCatalog.Empty)
@@ -2497,6 +2497,114 @@ public sealed class AirportEditorViewModelTests : IDisposable
         return root;
     }
 
+    [Fact]
+    public async Task HelipadFlag_OnAParking_DraftsTheChange_AndWriteSidecarWritesIt()
+    {
+        string checkout = FilletCheckout("");
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(new FakeAirportEditorPrompts(), checkout);
+        string stand = SelectParking(vm);
+        Assert.True(vm.CanFlagHelipad);
+        Assert.False(vm.IsSelectedParkingHelipad);
+
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true);
+
+        Assert.True(vm.HasUnwrittenSidecarChanges);
+        Assert.True(vm.UnwrittenSidecarKinds.HasFlag(UnwrittenSidecarKinds.Helipads));
+        Assert.True(vm.WriteSidecarCommand.CanExecute(null));
+        Assert.False(vm.IsDirty);
+
+        Assert.True(await vm.WriteSidecarNowAsync());
+
+        string sidecar = Path.Combine(checkout, "src", "Yaat.Sim", "Data", "ARTCCs", "ZOA", "Airports", "oak.json");
+        JsonArray written = JsonNode.Parse(File.ReadAllText(sidecar))!["helipads"]!.AsArray();
+        Assert.Equal([stand.ToUpperInvariant()], written.Select(n => n!.GetValue<string>()));
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+        Assert.True(vm.IsSelectedParkingHelipad);
+    }
+
+    [Fact]
+    public async Task HelipadFlag_SetBackToBaseline_LeavesNothingUnwritten()
+    {
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(new FakeAirportEditorPrompts(), FilletCheckout(""));
+        SelectParking(vm);
+
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true);
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, false);
+
+        Assert.False(vm.IsSelectedParkingHelipad);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+        Assert.False(vm.WriteSidecarCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task HelipadFlag_TheValidationLayoutBuildsTheHelipad()
+    {
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(new FakeAirportEditorPrompts(), FilletCheckout(""));
+        string stand = SelectParking(vm);
+        Assert.NotNull(vm.Validation!.Layout!.FindParkingByName(stand));
+
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true);
+        await vm.ValidationLoad;
+
+        Assert.NotNull(vm.Validation!.Layout!.FindHelipadByName(stand));
+        Assert.Null(vm.Validation!.Layout!.FindParkingByName(stand));
+    }
+
+    [Fact]
+    public async Task HelipadFlag_NotOfferedForATaxiway()
+    {
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(new FakeAirportEditorPrompts(), FilletCheckout(""));
+        vm.SelectedFeatureIndex = FirstTaxiway(vm.Document!);
+
+        Assert.False(vm.CanFlagHelipad);
+        Assert.NotNull(vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true));
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+    }
+
+    [Fact]
+    public async Task HelipadFlag_FlaggedStand_GateAreaPanelRefuses()
+    {
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(new FakeAirportEditorPrompts(), FilletCheckout(""));
+        string stand = SelectParking(vm);
+        Assert.Null(vm.GateAreaPanel!.Refusal);
+
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true);
+
+        Assert.Equal($"{stand} is flagged as a helipad, so it is never arrival parking and cannot be tagged.", vm.GateAreaPanel!.Refusal);
+    }
+
+    [Fact]
+    public async Task HelipadFlag_Discard_DropsIt()
+    {
+        var prompts = new FakeAirportEditorPrompts { SidecarChoice = UnsavedSidecarChoice.Discard };
+        using AirportEditorViewModel vm = await OpenOakWithCheckoutAsync(prompts, FilletCheckout(""));
+        SelectParking(vm);
+        vm.SetHelipadFlag(FeatureName(vm.SelectedFeature!)!, true);
+
+        Assert.True(await vm.CanCloseAsync());
+
+        Assert.Single(prompts.SidecarQuestions);
+        Assert.False(vm.HasUnwrittenSidecarChanges);
+        Assert.False(vm.IsSelectedParkingHelipad);
+    }
+
+    private async Task<AirportEditorViewModel> OpenOakWithCheckoutAsync(FakeAirportEditorPrompts prompts, string checkout)
+    {
+        var vm = new AirportEditorViewModel(_folder.Loader(), prompts, NoAirportImagery.Instance, null) { SidecarCheckoutFolder = () => checkout };
+        await vm.OpenFilePathAsync(_folder.WriteFile("oak.geojson", AirportEditorTestFolder.OakText));
+        return vm;
+    }
+
+    // Selects the map's first named parking and returns its name.
+    private static string SelectParking(AirportEditorViewModel vm)
+    {
+        AirportMapDocument document = vm.Document!;
+        vm.SelectedFeatureIndex = Enumerable
+            .Range(0, document.Features.Count)
+            .First(i => (document.Features[i].FeatureType == "parking") && (!string.IsNullOrWhiteSpace(FeatureName(document.Features[i]))));
+        return FeatureName(vm.SelectedFeature!)!.Trim();
+    }
+
     // The catalog's corner fillet overrides for the open map's airport, as the editor looks them up.
     private static CornerFilletOverrides CatalogFillets(AirportEditorViewModel vm) =>
         (NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty).GetCornerFillets(vm.AirportId ?? "map");
@@ -2504,7 +2612,7 @@ public sealed class AirportEditorViewModelTests : IDisposable
     // The shared parse with the run's own corner fillet overrides, as the real runner builds it.
     private static AirportEditorValidationOutcome DraftOutcome(AirportEditorValidationTarget target)
     {
-        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+        var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: []);
         return new AirportEditorValidationOutcome(AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs), null);
     }
 

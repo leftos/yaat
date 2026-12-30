@@ -819,6 +819,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 
     private void RebuildSelectionRows()
     {
+        NotifyHelipadSelection();
         if ((SelectedFeature is not { } feature) || (SelectedFeatureIndex is not int index) || (Document is not { } doc))
         {
             SelectionRows = [];
@@ -1074,7 +1075,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     {
         string? airport = AirportId;
         string layoutId = string.IsNullOrWhiteSpace(airport) ? MapLayoutId : airport.ToLowerInvariant();
-        return new AirportEditorValidationTarget(document, layoutId, airport, FilletDraft);
+        return new AirportEditorValidationTarget(document, layoutId, airport, FilletDraft, [.. EffectiveHelipads().Order(StringComparer.Ordinal)]);
     }
 
     private async Task RunValidationAsync(AirportEditorValidationTarget target, CancellationTokenSource cts, bool debounce)
@@ -1335,7 +1336,7 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
     {
         string key = target.Airport ?? MapLayoutId;
         AirportSidecarCatalog sidecars = NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty;
-        return new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), target.CornerFillets);
+        return new LayoutInputs(sidecars.GetStandLeadIns(key), null, sidecars.GetSpotEdges(key), target.CornerFillets, Helipads: target.Helipads);
     }
 
     // A check that failed, or a map that did not parse: its report judges no fillet override.
@@ -1436,11 +1437,13 @@ public sealed partial class AirportEditorViewModel : ObservableObject, IAirportE
 /// <param name="LayoutId">The layout id the parser builds the map under: the airport's lower-case id, or <c>map</c>.</param>
 /// <param name="Airport">The airport the run was started for, as the classification cache keys it, or null for none.</param>
 /// <param name="CornerFillets">The corner fillet overrides the layout is built with: the editor's draft when the run started.</param>
+/// <param name="Helipads">The parking names the layout builds as helipads: the effective set when the run started, ordered.</param>
 internal sealed record AirportEditorValidationTarget(
     AirportMapDocument Document,
     string LayoutId,
     string? Airport,
-    CornerFilletOverrides CornerFillets
+    CornerFilletOverrides CornerFillets,
+    IReadOnlyList<string> Helipads
 );
 
 /// <summary>One validation run's outcome: the map's validation, and the movement-area verdicts built from its layout.</summary>

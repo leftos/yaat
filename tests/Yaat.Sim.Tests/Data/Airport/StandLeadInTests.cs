@@ -98,7 +98,8 @@ public class StandLeadInTests
                 [new StandLeadIn("D12", "A", D12LeadInPoint, null)],
                 VideoMap: null,
                 SpotEdges: [],
-                CornerFillets: CornerFilletOverrides.None
+                CornerFillets: CornerFilletOverrides.None,
+                Helipads: []
             ),
             FilletMode.None
         );
@@ -134,7 +135,7 @@ public class StandLeadInTests
             "SFO",
             geoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
         var capture = WarningLogCapture.Install();
@@ -147,7 +148,8 @@ public class StandLeadInTests
                 [new StandLeadIn(stand, taxiway, new LatLon(lat, lon), null)],
                 VideoMap: null,
                 SpotEdges: [],
-                CornerFillets: CornerFilletOverrides.None
+                CornerFillets: CornerFilletOverrides.None,
+                Helipads: []
             ),
             FilletMode.None
         );
@@ -178,7 +180,7 @@ public class StandLeadInTests
             "SFO",
             geoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
         GroundEdge centreline = baseline.Edges.First(e => e.IsRunwayCenterline);
@@ -192,7 +194,8 @@ public class StandLeadInTests
                 [new StandLeadIn("D12", centreline.TaxiwayName, centreline.Nodes[0].Position, null)],
                 VideoMap: null,
                 SpotEdges: [],
-                CornerFillets: CornerFilletOverrides.None
+                CornerFillets: CornerFilletOverrides.None,
+                Helipads: []
             ),
             FilletMode.None
         );
@@ -229,7 +232,7 @@ public class StandLeadInTests
             "TST",
             geoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
         var capture = WarningLogCapture.Install();
@@ -242,7 +245,8 @@ public class StandLeadInTests
                 [new StandLeadIn("P1", "A", new LatLon(37.7, -122.2), null)],
                 VideoMap: null,
                 SpotEdges: [],
-                CornerFillets: CornerFilletOverrides.None
+                CornerFillets: CornerFilletOverrides.None,
+                Helipads: []
             ),
             FilletMode.None
         );

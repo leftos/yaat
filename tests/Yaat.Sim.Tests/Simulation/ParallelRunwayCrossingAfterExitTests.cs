@@ -37,7 +37,7 @@ public class ParallelRunwayCrossingAfterExitTests(ITestOutputHelper output)
             airportId.ToUpperInvariant(),
             File.ReadAllText(path),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
     }
 

@@ -29,7 +29,7 @@ public sealed class ScenarioAircraftGateAssignTests : IDisposable
             "sfo",
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "sfo.geojson")),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         )
     );
 

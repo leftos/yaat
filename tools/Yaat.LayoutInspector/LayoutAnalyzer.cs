@@ -23,7 +23,8 @@ public sealed class LayoutAnalyzer(AirportGroundLayout layout)
                 sidecars.GetStandLeadIns(airportId),
                 VideoMap: videoMap,
                 SpotEdges: sidecars.GetSpotEdges(airportId),
-                CornerFillets: sidecars.GetCornerFillets(airportId)
+                CornerFillets: sidecars.GetCornerFillets(airportId),
+                Helipads: sidecars.GetHelipads(airportId)
             ),
             filletMode
         );

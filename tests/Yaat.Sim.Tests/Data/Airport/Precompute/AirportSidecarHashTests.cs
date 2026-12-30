@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 
 namespace Yaat.Sim.Tests.Data.Airport.Precompute;
@@ -70,6 +71,16 @@ public class AirportSidecarHashTests
 
         DirectoryNotFoundException ex = Assert.Throws<DirectoryNotFoundException>(() => AirportSidecarHash.For(root, "KOAK"));
         Assert.Contains(root, ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>An airport whose sidecar lists no helipads hashes as before; a listed helipad changes the layout sidecar hash.</summary>
+    [Fact]
+    public void Helipads_EmptyHashesAsBefore_ListedNameChangesTheHash()
+    {
+        string empty = AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []);
+
+        Assert.Equal(EmptySha256, empty);
+        Assert.NotEqual(empty, AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, ["H1"]));
     }
 
     [Fact]

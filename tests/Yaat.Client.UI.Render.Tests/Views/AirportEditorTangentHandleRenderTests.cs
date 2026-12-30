@@ -147,7 +147,7 @@ public sealed class AirportEditorTangentHandleRenderTests
     private static FilletReport OakReport()
     {
         string path = Path.Combine(ModuleInit.FindRepoRoot(), "tests", "Yaat.Sim.Tests", "TestData", "oak.geojson");
-        var inputs = new LayoutInputs([], null, [], CornerFilletOverrides.None);
+        var inputs = new LayoutInputs([], null, [], CornerFilletOverrides.None, Helipads: []);
         AirportGroundLayout layout = GeoJsonParser.Parse("oak", File.ReadAllText(path), null, inputs, FilletMode.None);
         return new FilletArcGenerator().Apply(layout, CornerFilletOverrides.None).Report;
     }

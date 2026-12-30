@@ -392,6 +392,11 @@ public static class GateAreaRules
     public static string NonGateRefusal(string stand) =>
         $"{stand} is listed under nonGateParking, so it is never arrival parking and cannot be tagged.";
 
+    /// <summary>The refusal of tagging a stand flagged as a helipad.</summary>
+    /// <param name="stand">The stand.</param>
+    /// <returns>The text.</returns>
+    public static string HelipadRefusal(string stand) => $"{stand} is flagged as a helipad, so it is never arrival parking and cannot be tagged.";
+
     /// <summary>The refusal of a new or renamed area named as an entry the loader skips.</summary>
     /// <param name="file">The file holding the entry.</param>
     /// <param name="area">The entry's area.</param>

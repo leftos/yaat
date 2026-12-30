@@ -22,7 +22,7 @@ public class GroundRendererRouteDrawTests
                 "OAK",
                 File.ReadAllText(path),
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
                 FilletMode.Standard
             )
             : null;

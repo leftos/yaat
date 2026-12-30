@@ -73,7 +73,8 @@ public static class PrecomputeEntryBuild
                 context.Sidecars.GetStandLeadIns(faa),
                 VideoMap: null,
                 SpotEdges: context.Sidecars.GetSpotEdges(faa),
-                CornerFillets: context.Sidecars.GetCornerFillets(faa)
+                CornerFillets: context.Sidecars.GetCornerFillets(faa),
+                Helipads: context.Sidecars.GetHelipads(faa)
             )
         );
         IReadOnlyList<PushTargetEntry> targets = standNames is null

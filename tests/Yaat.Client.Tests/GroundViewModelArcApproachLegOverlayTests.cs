@@ -56,7 +56,7 @@ public class GroundViewModelArcApproachLegOverlayTests(ITestOutputHelper output)
             "ATL",
             File.ReadAllText(path),
             "ATL",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }

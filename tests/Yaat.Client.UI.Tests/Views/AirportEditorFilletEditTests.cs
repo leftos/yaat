@@ -144,7 +144,7 @@ public class AirportEditorFilletEditTests
                     throw new InvalidOperationException("the check broke");
                 }
 
-                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: []);
                 AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
                 return Task.FromResult(new AirportEditorValidationOutcome(result, null));
             }
@@ -600,7 +600,7 @@ public class AirportEditorFilletEditTests
         AirportEditorWindow window = NewWindow(
             (target, _) =>
             {
-                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: []);
                 AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
                 if (reverse)
                 {
@@ -649,7 +649,7 @@ public class AirportEditorFilletEditTests
         AirportEditorWindow window = NewWindow(
             (target, _) =>
             {
-                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+                var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: []);
                 AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
                 if (reverse)
                 {
@@ -740,7 +740,7 @@ public class AirportEditorFilletEditTests
                 throw new InvalidOperationException("the check broke");
             }
 
-            var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets);
+            var inputs = new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: []);
             AirportMapValidationResult result = AirportMapValidation.Run(target.Document, target.LayoutId, target.Airport, inputs);
             return Task.FromResult(new AirportEditorValidationOutcome(result, null));
         };

@@ -36,7 +36,7 @@ public class RunwayDisplacedThresholdTests
             "TEST",
             DisplacedRunwayGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundRunway rwy = layout.Runways.Single();
@@ -68,7 +68,7 @@ public class RunwayDisplacedThresholdTests
             """;
 
         GroundRunway rwy = GeoJsonParser
-            .Parse("TEST", json, null, new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None))
+            .Parse("TEST", json, null, new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []))
             .Runways.Single();
 
         Assert.Equal(0, rwy.ThresholdDisplacementForEnd("36"));
@@ -82,7 +82,7 @@ public class RunwayDisplacedThresholdTests
             "TEST",
             DisplacedRunwayGeoJson,
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
         GroundRunway rwy = layout.Runways.Single();
 
@@ -112,7 +112,7 @@ public class RunwayDisplacedThresholdTests
             "MIA",
             File.ReadAllText(path),
             "MIA",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // KMIA 8L/26R has "threshold": null in the vNAS map.
@@ -133,7 +133,7 @@ public class RunwayDisplacedThresholdTests
             "MIA",
             File.ReadAllText(path),
             "MIA",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // KMIA 12/30 carries "threshold": "0 - 957" — RWY 12 undisplaced, RWY 30 displaced 957 ft.
@@ -165,7 +165,7 @@ public class RunwayDisplacedThresholdTests
                 "TEST",
                 DisplacedRunwayGeoJson,
                 null,
-                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
             )
             .Runways.Single();
         Assert.Null(rwy.LandingThresholdForEnd("27"));
@@ -193,7 +193,7 @@ public class RunwayDisplacedThresholdTests
             "MIA",
             File.ReadAllText(path),
             "MIA",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         // KMIA 9/27 carries "threshold": "1375 - 272"; "9" and "09" must resolve identically.

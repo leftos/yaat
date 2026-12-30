@@ -841,6 +841,21 @@ public class AirportSidecarLoaderTests
     }
 
     /// <summary>Loads one KMIA sidecar file whose <c>spotEdges</c> section holds the given entries, through <c>LoadFiles</c>.</summary>
+    /// <summary>
+    /// The <c>helipads</c> list loads trimmed, upper-cased and de-duplicated, a blank name warned about and skipped, and the
+    /// catalog hands it back in ordinal order.
+    /// </summary>
+    [Fact]
+    public void Helipads_TrimmedUpperCasedDeduplicated_BlankWarnsAndSkips()
+    {
+        AirportSidecarLoadResult result = LoadOakSidecar("""{ "airportId": "KOAK", "helipads": [" h1 ", "H1", "", "H2"] }""");
+
+        string warning = Assert.Single(result.Warnings);
+        Assert.EndsWith(": helipads[2] is blank, skipping", warning, StringComparison.Ordinal);
+        Assert.Equal(["H1", "H2"], Assert.Single(result.Airports).Helipads);
+        Assert.Equal(["H1", "H2"], new AirportSidecarCatalog(result.Airports).GetHelipads("KOAK"));
+    }
+
     private static (AirportSidecarLoadResult Result, string FilePath) LoadSpotEdges(string entries)
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "sidecar-" + Guid.NewGuid());

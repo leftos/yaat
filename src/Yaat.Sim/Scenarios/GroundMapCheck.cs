@@ -41,7 +41,8 @@ public static class GroundMapCheck
                         sidecars.GetStandLeadIns(faaId),
                         VideoMap: null,
                         SpotEdges: sidecars.GetSpotEdges(faaId),
-                        CornerFillets: sidecars.GetCornerFillets(faaId)
+                        CornerFillets: sidecars.GetCornerFillets(faaId),
+                        Helipads: sidecars.GetHelipads(faaId)
                     )
                 )
                 .Issues;

@@ -103,7 +103,7 @@
                 x:Name="WriteSidecarButton"
                 Header="Write sidecar"
                 Command="{Binding WriteSidecarCommand}"
-                ToolTip.Tip="Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings &gt; Ground &gt; Sidecar checkout folder"
+                ToolTip.Tip="Write the movement-area marks, gate areas, corner fillet overrides and helipad flags into the airport's sidecar in the checkout set in Settings &gt; Ground &gt; Sidecar checkout folder"
               />
             </MenuFlyout>
           </Button.Flyout>
@@ -779,6 +779,15 @@
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
               </ContentControl>
+              <CheckBox
+                x:Name="HelipadSidecarBox"
+                Content="Helipad (YAAT sidecar)"
+                IsVisible="{Binding CanFlagHelipad}"
+                IsChecked="{Binding IsSelectedParkingHelipad, Mode=OneWay}"
+                Click="OnHelipadBoxClick"
+                ToolTip.Tip="Lists this parking under the airport sidecar's helipads: YAAT builds it as a helipad while the map keeps the ATCTrainer parking type"
+                Margin="10,0,10,8"
+              />
               <ContentControl x:Name="GateAreaHost" Content="{Binding GateAreaPanel}" Margin="10,0,10,8">
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:AirportEditorGateAreaPanel">

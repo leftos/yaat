@@ -599,7 +599,7 @@ public class GroundViewModelHoldShortMenuOrderTests
             "oak",
             File.ReadAllText(path),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
         GroundNode dBar = layout.Nodes.Values.Single(n => IsBar(n, "33", "D"));
@@ -619,7 +619,7 @@ public class GroundViewModelHoldShortMenuOrderTests
             "oak",
             File.ReadAllText(path),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }
@@ -632,7 +632,7 @@ public class GroundViewModelHoldShortMenuOrderTests
             "SFO",
             File.ReadAllText(path),
             "SFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }

@@ -341,6 +341,38 @@ public sealed class AirportSidecarWriterTests : IDisposable
     }
 
     [Fact]
+    public void HelipadsKeySpelledOtherwise_Refused_LeftUntouched()
+    {
+        string path = Path.Combine(ZoaAirports, "sql.json");
+        const string Text = "{\n  \"airportId\": \"KSQL\",\n  \"Helipads\": [\"H1\"]\n}\n";
+        File.WriteAllText(path, Text);
+
+        AirportSidecarWriteResult result = WriteHelipads("SQL", ("H2", true));
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Contains("Helipads where the editor writes helipads", result.Message, StringComparison.Ordinal);
+        Assert.Equal(Text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void HelipadsWithANonStringElement_Refused_LeftUntouched()
+    {
+        string path = Path.Combine(ZoaAirports, "sql.json");
+        const string Text = "{\n  \"airportId\": \"KSQL\",\n  \"helipads\": [\"H1\", 2]\n}\n";
+        File.WriteAllText(path, Text);
+
+        AirportSidecarWriteResult result = WriteHelipads("SQL", ("H2", true));
+
+        Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
+        Assert.Contains(
+            "has a helipads value that is not a list of names; it was left untouched. Fix it by hand, then write again.",
+            result.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(Text, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void ReadMovementMarks_ReadsTheTargetFile_MovementWinningABothListsName()
     {
         File.WriteAllText(
@@ -475,7 +507,12 @@ public sealed class AirportSidecarWriterTests : IDisposable
             _root,
             "SFO",
             "ZOA",
-            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [Area("Plot {n}", ["{n}-*"], ["UAL"], null)], [])
+            new AirportSidecarEdits(
+                new Dictionary<string, MovementAreaMark>(),
+                [Area("Plot {n}", ["{n}-*"], ["UAL"], null)],
+                [],
+                new Dictionary<string, bool>()
+            )
         );
 
         Assert.True(result.Written, result.Message);
@@ -499,7 +536,8 @@ public sealed class AirportSidecarWriterTests : IDisposable
             new AirportSidecarEdits(
                 new Dictionary<string, MovementAreaMark> { ["TC"] = MovementAreaMark.MovementArea },
                 [Area("Cargo", ["PCM1"], [], null)],
-                []
+                [],
+                new Dictionary<string, bool>()
             )
         );
 
@@ -533,7 +571,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
             _root,
             "SQL",
             "ZOA",
-            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [Area("Ramp", ["A1"], [], null)], [])
+            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [Area("Ramp", ["A1"], [], null)], [], new Dictionary<string, bool>())
         );
 
         string path = Path.Combine(ZoaAirports, "sql.json");
@@ -1143,7 +1181,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         new(lat, lon, a, b, bearingA, bearingB, Suppress: false, RadiusFt: null, Force: false, TangentAFt: null, TangentBFt: null);
 
     private static AirportSidecarEdits FilletEdits(CornerFilletOverride[] baseline, CornerFilletOverride[] draft) =>
-        new(new Dictionary<string, MovementAreaMark>(), [], CornerFilletEdit.Between(baseline, draft));
+        new(new Dictionary<string, MovementAreaMark>(), [], CornerFilletEdit.Between(baseline, draft), new Dictionary<string, bool>());
 
     private AirportSidecarWriteResult WriteFillets(CornerFilletOverride[] baseline, CornerFilletOverride[] draft) =>
         AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", FilletEdits(baseline, draft));
@@ -1156,6 +1194,49 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarLoadResult loaded = AirportSidecarLoader.LoadFiles([Path.Combine(ZoaAirports, "oak.json")]);
         Assert.Empty(loaded.Warnings);
         return Assert.Single(loaded.Airports).CornerFillets;
+    }
+
+    [Fact]
+    public void Helipads_FlagThenUnflag_EditsOnlyTheHelipadsKey()
+    {
+        string path = Copy("oak.json");
+        string original = File.ReadAllText(path);
+        int lastValueEnd = LastValueEnd(original);
+
+        AirportSidecarWriteResult flagged = WriteHelipads("OAK", ("d10", true));
+
+        Assert.True(flagged.Written, flagged.Message);
+        Assert.Equal(original[..lastValueEnd] + ",\n  \"helipads\": [\"D10\"]" + original[lastValueEnd..], File.ReadAllText(path));
+
+        AirportSidecarWriteResult unflagged = WriteHelipads("OAK", ("D10", false));
+
+        Assert.True(unflagged.Written, unflagged.Message);
+        Assert.Equal(original[..lastValueEnd] + ",\n  \"helipads\": []" + original[lastValueEnd..], File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void NoSidecarYet_HelipadWrite_CreatesTheFile_WithOnlyAirportIdAndHelipads()
+    {
+        AirportSidecarWriteResult result = WriteHelipads("SQL", ("H1", true));
+
+        string path = Path.Combine(ZoaAirports, "sql.json");
+        Assert.True(result.Written, result.Message);
+        Assert.Equal("{\n  \"airportId\": \"SQL\",\n  \"helipads\": [\"H1\"]\n}\n", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void WrittenHelipads_LoaderReadsThem_WithNoWarnings()
+    {
+        string path = Copy("oak.json");
+
+        WriteHelipads("OAK", ("H2", true), ("h1", true));
+
+        AirportSidecarLoadResult loaded = AirportSidecarLoader.LoadFiles([path]);
+        Assert.Empty(loaded.Warnings);
+        Assert.Equal(["H1", "H2"], Assert.Single(loaded.Airports).Helipads);
+        IReadOnlySet<string>? read = AirportSidecarWriter.ReadHelipads(_root, "OAK", "ZOA");
+        Assert.NotNull(read);
+        Assert.Equal(["H1", "H2"], read.Order(StringComparer.Ordinal));
     }
 
     private static ParkingAreaEdit Area(string name, string[] stands, string[] airlines, AirplaneDesignGroup? adg) =>
@@ -1190,7 +1271,20 @@ public sealed class AirportSidecarWriterTests : IDisposable
     private static List<JsonNode?> ShippedAreaNodes(string path) => [.. JsonNode.Parse(File.ReadAllText(path))!["parkingAreas"]!.AsArray()];
 
     private AirportSidecarWriteResult WriteAreas(params ParkingAreaEdit[] edits) =>
-        AirportSidecarWriter.WriteSidecar(_root, "OAK", "ZOA", new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), edits, []));
+        AirportSidecarWriter.WriteSidecar(
+            _root,
+            "OAK",
+            "ZOA",
+            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), edits, [], new Dictionary<string, bool>())
+        );
+
+    private AirportSidecarWriteResult WriteHelipads(string airport, params (string Name, bool Listed)[] flags) =>
+        AirportSidecarWriter.WriteSidecar(
+            _root,
+            airport,
+            "ZOA",
+            new AirportSidecarEdits(new Dictionary<string, MovementAreaMark>(), [], [], flags.ToDictionary(f => f.Name, f => f.Listed))
+        );
 
     private string Copy(string fileName)
     {

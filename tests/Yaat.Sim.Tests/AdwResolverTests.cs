@@ -20,7 +20,7 @@ public class AdwResolverTests
             "MIA",
             File.ReadAllText(path),
             "MIA",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
     }
 

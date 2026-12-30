@@ -456,6 +456,18 @@ Layout stand names that are never arrival parking: runway and terminal markers a
 
 Names are trimmed, upper-cased and de-duplicated; a blank entry warns (`nonGateParking[<i>] is blank, skipping`) and is skipped. The list applies only to an arrival's parking pick from the layout, for airline and general-aviation arrivals alike; a stand named by a `parkingAreas` entry and `TAXI … @GATE` are unaffected. A general-aviation arrival whose pool is then empty picks nothing and does not fall back to an airline gate: it calls clear of the runway and asks for taxi to parking with no spot named. SMF and FLL list their markers.
 
+### `helipads`
+
+Map `parking` points YAAT builds as helipads, for a map that ATCTrainer also loads and so cannot use the `helipad` type.
+
+```json
+"helipads": [ "H1", "H2" ]
+```
+
+Names are trimmed, upper-cased and de-duplicated; a blank entry warns (`helipads[<i>] is blank, skipping`) and is skipped. A listed name matches `parking` features case-insensitively, and the layout build makes each a helipad exactly as a `helipad` feature: larger connection radius, `PUSH` reads back "helipad", and it is never arrival parking. A name that matches no parking feature logs `Sidecar helipad {Name} at {AirportId} names no parking feature; ignored`.
+
+The Airport Editor writes the list: tick **Helipad (YAAT sidecar)** on a selected parking and press Write sidecar (the checkout and file rules are those of `movementAreaTaxiways` below). A newly listed name joins the end, an unticked one leaves, and a changed list is rewritten on one line. A `helipads` value that is not a list leaves the file untouched. The layout build reads the list, so a change stales the airport's precompute-cache entry.
+
 ### `parkingAreas`
 
 Parking areas a flight-plan remark may name instead of a stand (`/V/ PARKING SIGNATURE, 28R`), each with the layout stands it covers.
@@ -538,7 +550,7 @@ An entry with fewer than three points, or with a point that is not a two-number 
 
 Overrides for the movement-area verdict YAAT infers from taxiway names and the airport map. A name in `movementAreaTaxiways` is treated as movement area; a name in `nonMovementTaxilanes` is treated as a ramp taxilane (non-movement). The verdict drives pilot discretion on ramps, tug moves and the router.
 
-Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries. The Airport Editor can write both lists (and `parkingAreas` and `cornerFillets`, see below): pick a taxiway, mark it Movement area or Non-movement in its Properties panel and press Write sidecar (it needs the YAAT source checkout chosen in Settings › Ground › Sidecar checkout folder). It edits only these two keys (and the two above) in `{ARTCC}/Airports/{faa id, lower case}.json`, or in the airport's last-loading sidecar when several files hold it, and creates the file with `airportId` and the key when the airport has none. Every other key keeps its text and its order, as does the file's line end, a new key goes at the end, and a name moved to one list is removed from the other. The `notes` the editor shows are not written. Run the precompute check before committing the file; it stales the push-target cache entry.
+Use these only for a one-off exception checked against the real airport: anything the layout can show belongs in the inference rules ([`docs/ground/pathfinder.md`](../../../../docs/ground/pathfinder.md)). No shipped airport carries entries. The Airport Editor can write both lists (and `parkingAreas`, `cornerFillets` and `helipads`): pick a taxiway, mark it Movement area or Non-movement in its Properties panel and press Write sidecar (it needs the YAAT source checkout chosen in Settings › Ground › Sidecar checkout folder). It edits only these two keys (and the three named above) in `{ARTCC}/Airports/{faa id, lower case}.json`, or in the airport's last-loading sidecar when several files hold it, and creates the file with `airportId` and the key when the airport has none. Every other key keeps its text and its order, as does the file's line end, a new key goes at the end, and a name moved to one list is removed from the other. The `notes` the editor shows are not written. Run the precompute check before committing the file; it stales the push-target cache entry.
 
 ```json
 "movementAreaTaxiways": [ { "name": "B7", "notes": "Controlled by ground, not the ramp tower." } ],
@@ -577,7 +589,7 @@ Whether a stand is left by a push back, by taxiing out, or either way, overridin
 | `standDepartureAreas[].departure` | string | Yes | `"PushBack"`, `"TaxiOut"` or `"Either"` |
 | `standDepartureAreas[].notes` | string | No | Facility rationale. Informational only |
 
-Precedence is the per-name `standDeparture`, then the first matching area rule (files concatenate in load order), then the layout's geometry. A rule is applied when the answer is read, never at layout build; the sidecar sections the layout build does read are [`standLeadIns`](#standleadins), whose vertex is the foot the geometry answer is classified from, and [`spotEdges`](#spotedges).
+Precedence is the per-name `standDeparture`, then the first matching area rule (files concatenate in load order), then the layout's geometry. A rule is applied when the answer is read, never at layout build; the sidecar sections the layout build does read are [`standLeadIns`](#standleadins), whose vertex is the foot the geometry answer is classified from, [`spotEdges`](#spotedges), [`cornerFillets`](#cornerfillets) and [`helipads`](#helipads).
 
 Files load in the ordinal order of each file's path relative to `Data/ARTCCs`, written with forward slashes, so `ZOA/Airports/B.json` loads before `ZOA/Airports/a.json` — an upper-case name or folder sorts before a lower-case one. This is the same order on every OS, never the filesystem's own listing order. Where two files disagree, the last file wins for a per-name `standDeparture` entry, and the first file's rule comes first among `standDepartureAreas`.
 

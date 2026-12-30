@@ -269,7 +269,7 @@ public class AirportE2ETests
             airportId,
             File.ReadAllText(path),
             airportId,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
     }
 

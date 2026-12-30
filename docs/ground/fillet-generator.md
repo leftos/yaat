@@ -29,7 +29,7 @@ The generator produces two things, mutating the layout in place:
 
 ### Selection & invocation
 
-`GeoJsonParser.Parse(airportId, geoJson, runwayAirportCode, inputs, FilletMode)` is the entry point (`src/Yaat.Sim/Data/Airport/GeoJsonParser.cs`; `inputs` is the airport's `LayoutInputs`: stand lead-ins, spot-edge chains and the tower-cab videomap). After it builds nodes/edges (including the sidecar spot-edge chains, Step 6c) and rebuilds adjacency (Step 7), Step 8 runs the fillet pass **only when `filletMode != None`**; Step 9 then marks each runway bar as its runway's hold line or a short fallback bar, once every node is in its final place:
+`GeoJsonParser.Parse(airportId, geoJson, runwayAirportCode, inputs, FilletMode)` is the entry point (`src/Yaat.Sim/Data/Airport/GeoJsonParser.cs`; `inputs` is the airport's `LayoutInputs`: stand lead-ins, spot-edge chains, corner fillet overrides, helipads and the tower-cab videomap). After it builds nodes/edges (including the sidecar spot-edge chains, Step 6c) and rebuilds adjacency (Step 7), Step 8 runs the fillet pass **only when `filletMode != None`**; Step 9 then marks each runway bar as its runway's hold line or a short fallback bar, once every node is in its final place:
 
 ```csharp
 FilletGeneratorFactory.Create(filletMode).Apply(layout, inputs.CornerFillets);

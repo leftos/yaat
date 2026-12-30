@@ -10,7 +10,7 @@ The user's view is the Airport Editor section of `USER_GUIDE.md`. The fillet pas
 
 Airport ground layouts reach YAAT from the vNAS training-airports API (`https://data-api.vnas.vatsim.net/api/training/airports/{FAA}/map`), fetched on demand by `AirportLayoutDownloader` and cached under `%LOCALAPPDATA%/yaat/cache/airports/`.
 
-The editor opens that map (or a file or folder), edits it with snapping, undo and live validation, and exports GeoJSON for the author to upload in vNAS data-admin. YAAT never writes to vNAS and never writes the vNAS cache. Changes that belong to YAAT's own sidecar (movement-area marks, gate areas, corner fillet overrides) are written into a YAAT source checkout by Write sidecar, for a pull request.
+The editor opens that map (or a file or folder), edits it with snapping, undo and live validation, and exports GeoJSON for the author to upload in vNAS data-admin. YAAT never writes to vNAS and never writes the vNAS cache. Changes that belong to YAAT's own sidecar (movement-area marks, gate areas, corner fillet overrides, helipad flags) are written into a YAAT source checkout by Write sidecar, for a pull request.
 
 ## Data model
 
@@ -83,6 +83,16 @@ Fillet mode draws every corner of the fillet pass's report (`AirportEditorFillet
 
 The corner panel edits a draft of `cornerFillets` overrides: Remove fillet, Radius, Force (gated by an off-thread force probe), tangent pins by dragging handles along the arm's path, Reset pins and Reset corner. Overrides that match no single corner are listed with Centre on. The draft lives in the editor, never in the map file; a fillet edit never makes `IsDirty` true and shows through `HasUnwrittenSidecarChanges`.
 
+## Helipad flags
+
+A selected named parking gets a **Helipad (YAAT sidecar)** checkbox (`AirportEditorViewModel.Helipads.cs`), which lists its name under the sidecar's `helipads` while the map keeps the `parking` type. The flag is a draft kept in the editor, outside the map file and the undo history; it shows through `HasUnwrittenSidecarChanges`.
+
+A flag not yet written is dropped when its stand is renamed or deleted; a renamed stand does not carry it to the new name. An entry the file already lists stays when its stand goes, as a movement mark does.
+
+A stand another sidecar of the airport lists shows as flagged, and the Gate area section names that file; Write sidecar changes the target file alone, and unlisting a stand there says so in the status line.
+
+The layout the editor validates is built with every sidecar's list and the unwritten flags applied. A flagged stand is never arrival parking, so its Gate area section and Ctrl+click refuse it: "{stand} is flagged as a helipad, so it is never arrival parking and cannot be tagged."
+
 ## Movement marks and gate areas
 
 A selected taxiway gets a Movement area section (`AirportEditorMarkPanel`): Inferred, Movement area or Non-movement, with the inferred verdict from `MovementAreaClassification` and a notes box that is never written.
@@ -91,13 +101,13 @@ A selected named stand gets a Gate area section (`AirportEditorGateAreaPanel`): 
 
 ## Write sidecar
 
-`AirportEditorViewModel.WriteSidecarCommand` writes the marks, gate areas and fillet overrides the editor touched into `{ARTCC}/Airports/{faa id}.json` of the YAAT checkout named in Settings > Ground > Sidecar checkout folder (never part of a settings bundle).
+`AirportEditorViewModel.WriteSidecarCommand` writes the marks, gate areas, fillet overrides and helipad flags the editor touched into `{ARTCC}/Airports/{faa id}.json` of the YAAT checkout named in Settings > Ground > Sidecar checkout folder (never part of a settings bundle).
 
 `AirportSidecarWriter` edits only the keys it owns, keeps every other key's text and order and the file's line ends, and writes atomically; an override the latest validation rejected is left out. With no valid checkout it refuses with nothing written. A write that reaches a hosted server does so only after the change is merged into YAAT and released.
 
 ## Export and the unsaved-edits guard
 
-Export GeoJSON (Ctrl+S) is the one save: `GeoJsonMapWriter.WriteFile` writes atomically and refuses the vNAS cache. `IsDirty` is true while the document differs from the one last opened or exported. Closing the window or opening another map over unsaved edits asks Export, Discard or Cancel (`AirportEditorViewModel.CanCloseAsync`, `IAirportEditorPrompts`); marks, gate areas and fillet overrides not yet written are a second question, asked first. An application or OS shutdown never asks.
+Export GeoJSON (Ctrl+S) is the one save: `GeoJsonMapWriter.WriteFile` writes atomically and refuses the vNAS cache. `IsDirty` is true while the document differs from the one last opened or exported. Closing the window or opening another map over unsaved edits asks Export, Discard or Cancel (`AirportEditorViewModel.CanCloseAsync`, `IAirportEditorPrompts`); unwritten sidecar edits (marks, gate areas, fillet overrides, helipad flags) are asked about first. An application or OS shutdown never asks.
 
 ## Undo
 
@@ -130,6 +140,7 @@ Opening a map clears the history; Write sidecar and Discard do not touch it. Aft
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Sidecar.cs` | Movement marks and notes, Write sidecar, `HasUnwrittenSidecarChanges` |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Fillets.cs` | Fillet draft, corner selection and edits, force probe |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.GateAreas.cs` | Gate area draft and edits |
+| `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Helipads.cs` | Helipad flag draft, baseline and checkbox state |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorViewModel.Probe.cs` | Taxi probe picks and readout state |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorMode.cs` | `AirportEditorMode` and the mode names |
 | `src/Yaat.Client/ViewModels/Authoring/AirportEditorPropertyEditor.cs` | Editable property rows and their parsing |

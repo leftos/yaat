@@ -367,7 +367,7 @@ public class Issue396RampLaneRepositionTests
             "TST",
             MiniRampGeoJson(),
             "TST",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
         SimulationEngine engine = BuildEngine(new FixedGroundData(layout), "TST", soloTraining: false);
         AircraftState aircraft = AddParkedAt(engine, layout, "TST1", "B738", "G", "TST");

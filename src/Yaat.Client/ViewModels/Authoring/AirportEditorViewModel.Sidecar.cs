@@ -11,8 +11,8 @@ namespace Yaat.Client.ViewModels.Authoring;
 /// Movement-area marks and gate areas: the selected taxiway's mark is set in the Properties panel (<see cref="MarkPanel"/>) and kept in
 /// the editor, never fed to the sim's classification, until Write sidecar writes the marks into the airport's sidecar in
 /// the YAAT source checkout (<see cref="AirportSidecarWriter"/>). Unwritten marks are asked about before the window
-/// closes or another map opens, as are unwritten gate-area edits (AirportEditorViewModel.GateAreas.cs) and corner fillet
-/// override edits (AirportEditorViewModel.Fillets.cs).
+/// closes or another map opens, as are unwritten gate-area edits (AirportEditorViewModel.GateAreas.cs), corner fillet
+/// override edits (AirportEditorViewModel.Fillets.cs) and helipad flags (AirportEditorViewModel.Helipads.cs).
 /// </remarks>
 public sealed partial class AirportEditorViewModel
 {
@@ -37,16 +37,18 @@ public sealed partial class AirportEditorViewModel
     public Func<string?> SidecarCheckoutFolder { get; set; } = () => null;
 
     /// <summary>
-    /// Gets a value indicating whether marks, gate-area edits or corner fillet override edits are set that Write sidecar has
-    /// not written.
+    /// Gets a value indicating whether marks, gate-area edits, corner fillet override edits or helipad flags are set that
+    /// Write sidecar has not written.
     /// </summary>
-    public bool HasUnwrittenSidecarChanges => (_pendingMarks.Count > 0) || HasUnwrittenAreaEdits || HasUnwrittenFilletEdits;
+    public bool HasUnwrittenSidecarChanges =>
+        (_pendingMarks.Count > 0) || HasUnwrittenAreaEdits || HasUnwrittenFilletEdits || (_pendingHelipads.Count > 0);
 
     /// <summary>Gets the kinds of edit Write sidecar has not written, for the unwritten-sidecar question.</summary>
     public UnwrittenSidecarKinds UnwrittenSidecarKinds =>
         (_pendingMarks.Count > 0 ? UnwrittenSidecarKinds.MovementMarks : UnwrittenSidecarKinds.None)
         | (HasUnwrittenAreaEdits ? UnwrittenSidecarKinds.GateAreas : UnwrittenSidecarKinds.None)
-        | (HasUnwrittenFilletEdits ? UnwrittenSidecarKinds.CornerFillets : UnwrittenSidecarKinds.None);
+        | (HasUnwrittenFilletEdits ? UnwrittenSidecarKinds.CornerFillets : UnwrittenSidecarKinds.None)
+        | (_pendingHelipads.Count > 0 ? UnwrittenSidecarKinds.Helipads : UnwrittenSidecarKinds.None);
 
     /// <summary>Gets the marks Write sidecar would write: each touched taxiway and its mark (Inferred clears it).</summary>
     public IReadOnlyDictionary<string, MovementAreaMark> PendingMarks => _pendingMarks;
@@ -89,8 +91,8 @@ public sealed partial class AirportEditorViewModel
     }
 
     /// <summary>
-    /// Write sidecar: writes the unwritten marks, gate-area edits and corner fillet override edits into the airport's sidecar
-    /// in the checkout. The status line says what was written and that the precompute check is due, or why nothing was (no
+    /// Write sidecar: writes the unwritten marks, gate-area edits, corner fillet override edits and helipad flags into the
+    /// airport's sidecar in the checkout. The status line says what was written and that the precompute check is due, or why nothing was (no
     /// checkout, no airport, a sidecar that does not parse); a refused write keeps the edits. An override edit the latest
     /// fillet report rejected is left out, its corner kept in the file as it was, and the status line names it. After a write
     /// the override baseline is reread from the file.
@@ -115,8 +117,9 @@ public sealed partial class AirportEditorViewModel
     private (bool Written, bool LeftFilletsOut) WriteSidecarCore()
     {
         EnsureBaseline();
+        DropGoneHelipads();
         (IReadOnlyList<CornerFilletEdit> fillets, string filletStatus) = WritableFilletEdits();
-        var edits = new AirportSidecarEdits(_pendingMarks, PendingAreaEdits, fillets);
+        var edits = new AirportSidecarEdits(_pendingMarks, PendingAreaEdits, fillets, _pendingHelipads);
         AirportSidecarWriteResult result = AirportSidecarWriter.WriteSidecar(SidecarCheckoutFolder(), AirportId, _imageryArtccId, edits);
         if (result.Status is not (SidecarWriteStatus.Written or SidecarWriteStatus.NothingToWrite or SidecarWriteStatus.Unchanged))
         {
@@ -133,6 +136,7 @@ public sealed partial class AirportEditorViewModel
 
         _pendingMarks.Clear();
         _areaDrafts.Clear();
+        _pendingHelipads.Clear();
         ReloadFilletBaseline();
         LoadBaseline();
         RefreshMarks();
@@ -166,6 +170,7 @@ public sealed partial class AirportEditorViewModel
             _pendingMarks.Clear();
             DiscardAreaEdits();
             DiscardFilletEdits();
+            DiscardHelipadEdits();
             RefreshMarks();
             RebuildMarkPanel();
             RebuildGateAreaPanel();
@@ -185,6 +190,7 @@ public sealed partial class AirportEditorViewModel
         _baselineRead = false;
         ClearValidation();
         ForgetAreas();
+        ForgetHelipads();
     }
 
     // Rereads the baseline when the checkout folder or the airport changed since it was read; the fillet draft is rebased
@@ -197,10 +203,15 @@ public sealed partial class AirportEditorViewModel
         if ((!_baselineRead) || (!current))
         {
             bool rebase = _baselineRead;
+            HashSet<string> helipads = EffectiveHelipads();
             LoadBaseline();
             if (rebase)
             {
                 RebaseFilletDraft();
+                if (!helipads.SetEquals(EffectiveHelipads()))
+                {
+                    StartValidation(debounce: true);
+                }
             }
         }
     }
@@ -222,6 +233,7 @@ public sealed partial class AirportEditorViewModel
             _pendingMarks.Remove(name);
         }
 
+        LoadHelipadBaseline();
         LoadAreaBaseline();
         if (settled.Count > 0)
         {

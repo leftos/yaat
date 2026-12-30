@@ -501,7 +501,7 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
             "KSFO",
             File.ReadAllText(path),
             "KSFO",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         var combinedId = RunwayIdentifier.Parse("10R/28L");
@@ -556,7 +556,7 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
             "KOAK",
             File.ReadAllText(path),
             "KOAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         PublishedBar[] rows =
@@ -638,7 +638,7 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
             "KOAK",
             File.ReadAllText(path),
             "KOAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         GroundRunway rwy28R = layout.Runways.Single(r => RunwayIdentifier.Parse(r.Name).Equals(RunwayIdentifier.Parse("28R/10L")));
@@ -691,7 +691,7 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
             "oak",
             File.ReadAllText(path),
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None)
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: [])
         );
 
         List<string> warnings = [.. tap.Drain().Where(r => r.Category == "HoldShortStandoff").Select(r => r.Message)];

@@ -42,7 +42,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
         """;
 
-    private static readonly string OakPath = Path.Combine(AppContext.BaseDirectory, "TestData", "oak.geojson");
+    internal static readonly string OakPath = Path.Combine(AppContext.BaseDirectory, "TestData", "oak.geojson");
 
     private static readonly string SfoPath = Path.Combine(AppContext.BaseDirectory, "TestData", "sfo.geojson");
 
@@ -992,12 +992,39 @@ public sealed class AirportEditorGateAreaTests : IDisposable
     [Theory]
     [InlineData(UnwrittenSidecarKinds.MovementMarks | UnwrittenSidecarKinds.GateAreas, "movement-area marks and gate areas")]
     [InlineData(UnwrittenSidecarKinds.GateAreas, "gate areas")]
+    [InlineData(UnwrittenSidecarKinds.GateAreas | UnwrittenSidecarKinds.Helipads, "gate areas and helipad flags")]
     [InlineData(UnwrittenSidecarKinds.MovementMarks | UnwrittenSidecarKinds.CornerFillets, "movement-area marks and corner fillet overrides")]
     public void TheUnwrittenSidecarQuestion_NamesTheUnwrittenKinds(UnwrittenSidecarKinds kinds, string listed) =>
         Assert.Equal(
             $"Sidecar changes not written: the {listed} for KOAK are kept only in this editor.",
             AirportEditorPromptText.UnsavedSidecar("KOAK", kinds)
         );
+
+    [AvaloniaFact]
+    public async Task TheHelipadBox_ShowsForAParkingOnly_AndCheckingItIsUnwritten()
+    {
+        (AirportEditorWindow window, _) = await OpenAsync(OakPath, ("oak.json", OakAreas));
+        try
+        {
+            CheckBox box = window.FindControl<CheckBox>("HelipadSidecarBox")!;
+            window.ViewModel.SelectedFeatureIndex = FeatureIndex(window, "taxiway", "TE");
+            MainWindowHost.Pump();
+            Assert.False(box.IsVisible);
+
+            Select(window, "1");
+            Assert.True(box.IsVisible);
+            Assert.False(box.IsChecked);
+            Assert.False(window.ViewModel.HasUnwrittenSidecarChanges);
+
+            AirportEditorHelipadBoxTests.Click(window, box);
+
+            Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     [AvaloniaFact]
     public async Task CtrlClick_OnAStandOfNoArea_AddsItToTheAreaShown()
@@ -1637,7 +1664,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
     {
         string id = vm.AirportId!;
         AirportSidecarCatalog sidecars = NavigationDatabase.Instance.AirportSidecars;
-        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(id), null, sidecars.GetSpotEdges(id), sidecars.GetCornerFillets(id));
+        var inputs = new LayoutInputs(sidecars.GetStandLeadIns(id), null, sidecars.GetSpotEdges(id), sidecars.GetCornerFillets(id), Helipads: []);
         return GeoJsonParser.Parse(id.ToLowerInvariant(), vm.Document!.Write(), id, inputs);
     }
 
@@ -1677,7 +1704,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
         MainWindowHost.Pump();
     }
 
-    private async Task<(AirportEditorWindow Window, GatePrompts Prompts)> OpenAsync(string map, params (string Name, string Text)[] sidecars)
+    internal async Task<(AirportEditorWindow Window, GatePrompts Prompts)> OpenAsync(string map, params (string Name, string Text)[] sidecars)
     {
         Checkout(_checkout, sidecars);
 
@@ -1699,7 +1726,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
         return (window, prompts);
     }
 
-    private static AirportEditorGateAreaPanel Select(AirportEditorWindow window, string stand)
+    internal static AirportEditorGateAreaPanel Select(AirportEditorWindow window, string stand)
     {
         window.ViewModel.SelectedFeatureIndex = null;
         window.ViewModel.SelectedFeatureIndex = FeatureIndex(window, "parking", stand);
@@ -1723,7 +1750,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
 
     // Answers the file picker with the map, the map question with Discard, and the sidecar question with SidecarChoice,
     // recording each sidecar question.
-    private sealed class GatePrompts(string map) : IAirportEditorPrompts
+    internal sealed class GatePrompts(string map) : IAirportEditorPrompts
     {
         public UnsavedSidecarChoice SidecarChoice { get; set; } = UnsavedSidecarChoice.Discard;
 

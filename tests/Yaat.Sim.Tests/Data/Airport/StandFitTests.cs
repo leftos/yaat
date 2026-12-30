@@ -387,7 +387,7 @@ public class StandFitTests
             "FCM",
             File.ReadAllText(Path.Combine("TestData", "FCM.geojson")),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
         AirplaneDesignGroup ceiling = AirplaneDesignGroups.AirportCeiling(layout);
@@ -404,7 +404,7 @@ public class StandFitTests
             "SFO",
             geo.ToJsonString(),
             null,
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.None
         );
 

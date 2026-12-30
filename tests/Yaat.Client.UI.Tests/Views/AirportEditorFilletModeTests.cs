@@ -201,7 +201,7 @@ public class AirportEditorFilletModeTests
                                 target.Document,
                                 target.LayoutId,
                                 target.Airport,
-                                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets)
+                                new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: target.CornerFillets, Helipads: [])
                             ),
                         null
                     )

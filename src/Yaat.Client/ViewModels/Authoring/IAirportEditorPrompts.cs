@@ -68,6 +68,9 @@ public enum UnwrittenSidecarKinds
 
     /// <summary>Corner fillet override edits.</summary>
     CornerFillets = 4,
+
+    /// <summary>Helipad flags.</summary>
+    Helipads = 8,
 }
 
 /// <summary>The answer to <see cref="IAirportEditorPrompts.AskUnsavedSidecarAsync"/>.</summary>
@@ -164,6 +167,11 @@ public static class AirportEditorPromptText
         if (kinds.HasFlag(UnwrittenSidecarKinds.CornerFillets))
         {
             names.Add("corner fillet overrides");
+        }
+
+        if (kinds.HasFlag(UnwrittenSidecarKinds.Helipads))
+        {
+            names.Add("helipad flags");
         }
 
         string listed = names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";

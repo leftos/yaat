@@ -30,7 +30,7 @@ public class AirportGroundLayoutSearchMemoTests
             "OAK",
             geoJson,
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
         Assert.NotEmpty(Assert.IsType<IReadOnlyList<ExitAheadDto>>(ListExitsAheadOnRollout(layout, runway), exactMatch: false));

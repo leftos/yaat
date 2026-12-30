@@ -38,7 +38,7 @@ If the map is unreachable, YAAT falls back to its last downloaded copy. An airpo
 | Feature `type` | Properties YAAT reads | What it changes in the sim |
 |----------------|-----------------------|----------------------------|
 | `parking` (Point) | `name`; `heading` (degrees true, optional; left out, YAAT derives a nose-in heading from the spot's connection to the nearest taxiway) | The parking spot an aircraft can start at, be taxied to (`@name`) and park on, facing `heading`. A spot is connected to the nearest taxiway edge within about 0.15 nm; one farther away is left unconnected. Names that are letters followed by digits (`A12`) also join the spot named by the letters (`A`) when it is within about 0.24 nm |
-| `helipad` (Point) | `name`, `heading` | Like parking, with a larger connection radius |
+| `helipad` (Point) | `name`, `heading` | Like parking, with a larger connection radius. A YAAT-only type: ATCTrainer's maps document only `runway`, `taxiway`, `parking` and `spot` (vNAS accepts a `helipad` upload, but ATCTrainer most likely ignores it). For a map used by both, author the point as `parking` and list it in the sidecar's [`helipads`](#helipads) |
 | `spot` (Point) | `name` | A named point usable as a taxi destination (`$name`) and hold position |
 | `taxiway` (LineString) | `name` | The edge name used by `TAXI` clearances, route readouts and the movement-area classification. The name `RAMP` is special. Vertices within about 10 ft snap together and crossings of different taxiways become junctions. Two separate pavements must not share a name |
 | `runway` (LineString) | `name` in the form `28R-10L` (both ends, in that order) | Runway geometry, centerline edges, hold-short lines at every crossing taxiway, landing rollout and exits |
@@ -185,6 +185,16 @@ Sets the default turn-off side for arrivals on one landing runway end, ahead of 
 "exitDirections": [ { "runway": "26R", "side": "left", "notes": "Facility request: 26R vacates left." } ]
 ```
 
+### helipads
+
+Builds each listed `parking` point as a helipad while the map keeps the ATCTrainer parking type: it gets the larger connection radius, `PUSH` reads it back as a helipad, and it is never arrival parking. Details: [`helipads`](src/Yaat.Sim/Data/ARTCCs/README.md#helipads).
+
+```json
+"helipads": [ "H1", "H2" ]
+```
+
+In the Airport Editor, the **Helipad (YAAT sidecar)** checkbox on a selected parking sets this, and **Write sidecar** writes it.
+
 ### cargoOperators, gaOperators, nonGateParking and parkingAreas
 
 `nonGateParking` lists layout stand names that are never arrival parking, such as runway or terminal markers and layout placeholders (`"1"`, `"FAA"`, `"TEXT"`); an arrival's parking is never picked from them. It does not touch `parkingAreas` stands or `@GATE`. A general-aviation arrival with no non-gate spot left to pick calls clear of the runway and asks for taxi to parking without naming a spot. `cargoOperators` lists the three-letter airline codes (`"FDX"`, `"UPS"`) whose arrivals count as cargo for an `exitDirections` entry. `gaOperators` lists the bizjet operator codes (`"EJA"`, `"XOJ"`) that count as general aviation, like a registration callsign, for an `exitDirections` entry and for arrival parking (off the gates); an airline not listed is not GA. `parkingAreas` names the areas a flight-plan remark may give instead of a stand (`/V/ PARKING SIGNATURE, 28R`) and the stands each covers, so YAAT can tell which side of the runway the aircraft parks on and where `@GATE` taxis it (a free stand in the area). An area may also give `maxAdg` (`"I"` to `"VI"`), the largest aircraft design group its stands take; it replaces YAAT's estimate from how far apart the layout draws the stands, whether that estimate is larger or smaller, and an invalid value is warned about and ignored. It may also list `airlines`, the three-letter operator codes that park there; The scenario editor's gate ranking prefers the area for them and leaves it out for other airlines. Details: [`cargoOperators`](src/Yaat.Sim/Data/ARTCCs/README.md#cargooperators), [`gaOperators`](src/Yaat.Sim/Data/ARTCCs/README.md#gaoperators), [`nonGateParking`](src/Yaat.Sim/Data/ARTCCs/README.md#nongateparking), [`parkingAreas`](src/Yaat.Sim/Data/ARTCCs/README.md#parkingareas).
@@ -208,7 +218,11 @@ Limits how many aircraft may stand on an exit taxiway between two parallel runwa
 
 Overrides YAAT's inferred verdict for a taxiway name, either way: movement area, or ramp taxilane. The verdict drives how pilots behave on ramps, tug moves and routing. Use it only for a real exception that the inference rules cannot see. A name in both lists is movement area. Details: [`movementAreaTaxiways` / `nonMovementTaxilanes`](src/Yaat.Sim/Data/ARTCCs/README.md#movementareataxiways--nonmovementtaxilanes).
 
-You do not have to edit the JSON by hand: in a YAAT source checkout, the Airport Editor (Tools › Airport Editor…) marks a taxiway Movement area or Non-movement, or tags a stand's gate area with airlines, a size and stands, in its Properties panel and **Write sidecar** writes just these two lists, the `parkingAreas` entries it edited and the `cornerFillets` entries for corner fillet overrides into the airport's sidecar, creating the file when the airport has none and leaving every other key as it was. Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
+You do not have to edit the JSON by hand: in a YAAT source checkout, the Airport Editor (Tools › Airport Editor…) marks a taxiway Movement area or Non-movement, or tags a stand's gate area with airlines, a size and stands, in its Properties panel.
+
+**Write sidecar** writes just these two lists, the `parkingAreas` entries it edited, the `cornerFillets` entries for corner fillet overrides and the `helipads` list into the airport's sidecar, creating the file when the airport has none and leaving every other key as it was.
+
+Set the checkout under Settings › Ground › Sidecar checkout folder, then open a pull request with the changed file.
 
 ```json
 "nonMovementTaxilanes": [ { "name": "TC", "notes": "Ramp-controlled." } ]

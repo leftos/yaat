@@ -23,7 +23,8 @@ internal static class TestLayoutInputs
             catalog.GetStandLeadIns(airportId),
             videoMap,
             SpotEdges: catalog.GetSpotEdges(airportId),
-            CornerFillets: catalog.GetCornerFillets(airportId)
+            CornerFillets: catalog.GetCornerFillets(airportId),
+            Helipads: catalog.GetHelipads(airportId)
         );
     }
 }

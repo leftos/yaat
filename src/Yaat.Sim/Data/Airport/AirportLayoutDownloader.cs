@@ -141,7 +141,8 @@ public sealed class AirportLayoutDownloader : IDisposable
                     sidecars.GetStandLeadIns(faaCode),
                     VideoMap: null,
                     SpotEdges: sidecars.GetSpotEdges(faaCode),
-                    CornerFillets: sidecars.GetCornerFillets(faaCode)
+                    CornerFillets: sidecars.GetCornerFillets(faaCode),
+                    Helipads: sidecars.GetHelipads(faaCode)
                 )
             );
         }

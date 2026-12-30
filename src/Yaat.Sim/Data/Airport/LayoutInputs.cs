@@ -1,8 +1,9 @@
 namespace Yaat.Sim.Data.Airport;
 
 /// <summary>
-/// The per-airport inputs a ground layout is built from besides its map: the sidecar stand lead-ins, spot-edge chains and
-/// per-corner fillet overrides, and the airport's tower-cab videomap. Every input is positional, so no caller can leave a sidecar section out unseen.
+/// The per-airport inputs a ground layout is built from besides its map: the sidecar stand lead-ins, spot-edge chains,
+/// per-corner fillet overrides and helipads, and the airport's tower-cab videomap. Every input is positional, so no caller
+/// can leave a sidecar section out unseen.
 /// </summary>
 /// <param name="StandLeadIns">
 /// The airport's sidecar stand lead-ins (<see cref="AirportSidecarCatalog.GetStandLeadIns"/>): each listed stand is
@@ -19,9 +20,14 @@ namespace Yaat.Sim.Data.Airport;
 /// fillet generator (<see cref="IFilletArcGenerator.Apply"/>). <see cref="CornerFilletOverrides.None"/> when the airport has
 /// none.
 /// </param>
+/// <param name="Helipads">
+/// The airport's sidecar helipads (<see cref="AirportSidecarCatalog.GetHelipads"/>): each parking feature of a listed name
+/// (case-insensitive) is built as a helipad. Empty when the airport has none.
+/// </param>
 public sealed record LayoutInputs(
     IReadOnlyList<StandLeadIn> StandLeadIns,
     TowerCabVideoMap? VideoMap,
     IReadOnlyList<SpotEdgeChain> SpotEdges,
-    CornerFilletOverrides CornerFillets
+    CornerFilletOverrides CornerFillets,
+    IReadOnlyList<string> Helipads
 );

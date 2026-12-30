@@ -32,7 +32,7 @@ public class PrecomputeStoreTests
             GeoJsonMd5,
             12_345,
             SidecarHash,
-            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
             string.Empty,
             standoffInputHash: string.Empty
         );
@@ -83,7 +83,7 @@ public class PrecomputeStoreTests
                 GeoJsonMd5,
                 12_345,
                 SidecarHash,
-                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
                 string.Empty,
                 standoffInputHash: string.Empty
             ),
@@ -119,7 +119,7 @@ public class PrecomputeStoreTests
             GeoJsonMd5,
             12_345,
             SidecarHash,
-            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
             string.Empty,
             standoffInputHash: string.Empty
         );
@@ -154,7 +154,7 @@ public class PrecomputeStoreTests
             GeoJsonMd5,
             12_345,
             SidecarHash,
-            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+            AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
             string.Empty,
             standoffInputHash: string.Empty
         );
@@ -236,7 +236,7 @@ public class PrecomputeStoreTests
                 GeoJsonMd5,
                 12_345,
                 SidecarHash,
-                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
                 string.Empty,
                 standoffInputHash: string.Empty
             );
@@ -281,7 +281,7 @@ public class PrecomputeStoreTests
                 GeoJsonMd5,
                 12_345,
                 SidecarHash,
-                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None),
+                AirportSidecarHash.OfLayoutSidecar([], [], CornerFilletOverrides.None, []),
                 string.Empty,
                 standoffInputHash: string.Empty
             ),
@@ -308,7 +308,7 @@ public class PrecomputeStoreTests
             "OAK",
             geoJson,
             "OAK",
-            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None, Helipads: []),
             FilletMode.Standard
         );
     }

@@ -255,10 +255,14 @@ public sealed record CornerFilletEdit(CornerFilletOverride? Before, CornerFillet
 /// <param name="Marks">The touched names and their marks; a name not given keeps whatever entry the file has.</param>
 /// <param name="AreaEdits">The touched parking areas, applied in order; an area not given keeps its entry's bytes.</param>
 /// <param name="CornerFillets">The corner fillet override edits, applied in order; a corner not given keeps its entry's bytes.</param>
+/// <param name="Helipads">
+/// Stand name to true to list it in <c>helipads</c>, false to unlist it; a name not given keeps whatever the file has.
+/// </param>
 public sealed record AirportSidecarEdits(
     IReadOnlyDictionary<string, MovementAreaMark> Marks,
     IReadOnlyList<ParkingAreaEdit> AreaEdits,
-    IReadOnlyList<CornerFilletEdit> CornerFillets
+    IReadOnlyList<CornerFilletEdit> CornerFillets,
+    IReadOnlyDictionary<string, bool> Helipads
 );
 
 /// <summary>
@@ -272,9 +276,10 @@ public sealed record AirportSidecarEdits(
 /// edited value is written with the file's own line end, and the rest of its text is kept as it is. A <c>parkingAreas</c>
 /// edit splices per entry: a touched entry is re-serialized alone (its string lists on one line, its other keys kept), a
 /// new one is appended, an emptied one deleted, and every other entry keeps its bytes. A <c>cornerFillets</c> edit splices
-/// the same way, entries keyed by apex and taxiway pair.
+/// the same way, entries keyed by apex and taxiway pair. A <c>helipads</c> edit lists or unlists stand names, a name already
+/// listed keeping its place, the list written on one line.
 /// </summary>
-public static class AirportSidecarWriter
+public static partial class AirportSidecarWriter
 {
     /// <summary>The sidecar key listing taxiways treated as movement area.</summary>
     public const string MovementAreaKey = "movementAreaTaxiways";
@@ -287,6 +292,9 @@ public static class AirportSidecarWriter
 
     /// <summary>The sidecar key listing per-corner fillet overrides.</summary>
     public const string CornerFilletsKey = "cornerFillets";
+
+    /// <summary>The sidecar key listing the parking names the layout build makes helipads.</summary>
+    public const string HelipadsKey = "helipads";
 
     /// <summary>The refusal for a folder that is not a YAAT source checkout.</summary>
     public const string NotACheckoutMessage =
@@ -318,10 +326,10 @@ public static class AirportSidecarWriter
         string? airportId,
         string? artccId,
         IReadOnlyDictionary<string, MovementAreaMark> marks
-    ) => WriteSidecar(checkoutFolder, airportId, artccId, new AirportSidecarEdits(marks, [], []));
+    ) => WriteSidecar(checkoutFolder, airportId, artccId, new AirportSidecarEdits(marks, [], [], new Dictionary<string, bool>()));
 
     /// <summary>
-    /// Writes <paramref name="edits"/> (marks, gate areas and corner fillet overrides) into the airport's sidecar in the
+    /// Writes <paramref name="edits"/> (marks, gate areas, corner fillet overrides and helipads) into the airport's sidecar in the
     /// checkout, in one atomic save of one file.
     /// </summary>
     /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
@@ -335,6 +343,7 @@ public static class AirportSidecarWriter
         ArgumentNullException.ThrowIfNull(edits.Marks);
         ArgumentNullException.ThrowIfNull(edits.AreaEdits);
         ArgumentNullException.ThrowIfNull(edits.CornerFillets);
+        ArgumentNullException.ThrowIfNull(edits.Helipads);
         string? root = checkoutFolder?.Trim();
         try
         {
@@ -345,12 +354,50 @@ public static class AirportSidecarWriter
             }
 
             AirportSidecarWriteResult result = File.Exists(target.Path) ? EditExisting(target, edits) : CreateNew(target, edits);
-            return result with { RelativePath = target.RelativePath, AlsoListed = AlsoListed(target, edits.Marks) };
+            List<string> alsoListed = [.. AlsoListed(target, edits.Marks), .. AlsoListedHelipads(target, edits.Helipads)];
+            return result with { RelativePath = target.RelativePath, AlsoListed = alsoListed };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             string? path = (ex as SidecarFileException)?.Path ?? root;
             return Failure(path, ex);
+        }
+    }
+
+    /// <summary>
+    /// The helipads the airport's sidecar in the checkout lists today: the file <see cref="WriteSidecar"/> would write, read with
+    /// <see cref="AirportSidecarLoader.LoadFiles"/> so they are what the loader reads; none when that file does not exist yet.
+    /// </summary>
+    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
+    /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
+    /// <param name="artccId">The airport's ARTCC, or null when unknown.</param>
+    /// <returns>
+    /// The upper-cased listed names, compared case-insensitively, or null when the folder is no checkout, or the file cannot
+    /// be chosen, read or parsed.
+    /// </returns>
+    public static IReadOnlySet<string>? ReadHelipads(string? checkoutFolder, string? airportId, string? artccId)
+    {
+        try
+        {
+            if (Resolve(checkoutFolder?.Trim(), airportId, artccId).Target is not { } target)
+            {
+                return null;
+            }
+
+            if (!File.Exists(target.Path))
+            {
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return AirportSidecarLoader.LoadFiles([target.Path]).Airports is [AirportSidecar sidecar]
+                ? new HashSet<string>(sidecar.Helipads, StringComparer.OrdinalIgnoreCase)
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.ReadingSHelipadsFromFailed(ex, airportId, checkoutFolder);
+
+            return null;
         }
     }
 
@@ -598,22 +645,31 @@ public static class AirportSidecarWriter
             return new AirportSidecarWriteResult(SidecarWriteStatus.RefusedEdit, target.Path, refusal);
         }
 
-        if ((movement.Count == 0) && (nonMovement.Count == 0) && (areas is null) && (fillets is null))
+        List<JsonNode> helipads = ApplyHelipads([], edits.Helipads);
+        var keys = new StringBuilder();
+        AppendKey(keys, MovementAreaKey, movement);
+        AppendKey(keys, NonMovementKey, nonMovement);
+        AppendValue(keys, ParkingAreasKey, areas);
+        AppendValue(keys, CornerFilletsKey, fillets);
+        AppendValue(keys, HelipadsKey, helipads.Count > 0 ? FormatNames(helipads) : null);
+        if (keys.Length == 0)
         {
             return new AirportSidecarWriteResult(SidecarWriteStatus.NothingToWrite, target.Path, NothingToWrite(target.FaaId, edits));
         }
 
         var text = new StringBuilder();
         text.Append("{\n  \"airportId\": ").Append(JsonSerializer.Serialize(target.FaaId, ValueOptions));
-        AppendKey(text, MovementAreaKey, movement);
-        AppendKey(text, NonMovementKey, nonMovement);
-        AppendValue(text, ParkingAreasKey, areas);
-        AppendValue(text, CornerFilletsKey, fillets);
-        text.Append("\n}\n");
+        text.Append(keys).Append("\n}\n");
         return Save(target.Path, text.ToString());
     }
 
     private static string NothingToWrite(string faaId, AirportSidecarEdits edits)
+    {
+        string nothing = NothingToWriteBeyondHelipads(faaId, edits);
+        return edits.Helipads.Count > 0 ? nothing + " No helipad is listed." : nothing;
+    }
+
+    private static string NothingToWriteBeyondHelipads(string faaId, AirportSidecarEdits edits)
     {
         if (edits.CornerFillets.Count > 0)
         {
@@ -656,7 +712,7 @@ public static class AirportSidecarWriter
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, unreadable);
         }
 
-        if (parsed.MisspelledKey(edits.AreaEdits.Count > 0, edits.CornerFillets.Count > 0) is { } misspelled)
+        if (parsed.MisspelledKey(edits) is { } misspelled)
         {
             string refused = $"{path} has the key {misspelled}; it was left untouched. Fix it by hand, then write again.";
             return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, path, refused);
@@ -666,7 +722,11 @@ public static class AirportSidecarWriter
         var values = new List<(string Key, string Value)>();
         AddChanged(values, parsed, MovementAreaKey, movement);
         AddChanged(values, parsed, NonMovementKey, nonMovement);
-        if ((AddAreas(values, parsed, target, edits.AreaEdits) ?? AddFillets(values, parsed, target, edits.CornerFillets)) is { } refusal)
+        AirportSidecarWriteResult? refusal =
+            AddHelipads(values, parsed, target, edits.Helipads)
+            ?? AddAreas(values, parsed, target, edits.AreaEdits)
+            ?? AddFillets(values, parsed, target, edits.CornerFillets);
+        if (refusal is not null)
         {
             return refusal;
         }
@@ -678,6 +738,39 @@ public static class AirportSidecarWriter
         }
 
         return Save(path, parsed.WithValues(values));
+    }
+
+    /// <summary>
+    /// Adds the new <c>helipads</c> value when the edits change it, or returns the refusal for a value that is not a list; no
+    /// edit adds nothing.
+    /// </summary>
+    private static AirportSidecarWriteResult? AddHelipads(
+        List<(string Key, string Value)> values,
+        SidecarText parsed,
+        SidecarTarget target,
+        IReadOnlyDictionary<string, bool> edits
+    )
+    {
+        if (edits.Count == 0)
+        {
+            return null;
+        }
+
+        if (parsed.HelipadNodes() is not { } nodes)
+        {
+            return NotAList(target, HelipadsKey);
+        }
+
+        if (!nodes.All(node => (node is JsonValue value) && value.TryGetValue(out string? _)))
+        {
+            string message =
+                $"{target.RelativePath} has a helipads value that is not a list of names; it was left untouched. Fix it by hand, then write again.";
+            return new AirportSidecarWriteResult(SidecarWriteStatus.UnreadableSidecar, target.Path, message);
+        }
+
+        List<JsonNode> after = ApplyHelipads(parsed.Entries(HelipadsKey), edits);
+        AddChanged(values, parsed, HelipadsKey, after, (entries, _) => FormatNames(entries));
+        return null;
     }
 
     /// <summary>
@@ -799,14 +892,27 @@ public static class AirportSidecarWriter
     }
 
     // What an unchanged file already holds, by the kinds of edit the write carried.
-    private static string Held(AirportSidecarEdits edits) =>
-        (edits.AreaEdits.Count > 0, edits.CornerFillets.Count > 0) switch
+    private static string Held(AirportSidecarEdits edits)
+    {
+        List<string> kinds = ["marks"];
+        if (edits.AreaEdits.Count > 0)
         {
-            (false, false) => "these marks",
-            (true, false) => "these marks and gate areas",
-            (false, true) => "these marks and corner fillet overrides",
-            (true, true) => "these marks, gate areas and corner fillet overrides",
-        };
+            kinds.Add("gate areas");
+        }
+
+        if (edits.CornerFillets.Count > 0)
+        {
+            kinds.Add("corner fillet overrides");
+        }
+
+        if (edits.Helipads.Count > 0)
+        {
+            kinds.Add("helipads");
+        }
+
+        string last = kinds[^1];
+        return kinds.Count == 1 ? $"these {last}" : $"these {string.Join(", ", kinds.Take(kinds.Count - 1))} and {last}";
+    }
 
     /// <summary>
     /// The alias the loader reads from each <c>parkingAreas</c> entry of the file (<see cref="PairWithLoader"/>), with a
@@ -905,7 +1011,20 @@ public static class AirportSidecarWriter
     /// Adds the key's new value when its entries changed: the list, or an empty list for a key the file has and the
     /// marks emptied. An unchanged key, or an empty list for a key the file lacks, adds nothing, so its text stays.
     /// </summary>
-    private static void AddChanged(List<(string Key, string Value)> values, SidecarText parsed, string key, List<JsonNode> after)
+    private static void AddChanged(List<(string Key, string Value)> values, SidecarText parsed, string key, List<JsonNode> after) =>
+        AddChanged(values, parsed, key, after, FormatValue);
+
+    /// <summary>
+    /// Adds the key's new value as the overload above does, the non-empty list written by <paramref name="format"/> from the
+    /// entries and the file's line end.
+    /// </summary>
+    private static void AddChanged(
+        List<(string Key, string Value)> values,
+        SidecarText parsed,
+        string key,
+        List<JsonNode> after,
+        Func<List<JsonNode>, string, string> format
+    )
     {
         List<JsonNode> before = parsed.Entries(key);
         bool same = (before.Count == after.Count) && before.Zip(after).All(pair => JsonNode.DeepEquals(pair.First, pair.Second));
@@ -914,8 +1033,39 @@ public static class AirportSidecarWriter
             return;
         }
 
-        values.Add((key, after.Count > 0 ? FormatValue(after, parsed.NewLine) : "[]"));
+        values.Add((key, after.Count > 0 ? format(after, parsed.NewLine) : "[]"));
     }
+
+    /// <summary>
+    /// The <c>helipads</c> list after the flags: a name flagged true that is listed keeps its place and a new one joins the end;
+    /// a name flagged false leaves the list. Names are trimmed and upper-cased, and applied in ordinal order.
+    /// </summary>
+    private static List<JsonNode> ApplyHelipads(List<JsonNode> listed, IReadOnlyDictionary<string, bool> flags)
+    {
+        IEnumerable<(string Name, bool Listed)> named = flags
+            .Select(pair => (Name: pair.Key.Trim().ToUpperInvariant(), Listed: pair.Value))
+            .Where(flag => flag.Name.Length > 0)
+            .OrderBy(flag => flag.Name, StringComparer.Ordinal);
+        foreach ((string name, bool flagged) in named)
+        {
+            if (!flagged)
+            {
+                listed.RemoveAll(node => IsListedName(node, name));
+            }
+            else if (!listed.Exists(node => IsListedName(node, name)))
+            {
+                listed.Add(JsonValue.Create(name));
+            }
+        }
+
+        return listed;
+    }
+
+    private static bool IsListedName(JsonNode node, string name) =>
+        (node is JsonValue value) && value.TryGetValue(out string? listed) && string.Equals(listed.Trim(), name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A list of names as the value of a top-level key, on one line: <c>["H1", "H2"]</c>.</summary>
+    private static string FormatNames(List<JsonNode> names) => "[" + string.Join(", ", names.Select(n => n.ToJsonString(ValueOptions))) + "]";
 
     /// <summary>The two lists after the marks: each touched name ends in the one its mark names, or in neither.</summary>
     private static (List<JsonNode> Movement, List<JsonNode> NonMovement) Apply(
@@ -981,55 +1131,6 @@ public static class AirportSidecarWriter
     /// <param name="file">The other sidecar, relative to the checkout's root.</param>
     /// <returns>"{name} is also listed in {file}, which still applies; edit it there."</returns>
     public static string AlsoListedLine(string name, string file) => $"{name} is also listed in {file}, which still applies; edit it there.";
-
-    /// <summary>
-    /// The airport's sidecars in the checkout other than the one <see cref="WriteMovementMarks"/> writes, by each name
-    /// they list in either movement key: the catalog merges every file, so those entries apply whatever the target says.
-    /// </summary>
-    /// <param name="checkoutFolder">The YAAT source checkout's root.</param>
-    /// <param name="airportId">The map's airport, FAA or ICAO, or null when unknown.</param>
-    /// <param name="artccId">The airport's ARTCC, or null when unknown.</param>
-    /// <returns>Each listed name and the files (relative to the checkout) listing it; empty when none or unreadable.</returns>
-    public static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadOtherListings(string? checkoutFolder, string? airportId, string? artccId)
-    {
-        var listings = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            if (Resolve(checkoutFolder?.Trim(), airportId, artccId).Target is { } target)
-            {
-                foreach (string other in target.OtherHolders)
-                {
-                    AddListings(listings, target.Root, other);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.ReadingSOtherSidecarsInFailed(ex, airportId, checkoutFolder);
-        }
-
-        return listings.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static void AddListings(Dictionary<string, List<string>> listings, string root, string file)
-    {
-        if (AirportSidecarLoader.LoadFiles([file]).Airports is not [AirportSidecar sidecar])
-        {
-            return;
-        }
-
-        string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-        foreach (string name in sidecar.MovementAreaTaxiways.Concat(sidecar.NonMovementTaxilanes).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if (!listings.TryGetValue(name, out List<string>? files))
-            {
-                files = [];
-                listings[name] = files;
-            }
-
-            files.Add(relative);
-        }
-    }
 
     // One line per touched name another sidecar of the airport still lists in a list the mark does not name: the catalog
     // merges every file, so that entry still applies.
@@ -1503,6 +1604,9 @@ public static class AirportSidecarWriter
         /// <summary>A copy of the <c>cornerFillets</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
         public List<JsonNode?>? FilletNodes() => Nodes(CornerFilletsKey);
 
+        /// <summary>A copy of the <c>helipads</c> list's elements (nulls kept), empty without the key, or null when it is no list.</summary>
+        public List<JsonNode?>? HelipadNodes() => Nodes(HelipadsKey);
+
         /// <summary>Parses strict JSON (no comments, no trailing commas) whose root is an object.</summary>
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         /// <exception cref="InvalidOperationException">The root is not an object.</exception>
@@ -1512,13 +1616,16 @@ public static class AirportSidecarWriter
 
         /// <summary>
         /// A key the loader reads case-insensitively but this writer matches exactly, spelled otherwise: a top-level
-        /// movement key, or an entry's <c>name</c>, with <paramref name="withAreas"/> the <c>parkingAreas</c> key or an
-        /// area entry's <c>area</c>, <c>stands</c>, <c>maxAdg</c> or <c>airlines</c>, and with <paramref name="withFillets"/>
-        /// the <c>cornerFillets</c> key or a key of one of its entries; null when every one is spelled as written.
+        /// movement key, or an entry's <c>name</c>; when <paramref name="edits"/> carries area edits, the <c>parkingAreas</c>
+        /// key or an area entry's <c>area</c>, <c>stands</c>, <c>maxAdg</c> or <c>airlines</c>; with fillet edits, the
+        /// <c>cornerFillets</c> key or a key of one of its entries; with helipad edits, the <c>helipads</c> key; null when
+        /// every one is spelled as written.
         /// </summary>
-        public string? MisspelledKey(bool withAreas, bool withFillets)
+        public string? MisspelledKey(AirportSidecarEdits edits)
         {
-            if (MisspelledTopKey(withAreas, withFillets) is { } topKey)
+            bool withAreas = edits.AreaEdits.Count > 0;
+            bool withFillets = edits.CornerFillets.Count > 0;
+            if (MisspelledTopKey(edits) is { } topKey)
             {
                 return topKey;
             }
@@ -1554,17 +1661,22 @@ public static class AirportSidecarWriter
         public string WithValues(IReadOnlyList<(string Key, string Value)> values) =>
             _json.WithValues([.. values.Select(v => (v.Key, (string?)v.Value))]);
 
-        private string? MisspelledTopKey(bool withAreas, bool withFillets)
+        private string? MisspelledTopKey(AirportSidecarEdits edits)
         {
             List<string> topKeys = [.. WrittenKeys];
-            if (withAreas)
+            if (edits.AreaEdits.Count > 0)
             {
                 topKeys.Add(ParkingAreasKey);
             }
 
-            if (withFillets)
+            if (edits.CornerFillets.Count > 0)
             {
                 topKeys.Add(CornerFilletsKey);
+            }
+
+            if (edits.Helipads.Count > 0)
+            {
+                topKeys.Add(HelipadsKey);
             }
 
             foreach (string key in _json.Keys)
@@ -1616,6 +1728,9 @@ internal static partial class AirportSidecarWriterLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s sidecar marks from {Checkout} failed")]
     internal static partial void ReadingSSidecarMarksFromFailed(this ILogger logger, Exception ex, string? airport, string? checkout);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s sidecar helipads from {Checkout} failed")]
+    internal static partial void ReadingSHelipadsFromFailed(this ILogger logger, Exception ex, string? airport, string? checkout);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading {Airport}'s parking areas from {Checkout} failed; using the loaded sidecars")]
     internal static partial void ReadingSParkingAreasFromFailed(this ILogger logger, Exception ex, string? airport, string? checkout);

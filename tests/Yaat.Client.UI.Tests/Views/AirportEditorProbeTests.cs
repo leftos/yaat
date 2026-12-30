@@ -87,7 +87,8 @@ public class AirportEditorProbeTests
             Assert.Equal(new KeyGesture(Key.S, KeyModifiers.Control), items[3].InputGesture);
             Assert.Equal("Export the map as a GeoJSON file for vNAS data-admin (Ctrl+S)", (string?)ToolTip.GetTip(items[3]));
             Assert.Equal(
-                "Write the movement-area marks, gate areas and corner fillet overrides into the airport's sidecar in the checkout set in Settings > "
+                "Write the movement-area marks, gate areas, corner fillet overrides and helipad flags into the airport's sidecar "
+                    + "in the checkout set in Settings > "
                     + "Ground > Sidecar checkout folder",
                 (string?)ToolTip.GetTip(items[4])
             );
