@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-4592 · picking one of the matching aircraft</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;padding:18px 16px 40px;background:#101114;color:#ECEDEF;font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;width:1580px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:0 0 2px}h3{font-size:14px;margin:0 0 6px;color:#C3C8D0}p{margin:0}.intro{color:#C3C8D0;margin-bottom:16px}
+.lane{background:#1C1D20;border:1px solid #3A3C41;border-radius:8px;padding:12px 13px 14px;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:760px 760px;gap:14px 4px;margin-top:10px}.note{padding:26px 20px 0;line-height:1.6}.note p{margin-bottom:9px}.awk{color:#FFC062}
+.steps{display:flex;gap:5px;align-items:center;margin-top:7px;height:26px}.steps button{font:12px Inter,"Segoe UI",sans-serif;color:#ECEDEF;background:#2D2F33;border:1px solid #4A4D54;border-radius:4px;padding:3px 9px;cursor:pointer}.steps button:hover{background:#2F4A6E}.steps button.on{background:#24406A;border-color:#5B8DEF}.steps .play{margin-right:9px}
+.stage{position:relative;width:750px;height:240px;overflow:hidden;border:1px solid #3A3C41}.stage>img{position:absolute;left:-1px;top:-1px;width:760px;height:240px}
+.mono{font-family:"JetBrains Mono",Consolas,monospace}
+.term{position:absolute;left:9px;top:0;width:725px;height:137px;background:#16171A;font:11px/16.4px "JetBrains Mono",Consolas,monospace;padding-left:4px;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:4px;white-space:pre;color:#C9CCD1}.term .c{color:#fff;font-weight:700}
+.who{position:absolute;left:4px;top:151px;width:51px;height:20px;background:#1C1D20;font-weight:700;font-size:12px;line-height:20px;overflow:visible;white-space:nowrap}
+.stage input{position:absolute;left:129px;top:149px;width:422px;height:23px;border:0;outline:0;background:#111113;color:#ECEDEF;font:13px Inter,"Segoe UI",sans-serif;padding:0 4px}
+.stage:focus-within .ring{border-color:#0078D7}.ring{position:absolute;left:127px;top:147px;width:428px;height:27px;border:2px solid transparent;border-radius:4px;pointer-events:none}
+.stage input::selection{background:#0078D7;color:#fff}.fakesel{position:absolute;top:152px;height:18px;background:#0078D7;pointer-events:none;color:#fff;font:13px/18px Inter,"Segoe UI",sans-serif}
+.pop{position:absolute;left:127px;bottom:93px;width:428px;background:#2D2F33;border:1px solid #3A3C41;border-radius:4px;padding:2px;font-size:12px}
+.sig{background:#252629;padding:5px 8px;font-size:12px}.sig i{font-style:normal;color:#8EB8FF;font-weight:700}.sig div{color:#9FE0C0;font-size:11px;margin-top:1px}
+.r{display:flex;gap:9px;height:23px;line-height:23px;padding:0 7px;border-radius:3px;cursor:pointer;white-space:nowrap}.r.sel{background:#2D5B86}.r:hover:not(.sel){background:#ffffff10}.r .n{color:#8EB8FF;width:9px}.r b{font:700 12px/23px "JetBrains Mono",Consolas,monospace;width:52px}.r span{color:#9DA3AD}.r.sel span{color:#D5DAE1}.r em{margin-left:auto;font-style:normal;font-size:11px;color:#D5DAE1}
+.stat{position:absolute;left:8px;top:213px;width:650px;height:22px;background:#1C1D20;font-size:11.500px;line-height:22px;padding-left:3px;color:#B5BAC2;white-space:nowrap}.stat a{color:#60A5FA;text-decoration:underline;cursor:pointer}.stat a:hover,.stat a.hov{color:#93C5FD}
+.cur{position:absolute;width:15px;height:20px;pointer-events:none}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>YAAT-4592 · “1225 fh 270” and more than one 1225: how do you pick?</h1>
+<p class="intro">Play a sequence, press its steps one at a time, or click in a command line and type.</p>
+<div id="lanes"></div>
+<script>
+const AC={ASA1225:['B739 KSEA-KSFO','8,000, hdg 130'],SWA1225:['B738 KLAS-KOAK','6,000, hdg 310'],UAL1225:['A320 KDEN-KSFO','FL190, hdg 250'],FFT1225:['A20N KOAK-KDEN','At parking 9'],N1225X:['C172 KOAK-KLVK','LUAW 28R']};
+const TWO=['ASA1225','SWA1225'],FIVE=Object.keys(AC),TYPE=['Type 1225 fh 270','type'],ENTER=['Enter','Enter'];
+const LANES=[
+ {id:'A',h:'A · Pick from the list above the line',what:'Enter opens the matching aircraft in the suggestion list; a number, or arrows and Enter, picks one and sends the command to it.',
+  two:[TYPE,ENTER,['↓','ArrowDown'],ENTER],five:[TYPE,ENTER,['4','4']],esc:[TYPE,ENTER,['Esc','Escape']],hold:[2,2,3],
+  escText:'Escape closes the list. The line stays as typed and nothing is sent.',
+  keys:'After the first Enter: one key, for two aircraft or for five.',awk:'While the list is open a digit picks and sends, so to change the heading you press Escape first.'},
+ {id:'B',h:'B · Fill in the first match, Tab for the next',what:'Enter puts the first full callsign in place of 1225; Tab changes it to the next match, and Enter sends.',
+  two:[TYPE,ENTER,['Tab','Tab'],ENTER],five:[TYPE,ENTER,['Tab','Tab'],['Tab','Tab'],['Tab','Tab'],ENTER],esc:[TYPE,ENTER,['Tab','Tab'],['Esc','Escape']],hold:[2,3,4],
+  escText:'Escape puts 1225 back. Nothing is sent.',
+  keys:'After the first Enter: Enter for the first aircraft, Tab and Enter for the second, three Tabs and Enter for the fourth.',awk:'Pressing Enter twice sends to the first match, right or wrong. You see one callsign at a time, not its type or position.'},
+ {id:'C',h:'C · Click a callsign in the message',what:'The command is refused as today; each callsign in the message is a link that takes the place of 1225, and Enter sends.',
+  two:[TYPE,ENTER,['Click SWA1225','click:SWA1225'],ENTER],five:[TYPE,ENTER,['Click FFT1225','click:FFT1225'],ENTER],esc:[TYPE,ENTER,['Esc','Escape']],hold:[2,2,3],
+  escText:'Escape clears the line, as it does today with no list open. Nothing is sent.',
+  keys:'After the first Enter: a click and Enter, for two aircraft or for five.',awk:'It needs the mouse, on small text in the status bar under the line. The message lists five callsigns at most.'}];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+class Cmd{
+ constructor(host,mode,list,title,steps,hold){this.mode=mode;this.list=list;this.steps=steps;
+  const e=this.el=document.createElement('div');e.innerHTML='<h3>'+title+'</h3><div class="stage"><img src="line.png" alt="" data-no-lightbox><div class="term"></div><div class="who"></div><div class="ring"></div><input spellcheck="false" autocomplete="off" aria-label="Command"><div class="fakesel" hidden></div><div class="pop" hidden></div><div class="stat"></div><svg class="cur" viewBox="0 0 18 24" hidden><path d="M1 1v17l4.4-4 2.9 7 3-1.300-2.900-6.700h6z" fill="#fff" stroke="#000"/></svg></div><div class="steps"><button class="play">Play</button>'+steps.map((s,i)=>'<button data-i="'+i+'">'+s[0]+'</button>').join('')+'</div>';
+  host.append(e);this.q=s=>e.querySelector(s);this.inp=this.q('input');
+  this.inp.addEventListener('input',()=>this.edited());this.inp.addEventListener('keydown',ev=>{if(this.key(ev.key,ev.shiftKey))ev.preventDefault()});
+  this.inp.addEventListener('blur',()=>this.marks());this.inp.addEventListener('focus',()=>this.marks());
+  this.q('.play').onclick=()=>this.play();e.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{clearTimeout(this.t);this.run(+b.dataset.i+1);this.inp.focus();if(this.cyc)this.selCall()});
+  this.run(hold)}
+ reset(){this.who='(none)';this.log=[['r','10:41:05  RSP   SWA312  Descend and maintain 4,000'],['c','10:41:22  CMD   AB  UAL88  CM 100'],['r','10:41:22  RSP   UAL88  Climb and maintain 10,000']];this.inp.value='';this.pop=null;this.cyc=null;this.stat='';this.sentTo=null;this.q('.cur').hidden=true;this.draw()}
+ match(t){t=t.toUpperCase();return this.list.includes(t)?[t]:this.list.filter(c=>c.includes(t))}
+ parts(){const v=this.inp.value,i=v.indexOf(' ');return i<0?[v,'']:[v.slice(0,i),v.slice(i)]}
+ edited(){this.cyc=null;const v=this.inp.value,[w,rest]=this.parts();this.pop=null;
+  if(v&&!v.includes(' ')){const m=this.match(w);if(m.length)this.pop={k:'type',m,s:0}}else if(/^\s+(fh|h)\b/i.test(rest))this.pop={k:'sig'};this.draw()}
+ setWord(c){this.inp.value=c+this.parts()[1];this.inp.setSelectionRange(this.inp.value.length,this.inp.value.length)}
+ selCall(){if(document.activeElement===this.inp)this.inp.setSelectionRange(0,this.parts()[0].length)}
+ send(){const [w,rest]=this.parts(),cmd=rest.trim();if(!w)return;const m=this.match(w);this.pop=null;
+  if(m.length>1&&cmd){this.typed=w;this.stat='"'+w.toUpperCase()+'" matches multiple aircraft: '+m.join(', ');this.links=null;
+   if(this.mode==='A')this.pop={k:'pick',m,s:0};
+   if(this.mode==='B'){this.cyc={m,i:0};this.fill()}
+   if(this.mode==='C')this.links=m;this.draw();return}
+  if(m.length!==1){this.stat='No aircraft matched';this.links=null;this.draw();return}
+  this.who=m[0];this.cyc=null;this.links=null;this.stat='';
+  if(cmd){this.sentTo=m[0];this.log.push(['c','10:41:40  CMD   AB  '+m[0]+'  '+cmd.toUpperCase()]);const h=/^f?h\s*(\d+)/i.exec(cmd);if(h)this.log.push(['r','10:41:40  RSP   '+m[0]+'  Fly heading '+h[1]])}
+  this.inp.value='';this.draw()}
+ fill(){const {m,i}=this.cyc;this.setWord(m[i]);this.selCall();this.stat=this.typed.toUpperCase()+': '+m[i]+', '+(i+1)+' of '+m.length+' · Tab for '+m[(i+1)%m.length]+' · Enter sends'}
+ key(k,shift){const p=this.pop;
+  if(p&&p.m){
+   if(k==='ArrowDown'||k==='ArrowUp'){p.s=Math.max(0,Math.min(p.m.length-1,p.s+(k==='ArrowDown'?1:-1)));this.draw();return true}
+   if(k==='Tab'){this.setWord(p.m[p.s]);this.pop=null;this.stat='';this.draw();return true}
+   if(p.k==='pick'&&/^[1-9]$/.test(k)&&+k<=p.m.length){this.pick(+k-1);return true}
+   if(k==='Enter'){this.pick(p.s);return true}}
+  if(k==='Enter'){this.send();return true}
+  if(k==='Tab'&&this.cyc){const c=this.cyc;c.i=(c.i+(shift?c.m.length-1:1))%c.m.length;this.fill();this.draw();return true}
+  if(k==='Tab')return true;
+  if(k==='Escape'){if(p)this.pop=null;else if(this.cyc){this.setWord(this.typed);this.cyc=null;this.stat=''}else{this.inp.value='';this.who='(none)';this.links=null}this.draw();return true}
+  return false}
+ pick(i){this.setWord(this.pop.m[i]);this.pop=null;this.send()}
+ link(c){this.setWord(c);this.links=null;this.stat='';this.pop=null;this.draw()}
+ marks(){const f=this.q('.fakesel'),on=this.cyc&&document.activeElement!==this.inp;f.hidden=!on;if(on){f.textContent=this.parts()[0];f.style.left='133px'}}
+ draw(){this.q('.term').innerHTML=this.log.map(l=>'<div class="'+(l[0]==='c'?'c':'')+'">'+esc(l[1])+'</div>').join('');this.q('.who').textContent=this.who;
+  const s=this.q('.stat');if(this.links){s.innerHTML=esc('"'+this.typed.toUpperCase()+'" matches multiple aircraft: ')+this.links.map(c=>'<a data-c="'+c+'">'+c+'</a>').join(', ');s.querySelectorAll('a').forEach(a=>{a.onmousedown=e=>e.preventDefault();a.onclick=()=>{this.link(a.dataset.c);this.inp.focus()}})}else s.textContent=this.stat;
+  const o=this.q('.pop'),p=this.pop;o.hidden=!p;o.classList.toggle('sig',!!p&&p.k==='sig');
+  if(p&&p.k==='sig')o.innerHTML='<span class="mono">FH <i>[heading]</i></span><div>Fly assigned heading</div>';
+  if(p&&p.m){o.innerHTML=p.m.map((c,i)=>'<div class="r'+(i===p.s?' sel':'')+'" data-i="'+i+'">'+(p.k==='pick'?'<span class="n mono">'+(i+1)+'</span>':'')+'<b>'+c+'</b><span>'+AC[c][0]+'</span>'+(p.k==='pick'?'<span>'+AC[c][1]+'</span>':'')+(i===p.s?'<em>'+(p.k==='pick'?'Enter sends':'Tab to accept')+'</em>':'')+'</div>').join('');
+   o.querySelectorAll('.r').forEach(r=>{r.onmousedown=e=>e.preventDefault();r.onclick=()=>{const i=+r.dataset.i;if(p.k==='pick')this.pick(i);else{p.s=i;this.key('Tab')}}})}
+  this.marks()}
+ do(a){const c=this.q('.cur');c.hidden=true;if(a==='type'){this.inp.value='1225 fh 270';this.edited()}else if(a.startsWith('click:')){const l=this.q('.stat a[data-c="'+a.slice(6)+'"]'),r=l.getBoundingClientRect(),s=this.q('.stage').getBoundingClientRect();c.style.left=r.left-s.left+r.width/2+'px';c.style.top=r.top-s.top+r.height/2+'px';c.hidden=false;this.link(a.slice(6))}else this.key(a)}
+ mark(n){this.el.querySelectorAll('[data-i].on').forEach(b=>b.classList.remove('on'));if(n)this.q('.steps [data-i="'+(n-1)+'"]').classList.add('on')}
+ run(n){this.reset();for(let i=0;i<n;i++)this.do(this.steps[i][1]);this.mark(n)}
+ play(){clearTimeout(this.t);this.reset();this.mark(0);this.inp.focus();const text='1225 fh 270';let n=0,k=0;
+  const go=()=>{if(k<text.length){this.inp.value=text.slice(0,++k);this.edited();if(k===text.length){n=1;this.mark(1)}this.t=setTimeout(go,k===text.length?900:110);return}
+   if(n>=this.steps.length)return;this.do(this.steps[n][1]);this.mark(++n);this.t=setTimeout(go,1100)};this.t=setTimeout(go,300)}
+}
+window.cmds={};
+for(const d of LANES){const s=document.createElement('section');s.className='lane';s.id='lane-'+d.id;s.innerHTML='<h2>'+d.h+'</h2><p>'+d.what+'</p><div class="grid"></div>';document.getElementById('lanes').append(s);const g=s.querySelector('.grid');
+ cmds[d.id]=[new Cmd(g,d.id,TWO,'Two aircraft match',d.two,d.hold[0]),new Cmd(g,d.id,FIVE,'Five aircraft match',d.five,d.hold[1]),new Cmd(g,d.id,TWO,'Escape',d.esc,d.hold[2])];
+ const n=document.createElement('div');n.className='note';n.innerHTML='<p>'+d.escText+'</p><p>'+d.keys+'</p><p class="awk">'+d.awk+'</p>';g.append(n)}
+</script></body></html>
