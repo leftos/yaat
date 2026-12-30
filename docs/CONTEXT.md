@@ -511,6 +511,10 @@ A push accepted past an aircraft at its stand at less than the usual 25 ft, down
 **Turned stop**:
 A push onto a taxiway moved to another stop on it to clear an aircraft at its stand, which leaves the nose 45° or more off the usual push's; the readback says `(ends facing north, not south, to clear …)` (docs/ground/pushback.md).
 
+**Tug move**:
+An aircraft moved by a tug, off its stand or from where it stopped on a taxiway: every `PUSH` form, `PUSHM` and `PUSHP`. It is planned as a chain of pushes (tail first) and pulls (nose first), each flown by its own `PushbackPhase` (docs/ground/pushback.md).
+_Avoid_: taxi (an aircraft under tow follows no taxi route)
+
 **Aimed line over a fillet**:
 The straight a taxi flies in place of a fillet's curve when a node-aimed entry-alignment arc rolls out pointing at the fillet's far node from off the curve: from where the aircraft stands straight to that node (`GroundNavigator.InstallAimedLineOverFillet`, docs/ground/navigator.md). It survives a snapshot (`GroundNavigatorDto.OnAimedLineOverFillet`).
 _Avoid_: lead-in (a lead-in is the along-tangent shortfall before a curve the aircraft is flying)

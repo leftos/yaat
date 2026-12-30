@@ -507,9 +507,9 @@ public sealed class TaxiingPhase : Phase
             CanonicalCommandType.Speed or CanonicalCommandType.ResumeNormalSpeed => CommandAcceptance.Allowed,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            // Still on its stand, it is pushed as from any gate (AtParkingPhase.CanAcceptCommand).
-            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast when WaitsOnStand =>
-                CommandAcceptance.ClearsPhase,
+            // Still on its stand, it is pushed as from any gate; a PUSHP away from it is its handler's to judge.
+            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback when WaitsOnStand => CommandAcceptance.ClearsPhase,
+            CanonicalCommandType.PushbackPast => WaitsOnStand ? CommandAcceptance.ClearsPhase : CommandAcceptance.Allowed,
             CanonicalCommandType.PushbackMulti or CanonicalCommandType.ForcedPushbackMulti when WaitsOnStand => CommandAcceptance.Allowed,
             _ => CommandAcceptance.Rejected("aircraft is taxiing; only HOLD/RES, CROSS, HS, SPD, or FOLLOWG apply, or issue a new TAXI"),
         };

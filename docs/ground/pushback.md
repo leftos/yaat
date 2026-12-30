@@ -19,6 +19,7 @@ Core code:
 | `PushbackPhase` | `src/Yaat.Sim/Phases/Ground/PushbackPhase.cs` | Flies one `TugMove`. `FlightPhysics.UpdatePosition` displaces the aircraft along `Ground.PushbackTrueHeading` (tail-first) when that field is set, along the nose otherwise. |
 | `GroundCommandHandler.TryPushback` / `TryPushbackMulti` / `TryAmendPushback` / `InstallTugMove` | `src/Yaat.Sim/Commands/GroundCommandHandler.cs` | Resolves the command's targets to goals, plans, installs one phase per move plus the terminus phase. |
 | `GroundCommandHandler.TryPushbackPast` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushPast.cs` | `PUSHP`: resolves X and the stop past it, builds the leg chain along the push taxiway, installs the tow ([Push past a point](#push-past-a-point--pushp)). |
+| `GroundCommandHandler.PushPastPhaseRefusal`, `EndTaxiForPush` | `src/Yaat.Sim/Commands/GroundCommandHandler.PushTaxiing.cs` | Which aircraft states a `PUSHP` starts from, and what it ends on an aircraft that taxied. |
 | `GroundOutline` | `src/Yaat.Sim/GroundOutline.cs` | The plan-view outline the conflict detector sweeps against parked neighbours. |
 
 The client's ground view plans the same way for its "Push route…" preview ([ground-rendering.md](../ground-rendering.md)): `TugMovePlanner.Plan` on the client's copy of the layout, with the same parked neighbours, so the preview draws the path the aircraft will fly and refuses what the server would refuse, in the same words.
@@ -28,6 +29,8 @@ The client's ground view plans the same way for its "Push route…" preview ([gr
 A pushback happens in the **nonmovement area** (ramp/apron), under the tug and ramp control, along ramp lead lines — not along ATC-controlled taxiway centerlines (7110.65 §3-7-2 NOTE 2; PCG *movement area* excludes ramps).
 
 Modeling it as a tail-first A\* taxi over the movement-area graph is wrong: it can route the aircraft onto a real taxiway and back to reach a ramp spot. A tug move goes **directly** to its goal, and the flown-path check refuses one that would put the aircraft on pavement it was not sent to.
+
+A `PUSHP` given to an aircraft on a taxiway is on the movement area, so it needs ATC approval there, unlike a push on the ramp.
 
 > This was GitHub issue #233: `PUSH $5A` at SFO gate D2 graph-routed ~999 ft down taxiway T5 onto taxiway Alpha and reversed back — instead of the 529 ft direct reverse.
 
@@ -472,11 +475,21 @@ The handler resolves everything the planner then flies, so it can refuse in its 
 - Each leg but the last ends at its turn's lead point, R·tan(θ/2) short of the bend node (R the tow's routine turn radius, θ the turn onto the next leg), so the turn's arc is centred on the corner. When the join's own stretch to its lead point is shorter than the tow's line capture, the tow starts on the next leg's line. A leg shorter than the leads of the turns into and out of it is still flown, with a logged warning.
 - The last leg is judged by the stop-overshoot rule a faced goal's move onto its stop is (`TugPlanBuilder.LineStopDropReason`, `PastStopReason`): a last leg that ends more than `StopOvershootToleranceFt` (3 ft) past the stop drops the candidate, so with none left the planner refuses (`Unable, cannot line up on taxiway A from here`). A stop just round a bend, too close for the last leg to line up before it, is refused this way (SFO E9 `PUSHP T6 #523 SW`).
 
-**Readback and notes.** `Push onto A, past G, face north`; the pilot says the same, except that a node has no name a pilot says, so its past clause is RPO-only (`PushReadbackPhrases.FromCommand(PushbackPastCommand)`).
+**Readback and notes.** `Push onto A, past G, face north`, or `Push back on A, past G, face north` when the aircraft is off its stand and already on A (within `OnPushTaxiwayFt` of its line); a push queued behind a `WAIT` or a condition reads `push onto`. The pilot says the same, except that a node has no name a pilot says, so its past clause is RPO-only (`PushReadbackPhrases.FromCommand(PushbackPastCommand)`).
 
 RPO notes: `(nose N ft past G)` (the nose's perpendicular distance from X's clearance line at the end) or `(nose N ft clear of G)`, `(past point projected onto A)`, `(tows N ft; long push)` (`TugLongTowWarning`: the whole planned tow, stop included, past `LongPushToTaxiwayFt`), and `(stops in taxiway B's clearance)` (`TugStopsInTaxiwayClearanceWarning`: another movement-area taxiway meeting the push taxiway has its junction within its half object-free width of the stopped airframe).
 
-**Acceptance.** `AtParkingPhase` and `HoldingAfterPushbackPhase` take it (`PushPastPhaseRefusal`); `HoldingInPositionPhase` lets it through (it clears, then the handler judges) and the handler refuses `Pushback requires aircraft to be at parking`, as it does from any other phase off the stand; `PushbackPhase` lets it through for the handler to refuse `Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`, and `TugReleasePhase` refuses `Unable, tug stopping`. A scenario's scripted `PUSHP` that falls due mid-tow is held until the tow ends when a scripted clearing command is already held behind the tow, like a command the pushback refuses; a lone scripted `PUSHP` still fires and is refused mid-tow. It is a fresh ground-movement clearance (`IsFreshGroundMovementClearance`) and ends holding after pushback on the taxiway.
+**Acceptance.** `PushPastPhaseRefusal` (`GroundCommandHandler.PushTaxiing.cs`) takes it from `AtParkingPhase`, `HoldingAfterPushbackPhase`, a `TaxiingPhase` and a `HoldingInPositionPhase`. The phase gate lets it through in each, so the handler answers.
+
+A taxiing aircraft must be at rest (`TugReleasePhase.AtRestKts`), held or not: a rolling one is refused `Unable, still taxiing; HOLD first`. One holding in position with any part of its body over a runway's pavement, and one holding short, crossing, after a runway exit, following or lined up, is refused `Unable, cannot push from here`. Any other state off the stand is refused `Pushback requires aircraft to be at parking`.
+
+During a tow the handler refuses `Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`, and during the tug's release `Unable, tug stopping`.
+
+From a taxi or a hold in position, an accepted push ends what the aircraft was cleared to do (`EndClearancesForPush`). A stored takeoff, line-up or landing clearance is dropped with the old phase list and named as a `TAXI` names it (`(dropped: takeoff clearance for 28R)`). `EndTaxiForPush` ends the taxi route with its hold shorts, the commanded speed and expedite, and the `HOLD` or `GIVEWAY`, under which the tug would never steer. The answer then ends `(taxi route cleared)` when there was a route. A refusal, the planner's included, leaves the hold, the route and the phase as they were. The tug is there at once.
+
+Such a tow starts off a stand, so it has no ramp priority (`HasRampPriority`) and no stand to return to (`TowedFromStand` is null). It ends holding after pushback, as every `PUSHP` does. Traffic behind it on the taxiway stops it short under the ordinary rules. `PUSH` and `PUSHM` keep refusing a taxiing aircraft.
+
+A scenario's scripted `PUSHP` that falls due mid-tow is held until the tow ends when a scripted clearing command is already held behind the tow, like a command the pushback refuses; a lone scripted `PUSHP` still fires and is refused mid-tow. It is a fresh ground-movement clearance (`IsFreshGroundMovementClearance`) and ends holding after pushback on the taxiway.
 
 The tow keeps its plan: `PushbackPhase.KeptPlan` is `PushPlanKind.PushPast`, and a `PUSH FACE`/`TAIL` amendment mid-tow is refused `Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out` (forced and marked-point tows have their own sentences). `KeptPlan` replaced the boolean `KeepsItsPlan` in snapshot schema 57.
 

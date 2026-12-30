@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests.ControllerAi;
 /// The Ground brain's decision rules, each driven by hand over a real engine: the rule sees the world through a
 /// recording sink, the test dispatches what the rule issued itself.
 /// </summary>
-public class GroundRulesTests
+public partial class GroundRulesTests
 {
     private const string TwoAircraftOnFinalTemplate = """
         {
@@ -775,40 +775,6 @@ public class GroundRulesTests
         rule.Evaluate(probe.Scope(world, now));
         rule.Evaluate(probe.Scope(world, now + AiPacing.ThinkMaxSeconds));
         return Assert.Single(probe.Sink.Issued);
-    }
-
-    /// <summary>
-    /// A B738 under a tug push, not in the engine, at <paramref name="at"/> on <paramref name="airportId"/>'s ground: pushed
-    /// off <paramref name="pushedBackFrom"/> (null for a tow from a non-stand origin), its push leg running 300 ft south.
-    /// </summary>
-    private static AircraftState Pusher(AirportGroundLayout layout, string airportId, LatLon at, string? pushedBackFrom)
-    {
-        LatLon legEnd = GeoMath.ProjectPoint(at, new TrueHeading(180), 300.0 / GeoMath.FeetPerNm);
-        var pusher = new AircraftState
-        {
-            Callsign = "N8PSH",
-            AircraftType = "B738",
-            Position = at,
-            TrueHeading = new TrueHeading(0),
-            IsOnGround = true,
-            AirportId = airportId,
-            IndicatedAirspeed = 3,
-            Phases = new PhaseList(),
-        };
-        pusher.Phases.Add(
-            new PushbackPhase
-            {
-                Move = TugMove.ToPoint(PushbackLegKind.Push, legEnd),
-                PlannedEnd = legEnd,
-                StartsAtStand = pushedBackFrom is not null,
-                ContinuesIntoNextMove = false,
-                ContinuesStandPushOff = false,
-            }
-        );
-        pusher.Phases.Start(CommandDispatcher.BuildMinimalContext(pusher, ActiveRunways.Empty, layout));
-        pusher.Ground.PushedBackFrom = pushedBackFrom;
-        pusher.Ground.PushbackTrueHeading = new TrueHeading(180);
-        return pusher;
     }
 
     /// <summary>Ticks the stand call, the aircraft's open pushback request: 5 s after spawn, later when another call holds the pacing slot.</summary>

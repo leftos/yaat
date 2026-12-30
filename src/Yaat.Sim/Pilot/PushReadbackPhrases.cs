@@ -244,8 +244,13 @@ internal static class PushReadbackPhrases
     /// tail south</c>. A node is no name a pilot says, so its past clause is on the terminal only: the spoken text is
     /// "push onto yankee, face north".
     /// </summary>
-    internal static PushWords FromCommand(PushbackPastCommand push) =>
-        PushWords.Plain("push onto ") + PushWords.Taxiway(push.Taxiway) + PastWords(push) + Orientation(push.Facing, push.IsTail);
+    internal static PushWords FromCommand(PushbackPastCommand push) => PastClause("push onto ", push);
+
+    /// <summary>The same sentence for a crew already on the taxiway: <c>push back on A, past G, face north</c>.</summary>
+    internal static PushWords BackOn(PushbackPastCommand push) => PastClause("push back on ", push);
+
+    private static PushWords PastClause(string verb, PushbackPastCommand push) =>
+        PushWords.Plain(verb) + PushWords.Taxiway(push.Taxiway) + PastWords(push) + Orientation(push.Facing, push.IsTail);
 
     private static PushWords PastWords(PushbackPastCommand push) =>
         push switch

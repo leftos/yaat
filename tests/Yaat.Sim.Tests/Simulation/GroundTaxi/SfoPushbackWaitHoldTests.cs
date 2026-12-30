@@ -376,10 +376,9 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
     /// ALLOWED so its handler can refuse a live <c>PUSHP</c> in its own words ("cannot change a tow under way"), which
     /// means a scripted one dispatched mid-tow is refused and lost — the same trap the <c>HS</c> row above pins. Here it
     /// rides ahead of a held TAXI in the deferral list and waits the tow out. The release follows timer expiry, so it is
-    /// released after the clearing TAXI, not before it, and is judged from the pose that command left: the handler reads
-    /// the taxiing phase itself and refuses "Pushback requires aircraft to be at parking" (the phase's own "aircraft is
-    /// taxiing" answer is never consulted, because the tower handler claims the verb first). The hold only keeps the
-    /// PUSHP from being refused mid-tow out of order.
+    /// released after the clearing TAXI, not before it, and is judged from the pose that command left: the taxi has
+    /// not rolled yet, so the push is planned from there, and the planner refuses it because it would run past T7A. The hold
+    /// only keeps the PUSHP from being refused mid-tow out of order.
     /// </summary>
     [Fact]
     public void ScriptedPushp_ReadyMidTowBesideAHeldTaxi_IsHeldUntilTheTowEnds()
@@ -410,7 +409,7 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
 
         int refusal = run.Deferred.FindIndex(e =>
             e.Message.Contains("could not apply", StringComparison.OrdinalIgnoreCase)
-            && e.Message.Contains("Pushback requires aircraft to be at parking", StringComparison.Ordinal)
+            && e.Message.Contains("Unable, the move to taxiway T7A would take the aircraft", StringComparison.Ordinal)
         );
         Assert.True(
             refusal > pushPastDispatch,

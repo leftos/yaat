@@ -11,6 +11,7 @@
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 - An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
 - When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
+- PUSHP also moves an aircraft stopped on a taxiway back past a point behind it, so two aircraft standing nose to nose can be separated.
 
 ### Changed
 

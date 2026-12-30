@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <summary>
 /// <c>PUSHP</c> is judged in every ground state where <c>PUSH</c> is, on the real SFO layout: after a push it plans a new
 /// tow, during a tow it is refused in its own words, during the tug's release it is refused "tug stopping", and holding in
-/// position it is refused as a push not at parking. A <c>PUSH FACE</c> during a <c>PUSHP</c> tow is refused in words that
+/// position on a taxiway it plans a tow. A <c>PUSH FACE</c> during a <c>PUSHP</c> tow is refused in words that
 /// name the push past a point, and a tow restored from a snapshot taken mid-push still refuses it so.
 /// </summary>
 public class PushPastAcceptanceTests(ITestOutputHelper output)
@@ -115,19 +115,34 @@ public class PushPastAcceptanceTests(ITestOutputHelper output)
         Assert.Equal("Unable, tug stopping", again.Message);
     }
 
+    /// <summary>
+    /// Holding in position on A at G, facing north with no taxi route, the aircraft is pushed back past BC behind it, and the
+    /// answer names no route dropped.
+    /// </summary>
     [Fact]
-    public void Pushp_HoldingInPosition_IsRefusedAsNotAtParking()
+    public void Pushp_HoldingInPositionOnATaxiway_PushesBackPastThePoint()
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
         {
             return;
         }
 
-        SfoGroundHarness.SpawnAtSpot(ground, Pusher, Narrowbody, "2");
-        CommandResult result = ground.Engine.SendCommand(Pusher, Pushp);
+        GroundNode junction = ground.Layout.FindStraightIntersectionNodes("A", "G")[0];
+        double northDeg = AirportGroundLayout.GetEdgeBearingForTaxiway(junction, "A", 0.0) ?? throw new InvalidOperationException("no A edge at G");
+        AircraftState aircraft = SfoGroundHarness.SpawnAt(
+            ground,
+            Pusher,
+            Narrowbody,
+            (junction, new TrueHeading(northDeg)),
+            new HoldingInPositionPhase()
+        );
+        CommandResult result = ground.Engine.SendCommand(Pusher, SecondPushp);
+        output.WriteLine($"{SecondPushp} holding in position: {result.Success} \"{result.Message}\"");
 
-        Assert.False(result.Success, result.Message);
-        Assert.Equal("Pushback requires aircraft to be at parking", result.Message);
+        Assert.True(result.Success, result.Message);
+        Assert.DoesNotContain("taxi route cleared", result.Message);
+        Assert.IsType<PushbackPhase>(aircraft.Phases!.CurrentPhase);
+        Assert.True(FlyToRest(ground.Engine) > 0, "the tow never came to rest");
     }
 
     [Fact]

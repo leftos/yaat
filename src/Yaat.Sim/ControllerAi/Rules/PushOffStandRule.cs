@@ -267,12 +267,14 @@ public sealed class PushOffStandRule : IDecisionRule
     }
 
     /// <summary>
-    /// The lane a pusher is in: the lead-out lane of the stand it pushed from (or is still parked on, its push issued but
-    /// not started), else the nearest taxi edge's name, else null.
+    /// The lane a pusher is in: the lead-out lane of the stand its tow started at (or it is still parked on, its push issued but
+    /// not started), else the nearest taxi edge's name, else null. <see cref="AircraftGroundOps.PushedBackFrom"/> outlives the
+    /// taxi after that push, so it counts only while the tow itself started at a stand.
     /// </summary>
     private static string? PusherLane(AirportGroundLayout layout, AircraftState pusher)
     {
-        string? origin = pusher.Ground.PushedBackFrom ?? ((pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : null);
+        string? towStand = (pusher.Ground.TowedFromStand is null) ? null : pusher.Ground.PushedBackFrom;
+        string? origin = towStand ?? ((pusher.Phases?.CurrentPhase is AtParkingPhase) ? pusher.Ground.ParkingSpot : null);
         if ((origin is { Length: > 0 }) && (layout.FindParkingByName(origin) is { } originNode))
         {
             return RampLaneReposition.LeadOutLane(originNode);

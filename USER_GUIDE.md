@@ -1181,11 +1181,17 @@ The preview is planned by the same code the simulator runs, so what you see is w
 
 Right-clicking the last point's marker opens the same menu with **Send route** at the top. Right-click a new point (or Shift+right-click) to add it and send: one point sends a plain `PUSH` to it (`PUSH $7A`, `PUSH @B12`, `PUSH #1926`, `PUSH $7A/PULL`), two or more send `PUSHM`; Escape cancels. On an aircraft already under tow (Pushing back) one point sends `PUSHM` too, since `PUSH` is refused mid-tow: the tug re-plans from where it is to that point.
 
-**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft or one holding after a pushback) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
+**Push past a point.** `PUSHP A G N` (typed, from a parked aircraft, one holding after a pushback or one stopped on a taxiway) pushes the aircraft onto taxiway A and on along it until the whole aircraft is past G, then stops facing north: the taxiway, the point (a crossing taxiway, `$spot`, `@gate` or `#node`) and the facing, in that order. The facing takes `N`, `FACE N`, `TAIL S`, `>N` or `<S` with a cardinal, and lines up along whichever way A runs.
 
 The tow follows A's bends in straight legs and ends lined up with its centreline.
 
 It takes no `/PUSH`, `/PULL` or forced form. Once under way it is not changed by another `PUSH` (`Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out`) or a `PUSH FACE`/`TAIL` (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`).
+
+**Push a taxiing aircraft back.** To move an aircraft back along the taxiway it is on, say to clear two that met head-on, give it `HOLD`, wait until it has stopped, then `PUSHP` with its own taxiway, a point behind it and the way it faces now. A rolling aircraft answers `Unable, still taxiing; HOLD first`; one at a runway, lined up or following answers `Unable, cannot push from here`. A crew already on the taxiway reads back `push back on A, past G, face north`.
+
+The tug is there at once. The push ends the hold and the taxi route, and the answer ends `(taxi route cleared)`. A takeoff, line-up or landing clearance it was holding ends too and is named, as in `(dropped: takeoff clearance for 28R)`. A refused push changes nothing. `PUSH` and `PUSHM` still need a parked aircraft or one holding after a pushback.
+
+Before you push it, hold the other aircraft too and look at who is behind the one you push. When the push is done, give a new `TAXI` with the runway.
 
 **Push notes on the terminal.** A push to a spot, gate or node keeps the whole aircraft — nose, tail and wingtips — clear of the taxiways behind the alley (outside each taxiway's object-free area, the zone taxiing traffic on it needs clear), and a push off a gate onto a spot usually goes straight back along the lead-in line, pivots onto the spot's lane and pulls forward onto the mark.
 
@@ -1215,6 +1221,7 @@ When a push accepts something you may want to know about, its readback on the te
 | `(taxiway A is 1300 ft away; long push)` | `PUSH A …` has to tow more than 500 ft across the ramp before the aircraft is lined up on A. | Check you meant A; the push is flown as given. |
 | `(nose 173 ft past G)` / `(nose 173 ft clear of G)` | A `PUSHP`: how far the nose ends past the point's clearance line, or `clear of` it when the aircraft was already past the point and never passes it. `(past point projected onto A)` follows when the point was not on A and was projected onto it. | Check that is the stop you meant. |
 | `(tows 700 ft; long push)` / `(stops in taxiway B's clearance)` | A `PUSHP` tows more than 500 ft in all, or its stop leaves the aircraft inside another taxiway's clearance. | Check the point and the taxiway; the push is flown as given. |
+| `(taxi route cleared)` | A `PUSHP` moved an aircraft that was taxiing: its route and hold shorts are gone. | Give it a new `TAXI` after the push. |
 | `(waits at the gate for SKW3398)` | The push is planned past an aircraft that can move off and waits on its stand for it (see above). A forced push never says it. | Nothing, or `BREAK` to push now, or `PUSHF` to force it. |
 | `(holds short of SKW3398)` | A plain push (not `PUSHF` / `PUSHMF`), or a push to a taxiway, spot or gate, or a `PUSHM`, is planned past an aircraft that is holding after its own push or held; the tug stops short of that aircraft until it moves. One note per aircraft. | Check the push is what you meant; `PUSHF` / `PUSHMF` force the path past the aircraft. |
 | `(passes close to UAL300 at F10)` | No path keeps 25 ft from UAL300, parked at F10, so the push passes it as close as 10 ft and goes on past it. | Nothing, if that is acceptable; otherwise move the aircraft or choose another push. |

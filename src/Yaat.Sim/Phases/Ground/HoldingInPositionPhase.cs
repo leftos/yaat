@@ -189,7 +189,7 @@ public sealed class HoldingInPositionPhase : Phase
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is holding position on the taxiway; issue RES, HS, a new TAXI/PUSH/ATXI/LAND/LUAW, or DEL"),
+            _ => CommandAcceptance.Rejected("aircraft is holding position on the taxiway; issue RES, HS, a new TAXI/PUSHP/ATXI/LAND/LUAW, or DEL"),
         };
     }
 
