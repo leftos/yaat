@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Yaat.Sim.Weather;
 
 namespace Yaat.Sim;
 
@@ -15,6 +16,14 @@ public class WeatherTimeline
 
     [JsonPropertyName("periods")]
     public List<WeatherPeriod> Periods { get; set; } = [];
+
+    /// <summary>
+    /// <see cref="WeatherProfile.WindDirectionsAreTrue"/> for every period's layers: each profile the timeline collapses to
+    /// carries it. Left out of the JSON while false.
+    /// </summary>
+    [JsonPropertyName(WindFrameMark.PropertyName)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WindDirectionsAreTrue { get; set; }
 
     /// <summary>
     /// Returns an interpolated <see cref="WeatherProfile"/> for the given elapsed simulation time.
@@ -83,6 +92,7 @@ public class WeatherTimeline
             WindLayers = interpolatedLayers,
             Metars = activePeriod.Metars,
             ParsedMetarOverrides = metarOverrides,
+            WindDirectionsAreTrue = WindDirectionsAreTrue,
         };
     }
 
@@ -233,6 +243,7 @@ public class WeatherTimeline
                 Precipitation = period.Precipitation,
                 WindLayers = period.WindLayers,
                 Metars = period.Metars,
+                WindDirectionsAreTrue = WindDirectionsAreTrue,
             };
         }
 

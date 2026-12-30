@@ -3,17 +3,18 @@ namespace Yaat.Sim;
 /// <summary>
 /// A wind observation assembled from the simulated instantaneous field, mirroring how an
 /// ASOS forms one: mean direction/speed over the trailing 2-minute window, peak/lull over
-/// the trailing 10-minute window, on a 5-second sample grid. Directions are degrees
-/// MAGNETIC (the wind-layer convention); the METAR issuer converts to true at encoding
-/// time. The direction-variability envelope is not part of the observation — the bounded
+/// the trailing 10-minute window, on a 5-second sample grid. Directions are degrees in
+/// the frame of the weather's own layers: true when it is marked
+/// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>), else magnetic; the METAR issuer
+/// reports them true at encoding time. The direction-variability envelope is not part of the observation — the bounded
 /// noise's envelope IS the authored layer arc, which a finite sample only ever
 /// under-estimates, so the issuer codes dddVddd/VRB from the authored amplitudes instead.
 /// </summary>
 public sealed record ObservedWind(
-    double MeanDirectionMagDeg,
+    double MeanDirectionDeg,
     double MeanSpeedKts,
     double PeakSpeedKts,
-    double PeakDirectionMagDeg,
+    double PeakDirectionDeg,
     double PeakElapsedSeconds,
     double LullSpeedKts
 );

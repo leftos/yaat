@@ -1752,13 +1752,16 @@ public static class ApproachCommandHandler
     /// </summary>
     private static List<RunwayInfo> RankLandingEnds(IEnumerable<RunwayInfo> ends, AircraftState aircraft, DispatchContext ctx)
     {
-        SurfaceWind? wind = RunwayInUseResolver.SampleWind(ctx.Weather);
+        List<RunwayInfo> candidates = [.. ends];
+        LatLon? airport = candidates.Count > 0 ? new LatLon(candidates[0].ThresholdLatitude, candidates[0].ThresholdLongitude) : null;
         DateTime modelDate = ctx.SessionStartUtc.Date;
+        SurfaceWind? wind = RunwayInUseResolver.SampleWind(ctx.Weather, airport, modelDate);
         double limit = FacilityRunwayKnowledge.IsWet(ctx.Weather) ? RunwayUsabilityGate.MaxTailwindKtWet : RunwayUsabilityGate.MaxTailwindKtDry;
         SurfaceWind? steadyWind = (wind is { Variable: false } && (wind.EffectiveSpeedKt >= RunwayInUseResolver.CalmWindBelowKt)) ? wind : null;
         return
         [
-            .. ends.Where(end => (wind is null) || (wind.WorstTailwindOn(MagneticHeading(end, modelDate)) <= limit))
+            .. candidates
+                .Where(end => (wind is null) || (wind.WorstTailwindOn(MagneticHeading(end, modelDate)) <= limit))
                 .OrderByDescending(end => steadyWind is null ? 0 : Math.Round(steadyWind.HeadwindOn(MagneticHeading(end, modelDate))))
                 .ThenBy(end => aircraft.TrueTrack.AbsAngleTo(end.TrueHeading))
                 .ThenByDescending(end => end.PavementLengthFt),

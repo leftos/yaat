@@ -750,7 +750,10 @@ public sealed class HoldingPatternPhase : Phase
         return new TrueHeading(_outboundHeading.Degrees - (TripleDriftFactor * inboundWca));
     }
 
-    /// <summary>The wind at the aircraft's position and altitude, with its cached declination turning a gridded wind magnetic.</summary>
+    /// <summary>
+    /// The wind at the aircraft's position and altitude. Its cached declination turns a gridded wind magnetic, but in weather whose
+    /// directions are true (<see cref="WeatherProfile.WindDirectionsAreTrue"/>) it stays true.
+    /// </summary>
     private static WindAtAltitude WindAtAircraft(PhaseContext ctx, WeatherProfile weather) =>
         WindInterpolator.GetWindAt(
             weather,

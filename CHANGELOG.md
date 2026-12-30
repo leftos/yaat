@@ -28,6 +28,7 @@
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
 - Completing a callsign by typing in front of it, such as `asa` before `1225`, picks that aircraft, not the first match of the letters typed.
+- Winds blow from their real direction, no longer turned by the magnetic variation; a direction typed into a weather layer is now true, like a METAR.
 
 ## v0.22.2-beta [2026/12/26]
 

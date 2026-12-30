@@ -57,7 +57,7 @@ public class WindCalibrationTests
         WeatherProfile weather = Profile(210, 15, gusts: null, halfSpread: 30);
         List<ObservedWind> observations = ObserveHalfHour(weather);
 
-        double medianDir = Median(observations.Select(o => o.MeanDirectionMagDeg));
+        double medianDir = Median(observations.Select(o => o.MeanDirectionDeg));
         double medianSpeed = Median(observations.Select(o => o.MeanSpeedKts));
 
         Assert.InRange(medianDir, 200, 220);
@@ -150,7 +150,7 @@ public class WindCalibrationTests
             observations,
             o =>
             {
-                Assert.Equal(270, o.MeanDirectionMagDeg, 6);
+                Assert.Equal(270, o.MeanDirectionDeg, 6);
                 Assert.Equal(12, o.MeanSpeedKts, 6);
                 Assert.Equal(12, o.PeakSpeedKts, 6);
                 Assert.Equal(12, o.LullSpeedKts, 6);

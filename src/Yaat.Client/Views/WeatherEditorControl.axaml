@@ -34,7 +34,7 @@
       >
         <DataGrid.Columns>
           <DataGridTextColumn Header="Alt (ft)" Binding="{Binding Altitude}" Width="80" />
-          <DataGridTextColumn Header="Dir (°)" Binding="{Binding Direction}" Width="70" />
+          <DataGridTextColumn Header="Dir (°T)" Binding="{Binding Direction}" Width="70" />
           <DataGridTextColumn Header="Speed (kt)" Binding="{Binding Speed}" Width="80" />
           <DataGridTextColumn Header="Gusts (kt)" Binding="{Binding Gusts}" Width="80" />
           <DataGridTextColumn Header="±Var (°)" Binding="{Binding DirectionVariabilityDeg}" Width="70" />

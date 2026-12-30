@@ -1720,6 +1720,14 @@ The deployment name a server stamps into the recordings it exports (`Yaat:Server
 
 ## Weather
 
+**Surface wind layer**:
+A weather profile's lowest wind layer (layer 0): the wind the ground, the runway in use, the approach-speed additives and the reported METAR read. Live weather builds it from METARs at 0 ft.
+_Avoid_: ground wind
+
+**Wind frame mark**:
+The `windDirectionsAreTrue` property of weather JSON: its wind directions are true. Weather without it holds magnetic numbers and is flown as they stand.
+_Avoid_: true-wind flag, wind version
+
 **Wind grid**:
 A GFS forecast subset (UGRD, VGRD and TMP on isobaric levels over a lat/lon box) that live weather flies above its surface wind layer. It is named by the SHA-256 of its raw GRIB2 bytes (`WeatherProfile.WindGridHash`), so the weather text, a snapshot and a recording all refer to the same grid by that hash, and the bytes live once in `WindGridRegistry` and in the recording archive.
 _Avoid_: GFS layer, forecast layer

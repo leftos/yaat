@@ -664,7 +664,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 | IAS | Indicated airspeed (kts) |
 | Mach | Mach number (shown when applicable) |
 | GS | Ground speed (kts) |
-| Wind | Wind at aircraft altitude (direction/speed) |
+| Wind | Wind at aircraft altitude (direction/speed), direction magnetic |
 | VS | Vertical speed (fpm) |
 | RPO | Assigned controller initials (see [Aircraft Assignments](#aircraft-assignments)) |
 | Owner | Track owner (sector code, e.g., "2B", or callsign). An owner in another facility carries the position symbol the student's scope shows after it, e.g. `3Y(1)`, unless the symbol repeats the owner's first or last letter or digit (a centre sector `C44` stays bare) |
@@ -2544,7 +2544,7 @@ Select a profile and click **Load** (or double-click). Weather is room-level and
 
 The active weather name is shown in the [METAR window](#viewing-metars) header, and the status bar reports each load. Clearing weather reports `Weather cleared` in the status bar.
 
-**Speed note:** Speed commands (`SPD`, `CM`, `DM`) assign [IAS](#glossary) (indicated airspeed). Aircraft ground speed — visible on the radar scope and aircraft grid — is derived from IAS + wind at altitude. Aircraft flying into a headwind show a lower ground speed than their assigned IAS. Aircraft on the ground are unaffected by wind.
+**Speed note:** Speed commands (`SPD`, `CM`, `DM`) assign [IAS](#glossary) (indicated airspeed). Aircraft ground speed — visible on the radar scope and aircraft grid — is derived from IAS + wind at altitude. Aircraft flying into a headwind show a lower ground speed than their assigned IAS. On the ground, wind does not affect an aircraft's movement, but it does affect its liftoff and touchdown speeds.
 
 ### Viewing METARs
 
@@ -2583,7 +2583,7 @@ The **Radar** draws the same precipitation under the ERAM profile, above the bac
 
 The airports fetched are the underlying airports of every STARS facility in your ARTCC's vNAS configuration. When the configuration lists none (as for ZHN), live weather uses the loaded scenario's primary airport alone; with no scenario loaded, the status bar says `No airports found for ARTCC`. When the load finishes the status bar reports the result, for example `Loaded: Live Weather (15:52Z) · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast`.
 
-Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are converted from true to magnetic heading automatically.
+Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are true, as METARs and forecasts give them, and the wind blows from that direction.
 
 Load Live Weather also downloads a NOAA GFS wind grid (0.25° forecast, newest posted cycle, the forecast hour nearest now) covering your ARTCC from NOMADS and sends it to the room, so winds aloft vary across the ARTCC instead of being one set of layers. The status bar shows the download while it runs, and the METAR window's **Winds aloft:** line names the grid's run afterwards (see [Viewing METARs](#viewing-metars)).
 
@@ -2599,6 +2599,8 @@ If the server cannot supply the grid at save time, the file is saved without it 
 
 A file whose grid is not in the file (`grid not in the saved file`), or whose grid the server could not take, loads on its FD winds aloft with the same warning; a file with no FD winds aloft loads on METAR surface winds only, and the warning says so. Loading a saved file that carries a grid reports `Weather loaded: <name> · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast (saved file)` in the status bar.
 
+A live weather file saved with magnetic directions flies as it did when it was saved; the aircraft list, runway selection and re-issued METARs read its numbers as true. Use **Load Live Weather** for current true directions.
+
 ### Weather Editor
 
 ![Weather Timeline Editor](docs/user-guide/img/weather-editor.png)
@@ -2611,6 +2613,8 @@ The editor has two panels:
 
 - **Left panel** — period list. Use **+ Add** to create new periods and **- Remove** to delete the selected one (minimum one period). Each period shows its start time.
 - **Right panel** — selected period details: start time (minutes), transition duration (minutes), precipitation type, wind layers grid (altitude, direction, speed, gusts, ±Var, VRB), and METARs list.
+
+Type a layer's direction as a true direction, as a METAR gives it: the column reads **Dir (°T)**. Every weather you load is read this way, whether it comes from a file, the vNAS data API or the editor.
 
 **Variable wind:** winds are no longer perfectly steady. A layer with **Gusts** produces real gusts — groundspeed readouts wobble, approach speeds rise (pilots fly Vref plus a wind additive on gusty days), headwinds shorten takeoff rolls and landing rollouts — and a **±Var (°)** value makes the direction wander within that arc around the mean (crab hunting on final). Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface.
 

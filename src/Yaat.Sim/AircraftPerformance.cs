@@ -466,9 +466,10 @@ public static class AircraftPerformance
     /// (reported gust minus sustained), total capped at 20 kt. Tailwind never subtracts.
     /// The gust increment comes from the layer's AUTHORED gusts only — pilots fly the
     /// additive from the reported G group, so a spread-only wind with no G group adds
-    /// nothing. The runway heading is true while the layer direction is magnetic, matching
-    /// the sim's existing WCA convention (the declination error in the cosine is small
-    /// for a wind anywhere near the runway axis).
+    /// nothing. The runway heading is true, and so is the layer direction in weather marked
+    /// <see cref="WeatherProfile.WindDirectionsAreTrue"/>. An unmarked layer's magnetic number is read
+    /// as it stands, as the rest of the flight model reads it (the declination error in the cosine is
+    /// small for a wind anywhere near the runway axis).
     /// </summary>
     public static double WindApproachAdditive(WeatherProfile? weather, double runwayTrueHeadingDeg)
     {

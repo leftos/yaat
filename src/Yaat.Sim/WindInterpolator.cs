@@ -8,7 +8,7 @@ public readonly record struct WindAtAltitude(double DirectionDeg, double SpeedKt
 /// <summary>
 /// Where a wind is sampled: the position, and the magnetic declination there (degrees, east positive, as
 /// <see cref="MagneticDeclination.GetDeclination(LatLon, DateTime)"/> gives it) that turns the profile's gridded winds, which
-/// are true, magnetic as its layers are.
+/// are true, magnetic as its layers are. Unused where the layers are true too (<see cref="WeatherProfile.WindDirectionsAreTrue"/>).
 /// </summary>
 public readonly record struct WindSamplePoint(LatLon Position, double DeclinationDeg);
 
@@ -60,9 +60,11 @@ public static class WindInterpolator
     /// <see cref="GetWindAt(WeatherProfile?, double, double, double)"/> at a position. Where the profile's
     /// <see cref="WeatherProfile.WindGrid"/> covers <paramref name="at"/>, the wind comes from a column of the METAR surface
     /// layer (layer 0), placed at the surface datum (<see cref="WeatherProfile.SurfaceElevationFt"/>) rather than its authored
-    /// altitude, and above it the grid's levels there, each turned magnetic with <see cref="WindSamplePoint.DeclinationDeg"/>;
-    /// the FD layers are not used. Grid levels lower than <see cref="GridLevelGroundClearanceFt"/> above the surface's pressure
-    /// altitude (<see cref="SurfacePressureAltitudeFt"/>) are left out: they lie under or too near the ground. A grid level
+    /// altitude, and above it the grid's levels there, each turned magnetic with <see cref="WindSamplePoint.DeclinationDeg"/>
+    /// unless the profile's directions are true (<see cref="WeatherProfile.WindDirectionsAreTrue"/>), when they stay as the
+    /// grid gives them; the FD layers are not used. Grid levels lower than <see cref="GridLevelGroundClearanceFt"/> above the
+    /// surface's pressure altitude (<see cref="SurfacePressureAltitudeFt"/>) are left out: they lie under or too near the
+    /// ground. A grid level
     /// inside the variability taper band (below <see cref="WindVariation.ZeroAmplitudeTopAglFt"/> above the surface) carries
     /// layer 0's gust and direction-spread amplitudes, so the taper alone fades them with height. The altitude interpolation
     /// and the perturbation then run as they do over the layers. With no grid, outside it, or with no grid level kept, the
@@ -70,7 +72,7 @@ public static class WindInterpolator
     /// </summary>
     public static WindAtAltitude GetWindAt(WeatherProfile? profile, WindSamplePoint at, double altitudeFt, double simTimeSeconds, double phaseSeconds)
     {
-        if ((profile is null) || (GridBracket(profile, at, altitudeFt, ColumnFrame.Magnetic) is not { } bracket))
+        if ((profile is null) || (GridBracket(profile, at, altitudeFt, LayerFrame(profile)) is not { } bracket))
         {
             return GetWindAt(profile, altitudeFt, simTimeSeconds, phaseSeconds);
         }
@@ -176,9 +178,9 @@ public static class WindInterpolator
 
     /// <summary>
     /// Returns the mean wind at the given altitude: interpolated between the bracketing layers exactly as
-    /// <see cref="GetWindAt"/> does, without the <see cref="WindVariation"/> perturbation. Direction is magnetic, as the
-    /// layers are. Null profile or empty layers returns zero wind; altitudes outside the layer range clamp to the nearest
-    /// layer.
+    /// <see cref="GetWindAt"/> does, without the <see cref="WindVariation"/> perturbation. Direction is in the
+    /// layers' own frame: true when <see cref="WeatherProfile.WindDirectionsAreTrue"/>, else magnetic. Null profile or empty
+    /// layers returns zero wind; altitudes outside the layer range clamp to the nearest layer.
     /// </summary>
     public static WindAtAltitude GetMeanWindAt(WeatherProfile? profile, double altitudeFt)
     {
@@ -193,7 +195,8 @@ public static class WindInterpolator
     /// <summary>
     /// The mean wind at <paramref name="altitudeFt"/> over the grid column at <paramref name="at"/>, TRUE: the column
     /// <see cref="GetWindAt(WeatherProfile?, WindSamplePoint, double, double, double)"/> samples, with the grid's levels as the
-    /// grid gives them and the METAR surface layer turned true with <see cref="WindSamplePoint.DeclinationDeg"/>. Null where
+    /// grid gives them and the METAR surface layer turned true with <see cref="WindSamplePoint.DeclinationDeg"/> unless it is
+    /// true already (<see cref="WeatherProfile.WindDirectionsAreTrue"/>). Null where
     /// that overload falls back to the layers: no grid, a position outside it, or no grid level kept.
     /// </summary>
     public static WindAtAltitude? GetGriddedMeanWindTrueAt(WeatherProfile profile, WindSamplePoint at, double altitudeFt)
@@ -233,14 +236,17 @@ public static class WindInterpolator
         True,
     }
 
+    /// <summary>The frame the profile's layers are in, which a sample over its grid column keeps.</summary>
+    private static ColumnFrame LayerFrame(WeatherProfile profile) => profile.WindDirectionsAreTrue ? ColumnFrame.True : ColumnFrame.Magnetic;
+
     /// <summary>
     /// Where <paramref name="altitudeFt"/> falls in the grid column at a position: the level below (or the level an altitude
     /// clamps to, with no <c>High</c>), the level above, and the fraction of the way between. The column is the METAR surface
     /// layer (layer 0) at the surface datum, when the profile has one, then the grid levels kept above it (see
     /// <see cref="GetWindAt(WeatherProfile?, WindSamplePoint, double, double, double)"/>). In <see cref="ColumnFrame.Magnetic"/>
     /// the grid's true directions turn magnetic and layer 0 stays as authored; in <see cref="ColumnFrame.True"/> layer 0 turns
-    /// true and the grid's directions stay. Null without a grid, outside it, or with no grid level kept. Only the two
-    /// bracketing grid levels are sampled (<see cref="GriddedWindField.SampleBracket"/>).
+    /// true, unless it is already, and the grid's directions stay. Null without a grid, outside it, or with no grid level
+    /// kept. Only the two bracketing grid levels are sampled (<see cref="GriddedWindField.SampleBracket"/>).
     /// </summary>
     private static (ColumnLevel Low, ColumnLevel? High, double T)? GridBracket(
         WeatherProfile profile,
@@ -264,7 +270,7 @@ public static class WindInterpolator
             return null;
         }
 
-        ColumnLevel? surface = profile.WindLayers.Count > 0 ? SurfaceLevel(profile.WindLayers[0], surfaceFt, at, frame) : null;
+        ColumnLevel? surface = profile.WindLayers.Count > 0 ? SurfaceLevel(profile, surfaceFt, at, frame) : null;
         ColumnLevel? low = bracket.Below is { } below ? GridLevel(below, surface, surfaceFt, at, frame) : surface;
         ColumnLevel? high = bracket.Above is { } above ? GridLevel(above, surface, surfaceFt, at, frame) : null;
         if (low is not { } lowLevel)
@@ -280,11 +286,15 @@ public static class WindInterpolator
         return (lowLevel, highLevel, (altitudeFt - lowLevel.AltitudeFt) / (highLevel.AltitudeFt - lowLevel.AltitudeFt));
     }
 
-    /// <summary>Layer 0 as the bottom of a grid column: at the surface datum, turned true in the true frame.</summary>
-    private static ColumnLevel SurfaceLevel(WindLayer layer, double surfaceFt, WindSamplePoint at, ColumnFrame frame)
+    /// <summary>
+    /// The profile's layer 0 as the bottom of a grid column: at the surface datum, turned true in the true frame when the
+    /// layers are magnetic.
+    /// </summary>
+    private static ColumnLevel SurfaceLevel(WeatherProfile profile, double surfaceFt, WindSamplePoint at, ColumnFrame frame)
     {
-        var level = ColumnLevel.Of(layer);
-        double direction = frame == ColumnFrame.True ? MagneticDeclination.NormalizeDeg(level.DirectionDeg + at.DeclinationDeg) : level.DirectionDeg;
+        var level = ColumnLevel.Of(profile.WindLayers[0]);
+        bool turnTrue = (frame == ColumnFrame.True) && (LayerFrame(profile) == ColumnFrame.Magnetic);
+        double direction = turnTrue ? MagneticDeclination.NormalizeDeg(level.DirectionDeg + at.DeclinationDeg) : level.DirectionDeg;
         return level with { AltitudeFt = surfaceFt, DirectionDeg = direction };
     }
 

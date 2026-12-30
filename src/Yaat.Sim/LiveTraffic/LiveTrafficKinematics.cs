@@ -329,8 +329,8 @@ public static class LiveTrafficKinematics
         ac.VerticalSpeed = lt.SampleVerticalSpeed;
         ac.TrueTrack = track;
 
-        // The session's magnetic-model day, as FlightPhysics uses: the declination turns a gridded wind magnetic, so a replay
-        // on another day must evaluate it on the recorded day to sample the same wind.
+        // The session's magnetic-model day, as FlightPhysics uses: in weather whose directions are not marked true the
+        // declination turns a gridded wind magnetic, so a replay on another day must evaluate it on the recorded day.
         FlightPhysics.RefreshDeclinationCache(ac, magneticModelDateUtc);
         double phaseSeconds = WindVariation.PhaseSecondsFor(ac.Callsign);
         ac.WindComponents = ac.IsOnGround
@@ -342,6 +342,7 @@ public static class LiveTrafficKinematics
                 simTimeSeconds,
                 phaseSeconds
             );
+        ac.WindComponentsAreTrue = weather?.WindDirectionsAreTrue ?? false;
 
         WritePose(ac, lt);
     }

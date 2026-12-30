@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Sim;
-using Yaat.Sim.Data;
 
 namespace Yaat.Client.Services;
 
@@ -52,18 +51,28 @@ public sealed class LiveWeatherService
             return null;
         }
 
+        return BuildProfile(artccId, metars, fdStations);
+    }
+
+    /// <summary>
+    /// The live weather's profile from its two fetches, either of which may have failed (null) or come back empty. METAR text and
+    /// FD winds are both true (AIM 7-1-28 and 7-1-5; ATIS and ASOS voice is magnetic, AIM 7-1-10), so the layers keep their
+    /// directions and the profile is marked as holding true ones.
+    /// </summary>
+    public static WeatherProfile BuildProfile(string artccId, List<MetarJson>? metars, List<StationWinds>? fdStations)
+    {
         // Build wind layers from FD data
         var windLayers = new List<WindLayer>();
 
         if (fdStations is { Count: > 0 })
         {
-            windLayers.AddRange(BuildWindLayersFromFd(fdStations, artccId));
+            windLayers.AddRange(BuildWindLayersFromFd(fdStations));
         }
 
         // Add surface wind from METARs
         if (metars is { Count: > 0 })
         {
-            WindLayer? surfaceWind = BuildSurfaceWindLayer(metars, GetArtccCenter(artccId));
+            WindLayer? surfaceWind = BuildSurfaceWindLayer(metars);
             if (surfaceWind is not null)
             {
                 windLayers.Insert(0, surfaceWind);
@@ -85,6 +94,7 @@ public sealed class LiveWeatherService
             Name = $"Live Weather ({timestamp}Z)",
             WindLayers = windLayers,
             Metars = allMetarStrings,
+            WindDirectionsAreTrue = true,
         };
     }
 
@@ -158,13 +168,8 @@ public sealed class LiveWeatherService
         }
     }
 
-    private static List<WindLayer> BuildWindLayersFromFd(List<StationWinds> stations, string artccId)
+    private static List<WindLayer> BuildWindLayersFromFd(List<StationWinds> stations)
     {
-        // Get ARTCC center for magnetic declination
-        LatLon artccCenter = GetArtccCenter(artccId);
-        double centerLat = artccCenter.Lat;
-        double centerLon = artccCenter.Lon;
-
         // Collect all altitude levels present
         var allLevels = new HashSet<int>();
         foreach (StationWinds station in stations)
@@ -225,15 +230,12 @@ public sealed class LiveWeatherService
 
             double avgSpeed = speedSum / count;
 
-            // Convert true → magnetic
-            double magDirection = MagneticDeclination.TrueToMagnetic(avgDirection, centerLat, centerLon);
-
             layers.Add(
                 new WindLayer
                 {
                     Id = $"fd-{level}",
                     Altitude = level,
-                    Direction = Math.Round(magDirection, 1),
+                    Direction = Math.Round(avgDirection, 1),
                     Speed = Math.Round(avgSpeed, 1),
                 }
             );
@@ -242,7 +244,7 @@ public sealed class LiveWeatherService
         return layers;
     }
 
-    public static WindLayer? BuildSurfaceWindLayer(List<MetarJson> metars, LatLon declinationReference)
+    public static WindLayer? BuildSurfaceWindLayer(List<MetarJson> metars)
     {
         // Parse each station's raw METAR so VRB winds, gusts, and dddVddd spreads all
         // contribute — the JSON Wdir/Wspd fields are the fallback when the text is absent.
@@ -340,70 +342,16 @@ public sealed class LiveWeatherService
             avgGust = null;
         }
 
-        // METAR text winds are TRUE (AIM 7-1-28; only ATIS/ASOS voice is magnetic) while
-        // WindLayer.Direction is magnetic — convert like the FD layers do, using the ARTCC
-        // center as the declination proxy.
-        double magDir = allVariable ? 0 : MagneticDeclination.TrueToMagnetic(avgDir, declinationReference.Lat, declinationReference.Lon);
         return new WindLayer
         {
             Id = "surface",
             Altitude = 0,
-            Direction = Math.Round(magDir, 1),
+            Direction = Math.Round(avgDir, 1),
             Speed = Math.Round(avgSpeed, 1),
             Gusts = avgGust,
             DirectionVariabilityDeg = halfSpreadCount > 0 ? Math.Round(halfSpreadSum / halfSpreadCount, 1) : null,
             Variable = allVariable ? true : null,
         };
-    }
-
-    /// <summary>
-    /// Returns the ARTCC's primary-airport position, used purely as a magnetic-declination proxy.
-    /// Unmapped ARTCCs fall back to mid-CONUS.
-    /// </summary>
-    public static LatLon GetArtccCenter(string artccId)
-    {
-        // Try to resolve the primary airport as a proxy for ARTCC center
-        string? primaryAirport = artccId.ToUpperInvariant() switch
-        {
-            "ZOA" => "SFO",
-            "ZLA" => "LAX",
-            "ZNY" => "JFK",
-            "ZBW" => "BOS",
-            "ZDC" => "IAD",
-            "ZTL" => "ATL",
-            "ZJX" => "JAX",
-            "ZMA" => "MIA",
-            "ZHU" => "IAH",
-            "ZAU" => "ORD",
-            "ZMP" => "MSP",
-            "ZKC" => "MCI",
-            "ZID" => "CVG",
-            "ZCL" => "CLE",
-            "ZFW" => "DFW",
-            "ZME" => "MEM",
-            "ZAB" => "ABQ",
-            "ZDV" => "DEN",
-            "ZLC" => "SLC",
-            "ZSE" => "SEA",
-            "ZAN" => "ANC",
-            "ZOB" => "CLE",
-            "ZHN" => "HNL",
-            "ZUA" => "GUM",
-            "ZSU" => "SJU",
-            _ => null,
-        };
-
-        if (primaryAirport is not null)
-        {
-            (double Lat, double Lon)? pos = NavigationDatabase.Instance.GetAirportPosition(primaryAirport);
-            if (pos is not null)
-            {
-                return new LatLon(pos.Value.Lat, pos.Value.Lon);
-            }
-        }
-
-        // Fallback: middle of CONUS
-        return new LatLon(39.0, -98.0);
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };

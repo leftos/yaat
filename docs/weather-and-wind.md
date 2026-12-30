@@ -47,6 +47,7 @@ or a live-weather profile is used directly. Selection is wired in `SimulationEng
 
 | Member | Notes |
 |---|---|
+| `WindDirectionsAreTrue` (`bool`) | **Serialized** (`windDirectionsAreTrue`, left out while false). Every layer's `Direction` is true. See [The wind frame mark](#the-wind-frame-mark-weatherwindframemarkcs). |
 | `WindLayers` (`List<WindLayer>`) | **Re-sorted ascending by altitude on every set** (`WeatherProfile.cs`) — never assume insertion order survives. |
 | `Metars` (`List<string>`) | Raw METAR strings; parsed lazily and cached per airport. |
 | `Precipitation` (`string?`) | Free-form; only compared for change detection, not modeled in physics. |
@@ -60,7 +61,7 @@ or a live-weather profile is used directly. Selection is wired in `SimulationEng
 | Field | Meaning |
 |---|---|
 | `Altitude` | feet **MSL** (`WeatherProfile.cs`). |
-| `Direction` | wind **FROM** direction in **degrees MAGNETIC** — the authored MEAN; the instantaneous wind physics sees is this plus the `WindVariation` perturbation. |
+| `Direction` | wind **FROM** direction in degrees, **true** in marked weather, else magnetic by name yet flown as the number stands ([the mark](#the-wind-frame-mark-weatherwindframemarkcs)) — the authored MEAN; the instantaneous wind physics sees is this plus the `WindVariation` perturbation. |
 | `Speed` | knots (mean). |
 | `Gusts` (`double?`) | peak speed; drives the gust perturbation amplitude, the reported G group, and the approach-speed wind additive. |
 | `DirectionVariabilityDeg` (`double?`) | half-spread: direction wanders within ±this around the mean (a METAR `180V240` on a 210 mean authors 30). |
@@ -95,6 +96,15 @@ period whose `StartMinutes*60 ≤ elapsed`), and — if inside the transition wi
 - **v2 validation** (`ParseV2`): empty `periods` → error; **every period must have ≥1 wind layer** or it errors (`WeatherTimelineParser.cs`); periods are then **sorted by `StartMinutes`**.
 - **v1** (`ParseV1`): straight `WeatherProfile` deserialize.
 - JSON is parsed case-insensitively (`PropertyNameCaseInsensitive = true`).
+
+### The wind frame mark (`Weather/WindFrameMark.cs`)
+
+Weather JSON that carries `"windDirectionsAreTrue": true` at its root holds **true** wind directions, and is flown so. Weather without it (old recordings, snapshots, checkpoints) holds magnetic numbers and is flown as before, until weather is loaded again.
+
+- **Who sets it**: every weather the client loads. `LiveWeatherService.BuildProfile` sets it on the live profile; a file, the vNAS API and the editor's Apply go through `MainViewModel.PrepareSavedWeatherAsync`, which runs `WindFrameMark.Mark` on the JSON.
+- **`WindFrameMark.Mark(json)`** sets the property on a v1 profile or a v2 timeline, keeps every other field (unknown ones included) and replaces any other casing of the name. Text that is no JSON object throws `JsonException`; the client then sends it unmarked for the server to refuse.
+- **Where it lives**: `WeatherProfile.WindDirectionsAreTrue` and `WeatherTimeline.WindDirectionsAreTrue`; a timeline's mark covers every period, and each profile it collapses to carries it. It travels inside the weather text, so recordings, snapshots and saved files keep it.
+- **A file saved without it** (a live weather file holding magnetic numbers) is marked on load, so aircraft fly the same numbers as before, while the readouts take them as true.
 
 ## Wire-format parsers
 
@@ -180,8 +190,8 @@ decomposition for direction; the **spatial** axis does not interpolate direction
 - Null/empty profile → zero wind.
 - Below the lowest layer or above the highest → **clamped** to the nearest layer (no extrapolation).
 - Between layers: linear `t`, then **direction is decomposed into unit N/E components and lerped**, so the `350°↔010°` wraparound is handled correctly (`InterpolateMean`). Speed lerps linearly.
-- `DirectionDeg` inherits the layer convention: **wind FROM, MAGNETIC** (the layers are magnetic).
-- `GetMeanWindAt(profile, altitudeFt)` is the same interpolation with no `WindVariation` (gusts and direction swing) applied; the two share the private `Bracket`/`InterpolateMean` helpers. ERAM `UR` reads it, converting the direction to true at the requested location, when the profile has no grid there (`GetGriddedMeanWindTrueAt` otherwise).
+- `DirectionDeg` is **wind FROM**, in the layers' own frame: true when the profile is [marked](#the-wind-frame-mark-weatherwindframemarkcs), else magnetic.
+- `GetMeanWindAt(profile, altitudeFt)` is the same interpolation with no `WindVariation` (gusts and direction swing) applied; the two share the private `Bracket`/`InterpolateMean` helpers. ERAM `UR` reads it (as it stands when the profile is marked, else converted to true at the requested location) when the profile has no grid there (`GetGriddedMeanWindTrueAt` otherwise).
 - The overloads that take a `WindSamplePoint` replace the layer interpolation with a grid column where the profile has a `WindGrid` covering the point; see [Sampling the grid at a position](#sampling-the-grid-at-a-position).
 
 ### (b) Spatial, across stations — `MetarInterpolator.GetWeatherForAirport`
@@ -235,7 +245,7 @@ A `WeatherProfile` carries one as `WindGrid` (`[JsonIgnore]`, resolved from the 
   It also throws for a decoded value outside its range: a wind component past ±150 m/s or a temperature outside 160–350 K (for example `UGRD at 500 hPa has value 151 m/s, outside ±150 m/s`; the server wraps it as `The wind grid could not be decoded: …`).
 
   The bounds bracket every real GFS grid and only catch a damaged one: the strongest jets run about 100–125 m/s, 150 hPa polar winter lows about 183–190 K, and 1000 hPa extrapolated over high terrain about 325–335 K. A bitmap-missing `NaN` is not a range violation and is skipped. `SampleColumn` returns `null` outside the grid, and drops a level whose four corners include a `NaN` in U, V or T (the column is then shorter, possibly empty).
-- **Direction is TRUE**: unlike `WindLayer.Direction` (magnetic), a `GriddedWindSample` is true, so a consumer feeding the magnetic-based physics must convert it with `MagneticDeclination.TrueToMagnetic`. See the [cheat-sheet](#direction--units-convention-cheat-sheet).
+- **Direction is TRUE**: a `GriddedWindSample` is true, as marked layers are. A consumer mixing it with unmarked (magnetic) layers converts it with `MagneticDeclination.TrueToMagnetic`. See the [cheat-sheet](#direction--units-convention-cheat-sheet).
 
 ### Wind grids: hash, registry and pins
 
@@ -264,19 +274,21 @@ A grid is recorded once, by content, not once per place the weather text appears
 
 ### Sampling the grid at a position
 
-`WindInterpolator.GetWindAt(profile, WindSamplePoint at, altitudeFt, simTimeSeconds, phaseSeconds)` and the matching `GetWindComponents` take a `WindSamplePoint(LatLon Position, double DeclinationDeg)`. The declination is east-positive and turns the grid's true directions magnetic as the layers are. Where `WindGrid` covers the position the wind comes from a column built per call:
+`WindInterpolator.GetWindAt(profile, WindSamplePoint at, altitudeFt, simTimeSeconds, phaseSeconds)` and the matching `GetWindComponents` take a `WindSamplePoint(LatLon Position, double DeclinationDeg)`. The declination is east-positive and turns the grid's true directions magnetic where the layers are magnetic; over a marked profile the grid's directions stay true and it is unused. Where `WindGrid` covers the position the wind comes from a column built per call:
 
-- **Layer 0 is the bottom of the column**, placed at the surface datum (`SurfaceElevationFt()`) rather than its authored altitude, and stays as authored (magnetic). The FD layers above it are not used.
+- **Layer 0 is the bottom of the column**, placed at the surface datum (`SurfaceElevationFt()`) rather than its authored altitude, and stays as authored. The FD layers above it are not used.
 - **Grid levels are kept only above the surface's pressure altitude plus 500 ft** (`GridLevelGroundClearanceFt`). `SurfacePressureAltitudeFt` is `SurfaceElevationFt()` + (29.92 − altimeter) × 1000, the altimeter from `SurfaceAltimeterInHg()` (the first METAR that reports one, else 29.92). A level nearer the ground than that is an extrapolation through the terrain, not the wind an aircraft flies in.
 - **Only the two bracketing levels are sampled**: `GriddedWindField.SampleBracket(lat, lon, altitudeFt, floorFt)` bilinearly interpolates just the kept level below and the kept level at or above the altitude (skipping a level with a `NaN` corner), with no allocation. Altitude interpolation between them is the same N/E vector lerp as the layers.
 - **Variability**: a grid level within 3,000 ft AGL (`WindVariation.ZeroAmplitudeTopAglFt`) carries layer 0's gust and direction-spread amplitudes re-capped against its own mean speed (`WindVariation.CapAmplitudes`), so `AmplitudeTaper` fades them with height as it does over the layers; higher levels carry none and are never VRB.
-- **Per position**: each grid level is converted to magnetic with the declination of the `WindSamplePoint`.
+- **Per position**: over an unmarked profile each grid level is converted to magnetic with the declination of the `WindSamplePoint`; over a marked one it is not converted.
 - **Fallback is the old path exactly**: no grid, a position outside it, or no grid level kept after the floor reads the layers as the no-position overload does.
-- `GetGriddedMeanWindTrueAt(profile, at, altitudeFt)` is the same column unperturbed and in TRUE (the grid's directions as given, layer 0 turned true); it returns null where the fallback applies. ERAM `UR` uses it.
+- `GetGriddedMeanWindTrueAt(profile, at, altitudeFt)` is the same column unperturbed and in TRUE (the grid's directions as given, layer 0 turned true unless the profile is marked); it returns null where the fallback applies. ERAM `UR` uses it.
 
 Consumers that sample at their position: `FlightPhysics` (crab and the airborne groundspeed vector, from the aircraft's cached `Declination`), `LiveTrafficKinematics` (airborne shadows), `HoldingPatternPhase` (outbound heading and leg time), and yaat-server ERAM `UR`.
 
 Consumers that stay on the no-position layer path: ground samples (`FlightPhysics` on the ground, ground shadows), the exits-ahead touchdown forecast, the approach-speed additives (`AircraftPerformance.WindApproachAdditive`, `GustApproachAdditive`) and runway-in-use selection, all of which read layer 0.
+
+Runway selection (`RunwayInUseResolver.SampleWind`) turns a marked layer's direction magnetic with the declination at the airport on the session's magnetic-model date (null for an airport without runways), and takes an unmarked number as it stands. The approach-speed additive reads the number as it stands against a true runway heading.
 
 ## Magnetic declination (`MagneticDeclination.cs`)
 
@@ -311,6 +323,9 @@ Two physics steps consume weather (`FlightPhysics.Update` passes `weather` throu
 
 - **`UpdateNavigation`**: for airborne aircraft with IAS > 0, computes WCA from `IasToTas` + `GetWindAt` at the aircraft's position (`WindSamplePoint(Position, Declination)`) and sets `TargetTrueHeading = bearing + wca`, so the aircraft holds a straight ground track instead of a pursuit curve.
 - **`UpdatePosition`** airborne branch: `TAS = IasToTas(IAS, alt)`; ground-speed vector = `TAS·(cos/sin heading) + GetWindComponents(...)` at the aircraft; the wind is **cached into `AircraftState.WindComponents`** so `GroundSpeed` can be recomputed on read without weather context. On the ground the cached wind is the no-position layer path (it feeds `HeadwindKts` for the frame flips); the ground branch's motion ignores wind — groundspeed is derived from IAS and track follows heading.
+
+  `AircraftState.WindComponentsAreTrue` records the frame of the cached vector (set with it here and by `LiveTrafficKinematics`, carried through a snapshot).
+- **The shown wind is magnetic**: yaat-server's `DtoConverter.ToTrainingDto` subtracts the aircraft's `Declination` from a wind flagged true, and shows any other as its number stands; under half a knot is calm, direction 0.
 - **Other airborne readers**: `LiveTrafficKinematics.Advance` fills a shadow's `WindComponents` at its position (a ground shadow stays on the layer path); `HoldingPatternPhase` samples the wind at the aircraft for the outbound heading and leg time. ERAM `UR` in yaat-server reads the grid in true.
 
 See [tick-loop.md](tick-loop.md) for where these steps sit in the `FlightPhysics.Update` order and the PrePhysics→Physics×4→PostPhysics frame.
@@ -334,7 +349,7 @@ The METAR *string* broadcast to clients (`WeatherChangedDto.Metars`) is reconstr
 - The observation clock is the **session clock** — `SimScenarioState.SessionStartUtc` + elapsed sim time (`SimTimeUtc`), so pause/SimRate behave and the :53 grid is a function of sim time — a room returning to live after a rewind resumes the grid the live room was on (a reconstruction host issues nothing; `ReconstructionHost.IssueMetars` is empty); conditions are **sampled and frozen at issuance** so the report holds steady between issues (realistic observation lag).
 
   An issuer built mid-session (the rebuild after a rewind) seeds its last-routine instant and every station's baseline from the current second and already carries the routine that fell inside the session, so its first tick re-issues nothing and the reports do not revert to the load-time text until the next :53.
-- Surface wind comes from the **actual physics surface wind** (lowest layer, magnetic) converted to **true** via `MagneticToTrue` — METARs are true; physics stays magnetic. Encoding follows AIM 7-1-28 (10SM cap, `CLR` for automated clear, altimeter truncated, clouds >12,000 ft omitted).
+- Surface wind comes from the **actual physics surface wind** (lowest layer), reported **true** — a marked profile's direction as it stands, an unmarked one converted with `MagneticToTrue` at the station. Encoding follows AIM 7-1-28 (10SM cap, `CLR` for automated clear, altimeter truncated, clouds >12,000 ft omitted).
 - **Display-only**: physics, visual acquisition, and all operational logic keep reading the continuous `World.Weather` — never the reported strings. Only the broadcast DTO carries them.
 - Enabled per load via the `reconstructMetars` flag on `LoadWeather` — **true** for file/API weather, **false** for live-fetched weather (left untouched). The *intent* persists separately from the live issuer: `SimScenarioState.MetarReissuanceEnabled` (serialized in the snapshot DTO and the recording manifest) plus `WeatherSourceJson` (the last-applied weather JSON).
 
@@ -355,9 +370,9 @@ IDs are FAA-style (`OAK`); `BuildLiveWeatherAsync` asks for each ID's ICAO stati
 assembles one `WeatherProfile`:
 
 - METARs (`/api/data/metar`) and FD winds (`/api/data/windtemp`) are fetched in parallel; returns `null` only if **both** fail.
-- **FD wind layers** (`BuildWindLayersFromFd`): for each altitude level, vector-average the non-light-variable station reports, then **convert TRUE → MAGNETIC** via `MagneticDeclination.TrueToMagnetic` using the ARTCC center as a proxy position (`LiveWeatherService.cs`).
-- **Surface wind from METAR** (`BuildSurfaceWindLayer`): vector-averaged METAR winds inserted as an `Altitude = 0` layer, converted **TRUE → MAGNETIC** via the ARTCC-center declination like the FD layers (METAR text winds are true per AIM 7-1-28; only ATIS/ASOS voice is magnetic). VRB stations contribute speed only (all-VRB → a `Variable` layer); gusts and dddVddd spreads are mined from each station's raw text.
-- `GetArtccCenter(artccId)` (`LiveWeatherService.cs`) is a hand-maintained ARTCC → primary-airport table used purely as a declination proxy; unknown ARTCC falls back to mid-CONUS `(39.0, −98.0)`.
+- `BuildProfile` assembles the profile from the two fetches and marks it `WindDirectionsAreTrue`: METAR text and FD winds are both true (AIM 7-1-28; only ATIS/ASOS voice is magnetic), so no direction is converted.
+- **FD wind layers** (`BuildWindLayersFromFd`): for each altitude level, vector-average the non-light-variable station reports.
+- **Surface wind from METAR** (`BuildSurfaceWindLayer`): vector-averaged METAR winds inserted as an `Altitude = 0` layer. VRB stations contribute speed only (all-VRB → a `Variable` layer); gusts and dddVddd spreads are mined from each station's raw text.
 - `FdRegionMapping.GetRegion(artccId)` (`FdRegionMapping.cs`) is a separate hand-maintained ARTCC → FD-region table (`bos`/`mia`/`chi`/`dfw`/`slc`/`sfo`/`alaska`); an unmapped ARTCC disables the FD fetch and the profile has no winds-aloft layers.
 
 ### GFS grid fetch and upload
@@ -369,7 +384,7 @@ assembles one `WeatherProfile`:
 - **Size**: the response is read only up to `WindGridRegistry.MaxGridBytes` (512 KB, the same cap the server enforces). A box whose estimated size (`EstimatedBytes`: 0.25° points × 60 messages × 1.3 bytes, the ratio measured on the ZOA sample) passes the cap, or that spans more than 180° of longitude (ZAN), is refused before any request as `BoxTooLarge`.
 - **Upload**: only a live-shaped profile (`WindGridRegistry.IsLiveWeather`) uses the grid. `ServerConnection.UploadWindGridAsync` sends the bytes, the returned hash goes to `profile.WindGridHash`, and the usual `LoadWeather` follows (the hub consumes the pending upload). The client compares the returned hash with `WindGridRegistry.HashOf` and logs a mismatch, using the server's.
 - **Failure**: every failure (no boundary, box too large, no cycle posted, request failed, over the upload limit, a `HubException` refusal whose server text becomes the reason) leaves `WindGridHash` null and the weather loads on the FD layers, with one terminal warning from `GfsGridFetcher.WarningText(reason, hasFdLayers)`, worded for the winds the weather then flies: "Live weather: GFS winds unavailable — {reason}; using FD winds aloft only." with FD layers, "Live weather: GFS winds unavailable — {reason}; METAR surface winds only." without. The same two texts serve a saved or API load, where `hasFdLayers` comes from `WindsAloftSource.HasFdLayers(json)` on the JSON itself (a timeline counts as having them).
-- **Saved files**: `MainViewModel` keeps the uploaded bytes beside the active weather JSON (`ActiveWindGrid`). Save Weather (`WeatherSaveGrid.PrepareAsync`, run on the JSON and grid captured before the file picker opens) writes them through `SavedWeatherGrid.Embed` as a base64 `windGridGrib2` beside `windGridHash`. A member who holds no bytes for the named hash (anyone but the loader, or the loader after a restart) fetches the room's copy with `ServerConnection.GetWindGridAsync` (hub `GetWindGrid`, pinned hashes only), checks it against the 512 KB cap, the hash and the GRIB2 decode, embeds it and keeps it as the active grid while the weather still names that hash. When the fetch fails (`not connected to the server`, the server's refusal text, `grid over the upload limit`, `the server's grid did not match its hash`, `the server's grid could not be decoded`) the file is saved without `windGridHash`, so it reloads on FD winds, and the status bar, the terminal and the log say `Saved without its GFS grid: {reason}` in place of `Weather saved: {name}`. Loading a file or API weather runs `PrepareSavedWeatherAsync`: `SavedWeatherGrid.Extract` pulls the bytes out (the JSON sent never carries them), they are re-uploaded, and the server's hash replaces the file's. A file naming a hash with no usable bytes has the hash stripped and warns with the reason `grid not in the saved file`; bytes the client or server refuses (over the upload limit, a `HubException`) warn with that refusal as the reason. These are two different cases in the source line. A room weather echo keeps the held bytes only while it names the same hash.
+- **Saved files**: `MainViewModel` keeps the uploaded bytes beside the active weather JSON (`ActiveWindGrid`). Save Weather (`WeatherSaveGrid.PrepareAsync`, run on the JSON and grid captured before the file picker opens) writes them through `SavedWeatherGrid.Embed` as a base64 `windGridGrib2` beside `windGridHash`. A member who holds no bytes for the named hash (anyone but the loader, or the loader after a restart) fetches the room's copy with `ServerConnection.GetWindGridAsync` (hub `GetWindGrid`, pinned hashes only), checks it against the 512 KB cap, the hash and the GRIB2 decode, embeds it and keeps it as the active grid while the weather still names that hash. When the fetch fails (`not connected to the server`, the server's refusal text, `grid over the upload limit`, `the server's grid did not match its hash`, `the server's grid could not be decoded`) the file is saved without `windGridHash`, so it reloads on FD winds, and the status bar, the terminal and the log say `Saved without its GFS grid: {reason}` in place of `Weather saved: {name}`. Loading a file or API weather runs `PrepareSavedWeatherAsync`: it marks the JSON ([the wind frame mark](#the-wind-frame-mark-weatherwindframemarkcs)), `SavedWeatherGrid.Extract` pulls the bytes out (the JSON sent never carries them), they are re-uploaded, and the server's hash replaces the file's. A file naming a hash with no usable bytes has the hash stripped and warns with the reason `grid not in the saved file`; bytes the client or server refuses (over the upload limit, a `HubException`) warn with that refusal as the reason. These are two different cases in the source line. A room weather echo keeps the held bytes only while it names the same hash.
 
 ### Room-local on the client
 
@@ -404,19 +419,18 @@ The single most error-prone area. Memorize this before touching any wind value.
 
 | Quantity | FROM or TOWARD | True or Magnetic | Altitude ref | Where |
 |---|---|---|---|---|
-| `WindLayer.Direction` | FROM | **Magnetic** | feet **MSL** | `WeatherProfile.cs` |
-| `WindAtAltitude.DirectionDeg` (`GetWindAt`) | FROM | Magnetic (inherits layer; a gridded level is turned magnetic per position) | — | `WindInterpolator.GetWindAt` |
+| `WindLayer.Direction` | FROM | **True** when marked, else magnetic | feet **MSL** | `WeatherProfile.cs` |
+| `WindAtAltitude.DirectionDeg` (`GetWindAt`) | FROM | The layers' (a gridded level is turned magnetic per position over unmarked layers) | — | `WindInterpolator.GetWindAt` |
 | `GriddedWindSample.DirectionTrueDeg` (`GriddedWindField.SampleColumn`) | FROM | **True** (derived from U/V) | ISA pressure altitude, feet | `Weather/GriddedWindField.cs` |
 | `WindAtLevel.DirectionTrue` (FD parser) | FROM | **True** | feet (level) | `WindsAloftParser.cs` |
-| METAR text wind | FROM | **True** (AIM 7-1-28; converted to magnetic when building the surface layer) | surface | `LiveWeatherService.BuildSurfaceWindLayer` |
-| FD-derived layer (after `BuildWindLayersFromFd`) | FROM | Magnetic (converted via ARTCC-center declination) | feet MSL | `LiveWeatherService.cs` |
+| METAR text wind | FROM | **True** (AIM 7-1-28) | surface | `LiveWeatherService.BuildSurfaceWindLayer` |
+| FD-derived layer (after `BuildWindLayersFromFd`) | FROM | **True** | feet MSL | `LiveWeatherService.cs` |
+| `AircraftState.WindComponents` | **TOWARD** | The weather's (`WindComponentsAreTrue`) | — | `FlightPhysics.cs` |
+| Training-hub `WindDirection` | FROM | **Magnetic** (an unmarked wind shows its number) | — | yaat-server `DtoConverter.ShownWind` |
 | `GetWindComponents` output | **TOWARD** (FROM `+180°`) | matches input | — | `WindInterpolator.GetWindComponents` |
 | Cloud layer base (`CloudLayer.BaseFeetAgl`) | — | — | feet **AGL** (hundreds in METAR) | `MetarParser.cs` |
 
-A profile layer's direction is **magnetic**; a steering `bearing` from `GeoMath.BearingTo` is **true**. `ComputeWindCorrectionAngle`
-is fed the true bearing alongside the magnetic wind direction (`FlightPhysics.UpdateNavigation`) — the WCA it produces therefore carries
-the local declination into the crab. This is the current behavior; do not "fix" the mismatch without understanding that the wind
-profile is authored in magnetic by convention.
+A steering `bearing` from `GeoMath.BearingTo` is **true**, and `FlightPhysics.UpdateNavigation` feeds it to `ComputeWindCorrectionAngle` beside the layer direction. Over marked weather both are true. Over unmarked weather the magnetic number goes in as it stands, so the crab carries the local declination; that is what lets a recording without the mark replay as it was flown, so do not convert it.
 
 ## Test map
 
@@ -437,7 +451,10 @@ The behaviors above already have regression coverage — find the right harness 
 | `tests/Yaat.Sim.Tests/HoldingPatternGridWindTests.cs` | `HoldingPatternPhase` outbound heading (direct entry) and outbound leg time under a gridded wind at the fix. |
 | `tests/Yaat.Sim.Tests/LiveTraffic/LiveTrafficKinematicsTests.cs` | shadow `Advance` / `Resync`, including `ShadowWind_IsTheGridWindAtItsPosition`. |
 | `tests/Yaat.Sim.Tests/MagneticDeclinationTests.cs` | WMM declination values, true↔magnetic round-trips. |
-| `tests/Yaat.Client.Tests/LiveWeatherServiceTests.cs`, `LiveWeatherRealDataTests.cs` | live fetch assembly, FD→magnetic conversion, surface-wind layer. |
+| `tests/Yaat.Client.Tests/LiveWeatherServiceTests.cs`, `LiveWeatherRealDataTests.cs` | live fetch assembly, surface and FD layers keeping their true directions, the profile's mark. |
+| `tests/Yaat.Sim.Tests/WindTrueFrameTests.cs` | marked weather flown as it stands, runway selection and the re-issued METAR over it, and unmarked weather unchanged. |
+| `tests/Yaat.Client.UI.Tests/ViewModels/MainViewModelWeatherMarkTests.cs` | every client load (live, file, API) reaches the server marked, and the room's echo is still the client's own load. |
+| `tests/Yaat.Server.Tests/DtoConverterWindTests.cs` (yaat-server) | the training hub's wind: magnetic over marked weather, the layer's number over unmarked. |
 | `tests/Yaat.Client.Tests/GfsGridFetcherTests.cs` | the NOMADS URL against the sample's, cycle choice and step-back across midnight, forecast-hour rounding and clamps, the ZOA box, the 180° and size-estimate refusals, and `FetchAsync` over a stub handler (404 step-back, server error, over-cap body, stalled and reset bodies, unknown ARTCC, ZAN with no request). |
 | `tests/Yaat.Client.Tests/SavedWeatherGridTests.cs` | `SavedWeatherGrid` embed/extract round trip, a hash without bytes or corrupt base64 stripping the hash, `NamedHash`/`NamesGrid`/`WithHash`, and the weather editor dropping both grid fields. |
 | `tests/Yaat.Client.Tests/WeatherSaveGridTests.cs` | `WeatherSaveGrid.PrepareAsync`: no hash never fetches, a held grid embeds without a fetch, a member without bytes fetches by hash and the file round-trips through `SavedWeatherGrid.Extract`, and each fetch failure (refused, not connected, canceled or closed mid-fetch, over the cap, another hash, undecodable) strips the hash with its reason. |
@@ -448,13 +465,12 @@ The behaviors above already have regression coverage — find the right harness 
 | `tests/Yaat.Server.Tests/WeatherLoadEchoTests.cs` (yaat-server) | a profile or timeline load's own `WeatherChanged` carries that load's `SourceJson`. |
 | `tests/Yaat.Server.Tests/WeatherSeedOnJoinTests.cs` (yaat-server) | the join seed and `BroadcastWeatherChanged` carry the grid's `WindGridCycleUtc` and `WindGridForecastHours`, and nulls for weather without a grid. |
 | `tests/Yaat.Client.Tests/ArtccAirportResolverTests.cs` | underlying-airport extraction from the real ZOA data-api config (facility-tree recursion, dedup), the empty result for the real ZHN config, and the primary-airport fallback (`ChooseLiveWeatherAirports`). |
-| `tests/Yaat.Client.Tests/LiveWeatherArtccCenterTests.cs` | `GetArtccCenter`, the declination proxy, resolving to the primary airport's position. |
 
 ## Footguns
 
-- **Direction conventions are never co-located and differ by source.** `WindLayer.Direction` is FROM/magnetic/MSL; `WindAtLevel.DirectionTrue` (FD) is FROM/**true**; METAR text winds are true (AIM 7-1-28) and `BuildSurfaceWindLayer` converts them with `TrueToMagnetic` via the ARTCC-center declination; FD winds get the same conversion in `BuildWindLayersFromFd`; a `GriddedWindSample` is true and is turned magnetic per position by the position-taking `WindInterpolator` overloads.
+- **Direction conventions are never co-located and differ by source.** `WindLayer.Direction` is FROM/MSL, true only in [marked](#the-wind-frame-mark-weatherwindframemarkcs) weather; `WindAtLevel.DirectionTrue` (FD) and METAR text winds are true (AIM 7-1-28); a `GriddedWindSample` is true and is turned magnetic per position only over unmarked layers. A new reader checks `WindDirectionsAreTrue` before comparing a layer with a magnetic or true heading.
 
-  `GetWindComponents`/`ComputeWindCorrectionAngle` reverse FROM→TOWARD by `+180°`. Mixing any two silently yields ~15-20° errors. See the [cheat-sheet](#direction--units-convention-cheat-sheet).
+  `GetWindComponents`/`ComputeWindCorrectionAngle` reverse FROM→TOWARD by `+180°`. Mixing frames silently yields errors the size of the local declination. See the [cheat-sheet](#direction--units-convention-cheat-sheet).
 - **Three interpolation algorithms, three different rules.** Altitude (`GetWindAt`) and time (`InterpolateWindLayers`) use N/E vector lerp; spatial (`MetarInterpolator`) does **not** lerp direction at all (lowest-ceiling layer set + IDW visibility). In the time axis, **cloud cover step-changes discretely at `t=0.5`** and a **layer-count mismatch snaps to the target list** instead of interpolating.
 - **`WindLayers` re-sorts on assignment.** Setting `WeatherProfile.WindLayers` re-orders ascending by altitude (`WeatherProfile.cs`); insertion order is not preserved. The `GetWindAt` clamp/scan assumes this sort.
 - **FD `DecodeWind` overloads the code.** `DD ≥ 50` means direction `(DD−50)×10` and speed `SS+100` (winds ≥ 100 kt); `9900` is light-and-variable; a temperature suffix (`2714-08`) must be stripped first. Column assignment is by **nearest header-center distance**, not fixed offsets — fragile to header spacing.
@@ -464,7 +480,7 @@ The behaviors above already have regression coverage — find the right harness 
 - **`WindGrid` is `[JsonIgnore]`; the weather text carries `WindGridHash` and `WindGridRegistry.Attach` resolves it.** A hash whose grid is not registered, or on weather that is not live weather, flies the layer path with only a log warning. A saved weather file therefore embeds the grid bytes (`windGridGrib2`) and Load Weather re-uploads them, because a bare hash would load silently on the FD layers on any server that no longer holds the grid; a file with a hash and no usable bytes is stripped client-side and warns. A profile rebuilt from a weather timeline carries no grid.
 - **Position-aware and layer-0 readers must not be mixed up.** Airborne consumers sample at their position; the ground, the exits-ahead touchdown forecast, approach-speed additives, runway-in-use and `WindObservation` read layer 0. A new wind reader picks one deliberately (see the task row "Make a wind consumer position-aware or add a wind reader" in [architecture/phases-and-physics.md](architecture/phases-and-physics.md)).
 - **The WMM epoch is fixed on its first read** (`MagneticDeclination.EpochDate`; a test process may pin it first with `PinEvaluationDate`). A long-lived process whose date passes the newest bundled epoch clamps to the last valid day; declination will not track the calendar past that point.
-- **`GetArtccCenter` and `FdRegionMapping` are hand-maintained tables** (`LiveWeatherService.cs`, `FdRegionMapping.cs`). An ARTCC missing from `FdRegionMapping` silently disables FD winds; one missing from `GetArtccCenter` falls back to mid-CONUS `(39, −98)` for the declination proxy, skewing the TRUE→MAGNETIC conversion of FD winds.
+- **`FdRegionMapping` is a hand-maintained table** (`FdRegionMapping.cs`). An ARTCC missing from it silently disables FD winds.
 - **The mean/instantaneous split is load-bearing.** `WindLayer.Direction/Speed` stay the authored MEAN; the instantaneous wind exists only at the `GetWindAt` output. Reporting (`MetarIssuer`), SPECI decisions, runway selection, crosswind limits, and any approach-stability gate must read the mean (or the observed 2-minute mean via `WindObservation`) — never the instantaneous value, which wobbles by design.
 - **Weather lives in two places, and a scenario reload only rebuilds one.** `TrainingRoom.Weather` / `TrainingRoom.WeatherSourceJson` are room-scoped and survive anything; `World.Weather`, `SimScenarioState.WeatherTimeline`, and `MetarIssuer` belong to the engine, which a restart or rewind throws away.
 
@@ -504,6 +520,7 @@ WeatherTimeline.cs             # Time-based weather evolution: list of WeatherPe
                                # layers during transitions (N/E vector decomposition); METARs/precipitation snap at transition start
 WeatherTimelineParser.cs       # Static v1/v2 auto-detection parser: checks for "periods" array → WeatherTimeline, else → WeatherProfile (WindGridRegistry.Attach resolves its grid); ParseTimeline rebuilds only a timeline
                                # Returns WeatherParseResult discriminated union (Timeline | Profile | Error)
+Weather/WindFrameMark.cs       # Mark(json): sets windDirectionsAreTrue on a weather profile or timeline JSON, keeping every other field
 Weather/Grib2Reader.cs         # Static: Read(bytes) decodes NOMADS-style GRIB2 (grid 3.0 lat/lon, product 4.0, simple packing 5.0, bitmap 0/255) into Grib2Message; anything else, a truncated file, a grid over MaxGridPoints, a file over MaxDecodedPoints or a section 7 without a new section 4, a non-finite reference value or value, or a binary/decimal scale outside ±127/±38 throws Grib2FormatException
 Weather/Grib2Message.cs        # Grib2Message (one decoded field, values reordered to a south-west origin, NaN where the bitmap marks missing) + Grib2LatLonGrid (section 3 grid, micro-degrees)
 Weather/Grib2FormatException.cs  # Thrown by Grib2Reader, naming the section and the template or value found

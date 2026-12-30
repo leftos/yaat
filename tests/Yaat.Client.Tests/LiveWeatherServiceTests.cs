@@ -78,27 +78,18 @@ public class LiveWeatherServiceTests
             Wspd = wspd,
         };
 
-    // Declination proxy for the assembled layer: METAR text winds are TRUE and the layer
-    // stores magnetic, so expectations convert the same way the service does.
-    private static readonly LatLon Reference = new(37.7, -122.4);
-
-    private static double Mag(double trueDeg) => MagneticDeclination.TrueToMagnetic(trueDeg, Reference.Lat, Reference.Lon);
-
     [Fact]
     public void BuildSurfaceWindLayer_VrbStation_ContributesSpeedNotDirection()
     {
         // The VRB station's 6 kt joins the speed average; the direction average comes from
         // the directional stations alone.
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [
-                Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10),
-                Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
-            ],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([
+            Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10),
+            Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
+        ]);
 
         Assert.NotNull(layer);
-        Assert.Equal(Mag(270), layer.Direction, 1);
+        Assert.Equal(270, layer.Direction, 1);
         Assert.Equal(8, layer.Speed, 1);
         Assert.Null(layer.Variable);
     }
@@ -106,13 +97,10 @@ public class LiveWeatherServiceTests
     [Fact]
     public void BuildSurfaceWindLayer_AllVrb_ProducesVariableLayer()
     {
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [
-                Station("METAR KOAK 081953Z VRB04KT 10SM CLR 21/12 A2999", null, 4),
-                Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
-            ],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([
+            Station("METAR KOAK 081953Z VRB04KT 10SM CLR 21/12 A2999", null, 4),
+            Station("METAR KLVK 081953Z VRB06KT 10SM CLR 24/09 A2997", null, 6),
+        ]);
 
         Assert.NotNull(layer);
         Assert.True(layer.Variable);
@@ -123,13 +111,10 @@ public class LiveWeatherServiceTests
     public void BuildSurfaceWindLayer_GustsAndSpread_MinedFromRawText()
     {
         // 21015G25KT 180V240 → gusts 25, half-spread 30 on the assembled layer.
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer(
-            [Station("METAR KOAK 081953Z 21015G25KT 180V240 10SM CLR 21/12 A2999", 210, 15)],
-            Reference
-        );
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 21015G25KT 180V240 10SM CLR 21/12 A2999", 210, 15)]);
 
         Assert.NotNull(layer);
-        Assert.Equal(Mag(210), layer.Direction, 1);
+        Assert.Equal(210, layer.Direction, 1);
         Assert.Equal(15, layer.Speed, 1);
         Assert.NotNull(layer.Gusts);
         Assert.Equal(25, layer.Gusts!.Value, 1);
@@ -140,11 +125,44 @@ public class LiveWeatherServiceTests
     [Fact]
     public void BuildSurfaceWindLayer_SteadyStations_NoSpuriousVariability()
     {
-        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10)], Reference);
+        WindLayer? layer = LiveWeatherService.BuildSurfaceWindLayer([Station("METAR KOAK 081953Z 27010KT 10SM CLR 21/12 A2999", 270, 10)]);
 
         Assert.NotNull(layer);
         Assert.Null(layer.Gusts);
         Assert.Null(layer.DirectionVariabilityDeg);
         Assert.Null(layer.Variable);
+    }
+
+    // -------------------------------------------------------------------------
+    // The profile: true directions, and the mark that says so
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void BuildProfile_SurfaceLayer_KeepsTheMetarsDirection_AndTheProfileIsMarked()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile("ZOA", [Station("METAR KSFO 081956Z 18018KT 10SM CLR 19/03 A3016", 180, 18)], null);
+
+        WindLayer layer = Assert.Single(profile.WindLayers);
+        Assert.Equal(180, layer.Direction);
+        Assert.Equal(18, layer.Speed);
+        Assert.True(profile.WindDirectionsAreTrue);
+    }
+
+    [Fact]
+    public void BuildProfile_ForecastLayer_KeepsTheStationsMeanDirection_AndTheProfileIsMarked()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile(
+            "ZOA",
+            null,
+            [
+                new StationWinds("SFO", [new WindAtLevel(6_000, 350, 20, IsLightVariable: false)]),
+                new StationWinds("SAC", [new WindAtLevel(6_000, 20, 30, IsLightVariable: false)]),
+            ]
+        );
+
+        WindLayer layer = Assert.Single(profile.WindLayers);
+        Assert.Equal(5, layer.Direction);
+        Assert.Equal(25, layer.Speed);
+        Assert.True(profile.WindDirectionsAreTrue);
     }
 }

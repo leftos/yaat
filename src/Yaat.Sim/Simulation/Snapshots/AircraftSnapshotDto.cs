@@ -62,6 +62,14 @@ public sealed class AircraftSnapshotDto
     public required double WindN { get; init; }
     public required double WindE { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="WindN"/> and <see cref="WindE"/> came from weather whose wind directions are true
+    /// (<see cref="AircraftState.WindComponentsAreTrue"/>). Written only while true and left out of the JSON otherwise, so
+    /// earlier snapshots restore false and no SnapshotSchemaMigrator step or SchemaVersion bump is required.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? WindComponentsAreTrue { get; init; }
+
     public required AircraftFlightPlanDto FlightPlan { get; init; }
     public required AircraftGroundOpsDto Ground { get; init; }
 

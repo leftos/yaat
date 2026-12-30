@@ -289,6 +289,8 @@ public partial class MainViewModel
     private readonly GfsGridFetcher _gfsGrid = new(new HttpClientHandler(), GfsGridFetcher.DefaultRequestTimeout);
     private readonly ArtccAirportResolver _airportResolver = new();
 
+    private Func<string, bool, Task<CommandResultDto>>? _loadWeatherSender;
+
     private string? _activeWeatherJson;
 
     // The GFS grid the active weather JSON names, kept so Save Weather can embed its bytes.
@@ -323,6 +325,13 @@ public partial class MainViewModel
 
     public bool HasActiveWeather => _activeWeatherJson is not null;
 
+    /// <summary>Sends a weather JSON to the hub (the JSON, reconstructMetars); replaceable so tests can stand in for it.</summary>
+    internal Func<string, bool, Task<CommandResultDto>> LoadWeatherSender
+    {
+        get => _loadWeatherSender ?? _connection.LoadWeatherAsync;
+        set => _loadWeatherSender = value;
+    }
+
     private void SetActiveWeatherJson(string? json, ActiveWindGrid? windGrid)
     {
         _activeWeatherJson = json;
@@ -346,7 +355,7 @@ public partial class MainViewModel
 
             string fileJson = await File.ReadAllTextAsync(filePath);
             PreparedWeather prepared = await PrepareSavedWeatherAsync(fileJson);
-            CommandResultDto result = await _connection.LoadWeatherAsync(prepared.Json, reconstructMetars: true);
+            CommandResultDto result = await LoadWeatherSender(prepared.Json, true);
 
             if (result.Success)
             {
@@ -378,7 +387,7 @@ public partial class MainViewModel
             _log.LoadingWeatherFromAPI(displayName);
 
             PreparedWeather prepared = await PrepareSavedWeatherAsync(json);
-            CommandResultDto result = await _connection.LoadWeatherAsync(prepared.Json, reconstructMetars: true);
+            CommandResultDto result = await LoadWeatherSender(prepared.Json, true);
 
             if (result.Success)
             {
@@ -435,32 +444,38 @@ public partial class MainViewModel
             }
 
             WindGridOutcome windGrid = await AwaitLiveWindGridAsync(profile, gridTask, nowUtc);
-            WindsAloftReport report = WindsAloftSource.ForLiveLoad(profile, windGrid);
-            if (report.Warning is { } warning)
-            {
-                _log.WeatherWarning(warning);
-                AddWarningEntry(warning);
-            }
-
-            string json = JsonSerializer.Serialize(profile);
-            // Live-fetched real METARs are left untouched (no dynamic reconstruction).
-            CommandResultDto result = await _connection.LoadWeatherAsync(json, reconstructMetars: false);
-
-            if (result.Success)
-            {
-                SetActiveWeatherJson(json, windGrid.Grid);
-                ApplyLoadedWindsAloft(json, report);
-            }
-            else
-            {
-                StatusText = result.Message ?? "Live weather load failed";
-                _log.LiveWeatherLoadFailed(result.Message);
-            }
+            await SendLiveWeatherAsync(profile, windGrid);
         }
         catch (Exception ex)
         {
             _log.LiveWeatherError(ex);
             StatusText = $"Live weather error: {ex.Message}";
+        }
+    }
+
+    /// <summary>Sends the fetched live weather and, once the room has it, shows where its winds aloft come from.</summary>
+    internal async Task SendLiveWeatherAsync(WeatherProfile profile, WindGridOutcome windGrid)
+    {
+        WindsAloftReport report = WindsAloftSource.ForLiveLoad(profile, windGrid);
+        if (report.Warning is { } warning)
+        {
+            _log.WeatherWarning(warning);
+            AddWarningEntry(warning);
+        }
+
+        string json = JsonSerializer.Serialize(profile);
+        // Live-fetched real METARs are left untouched (no dynamic reconstruction).
+        CommandResultDto result = await LoadWeatherSender(json, false);
+
+        if (result.Success)
+        {
+            SetActiveWeatherJson(json, windGrid.Grid);
+            ApplyLoadedWindsAloft(json, report);
+        }
+        else
+        {
+            StatusText = result.Message ?? "Live weather load failed";
+            _log.LiveWeatherLoadFailed(result.Message);
         }
     }
 
@@ -556,13 +571,13 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Readies a saved or API weather JSON for <c>LoadWeather</c>: an embedded grid is uploaded first and its server hash named;
-    /// a grid that is missing, corrupt or refused leaves the JSON naming none, with the GFS warning. The JSON returned never
-    /// carries the embedded bytes.
+    /// Readies a saved or API weather JSON for <c>LoadWeather</c>: marked as holding true wind directions,
+    /// whoever wrote it. An embedded grid is uploaded first and its server hash named; a grid that is missing, corrupt or refused
+    /// leaves the JSON naming none, with the GFS warning. The JSON returned never carries the embedded bytes.
     /// </summary>
     internal async Task<PreparedWeather> PrepareSavedWeatherAsync(string json)
     {
-        SavedWeatherGridExtract extract = SavedWeatherGrid.Extract(json);
+        SavedWeatherGridExtract extract = SavedWeatherGrid.Extract(MarkWindFrame(json));
         if (extract.GridMissing)
         {
             WarnGfsUnavailable(SavedWeatherGrid.NotInSavedFile, WindsAloftSource.HasFdLayers(extract.Json));
@@ -588,6 +603,23 @@ public partial class MainViewModel
 
         // The server decoded these bytes to accept them, so the run is read from the same decode.
         return new PreparedWeather(SavedWeatherGrid.WithHash(extract.Json, hash), new WindGridOutcome(ActiveWindGrid.FromGrib2(grib2, hash), null));
+    }
+
+    /// <summary>
+    /// The weather marked as holding true wind directions. Text that is no JSON object comes back as it stands: the server refuses
+    /// it, and its reason is what the user reads.
+    /// </summary>
+    private string MarkWindFrame(string json)
+    {
+        try
+        {
+            return WindFrameMark.Mark(json);
+        }
+        catch (JsonException ex)
+        {
+            _log.WeatherToMarkIsNoObject(ex);
+            return json;
+        }
     }
 
     /// <summary>
@@ -1160,6 +1192,9 @@ internal static partial class MainViewModelWeatherLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "GFS wind grid hashed {LocalHash} here but the server returned {Hash}; using the server's")]
     internal static partial void GFSWindGridHashedHereBut(this ILogger logger, string localHash, string hash);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weather text is not a JSON object; sending it unmarked for the server to refuse")]
+    internal static partial void WeatherToMarkIsNoObject(this ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Clear weather error")]
     internal static partial void ClearWeatherError(this ILogger logger, Exception ex);

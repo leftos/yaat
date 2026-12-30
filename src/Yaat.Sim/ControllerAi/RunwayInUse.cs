@@ -64,7 +64,13 @@ public static class RunwayInUseResolver
 {
     public const double CalmWindBelowKt = 5;
 
-    public static SurfaceWind? SampleWind(WeatherProfile? weather)
+    /// <summary>
+    /// The weather's surface layer as a runway decision reads it. A layer whose direction is true
+    /// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>) turns magnetic with the declination at <paramref name="airport"/> on
+    /// the session's magnetic-model day; any other layer's number is taken as it stands. Null without wind layers, and for a
+    /// true wind with no airport position to turn it at (an airport without runways, where no end can be ranked).
+    /// </summary>
+    public static SurfaceWind? SampleWind(WeatherProfile? weather, LatLon? airport, DateTime magneticModelDateUtc)
     {
         if (weather?.WindLayers is not { Count: > 0 } layers)
         {
@@ -72,8 +78,23 @@ public static class RunwayInUseResolver
         }
 
         WindLayer surface = layers[0];
-        return new SurfaceWind(surface.Direction, surface.Speed, surface.Gusts, surface.Variable == true);
+        double direction = surface.Direction;
+        if (weather.WindDirectionsAreTrue)
+        {
+            if (airport is not { } position)
+            {
+                return null;
+            }
+
+            direction = MagneticDeclination.TrueToMagnetic(direction, position, magneticModelDateUtc);
+        }
+
+        return new SurfaceWind(direction, surface.Speed, surface.Gusts, surface.Variable == true);
     }
+
+    /// <summary>Where an airport's surface wind is turned magnetic: its first pavement's first threshold; null without runways.</summary>
+    internal static LatLon? WindPosition(IReadOnlyList<RunwayInfo> runways) =>
+        runways.Count > 0 ? new LatLon(runways[0].Lat1, runways[0].Lon1) : null;
 
     public static RunwayUseDecision? Resolve(
         string airportId,
@@ -94,7 +115,7 @@ public static class RunwayInUseResolver
             return Decision(airportId, chosen, RunwayUseSource.Override, $"runway {chosen.Designator} set for the session");
         }
 
-        SurfaceWind? wind = SampleWind(weather);
+        SurfaceWind? wind = SampleWind(weather, WindPosition(runways), magneticModelDateUtc);
         if (wind is { Variable: false } && (wind.EffectiveSpeedKt >= CalmWindBelowKt))
         {
             RunwayEnd aligned = ends.OrderBy(e => GeoMath.AbsBearingDifference(wind.DirectionMagnetic, e.MagneticHeading(magneticModelDateUtc)))
@@ -245,7 +266,11 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
     public RunwayUseDecision? For(string airportId, AiTickContext context, string positionId)
     {
         string key = CacheKey(airportId);
-        SurfaceWind? wind = RunwayInUseResolver.SampleWind(context.Weather);
+        SurfaceWind? wind = RunwayInUseResolver.SampleWind(
+            context.Weather,
+            RunwayInUseResolver.WindPosition(context.RunwaysFor(airportId)),
+            context.Scenario.MagneticModelDateUtc
+        );
         bool wet = FacilityRunwayKnowledge.IsWet(context.Weather);
         if (_decisions.TryGetValue(key, out Held? held) && !WindMoved(held.Wind, wind) && (held.Wet == wet))
         {
@@ -426,7 +451,11 @@ public static class FacilityRunwayKnowledge
             return (null, null);
         }
 
-        SurfaceWind? wind = RunwayInUseResolver.SampleWind(query.Weather);
+        SurfaceWind? wind = RunwayInUseResolver.SampleWind(
+            query.Weather,
+            RunwayInUseResolver.WindPosition(query.Runways),
+            query.MagneticModelDateUtc
+        );
         if (
             FacilityRunwaySelector.Select(ops, query.AirportId, wind, query.PartnerConfiguration, query.Runways, query.MagneticModelDateUtc)
             is not { } known

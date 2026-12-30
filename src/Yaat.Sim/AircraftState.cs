@@ -193,6 +193,14 @@ public class AircraftState
     public (double N, double E) WindComponents { get; internal set; }
 
     /// <summary>
+    /// True when <see cref="WindComponents"/> came from weather whose wind directions are true
+    /// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>), so a readout turns them magnetic with <see cref="Declination"/>.
+    /// Set with the components each tick and carried through a snapshot; left out of this type's own JSON.
+    /// </summary>
+    [JsonIgnore]
+    public bool WindComponentsAreTrue { get; internal set; }
+
+    /// <summary>
     /// Headwind component along the current heading, in knots (negative = tailwind).
     /// Derived from the cached <see cref="WindComponents"/>, so it round-trips through
     /// snapshots and replays with no extra state.
@@ -1081,6 +1089,7 @@ public class AircraftState
             Phases = dto.Phases is not null ? PhaseList.FromSnapshot(dto.Phases, groundLayout) : null,
             ActiveApproachScore = dto.ActiveApproachScore is not null ? ApproachScore.FromSnapshot(dto.ActiveApproachScore) : null,
             WindComponents = (dto.WindN, dto.WindE),
+            WindComponentsAreTrue = dto.WindComponentsAreTrue ?? false,
         };
         ControlTargets.RestoreFrom(dto.Targets, ac.Targets);
 
@@ -1155,6 +1164,7 @@ public class AircraftState
             AppliedTurnRateDegPerSec = AppliedTurnRateDegPerSec,
             WindN = WindComponents.N,
             WindE = WindComponents.E,
+            WindComponentsAreTrue = WindComponentsAreTrue ? true : null,
             FlightPlan = FlightPlan.ToSnapshot(),
             Ground = Ground.ToSnapshot(),
             Transponder = Transponder.ToSnapshot(),

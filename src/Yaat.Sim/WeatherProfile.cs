@@ -13,7 +13,10 @@ public class WindLayer
     [JsonPropertyName("altitude")]
     public double Altitude { get; set; }
 
-    /// <summary>Wind from direction in degrees magnetic.</summary>
+    /// <summary>
+    /// The direction the wind blows from, in degrees: true in weather that carries <see cref="WeatherProfile.WindDirectionsAreTrue"/>
+    /// (or its timeline's mark), else magnetic by name yet flown as the number stands.
+    /// </summary>
     [JsonPropertyName("direction")]
     public double Direction { get; set; }
 
@@ -21,7 +24,7 @@ public class WindLayer
     [JsonPropertyName("speed")]
     public double Speed { get; set; }
 
-    /// <summary>Gust speed in knots. Stored but not applied to physics.</summary>
+    /// <summary>Reported gust speed in knots: the peak the varying wind an aircraft flies in reaches (<see cref="WindVariation"/>).</summary>
     [JsonPropertyName("gusts")]
     public double? Gusts { get; set; }
 
@@ -66,6 +69,15 @@ public class WeatherProfile
 
     [JsonPropertyName("metars")]
     public List<string> Metars { get; set; } = [];
+
+    /// <summary>
+    /// True when every <see cref="WindLayer.Direction"/> is a true direction, as a METAR or a winds-aloft forecast gives it, so
+    /// physics, runway choice and reports each read it in the right frame. Left out of the JSON while false: weather without the
+    /// mark, an earlier recording's included, flies exactly as it was recorded.
+    /// </summary>
+    [JsonPropertyName(WindFrameMark.PropertyName)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WindDirectionsAreTrue { get; set; }
 
     private List<WindLayer> _windLayers = [];
     private readonly Dictionary<string, MetarParser.ParsedMetar?> _metarCache = new(StringComparer.OrdinalIgnoreCase);

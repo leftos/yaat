@@ -97,7 +97,7 @@ public static class SpeciCriteria
             return true;
         }
 
-        double diff = Math.Abs(now.MeanDirectionMagDeg - baseline.MeanDirectionMagDeg) % 360;
+        double diff = Math.Abs(now.MeanDirectionDeg - baseline.MeanDirectionDeg) % 360;
         diff = diff > 180 ? 360 - diff : diff;
         return (diff >= WindShiftDegrees) && (now.MeanSpeedKts >= WindShiftMinSpeedKt) && (baseline.MeanSpeedKts >= WindShiftMinSpeedKt);
     }

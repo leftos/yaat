@@ -183,17 +183,14 @@ public sealed class MetarIssuer
     )
     {
         // The mean and peak come from observing the simulated field (2-min means, 10-min
-        // peak/lull at phase 0), converted magnetic → true here. The envelope groups
+        // peak/lull at phase 0), reported true (see ReportedTrue). The envelope groups
         // (gust value, dddVddd arc, VRB) code from the authored layer amplitudes: bounded
         // noise's true envelope IS the authored arc, which a finite sample only ever
         // under-estimates. Fall back to the base METAR's own (already-true) wind for
         // text-only weather.
         if (observation is { } obs)
         {
-            double ToTrue(double magDeg)
-            {
-                return stationLocator(stationId) is { } location ? MagneticDeclination.MagneticToTrue(magDeg, location.Lat, location.Lon) : magDeg;
-            }
+            double ToTrue(double layerDeg) => ReportedTrue(layerDeg, stationId, weather, stationLocator);
 
             int meanSpeed = (int)Math.Round(obs.MeanSpeedKts, MidpointRounding.AwayFromZero);
             if (obs.MeanSpeedKts < WindObservation.CalmBelowKt)
@@ -228,7 +225,7 @@ public sealed class MetarIssuer
 
             ReportedConditions wind = WindOnly(
                 calm: false,
-                dirTrue: RoundToTen(ToTrue(obs.MeanDirectionMagDeg)),
+                dirTrue: RoundToTen(ToTrue(obs.MeanDirectionDeg)),
                 speed: meanSpeed,
                 gust: gust,
                 variable: variable,
@@ -245,7 +242,7 @@ public sealed class MetarIssuer
                 wind = wind with
                 {
                     PeakWindKt = peakKt,
-                    PeakWindDirTrueDeg = RoundToTen(ToTrue(obs.PeakDirectionMagDeg)),
+                    PeakWindDirTrueDeg = RoundToTen(ToTrue(obs.PeakDirectionDeg)),
                     PeakWindUtc = observationUtc.AddSeconds(obs.PeakElapsedSeconds - elapsedSeconds),
                 };
             }
@@ -277,6 +274,26 @@ public sealed class MetarIssuer
         }
 
         return WindOnly(calm: true, dirTrue: 0, speed: 0, gust: null, variable: false, varFrom: null, varTo: null);
+    }
+
+    /// <summary>
+    /// A direction in the wind layers' frame as a METAR reports it, true: as it stands when the layers are true
+    /// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>), else turned from magnetic at the station (left as it stands when
+    /// the station has no known position).
+    /// </summary>
+    private static double ReportedTrue(
+        double layerDeg,
+        string stationId,
+        WeatherProfile weather,
+        Func<string, (double Lat, double Lon)?> stationLocator
+    )
+    {
+        if (weather.WindDirectionsAreTrue || (stationLocator(stationId) is not { } location))
+        {
+            return layerDeg;
+        }
+
+        return MagneticDeclination.MagneticToTrue(layerDeg, location.Lat, location.Lon);
     }
 
     private static ReportedConditions WindOnly(bool calm, int dirTrue, int speed, int? gust, bool variable, int? varFrom, int? varTo)
