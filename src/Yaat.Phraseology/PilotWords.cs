@@ -96,7 +96,8 @@ public static class PilotWords
             or LevelItem
             or PassingAltitudeItem
             or LeavingAltitudeItem
-            or FollowItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
+            or FollowItem
+            or ExitUnableItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.Left),
             CallsignOnlyItem => new CallFraming(false, CallsignPlace.First, CallsignPlace.First),
             _ => throw new ArgumentException($"No framing for pilot call {item.GetType().Name}", nameof(item)),
         };
@@ -152,6 +153,7 @@ public static class PilotWords
             PassingAltitudeItem passed => Phrase.Plain("passing ") + Reported(passed.AltitudeFt) + GoingTo(passed.ForFt) + Phrase.Plain("."),
             LeavingAltitudeItem left => Phrase.Plain("leaving ") + Reported(left.AltitudeFt) + GoingTo(left.ForFt) + Phrase.Plain("."),
             FollowItem follow => FollowWords.Words(follow),
+            ExitUnableItem exit => ExitWords.Words(exit),
             _ => throw new ArgumentException($"Unknown pilot call {item.GetType().Name}", nameof(item)),
         };
 

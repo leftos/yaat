@@ -630,6 +630,38 @@ public class PilotWordsTests
     public void EveryFollowCall_IsCovered() =>
         Assert.Equal(Kinds(typeof(FollowCall)), FollowCalls().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
 
+    public static TheoryData<ExitCall, string, string> ExitCalls() =>
+        new()
+        {
+            { new ExitCall.ByTaxiway("W3"), "unable W3.", "unable whiskey three." },
+            { new ExitCall.NoneAhead("W3"), "unable, no W3 ahead.", "unable, no whiskey three ahead." },
+            { new ExitCall.OntoRunway("8R"), "Unable runway 8R", "unable runway eight right." },
+            { new ExitCall.RunwayBehind("1R"), "Unable, runway 1R behind", "unable, runway one right is behind us." },
+            {
+                new ExitCall.RunwayDoesNotCross("10R", "28R"),
+                "Unable, runway 10R does not cross runway 28R",
+                "unable, runway one zero right doesn't cross two eight right."
+            },
+            {
+                new ExitCall.NoRoomShortOf("1L", "28L"),
+                "Unable runway 1L: no room short of 28L",
+                "unable runway one left, not enough room short of two eight left."
+            },
+            { new ExitCall.OnSide(ExitTurn.Left, "4"), "Unable left on runway 4", "unable left on runway four." },
+            { new ExitCall.OnSide(ExitTurn.Right, "28R"), "Unable right on runway 28R", "unable right on runway two eight right." },
+            { new ExitCall.Stopped("W3"), "unable to exit, request back-taxi to W3.", "unable to exit, request back-taxi to W3." },
+            { new ExitCall.Stopped(null), "unable to exit the runway.", "unable to exit the runway." },
+        };
+
+    [Theory]
+    [MemberData(nameof(ExitCalls))]
+    public void Exit_SaysWhatCannotBeDone(ExitCall call, string written, string spoken) =>
+        AssertSays(Say(new ExitUnableItem(call), NoStation, WakeWord.None), written, $"november five, {spoken}");
+
+    [Fact]
+    public void EveryExitCall_IsCovered() =>
+        Assert.Equal(Kinds(typeof(ExitCall)), ExitCalls().Select(row => row.Data.Item1.GetType().Name).Distinct().Order());
+
     [Fact]
     public void OtherCalls_HaveNoInstructorText() => Assert.Null(Say(new NothingToRepeatItem(), NoStation, WakeWord.None).WrittenForInstructor);
 
@@ -661,6 +693,7 @@ public class PilotWordsTests
             { new LeavingAltitudeItem(5000, null), NoStation },
             { new CallsignOnlyItem(), CallsignAlone },
             { new FollowItem(new FollowCall.STurning(), "N10194"), NoStation },
+            { new ExitUnableItem(new ExitCall.ByTaxiway("W3")), NoStation },
             { new TowerCheckInItem("28R", NoVector, null), Recall },
             { new RadarCheckInItem(new VerticalState.Level(6000), NoVector, null), Recall },
             { VfrCheckIn(new VfrIntent.RequestLanding()), Recall },

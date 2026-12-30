@@ -265,3 +265,55 @@ public abstract record FollowCall
 /// <param name="Call">What is said.</param>
 /// <param name="Lead">The traffic followed, by callsign: said in the instructor's text only.</param>
 public sealed record FollowItem(FollowCall Call, string Lead) : PilotCallItem;
+
+/// <summary>The side of the landing runway an exit instruction names.</summary>
+public enum ExitTurn
+{
+    Left,
+    Right,
+}
+
+/// <summary>What a pilot says when it cannot leave the runway as instructed. The kinds are closed, so a test can walk them.</summary>
+public abstract record ExitCall
+{
+    private ExitCall() { }
+
+    /// <summary>The named taxiway exit cannot be made.</summary>
+    /// <param name="Taxiway">The taxiway's name.</param>
+    public sealed record ByTaxiway(string Taxiway) : ExitCall;
+
+    /// <summary>The named taxiway is not ahead on the runway.</summary>
+    /// <param name="Taxiway">The taxiway's name.</param>
+    public sealed record NoneAhead(string Taxiway) : ExitCall;
+
+    /// <summary>The exit onto a runway cannot be made.</summary>
+    /// <param name="Runway">The designator as the host writes it, "8R": written verbatim and spelled when spoken.</param>
+    public sealed record OntoRunway(string Runway) : ExitCall;
+
+    /// <summary>The runway to exit onto is behind the aircraft.</summary>
+    /// <param name="Runway">The designator as the host writes it, "1R": written verbatim and spelled when spoken.</param>
+    public sealed record RunwayBehind(string Runway) : ExitCall;
+
+    /// <summary>The runway to exit onto does not cross the landing runway.</summary>
+    /// <param name="Runway">The designator as the host writes it, "10R": written verbatim and spelled when spoken.</param>
+    /// <param name="LandingRunway">The landing runway's designator, as the host writes it.</param>
+    public sealed record RunwayDoesNotCross(string Runway, string LandingRunway) : ExitCall;
+
+    /// <summary>There is no room on the runway to exit onto, short of the next runway.</summary>
+    /// <param name="Runway">The designator as the host writes it, "1L": written verbatim and spelled when spoken.</param>
+    /// <param name="ShortOf">The next runway's designator, as the host writes it.</param>
+    public sealed record NoRoomShortOf(string Runway, string ShortOf) : ExitCall;
+
+    /// <summary>The runway to exit onto does not go to the named side.</summary>
+    /// <param name="Side">The side named.</param>
+    /// <param name="Runway">The designator as the host writes it, "4": written verbatim and spelled when spoken.</param>
+    public sealed record OnSide(ExitTurn Side, string Runway) : ExitCall;
+
+    /// <summary>Stopped on the runway with no exit ahead.</summary>
+    /// <param name="BackTaxiTo">The taxiway to back-taxi to, said as written; null when there is none.</param>
+    public sealed record Stopped(string? BackTaxiTo) : ExitCall;
+}
+
+/// <summary>A pilot's report that it cannot leave the runway as instructed.</summary>
+/// <param name="Call">What is said.</param>
+public sealed record ExitUnableItem(ExitCall Call) : PilotCallItem;

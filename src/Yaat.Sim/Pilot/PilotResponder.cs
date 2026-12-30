@@ -899,6 +899,8 @@ public static partial class PilotResponder
 
     private static PilotSpeechText SayFollow(AircraftState aircraft, FollowCall call, string lead) => SayReport(aircraft, new FollowItem(call, lead));
 
+    private static PilotSpeechText SayExit(AircraftState aircraft, ExitCall call) => SayReport(aircraft, new ExitUnableItem(call));
+
     private static ExtensionLeg ExtensionLegFor(string legWord) =>
         legWord switch
         {
@@ -3988,8 +3990,7 @@ public static partial class PilotResponder
             return BuildUnableRunwayExit(aircraft, taxiway);
         }
 
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText($"unable {taxiway}.", $"{spoken}, unable {PhraseologyVerbalizer.SpellTaxiway(taxiway)}.");
+        return SayExit(aircraft, new ExitCall.ByTaxiway(taxiway));
     }
 
     /// <summary>
@@ -4003,71 +4004,43 @@ public static partial class PilotResponder
     /// <summary>
     /// The crew cannot slow in time for an exit onto <paramref name="runway"/>: "Unable runway 1L", spoken "unable runway one left".
     /// </summary>
-    public static PilotSpeechText BuildUnableRunwayExit(AircraftState aircraft, string runway)
-    {
-        string display = RunwayIdentifier.ToDisplayDesignator(runway);
-        return RunwayExitUnable(aircraft, $"Unable runway {display}", $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}");
-    }
+    public static PilotSpeechText BuildUnableRunwayExit(AircraftState aircraft, string runway) =>
+        SayExit(aircraft, new ExitCall.OntoRunway(RunwayIdentifier.ToDisplayDesignator(runway)));
 
     /// <summary>
     /// An exit onto <paramref name="runway"/>, a runway the aircraft has already rolled past: "Unable, runway 1R behind", spoken
     /// "unable, runway one right is behind us".
     /// </summary>
-    public static PilotSpeechText BuildUnableRunwayExitBehind(AircraftState aircraft, string runway)
-    {
-        string display = RunwayIdentifier.ToDisplayDesignator(runway);
-        return RunwayExitUnable(
-            aircraft,
-            $"Unable, runway {display} behind",
-            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} is behind us"
-        );
-    }
+    public static PilotSpeechText BuildUnableRunwayExitBehind(AircraftState aircraft, string runway) =>
+        SayExit(aircraft, new ExitCall.RunwayBehind(RunwayIdentifier.ToDisplayDesignator(runway)));
 
     /// <summary>
     /// An exit onto <paramref name="runway"/>, a runway that does not cross <paramref name="landingRunway"/> (ahead of touchdown,
     /// on final): "Unable, runway 10R does not cross runway 28R", spoken "unable, runway one zero right doesn't cross two eight right".
     /// </summary>
-    public static PilotSpeechText BuildUnableRunwayExitDoesNotCross(AircraftState aircraft, string runway, string landingRunway)
-    {
-        string display = RunwayIdentifier.ToDisplayDesignator(runway);
-        string landing = RunwayIdentifier.ToDisplayDesignator(landingRunway);
-        return RunwayExitUnable(
+    public static PilotSpeechText BuildUnableRunwayExitDoesNotCross(AircraftState aircraft, string runway, string landingRunway) =>
+        SayExit(
             aircraft,
-            $"Unable, runway {display} does not cross runway {landing}",
-            $"unable, runway {PhraseologyVerbalizer.SpellRunway(display)} doesn't cross {PhraseologyVerbalizer.SpellRunway(landing)}"
+            new ExitCall.RunwayDoesNotCross(RunwayIdentifier.ToDisplayDesignator(runway), RunwayIdentifier.ToDisplayDesignator(landingRunway))
         );
-    }
 
     /// <summary>
     /// An exit onto <paramref name="runway"/> where the aircraft cannot stop with its tail clear of the landing runway and its nose
     /// short of <paramref name="shortOf"/>: "Unable runway 1L: no room short of 28L", spoken "unable runway one left, not enough room
     /// short of two eight left".
     /// </summary>
-    public static PilotSpeechText BuildUnableRunwayExitNoRoom(AircraftState aircraft, string runway, string shortOf)
-    {
-        string display = RunwayIdentifier.ToDisplayDesignator(runway);
-        string next = RunwayIdentifier.ToDisplayDesignator(shortOf);
-        return RunwayExitUnable(
-            aircraft,
-            $"Unable runway {display}: no room short of {next}",
-            $"unable runway {PhraseologyVerbalizer.SpellRunway(display)}, not enough room short of {PhraseologyVerbalizer.SpellRunway(next)}"
-        );
-    }
+    public static PilotSpeechText BuildUnableRunwayExitNoRoom(AircraftState aircraft, string runway, string shortOf) =>
+        SayExit(aircraft, new ExitCall.NoRoomShortOf(RunwayIdentifier.ToDisplayDesignator(runway), RunwayIdentifier.ToDisplayDesignator(shortOf)));
 
     /// <summary>
     /// An exit onto <paramref name="runway"/> on <paramref name="side"/>, a side of the landing runway it does not go: "Unable left
     /// on runway 1L", spoken "unable left on runway one left", the readback's own words refused.
     /// </summary>
-    public static PilotSpeechText BuildUnableRunwayExitSide(AircraftState aircraft, ExitSide side, string runway)
-    {
-        string display = RunwayIdentifier.ToDisplayDesignator(runway);
-        string sideWord = (side == ExitSide.Left) ? "left" : "right";
-        return RunwayExitUnable(
+    public static PilotSpeechText BuildUnableRunwayExitSide(AircraftState aircraft, ExitSide side, string runway) =>
+        SayExit(
             aircraft,
-            $"Unable {sideWord} on runway {display}",
-            $"unable {sideWord} on runway {PhraseologyVerbalizer.SpellRunway(display)}"
+            new ExitCall.OnSide((side == ExitSide.Left) ? ExitTurn.Left : ExitTurn.Right, RunwayIdentifier.ToDisplayDesignator(runway))
         );
-    }
 
     /// <summary>
     /// The refusal of an exit onto <paramref name="runway"/> with no connection of it ahead: behind
@@ -4089,19 +4062,13 @@ public static partial class PilotResponder
             : BuildUnableRunwayExitDoesNotCross(aircraft, runway, landing.Designator);
     }
 
-    private static PilotSpeechText RunwayExitUnable(AircraftState aircraft, string terminal, string spoken) =>
-        new(terminal, $"{SpokenOwnCallsign(aircraft)}, {spoken}.");
-
     /// <summary>
     /// Pilot report that the exit at <paramref name="taxiway"/> the controller named is not ahead of it on this runway — rolled
     /// past, or a taxiway that never touches the runway. The terminal line is the one <see cref="BuildUnable"/> makes of the
     /// controller-facing "Unable, no {taxiway} ahead"; the spoken form spells the taxiway (AIM 4-2-7).
     /// </summary>
-    public static PilotSpeechText BuildUnableNoExitAhead(AircraftState aircraft, string taxiway)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        return new PilotSpeechText($"unable, no {taxiway} ahead.", $"{spoken}, unable, no {PhraseologyVerbalizer.SpellTaxiway(taxiway)} ahead.");
-    }
+    public static PilotSpeechText BuildUnableNoExitAhead(AircraftState aircraft, string taxiway) =>
+        SayExit(aircraft, new ExitCall.NoneAhead(taxiway));
 
     /// <summary>
     /// A jet's refusal of a taxi clearance that would have it turn about on <paramref name="taxiway"/>. The terminal line is
@@ -4301,12 +4268,8 @@ public static partial class PilotResponder
     /// ATC approval (AIM 4-3-21.a), so it asks for a back-taxi to <paramref name="exitBehind"/>, the nearest exit behind
     /// it, or says only that it cannot exit when there is none.
     /// </summary>
-    public static PilotSpeechText BuildUnableToExitRequestBackTaxi(AircraftState aircraft, string? exitBehind)
-    {
-        string spoken = SpokenOwnCallsign(aircraft);
-        string report = exitBehind is { } taxiway ? $"unable to exit, request back-taxi to {taxiway}." : "unable to exit the runway.";
-        return new PilotSpeechText(report, $"{spoken}, {report}");
-    }
+    public static PilotSpeechText BuildUnableToExitRequestBackTaxi(AircraftState aircraft, string? exitBehind) =>
+        SayExit(aircraft, new ExitCall.Stopped(exitBehind));
 
     /// <summary>
     /// Pilot transmission when the aircraft is breaking off a follow because separation can't
