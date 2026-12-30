@@ -205,7 +205,7 @@ public partial class CommandInputController : ObservableObject
                 || string.Equals(parsed.ConditionVerb, "BEHIND", StringComparison.OrdinalIgnoreCase)
             )
             {
-                AddCallsignSuggestionsForActiveToken(text, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, argPartial, aircraft);
+                AddCallsignSuggestionsForActiveToken(text, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, aircraft);
             }
 
             IsSuggestionsVisible = Suggestions.Count > 0;
@@ -250,7 +250,7 @@ public partial class CommandInputController : ObservableObject
         // Cursor on the verb position (index 1 after callsign)
         else if (AllowsCallsignPrefix && (parsed.ActiveTokenIndex == 1) && !firstTokenIsVerb && hasUserPartial)
         {
-            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed, activePartial);
         }
         else if (
             AddCommandSuggester.TryAddAddArgumentSuggestions(
@@ -306,21 +306,23 @@ public partial class CommandInputController : ObservableObject
         IReadOnlyCollection<AircraftModel> aircraft
     )
     {
+        // Where a callsign may stand, commands match the whole word too, or one could be highlighted in its place.
+        string typed = text[parsed.ActiveTokenStart..(AllowsCallsignPrefix ? parsed.ActiveTokenEnd : parsed.CaretIndex)];
         if (!AllowsCallsignPrefix)
         {
-            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed, typed);
         }
         else if (IsKnownVerb(parsed.Tokens[0], scheme))
         {
-            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed, typed);
             AddCallsignSuggestions(aircraft, text, parsed);
         }
         else
         {
             AddCallsignSuggestions(aircraft, text, parsed);
-            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed);
+            AddCommandVerbSuggestions(text, scheme, targetAircraft, parsed, typed);
         }
-        AddConditionSuggestions(text, parsed);
+        AddConditionSuggestions(text, parsed, typed);
     }
 
     /// <summary>
@@ -1072,9 +1074,9 @@ public partial class CommandInputController : ObservableObject
         return fragment[argStrippedStart..];
     }
 
-    private void AddConditionSuggestions(string text, CommandInputParseResult parsed)
+    private void AddConditionSuggestions(string text, CommandInputParseResult parsed, string typed)
     {
-        string partial = text[parsed.ActiveTokenStart..parsed.CaretIndex].TrimStart().ToUpperInvariant();
+        string partial = typed.TrimStart().ToUpperInvariant();
         if (partial.Length == 0)
         {
             return;
@@ -1154,30 +1156,23 @@ public partial class CommandInputController : ObservableObject
 
     private static string BuildMacroDescription(MacroDefinition macro) => macro.Expansion;
 
-    private void AddCallsignSuggestions(IReadOnlyCollection<AircraftModel> aircraft, string text, CommandInputParseResult parsed)
-    {
-        string partial = text[parsed.ActiveTokenStart..parsed.CaretIndex];
-        AddCallsignSuggestionsForActiveToken(text, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, partial, aircraft);
-    }
+    private void AddCallsignSuggestions(IReadOnlyCollection<AircraftModel> aircraft, string text, CommandInputParseResult parsed) =>
+        AddCallsignSuggestionsForActiveToken(text, parsed.ActiveTokenStart, parsed.ActiveTokenEnd, aircraft);
 
     private void AddCallsignSuggestionsForActiveToken(
         string text,
         int activeTokenStart,
         int activeTokenEnd,
-        string partial,
         IReadOnlyCollection<AircraftModel> aircraft
     )
     {
-        foreach (AircraftModel ac in aircraft)
+        // Accepting replaces the whole word, so text typed in front of a flight number must not match on its own.
+        string word = text[activeTokenStart..activeTokenEnd];
+        foreach (AircraftModel ac in CallsignMatcher.Suggested(word, aircraft))
         {
             if (Suggestions.Count >= MaxSuggestions)
             {
                 break;
-            }
-
-            if (partial.Length > 0 && !ac.Callsign.Contains(partial, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
             }
 
             string desc = $"{ac.FiledAircraftType} {ac.Departure}-{ac.Destination}".Trim();
@@ -1202,10 +1197,15 @@ public partial class CommandInputController : ObservableObject
         CanonicalCommandType.Delete,
     ];
 
-    private void AddCommandVerbSuggestions(string text, CommandScheme scheme, AircraftModel? targetAircraft, CommandInputParseResult parsed)
+    private void AddCommandVerbSuggestions(
+        string text,
+        CommandScheme scheme,
+        AircraftModel? targetAircraft,
+        CommandInputParseResult parsed,
+        string partial
+    )
     {
         bool isDelayed = targetAircraft?.IsDelayed == true;
-        string partial = text[parsed.ActiveTokenStart..parsed.CaretIndex];
 
         // Collect candidates with match quality so exact alias matches sort first.
         // 0 = exact alias match, 1 = alias prefix match, 2 = label substring match

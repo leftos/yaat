@@ -26,6 +26,7 @@
 - In solo sessions, the session report scores only the traffic you work and counts only your own commands, not a mentor's or an AI's.
 - RTIS, RTISF, FOLLOW and FOLLOWF naming the aircraft's own callsign are refused instead of sending the pilot looking for itself.
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
+- Completing a callsign by typing in front of it, such as `asa` before `1225`, picks that aircraft, not the first match of the letters typed.
 
 ## v0.22.2-beta [2026/12/26]
 

@@ -3817,7 +3817,7 @@ Tower Cab 3D also works without CRC. Signed in under a CID that has joined a roo
 As you type in the command bar, a popup appears with matching suggestions:
 
 - **Command verbs** — matching verbs with syntax hints (e.g., `FH  Fly Heading {270}`)
-- **Callsigns** — aircraft matching what you've typed, showing type and route
+- **Callsigns** — aircraft whose callsign contains the whole word the cursor is in (so typing `ASA` in front of `1225` offers only `ASA1225`), showing type and route
 - **Command arguments** — context-specific options after typing a verb:
   - **CTO modifiers** — direction and traffic pattern modifiers for cleared-for-takeoff (IFR: heading only; VFR: all modifiers including pattern, on-course, direct-to)
   - **Runway designators** — for ELD, ERD, EF, CROSS, CLAND, LAHSO, CVA
