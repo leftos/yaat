@@ -20,6 +20,7 @@
 - On a taxi route back over the line it leaves a runway by, HS and CROSS {runway} mean the way back, and TAXI with CROSS reads the crossing back.
 - Light aircraft add half the gust to their approach speed and nothing for headwind; helicopters add nothing; a variable wind's gust now counts.
 - An aircraft on final goes around behind slower traffic when its real approach speed, wind included, would keep closing on it.
+- In Discord, an edited GitHub comment now updates in its thread, and a long one is split over several messages instead of cut off.
 
 ### Fixed
 

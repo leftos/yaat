@@ -52,11 +52,25 @@ Re-running a slash command in an already-linked thread triggers an immediate com
 - New issue comments → posted to linked Discord thread (skips comments from Discord→GitHub sync to prevent echo loops)
 - **Agent-written comments are attributed to the agent.** A comment an agent posts through `gh` goes out under the maintainer's GitHub account, so the default `💬 **leftos** commented on …` header reads in Discord as the maintainer speaking personally.
 
-  `mirrorCommentMessage` (`src/worker.js`) looks for the marker the agent puts in the comment body (`🤖 Posted by Claude Code on behalf of …`, required by the global CLAUDE.md) and switches the header to `🤖 **Claude Code** (for **leftos**) commented on …`.
+  `mirrorCommentMessages` (`src/comment-mirror.js`) looks for the marker the agent puts in the comment body (`🤖 Posted by Claude Code on behalf of …`, required by the global CLAUDE.md) and switches the header to `🤖 **Claude Code** (for **leftos**) commented on …`.
 
-  The body carries the marker through on its own; the header is the part that would otherwise misattribute. Both mirror paths — the `issue_comment` webhook and the backfill in `/track-issue` — go through that one helper so they cannot drift apart.
+  The body carries the marker through on its own; the header is the part that would otherwise misattribute. Both mirror paths — the `issue_comment` webhook and the backfill in `/track-issue` — go through `postCommentMirror`, which uses that one helper, so they cannot drift apart.
+- **Long comments are split, not cut off.** A comment becomes up to five messages, split at a blank line, else a line break, else a space, each only where it fills more than half the message, else at the limit.
 
-**KV mappings:** `threadId → {issueNumber, issueUrl, guildId, lastSyncedMessageId}` and reverse `issue:{N} → threadId`. Bookkeeping keys use prefixes (`issue:`, `pending-archive:`, `pending-rename:`, `pending-issue:`, `reopen:`, `validate-cooldown:`); the sync loop treats only bare numeric snowflake keys as threads.
+  A code block is closed and reopened across the split, behind the same quote marks, including one opened in a list item or quote; a quoted block ends where its quote does. A split inside a quoted line repeats its quote marks.
+
+  A comment too long for five ends with a link to the rest on GitHub. So does the last message that stands when a later one cannot be posted. A mirrored message never pings anyone.
+- **Edited comments update their mirror.** The ids of the posted messages are kept under `comment-mirror:{commentId}` for 90 days, and an `edited` delivery that changes the text edits, adds or deletes messages to match. A mirrored message that was removed in Discord is dropped from the record, and the text moves onto the ones left.
+
+  A message an edit adds after the first starts with `{who} (continued, comment):`, and the record keeps which ones do, so a later edit writes them the same way.
+
+  The edit reads the thread first: an archived one is opened before the first write and archived again after the last; if that archive fails, `pending-archive:{threadId}` leaves it to the cron. A reopened issue drops that key.
+
+  A comment is left as posted when it has no record (the record expired, or it was mirrored before ids were kept) or when its issue is no longer linked to the thread that holds it. A deleted GitHub comment keeps its mirror.
+
+  A rate-limited Discord call on a mirrored comment is retried after the wait Discord names, up to three tries a call. A post that meets a 5xx or a network error is retried once, a second later. Waiting is capped at ten seconds for one new comment, one edit, or all the comments of one `/track-issue` backfill.
+
+**KV mappings:** `threadId → {issueNumber, issueUrl, guildId, lastSyncedMessageId}` and reverse `issue:{N} → threadId`. Bookkeeping keys use prefixes (`issue:`, `pending-archive:`, `pending-rename:`, `pending-issue:`, `reopen:`, `validate-cooldown:`, `comment-mirror:`); the sync loop treats only bare numeric snowflake keys as threads.
 
 All listings go through `listAllKeys`, which follows the cursor past KV's 1000-key page limit, and the cron sweeps list their own prefix — those keys sort after the numeric thread IDs, so they would be the first to fall off a truncated listing.
 
