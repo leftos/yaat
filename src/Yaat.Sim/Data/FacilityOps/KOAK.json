@@ -34,7 +34,8 @@
     "calmConfiguration": "SFOW",
     "windAlignedCandidates": ["SFOW", "OAKE"],
     "partnerCouplings": [
-      { "partnerAirportId": "KSFO", "partnerConfiguration": "SFOE", "useConfiguration": "SFOE", "source": "OAK ATCT SOP 4-2.c" }
+      { "partnerAirportId": "KSFO", "partnerConfiguration": "SFOE", "useConfiguration": "SFOE", "source": "OAK ATCT SOP 4-2.c" },
+      { "partnerAirportId": "KSFO", "partnerConfiguration": "19/19", "useConfiguration": "SFOE", "source": "OAK ATCT SOP 4-2.c" }
     ],
     "source": "OAK ATCT SOP 4-2.a, 4-2.b, 4-2.b.i"
   },

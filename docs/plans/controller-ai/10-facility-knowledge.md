@@ -149,7 +149,7 @@ JSON is the artifact; the tool is scaffolding. Source PDFs are not committed (VA
 |---|---|---|
 | K1 | Schema + OAK tower knowledge (runway-selection subset) | **Shipped 2026-09-01 as K1-lite** (with CA1): `FacilityOps` records + `FacilityOpsDatabase` + validation tests; `KOAK.json` with `runwayConfigurations` / `runwaySelection` / `runwayAssignmentPolicy` and the P/T/J classes; the Ground brain's runway-in-use consult site. Subsystem doc: [`docs/facility-ops-knowledge.md`](../../facility-ops-knowledge.md) |
 | K1b | OAK tower knowledge, remainder | With CA2: `departureTables`, `releaseRules`, `missedApproachTables`, `multipleRunwayCrossings`, `patternPreferences`, `jurisdictionOverrides`, `sameRunwayQuirks`, `separationAuthorizations` — the sections the Tower brain consumes |
-| K2 | Extraction tool + SFO | `tools/facility_ops_extract.py`; `KSFO.json` (adds jurisdictionOverrides, runwayAssignmentPolicy at SFO's complexity level) — proves the schema against the second, harder tower |
+| K2 | Extraction tool + SFO | `tools/facility_ops_extract.py`; `KSFO.json` (its runway configurations and order of preference are built; jurisdictionOverrides and runwayAssignmentPolicy at SFO's complexity level are not) — proves the schema against the second, harder tower |
 | K3 | TRACON/Center/LOA contracts | `sectorContracts` + `loaContracts` schema halves; `NCT.json`/`ZOA.json`/LOA files scoped to what CA5/CA6 consume (entry/exit contracts, handoff initiation points, transfer-of-control provisions) |
 
 ## Risks and open questions
@@ -183,11 +183,11 @@ JSON is the artifact; the tool is scaffolding. Source PDFs are not committed (VA
   SFOE is never wind-selected — only the SFO coupling produces it.
 - "Conservative wins" is a **usability gate**, not a re-choice: 7110.65 §3-5-1.b.1 lets a facility's runway-use rule
   stand ("operationally advantageous"); `RunwayUsabilityGate` prunes the departure runways carrying more than 10 kt
-  (dry — the common transport-category certificated limit) / 5 kt (precipitation reported — FAA Order 8400.9's unwaived
-  figure) of tailwind, held to the gust and to the whole gust for a variable wind, and only when none survives files
+  (dry — the common transport-category certificated limit) / 5 kt (precipitation reported; FAA Order 8400.9's unwaived figure
+  is stricter: 5 kt for a clear, dry runway, calm when it is not) of tailwind, held to the gust and to the whole gust for a variable wind, and only when none survives files
   `KnowledgeConflict` and lets the generic rule decide. (SFO ATCT SOP 1-5 waives 8400.9 the *other* way — 10 kt on
-  not-dry runways — so the pair is not "the local number"; it is the certificated limit dry and the order's figure wet.)
-  Arrival runways and crosswind are not gated (K1b).
+  not-dry runways — so the pair is not "the local number".)
+  The gate does not check arrival runways or crosswind; a facility's order of preference (SFO's) checks both itself.
 - The active configuration is ARTCC-scoped shared AI state on `AiControllerService.RunwayInUse` (`RunwayInUseState`,
   one decision per airport, never snapshotted), **held with hysteresis** — re-decided only when the reported wind moves
   30° / 5 kt (gust-inclusive) from the wind it was made in or the precipitation state flips — because a weather
@@ -197,13 +197,12 @@ JSON is the artifact; the tool is scaffolding. Source PDFs are not committed (VA
   tested with two in-memory files).
 - The assignment policy is a request (3-4.b): no `strength` field. An aircraft the policy constrains gets the longest
   remaining pavement, then the nearest threshold (a B738 in OAKE gets 12, not 5,448 ft 10L); everyone else nearest first.
-- No `KSFO.json` yet (K2): OAK's coupling reads `RunwayConfigurations["KSFO"]`, else stays inert — harmless, since OAKE
-  and SFOE use the same OAK runways. Aircraft classes come from the type's profile cruise TAS (type-intrinsic), never
+- OAK's coupling reads `RunwayConfigurations["KSFO"]`, else `KSFO.json`'s own choice; `SFOE` and `19/19` both put
+  OAK on its `SFOE` configuration. Aircraft classes come from the type's profile cruise TAS (type-intrinsic), never
   the filed speed; MTOW from the FAA ACD record, with "class T counts as over 17,000 lb" when it is missing.
 - The extraction tool stays K2; `KOAK.json` was transcribed by hand from the cached OAK ATCT SOP v1.7 (04SEP2025) text
   and verified against it by the aviation review (1-6, 3-4, 4-2 exact; NCT 1-7 verbatim). SFO's sets in OAK's file
-  follow SFO's plans (west: land 28s, depart 01s + 28s; east: land 19s, depart 10s + 19s) so K2's `KSFO.json` can read
-  them.
+  follow SFO's plans (west: land 28s, depart 01s + 28s; east: land 19s, depart 10s + 19s).
 - K1b traceability — SOP lines this subset touches but does not encode: 4-2.b.ii (notify NCT/SFO on a configuration
   change), 4-3.b (LC coordinates any runway other than the designated active — live now that the assigner spreads
   departures over a configuration's three runways), 3-2 (Ground taxis everyone full length), 3-3 (28R/L at Bravo).

@@ -179,7 +179,8 @@ public class OakRunwayKnowledgeTests
             AiTestFixture.Context(engine, [aircraft], [ground], 12, [], new RecordingAiCommandSink()),
             ground.PositionId
         );
-        Assert.Equal("OAKE", east!.ConfigurationName);
+        // San Francisco goes east on this wind, and Oakland follows it.
+        Assert.Equal("SFOE", east!.ConfigurationName);
         Assert.False(RunwayInUseState.WindMoved(Wind(300, 12), Wind(310, 14)));
         Assert.True(RunwayInUseState.WindMoved(Wind(300, 12), Wind(300, 17)));
         Assert.True(RunwayInUseState.WindMoved(Wind(300, 12), new SurfaceWind(300, 12, null, true)));
@@ -200,14 +201,24 @@ public class OakRunwayKnowledgeTests
         AircraftState aircraft = engine.FindAircraft(AiTestFixture.Callsign)!;
         engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 120, Speed = 12 }] };
 
-        // Knowledge: 12 kt from 120 ⇒ OAKE, and the brain assigns a C172 the nearest of the 10s.
+        // Knowledge: 12 kt from 120 puts San Francisco in SFOE, which Oakland follows, and the brain assigns a C172 the nearest of the 10s.
         var knowledge = new RunwayInUseState(FacilityOpsDatabase.For);
         AiTickContext context = AiTestFixture.Context(engine, [aircraft], [ground], 10, [], new RecordingAiCommandSink());
         RunwayUseDecision? decision = knowledge.For("OAK", context, ground.PositionId);
         Assert.NotNull(decision);
-        Assert.Equal("OAKE", decision.ConfigurationName);
+        Assert.Equal("SFOE", decision.ConfigurationName);
+        Assert.Contains("4-2.c", decision.Rationale);
         Assert.Equal(RunwayUseSource.Knowledge, decision.Source);
         Assert.StartsWith("10", knowledge.DepartureRunwayFor(aircraft, decision, context));
+
+        // With San Francisco held west, the same wind has Oakland choose OAKE on its own.
+        scenario.ControllerAi = Config(ground, null, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["KSFO"] = "SFOW" });
+        RunwayUseDecision? own = new RunwayInUseState(FacilityOpsDatabase.For).For(
+            "OAK",
+            AiTestFixture.Context(engine, [aircraft], [ground], 10, [], new RecordingAiCommandSink()),
+            ground.PositionId
+        );
+        Assert.Equal("OAKE", own!.ConfigurationName);
 
         // A named configuration for the partner drives the coupling rule (light wind, so the tailwind gate stays out of it).
         scenario.ControllerAi = Config(ground, null, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["KSFO"] = "SFOE" });

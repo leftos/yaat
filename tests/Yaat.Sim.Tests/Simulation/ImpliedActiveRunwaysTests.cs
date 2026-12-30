@@ -349,16 +349,40 @@ public class ImpliedActiveRunwaysTests
     [Fact]
     public void PrimaryWithoutFacilityKnowledge_TakesTheGenericRulesEndAsBoth()
     {
-        // SFO has no facility knowledge file, so the generic rule decides. Drop its arrivals so nothing implies an
-        // end there: 12 kt from 280 aligns with SFO's 28s, and the longest pavement (10L/28R) breaks the tie.
-        ScenarioLoadResult result = LoadEdited(S1SfoP, root => DropSpawns(root, "OnFinal"));
+        // San Jose has no facility knowledge file, so the generic rule decides: 12 kt from 280 aligns with its 30s,
+        // and 30R is the end the rule takes.
+        ScenarioLoadResult result = LoadEdited(S1SfoP, root => root["primaryAirportId"] = "SJC");
 
         WeatherProfile weather = new() { WindLayers = [new WindLayer { Direction = 280, Speed = 12 }] };
 
         ActiveRunways active = ImpliedActiveRunways.For(result, weather, ModelDate);
 
-        Assert.Equal(["28R"], Tokens(active, "SFO"));
-        Assert.Equal(ActiveRunwayUse.Both, active.For("SFO").Single().Use);
+        Assert.Equal(["30R"], Tokens(active, "SJC"));
+        Assert.Equal(ActiveRunwayUse.Both, active.For("SJC").Single().Use);
+    }
+
+    [Fact]
+    public void SanFranciscoAsPrimary_IsOfferedItsSopConfiguration_ButTheRoomStartsOnNone()
+    {
+        // Drop the arrivals so that only the facility knowledge names ends at SFO.
+        ScenarioLoadResult result = LoadEdited(S1SfoP, root => DropSpawns(root, "OnFinal"));
+        WeatherProfile weather = new() { WindLayers = [new WindLayer { Direction = 280, Speed = 12 }] };
+
+        ActiveRunways active = ImpliedActiveRunways.For(result, weather, ModelDate);
+
+        Assert.Equal(["D01L", "D01R", "A28L", "A28R"], Tokens(ImpliedActiveRunways.OfferedToMentor(active), "SFO"));
+        Assert.Equal([], ImpliedActiveRunways.RoomDefault(active).Airports);
+    }
+
+    [Fact]
+    public void RoomDefault_KeepsASingleRunwayPrimarysGenericEnd()
+    {
+        ScenarioLoadResult result = LoadEdited(C1Zoa5, root => root["primaryAirportId"] = "VIS");
+        WeatherProfile weather = new() { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
+
+        ActiveRunways room = ImpliedActiveRunways.RoomDefault(ImpliedActiveRunways.For(result, weather, ModelDate));
+
+        Assert.Equal(["30"], Tokens(room, "VIS"));
     }
 
     [Fact]

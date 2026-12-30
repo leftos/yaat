@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "facilityId": "SFO",
+  "airportId": "KSFO",
+  "sourceDocument": "San Francisco ATCT SOP v1.11 (04SEP2025), oakartcc.org - For Simulation Use Only",
+  "runwayConfigurations": [
+    { "name": "SFOW", "runways": { "KSFO": { "departure": ["01L", "01R"], "arrival": ["28L", "28R"] } }, "source": "SFO ATCT SOP 1-7" },
+    { "name": "28/28", "runways": { "KSFO": { "departure": ["28L", "28R"], "arrival": ["28L", "28R"] } }, "source": "SFO ATCT SOP 1-7" },
+    { "name": "SFOE", "runways": { "KSFO": { "departure": ["10L", "10R"], "arrival": ["19L", "19R"] } }, "source": "SFO ATCT SOP 1-7" },
+    { "name": "19/19", "runways": { "KSFO": { "departure": ["19L", "19R"], "arrival": ["19L", "19R"] } }, "source": "SFO ATCT SOP 1-7" },
+    { "name": "10/10", "runways": { "KSFO": { "departure": ["10L", "10R"], "arrival": ["10L", "10R"] } }, "source": "SFO ATCT SOP 1-7" },
+    { "name": "01/01", "runways": { "KSFO": { "departure": ["01L", "01R"], "arrival": ["01L", "01R"] } }, "source": "SFO ATCT SOP 1-7" }
+  ],
+  "runwaySelection": {
+    "preference": {
+      "order": ["SFOW", "28/28", "SFOE", "19/19", "10/10", "01/01"],
+      "limits": {
+        "crosswindDryKt": 20,
+        "crosswindWetKt": 15,
+        "tailwindDryKt": 5,
+        "tailwindWetKt": 3,
+        "source": "FAA Order 8400.9 7.d"
+      },
+      "waiver": {
+        "landing": ["28L", "28R"],
+        "departing": ["28L", "28R", "01L", "01R"],
+        "crosswindDryKt": 25,
+        "tailwindDryKt": 10,
+        "tailwindWetKt": 10,
+        "source": "SFO ATCT SOP 1-5; the 10 kt dry tailwind is a judgement: the SOP grants it wet, and dry cannot sensibly be stricter"
+      }
+    },
+    "source": "SFO ATCT SOP 1-5, 1-8, 4-3.a"
+  }
+}

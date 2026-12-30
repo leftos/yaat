@@ -1944,6 +1944,9 @@ A DME station with no VOR (CIFP type `DME`): it loads as a named fix and gives d
 The vNAS GeoJSON map CRC Tower Cab draws over the satellite image, named by the facility's `towerCabConfiguration.videoMapId`; `TowerCabVideoMap.Read` keeps its two-point line segments (painted hold-short bars), and `LayoutInputs.VideoMap` carries them to the layout build (null = none).
 _Avoid_: video map (the radar's facility video maps are a different thing)
 
+**Wind form** and **preference form** (of `runwaySelection`):
+The two ways a facility's file picks its runway configuration: by the wind's alignment (with a calm-wind configuration and partner couplings), or by the SOP's order of preference within wind limits (docs/facility-ops-knowledge.md).
+
 ## Scenario authoring
 
 **Auto-merged**:

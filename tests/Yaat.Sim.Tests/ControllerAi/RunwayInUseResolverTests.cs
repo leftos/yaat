@@ -138,10 +138,10 @@ public class RunwayInUseResolverTests
         Assert.Same(oak, state.For("KOAK", context, ground.PositionId));
 
         // The override is the primary airport's; another airport resolves from the wind.
-        RunwayUseDecision? sfo = state.For("SFO", context, ground.PositionId);
-        Assert.NotNull(sfo);
-        Assert.Equal(RunwayUseSource.Generic, sfo.Source);
-        Assert.StartsWith("10", sfo.PrimaryDepartureRunway);
+        RunwayUseDecision? sjc = state.For("SJC", context, ground.PositionId);
+        Assert.NotNull(sjc);
+        Assert.Equal(RunwayUseSource.Generic, sjc.Source);
+        Assert.StartsWith("12", sjc.PrimaryDepartureRunway);
 
         // A new weather profile re-resolves; the same profile keeps the decision even when the config changed.
         scenario.ControllerAi = new ControllerAiConfig

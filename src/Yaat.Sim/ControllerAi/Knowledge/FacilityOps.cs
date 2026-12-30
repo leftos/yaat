@@ -114,24 +114,93 @@ public sealed class AgainstFlowStretch
 }
 
 /// <summary>
-/// How the facility picks its configuration: partner coupling first, then the calm-wind configuration, then the
-/// wind-aligned candidate.
+/// How the facility picks its configuration, in exactly one of two forms: the wind form (partner coupling first, then the
+/// calm-wind configuration, then the wind-aligned candidate) or the <see cref="Preference"/> form (the first
+/// configuration of the SOP's order within the wind limits).
 /// </summary>
 public sealed class RunwaySelectionPolicy
 {
-    /// <summary>Reported wind below this (kt) uses <see cref="CalmConfiguration"/>.</summary>
+    /// <summary>Wind form: reported wind below this (kt) uses <see cref="CalmConfiguration"/>; zero when the form is not used.</summary>
     [JsonPropertyName("calmWindBelowKt")]
-    public required double CalmWindBelowKt { get; init; }
+    public double CalmWindBelowKt { get; init; }
 
+    /// <summary>Wind form: the calm-wind configuration; empty when the form is not used.</summary>
     [JsonPropertyName("calmConfiguration")]
-    public required string CalmConfiguration { get; init; }
+    public string CalmConfiguration { get; init; } = "";
 
-    /// <summary>The configurations the wind may select, in the SOP's order (ties resolve to the earlier one, after the calm configuration).</summary>
+    /// <summary>
+    /// Wind form: the configurations the wind may select, in the SOP's order (ties resolve to the earlier one, after the
+    /// calm configuration); empty when the form is not used.
+    /// </summary>
     [JsonPropertyName("windAlignedCandidates")]
-    public required List<string> WindAlignedCandidates { get; init; }
+    public List<string> WindAlignedCandidates { get; init; } = [];
+
+    /// <summary>Preference form: the order of preference and its wind limits.</summary>
+    [JsonPropertyName("preference")]
+    public RunwayPreference? Preference { get; init; }
 
     [JsonPropertyName("partnerCouplings")]
     public List<PartnerCoupling> PartnerCouplings { get; init; } = [];
+
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+}
+
+/// <summary>The SOP's order of preference: the first configuration whose runways are all within the wind limits is used.</summary>
+public sealed class RunwayPreference
+{
+    /// <summary>Configuration names, most preferred first.</summary>
+    [JsonPropertyName("order")]
+    public required List<string> Order { get; init; }
+
+    /// <summary>The wind limits of every runway the waiver does not cover.</summary>
+    [JsonPropertyName("limits")]
+    public required RunwayWindLimits Limits { get; init; }
+
+    /// <summary>The runways allowed more wind than usual, or null when the SOP has no such waiver.</summary>
+    [JsonPropertyName("waiver")]
+    public RunwayWaiver? Waiver { get; init; }
+}
+
+/// <summary>The most crosswind and tailwind (kt) a runway may have, dry and wet.</summary>
+public sealed class RunwayWindLimits
+{
+    [JsonPropertyName("crosswindDryKt")]
+    public required double CrosswindDryKt { get; init; }
+
+    [JsonPropertyName("crosswindWetKt")]
+    public required double CrosswindWetKt { get; init; }
+
+    [JsonPropertyName("tailwindDryKt")]
+    public required double TailwindDryKt { get; init; }
+
+    [JsonPropertyName("tailwindWetKt")]
+    public required double TailwindWetKt { get; init; }
+
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+}
+
+/// <summary>
+/// A waiver of the general limits, held separately for landing and departing runways. A waived runway that is wet keeps the
+/// general wet crosswind limit.
+/// </summary>
+public sealed class RunwayWaiver
+{
+    [JsonPropertyName("landing")]
+    public required List<string> Landing { get; init; }
+
+    [JsonPropertyName("departing")]
+    public required List<string> Departing { get; init; }
+
+    [JsonPropertyName("crosswindDryKt")]
+    public required double CrosswindDryKt { get; init; }
+
+    [JsonPropertyName("tailwindDryKt")]
+    public required double TailwindDryKt { get; init; }
+
+    [JsonPropertyName("tailwindWetKt")]
+    public required double TailwindWetKt { get; init; }
 
     [JsonPropertyName("source")]
     public required string Source { get; init; }

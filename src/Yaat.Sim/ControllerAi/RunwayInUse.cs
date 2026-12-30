@@ -26,6 +26,12 @@ public sealed record SurfaceWind(double DirectionMagnetic, double SpeedKt, doubl
     public double WorstTailwindOn(double runwayMagneticHeading) =>
         Variable ? EffectiveSpeedKt : -EffectiveSpeedKt * Math.Cos(Radians(runwayMagneticHeading));
 
+    /// <summary>
+    /// Worst-case crosswind (kt) on a runway end: the gust's crosswind component, or the whole gust for a variable wind.
+    /// </summary>
+    public double WorstCrosswindOn(double runwayMagneticHeading) =>
+        Variable ? EffectiveSpeedKt : EffectiveSpeedKt * Math.Sin(Radians(runwayMagneticHeading));
+
     private double Radians(double runwayMagneticHeading) => GeoMath.AbsBearingDifference(DirectionMagnetic, runwayMagneticHeading) * Math.PI / 180.0;
 }
 
@@ -160,7 +166,8 @@ public static class RunwayInUseResolver
 /// <summary>
 /// The tailwind a facility's own runway choice may not exceed before the generic rule takes over (the "more conservative
 /// wins" contract of the knowledge overlay): ten knots on a dry runway — the common transport-category certificated
-/// tailwind limit — and five when precipitation is reported, FAA Order 8400.9's unwaived figure. Held to the gust, and
+/// tailwind limit — and five when precipitation is reported. FAA Order 8400.9's
+/// unwaived figure is stricter, five knots for a clear, dry runway and calm only when it is not, and is not what is held here. Held to the gust, and
 /// to the whole gust for a variable wind. Unusable departure runways are pruned; the configuration is refused only when
 /// none survives. Arrival runways are not gated.
 /// </summary>
@@ -231,8 +238,9 @@ public static class RunwayUsabilityGate
 /// (7110.65 §3-5-1.a), not something to redo every second a weather timeline interpolates. Cleared on reset, never
 /// snapshotted. Precedence: the session's runway designator for the primary airport, a named configuration from
 /// <see cref="ControllerAiConfig.RunwayConfigurations"/> (kept as set; a gate violation is filed as informational), the
-/// facility's own selection (<see cref="FacilityRunwaySelector"/>) pruned by <see cref="RunwayUsabilityGate"/> — nothing
-/// usable files <see cref="AiAnomalyKind.KnowledgeConflict"/> — then the generic rule.
+/// facility's own selection (<see cref="FacilityRunwayKnowledge"/>), then the generic rule. A preference over its limits
+/// files <see cref="AiAnomalyKind.KnowledgeConflict"/> and its choice stands; a refused wind-form choice files it and
+/// falls to the generic rule.
 /// </summary>
 public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
 {
@@ -260,7 +268,7 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
 
         try
         {
-            RunwayUseDecision? decision = Resolve(airportId, context, positionId, wind, wet);
+            RunwayUseDecision? decision = Resolve(airportId, context, positionId);
             _decisions[key] = new Held(decision, wind, wet);
             return decision;
         }
@@ -307,7 +315,7 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
         return veered || (Math.Abs(before.EffectiveSpeedKt - now.EffectiveSpeedKt) >= RechooseSpeedKt);
     }
 
-    private RunwayUseDecision? Resolve(string airportId, AiTickContext context, string positionId, SurfaceWind? wind, bool wet)
+    private RunwayUseDecision? Resolve(string airportId, AiTickContext context, string positionId)
     {
         SimScenarioState scenario = context.Scenario;
         ControllerAiConfig? config = scenario.ControllerAi;
@@ -324,39 +332,61 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
         }
 
         FacilityOps? ops = knowledge(airportId);
-        if (Named(config?.RunwayConfigurations, airportId) is { } named && ops?.RunwaysAt(named, airportId) is { Departure.Count: > 0 } sets)
-        {
-            var fixedConfiguration = new RunwayUseDecision(
-                airportId,
-                [.. sets.Departure.Select(RunwayIdentifier.NormalizeDesignator)],
-                [.. sets.Arrival.Select(RunwayIdentifier.NormalizeDesignator)],
-                ops.Configuration(named)!.Name,
-                RunwayUseSource.Override,
-                $"configuration {named} set for the session"
-            );
-            if (RunwayUsabilityGate.Apply(fixedConfiguration, wind, wet, runways, date).Removed is { } unusable)
-            {
-                context.Anomalies.Record(
-                    AiAnomalyKind.KnowledgeConflict,
-                    positionId,
-                    airportId,
-                    context.ElapsedSeconds,
-                    $"session configuration {named} kept as set although {unusable}"
-                );
-            }
+        return SessionConfiguration(airportId, ops, context, positionId)
+            ?? FromKnowledge(airportId, ops, context, positionId)
+            ?? RunwayInUseResolver.Resolve(airportId, null, context.Weather, runways, date);
+    }
 
-            return fixedConfiguration;
+    /// <summary>The session's named configuration, kept as set; a gate violation is filed. Null when the session names none.</summary>
+    private static RunwayUseDecision? SessionConfiguration(string airportId, FacilityOps? ops, AiTickContext context, string positionId)
+    {
+        if (
+            Named(context.Scenario.ControllerAi?.RunwayConfigurations, airportId) is not { } named
+            || ops?.RunwaysAt(named, airportId) is not { Departure.Count: > 0 } sets
+        )
+        {
+            return null;
         }
 
+        var fixedConfiguration = new RunwayUseDecision(
+            airportId,
+            [.. sets.Departure.Select(RunwayIdentifier.NormalizeDesignator)],
+            [.. sets.Arrival.Select(RunwayIdentifier.NormalizeDesignator)],
+            ops.Configuration(named)!.Name,
+            RunwayUseSource.Override,
+            $"configuration {named} set for the session"
+        );
+        SurfaceWind? wind = RunwayInUseResolver.SampleWind(context.Weather);
+        bool wet = FacilityRunwayKnowledge.IsWet(context.Weather);
+        IReadOnlyList<RunwayInfo> runways = context.RunwaysFor(airportId);
+        if (RunwayUsabilityGate.Apply(fixedConfiguration, wind, wet, runways, context.Scenario.MagneticModelDateUtc).Removed is { } unusable)
+        {
+            context.Anomalies.Record(
+                AiAnomalyKind.KnowledgeConflict,
+                positionId,
+                airportId,
+                context.ElapsedSeconds,
+                $"session configuration {named} kept as set although {unusable}"
+            );
+        }
+
+        return fixedConfiguration;
+    }
+
+    /// <summary>The facility's own choice, filing its conflict; null when it makes none.</summary>
+    private RunwayUseDecision? FromKnowledge(string airportId, FacilityOps? ops, AiTickContext context, string positionId)
+    {
         (RunwayUseDecision? known, string? conflict) = FacilityRunwayKnowledge.Select(
             ops,
-            new FacilityRunwayQuery(airportId, context.Weather, partner => PartnerConfiguration(partner, context, positionId), runways, date)
+            new FacilityRunwayQuery(
+                airportId,
+                context.Weather,
+                partner => PartnerConfiguration(partner, context, positionId),
+                context.RunwaysFor(airportId),
+                context.Scenario.MagneticModelDateUtc
+            )
         );
-        if (known is not null)
-        {
-            return known;
-        }
-
+        // A preference over its limits still decides, so a conflict can come with a decision.
         if (conflict is not null)
         {
             context.Anomalies.Record(
@@ -364,11 +394,11 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
                 positionId,
                 airportId,
                 context.ElapsedSeconds,
-                $"{conflict}; the generic rule decides"
+                known is null ? $"{conflict}; the generic rule decides" : conflict
             );
         }
 
-        return RunwayInUseResolver.Resolve(airportId, null, context.Weather, runways, date);
+        return known;
     }
 
     /// <summary>A partner airport's configuration: the session knob, else the partner's own knowledge file's decision.</summary>
@@ -409,21 +439,29 @@ public sealed record FacilityRunwayQuery(
 );
 
 /// <summary>
-/// The facility's own runway configuration for one airport: what <see cref="FacilityRunwaySelector"/> picks from
-/// <see cref="FacilityOps"/> knowledge, pruned by <see cref="RunwayUsabilityGate"/>. One place the knowledge layer is
+/// The facility's own runway configuration for one airport: what <see cref="FacilityRunwayPreference"/> picks from a
+/// <see cref="FacilityOps"/> order of preference, else what <see cref="FacilityRunwaySelector"/> picks, pruned by
+/// <see cref="RunwayUsabilityGate"/>. One place the knowledge layer is
 /// consulted, so a controller brain's runway-in-use decision and a loaded scenario's implied default cannot drift.
 /// </summary>
 public static class FacilityRunwayKnowledge
 {
     /// <summary>
-    /// The configuration <paramref name="ops"/> selects for <paramref name="query"/>'s airport, with its unusable
-    /// departure runways pruned: the decision, or the conflict that left none usable for the caller to file.
+    /// The configuration <paramref name="ops"/> selects for <paramref name="query"/>'s airport: the decision, or the
+    /// conflict for the caller to file. A wind-form choice has its unusable departure runways pruned and yields no decision
+    /// when none is left; a preference over its limits yields both a decision and the conflict.
     /// </summary>
     public static (RunwayUseDecision? Decision, string? Conflict) Select(FacilityOps? ops, FacilityRunwayQuery query)
     {
         if (ops is null)
         {
             return (null, null);
+        }
+
+        // The preference judges every runway itself, and the usability gate knows nothing of the SOP's waiver.
+        if (ops.RunwaySelection is { Preference: { } preference } policy)
+        {
+            return FacilityRunwayPreference.Select(ops, preference, policy.Source, query);
         }
 
         SurfaceWind? wind = RunwayInUseResolver.SampleWind(query.Weather);

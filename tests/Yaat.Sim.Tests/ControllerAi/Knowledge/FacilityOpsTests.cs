@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.Data;
@@ -19,6 +20,8 @@ public class FacilityOpsTests
 
     private static string KoakJson => File.ReadAllText(Path.Combine(DataDirectory, "KOAK.json"));
 
+    private static string KsfoJson => File.ReadAllText(Path.Combine(DataDirectory, "KSFO.json"));
+
     [Fact]
     public void EveryCommittedFile_Validates_AndIsLookedUpByEitherAirportForm()
     {
@@ -35,7 +38,8 @@ public class FacilityOpsTests
         Assert.NotNull(oak);
         Assert.Same(oak, FacilityOpsDatabase.For("KOAK"));
         Assert.Equal("OAK", oak.FacilityId);
-        Assert.Null(FacilityOpsDatabase.For("SFO"));
+        Assert.Equal("SFO", FacilityOpsDatabase.For("SFO")?.FacilityId);
+        Assert.Null(FacilityOpsDatabase.For("SJC"));
         Assert.Null(FacilityOpsDatabase.For(null));
     }
 
@@ -75,11 +79,66 @@ public class FacilityOpsTests
         "\"KOAK\": { \"departure\": [\"28L\", \"28R\", \"30\"], \"arrival\": [\"28L\", \"28R\", \"30\"] }, \"OAK\": { \"departure\": [\"30\"], \"arrival\": [\"30\"] }",
         "both KOAK and OAK"
     )]
-    public void ABrokenFile_FailsToLoad_NamingTheProblem(string find, string replaceWith, string expectedError)
+    public void ABrokenFile_FailsToLoad_NamingTheProblem(string find, string replaceWith, string expectedError) =>
+        AssertFailsToLoad(Broken(KoakJson, find, replaceWith), expectedError);
+
+    [Theory]
+    [InlineData(
+        "\"preference\": {",
+        "\"calmWindBelowKt\": 10, \"calmConfiguration\": \"SFOW\", \"windAlignedCandidates\": [\"SFOW\"], \"preference\": {",
+        "both the wind form and a preference"
+    )]
+    [InlineData("\"preference\": {", "\"calmWindBelowKt\": 10, \"preference\": {", "both the wind form and a preference")]
+    [InlineData(
+        "\"preference\": {",
+        "\"partnerCouplings\": [{ \"partnerAirportId\": \"KOAK\", \"partnerConfiguration\": \"SFOE\", "
+            + "\"useConfiguration\": \"SFOE\", \"source\": \"x\" }], \"preference\": {",
+        "partnerCouplings"
+    )]
+    [InlineData("\"order\": [\"SFOW\",", "\"order\": [\"NOPE\", \"SFOW\",", "NOPE is not declared")]
+    [InlineData("\"order\": [\"SFOW\",", "\"order\": [\"SFOW\", \"SFOW\",", "names SFOW twice")]
+    [InlineData("\"crosswindDryKt\": 20", "\"crosswindDryKt\": 0", "limits.crosswindDryKt must be positive")]
+    [InlineData("\"crosswindWetKt\": 15", "\"crosswindWetKt\": 0", "limits.crosswindWetKt must be positive")]
+    [InlineData("\"tailwindDryKt\": 5", "\"tailwindDryKt\": 0", "limits.tailwindDryKt must be positive")]
+    [InlineData("\"tailwindWetKt\": 3", "\"tailwindWetKt\": 0", "limits.tailwindWetKt must be positive")]
+    [InlineData("\"crosswindDryKt\": 25", "\"crosswindDryKt\": 0", "waiver.crosswindDryKt must be positive")]
+    [InlineData("\"tailwindDryKt\": 10", "\"tailwindDryKt\": 0", "waiver.tailwindDryKt must be positive")]
+    [InlineData("\"tailwindWetKt\": 10", "\"tailwindWetKt\": 0", "waiver.tailwindWetKt must be positive")]
+    [InlineData("\"landing\": [\"28L\", \"28R\"]", "\"landing\": [\"28L\", \"28X\"]", "no runway 28X")]
+    [InlineData("\"departing\": [\"28L\",", "\"departing\": [\"31\",", "no runway 31")]
+    [InlineData(
+        "\"departure\": [\"01L\", \"01R\"], \"arrival\": [\"28L\", \"28R\"]",
+        "\"departure\": [], \"arrival\": [\"28L\", \"28R\"]",
+        "SFOW names no departure or no arrival runway at KSFO"
+    )]
+    [InlineData(
+        "\"departure\": [\"01L\", \"01R\"], \"arrival\": [\"28L\", \"28R\"]",
+        "\"departure\": [\"01L\", \"01R\"], \"arrival\": []",
+        "SFOW names no departure or no arrival runway at KSFO"
+    )]
+    public void ABrokenPreference_FailsToLoad_NamingTheProblem(string find, string replaceWith, string expectedError) =>
+        AssertFailsToLoad(Broken(KsfoJson, find, replaceWith), expectedError);
+
+    [Fact]
+    public void HalfOfTheWindForm_FailsToLoad() => AssertFailsToLoad(Broken(KoakJson, "\"calmWindBelowKt\": 10,", ""), "half of the wind form");
+
+    [Fact]
+    public void ASelectionInNeitherForm_FailsToLoad()
     {
-        string json = KoakJson;
+        JsonNode file = JsonNode.Parse(KsfoJson)!;
+        Assert.True(file["runwaySelection"]!.AsObject().Remove("preference"));
+
+        AssertFailsToLoad(file.ToJsonString(), "neither the wind form nor a preference");
+    }
+
+    private static string Broken(string json, string find, string replaceWith)
+    {
         Assert.Contains(find, json);
-        string broken = json.Replace(find, replaceWith);
+        return json.Replace(find, replaceWith);
+    }
+
+    private static void AssertFailsToLoad(string broken, string expectedError)
+    {
         string path = Path.Combine(Path.GetTempPath(), $"yaat-facility-ops-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, broken);
         try

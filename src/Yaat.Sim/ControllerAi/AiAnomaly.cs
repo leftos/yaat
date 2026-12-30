@@ -35,7 +35,11 @@ public enum AiAnomalyKind
     /// <summary>A runway crossing this position asked Local to approve is still uncleared past the coordination timeout.</summary>
     CoordinationTimeout,
 
-    /// <summary>The facility's knowledge chose a runway configuration the usability gate refused; the generic rule decided instead (a knowledge-file bug is a finding too).</summary>
+    /// <summary>
+    /// The facility's runway knowledge met a wind it does not fit. A preference over its limits files this and its choice
+    /// stands; a wind-form choice the usability gate refused falls to the generic rule. A configuration set for the session
+    /// that the gate refuses is kept and filed too (a knowledge-file bug is a finding as well).
+    /// </summary>
     KnowledgeConflict,
 
     /// <summary>

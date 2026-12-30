@@ -192,22 +192,138 @@ public static class FacilityOpsValidator
     private static void ValidateSelection(List<string> errors, FacilityOps ops, RunwaySelectionPolicy selection, NavigationDatabase navigation)
     {
         RequireText(errors, selection.Source, "runwaySelection.source");
+        ValidateForm(errors, ops, selection, navigation);
+        ValidateCouplings(errors, ops, selection, navigation);
+    }
+
+    /// <summary>A selection is exactly one whole form: the wind form or the preference.</summary>
+    private static void ValidateForm(List<string> errors, FacilityOps ops, RunwaySelectionPolicy selection, NavigationDatabase navigation)
+    {
+        bool[] windFields =
+        [
+            selection.CalmWindBelowKt != 0,
+            !string.IsNullOrEmpty(selection.CalmConfiguration),
+            selection.WindAlignedCandidates.Count > 0,
+        ];
+        if (selection.Preference is { } preference)
+        {
+            if (windFields.Contains(true))
+            {
+                errors.Add("runwaySelection has both the wind form and a preference");
+            }
+
+            if (selection.PartnerCouplings.Count > 0)
+            {
+                errors.Add("runwaySelection.partnerCouplings are not used with a preference");
+            }
+
+            ValidatePreference(errors, ops, preference, navigation);
+        }
+        else if (!windFields.Contains(true))
+        {
+            errors.Add("runwaySelection has neither the wind form nor a preference");
+        }
+        else if (windFields.Contains(false))
+        {
+            errors.Add("runwaySelection has half of the wind form: calmWindBelowKt, calmConfiguration and windAlignedCandidates go together");
+        }
+        else
+        {
+            ValidateWindForm(errors, ops, selection);
+        }
+    }
+
+    private static void ValidateWindForm(List<string> errors, FacilityOps ops, RunwaySelectionPolicy selection)
+    {
         if (selection.CalmWindBelowKt <= 0)
         {
             errors.Add("runwaySelection.calmWindBelowKt must be positive");
         }
 
         RequireConfiguration(errors, ops, selection.CalmConfiguration, "runwaySelection.calmConfiguration");
-        if (selection.WindAlignedCandidates.Count == 0)
-        {
-            errors.Add("runwaySelection.windAlignedCandidates is empty");
-        }
-
         foreach (string candidate in selection.WindAlignedCandidates)
         {
             RequireConfiguration(errors, ops, candidate, "runwaySelection.windAlignedCandidates[]");
         }
+    }
 
+    private static void ValidatePreference(List<string> errors, FacilityOps ops, RunwayPreference preference, NavigationDatabase navigation)
+    {
+        ValidateOrder(errors, ops, preference.Order);
+        ValidateLimits(errors, preference.Limits);
+        if (preference.Waiver is { } waiver)
+        {
+            ValidateWaiver(errors, ops, waiver, navigation);
+        }
+    }
+
+    private static void ValidateOrder(List<string> errors, FacilityOps ops, List<string> order)
+    {
+        if (order.Count == 0)
+        {
+            errors.Add("runwaySelection.preference.order is empty");
+        }
+
+        var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in order)
+        {
+            RequireConfiguration(errors, ops, name, "runwaySelection.preference.order[]");
+            RequireBothUses(errors, ops, name);
+            if (!named.Add(name))
+            {
+                errors.Add($"runwaySelection.preference.order names {name} twice");
+            }
+        }
+    }
+
+    /// <summary>A preferred configuration is judged and used at the facility's own airport, so it must depart and land there.</summary>
+    private static void RequireBothUses(List<string> errors, FacilityOps ops, string name)
+    {
+        if (
+            ops.Configuration(name) is { } configuration
+            && (configuration.RunwaysAt(ops.AirportId) is not { Departure.Count: > 0, Arrival.Count: > 0 })
+        )
+        {
+            errors.Add($"runwaySelection.preference.order[]: configuration {name} names no departure or no arrival runway at {ops.AirportId}");
+        }
+    }
+
+    private static void ValidateLimits(List<string> errors, RunwayWindLimits limits)
+    {
+        const string Where = "runwaySelection.preference.limits";
+        RequireText(errors, limits.Source, $"{Where}.source");
+        RequirePositive(errors, limits.CrosswindDryKt, $"{Where}.crosswindDryKt");
+        RequirePositive(errors, limits.CrosswindWetKt, $"{Where}.crosswindWetKt");
+        RequirePositive(errors, limits.TailwindDryKt, $"{Where}.tailwindDryKt");
+        RequirePositive(errors, limits.TailwindWetKt, $"{Where}.tailwindWetKt");
+    }
+
+    private static void ValidateWaiver(List<string> errors, FacilityOps ops, RunwayWaiver waiver, NavigationDatabase navigation)
+    {
+        const string Where = "runwaySelection.preference.waiver";
+        RequireText(errors, waiver.Source, $"{Where}.source");
+        RequirePositive(errors, waiver.CrosswindDryKt, $"{Where}.crosswindDryKt");
+        RequirePositive(errors, waiver.TailwindDryKt, $"{Where}.tailwindDryKt");
+        RequirePositive(errors, waiver.TailwindWetKt, $"{Where}.tailwindWetKt");
+        foreach (string runway in waiver.Landing.Concat(waiver.Departing))
+        {
+            if (navigation.GetRunway(ops.AirportId, runway) is null)
+            {
+                errors.Add($"runway waiver: {ops.AirportId} has no runway {runway}");
+            }
+        }
+    }
+
+    private static void RequirePositive(List<string> errors, double value, string where)
+    {
+        if (value <= 0)
+        {
+            errors.Add($"{where} must be positive");
+        }
+    }
+
+    private static void ValidateCouplings(List<string> errors, FacilityOps ops, RunwaySelectionPolicy selection, NavigationDatabase navigation)
+    {
         foreach (PartnerCoupling coupling in selection.PartnerCouplings)
         {
             RequireText(errors, coupling.Source, "runwaySelection.partnerCouplings[].source");

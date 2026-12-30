@@ -7,7 +7,7 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
 
 ## Files and lifecycle
 
-- One file per facility under `src/Yaat.Sim/Data/FacilityOps/` (`KOAK.json` today), copied to the output directory as
+- One file per facility under `src/Yaat.Sim/Data/FacilityOps/` (`KOAK.json`, `KSFO.json`), copied to the output directory as
   content (the same mechanism as `AircraftProfileOverrides.json`).
 - `FacilityOpsDatabase` (`src/Yaat.Sim/ControllerAi/Knowledge/`) is a process-wide static like `NavigationDatabase`:
   `Initialize(directory, navigation)` at startup — `ServerDataBootstrap.InitializeNavigationAsync` on the server and
@@ -16,7 +16,7 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
   runs the same `FacilityRunwayKnowledge.Select` step to offer a scenario's active runways). No file for an airport ⇒ `null` ⇒ the generic rule.
 - Parsing is strict (`FacilityOpsJson.Options`: unknown properties and unknown enum values are errors) and
   `FacilityOpsValidator` cross-checks against navdata: every airport and runway must resolve, configuration names must
-  be declared, a partner coupling must name runways at the partner, a flow stretch needs a resolving runway, two different ends and a positive cost, every entry needs a `source` citation. A failure
+  be declared, a partner coupling must name runways at the partner, `runwaySelection` must be exactly one whole form (and a preference takes no couplings), a preference's order must be non-empty without repeats, its limits positive and its waiver's runways real, a flow stretch needs a resolving runway, two different ends and a positive cost, every entry needs a `source` citation. A failure
   throws `FacilityOpsValidationException` listing every problem — **a bad runway id stops the server**, by design.
   `FacilityOpsTests.EveryCommittedFile_Validates…` runs the same check in CI.
 
@@ -25,7 +25,11 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
 ```
 FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[] }
 RunwayConfiguration   { name, runways: { <airportId>: { departure[], arrival[] } }, source }
-RunwaySelectionPolicy { calmWindBelowKt, calmConfiguration, windAlignedCandidates[], partnerCouplings[], source }
+RunwaySelectionPolicy { calmWindBelowKt, calmConfiguration, windAlignedCandidates[], partnerCouplings[], source }   // wind form
+                      { preference, source }                                                                  // preference form
+RunwayPreference      { order[], limits, waiver? }
+RunwayWindLimits      { crosswindDryKt, crosswindWetKt, tailwindDryKt, tailwindWetKt, source }
+RunwayWaiver          { landing[], departing[], crosswindDryKt, tailwindDryKt, tailwindWetKt, source }
 PartnerCoupling       { partnerAirportId, partnerConfiguration, useConfiguration, source }
 RunwayAssignmentRule  { id, runways[], effect: Exclude, applies: AircraftPredicate, source }
 AircraftPredicate     { category?: Jet|Turboprop|Piston|Helicopter, sopClass?: P|T|J, mtowOverLb?, engineCount? }
@@ -55,7 +59,7 @@ a weather timeline hands the world a new profile every second, so the memo keys 
 2. `ControllerAiConfig.RunwayConfigurations[airport]` — a named configuration from the airport's file (`--runway-config
    KOAK=OAKE`), kept as set; when it fails the usability gate the impossible tailwind goes on the ledger as an
    informational `KnowledgeConflict`. The same map answers the coupling rule's question about a partner (`KSFO=SFOE`).
-3. **Knowledge:** `FacilityRunwaySelector.Select` in SOP order — a partner coupling first (`KSFO` in `SFOE` ⇒ `SFOE`;
+3. **Knowledge:** `FacilityRunwayKnowledge.Select`, by the file's form of `runwaySelection`. A preference form is chosen as under [Order of preference](#order-of-preference). A wind form goes to `FacilityRunwaySelector.Select` in SOP order — a partner coupling first (`KSFO` in `SFOE` or `19/19` ⇒ `SFOE`;
    the partner's own file decides when it has one), then the calm configuration below `calmWindBelowKt`, then the
    wind-aligned candidate with the best headwind over its departure runways (ties to the calm configuration, then the
    declared order). Headwind is `S·cos Δ` with `S` fixed, so the best headwind over a set *is* the smallest angle over
@@ -63,7 +67,7 @@ a weather timeline hands the world a new profile every second, so the memo keys 
    its own formulation). Thresholds read the **gust** when one is reported (05G18 is not a calm day), and a variable
    wind is calm for selection but a full-speed tailwind on every end for the gate. Then `RunwayUsabilityGate` prunes
    any departure runway carrying more tailwind than **10 kt dry** (the common transport-category certificated limit)
-   / **5 kt with precipitation reported** (FAA Order 8400.9's unwaived figure) — and only when *none* survives files
+   / **5 kt with precipitation reported** (stricter than this is FAA Order 8400.9's unwaived figure, 5 kt for a clear, dry runway and calm when it is not) — and only when *none* survives files
    `AiAnomalyKind.KnowledgeConflict` and lets the generic rule decide. Arrival runways are not gated. **The more
    conservative wins**, and a knowledge-file bug is a finding.
 4. Generic `RunwayInUseResolver` (7110.65 §3-5-1).
@@ -74,6 +78,14 @@ left the whole set stands (the policy is a request — 3-4.b's deviation clause)
 the **longest** remaining pavement first (OAKE keeps 10L at 5,448 ft next to 12 at 10,513 ft; OAK 4-1.f only says
 jets may use either), everyone else the nearest departure threshold, and the designator breaks the tie. The rationale
 strings name the SOP paragraph that fired, so a soak finding traces to the line.
+
+## Order of preference
+
+`FacilityRunwayPreference` takes the first configuration of `preference.order` that departs something at the airport and whose landing and departing runways there are all within `limits`, judged on the gust, dry or wet (precipitation reported). With no wind reported, or a variable one, that is the first of the order. When none is within limits, the one with the best headwind over its landing runways is used and a `KnowledgeConflict` is filed. `RunwayUsabilityGate` does not prune a preference's choice.
+
+A `waiver` replaces the limits for the runway ends it lists, separately for landing and departing; a waived runway that is wet keeps the general wet crosswind limit.
+
+KSFO's order is 28/01 (`SFOW`), 28/28, 19/10 (`SFOE`), 19/19, 10/10, 01/01. Its limits are 20 kt of crosswind dry and 15 wet, and 5 kt of tailwind dry and 3 wet. Landing and departing the 28s, and departing the 01s, are waived to 25 kt of crosswind dry and 10 kt of tailwind (SFO ATCT SOP 1-5). The SOP's night order is not modelled.
 
 ## One-way taxi flow
 
@@ -92,4 +104,4 @@ At KOAK with runway 30 in use, U and B between W and T are costed toward T, exce
   re-locate them.
 - Enums over free text wherever a brain branches; no speculative fields.
 - Run `pwsh tools/gate.ps1 -Log .tmp/test.log -TimeoutSeconds 30 -Slot heavy -- dotnet test --project tests/Yaat.Sim.Tests -- --filter-class "*.Knowledge.*"` — `FacilityOpsTests` and
-  `OakRunwayKnowledgeTests` pin the OAK transcription (4-2 selection, 4-2.c coupling, 3-4 assignment, the gate).
+  `OakRunwayKnowledgeTests` pin the OAK transcription (4-2 selection, 4-2.c coupling, 3-4 assignment, the gate); `SfoRunwayKnowledgeTests` pins SFO's order of preference and wind limits.

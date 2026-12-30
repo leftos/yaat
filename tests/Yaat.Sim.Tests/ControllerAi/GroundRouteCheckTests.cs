@@ -17,7 +17,7 @@ namespace Yaat.Sim.Tests.ControllerAi;
 /// The taxi rules' route check at OAK, runway 30 in use: a taxi that would meet another aircraft head-on is rerouted or stands by,
 /// never issued.
 /// </summary>
-public class GroundRouteCheckTests
+public partial class GroundRouteCheckTests
 {
     private const string Departure = "SWA200";
     private const string Arrival = "SWA100";
@@ -73,7 +73,8 @@ public class GroundRouteCheckTests
             return;
         }
 
-        Stage stage = (airport == "OAK") ? NewStage() : NewSfoStage();
+        // San Francisco's SOP departs the 01s on this wind, so the departure row sets the session's runway.
+        Stage stage = (airport == "OAK") ? NewStage() : NewSfoStage(taxiIn ? null : "28L");
         AircraftState asker = (airport, taxiIn) switch
         {
             ("OAK", false) => DepartureAtTS1(stage),
@@ -1010,16 +1011,6 @@ public class GroundRouteCheckTests
         // The first second fills the roster of positions that answer pilots; without it a standby never reaches the request.
         AiTestFixture.Tick(engine, 1);
         AirportGroundLayout layout = engine.ResolveGroundLayout(engine.FindAircraft(AiTestFixture.Callsign)!)!;
-        return new Stage(engine, layout, new RuleProbe(engine, ground), engine.Scenario!.ElapsedSeconds);
-    }
-
-    private Stage NewSfoStage()
-    {
-        AiPositionConfig ground = TestAiPositions.SfoGround(_zoa!);
-        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground]);
-        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
-        AiTestFixture.Tick(engine, 1);
-        AirportGroundLayout layout = new TestAirportGroundData().GetLayout("SFO") ?? throw new InvalidOperationException("SFO layout missing");
         return new Stage(engine, layout, new RuleProbe(engine, ground), engine.Scenario!.ElapsedSeconds);
     }
 

@@ -342,15 +342,13 @@ Source was read only to confirm a claim; each such check names the symbol.
 
 Most SFO rules are already rows in the two SFO lesson docs; this table adds only what those leave out or what bears on the generic findings above.
 
-- **S-1** (Both): **conflicts (at SFO, once K2 lands)**
+- **S-1** (Both): **covered**
   - SOP: Runway use waiver: SFO 1-5.a "Tower may operate on runways 28R/L and 01R/L with up to a 25-knot crosswind component on DRY runways, and up to a 10-knot tailwind component on runways 'not clear or not dry'. This waiver must NOT be used for runways 10/19"; 1-5.b runways 01 departure-only under it.
-  - YAAT: `RunwayUsabilityGate` prunes departure runways over 10 kt dry and 5 kt wet tailwind; a crosswind gate is a K1-lite follow-up (README).
-  - Change: `KSFO.json` carries the waiver limits, which override the generic wet-tailwind limit for 28/01 only.
+  - YAAT: `KSFO.json`'s `runwaySelection.preference.waiver` (the 28s both ways, the 01s departing), judged by `FacilityRunwayPreference` instead of `RunwayUsabilityGate`. The 10 kt dry tailwind is a judgement: the SOP grants it wet.
 
-- **S-2** (Both): **gap (K2)**
+- **S-2** (Both): **covered (daytime order only)**
   - SOP: Preferential runway table: SFO 1-8 orders configurations by preference, day and night (daytime West Plan "28/01" first).
-  - YAAT: No `KSFO.json`; the K1 schema has `windAlignedCandidates` and a calm configuration but no preference order.
-  - Change: A preference-ordered candidate list in `runwaySelection`.
+  - YAAT: `KSFO.json`'s `runwaySelection.preference.order`, read by `FacilityRunwayPreference`. The night order is not modelled.
 
 - **S-3** (Both): **gap (planned K2)**
   - SOP: Config-dependent GC/LC surfaces: SFO 3-1.a.iii–vi and 4-2.a (taxiways east of A1 when departing 01 or 19, south of M2 when landing 01 or departing 19, the West End).

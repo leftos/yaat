@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.Data;
@@ -22,6 +23,12 @@ public static class ImpliedActiveRunways
     private static readonly Func<string, string?> NoPartnerConfiguration = static _ => null;
 
     /// <summary>
+    /// For each result of <see cref="For"/> that has one, the airport whose ends came from facility knowledge. Knowledge
+    /// only offers runways, so <see cref="RoomDefault"/> leaves that airport out.
+    /// </summary>
+    private static readonly ConditionalWeakTable<ActiveRunways, string> OfferedByKnowledge = [];
+
+    /// <summary>
     /// The runway ends <paramref name="result"/> implies, keyed by airport and ordinal-sorted by designator within
     /// each: its runway spawns, the runways its aircraft's expected approaches and preset commands send them to
     /// (<see cref="ScenarioRunwaySignals.AircraftRunways"/>), and its arrival generators' runways. An airport any signal
@@ -43,12 +50,18 @@ public static class ImpliedActiveRunways
             byAirport[airport] = [.. ends.OrderBy(runway => runway.Designator, StringComparer.Ordinal)];
         }
 
+        string? offeredOnly = null;
         if (result.PrimaryAirportId is { Length: > 0 } primary)
         {
             string key = NavigationDatabase.NormalizeAirport(primary);
-            if ((!byAirport.ContainsKey(key)) && (ResolvePrimary(primary, weather, magneticModelDateUtc) is { Count: > 0 } resolved))
+            if (!byAirport.ContainsKey(key))
             {
-                byAirport[key] = resolved;
+                (List<ActiveRunway> resolved, bool fromKnowledge) = ResolvePrimary(primary, weather, magneticModelDateUtc);
+                if (resolved.Count > 0)
+                {
+                    byAirport[key] = resolved;
+                    offeredOnly = fromKnowledge ? key : null;
+                }
             }
         }
 
@@ -56,6 +69,11 @@ public static class ImpliedActiveRunways
         foreach ((string airport, List<ActiveRunway> ends) in byAirport)
         {
             runways = runways.With(airport, ends);
+        }
+
+        if (offeredOnly is not null)
+        {
+            OfferedByKnowledge.Add(runways, offeredOnly);
         }
 
         return runways;
@@ -89,12 +107,15 @@ public static class ImpliedActiveRunways
     /// physical runway there — a runway counts as covered when either of its two ends is named, whatever the use —
     /// kept verbatim, and nothing else. An airport with no runway data is dropped. With no scenario sidecar the
     /// implied guess only pre-fills the mentor's prompt; the room takes it as its active runways only where it names
-    /// every runway, where it is a complete statement of the field's flow.
+    /// every runway, where it is a complete statement of the field's flow. Ends that came from facility knowledge are
+    /// left out however many runways they name: knowledge only offers them. That is read from the instance, so
+    /// <paramref name="implied"/> is the one <see cref="For"/> returned.
     /// </summary>
     public static ActiveRunways RoomDefault(ActiveRunways implied)
     {
         ActiveRunways runways = ActiveRunways.Empty;
-        foreach (string airport in implied.Airports)
+        _ = OfferedByKnowledge.TryGetValue(implied, out string? offeredOnly);
+        foreach (string airport in implied.Airports.Where(airport => airport != offeredOnly))
         {
             IReadOnlyList<ActiveRunway> ends = implied.For(airport);
             IReadOnlyList<RunwayInfo> pavements = RunwayOccupancy.AirportRunways(airport);
@@ -161,7 +182,11 @@ public static class ImpliedActiveRunways
     }
 
     /// <summary>The airport's facility knowledge, else the generic rule: one end, worked both ways.</summary>
-    private static List<ActiveRunway> ResolvePrimary(string primaryAirportId, WeatherProfile? weather, DateTime magneticModelDateUtc)
+    private static (List<ActiveRunway> Ends, bool FromKnowledge) ResolvePrimary(
+        string primaryAirportId,
+        WeatherProfile? weather,
+        DateTime magneticModelDateUtc
+    )
     {
         IReadOnlyList<RunwayInfo> runways = RunwayOccupancy.AirportRunways(primaryAirportId);
         (RunwayUseDecision? known, _) = FacilityRunwayKnowledge.Select(
@@ -170,11 +195,11 @@ public static class ImpliedActiveRunways
         );
         if (known is not null)
         {
-            return MergeUse(known.DepartureRunways, known.ArrivalRunways);
+            return (MergeUse(known.DepartureRunways, known.ArrivalRunways), true);
         }
 
         RunwayUseDecision? generic = RunwayInUseResolver.Resolve(primaryAirportId, overrideRunway: null, weather, runways, magneticModelDateUtc);
-        return generic is null ? [] : [new ActiveRunway(generic.PrimaryDepartureRunway, ActiveRunwayUse.Both)];
+        return generic is null ? ([], false) : ([new ActiveRunway(generic.PrimaryDepartureRunway, ActiveRunwayUse.Both)], false);
     }
 
     private static List<ActiveRunway> MergeUse(IReadOnlyList<string> departureRunways, IReadOnlyList<string> arrivalRunways)
