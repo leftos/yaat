@@ -20,6 +20,7 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 | `ViewModels/GroundViewModel.cs` | Ground-view state: layout load, per-scenario view settings, taxi-route overlays, draw-route mode, display prefs, A* pathfinding and commands. `CanPushRouteTo(aircraft, nodeId)`: whether the tug planner finds a move to that node, which gates the node menu's Push route…; `GetHoldShortMenu`: the Hold short of… ladder: the route line (`HoldShortRouteLine`), the line saying where the aircraft is now (`HoldShortMeLine`), and the stops along the remaining route (the destination runway whose bar ends it, or a spot, gate or helipad, is the dimmed `HoldShortDestination`, not a stop; while holding short the walk starts after the held target's node), a runway stop named from the required `ActiveRunways` (the room's active runways, set by `MainViewModel`) |
 | `ViewModels/GroundViewModel.PushTargets.cs` | Partial: the Push back to… mapping from planned PrecomputedPushTarget to MenuPushTarget (ToUncheckedMenuTargets for the seed shown at once, ToMenuTargets for the live check, magnetic facings) and the records a live plan carries (PushOrigin: a stand or a held pose, InFlightPushPlan, LivePushPlanRequest); GetPushbackTargets in GroundViewModel.cs starts the plan |
 | `ViewModels/GroundViewModel.Behind.cs` | Partial: the armed behind (`ArmedBehind`, `BehindArming`): arm and cancel, the banner text, `ShownScopePreview` (a menu row's preview, else the armed traffic ringed), and the `BEHIND {traffic}` prefix a drawn route takes (`WithBehind`, `TakeBehind`, `SendDrawnRouteAsync`) |
+| `ViewModels/GroundViewModel.RouteCover.cs` | Partial: the answers of the views showing this model to whether a previewed route runs under a menu (`AddRouteCover`, `RemoveRouteCover`, `IsRouteUnder`) |
 | `ViewModels/GroundViewModel.Measure.cs` | Partial: distance measuring tool on the ground view (feet below a mile) |
 | `Views/Ground/RunwayRectangle.cs` | Static ScreenCorners(GroundRunwayDto, MapViewport): a runway's painted rectangle in screen space, shared by GroundRenderer.DrawRunways and GroundCanvas's runway-surface hit test |
 
@@ -90,7 +91,7 @@ The ground hit-test (`FindDataBlockAtPoint`, `DataBlockContains`) does not consu
 
 ## Route overlays
 
-All five overlays (and the scope preview's two routes, below) flow VM → `GroundCanvas` `StyledProperty` → `RenderSnapshot` → `GroundRenderer`, and all funnel through one primitive, `GroundRenderer.DrawRoute(canvas, vp, layout, TaxiRoute?, SKPaint)`, which walks `TaxiRoute.Segments` (straight `GroundEdge`s and `GroundArc` fillets) and projects each node via `MapViewport.LatLonToScreen`.
+All five overlays (and the scope preview's two routes, below) flow VM → `GroundCanvas` `StyledProperty` → `RenderSnapshot` → `GroundRenderer`, and all funnel through one primitive, `GroundRenderer.DrawRoute(canvas, vp, layout, TaxiRoute?, SKPaint)`, which strokes the lines `GroundRenderer.RoutePolylines` returns: one per `TaxiRoute.Segments` entry (straight and bent `GroundEdge`s, `GroundArc` fillets), projected via `MapViewport.LatLonToScreen`.
 
 | Overlay | Canvas property | Fed by | Paint |
 |---------|-----------------|--------|-------|
@@ -101,6 +102,10 @@ All five overlays (and the scope preview's two routes, below) flow VM → `Groun
 | Draw-mode route | `DrawnRoutePreview` + `DrawWaypoints` | interactive "Draw taxi route…" mode | — |
 | Draw-mode hover | `DrawHoverPreview` | node hover during draw mode | — |
 | Push-route preview | `PushRoutePreview` (`TugPlan?`) + `DrawWaypoints` | interactive "Push route…" mode: `GroundViewModel.RefreshPushRoutePreview` re-plans through `TugMovePlanner.Plan` (`PlanPushPreview`) on every added or undone point, against the same parked neighbours the server uses (`TugParkedNeighbours.Build` and `BuildDistant` over the client's aircraft; with one about, in the background, so the last preview stands until the answer lands and `FinishPushRouteAsync` sends only a drawing whose plan was accepted), resolving tokens with the sim's own `GroundCommandHandler.ResolveTugGoal` (a lone spot or stand target with `ResolveStandOrSpotGoal`, the `PUSH $spot` / `@stand` body, facing and refusals included) and marked points with `ResolveMarkedPointGoal` (declination at the pushed aircraft, as the sim), then applying each target's forced kind as `ResolveMultiGoals` does; per-target forced kinds and marked points are keyed by waypoint index and published as `PushWaypointMarks` | `DrawPushLegs`: each move's simulated samples as a polyline in push/pull colour, an arrowhead at the move's end, a dot at every reversal. Not a `TaxiRoute` — the plan carries its own path. `DrawDrawnRoute` draws markers at marked points too, a `PUSH`/`PULL` label beside a forced target's marker and a facing tick on a faced marked point |
+
+A menu that previews a route also asks whether it covers it: `GroundCanvas.IsRouteUnder` tests `RoutePolylines`, widened by half `PreviewRouteWidthPx`, against screen rectangles clipped to the canvas, and answers no while the canvas is hidden or the YAAT layout layer is off.
+
+Each loaded `GroundView` registers that answer with its view model (`GroundViewModel.AddRouteCover` / `RemoveRouteCover`), so `GroundViewModel.IsRouteUnder` is true when any view sharing the model draws the route there. The fade it drives is in [client-context-menus.md](client-context-menus.md).
 
 `ShownTaxiRouteEntry(Callsign, Route, Color)` pairs a resolved route with its palette color; `GroundRenderer` maps the color back to the matching pre-built `SKPaint`.
 
@@ -373,7 +378,7 @@ Runway rows are named without a `Runway ` prefix (`28R`, `12/30`); the destinati
 
 A runway row is named from the room's active runways (`GroundViewModel.RoomActiveRunways`, which `MainViewModel` sets to `RoomActiveRunways`): the one active end; else, for a bar within 300 ft of the runway's outermost hold short at an end (projected on the centerline, from the runway's coordinates), that end; else both ends, sending the lower-numbered one, since either binds the same bar (`HoldShortRunwayBothEndsTests`).
 
-Hovering a hold-short row calls `ClientMenuHost.SetRoutePreview`, which fans out over `main.AllGroundViews` and which nothing clears on pointer exit (`CanHoldShort` is `phase == "Taxiing"` exactly).
+A hold-short row pointed at or focused sets a scope preview through `ScopeFeedbackTracker` and `ClientMenuHost.SetScopePreview`, which fans out over `main.AllGroundViews`; the preview clears when the row loses both pointer and focus.
 
 The pushback block, the route presets and Taxi to runway come from the catalog as well, from host answers (`GetPushbackFaceChoices`, `GetPushbackTargets` as a `PushTargetList` that may still be filling, `GetPresetTaxiChoices` and `GetTaxiToRunwayChoices` as `TaxiRouteRow`s with finished commands, via, distance and a preview path, `EnterPushRoute`, `EnterDrawRoute`) that `ClientMenuHost` takes from the primary `GroundViewModel`.
 

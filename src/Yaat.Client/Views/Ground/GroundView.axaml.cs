@@ -31,6 +31,9 @@ public partial class GroundView : UserControl
     private string? _pendingCallsign;
     private string? _pendingInitials;
 
+    /// <summary>The model this view answers <see cref="GroundViewModel.IsRouteUnder"/> for; null while unloaded.</summary>
+    private GroundViewModel? _coveredModel;
+
     public GroundView()
     {
         InitializeComponent();
@@ -47,6 +50,7 @@ public partial class GroundView : UserControl
             return;
         }
 
+        PublishRouteCover(DataContext as GroundViewModel);
         _resetButton = this.FindControl<Button>("ResetButton");
         _resetButton?.AddHandler(PointerPressedEvent, OnResetButtonPointerPressed, RoutingStrategies.Tunnel);
 
@@ -94,6 +98,7 @@ public partial class GroundView : UserControl
     {
         base.OnUnloaded(e);
 
+        PublishRouteCover(null);
         _resetButton?.RemoveHandler(PointerPressedEvent, OnResetButtonPointerPressed);
 
         if (_canvas is not null)
@@ -133,6 +138,28 @@ public partial class GroundView : UserControl
             _taxiInputBox.KeyDown -= OnTaxiInputKeyDown;
             _taxiInputBox.LostFocus -= OnTaxiInputLostFocus;
         }
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (IsLoaded)
+        {
+            PublishRouteCover(DataContext as GroundViewModel);
+        }
+    }
+
+    /// <summary>Answers for <paramref name="vm"/>'s routes from this view's canvas, and no longer for the model answered for before.</summary>
+    private void PublishRouteCover(GroundViewModel? vm)
+    {
+        if (_canvas is not { } canvas)
+        {
+            return;
+        }
+
+        _coveredModel?.RemoveRouteCover(canvas.IsRouteUnder);
+        _coveredModel = vm;
+        _coveredModel?.AddRouteCover(canvas.IsRouteUnder);
     }
 
     // --- Distance measuring tool ---
@@ -1138,8 +1165,11 @@ public partial class GroundView : UserControl
         ShowContextMenu(menu);
     }
 
-    private static void AttachPreviewHover(MenuItem item, GroundViewModel vm, TaxiRoute route) =>
+    private static void AttachPreviewHover(MenuItem item, GroundViewModel vm, TaxiRoute route)
+    {
         item.PointerEntered += (_, _) => vm.PreviewRoute = route;
+        new RoutePreviewFade(vm.IsRouteUnder).Follow(item, () => route);
+    }
 
     private static MenuItem CreateMenuItem(string header, Func<Task> action)
     {

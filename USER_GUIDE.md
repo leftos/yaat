@@ -791,7 +791,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
   *With an aircraft on the ground selected* it opens that aircraft's point menu, which starts, under the title, with an icon strip of the taxi items that apply (Taxi here, Taxi to runway, Push to, Custom taxi…) and then the text items, starting with "Taxi here": the one route found, or a flyout of up to 3 ("Taxi via T U W": the fewest-turns, shortest and fastest routes, duplicates dropped), each row a route's label over its whole taxi command with its distance at the right, routes that cross runways automatically appending crossing commands (a route with variants is a bold title, e.g. "Taxi T S C · crosses 28L, 15", over them), each previewed on hover or when arrowed onto with Up, Down or Tab.
 
-  With no route found the strip button is faded and reads "Taxi here — No route found". The taxi ends at the node you clicked: a spot or parking node by name, any other node by its node number (`TAXI W B #1234`).
+  With one route, its text item previews it while you point at it; the strip icon previews nothing. With no route found the strip button is faded and reads "Taxi here — No route found". The taxi ends at the node you clicked: a spot or parking node by name, any other node by its node number (`TAXI W B #1234`).
 
   A node between a runway's hold line and the runway opens that exit's hold short menu instead, so the taxi stops at the line. When the exit has a hold short on each side of the runway, it uses the one nearer the aircraft by taxi route. The title names the hold short, such as `N45912 · C172 → HS 28R at B`, and "Warp here" still warps to the node you clicked.
 
@@ -807,6 +807,9 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
   They run from where you clicked along the runway, not by tag. Each shows its routes, the first in bold, with the variants under them; a hold short with no route is dimmed over "No route found", and a tab where none has a route reads "none". Left and Right change tabs.
 
   Choosing a route sends the taxi, and the route previews on the map while you point at or arrow onto it. "Warp here" warps to the node nearest the click, and "Draw taxi route…" starts from that node.
+- **A menu over the route it previews** — while the mouse is on a row whose previewed taxi route runs under the menu, the menu, its submenus and its flyout fade to 15 %, so the route shows through; the row you point at stays solid and still takes your click.
+
+  This applies to "Taxi here", "Taxi to runway", "Preset taxi route" and the menu that ends a drawn route. The menu is solid again when you move off the rows, point at a route that is clear of it, change tab or close the menu or flyout. A preview from the keyboard never fades it.
 - <a id="behind-then-taxi"></a>**Behind traffic, then taxi** — with a ground aircraft selected, right-click the traffic and pick "Behind {traffic}, then taxi…" in the **For** section. It is offered wherever "Give way to {traffic}" is, and sends nothing yet.
 
   The Ground View (the one you opened the menu on; from the Radar or the Aircraft List, the main Ground View) shows "{selected} behind {traffic}: right-click a destination · Esc cancels" and rings the traffic.

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.ContextMenus;
@@ -693,6 +694,10 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
             ground.PreviewRoute = route;
         }
     }
+
+    /// <summary>Asks every ground view, as <see cref="SetRoutePreview"/> previews on every one.</summary>
+    public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas) =>
+        main.AllGroundViews.Any(ground => ground.IsRouteUnder(route, screenAreas));
 
     /// <summary>
     /// The route the primary ground view model reconstructs for what <paramref name="callsign"/> has left to taxi

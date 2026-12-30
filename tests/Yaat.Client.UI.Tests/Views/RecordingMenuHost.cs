@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Services;
@@ -382,6 +383,18 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
         new(HoldShortRouteLine, HoldShortMeLine, [.. HoldShortChoices], HoldShortDestination);
 
     public void SetRoutePreview(TaxiRoute? route) => RoutePreviews.Add(route);
+
+    /// <summary>The routes <see cref="IsRouteUnder"/> answers yes for, wherever the areas are; none by default.</summary>
+    public HashSet<TaxiRoute> CoveredRoutes { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Every question whether a route runs under the menu, in order, with the screen areas asked about.</summary>
+    public List<(TaxiRoute Route, IReadOnlyList<PixelRect> Areas)> CoverQuestions { get; } = [];
+
+    public bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas)
+    {
+        CoverQuestions.Add((route, screenAreas));
+        return CoveredRoutes.Contains(route);
+    }
 
     /// <summary>The route each callsign still has ahead of it; a callsign not listed has none.</summary>
     public Dictionary<string, TaxiRoute> RemainingRoutes { get; } = new(StringComparer.Ordinal);

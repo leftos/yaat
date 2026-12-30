@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Yaat.Client.Services;
 using Yaat.Sim;
@@ -233,6 +234,13 @@ public interface IMenuHost
 
     /// <summary>Previews <paramref name="route"/> on the surface; null clears the preview.</summary>
     void SetRoutePreview(TaxiRoute? route);
+
+    /// <summary>
+    /// Whether <paramref name="route"/>, as a ground view draws its preview, runs under one of
+    /// <paramref name="screenAreas"/>, rectangles in screen pixels: true when any ground view on show draws a part of it there.
+    /// A menu fades on it while it covers the route it previews (<see cref="RoutePreviewFade"/>).
+    /// </summary>
+    bool IsRouteUnder(TaxiRoute route, IReadOnlyList<PixelRect> screenAreas);
 
     /// <summary>
     /// The taxi route <paramref name="callsign"/> still has ahead of it, as the surface reconstructs it; null when the

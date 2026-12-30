@@ -335,6 +335,7 @@ public static class PointTaxiFlyout
         if (choice.Preview is { } preview)
         {
             item.PointerEntered += (_, _) => host.SetRoutePreview(preview);
+            new RoutePreviewFade(host.IsRouteUnder).Follow(item, () => preview);
         }
 
         return item;
@@ -396,6 +397,7 @@ public static class PointTaxiFlyout
         private readonly MenuContext _context;
         private readonly IMenuHost _host;
         private readonly TaxiToRunwayPanel _panel = new();
+        private readonly RoutePreviewFade _fade;
         private Action? _closeFlyout;
         private bool _open;
 
@@ -405,6 +407,7 @@ public static class PointTaxiFlyout
             _tabs = tabs;
             _context = context;
             _host = host;
+            _fade = new RoutePreviewFade(host.IsRouteUnder);
             if (tabs.All(tab => tab.Label is null))
             {
                 AutomationProperties.SetName(_panel.Scroll, TaxiHereRoutesName);
@@ -453,6 +456,7 @@ public static class PointTaxiFlyout
         {
             _open = false;
             _closeFlyout = null;
+            _fade.Reset();
             _host.SetRoutePreview(null);
         }
 
@@ -473,6 +477,7 @@ public static class PointTaxiFlyout
 
         private void ShowSelected()
         {
+            _fade.Reset();
             int index = _panel.Strip.SelectedIndex;
             if ((index < 0) || (index >= _tabs.Count))
             {
@@ -512,6 +517,7 @@ public static class PointTaxiFlyout
                 await ChooseAsync(row.Command);
             };
             button.PointerEntered += (_, _) => _host.SetRoutePreview(preview);
+            _fade.Follow(button, () => preview);
             // The flyout's own focus handling may mark focus events handled before handlers added the plain way see them.
             button.AddHandler(InputElement.GotFocusEvent, (_, _) => _host.SetRoutePreview(preview), handledEventsToo: true);
             return button;
