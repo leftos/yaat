@@ -76,7 +76,7 @@ public sealed class AnswerTaxiInRule : IQueueServingRule
             return;
         }
 
-        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToParking(aircraft, layout, parking)))
+        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToParking(scope, aircraft, layout, parking)))
         {
             return;
         }

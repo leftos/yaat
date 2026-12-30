@@ -254,7 +254,8 @@ public static class FollowRoutePlanner
             goals,
             forbidden,
             new GoalOnwardEdges(OnwardEdges(path.Edges, goals), startHeadingDeg),
-            HeadOnMoves(path)
+            HeadOnMoves(path),
+            NearestGoalRequest.NoCostedStretches
         );
         if (TaxiClass.Of(follower).FindRoute(layout, start.Id, request) is not { } toMerge)
         {
@@ -743,7 +744,7 @@ public static class FollowRoutePlanner
         (int From, int To)? forbidden = routeStart.LeadIn is { } into
             ? (into.ToNodeId, into.FromNodeId)
             : (BackMove(layout, aircraft) ?? BackAlongEdgeUnder(layout, aircraft, routeStart.Node));
-        var request = new NearestGoalRequest(goals, forbidden, null, NearestGoalRequest.NoForbiddenMoves);
+        var request = new NearestGoalRequest(goals, forbidden, null, NearestGoalRequest.NoForbiddenMoves, NearestGoalRequest.NoCostedStretches);
         if (TaxiClass.Of(aircraft).FindRoute(layout, routeStart.Node.Id, request) is not { } found)
         {
             return null;
@@ -1753,17 +1754,11 @@ public static class FollowRoutePlanner
         TaxiClass followerClass
     )
     {
-        HashSet<int> goal = [edge.ToNodeId];
-        if (
-            (
-                followerClass.FindRoute(
-                    layout,
-                    edge.FromNodeId,
-                    new NearestGoalRequest(goal, (edge.FromNodeId, edge.ToNodeId), null, NearestGoalRequest.NoForbiddenMoves)
-                )
-                is not { } round
-            ) || HoldsRefusedArc(layout, followerClass, round.Route)
-        )
+        NearestGoalRequest request = NearestGoalRequest.To(new HashSet<int> { edge.ToNodeId }) with
+        {
+            ForbiddenFirstMove = (edge.FromNodeId, edge.ToNodeId),
+        };
+        if ((followerClass.FindRoute(layout, edge.FromNodeId, request) is not { } round) || HoldsRefusedArc(layout, followerClass, round.Route))
         {
             return null;
         }

@@ -36,7 +36,9 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
         }
 
         TaxiRoute? route =
-            (earlier is null) ? TaxiInstruction.PreviewAuto(scope, aircraft, layout, to) : BetweenTheEndsOf(earlier, query.ForbiddenMoves);
+            (earlier is null)
+                ? TaxiFlow.FirstChoice(scope, aircraft, layout, TaxiInstruction.PreviewAuto(scope, aircraft, layout, to))
+                : BetweenTheEndsOf(earlier, query.ForbiddenMoves);
         if (route is null)
         {
             return null;
@@ -131,7 +133,13 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
             return route;
         }
 
-        var request = new NearestGoalRequest(new HashSet<int> { route.Segments[^1].ToNodeId }, null, null, forbidden);
+        var request = new NearestGoalRequest(
+            new HashSet<int> { route.Segments[^1].ToNodeId },
+            null,
+            null,
+            forbidden,
+            NearestGoalRequest.NoCostedStretches
+        );
         int from = route.Segments[0].FromNodeId;
         return TaxiPathfinder.FindRouteToNearestGoal(earlier.Layout, from, earlier.Category, earlier.WakeClass, request)?.Route;
     }
@@ -163,7 +171,7 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
     /// <summary>A route given out: whose it is, where it goes, and what the core was handed with its ticket.</summary>
     private sealed record TicketedRoute(AircraftState Aircraft, AirportGroundLayout Layout, PlannedTaxi Planned, FieldRoute Route)
     {
-        /// <summary>The router's route from where the aircraft stands, as it was found: neither a reroute nor what words give.</summary>
+        /// <summary>The first choice from where the aircraft stands, as the router found it: neither a reroute nor what words give.</summary>
         public bool IsRoutersOwn { get; init; }
 
         public AircraftCategory Category => AircraftCategorization.Categorize(Aircraft.AircraftType);

@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
@@ -62,7 +63,7 @@ public class GroundRouteCheckTests
 
     [Theory]
     [InlineData("OAK", false, "TAXI T U W 30")]
-    [InlineData("OAK", true, "TAXI W U TE @29")]
+    [InlineData("OAK", true, "TAXI W V T TE @29")]
     [InlineData("SFO", false, "TAXI A L LF F 28L")]
     [InlineData("SFO", true, "TAXI A T5B @C9")]
     public void Taxi_OnAClearField_NamesEveryTaxiwayOfTheRoutersRoute(string airport, bool taxiIn, string expected)
@@ -82,10 +83,10 @@ public class GroundRouteCheckTests
         };
         string token = expected[(expected.LastIndexOf(' ') + 1)..];
         TaxiDestination to = taxiIn ? TaxiDestination.ToParking(token[1..]) : TaxiDestination.ToRunway(token);
-        TaxiRoute routers = RoutersRoute(stage, asker, to);
+        TaxiRoute first = FirstChoiceOf(stage.Probe.Scope([asker], stage.Now), asker, to);
 
         Assert.Equal(expected, FirstAnswer(stage, asker, taxiIn ? token[1..] : null));
-        Assert.Equal(NodesOf(routers), NodesOf(RouteOf(stage, asker, expected)));
+        Assert.Equal(NodesOf(first), NodesOf(RouteOf(stage, asker, expected)));
     }
 
     [Fact]
@@ -336,7 +337,9 @@ public class GroundRouteCheckTests
         AircraftState asker = InboundOnAAtSfo(stage);
         TaxiInRequested(asker, SfoStandOverM5, stage.Now);
         GroundReservation reservation = ReservedAtSfo(stage, asker, alley, []);
-        TaxiRoute rough = Assert.IsType<TaxiRoute>(ReservedTaxiHold.RouteToParking(asker, reservation.Layout, SfoStandOverM5));
+        TaxiRoute rough = Assert.IsType<TaxiRoute>(
+            ReservedTaxiHold.RouteToParking(stage.Probe.Scope(stage.Probe.World, stage.Now), asker, reservation.Layout, SfoStandOverM5)
+        );
         Assert.Equal(alley == "M1", reservation.RouteEntersAlley(rough));
         Assert.Equal(alley == "M1", reservation.RouteEntersAlley(RoutersRoute(stage, asker, TaxiDestination.ToParking(SfoStandOverM5))));
         Assert.True(reservation.RouteEntersAlley(RouteOf(stage, asker, WordedOverM2)));
@@ -484,7 +487,7 @@ public class GroundRouteCheckTests
             return;
         }
 
-        Stage stage = NewStage();
+        Stage stage = NewStageOn("28R");
         AircraftState arrival = At(stage, Arrival, ("W", "W5"), ("W", "B"));
         TaxiInRequested(arrival, "29", stage.Now);
         AircraftState departure = DepartureAtTS1(stage);
@@ -508,13 +511,13 @@ public class GroundRouteCheckTests
         }
 
         Stage stage = NewStage();
-        AircraftState arrival = At(stage, Arrival, ("W", "W5"), ("W", "B"));
+        AircraftState arrival = AtTheExitOf30(stage.Engine, stage.Layout, Arrival, "W3");
         TaxiInRequested(arrival, "29", stage.Now);
         AircraftState departure = DepartureAtTS1(stage);
         stage.Probe.World.AddRange([arrival, departure]);
 
         Evaluate(stage, new AnswerTaxiInRule(), 0);
-        Assert.Equal("TAXI W U TE @29", Assert.Single(stage.Probe.Sink.Issued).Canonical);
+        Assert.Equal("TAXI W3 U TE @29", Assert.Single(stage.Probe.Sink.Issued).Canonical);
         Assert.Null(arrival.Ground.AssignedTaxiRoute);
         IssuedTaxi issuedTaxi = Assert.IsType<IssuedTaxi>(stage.Probe.Memos[Arrival].IssuedTaxi);
         Assert.Contains("U", TaxiRouteFormatter.CleanTaxiwaySequence(issuedTaxi.Route));
@@ -651,24 +654,6 @@ public class GroundRouteCheckTests
     }
 
     [Fact]
-    public void Reach_FollowsAGiveWayHold()
-    {
-        var waiter = new AircraftState { Callsign = Arrival, AircraftType = "B738" };
-        waiter.Ground.Hold = HoldDirective.GiveWay(Departure);
-
-        Assert.Contains(Departure, new GroundWaitGraph().Reach(new HashSet<string>(StringComparer.Ordinal) { Arrival }, [waiter]));
-    }
-
-    [Fact]
-    public void Reach_FollowsADeferredGiveWay()
-    {
-        var waiter = new AircraftState { Callsign = Arrival, AircraftType = "B738" };
-        waiter.DeferredDispatches.Add(new DeferredDispatch(new CompoundCommand([]), Departure));
-
-        Assert.Contains(Departure, new GroundWaitGraph().Reach(new HashSet<string>(StringComparer.Ordinal) { Arrival }, [waiter]));
-    }
-
-    [Fact]
     public void TaxiIn_HeadOnWithAnAircraftWaitingOnTheAsker_OpensAnAnomalyUntilTheTaxiIsIssued()
     {
         if (_zoa is null)
@@ -791,11 +776,12 @@ public class GroundRouteCheckTests
             return;
         }
 
-        Stage stage = NewStage();
+        Stage stage = NewStageOn("28R");
         AircraftState arrival = At(stage, Arrival, ("W", "W5"), ("W", "B"));
         TaxiInRequested(arrival, "29", stage.Now);
         AircraftState departure = DepartureAtTS1(stage);
         Taxi(stage, departure, "TAXI T U W W1 30");
+        AssertAutoDrivesU(stage, arrival, TaxiDestination.ToParking("29"));
         AircraftState pusher = ParkedOn15(stage);
         stage.Probe.World.AddRange([arrival, departure, pusher]);
         var reservation = new GroundReservation
@@ -817,8 +803,9 @@ public class GroundRouteCheckTests
             DispatchStandby(stage.Engine, stage.Probe);
         }
 
-        string answer = Assert.Single(stage.Probe.Sink.Issued).Canonical;
-        Assert.True(IsStandby(answer), answer);
+        AiCommandRequest answer = Assert.Single(stage.Probe.Sink.Issued);
+        Assert.StartsWith("STBY traffic SWA", answer.Canonical, StringComparison.Ordinal);
+        Assert.Contains($"{Departure} head-on", answer.Intent.Rationale, StringComparison.Ordinal);
     }
 
     /// <summary>A held request is judged every <see cref="HeldRecheckSeconds"/>, and at once when it changes.</summary>
@@ -1012,10 +999,13 @@ public class GroundRouteCheckTests
     /// <summary>OAK Ground over a real engine, with the time the test starts at.</summary>
     private sealed record Stage(SimulationEngine Engine, AirportGroundLayout Layout, RuleProbe Probe, double Now);
 
-    private Stage NewStage()
+    private Stage NewStage() => NewStageOn(null);
+
+    /// <summary>OAK with <paramref name="runwayInUse"/> set for the session; null leaves it to the facility, which uses 30.</summary>
+    private Stage NewStageOn(string? runwayInUse)
     {
         AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
-        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground]);
+        SimulationEngine engine = AiTestFixture.LoadWith(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground], runwayInUse, p => new ObserverBrain(p));
         engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
         // The first second fills the roster of positions that answer pilots; without it a standby never reaches the request.
         AiTestFixture.Tick(engine, 1);

@@ -3,6 +3,7 @@ using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
@@ -322,6 +323,444 @@ public class RouteServiceTests
         Assert.Null(service.Find(new RouteQuery("N9ZZ", ToRunway30, NothingForbidden, null)));
     }
 
+    /// <summary>With runway 30 in use an arrival off W5 comes in over V and T: U is kept for the departures.</summary>
+    [Fact]
+    public void ArrivalOffW5_ComesInOverVAndT_NotAgainstTheDeparturesOnU()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = Holding(stage, Crossing(stage, "W", "W5"), Crossing(stage, "W", "B"));
+        AiRuleScope scope = stage.ScopeOf(arrival);
+        Assert.Equal("SFOW", RunwayInUse(scope)?.ConfigurationName);
+
+        (_, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, "29"));
+
+        Assert.Equal(["W", "V", "T", "TE"], worded.Taxiways);
+    }
+
+    [Theory]
+    [InlineData("W5", "29", "W V T TE")]
+    [InlineData("W4", "8", "V T TC")]
+    [InlineData("W5", "1", "W V T S")]
+    [InlineData("W5", "1A", "W V T S")]
+    public void Runway30_ArrivalComesInWithTheFlow(string exit, string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+
+        (_, WordedRoute worded) = Ask(
+            new RouteService(stage.ScopeOf(AtTheExitOf30(stage.Engine, stage.Layout, Asker, exit))),
+            new TaxiGoal(null, stand)
+        );
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+    }
+
+    [Theory]
+    [InlineData("W4", "RON9")]
+    [InlineData("W5", "RON9")]
+    [InlineData("W6", "RON9")]
+    [InlineData("W7", "RON9")]
+    [InlineData("W4", "RON10")]
+    [InlineData("W5", "RON10")]
+    [InlineData("W6", "RON10")]
+    [InlineData("W7", "RON10")]
+    public void Runway30_ArrivalToARemainOvernightStandOnU_ComesInOverVAndT(string exit, string stand)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+
+        (RouteInMind found, WordedRoute worded) = Ask(
+            new RouteService(stage.ScopeOf(AtTheExitOf30(stage.Engine, stage.Layout, Asker, exit))),
+            new TaxiGoal(null, stand)
+        );
+
+        Assert.Equal(["V", "T"], worded.Taxiways.Where(name => name is "V" or "T"));
+        IReadOnlySet<(int From, int To)> fromWOnU = TaxiFlow.StretchesOf(stage.Layout).Single(s => s.Known.Taxiway == "U").Costed.Moves;
+        Assert.DoesNotContain(NodesOf(found.Route), fromWOnU.Contains);
+        Assert.DoesNotContain(NodesOf(worded.Route), fromWOnU.Contains);
+    }
+
+    [Theory]
+    [InlineData("W5", "1B", "W B S")]
+    [InlineData("W5", "D", "W B S")]
+    [InlineData("W5", "G", "W B S")]
+    [InlineData("W5", "FDX4", "W B B5")]
+    [InlineData("W5", "S5", "W B")]
+    [InlineData("W3", "29", "W3 U TE")]
+    [InlineData("W3", "8", "U TC")]
+    [InlineData("W3", "RON9", "U")]
+    [InlineData("W3", "15", "U T")]
+    public void Runway30_ArrivalTheFlowDoesNotTurn_TakesTheRoutersRoute(string exit, string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = AtTheExitOf30(stage.Engine, stage.Layout, Asker, exit);
+        AiRuleScope scope = stage.ScopeOf(arrival);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, stage.Layout, TaxiDestination.ToParking(stand))!;
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, stand));
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+        Assert.Equal(NodesOf(routers), NodesOf(found.Route));
+    }
+
+    /// <summary>An arrival clear of the runway stops past the bar, off any map node: the flow turns it as it does one on a node.</summary>
+    [Theory]
+    [InlineData("W5", 0, "29", "W V T TE")]
+    [InlineData("W5", 5, "29", "W V T TE")]
+    [InlineData("W5", 60, "29", "W V T TE")]
+    [InlineData("W5", 100, "29", "W V T TE")]
+    [InlineData("W6", 60, "29", "W V T TE")]
+    [InlineData("W6", 100, "29", "W V T TE")]
+    [InlineData("W4", 60, "8", "V T TC")]
+    [InlineData("W4", 100, "8", "V T TC")]
+    [InlineData("W5", 60, "RON9", "W V T U")]
+    [InlineData("W5", 100, "RON9", "W V T U")]
+    [InlineData("W5", 60, "1A", "W V T S")]
+    [InlineData("W5", 100, "1A", "W V T S")]
+    public void Runway30_ArrivalPastTheBar_ComesInWithTheFlow(string exit, int feet, string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = PastTheBarOf30(stage.Engine, stage.Layout, Asker, (exit, feet));
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(stage.ScopeOf(arrival)), new TaxiGoal(null, stand));
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+        Assert.All(TaxiFlow.StretchesOf(stage.Layout), stretch => Assert.DoesNotContain(NodesOf(found.Route), stretch.Costed.Moves.Contains));
+    }
+
+    [Theory]
+    [InlineData("W5", 60, "1B", "W B S")]
+    [InlineData("W5", 100, "1B", "W B S")]
+    [InlineData("W5", 60, "A", "W B S")]
+    [InlineData("W5", 100, "A", "W B S")]
+    [InlineData("W5", 60, "FDX4", "W B B5")]
+    [InlineData("W5", 100, "FDX4", "W B B5")]
+    [InlineData("W3", 60, "29", "W3 U TE")]
+    [InlineData("W3", 100, "29", "W3 U TE")]
+    [InlineData("W3", 60, "8", "U TC")]
+    [InlineData("W3", 100, "8", "U TC")]
+    [InlineData("W3", 60, "RON9", "U")]
+    [InlineData("W3", 100, "RON9", "U")]
+    [InlineData("W3", 0, "A", "W3 W B S")]
+    [InlineData("W3", 60, "A", "W3 W B S")]
+    [InlineData("W3", 100, "A", "W3 W B S")]
+    [InlineData("W3", 0, "F", "W3 W B S")]
+    [InlineData("W3", 60, "F", "W3 W B S")]
+    [InlineData("W3", 100, "F", "W3 W B S")]
+    [InlineData("W3", 0, "G", "W3 W B S")]
+    [InlineData("W3", 60, "G", "W3 W B S")]
+    [InlineData("W3", 100, "G", "W3 W B S")]
+    [InlineData("W3", 0, "FDX4", "W3 W B B5")]
+    [InlineData("W3", 60, "FDX4", "W3 W B B5")]
+    [InlineData("W3", 100, "FDX4", "W3 W B B5")]
+    [InlineData("W3", 0, "S5", "W3 W B")]
+    [InlineData("W3", 60, "S5", "W3 W B")]
+    [InlineData("W3", 100, "S5", "W3 W B")]
+    public void Runway30_ArrivalPastTheBarTheFlowDoesNotTurn_TakesTheRoutersRoute(string exit, int feet, string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = PastTheBarOf30(stage.Engine, stage.Layout, Asker, (exit, feet));
+        AiRuleScope scope = stage.ScopeOf(arrival);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, stage.Layout, TaxiDestination.ToParking(stand))!;
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, stand));
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+        Assert.Equal(NodesOf(routers).Where(move => move.From >= 0), NodesOf(found.Route).Where(move => move.From >= 0));
+    }
+
+    /// <summary>
+    /// An aircraft standing mid-way along a taxiway drives on ahead: with the flow against it there, it is not sent back over the
+    /// pavement it stands on, neither by the route found nor by the words for it.
+    /// </summary>
+    [Theory]
+    [InlineData("past V on W", "29", "W B T TE")]
+    [InlineData("past V on W", "8", "W U TC")]
+    [InlineData("past B on W", "1A", "W U T S")]
+    [InlineData("past B on W", "15", "W U T")]
+    [InlineData("past spot 1 on U", "A", "T S")]
+    [InlineData("past spot 1 on U", "G", "T S")]
+    [InlineData("past spot 1 on U", "FDX4", "U T B B5")]
+    [InlineData("past spot 1 on U", "S5", "U T B")]
+    public void Runway30_AircraftMidWayAlongATaxiwayAgainstTheFlow_DrivesOnAhead(string place, string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        (LatLon behind, LatLon before, LatLon toward) = place switch
+        {
+            "past V on W" => (Crossing(stage, "W", "V"), Crossing(stage, "W", "B"), Crossing(stage, "W", "U")),
+            "past B on W" => (Crossing(stage, "W", "B"), Crossing(stage, "W", "U"), Crossing(stage, "W", "U")),
+            "past spot 1 on U" => (stage.Layout.Nodes[13].Position, stage.Layout.Nodes[134].Position, Crossing(stage, "U", "T")),
+            _ => throw new ArgumentOutOfRangeException(nameof(place), place, "no such place"),
+        };
+        var between = new LatLon((behind.Lat + before.Lat) / 2.0, (behind.Lon + before.Lon) / 2.0);
+        AircraftState arrival = Holding(stage, between, toward);
+        GroundEdge under = Assert.IsType<GroundEdge>(stage.Layout.FindMidEdgeTaxiStart(between));
+        GroundNode ahead = under.Nodes.MinBy(node => GeoMath.DistanceNm(node.Position, toward))!;
+        (int From, int To) back = (ahead.Id, under.OtherNode(ahead).Id);
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(stage.ScopeOf(arrival)), new TaxiGoal(null, stand));
+
+        Assert.All(
+            [found.Route, worded.Route],
+            route =>
+            {
+                List<(int From, int To)> onTheMap = [.. NodesOf(route).Where(move => move.From >= 0)];
+                Assert.Equal(ahead.Id, onTheMap[0].From);
+                Assert.DoesNotContain(back, onTheMap);
+            }
+        );
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+    }
+
+    /// <summary>An aircraft that stopped in the taxilane behind its stand taxies out with the flow, on the router's route.</summary>
+    [Fact]
+    public void Runway30_DepartureOffItsStandInTheTaxilane_TakesTheRoutersRoute()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        GroundNode inLane = GroundNodeOf(
+            stage
+                .Layout.GetNodesOnTaxiway("TE")
+                .MinBy(node => GeoMath.DistanceNm(node.Position, GroundNodeOf(stage.Layout.FindParkingByName("29"), "stand 29").Position)),
+            "TE behind stand 29"
+        );
+        LatLon mouth = Crossing(stage, "TE", "U");
+        var towardU = new TrueHeading(GeoMath.BearingTo(inLane.Position, mouth));
+        AircraftState departure = Holding(stage, GeoMath.ProjectPoint(inLane.Position, towardU, 40.0 / GeoMath.FeetPerNm), mouth);
+        AiRuleScope scope = stage.ScopeOf(departure);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, departure, stage.Layout, TaxiDestination.ToRunway("30"))!;
+
+        (_, WordedRoute worded) = Ask(new RouteService(scope), ToRunway30);
+
+        Assert.Equal(["U", "W"], worded.Taxiways.Where(name => name is "U" or "V" or "W" or "B"));
+        Assert.Same(routers, TaxiFlow.FirstChoice(scope, departure, stage.Layout, routers));
+    }
+
+    /// <summary>V meets B where the stretch of B ends, so the way from W4 to the north stands drives none of it.</summary>
+    [Fact]
+    public void Runway30_ArrivalOffW4ToANorthStand_TakesTheRoutersRouteOverVAndB_ChargedNothing()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = AtTheExitOf30(stage.Engine, stage.Layout, Asker, "W4");
+        AiRuleScope scope = stage.ScopeOf(arrival);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, stage.Layout, TaxiDestination.ToParking("D"))!;
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, "D"));
+
+        Assert.Equal(["V", "B", "S"], worded.Taxiways);
+        Assert.Equal(NodesOf(routers), NodesOf(found.Route));
+        Assert.All(TaxiFlow.StretchesOf(stage.Layout), stretch => Assert.DoesNotContain(NodesOf(found.Route), stretch.Costed.Moves.Contains));
+    }
+
+    [Theory]
+    [InlineData("30", "W V T TE")]
+    [InlineData("28R", "W U TE")]
+    [InlineData("12", "W U TE")]
+    public void RunwaySetForTheSession_SetsTheFlow(string runway, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStageWith("OAK", runway);
+        AiRuleScope scope = stage.ScopeOf(AtTheExitOf30(stage.Engine, stage.Layout, Asker, "W5"));
+        Assert.Equal((null, runway), (RunwayInUse(scope)?.ConfigurationName, RunwayInUse(scope)?.PrimaryDepartureRunway));
+
+        (_, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, "29"));
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+    }
+
+    [Fact]
+    public void Runway30ByTheGenericRule_SetsTheFlow()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        stage.Engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 310, Speed = 12 }] };
+        AiRuleScope scope = WithoutRunwayKnowledge(stage.ScopeOf(AtTheExitOf30(stage.Engine, stage.Layout, Asker, "W5")));
+        Assert.Equal((null, "30"), (RunwayInUse(scope)?.ConfigurationName, RunwayInUse(scope)?.PrimaryDepartureRunway));
+
+        (_, WordedRoute worded) = Ask(new RouteService(scope), new TaxiGoal(null, "29"));
+
+        Assert.Equal(["W", "V", "T", "TE"], worded.Taxiways);
+    }
+
+    [Theory]
+    [InlineData("29", "TE U W")]
+    [InlineData("8", "TC U W")]
+    [InlineData("15", "T U W")]
+    [InlineData("5", "S T U W")]
+    [InlineData("1A", "S T U W")]
+    [InlineData("RON9", "U W")]
+    [InlineData("1C", "S B W")]
+    public void Runway30_DepartureTaxiesWithTheFlow_OnTheRoutersRouteWithNoSecondSearch(string stand, string expected)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState departure = ParkedOn(stage, stand);
+        AiRuleScope scope = stage.ScopeOf(departure);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, departure, stage.Layout, TaxiDestination.ToRunway("30"))!;
+
+        (RouteInMind found, WordedRoute worded) = Ask(new RouteService(scope), ToRunway30);
+
+        Assert.Equal(expected, string.Join(' ', worded.Taxiways));
+        Assert.Equal(NodesOf(routers), NodesOf(found.Route));
+        Assert.Same(routers, TaxiFlow.FirstChoice(scope, departure, stage.Layout, routers));
+    }
+
+    [Fact]
+    public void Runway30_FromTheRampBehindRon10_TakesTheRoutersRoute()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        GroundNode stand = GroundNodeOf(stage.Layout.FindParkingByName("RON10"), "stand RON10");
+        var back = new TrueHeading(stand.TrueHeading!.Value.Degrees + 180.0);
+        LatLon behind = GeoMath.ProjectPoint(stand.Position, back, 250.0 / GeoMath.FeetPerNm);
+        AircraftState arrival = Holding(stage, behind, GeoMath.ProjectPoint(stand.Position, back, 500.0 / GeoMath.FeetPerNm));
+        AiRuleScope scope = stage.ScopeOf(arrival);
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, stage.Layout, TaxiDestination.ToParking("26"))!;
+
+        RouteInMind found = new RouteService(scope).Find(Question(new TaxiGoal(null, "26")))!;
+
+        Assert.Equal(NodesOf(routers), NodesOf(found.Route));
+    }
+
+    [Fact]
+    public void Runway30_RerouteClearOfV_StillComesInOverU()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        var service = new RouteService(stage.ScopeOf(AtTheExitOf30(stage.Engine, stage.Layout, Asker, "W5")));
+        var toStand29 = new TaxiGoal(null, "29");
+        (RouteInMind found, WordedRoute first) = Ask(service, toStand29);
+        HashSet<(int From, int To)> onV =
+        [
+            .. service.RouteOf(found.Ticket).Segments.Where(s => s.Edge.Edge.MatchesTaxiway("V")).Select(s => (s.FromNodeId, s.ToNodeId)),
+        ];
+
+        RouteInMind reroute = service.Find(new RouteQuery(Asker, toStand29, onV, first.Ticket))!;
+
+        Assert.Equal(["W", "V", "T", "TE"], first.Taxiways);
+        Assert.Equal(["W", "U", "TE"], service.Word(reroute)!.Taxiways);
+    }
+
+    [Fact]
+    public void Runway30_APersonsTaxiAuto_StillComesInOverU()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Stage stage = NewStage("OAK");
+        AircraftState arrival = Holding(stage, Crossing(stage, "W", "W5"), Crossing(stage, "W", "B"));
+
+        CommandResult result = stage.Engine.SendCommand(Asker, "TAXIAUTO @29");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(["W", "U", "TE"], TaxiRouteFormatter.CleanTaxiwaySequence(arrival.Ground.AssignedTaxiRoute!));
+    }
+
+    private static RunwayUseDecision? RunwayInUse(AiRuleScope scope) => scope.Tick.RunwayInUse.For("OAK", scope.Tick, scope.Position.PositionId);
+
+    /// <summary>The scope with the runway in use left to the generic rule: no facility says how it picks one.</summary>
+    private static AiRuleScope WithoutRunwayKnowledge(AiRuleScope scope)
+    {
+        AiTickContext tick = scope.Tick;
+        return new AiRuleScope
+        {
+            Tick = new AiTickContext
+            {
+                Snapshot = tick.Snapshot,
+                View = tick.View,
+                Scenario = tick.Scenario,
+                World = tick.World,
+                Sink = tick.Sink,
+                Staffing = tick.Staffing,
+                Seed = tick.Seed,
+                Numbers = tick.Numbers,
+                ElapsedSeconds = tick.ElapsedSeconds,
+                Anomalies = tick.Anomalies,
+                Outcomes = tick.Outcomes,
+                Weather = tick.Weather,
+                ActiveConflicts = tick.ActiveConflicts,
+                EramConflicts = tick.EramConflicts,
+                AutoAcceptDelaySeconds = tick.AutoAcceptDelaySeconds,
+                Attendance = tick.Attendance,
+                ConsolidationState = tick.ConsolidationState,
+                NavDb = tick.NavDb,
+                LayoutFor = tick.LayoutFor,
+                RunwaysFor = tick.RunwaysFor,
+                RunwayInUse = new RunwayInUseState(_ => null),
+                Coordination = tick.Coordination,
+            },
+            Position = scope.Position,
+            Jurisdiction = scope.Jurisdiction,
+            Memos = scope.Memos,
+            Pacing = scope.Pacing,
+            Waits = scope.Waits,
+        };
+    }
+
     private static RouteQuery Question(TaxiGoal goal) => new(Asker, goal, NothingForbidden, null);
 
     private static (RouteInMind Found, WordedRoute Worded) Ask(RouteService service, TaxiGoal goal)
@@ -350,10 +789,19 @@ public class RouteServiceTests
         public AiRuleScope ScopeOf(AircraftState aircraft) => new RuleProbe(Engine, Ground).Scope([aircraft], Engine.Scenario!.ElapsedSeconds);
     }
 
-    private Stage NewStage(string airport)
+    private Stage NewStage(string airport) => NewStageWith(airport, null);
+
+    private Stage NewStageWith(string airport, string? runwayInUse)
     {
         AiPositionConfig ground = (airport == "OAK") ? TestAiPositions.OakGround(_zoa!) : TestAiPositions.SfoGround(_zoa!);
-        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground]);
+        SimulationEngine engine = AiTestFixture.LoadWith(
+            AiTestFixture.ParkedAtOak,
+            _zoa!,
+            7,
+            [ground],
+            runwayInUse,
+            position => new ObserverBrain(position)
+        );
         return new Stage(airport, engine, new TestAirportGroundData().GetLayout(airport)!, ground);
     }
 

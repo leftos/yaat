@@ -89,6 +89,9 @@ public class GroundThroughputAlleyCircleTests
         AircraftState arrival = HoldingOnTheTaxiway(engine, layout, Arrival, at, GeoMath.ProjectPoint(at, new TrueHeading(345), 0.05));
         SetPhase(arrival, new HoldingAfterExitPhase(), layout);
         TaxiInRequested(arrival, "25", engine.Scenario!.ElapsedSeconds);
+        // Typed as a person does: the report is what is tested, so the way in to the circle is given, not left to AI Ground's choice.
+        CommandResult taxi = engine.SendCommand(Arrival, "TAXI W U TE @25");
+        Assert.True(taxi.Success, taxi.Message);
     }
 
     private static void SetPhase(AircraftState aircraft, Phase phase, AirportGroundLayout layout)

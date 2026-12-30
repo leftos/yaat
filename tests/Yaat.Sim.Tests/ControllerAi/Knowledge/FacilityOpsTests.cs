@@ -61,6 +61,15 @@ public class FacilityOpsTests
     [InlineData("\"calmConfiguration\": \"SFOW\"", "\"calmConfiguration\": \"NOPE\"", "NOPE is not declared")]
     [InlineData("\"partnerAirportId\": \"KSFO\"", "\"partnerAirportId\": \"ZZZZ\"", "ZZZZ is not in navdata")]
     [InlineData("\"applies\": { \"category\": \"Jet\" }", "\"applies\": { }", "applies to nothing")]
+    [InlineData("\"runway\": \"30\", \"taxiway\": \"U\"", "\"runway\": \"31\", \"taxiway\": \"U\"", "KOAK has no runway 31")]
+    [InlineData("\"runway\": \"30\", \"taxiway\": \"U\"", "\"runway\": \"\", \"taxiway\": \"U\"", "againstTheFlow[].runway is missing")]
+    [InlineData("\"taxiway\": \"U\"", "\"taxiway\": \" \"", "againstTheFlow[].taxiway is missing")]
+    [InlineData("\"from\": \"W\", \"to\": \"T\", \"costNm\": 1.0", "\"from\": \"\", \"to\": \"T\", \"costNm\": 1.0", "[30 U].from is missing")]
+    [InlineData("\"from\": \"W\", \"to\": \"T\", \"costNm\": 1.0", "\"from\": \"W\", \"to\": \"\", \"costNm\": 1.0", "[30 U].to is missing")]
+    [InlineData("\"from\": \"W\", \"to\": \"T\", \"costNm\": 1.0", "\"from\": \"W\", \"to\": \"w\", \"costNm\": 1.0", "[30 U] runs from W to itself")]
+    [InlineData("\"costNm\": 1.0", "\"costNm\": 0", "[30 U].costNm must be positive")]
+    [InlineData("\"exceptFrom\": [\"W3\"]", "\"exceptFrom\": [\"W3\", \"\"]", "[30 U].exceptFrom[] is missing")]
+    [InlineData("\"source\": \"Owner's ruling on the drawn one-way flow for runway 30\"", "\"source\": \"\"", "[30 U].source is missing")]
     [InlineData(
         "\"KOAK\": { \"departure\": [\"28L\", \"28R\", \"30\"], \"arrival\": [\"28L\", \"28R\", \"30\"] }",
         "\"KOAK\": { \"departure\": [\"28L\", \"28R\", \"30\"], \"arrival\": [\"28L\", \"28R\", \"30\"] }, \"OAK\": { \"departure\": [\"30\"], \"arrival\": [\"30\"] }",
@@ -82,6 +91,18 @@ public class FacilityOpsTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void Koak_LoadsWithTheTwoStretchesAgainstTheFlowOfRunway30()
+    {
+        FacilityOps ops = FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KOAK.json"), Navigation);
+
+        Assert.Equal(
+            [("30", "U", "W", "T", 1.0, "W3"), ("30", "B", "W", "T", 0.35, "W3")],
+            ops.AgainstTheFlow.Select(s => (s.Runway, s.Taxiway, s.From, s.To, s.CostNm, string.Join(' ', s.ExceptFrom)))
+        );
+        Assert.All(ops.AgainstTheFlow, s => Assert.StartsWith("Owner's ruling", s.Source));
     }
 
     [Fact]

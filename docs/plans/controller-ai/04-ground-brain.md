@@ -113,7 +113,7 @@ would obscure v1 signal.
 
   A push decided later in that ramp area hears `STBY behind {traffic} at {stand} for push`. A taxi-out or taxi-in request whose route enters the alley hears `STBY {traffic} pushing off {stand} ahead of you` and is taxied once the push goes (`ReservedTaxiHold`).
 
-  The route checked is approximate (the pathfinder's own, from the stand or the nearest node, with no horizon); no route found holds nothing.
+  The route checked is approximate (the same first choice as a taxi's, `TaxiFlow`, from the stand or the nearest node, with no horizon); no route found holds nothing.
 
   A reservation never holds the holder, an aircraft its push reaches through any chain of waits, or an unparked aircraft already stopped inside the alley. While the held push's memo cannot act, its last reservation stands; an aircraft Ground has given up on reserves nothing. A push held by another's reservation, a silent wait behind an earlier asker and the `HP` withdrawal of a pending push reserve nothing.
 
@@ -132,7 +132,9 @@ would obscure v1 signal.
   A taxi request passed over because the position could not transmit, and still unanswerable when next reached (no runway in use; the requested stand taken and no other fitting), gets a plain `STBY`, once per asking (`TaxiDeferrals`). A deferral is forgotten once its aircraft leaves Ground's jurisdiction.
 - **Taxi route check** (YAAT-4431) — rules 1 and 4 answer through `TaxiChooser`. Every taxi it issues is a `TAXI` naming the taxiways (`TAXI T U W 30`, `TAXI W U TE @29`), or the bare destination when the route names none. A last taxiway that is a numbered variant of the one before it is left out for a full-length departure (`W1` for 30, 7110.65 3-7-2), as long as the shorter words drive the same route. An intersection departure names it, and a lettered one is always named (`TAXI C B 28R`).
 
-  The router's route is put into words (`TaxiInstruction.For`), and the route those words give is the one compared, remembered and issued. A wording that ends elsewhere than the router's route does not count.
+  The first choice is the router's route, searched once more between the same ends with a cost added when it drives a stretch against a runway's one-way flow (`TaxiFlow`, [facility-ops-knowledge.md](../../facility-ops-knowledge.md)). A reroute does not read the flow.
+
+  The first choice is put into words (`TaxiInstruction.For`), and the route those words give is the one compared, remembered and issued. A wording that ends elsewhere than that route does not count.
 
   With no wording the crew hears `STBY working on your route` and `UnansweredPilotRequest` opens, held open until the request is answered.
 

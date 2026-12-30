@@ -214,7 +214,7 @@ public class AutoRouterGoalSetTests(ITestOutputHelper output)
                 run.Start.Id,
                 Category,
                 Wake,
-                new NearestGoalRequest(neighbours, taken, null, NearestGoalRequest.NoForbiddenMoves)
+                new NearestGoalRequest(neighbours, taken, null, NearestGoalRequest.NoForbiddenMoves, NearestGoalRequest.NoCostedStretches)
             )
         );
         output.WriteLine($"free {free.Route.ToSummary()}; forbidding {taken}: {other.Route.ToSummary()}");
@@ -241,7 +241,13 @@ public class AutoRouterGoalSetTests(ITestOutputHelper output)
                 deadEnd.Id,
                 Category,
                 Wake,
-                new NearestGoalRequest(new HashSet<int> { only }, (deadEnd.Id, only), null, NearestGoalRequest.NoForbiddenMoves)
+                new NearestGoalRequest(
+                    new HashSet<int> { only },
+                    (deadEnd.Id, only),
+                    null,
+                    NearestGoalRequest.NoForbiddenMoves,
+                    NearestGoalRequest.NoCostedStretches
+                )
             )
         );
     }

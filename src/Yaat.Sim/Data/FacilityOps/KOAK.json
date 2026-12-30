@@ -60,5 +60,9 @@
       "applies": { "category": "Piston", "engineCount": 4 },
       "source": "OAK ATCT SOP 3-4.a.iii (deviations: 3-4.b)"
     }
+  ],
+  "againstTheFlow": [
+    { "runway": "30", "taxiway": "U", "from": "W", "to": "T", "costNm": 1.0, "exceptFrom": ["W3"], "source": "Owner's ruling on the drawn one-way flow for runway 30" },
+    { "runway": "30", "taxiway": "B", "from": "W", "to": "T", "costNm": 0.35, "exceptFrom": ["W3"], "source": "Owner's ruling on the drawn one-way flow for runway 30; cargo and stands 1B to 1D and A to G stay on B" }
   ]
 }

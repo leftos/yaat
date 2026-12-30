@@ -1606,6 +1606,9 @@ Another aircraft that is, was or will be a departure, or uses the runway from it
 **Leg (taxi route)**:
 One stretch of a taxi route in the picture, ending at a place and a distance from the route's start, with the place it starts at, its length, the line it is driven along in the **Field frame** and the corner a curve cuts (`RouteLeg`).
 
+**One-way flow**:
+The direction an airport's taxi traffic keeps on a stretch while a runway is in use; driving it the other way costs AI Ground's first route choice extra (`againstTheFlow`, docs/facility-ops-knowledge.md). Not a **One-way lane**.
+
 **Picture**:
 The plain record of the traffic at one instant that the core decides from (`TrafficPicture`, `RunwayPicture` for one runway, `TakeoffQuestion` for one takeoff, `LandingQuestion` for one landing), filled by the host from world state; derived, never stored. In the plan-layer design it also holds arrival times, the departure queue, runway occupancy, ground flows and predicted conflicts.
 

@@ -257,6 +257,12 @@ public sealed record SearchContext(
         (depth == 0) && (fromId == StartNodeId) && (ForbiddenFirstMove is { } forbidden) && (forbidden == (fromId, toId));
 
     /// <summary>
+    /// The stretches a route pays extra for each time it enters them (<see cref="CostedStretch"/>), added to its cost by
+    /// <see cref="RouteCostFunction.IncrementalCost"/>. Empty unless the caller of the search gives some.
+    /// </summary>
+    public IReadOnlyList<CostedStretch> CostedStretches { get; init; } = [];
+
+    /// <summary>
     /// True when this search hard-excludes avoided taxiways (<see cref="AvoidTaxiwayMode.HardExclude"/>) or one-way wrong-way
     /// moves (<see cref="Pathfinding.OneWayMode.HardExclude"/>) — the gates <see cref="RelaxHardGates"/> relaxes.
     /// </summary>

@@ -215,6 +215,26 @@ public static class RouteCostFunction
             }
         }
 
+        return cost + StretchEntryCostNm(current, nextNode, ctx);
+    }
+
+    /// <summary>
+    /// What the move from <paramref name="current"/>'s head to <paramref name="nextNode"/> pays for the search's costed stretches: the
+    /// cost of each it enters, which is one it drives and the move before it did not.
+    /// </summary>
+    private static double StretchEntryCostNm(PartialRoute current, GroundNode nextNode, SearchContext ctx)
+    {
+        double cost = 0.0;
+        for (int i = 0; i < ctx.CostedStretches.Count; i++)
+        {
+            CostedStretch stretch = ctx.CostedStretches[i];
+            bool wasOnIt = current.Previous is { } before && stretch.Moves.Contains((before.HeadNodeId, current.HeadNodeId));
+            if (!wasOnIt && stretch.Moves.Contains((current.HeadNodeId, nextNode.Id)))
+            {
+                cost += stretch.CostNm;
+            }
+        }
+
         return cost;
     }
 

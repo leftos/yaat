@@ -1,3 +1,4 @@
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
@@ -76,8 +77,11 @@ public static class ReservedTaxiHold
     private static bool NothingToSay(AiRuleScope scope, TaxiAsk ask) =>
         !scope.Pacing.CanTransmit(scope.Now) && (ask.Request.ResponseState != PilotPendingRequestResponseState.None);
 
-    /// <summary>The router's rough route to <paramref name="runway"/> from where the aircraft stands, or null when none is found.</summary>
-    public static TaxiRoute? RouteToRunway(AircraftState aircraft, AirportGroundLayout layout, string runway)
+    /// <summary>
+    /// The rough first choice (<see cref="TaxiFlow.FirstChoice"/>) to <paramref name="runway"/> from where the aircraft stands, or null
+    /// when none is found.
+    /// </summary>
+    public static TaxiRoute? RouteToRunway(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, string runway)
     {
         if (StartNodeOf(aircraft, layout) is not { } start)
         {
@@ -85,11 +89,16 @@ public static class ReservedTaxiHold
         }
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
-        return TaxiPathfinder.FindRunwayRoute(layout, start, runway, category, WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category));
+        WakeTurbulenceData.WakeClass wakeClass = WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category);
+        TaxiRoute? routers = TaxiPathfinder.FindRunwayRoute(layout, start, runway, category, wakeClass);
+        return TaxiFlow.FirstChoice(scope, aircraft, layout, routers);
     }
 
-    /// <summary>The router's rough route to <paramref name="parking"/> from where the aircraft stands, or null when none is found.</summary>
-    public static TaxiRoute? RouteToParking(AircraftState aircraft, AirportGroundLayout layout, string parking)
+    /// <summary>
+    /// The rough first choice (<see cref="TaxiFlow.FirstChoice"/>) to <paramref name="parking"/> from where the aircraft stands, or null
+    /// when none is found.
+    /// </summary>
+    public static TaxiRoute? RouteToParking(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, string parking)
     {
         if ((StartNodeOf(aircraft, layout) is not { } start) || (layout.FindParkingByName(parking) is not { } destination))
         {
@@ -98,7 +107,7 @@ public static class ReservedTaxiHold
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         WakeTurbulenceData.WakeClass wakeClass = WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category);
-        return TaxiPathfinder.FindRoute(layout, start.Id, destination.Id, category, wakeClass);
+        return TaxiFlow.FirstChoice(scope, aircraft, layout, TaxiPathfinder.FindRoute(layout, start.Id, destination.Id, category, wakeClass));
     }
 
     /// <summary>The node a route starts from: the stand of an aircraft parked on one, else the layout node nearest the aircraft.</summary>

@@ -17,18 +17,23 @@ namespace Yaat.Sim.Data.Airport;
 /// the first goal reached on any arrival.
 /// </param>
 /// <param name="ForbiddenMoves">Directed moves <c>(fromId, toId)</c> the route never takes, anywhere along it.</param>
+/// <param name="CostedStretches">The stretches the route pays extra for each time it enters them.</param>
 public sealed record NearestGoalRequest(
     IReadOnlySet<int> GoalNodeIds,
     (int From, int To)? ForbiddenFirstMove,
     GoalOnwardEdges? OnwardEdges,
-    IReadOnlySet<(int From, int To)> ForbiddenMoves
+    IReadOnlySet<(int From, int To)> ForbiddenMoves,
+    IReadOnlyList<CostedStretch> CostedStretches
 )
 {
     /// <summary>No move forbidden: one shared empty set, read-only.</summary>
     public static readonly IReadOnlySet<(int From, int To)> NoForbiddenMoves = FrozenSet<(int From, int To)>.Empty;
 
-    /// <summary>The cheapest of <paramref name="goalNodeIds"/>, reached on any arrival, no move forbidden.</summary>
-    public static NearestGoalRequest To(IReadOnlySet<int> goalNodeIds) => new(goalNodeIds, null, null, NoForbiddenMoves);
+    /// <summary>No stretch costs extra: one shared empty list.</summary>
+    public static readonly IReadOnlyList<CostedStretch> NoCostedStretches = [];
+
+    /// <summary>The cheapest of <paramref name="goalNodeIds"/>, reached on any arrival, no move forbidden and no stretch costed.</summary>
+    public static NearestGoalRequest To(IReadOnlySet<int> goalNodeIds) => new(goalNodeIds, null, null, NoForbiddenMoves, NoCostedStretches);
 }
 
 /// <summary>
@@ -278,6 +283,7 @@ public static class TaxiPathfinder
         SearchContext ctx = BuildNodeContext(layout, fromNodeId, goals[0].Id, RoutePreference.FewestTurns, null, category, wakeClass) with
         {
             ForbiddenFirstMove = request.ForbiddenFirstMove,
+            CostedStretches = request.CostedStretches,
         };
         (GoalRoute? route, PathfindingFailure? _) = RunWithAvoidance(
             ctx,

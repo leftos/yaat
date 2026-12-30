@@ -4,6 +4,7 @@ using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
+using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
@@ -57,6 +58,7 @@ public class TaxiInstructionStreamTests
         Scene scene = Rerouted();
 
         AssertTaxi(scene, "TAXI W V T TE @29");
+        Assert.Contains($"rerouted clear of {Departure}", scene.Probe.Sink.Issued[0].Intent.Rationale, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -161,8 +163,7 @@ public class TaxiInstructionStreamTests
         RouteInMind found = routes.Find(new RouteQuery(asker.Callsign, goal, new HashSet<(int From, int To)>(), null))!;
         WordedRoute worded = routes.Word(found)!;
         var to = new TaxiDestination(runway, stand);
-        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, asker, scene.Layout, to)!;
-        ExplicitTaxi wording = TaxiInstruction.For(scope, asker, scene.Layout, new PlannedTaxi(routers, to))!;
+        ExplicitTaxi wording = TaxiInstruction.For(scope, asker, scene.Layout, new PlannedTaxi(routes.RouteOf(found.Ticket), to))!;
 
         Assert.Equal(wording.Canonical, InstructionWords.For(new Instruction.Taxi(worded.Taxiways, goal, worded.Ticket)));
     }
@@ -176,9 +177,10 @@ public class TaxiInstructionStreamTests
         return scene.Run(new AnswerTaxiOutRule(), 0, EvaluationSeconds);
     }
 
+    /// <summary>The arrival's first choice is U, which the departure comes down: 28R in use sets no flow on it.</summary>
     private Scene Rerouted()
     {
-        Scene scene = OakScene();
+        Scene scene = NewScene(TestAiPositions.OakGround(_zoa!), "OAK", "28R");
         AircraftState arrival = At(scene, Arrival, ("W", "W5"), ("W", "B"));
         TaxiInRequested(arrival, "29", scene.Now);
         AircraftState departure = DepartureAtTS1(scene);
@@ -239,13 +241,13 @@ public class TaxiInstructionStreamTests
         return scene.Run(new AnswerTaxiOutRule(), 0, EvaluationSeconds);
     }
 
-    private Scene OakScene() => NewScene(TestAiPositions.OakGround(_zoa!), "OAK");
+    private Scene OakScene() => NewScene(TestAiPositions.OakGround(_zoa!), "OAK", null);
 
-    private Scene SfoScene() => NewScene(TestAiPositions.SfoGround(_zoa!), "SFO");
+    private Scene SfoScene() => NewScene(TestAiPositions.SfoGround(_zoa!), "SFO", null);
 
-    private Scene NewScene(AiPositionConfig ground, string airport)
+    private Scene NewScene(AiPositionConfig ground, string airport, string? runwayInUse)
     {
-        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground]);
+        SimulationEngine engine = AiTestFixture.LoadWith(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground], runwayInUse, p => new ObserverBrain(p));
         engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = 300, Speed = 12 }] };
         // The first second fills the roster of positions that answer pilots; without it a standby never reaches the request.
         AiTestFixture.Tick(engine, 1);

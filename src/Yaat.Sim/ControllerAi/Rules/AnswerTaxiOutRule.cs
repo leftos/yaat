@@ -62,7 +62,7 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
         }
 
         string runway = scope.Tick.RunwayInUse.DepartureRunwayFor(aircraft, decision, scope.Tick);
-        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToRunway(aircraft, layout, runway)))
+        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToRunway(scope, aircraft, layout, runway)))
         {
             return;
         }

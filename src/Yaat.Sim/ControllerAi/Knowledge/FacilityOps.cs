@@ -37,6 +37,10 @@ public sealed class FacilityOps
     [JsonPropertyName("runwayAssignmentPolicy")]
     public List<RunwayAssignmentRule> RunwayAssignmentPolicy { get; init; } = [];
 
+    /// <summary>The taxiway stretches kept for one direction of traffic while a runway is in use.</summary>
+    [JsonPropertyName("againstTheFlow")]
+    public List<AgainstFlowStretch> AgainstTheFlow { get; init; } = [];
+
     public RunwayConfiguration? Configuration(string name) =>
         RunwayConfigurations.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -75,6 +79,38 @@ public sealed class ConfigurationRunways
 
     [JsonPropertyName("arrival")]
     public required List<string> Arrival { get; init; }
+}
+
+/// <summary>
+/// A stretch of <see cref="Taxiway"/> that costs a taxi route extra when it is driven from <see cref="From"/> toward
+/// <see cref="To"/> while <see cref="Runway"/> is in use: the other way is the flow.
+/// </summary>
+public sealed class AgainstFlowStretch
+{
+    [JsonPropertyName("runway")]
+    public required string Runway { get; init; }
+
+    [JsonPropertyName("taxiway")]
+    public required string Taxiway { get; init; }
+
+    /// <summary>The taxiway that bounds the stretch where the costly direction starts.</summary>
+    [JsonPropertyName("from")]
+    public required string From { get; init; }
+
+    /// <summary>The taxiway that bounds the stretch where the costly direction ends.</summary>
+    [JsonPropertyName("to")]
+    public required string To { get; init; }
+
+    /// <summary>What a route pays each time it enters the stretch against the flow, however much of it it drives, in nm.</summary>
+    [JsonPropertyName("costNm")]
+    public required double CostNm { get; init; }
+
+    /// <summary>The taxiways an aircraft may start on and drive the stretch at no cost: a runway's exits.</summary>
+    [JsonPropertyName("exceptFrom")]
+    public List<string> ExceptFrom { get; init; } = [];
+
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
 }
 
 /// <summary>

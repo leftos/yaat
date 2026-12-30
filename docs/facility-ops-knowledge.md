@@ -16,19 +16,20 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
   runs the same `FacilityRunwayKnowledge.Select` step to offer a scenario's active runways). No file for an airport ⇒ `null` ⇒ the generic rule.
 - Parsing is strict (`FacilityOpsJson.Options`: unknown properties and unknown enum values are errors) and
   `FacilityOpsValidator` cross-checks against navdata: every airport and runway must resolve, configuration names must
-  be declared, a partner coupling must name runways at the partner, every entry needs a `source` citation. A failure
+  be declared, a partner coupling must name runways at the partner, a flow stretch needs a resolving runway, two different ends and a positive cost, every entry needs a `source` citation. A failure
   throws `FacilityOpsValidationException` listing every problem — **a bad runway id stops the server**, by design.
   `FacilityOpsTests.EveryCommittedFile_Validates…` runs the same check in CI.
 
 ## Schema (version 1)
 
 ```
-FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[] }
+FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[] }
 RunwayConfiguration   { name, runways: { <airportId>: { departure[], arrival[] } }, source }
 RunwaySelectionPolicy { calmWindBelowKt, calmConfiguration, windAlignedCandidates[], partnerCouplings[], source }
 PartnerCoupling       { partnerAirportId, partnerConfiguration, useConfiguration, source }
 RunwayAssignmentRule  { id, runways[], effect: Exclude, applies: AircraftPredicate, source }
 AircraftPredicate     { category?: Jet|Turboprop|Piston|Helicopter, sopClass?: P|T|J, mtowOverLb?, engineCount? }
+AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], source }
 ```
 
 A **configuration is the unit of knowledge**: it carries every airport's runway sets it names (OAK's SFOW/OAKE/SFOE
@@ -73,6 +74,16 @@ left the whole set stands (the policy is a request — 3-4.b's deviation clause)
 the **longest** remaining pavement first (OAKE keeps 10L at 5,448 ft next to 12 at 10,513 ft; OAK 4-1.f only says
 jets may use either), everyone else the nearest departure threshold, and the designator breaks the tie. The rationale
 strings name the SOP paragraph that fired, so a soak finding traces to the line.
+
+## One-way taxi flow
+
+An `againstTheFlow` entry names a stretch of `taxiway` between its junctions with `from` and `to` that costs a route `costNm` extra each time it enters it driving from `from` toward `to`, while `runway` is in use for departures or arrivals. The other way is the flow. It is a cost, never a ban.
+
+AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends are searched once more with the cost added. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
+
+An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free. A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
+
+At KOAK with runway 30 in use, U and B between W and T are costed toward T, except from W3.
 
 ## Authoring
 

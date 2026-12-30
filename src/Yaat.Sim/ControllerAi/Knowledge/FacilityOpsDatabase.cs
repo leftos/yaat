@@ -132,6 +132,11 @@ public static class FacilityOpsValidator
             ValidateAssignmentRule(errors, ops, rule, navigation);
         }
 
+        foreach (AgainstFlowStretch stretch in ops.AgainstTheFlow)
+        {
+            ValidateStretch(errors, ops, stretch, navigation);
+        }
+
         return errors;
     }
 
@@ -239,6 +244,35 @@ public static class FacilityOpsValidator
         if (rule.Applies.IsEmpty)
         {
             errors.Add($"runway assignment rule {rule.Id} applies to nothing (empty predicate)");
+        }
+    }
+
+    private static void ValidateStretch(List<string> errors, FacilityOps ops, AgainstFlowStretch stretch, NavigationDatabase navigation)
+    {
+        RequireText(errors, stretch.Runway, "againstTheFlow[].runway");
+        RequireText(errors, stretch.Taxiway, "againstTheFlow[].taxiway");
+        string where = $"againstTheFlow[{stretch.Runway} {stretch.Taxiway}]";
+        RequireText(errors, stretch.From, $"{where}.from");
+        RequireText(errors, stretch.To, $"{where}.to");
+        RequireText(errors, stretch.Source, $"{where}.source");
+        if (!string.IsNullOrWhiteSpace(stretch.Runway) && (navigation.GetRunway(ops.AirportId, stretch.Runway) is null))
+        {
+            errors.Add($"{where}: {ops.AirportId} has no runway {stretch.Runway}");
+        }
+
+        if (string.Equals(stretch.From, stretch.To, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{where} runs from {stretch.From} to itself");
+        }
+
+        if (stretch.CostNm <= 0)
+        {
+            errors.Add($"{where}.costNm must be positive");
+        }
+
+        foreach (string taxiway in stretch.ExceptFrom)
+        {
+            RequireText(errors, taxiway, $"{where}.exceptFrom[]");
         }
     }
 

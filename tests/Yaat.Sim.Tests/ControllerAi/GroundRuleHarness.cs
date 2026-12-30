@@ -1,7 +1,10 @@
 using Xunit;
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -38,6 +41,36 @@ internal static class GroundRuleHarness
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
         engine.World.AddAircraft(aircraft);
         return aircraft;
+    }
+
+    /// <summary>A B738 in the engine holding in position at runway 30's bar on <paramref name="exit"/>, facing W.</summary>
+    internal static AircraftState AtTheExitOf30(SimulationEngine engine, AirportGroundLayout layout, string callsign, string exit) =>
+        PastTheBarOf30(engine, layout, callsign, (exit, 0.0));
+
+    /// <summary>
+    /// A B738 in the engine holding in position <paramref name="at"/>'s feet past runway 30's bar on its exit, toward W and facing it:
+    /// where an arrival clear of the runway stops, off any map node.
+    /// </summary>
+    internal static AircraftState PastTheBarOf30(SimulationEngine engine, AirportGroundLayout layout, string callsign, (string Exit, double Feet) at)
+    {
+        (string exit, double feet) = at;
+        LatLon onW = GroundNodeOf(layout.FindIntersectionNode("W", exit), $"W/{exit} intersection").Position;
+        GroundNode? bar = layout
+            .GetRunwayHoldShortNodes("30")
+            .Where(node => node.Edges.Any(edge => edge.MatchesTaxiway(exit)))
+            .MinBy(node => GeoMath.DistanceNm(node.Position, onW));
+        LatLon atBar = GroundNodeOf(bar, $"runway 30 bar on {exit}").Position;
+        var towardW = new TrueHeading(GeoMath.BearingTo(atBar, onW));
+        LatLon position = (feet > 0.0) ? GeoMath.ProjectPoint(atBar, towardW, feet / GeoMath.FeetPerNm) : atBar;
+        return HoldingOnTheTaxiway(engine, layout, callsign, position, onW);
+    }
+
+    /// <summary>The route service's first choice for <paramref name="aircraft"/>, before it is put into words.</summary>
+    internal static TaxiRoute FirstChoiceOf(AiRuleScope scope, AircraftState aircraft, TaxiDestination to)
+    {
+        var routes = new RouteService(scope);
+        var query = new RouteQuery(aircraft.Callsign, new TaxiGoal(to.Runway, to.Parking), new HashSet<(int From, int To)>(), null);
+        return routes.RouteOf(Assert.IsType<RouteInMind>(routes.Find(query)).Ticket);
     }
 
     /// <summary>

@@ -169,6 +169,10 @@ JSON is the artifact; the tool is scaffolding. Source PDFs are not committed (VA
   ARTCC-scoped, not airport-scoped — the `AiControllerService` owns one configuration map for all
   airports in the session.
 
+## One-way flow
+
+`againstTheFlow[]` is built: stretches that cost a taxi route extra in one direction while a runway is in use, read by AI Ground's first route choice (`TaxiFlow`); [`docs/facility-ops-knowledge.md`](../../facility-ops-knowledge.md) describes it.
+
 ## K1-lite implementation notes (2026-09-01)
 
 - A **configuration is the unit of knowledge**: `RunwayConfiguration.runways` carries every airport's departure/arrival
