@@ -129,7 +129,9 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// </summary>
     /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
     public IssuedInstruction? TryGive(string aircraftId, Instruction instruction, Reason why) =>
-        (TryInstruct(memories.For(aircraftId), aircraftId, why.Rule) is { } number) ? Record(number, aircraftId, instruction, why) : null;
+        (TryNumber(memories.For(aircraftId), aircraftId, why.Rule, instruction is Instruction.Standby) is { } number)
+            ? Record(number, aircraftId, instruction, why)
+            : null;
 
     /// <summary>
     /// The number of an instruction the host words itself, once the rule's think time is over and the frequency is free. The
@@ -139,8 +141,7 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// <param name="aircraftId">The aircraft's id.</param>
     /// <param name="rule">The rule's name.</param>
     /// <returns>Null when the rule must try again on a later tick.</returns>
-    public long? TryInstruct(AircraftMemory memory, string aircraftId, string rule) =>
-        TryTransmit(memory, aircraftId, rule) ? MarkIssued(memory) : null;
+    public long? TryInstruct(AircraftMemory memory, string aircraftId, string rule) => TryNumber(memory, aircraftId, rule, false);
 
     /// <summary>
     /// <see cref="TryInstruct"/> for the answer to a pilot's request: the think time runs from when the call was heard, so a later caller
@@ -151,16 +152,17 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// <param name="aircraftId">The aircraft's id.</param>
     /// <param name="rule">The rule's name.</param>
     /// <param name="heardAtSeconds">When the pilot's call was heard.</param>
+    /// <param name="isStandby">Whether the answer is a standby.</param>
     /// <returns>Null when the rule must try again on a later tick.</returns>
-    public long? TryAnswer(AircraftMemory memory, string aircraftId, string rule, double heardAtSeconds)
+    public long? TryAnswer(AircraftMemory memory, string aircraftId, string rule, double heardAtSeconds, bool isStandby)
     {
         memory.StartThinking(rule, _nowSeconds);
         bool noticedEarlier = _nowSeconds > memory.ThinkingSinceSeconds;
-        return (noticedEarlier && TryTransmitAfter(heardAtSeconds, aircraftId, rule)) ? MarkIssued(memory) : null;
+        return (noticedEarlier && TryTransmitAfter(heardAtSeconds, aircraftId, rule)) ? MarkIssued(memory, isStandby) : null;
     }
 
     /// <summary>
-    /// <see cref="TryAnswer(AircraftMemory, string, string, double)"/> for an answer the core words as an instruction. It does not
+    /// <see cref="TryAnswer(AircraftMemory, string, string, double, bool)"/> for an answer the core words as an instruction. It does not
     /// stand: once it is settled the rule may act for the aircraft again.
     /// </summary>
     /// <param name="aircraftId">The aircraft's id.</param>
@@ -169,7 +171,7 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
     /// <param name="heardAtSeconds">When the pilot's call was heard.</param>
     /// <returns>The instruction; null when the rule must try again on a later tick.</returns>
     public IssuedInstruction? TryAnswer(string aircraftId, Instruction instruction, Reason why, double heardAtSeconds) =>
-        (TryAnswer(memories.For(aircraftId), aircraftId, why.Rule, heardAtSeconds) is { } number)
+        (TryAnswer(memories.For(aircraftId), aircraftId, why.Rule, heardAtSeconds, instruction is Instruction.Standby) is { } number)
             ? Record(number, aircraftId, instruction, why)
             : null;
 
@@ -206,6 +208,9 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
         return true;
     }
 
+    private long? TryNumber(AircraftMemory memory, string aircraftId, string rule, bool isStandby) =>
+        TryTransmit(memory, aircraftId, rule) ? MarkIssued(memory, isStandby) : null;
+
     private IssuedInstruction Record(long number, string aircraftId, Instruction instruction, Reason why)
     {
         var issued = new IssuedInstruction(number, positionId, aircraftId, instruction, why);
@@ -213,10 +218,10 @@ internal sealed class Desk(string positionId, Pacing pacing, InstructionNumbers 
         return issued;
     }
 
-    private long MarkIssued(AircraftMemory memory)
+    private long MarkIssued(AircraftMemory memory, bool isStandby)
     {
         long number = numbers.Next();
-        memory.MarkIssued(number, _nowSeconds, _effectWindowSeconds);
+        memory.MarkIssued(number, _nowSeconds, _effectWindowSeconds, isStandby);
         return number;
     }
 

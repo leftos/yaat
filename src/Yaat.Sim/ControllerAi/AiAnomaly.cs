@@ -55,6 +55,13 @@ public enum AiAnomalyKind
     /// rule that throws every second is noticed once.
     /// </summary>
     RuleFailed,
+
+    /// <summary>
+    /// This position has given an aircraft of its jurisdiction up after repeated refusals and tells it nothing more: a person has to
+    /// take it over. The detail is the last command refused and why. Open until the aircraft leaves the jurisdiction, is forgotten,
+    /// or is at a parking stand with no pushback or taxi request open and no command waiting out the pilot's reaction delay.
+    /// </summary>
+    CommandAbandoned,
 }
 
 public enum AiAnomalyEventKind
@@ -176,6 +183,7 @@ public sealed record AiAnomalyReport
             AiAnomalyKind.KnowledgeConflict => new(anomaly, "runway information disagrees", null, anomaly.SubjectKey),
             AiAnomalyKind.PushbackHeld => new(anomaly, "pushback held too long", anomaly.SubjectKey, null),
             AiAnomalyKind.RuleFailed => new(anomaly, "a rule failed", null, anomaly.SubjectKey),
+            AiAnomalyKind.CommandAbandoned => new(anomaly, "gave up after repeated refusals", anomaly.SubjectKey, null),
             _ => throw new ArgumentOutOfRangeException(nameof(anomaly), anomaly.Kind, "No words for this anomaly kind"),
         };
 

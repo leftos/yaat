@@ -9,7 +9,8 @@ namespace Yaat.Sim.ControllerAi.Brains;
 /// stuck or unanswered aircraft is reported whatever the decision rules are doing. The decisions then walk the tick's
 /// request queue (<see cref="GroundRequestQueue"/>), most urgent and earliest asker first (every pushback answer decided
 /// before the walk, so a held push's reservation holds a taxi request wherever it is queued). The hand-off to Local is served
-/// from that queue too, after runway exits and crossings. Per-aircraft memos remember what was issued and what is awaited;
+/// from that queue too, after runway exits and crossings. After the queue, the pilot of an aircraft the position has given up on is
+/// stood by (<see cref="GivenUpRule"/>). Per-aircraft memos remember what was issued and what is awaited;
 /// last tick's outcomes settle them before any rule runs.
 /// </summary>
 public sealed class GroundBrain : IPositionBrain
@@ -26,6 +27,7 @@ public sealed class GroundBrain : IPositionBrain
     private readonly AnswerTaxiOutRule _taxiOut = new();
     private readonly RunwayCrossingRule _crossing = new();
     private readonly AnswerTaxiInRule _taxiIn = new();
+    private readonly GivenUpRule _givenUp = new();
     private readonly IQueueServingRule[] _servers;
     private readonly AircraftMemos _memos;
     private readonly GroundWaitGraph _waitGraph = new();
@@ -75,6 +77,9 @@ public sealed class GroundBrain : IPositionBrain
         }
 
         ServeQueue(scope);
+
+        context.CurrentRule = _givenUp.Name;
+        _givenUp.Evaluate(scope);
     }
 
     /// <summary>

@@ -453,7 +453,7 @@ A rule that has not moved words its own command. It takes a number from the desk
 | Report | Meaning | Effect on memory |
 |---|---|---|
 | `Accepted` | The pilot has it and has not acted | No longer in flight, now awaited. The retry count is unchanged |
-| `Carried` | It took effect | Retry count cleared |
+| `Carried` | It took effect | Retry count cleared, unless the instruction was a standby |
 | `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared. A refusal of the last one issued, in flight or accepted, clears the last intent |
 | `Dropped` | Superseded or cancelled before it took effect | Neutral |
 

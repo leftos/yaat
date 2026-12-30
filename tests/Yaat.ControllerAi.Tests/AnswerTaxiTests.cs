@@ -106,7 +106,7 @@ public class AnswerTaxiTests
         _waits.Set(rule.Name, Asker, WaitedForBefore);
         if (isInFlight)
         {
-            Memory.MarkIssued(7, Now - 1, 100);
+            Memory.MarkIssued(7, Now - 1, 100, false);
         }
         else
         {

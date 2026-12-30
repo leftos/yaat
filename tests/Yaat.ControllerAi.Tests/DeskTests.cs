@@ -88,10 +88,10 @@ public class DeskTests
     {
         AircraftMemory memory = _memories.For("AAL1");
         _desk.BeginTick(100, Window);
-        Assert.Null(_desk.TryAnswer(memory, "AAL1", Rule, 100 - Ample));
+        Assert.Null(_desk.TryAnswer(memory, "AAL1", Rule, 100 - Ample, false));
 
         _desk.BeginTick(101, Window);
-        Assert.Equal(1, _desk.TryAnswer(memory, "AAL1", Rule, 100 - Ample));
+        Assert.Equal(1, _desk.TryAnswer(memory, "AAL1", Rule, 100 - Ample, false));
         Assert.Equal(1, memory.InFlight);
     }
 
@@ -127,6 +127,21 @@ public class DeskTests
         Assert.Equal([issued], _desk.IssuedThisTick);
         Assert.False(_desk.IsStanding(Rule, "AAL1"));
         Assert.Equal(issued.Number, _memories.For("AAL1").InFlight);
+    }
+
+    [Fact]
+    public void AnswerWithAStandbyInstruction_LeavesTheCountOfRefusals()
+    {
+        long refused = Issue("AAL1", Ample);
+        _desk.BeginTick(11, Window);
+        _desk.Settle([new InstructionReport(refused, ReportKind.Refused, "unable")]);
+        var standby = new Instruction.Standby(StandbyCause.NotSaid, []);
+
+        _desk.BeginTick(3 * Ample, Window);
+        IssuedInstruction issued = Assert.IsType<IssuedInstruction>(_desk.TryAnswer("AAL1", standby, new Reason(Rule, "test"), 0));
+        _desk.Settle([new InstructionReport(issued.Number, ReportKind.Carried, null)]);
+
+        Assert.Equal(1, _memories.For("AAL1").Refusals);
     }
 
     [Fact]

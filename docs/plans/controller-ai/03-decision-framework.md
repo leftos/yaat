@@ -71,9 +71,11 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 | `KnowledgeConflict` | facility knowledge names runways that violate the tailwind limits |
 | `PushbackHeld` | a parked aircraft's pushback request AI Ground keeps answering with standby |
 | `RuleFailed` | a rule threw; the tick's commands are dropped, and the brains and the coordination bus cleared (the runway choice stays) |
+| `CommandAbandoned` | AI Ground or AI Local gave an aircraft up after repeated refusals; open until it leaves the jurisdiction, is forgotten, or is at a parking stand with no pushback or taxi request open and no command waiting out its delay |
 
 - **Bounded retry:** a rule may retry a rejected command at most **2** times with pacing backoff;
-  then the controller gives the aircraft up (`GaveUp`; safety rules still apply) and leaves it alone. An unexpected
+  then the controller gives the aircraft up (`GaveUp`; safety rules still apply) and instructs it no more: `GivenUpRule` opens `CommandAbandoned`, and
+  Ground answers its pilot's taxi or pushback request with `STBY`, once per asking. A standby carried out does not reset the count of refusals. An unexpected
   rejection is *the product* for the soak harness — retrying forever would mask bugs.
 - Hosts drain the log: the soak harness turns entries into findings
   ([08](08-detectors-and-findings.md)); live rooms show each as a warning terminal line with initials AI and a timeline bookmark ([controller-ai.md](../../controller-ai.md), Problems the AI notices).

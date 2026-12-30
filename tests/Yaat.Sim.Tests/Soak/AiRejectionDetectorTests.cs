@@ -120,6 +120,25 @@ public class AiRejectionDetectorTests
     }
 
     [Fact]
+    public void CommandAbandoned_IsAnOpenCloseFinding()
+    {
+        var aggregator = new FindingAggregator();
+        var detector = new AiRejectionDetector(aggregator);
+        var log = new AiAnomalyLog();
+
+        log.Open(AiAnomalyKind.CommandAbandoned, "gnd", "N1", 20, "TAXI A @1: unable");
+        detector.Observe(Context(log, 20));
+        log.Close(AiAnomalyKind.CommandAbandoned, "gnd", "N1", 60);
+        detector.Observe(Context(log, 60));
+        detector.Finish(Context(log, 90));
+
+        SoakFinding finding = Assert.Single(aggregator.Finish(90));
+        Assert.Equal("gnd CommandAbandoned: TAXI A @1: unable", finding.Message);
+        Assert.Equal((20, 60), (finding.SimTimeFirst, finding.SimTimeLast));
+        Assert.Equal(["N1"], finding.Aircraft);
+    }
+
+    [Fact]
     public void AircraftAnomalyFlapping_IsCappedAtThree_WithOneSuppressedFinding()
     {
         var aggregator = new FindingAggregator();

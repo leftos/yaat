@@ -88,8 +88,14 @@ public sealed class AiAircraftMemo
 
     public int Rejections => Memory.Refusals;
 
-    /// <summary>The retry budget is spent: the brain stops commanding this aircraft (the watchdogs still watch it).</summary>
+    /// <summary>
+    /// The retry budget is spent: the brain stops instructing this aircraft. Its pilot's open requests are still stood by
+    /// (<see cref="GivenUpRule"/>), and the watchdogs still watch it.
+    /// </summary>
     public bool GaveUp => Memory.GaveUp;
+
+    /// <summary>The last command refused and why, <c>{command}: {reason}</c>; null before any refusal.</summary>
+    public string? LastRefusal { get; set; }
 
     public double NextAttemptAtSeconds => Memory.NextAttemptAtSeconds ?? double.NegativeInfinity;
 
@@ -179,7 +185,7 @@ public sealed class AiAircraftMemo
     /// <summary>Marks a command as in flight, as the desk does when a rule issues one.</summary>
     public void MarkIssued(AiCommandRequest request, double now, double effectWindowSeconds)
     {
-        Memory.MarkIssued(request.Number, now, effectWindowSeconds);
+        Memory.MarkIssued(request.Number, now, effectWindowSeconds, false);
         RememberRequest(request);
     }
 

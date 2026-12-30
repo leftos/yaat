@@ -58,18 +58,27 @@ internal sealed class AircraftMemos(AiPositionConfig position)
 
         foreach (SettledInstruction refused in settled.Refused)
         {
-            ByCallsign[refused.AircraftId].ForgetRefused(refused.Number);
+            // The outcome names the refused command: a newer one may have been issued during its delay. A delay of no length
+            // reports the same number accepted first, so the refusal is picked by its kind.
+            AiCommandOutcome outcome = context.Outcomes.First(outcome =>
+                (outcome.Request.Number == refused.Number) && (outcome.Kind == ReportKind.Refused)
+            );
+            AiAircraftMemo memo = ByCallsign[refused.AircraftId];
+            memo.ForgetRefused(refused.Number);
+            memo.LastRefusal = $"{outcome.Request.Canonical}: {outcome.Reason}";
         }
 
         foreach (SettledInstruction expired in settled.Expired)
         {
-            AiCommandRequest? stale = ByCallsign[expired.AircraftId].ForgetRefused(expired.Number);
+            AiAircraftMemo memo = ByCallsign[expired.AircraftId];
+            AiCommandRequest? stale = memo.ForgetRefused(expired.Number);
+            memo.LastRefusal = $"{stale?.Canonical}: no outcome by the effect deadline";
             context.Anomalies.Record(
                 AiAnomalyKind.CommandRejected,
                 position.PositionId,
                 expired.AircraftId,
                 context.ElapsedSeconds,
-                $"{stale?.Canonical}: no outcome by the effect deadline ({stale?.Intent.Rule})"
+                $"{memo.LastRefusal} ({stale?.Intent.Rule})"
             );
         }
     }

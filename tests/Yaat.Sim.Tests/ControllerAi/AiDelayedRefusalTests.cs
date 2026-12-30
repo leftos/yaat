@@ -120,7 +120,70 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
         Assert.True(stage.Memo.GaveUp);
     }
 
-    private static SerializableRandom DrawingZeroFirst()
+    [Fact]
+    public void FateOfAPositionAPersonTookOver_IsNobodys()
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        Stage stage = Ask(Delay);
+        stage.TickUntilIssued(1, 30);
+        stage.Tick(2);
+        Assert.Single(stage.Arrival.DeferredDispatches);
+
+        // A person works the position for two seconds and hands it back while the taxi still waits.
+        SimScenarioState scenario = stage.Engine.Scenario!;
+        scenario.SoloTrainingMode = true;
+        scenario.StudentPosition = TestAiPositions.SfoGround(_zoa).Identity;
+        stage.Tick(2);
+        scenario.SoloTrainingMode = false;
+        stage.Tick(Delay - 3);
+
+        Assert.Empty(stage.Arrival.DeferredDispatches);
+        Assert.Empty(stage.Refusals());
+        Assert.False(stage.Brain.Memos.TryGetValue(stage.Callsign, out AiAircraftMemo? memo) && (memo.Rejections > 0));
+    }
+
+    [Fact]
+    public void FateAfterARuleThrew_IsForgotten()
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        var thrower = new ThrowingBrain(TestAiPositions.NorCalApproach(_zoa));
+        Stage stage = Ask(_zoa, Delay, thrower);
+        stage.TickUntilIssued(1, 30);
+        stage.Tick(2);
+        Assert.Single(stage.Arrival.DeferredDispatches);
+
+        thrower.Throws = true;
+        Assert.Throws<InvalidOperationException>(() => AiTestFixture.Tick(stage.Engine, 1));
+        thrower.Throws = false;
+        for (int second = 0; (second < LongEnoughToGiveUp) && (stage.Arrival.DeferredDispatches.Count > 0); second++)
+        {
+            stage.Tick(1);
+        }
+
+        Assert.Empty(stage.Arrival.DeferredDispatches);
+        Assert.Empty(stage.Refusals());
+        Assert.False(stage.Brain.Memos.TryGetValue(stage.Callsign, out AiAircraftMemo? memo) && (memo.Rejections > 0));
+    }
+
+    /// <summary>A position whose one rule throws while <see cref="Throws"/> is set.</summary>
+    private sealed class ThrowingBrain(AiPositionConfig position) : IPositionBrain
+    {
+        public AiPositionConfig Position { get; } = position;
+
+        public bool Throws { get; set; }
+
+        public void Tick(AiTickContext context)
+        {
+            if (Throws)
+            {
+                throw new InvalidOperationException("the probe rule threw");
+            }
+        }
+
+        public void Reset() { }
+    }
+
+    internal static SerializableRandom DrawingZeroFirst()
     {
         int seed = Enumerable.Range(0, 100).First(s => new SerializableRandom(s).Next(0, 2) == 0);
         return new SerializableRandom(seed);
@@ -129,27 +192,32 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
     /// <summary>
     /// The first of the two arrivals has asked the real ground brain for taxi; each command waits <paramref name="delay"/> seconds.
     /// </summary>
-    private Stage Ask(int delay)
+    private Stage Ask(int delay) => Ask(_zoa!, delay);
+
+    /// <summary><see cref="Ask(int)"/>, with the brains of <paramref name="others"/> run beside the ground brain.</summary>
+    internal static Stage Ask(ArtccConfigRoot zoa, int delay, params IPositionBrain[] others)
     {
-        var pair = SfoTwoArrivals.Load(_zoa!, delay);
+        var pair = SfoTwoArrivals.Load(zoa, delay);
         SimulationEngine engine = pair.Engine;
-        AiPositionConfig ground = TestAiPositions.SfoGround(_zoa!);
+        AiPositionConfig ground = TestAiPositions.SfoGround(zoa);
         var brain = new GroundBrain(ground);
         var sink = new NoSuchStandSink(engine, pair.First.Callsign);
         engine.ControllerAi = new AiControllerService(
-            [brain],
-            new HeadlessAiStaffing([ground], engine.Scenario!),
+            [brain, .. others],
+            new HeadlessAiStaffing([ground, .. others.Select(other => other.Position)], engine.Scenario!),
             sink,
             engine.Scenario!.ControllerAi!
         );
         return new Stage(engine, brain, sink, pair.First.Callsign, pair.AskForTaxi(pair.First));
     }
 
-    private sealed class Stage(SimulationEngine engine, GroundBrain brain, NoSuchStandSink sink, string callsign, string stand)
+    internal sealed class Stage(SimulationEngine engine, GroundBrain brain, NoSuchStandSink sink, string callsign, string stand)
     {
-        private readonly List<AiAnomalyEvent> _refusals = [];
+        private readonly List<AiAnomalyEvent> _anomalies = [];
 
         public SimulationEngine Engine => engine;
+
+        public GroundBrain Brain => brain;
 
         public NoSuchStandSink Sink => sink;
 
@@ -165,9 +233,16 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
         public AiAnomalyEvent[] Refusals()
         {
             Collect();
-            AiAnomalyEvent[] collected = [.. _refusals];
-            _refusals.Clear();
+            AiAnomalyEvent[] collected = [.. _anomalies.Where(a => a.Kind == AiAnomalyKind.CommandRejected)];
+            _anomalies.RemoveAll(a => a.Kind == AiAnomalyKind.CommandRejected);
             return collected;
+        }
+
+        /// <summary>Every opening and closing so far of the arrival's abandoned episode.</summary>
+        public AiAnomalyEvent[] Abandonments()
+        {
+            Collect();
+            return [.. _anomalies.Where(a => a.Kind == AiAnomalyKind.CommandAbandoned)];
         }
 
         public void Tick(int seconds)
@@ -190,17 +265,14 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
             Assert.Equal(count, sink.Taxis.Count);
         }
 
-        private void Collect() =>
-            _refusals.AddRange(
-                engine.Scenario!.AiAnomalies.Drain().Where(a => (a.Kind == AiAnomalyKind.CommandRejected) && (a.SubjectKey == callsign))
-            );
+        private void Collect() => _anomalies.AddRange(engine.Scenario!.AiAnomalies.Drain().Where(a => a.SubjectKey == callsign));
     }
 
     /// <summary>
     /// The engine's own sink, which hears the brain's taxi of one aircraft with its stand replaced by one that does not exist: the
     /// taxiways and the number stay the brain's.
     /// </summary>
-    private sealed class NoSuchStandSink(SimulationEngine engine, string callsign) : IAiCommandSink
+    internal sealed class NoSuchStandSink(SimulationEngine engine, string callsign) : IAiCommandSink
     {
         private readonly EngineAiCommandSink _inner = new(engine);
 
@@ -209,6 +281,12 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
 
         public bool KeepsTheStand { get; set; }
 
+        /// <summary>Those taxis as the brain worded them.</summary>
+        public List<string> Worded { get; } = [];
+
+        /// <summary>When each standby was issued to the aircraft.</summary>
+        public List<double> Standbys { get; } = [];
+
         public void Issue(AiCommandRequest request)
         {
             AiCommandRequest sent = request;
@@ -216,6 +294,11 @@ public class AiDelayedRefusalTests(ITestOutputHelper output)
             {
                 sent = KeepsTheStand ? request : request with { Canonical = ToNoSuchStand(request.Canonical) };
                 Taxis.Add((engine.Scenario!.ElapsedSeconds, sent.Canonical));
+                Worded.Add(request.Canonical);
+            }
+            else if ((request.Callsign == callsign) && request.Canonical.StartsWith("STBY", StringComparison.Ordinal))
+            {
+                Standbys.Add(engine.Scenario!.ElapsedSeconds);
             }
 
             _inner.Issue(sent);

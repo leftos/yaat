@@ -37,6 +37,7 @@ internal sealed class AircraftMemory
     public const double RetryBackoffSeconds = 10;
 
     private readonly HashSet<long> _awaited = [];
+    private readonly HashSet<long> _standbys = [];
     private readonly HashSet<string> _seenBy = new(StringComparer.Ordinal);
     private (string Rule, long Number)? _standing;
     private AircraftIntent _intent;
@@ -57,7 +58,7 @@ internal sealed class AircraftMemory
     /// <summary>When the last instruction counts as refused for want of a report; kept once it is settled.</summary>
     public double DeadlineSeconds { get; private set; }
 
-    /// <summary>Refusals since the last instruction that was carried out.</summary>
+    /// <summary>Refusals since the last instruction, other than a standby, that was carried out.</summary>
     public int Refusals { get; private set; }
 
     /// <summary>When a refused aircraft may be told something again; null before any refusal.</summary>
@@ -152,10 +153,16 @@ internal sealed class AircraftMemory
     /// <param name="number">Its number.</param>
     /// <param name="nowSeconds">The time.</param>
     /// <param name="effectWindowSeconds">How long it may go without a report.</param>
-    public void MarkIssued(long number, double nowSeconds, double effectWindowSeconds)
+    /// <param name="isStandby">Whether it is a standby, which carried out does not end a run of refusals.</param>
+    public void MarkIssued(long number, double nowSeconds, double effectWindowSeconds, bool isStandby)
     {
         InFlight = number;
         _lastIssued = number;
+        if (isStandby)
+        {
+            _standbys.Add(number);
+        }
+
         IssuedAtSeconds = nowSeconds;
         DeadlineSeconds = nowSeconds + effectWindowSeconds;
     }
@@ -203,7 +210,12 @@ internal sealed class AircraftMemory
                 _awaited.Add(report.Number);
                 break;
             case ReportKind.Carried:
-                Refusals = 0;
+                // A standby says only that the request waits: it is no sign that what was refused would be followed now.
+                if (!_standbys.Contains(report.Number))
+                {
+                    Refusals = 0;
+                }
+
                 break;
             case ReportKind.Refused:
                 StopStanding(report.Number);

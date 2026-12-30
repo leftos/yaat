@@ -76,7 +76,7 @@ public sealed class AiRuleScope
     /// it. Returns false when the rule must try again on a later tick.
     /// </summary>
     public bool TryIssue(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent) =>
-        Send(aircraft.Callsign, memo, new Wording(canonical, null), intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
+        Send(aircraft.Callsign, memo, new Wording(canonical, null, false), intent, Desk.TryInstruct(memo.Memory, aircraft.Callsign, intent.Rule));
 
     /// <summary>
     /// <see cref="TryIssue"/> for the answer to a pilot request: the think time runs from when the request was heard, so a
@@ -84,14 +84,14 @@ public sealed class AiRuleScope
     /// first notices the request, so the position has seen every other request of that tick before it answers one.
     /// </summary>
     public bool TryAnswer(AircraftState aircraft, AiAircraftMemo memo, string canonical, AiIntent intent, PilotPendingRequest request) =>
-        Answer(aircraft, memo, new Wording(canonical, null), intent, request);
+        Answer(aircraft, memo, new Wording(canonical, null, false), intent, request);
 
     /// <summary>
     /// <see cref="TryAnswer"/> with a standby: <c>STBY</c>, then <paramref name="reason"/>'s coded text when there is one. The reason's
     /// words go with the request (<see cref="AiCommandRequest.StandbyWords"/>), so what is said is what the command carries.
     /// </summary>
     internal bool TryStandBy(AircraftState aircraft, AiAircraftMemo memo, SaidReason? reason, AiIntent intent, PilotPendingRequest request) =>
-        Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null) : WordingOf(InstructionWords.ForReason(reason)), intent, request);
+        Answer(aircraft, memo, (reason is null) ? new Wording("STBY", null, true) : WordingOf(InstructionWords.ForReason(reason)), intent, request);
 
     /// <summary>Words the core's answer to a pilot request, which has its number from <see cref="Desk"/>, and issues it.</summary>
     /// <param name="ask">The request answered.</param>
@@ -111,7 +111,7 @@ public sealed class AiRuleScope
         Send(
             issued.AircraftId,
             new MemoTable(Memos).MemoFor(issued.AircraftId),
-            new Wording(InstructionWords.For(issued.Instruction), null),
+            new Wording(InstructionWords.For(issued.Instruction), null, false),
             new AiIntent(issued.Why.Rule, issued.Why.Detail),
             issued.Number
         );
@@ -125,23 +125,29 @@ public sealed class AiRuleScope
     }
 
     /// <summary>A command's text, with the words of the reason a standby carries.</summary>
-    private readonly record struct Wording(string Canonical, PilotSpeechText? StandbyWords);
+    private readonly record struct Wording(string Canonical, PilotSpeechText? StandbyWords, bool IsStandby);
 
     private static Wording WordingOf(Instruction instruction, SaidReason? standbySaid)
     {
         if (instruction is not Instruction.Standby standby)
         {
-            return new Wording(InstructionWords.For(instruction), null);
+            return new Wording(InstructionWords.For(instruction), null, false);
         }
 
         SaidReason said = standbySaid ?? throw new ArgumentNullException(nameof(standbySaid), "A standby is sent with its reason");
         return WordingOf(InstructionWords.ForStandby(standby, said));
     }
 
-    private static Wording WordingOf((string Canonical, PilotSpeechText Words) standby) => new(standby.Canonical, standby.Words);
+    private static Wording WordingOf((string Canonical, PilotSpeechText Words) standby) => new(standby.Canonical, standby.Words, true);
 
     private bool Answer(AircraftState aircraft, AiAircraftMemo memo, Wording wording, AiIntent intent, PilotPendingRequest request) =>
-        Send(aircraft.Callsign, memo, wording, intent, Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.ControllerHeardAtSeconds));
+        Send(
+            aircraft.Callsign,
+            memo,
+            wording,
+            intent,
+            Desk.TryAnswer(memo.Memory, aircraft.Callsign, intent.Rule, request.ControllerHeardAtSeconds, wording.IsStandby)
+        );
 
     private bool Send(string callsign, AiAircraftMemo memo, Wording wording, AiIntent intent, long? number)
     {
