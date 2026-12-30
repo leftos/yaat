@@ -2,7 +2,6 @@ using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -259,7 +258,8 @@ internal static class DepartureBarTraffic
 
     /// <summary>
     /// The runway an aircraft in the air took off from, goes around over or has touched down on; null when it did none of it here, and for one
-    /// that air-taxies, lands vertically or holds its place, which no longer departs.
+    /// that air-taxies, lands vertically or stands still, which holds its place. One told to hold flies on: it still departs until it has passed
+    /// the far end, turned away or left the centreline.
     /// </summary>
     private static RunwayInfo? DepartedRunway(AircraftState other, Phase? phase, DepartureEntry entry) =>
         phase switch
@@ -267,7 +267,7 @@ internal static class DepartureBarTraffic
             LowApproachPhase pass => pass.OverRunway,
             GoAroundPhase goAround => goAround.OverRunway,
             TakeoffPhase or InitialClimbPhase or HelicopterTakeoffPhase => RunwaySpawnCall.RunwayOf(other),
-            HelicopterLandingPhase or AirTaxiPhase or VfrHoldPhase or HoldingPatternPhase => null,
+            HelicopterLandingPhase or AirTaxiPhase => null,
             _ => GroundWaitChain.StandsStill(other) ? null : LastDepartedRunway(other, entry),
         };
 
