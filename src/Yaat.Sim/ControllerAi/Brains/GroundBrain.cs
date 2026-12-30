@@ -82,7 +82,7 @@ public sealed class GroundBrain : IPositionBrain
     /// owns it (the pacing lets only the first transmission through), then every rule's close. Every pushback answer, and so
     /// each held push's reservation, is decided after the begins and before the first entry is served
     /// (<see cref="PushOffStandRule.DecideHolds"/>), so a reservation holds a taxi request ahead of it in the queue, an
-    /// age-promoted one included; which requests it can hold is the hold check's own (<see cref="GroundReservations.TakenBy"/>).
+    /// age-promoted one included; which requests it can hold is the hold check's own (<see cref="ReservedTaxiHold.Holds"/>).
     /// Each answer is still said at its own entry.
     /// </summary>
     private void ServeQueue(AiRuleScope scope)

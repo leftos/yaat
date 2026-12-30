@@ -27,6 +27,7 @@ internal static class PictureCheck
             CheckField(aircraft, fieldIds);
             CheckPlace(aircraft.Id, aircraft.Place);
             CheckNumbers(aircraft);
+            CheckAsk(aircraft);
             CheckGivenTogether(aircraft);
             CheckHeldUp(aircraft);
             if (aircraft.Route is { } route)
@@ -352,6 +353,18 @@ internal static class PictureCheck
         {
             CheckNumber($"{nameof(AircraftPicture.NearestNode)} east of {aircraft.Id}", node.Point.EastFt);
             CheckNumber($"{nameof(AircraftPicture.NearestNode)} north of {aircraft.Id}", node.Point.NorthFt);
+        }
+    }
+
+    private static void CheckAsk(AircraftPicture aircraft)
+    {
+        CheckNumber($"{nameof(PilotAsk.HeardAtSeconds)} of {aircraft.Id}", aircraft.Ask?.HeardAtSeconds);
+        CheckNumber($"{nameof(PilotAsk.FirstAskedAtSeconds)} of {aircraft.Id}", aircraft.Ask?.FirstAskedAtSeconds);
+        if ((aircraft.Ask is { } ask) && (ask.FirstAskedAtSeconds > ask.HeardAtSeconds))
+        {
+            throw new ArgumentException(
+                $"{aircraft.Id} first asked at {ask.FirstAskedAtSeconds} s and was heard at {ask.HeardAtSeconds} s; it is heard once it is made"
+            );
         }
     }
 

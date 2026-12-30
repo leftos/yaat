@@ -11,4 +11,10 @@ public enum StandbyCause
 
     /// <summary>No route is found that can be put into words; it waits for no aircraft.</summary>
     NoRoute,
+
+    /// <summary>An aircraft that is about to push off the stand named holds the alley the route enters.</summary>
+    PushingAhead,
+
+    /// <summary>The crew is told to stand by and not why.</summary>
+    NotSaid,
 }

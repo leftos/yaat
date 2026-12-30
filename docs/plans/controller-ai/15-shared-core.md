@@ -104,7 +104,7 @@ public sealed record AircraftPicture
     public required int RouteNumber { get; init; }                             // 5  the assigned route's; changes with every new one, 0 = none
     public required IReadOnlyList<HeldUp> HeldUpBy { get; init; }              // 5  by (By, Cause)
     public required IReadOnlyList<PendingOrder> Told { get; init; }            // 5  issued, not done; in issue order
-    public required PilotAsk? Ask { get; init; }                               // 6  open and unanswered; null when it asks for nothing
+    public required PilotAsk? Ask { get; init; }                               // 6  open; null when it asks for nothing
     public required PushUnderWay? Push { get; init; }                          // 9
     public required FieldPoint? Position { get; init; }                        // 5  null in the air, or with no map of the field
     public required FieldDirection? Facing { get; init; }                      // 5  null when Position is
@@ -135,8 +135,13 @@ public sealed record Place(PlaceKind Kind, HoldBar? Bar);                      /
 // Each with its first reader: GroundSpeedKts (a size, never negative, a push included), Stand, Taxiway.
 
 public enum AskKind { TaxiOut, TaxiIn }
-public sealed record PilotAsk(AskKind Kind);
-// Pushback, and when it was first asked, heard, stood by, its goal and why that goal: with their first reader
+public sealed record PilotAsk(AskKind Kind)
+{
+    public bool Answered { get; init; }                                         // 7  with a standby
+    public double HeardAtSeconds { get; init; }                                 // 7
+    public double FirstAskedAtSeconds { get; init; }                            // 7  no later than heard; another time is another asking
+}
+// Pushback, when it was stood by, its goal and why that goal: with their first reader
 
 public enum HoldCause { Yields, ToldToGiveWay }                                // Follows and StoppedFor: with their first reader
 public sealed record HeldUp(string By, HoldCause Cause);
@@ -427,11 +432,11 @@ public sealed record TickResult(
     IReadOnlyList<IssuedInstruction> Issued, IReadOnlyList<CoordinationSaid> Coordination, IReadOnlyList<Finding> OpenFindings);
 ```
 
-**As built so far:** `Contact`, `Taxi`, `Standby` and `Cross` are the instructions; `Standby` has no `Stand` yet. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core.
+**As built so far:** `Contact`, `Taxi`, `Standby` and `Cross` are the instructions; `Standby` carries its `Stand` for a push ahead. `IssuedInstruction`, `Reason`, `InstructionReport`, `ReportKind` and `InstructionNumbers`, the counter a run's positions share, are in the core. `CoordinationSaid` is in the core.
 
 `Finding` is there with one case, `CoordinationTimeout(PositionId, AircraftId, RunwayEnd, AskedAtSeconds)`, which `RunwayCrossing` returns and the host words into its anomaly ledger; `FindingKind` and `TickResult` are not built yet.
 
-`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute` and `NoRoute`. `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`), from which `TaxiChooser` makes `Taxi` or `Standby` and gives it at the desk; `Host/InstructionWords` words it, `Standby` with the reason the host words (`ForStandby`).
+`StandbyCause` has `TrafficOnRoute`, `SeveralOnRoute`, `NoRoute`, `PushingAhead` and `NotSaid`. `Rules/TaxiChoice` answers with a `TaxiChoice` (`Issue`, `Standby`, `Reserved`), from which `TaxiChooser` makes `Taxi` or `Standby` and gives it at the desk; `Host/InstructionWords` words it, `Standby` with the reason the host words (`ForStandby`).
 
 A rule that has not moved words its own command. It takes a number from the desk, and `AiCommandRequest` carries it, so every outcome is matched by number.
 
@@ -584,7 +589,7 @@ Notes on single steps:
 - **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`. The second is built: the core's choice (`Rules/TaxiChoice` over `Rules/TaxiQuestion`), `StandbyCause`, the picture's `PilotAsk` and the waiting request in `AircraftMemory`.
 
   The third is built: `TaxiChooser` is the shell over that choice, the held taxi and the wait that never ends are read from `AircraftMemory` while the memo keeps the words, and `Host/RouteService` words the routes. The fourth is built: `Taxi` and `Standby` are core instructions, given at the desk and worded by `Host/InstructionWords`.
-- **Step 7** is being built in landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged.
+- **Step 7** is being built in landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged. The second is built: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the plain standbys owed to requests passed over (`Rules/TaxiDeferrals`), with `ReservedTaxiHold` and its `TaxiDeferrals` as shells, and the picture's `PilotAsk` says whether the request is answered and when it was heard and first asked.
 
   The picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.

@@ -41,7 +41,8 @@ internal abstract record TaxiDecision
 
     /// <summary>
     /// Stand by for a held push whose reserved alley the first choice enters, as <see cref="ReservedTaxiHold"/> holds one the router's
-    /// rough route enters. Reservations last one tick, so it is never remembered: the next pass judges it again.
+    /// rough route enters. A held push makes its reservation again on each tick it is held, so
+    /// this is never remembered: the next pass judges it again.
     /// </summary>
     /// <param name="Reservation">The reservation.</param>
     internal sealed record Reserved(GroundReservation Reservation) : TaxiDecision;

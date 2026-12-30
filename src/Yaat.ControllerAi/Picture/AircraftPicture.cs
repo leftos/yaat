@@ -124,7 +124,17 @@ public enum AskKind
 
 /// <summary>A pilot's request that is still open, whether or not the controller has heard it.</summary>
 /// <param name="Kind">What is asked for.</param>
-public sealed record PilotAsk(AskKind Kind);
+public sealed record PilotAsk(AskKind Kind)
+{
+    /// <summary>The controller has answered this asking, with a standby; a pilot who asks again has no answer yet.</summary>
+    public bool Answered { get; init; }
+
+    /// <summary>When the controller heard the request, in the picture's time; the first ask when no later hearing is recorded.</summary>
+    public double HeardAtSeconds { get; init; }
+
+    /// <summary>When the request was first made, in the picture's time: another time is another asking.</summary>
+    public double FirstAskedAtSeconds { get; init; }
+}
 
 /// <summary>What kind of aircraft and flight it is.</summary>
 /// <param name="IsIfr">Filed under instrument flight rules.</param>

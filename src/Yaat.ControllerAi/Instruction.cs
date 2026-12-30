@@ -22,7 +22,11 @@ public abstract record Instruction
     /// <summary>Stand by: the request waits.</summary>
     /// <param name="Cause">Why, as far as the crew is told.</param>
     /// <param name="Traffic">The ids of the aircraft waited for, the nearest along the route first; empty when it waits for none.</param>
-    public sealed record Standby(StandbyCause Cause, IReadOnlyList<string> Traffic) : Instruction;
+    public sealed record Standby(StandbyCause Cause, IReadOnlyList<string> Traffic) : Instruction
+    {
+        /// <summary>The stand the traffic pushes off; null unless the cause is <see cref="StandbyCause.PushingAhead"/>.</summary>
+        public string? Stand { get; init; }
+    }
 
     /// <summary>Cross a runway.</summary>
     /// <param name="RunwayEnd">The end the runway is named by.</param>

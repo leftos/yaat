@@ -1,7 +1,11 @@
+using Yaat.ControllerAi.Picture;
+using Yaat.ControllerAi.Rules;
+using Yaat.ControllerAi.Waits;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
+using CoreDeferrals = Yaat.ControllerAi.Rules.TaxiDeferrals;
 
 namespace Yaat.Sim.ControllerAi.Rules;
 
@@ -13,7 +17,9 @@ public readonly record struct TaxiAsk(AircraftState Aircraft, AiAircraftMemo Mem
 /// alley of a held push (decided before the walk serves any entry, wherever the push stands in the queue), the request is
 /// not answered, and the crew is told to stand by with the traffic it waits for — once per asking, as a pushback standby is.
 /// A request whose tail is still inside a runway (its base tier, before any age promotion) and an arrival on its runway exit
-/// (holding after the exit, or the CLRWY hold) are never held (<see cref="GroundReservations.TakenBy"/>).
+/// (holding after the exit, or the CLRWY hold) are never held (<see cref="Reservations.TakenBy"/>). The core decides it
+/// (<see cref="ReservedHold"/>) from the tick's picture (<see cref="AiRuleScope.Picture"/>); the rough route, the words and the sending
+/// stay here.
 /// </summary>
 public static class ReservedTaxiHold
 {
@@ -28,54 +34,53 @@ public static class ReservedTaxiHold
     /// </summary>
     public static bool Holds(AiRuleScope scope, TaxiAsk ask, Func<AirportGroundLayout, TaxiRoute?> wouldTaxi)
     {
-        if (NothingToSay(scope, ask))
+        HeldRequest? held = ReservedHold.Judge(QuestionOf(scope, ask), scope.Pacing.CanTransmit(scope.Now), () => RouteOn(scope, ask, wouldTaxi));
+        if (held is null)
         {
             return false;
         }
 
-        if (HeldBy(scope, ask, wouldTaxi) is not { } held)
-        {
-            scope.Waits.Clear(ask.Rule, ask.Aircraft.Callsign);
-            return false;
-        }
-
-        StandBy(scope, ask, held);
+        Send(scope, ask, held.Standby, scope.Reservations.MadeFrom(held.By));
         return true;
     }
 
     /// <summary>
     /// Records the asker's wait on the holder of <paramref name="held"/> and tells the crew to stand by for its push, once per asking.
     /// </summary>
-    internal static void StandBy(AiRuleScope scope, TaxiAsk ask, GroundReservation held)
-    {
-        scope.Waits.Set(ask.Rule, ask.Aircraft.Callsign, held.Holder.Callsign);
-        if (ask.Request.ResponseState == PilotPendingRequestResponseState.None)
-        {
-            SaidReason said = PushOffStandRule.PushingAheadSaid(ask.Aircraft, held.Holder, held.Stand);
-            string why = $"taxi requested; standby: {held.Holder.Callsign} pushing off {held.Stand} ahead of you (it holds the alley)";
-            scope.TryStandBy(ask.Aircraft, ask.Memo, said, new AiIntent(ask.Rule, why), ask.Request);
-        }
-    }
-
-    /// <summary>The reservation whose alley the request's route would enter, or null when none holds it.</summary>
-    private static GroundReservation? HeldBy(AiRuleScope scope, TaxiAsk ask, Func<AirportGroundLayout, TaxiRoute?> wouldTaxi)
-    {
-        if ((scope.Reservations.Held.Count == 0) || (scope.Tick.LayoutFor(ask.Aircraft) is not { } layout))
-        {
-            return null;
-        }
-
-        return scope.Reservations.TakenBy(ask.Aircraft, layout, scope.Waits, scope.Tick.Snapshot, () => wouldTaxi(layout));
-    }
+    internal static void StandBy(AiRuleScope scope, TaxiAsk ask, GroundReservation held) =>
+        Send(scope, ask, ReservedHold.StandBy(QuestionOf(scope, ask), held.Row), held);
 
     /// <summary>
     /// The reservation that holds <paramref name="ask"/> on <paramref name="route"/>, another than the first it was checked on; null when
     /// none does.
     /// </summary>
-    internal static GroundReservation? ReservationOn(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) => HeldBy(scope, ask, _ => route);
+    internal static GroundReservation? ReservationOn(AiRuleScope scope, TaxiAsk ask, TaxiRoute route) =>
+        (ReservedHold.ReservationOn(QuestionOf(scope, ask), () => RouteOn(scope, ask, _ => route)) is { } taken)
+            ? scope.Reservations.MadeFrom(taken)
+            : null;
 
-    private static bool NothingToSay(AiRuleScope scope, TaxiAsk ask) =>
-        !scope.Pacing.CanTransmit(scope.Now) && (ask.Request.ResponseState != PilotPendingRequestResponseState.None);
+    private static HoldQuestion QuestionOf(AiRuleScope scope, TaxiAsk ask) =>
+        new()
+        {
+            Asker = scope.Picture.AircraftOf(ask.Aircraft.Callsign),
+            Rule = ask.Rule,
+            Reservations = scope.Reservations.Core,
+            Waits = scope.Waits.Core,
+            YieldsOf = callsign => GroundWaitGraph.YieldTargetsOf(callsign, scope.Tick.Snapshot),
+        };
+
+    /// <summary>The route <paramref name="wouldTaxi"/> gives on the asker's layout, as the core reads one; null when there is none.</summary>
+    private static FieldRoute? RouteOn(AiRuleScope scope, TaxiAsk ask, Func<AirportGroundLayout, TaxiRoute?> wouldTaxi) =>
+        ((scope.Tick.LayoutFor(ask.Aircraft) is { } layout) && (wouldTaxi(layout) is { } route)) ? RouteRows.NotDriven(route, layout) : null;
+
+    private static void Send(AiRuleScope scope, TaxiAsk ask, StandbyAnswer? standby, GroundReservation held)
+    {
+        if (standby is not null)
+        {
+            SaidReason? said = InstructionWords.ReasonOf(standby.Instruction, ask.Aircraft, held.Holder);
+            scope.TryStandBy(ask.Aircraft, ask.Memo, said, new AiIntent(standby.Why.Rule, standby.Why.Detail), ask.Request);
+        }
+    }
 
     /// <summary>
     /// The rough first choice (<see cref="TaxiFlow.FirstChoice"/>) to <paramref name="runway"/> from where the aircraft stands, or null
@@ -130,42 +135,33 @@ public static class ReservedTaxiHold
 /// The taxi requests one taxi rule passed over: its think time had run, but the position could not transmit (the tick's
 /// transmission, or the gap after it, went to another entry). When such a request is next reached and still cannot be
 /// answered, it gets a plain <c>STBY</c>, once per asking, so the crew's re-ask is an acknowledged wait
-/// (<see cref="UnansweredPilotRequestRule"/>). One instance per rule; kept by callsign and first ask.
+/// (<see cref="UnansweredPilotRequestRule"/>). One instance per rule. The core keeps them and decides
+/// (<see cref="CoreDeferrals"/>); the sending stays here.
 /// </summary>
 public sealed class TaxiDeferrals
 {
-    private readonly Dictionary<string, double> _deferred = new(StringComparer.Ordinal);
-
-    /// <summary>The asking (by first ask) each aircraft last got its plain standby for.</summary>
-    private readonly Dictionary<string, double> _stoodBy = new(StringComparer.Ordinal);
+    private readonly CoreDeferrals _core = new();
 
     /// <summary>
     /// After an answer that did not go out: notes the request deferred when its think time had run and the position could not
     /// transmit.
     /// </summary>
-    public void NoteUnanswered(AiRuleScope scope, TaxiAsk ask)
-    {
-        bool thought = scope.Now >= ask.Request.ControllerHeardAtSeconds + AiPacing.ThinkTimeSeconds(ask.Aircraft.Callsign, ask.Rule);
-        if (thought && !scope.Pacing.CanTransmit(scope.Now))
-        {
-            _deferred[ask.Aircraft.Callsign] = ask.Request.FirstRequestedAtSeconds;
-        }
-    }
+    public void NoteUnanswered(AiRuleScope scope, TaxiAsk ask) =>
+        _core.NoteUnanswered(AskerOf(scope, ask), ask.Rule, scope.Now, scope.Pacing.CanTransmit(scope.Now));
 
     /// <summary>A plain <c>STBY</c> for a deferred request that still cannot be answered (<paramref name="why"/>), once per asking.</summary>
     public void StandbyIfDeferred(AiRuleScope scope, TaxiAsk ask, string why)
     {
-        bool deferred = _deferred.TryGetValue(ask.Aircraft.Callsign, out double firstAsk) && (firstAsk == ask.Request.FirstRequestedAtSeconds);
-        bool alreadySaid = _stoodBy.TryGetValue(ask.Aircraft.Callsign, out double saidFor) && (saidFor == firstAsk);
-        if (!deferred || alreadySaid || (ask.Request.ResponseState != PilotPendingRequestResponseState.None))
+        AircraftPicture asker = AskerOf(scope, ask);
+        if (_core.StandbyIfDeferred(asker, ask.Rule, why) is not { } standby)
         {
             return;
         }
 
-        var intent = new AiIntent(ask.Rule, $"taxi requested; standby: passed over earlier, {why}");
-        if (scope.TryStandBy(ask.Aircraft, ask.Memo, null, intent, ask.Request))
+        SaidReason? said = InstructionWords.ReasonOf(standby.Instruction, ask.Aircraft, holder: null);
+        if (scope.TryStandBy(ask.Aircraft, ask.Memo, said, new AiIntent(standby.Why.Rule, standby.Why.Detail), ask.Request))
         {
-            _stoodBy[ask.Aircraft.Callsign] = firstAsk;
+            _core.NoteSaid(asker);
         }
     }
 
@@ -173,22 +169,13 @@ public sealed class TaxiDeferrals
     /// Forgets every aircraft not in <paramref name="answered"/>, the aircraft the rule answers on this pass: one whose request
     /// is no longer the rule's, one that left the position's jurisdiction, and one gone from the world.
     /// </summary>
-    public void KeepOnly(IReadOnlySet<string> answered)
-    {
-        foreach (string callsign in _deferred.Keys.Concat(_stoodBy.Keys).Where(callsign => !answered.Contains(callsign)).ToList())
-        {
-            _deferred.Remove(callsign);
-            _stoodBy.Remove(callsign);
-        }
-    }
+    public void KeepOnly(IReadOnlySet<string> answered) => _core.KeepOnly(answered);
 
     /// <summary>Whether a deferral, or the plain standby said for one, is still kept for <paramref name="callsign"/>.</summary>
-    internal bool Remembers(string callsign) => _deferred.ContainsKey(callsign) || _stoodBy.ContainsKey(callsign);
+    internal bool Remembers(string callsign) => _core.Remembers(callsign);
 
     /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>
-    public void Clear()
-    {
-        _deferred.Clear();
-        _stoodBy.Clear();
-    }
+    public void Clear() => _core.Clear();
+
+    private static AircraftPicture AskerOf(AiRuleScope scope, TaxiAsk ask) => scope.Picture.AircraftOf(ask.Aircraft.Callsign);
 }

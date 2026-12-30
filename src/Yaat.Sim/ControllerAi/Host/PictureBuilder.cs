@@ -214,6 +214,11 @@ internal static class PictureBuilder
     private static PilotAsk? AskOf(AircraftState aircraft) =>
         (aircraft.PendingPilotRequest is { IsOpen: true, Kind: PilotPendingRequestKind.Taxi } request)
             ? new PilotAsk(request.TaxiIn ? AskKind.TaxiIn : AskKind.TaxiOut)
+            {
+                Answered = request.ResponseState != PilotPendingRequestResponseState.None,
+                HeardAtSeconds = request.ControllerHeardAtSeconds,
+                FirstAskedAtSeconds = request.FirstRequestedAtSeconds,
+            }
             : null;
 
     private static List<HeldUp> HeldUpByOf(AircraftState aircraft)

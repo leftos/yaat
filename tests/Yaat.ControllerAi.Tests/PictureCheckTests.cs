@@ -187,6 +187,45 @@ public class PictureCheckTests
     }
 
     [Theory]
+    [InlineData(double.NaN, 0)]
+    [InlineData(0, double.NegativeInfinity)]
+    public void NearestNodeThatIsNoNumber_Throws_OnceItIsLookedUp(double eastFt, double northFt)
+    {
+        var node = new Lazy<MapNode?>(() => new MapNode(7, new FieldPoint(eastFt, northFt)));
+        AircraftPicture aircraft = Whole with { NearestNode = node };
+
+        Check(aircraft);
+        Assert.False(node.IsValueCreated);
+
+        _ = node.Value;
+        Assert.Throws<ArgumentException>(() => Check(aircraft));
+    }
+
+    [Theory]
+    [InlineData(50, 50, true)]
+    [InlineData(50, 58, true)]
+    [InlineData(-30, -30, true)]
+    [InlineData(58, 50, false)]
+    [InlineData(double.NaN, 50, false)]
+    [InlineData(50, double.PositiveInfinity, false)]
+    public void Ask_IsHeardNoEarlierThanItIsMade_AtTimesThatAreNumbers(double firstAsked, double heard, bool sound)
+    {
+        AircraftPicture aircraft = Whole with
+        {
+            Ask = new PilotAsk(AskKind.TaxiOut) { FirstAskedAtSeconds = firstAsked, HeardAtSeconds = heard },
+        };
+
+        if (sound)
+        {
+            Check(aircraft);
+        }
+        else
+        {
+            Assert.Throws<ArgumentException>(() => Check(aircraft));
+        }
+    }
+
+    [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void ReactionThatIsNoNumber_Throws(double seconds) =>

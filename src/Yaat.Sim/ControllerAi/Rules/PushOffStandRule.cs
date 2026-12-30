@@ -52,7 +52,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// entry (<see cref="DecideHolds"/>), and said when the walk reaches the entry: a later push off a stand in the same ramp
 /// area stands by ("behind company B737 at parking RON9 for push"), and a taxi request whose route enters the alley is held
 /// wherever it stands in the queue (<see cref="ReservedTaxiHold"/>), except a request whose tail is still inside a runway
-/// and an arrival on its runway exit, which no reservation holds (<see cref="GroundReservations.TakenBy"/>). A hopeless wait
+/// and an arrival on its runway exit, which no reservation holds (<see cref="ReservedTaxiHold.Holds"/>). A hopeless wait
 /// reserves nothing — every target blocked by something that cannot clear: an aircraft parked waiting on this one, one
 /// parked with no open pilot request, or one AI Ground has given up on — nor does an aircraft AI Ground has given up on. A
 /// reservation never holds an aircraft the held push reaches through its waits as they stand at that hold, the wait graph's

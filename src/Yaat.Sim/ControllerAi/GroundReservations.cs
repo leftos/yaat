@@ -58,56 +58,34 @@ public sealed record GroundReservation
 /// <summary>
 /// The reservations made so far on this tick, in queue order: a held push reserves what it waits for, and the pushback answers
 /// are decided before the walk serves any entry, so every later pushback entry and every taxi request a reservation can hold
-/// (<see cref="TakenBy"/>) sees the reservation, wherever it stands in the queue, and is held when it would take or delay that
-/// resource. Built afresh each tick with the rule scope, never stored.
+/// (<see cref="Reservations.TakenBy"/>) sees the reservation, wherever it stands in the queue, and is held when it would take or delay that
+/// resource. Filled afresh each tick with the rule scope: a push still held then makes its reservation again, from the one its wait keeps.
 /// </summary>
 public sealed class GroundReservations
 {
     private readonly List<GroundReservation> _held = [];
-
-    /// <summary>The core's list, which judges which reservation is taken; each row keeps the record it was made from.</summary>
-    private readonly Reservations _rows = new();
 
     private readonly Dictionary<Reservation, GroundReservation> _madeFrom = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The reservations made so far this tick, earliest entry first.</summary>
     public IReadOnlyList<GroundReservation> Held => _held;
 
+    /// <summary>The core's list, which judges which reservation is taken.</summary>
+    internal Reservations Core { get; } = new();
+
     /// <summary>Records <paramref name="reservation"/> for the hold decisions made after it on this tick.</summary>
     public void Reserve(GroundReservation reservation)
     {
         Reservation row = reservation.Row;
         _held.Add(reservation);
-        _rows.Add(row);
+        Core.Add(row);
         _madeFrom.Add(row, reservation);
     }
 
-    /// <summary>
-    /// The first reservation on <paramref name="layout"/> that can hold <paramref name="aircraft"/> and whose alley the route it
-    /// would taxi enters; null when none does (<see cref="Reservations.TakenBy"/>). Each reservation decides on
-    /// <paramref name="waits"/> and <paramref name="snapshot"/> as they stand now. A null route (no route found) is held by none.
-    /// </summary>
-    public GroundReservation? TakenBy(
-        AircraftState aircraft,
-        AirportGroundLayout layout,
-        GroundWaitGraph waits,
-        IReadOnlyList<AircraftState> snapshot,
-        Func<TaxiRoute?> wouldTaxi
-    )
-    {
-        if (_held.Count == 0)
-        {
-            return null;
-        }
-
-        Reservation? taken = _rows.TakenBy(
-            PictureBuilder.SurfaceRowOf(aircraft, layout),
-            waits.Core,
-            callsign => GroundWaitGraph.YieldTargetsOf(callsign, snapshot),
-            () => (wouldTaxi() is { } route) ? RouteRows.NotDriven(route, layout) : null
-        );
-        return (taken is null) ? null : _madeFrom[taken];
-    }
+    /// <summary>The record a row of <see cref="Core"/> was made from: that very row, since one holder may have several.</summary>
+    /// <param name="row">The row, as the core gave it back.</param>
+    /// <returns>The record.</returns>
+    internal GroundReservation MadeFrom(Reservation row) => _madeFrom[row];
 }
 
 /// <summary>
