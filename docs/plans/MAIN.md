@@ -70,7 +70,6 @@
   - [ ] YAAT-4429 AI Ground and Local handle helicopters: air-taxi, ramp departures and landings at the ramp or a taxiway · ships when ready
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
   - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
-    - [ ] YAAT-4602 Core step 7b: the reserved hold and the deferrals move to the shared core
     - [ ] YAAT-4603 Core step 7c: the answer to a taxi request is put together in the shared core
     - [ ] YAAT-4604 Core step 7d: both taxi answer rules move to the shared core
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
@@ -84,22 +83,22 @@
   - [ ] YAAT-4528 Record where a departure turned away, so it owes no wake at a crossing it never reached · ships when ready
   - [ ] YAAT-4570 A note recalled from the command history is sent in capitals
   - [ ] YAAT-4576 AI Ground routes San Francisco traffic one way when landing 28: A clockwise, B split at E
-    - [ ] YAAT-4597 San Francisco: A clockwise and B split at E when landing 28 and departing 01
     - [ ] YAAT-4598 San Francisco: the ways to 01L, and the north field, in the 28/01 flow
     - [ ] YAAT-4599 San Francisco: an arrival uses the Yankee gap in the line for 01R when there is one
     - [ ] YAAT-4600 San Francisco: two lines for the 28s in the 28/28 configuration
+    - [ ] YAAT-4637 San Francisco arrivals for the A ramp go through Yankee once B is one way
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
   - [ ] YAAT-4589 AI Ground works Oakland's north field by the ruled flows: exits cleared first, C, D and J, a way to the Old T's picked per aircraft · ships when ready
   - [ ] YAAT-4591 AI Ground crosses 28R twice from 28L at P to the Old T's, and finds no words from G to GA9 at Oakland
   - [ ] YAAT-4610 A runway choice held through a wind change is dropped once its runways are over their limits
+  - [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
+    - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
+    - [ ] YAAT-4618 A pilot left standing on the runway after a rejected takeoff asks to taxi back
+- [ ] YAAT-4638 The same-runway warning at the start of a takeoff roll misses live traffic ahead
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-4593 Arrivals drift off the centreline and cannot land on 19L at SFO in a strong gusty wind (18018G29KT) · release vNext
-  - [ ] YAAT-4614 An arrival with its nose in the wind descends and lands instead of holding level over the runway · release vNext
-  - [ ] YAAT-4615 Arrivals hold the centreline in a crosswind and take the crab out at touchdown · release vNext
-- [ ] YAAT-4592 Pick one of the matching aircraft quickly when a typed callsign matches several · release vNext
 - [ ] YAAT-4300 vStrips: two resting palms or a drifting palm before a pen stroke still beat the pen
 - [ ] YAAT-4405 Active-runways rows for runway-shaped airport ids numbered 36 or less (A30, D15, 20R) send an ARWY the server reads as runways
 - [ ] YAAT-4447 LA followed by MLT on a straight-in final flies the circuit before the low approach
@@ -327,7 +326,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (21/45 done)
+### 1 Defects (22/51 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -374,6 +373,11 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
   - [ ] YAAT-4564 A taxi route that passes one hold line twice holds short there the second time · release vNext
+    - [ ] YAAT-4631 A taxiing aircraft holds at a line it left the runway by when its route comes back over it · release vNext
+    - [ ] YAAT-4632 TAXI, CROSS and their readbacks tell the exit pass of a hold line from the later crossing · release vNext
+    - [ ] YAAT-4633 A crossing is under way until the tail is past the far line, and a repeated TAXI names it · release vNext
+    - [ ] YAAT-4634 Runway occupancy, situation flags and lead-ins know which pass of a hold line binds · release vNext
+    - [ ] YAAT-4635 The Ground View orders crossing variants by pass, and GetHoldShortAt is removed · release vNext
   - [ ] YAAT-4565 CROSS clears only the next crossing of the runway it names · release vNext
   - [ ] YAAT-4566 An arrival told to taxi back over its landing runway gets clear of it before it holds or turns about · release vNext
 - [ ] YAAT-4548 Auto-cross of inactive runways clears every crossing when no active runway is listed
@@ -1208,7 +1212,7 @@
 
 ## Runway exits and landing rollout
 
-### 1 Defects (18/43 done)
+### 1 Defects (18/44 done)
 - [ ] YAAT-353 Stop a landed aircraft re-accelerating on the exit route before the hold-bar stop (C172 OAK 28R H: +1 kt) · release vNext+1
 - [ ] YAAT-365 Check RunwayExitPhase's exit-preference reference compares survive a restore
 - [ ] YAAT-368 RunwayExitPhase: a re-issued EXIT snapshotted before the next tick restores as already committed (live and replay diverge)
@@ -1234,6 +1238,7 @@
   - [ ] YAAT-694 Clear a finished departure taxi route so rollout HS, CROSS and GIVEWAY don't act on it
   - [ ] YAAT-1949 CANCLAND during a LAHSO rollout clears the target but the landing still stops at the point
   - [ ] YAAT-2194 Clear an arrival's landing clearance once it has landed
+- [ ] YAAT-4640 A light aircraft that turns off within 2 s of a crabbed touchdown swerves
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-1302 Bring a runway exit's tail-clear arrival to one sub-tick of braking before CompleteExit
@@ -1590,8 +1595,7 @@
   - [ ] YAAT-2021 Check the runway width YAAT derives for SFO (ADG ceiling comes out V, SFO runways are 200 ft)
   - [ ] YAAT-1306 Get SFO's real hold-line positions; unskip the E75L-on-T exit test
 
-### 2 Refinements and rulings (0/2 done)
-- [ ] YAAT-4408 Airport sidecar helipads: flag a parking as a helipad so maps stay ATCTrainer-compatible · release vNext
+### 2 Refinements and rulings (1/2 done)
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -1674,7 +1678,7 @@
 
 ## Weather and winds
 
-### 1 Defects (2/10 done)
+### 1 Defects (3/12 done)
 - [ ] YAAT-713 Place the surface wind layer at each station's own elevation
 - [ ] YAAT-790 Count tape-named wind grids another room registered against the recording cap
 - [ ] YAAT-791 Say Saved weather, not Live weather, in the saved-load GFS warning
@@ -1683,13 +1687,15 @@
 - [ ] YAAT-4184 Live weather for ZUA: no ARTCC boundary, so the GFS grid fetch returns NoBoundary
 - [ ] YAAT-4185 FD winds-aloft fallback is dead: AWC retired the wind/temp tables for every region but other_pac
 - [ ] YAAT-4624 Live weather: an aircraft near an airport flies that airport's own METAR wind, not one averaged over the whole center · release vNext
+- [ ] YAAT-4636 Blended weather between two periods is missed when an airport is named by its FAA id
 
-### 2 Refinements and rulings (0/5 done)
+### 2 Refinements and rulings (0/6 done)
 - [ ] YAAT-714 ERAM UR: omit grid wind levels within 1,500 ft of the station elevation
 - [ ] YAAT-770 Fetch GFS winds for ARTCCs across 180° and over the upload cap (ZAN, ZAK, ZAP, ZWY)
 - [ ] YAAT-775 Record where a weather came from so the winds-aloft line labels it exactly
 - [ ] YAAT-796 Merge the two warnings of a live weather load with neither GFS nor FD winds
 - [ ] YAAT-793 Catch WindGridLimitException at the LoadRecording hub method
+- [ ] YAAT-4629 Light aircraft add half the gust to their approach speed, not all of it
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -1875,10 +1881,6 @@
 - [ ] YAAT-4512 A released departure with an older stored takeoff clearance loses its release and holds for ever
 - [ ] YAAT-4513 A departure that spawns lined up is cleared for takeoff without a runway or wake check
 - [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
-- [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
-  - [ ] YAAT-4616 A departing pilot notices traffic on the runway ahead only when it is close enough to see
-  - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
-  - [ ] YAAT-4618 A pilot left standing on the runway after a rejected takeoff asks to taxi back
 - [ ] YAAT-4552 AI Ground looks at a runway crossing again when the aircraft gets there · ships when ready
 - [ ] YAAT-4557 Add an early-morning Oakland cargo scenario, both ways on B, to the AI Ground soak · ships when ready
 
@@ -2391,6 +2393,7 @@
 - [ ] YAAT-4118 Reject NaN and Infinity in GuideCapture's render scaling option
 - [ ] YAAT-4301 Docs: conflict-alert line references and the solo evaluation rule catalog are stale
 - [ ] YAAT-4500 GuideCapture skill and CLAUDE.md give the routed capture command, and prepare-release step 2.4 is decided
+- [ ] YAAT-4627 The test-suite profiling recipe builds its executable on this PC first
 
 ## GuideCapture, release and Discord tooling
 
