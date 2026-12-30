@@ -11,6 +11,7 @@ These files do not load by themselves in a worktree. Read each one whose row mat
 | anything under `tests/` | [`tests/CLAUDE.md`](../../tests/CLAUDE.md), then [`test-harness.md`](../test-harness.md) for a Sim or UI test |
 | `src/Yaat.Sim/Commands/`, `COMMANDS.md` | [`.claude/rules/commands.md`](../../.claude/rules/commands.md) |
 | `src/Yaat.Client*/`, `tools/Yaat.*.Web/`, any `.axaml` | [`.claude/rules/client-ui.md`](../../.claude/rules/client-ui.md) |
+| a text the user reads in a window (`src/Yaat.Client*/`, the web tools, `src/Yaat.Sim/Authoring/`) | [`ui-text.md`](../ui-text.md) |
 | `src/Yaat.Sim/Data/Vnas/` | [`.claude/rules/cifp-parser.md`](../../.claude/rules/cifp-parser.md) and `tools/Yaat.CifpInspector/CLAUDE.md` |
 | `RouteExpander`, `NavigationDatabase*` | [`.claude/rules/route-expansion.md`](../../.claude/rules/route-expansion.md) |
 | `AircraftCategory.cs`, `src/Yaat.Sim/Phases/Ground/` | [`.claude/rules/aviation-constants.md`](../../.claude/rules/aviation-constants.md) |

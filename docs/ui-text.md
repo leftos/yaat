@@ -15,7 +15,7 @@ The reader is an instructor running a session or a student working a position: t
 
 - One thing has one name everywhere: button, tooltip, status line, Settings, menu and user guide. It is the name in the glossary; a field that several authoring tools show has the name the Aircraft or General tab gives it.
 - The room's panel is "Session settings". A setting that stands both there and in Settings has the same label in both.
-- No word of the code reaches the screen: no class, method, format or library name, no JSON key, id, index or node number, no payload, snapshot, seed or null. A log file may be named as the place for details.
+- No word of the code reaches the screen: no class, method, format or library name, no JSON key, id, index or node number, no payload, snapshot, seed or null. A key of a file the user edits by hand (an airport customization file) may stand beside the plain words for it. A log file may be named as the place for details.
 
 ## Descriptions and tooltips
 
@@ -28,7 +28,7 @@ The reader is an instructor running a session or a student working a position: t
 ## Questions and errors
 
 - A question's buttons are its verbs: "Delete set" and "Cancel", never Yes and No. When a choice loses work or removes something from the room, the question says what goes and for whom.
-- An error is "Could not {do what}: {cause}." and then what to do, when something can be done. The cause is in the user's words; the exception's own text goes to the log.
+- An error is "Could not {do what}: {cause}." and then what to do, when something can be done. The cause is in the user's words. An exception's own text may stand as the cause where it names something the user can act on (a file in use, no connection), never as the whole message; otherwise it goes to the log.
 - An error about a field names the field when more than one is on screen.
 - A text placed into a template does not repeat the template's lead.
 

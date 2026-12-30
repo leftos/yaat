@@ -5,4 +5,5 @@ The prose-critic reports behind YAAT-4675 (the app's UI text reads clearly and i
 - [Settings](report-1-settings.md)
 - [Main window, menus, Radar, Ground and Scope](report-2-main-menus-scopes.md)
 - [Scenario authoring](report-3-authoring.md)
+- [Scenario authoring: the checks and notices the simulation library writes](report-5-authoring-checks.md); its rows win over the same rows of the scenario authoring report
 - [Dialogs, notices, vStrips and vTDLS](report-4-dialogs-strips-notices.md)
