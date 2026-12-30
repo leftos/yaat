@@ -439,7 +439,7 @@ public static class RangeBearingLineFormatter
         }
 
         string nm = distanceNm > MaxDisplayNm ? "###.##" : distanceNm.ToString("0.00", CultureInfo.InvariantCulture);
-        return units == RblUnits.FeetThenNauticalMiles ? $"{nm} NM" : nm;
+        return units == RblUnits.FeetThenNauticalMiles ? $"{nm} nm" : nm;
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ Release (HFR) alias:REL
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Runway
     Line up and wait 30 alias:LUAW
     Cleared for takeoff 30 alias:CTO
@@ -45,7 +45,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -71,7 +71,7 @@ All Commands
     Acknowledge release alias:RDACK
     ---
     Edit flight plan
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

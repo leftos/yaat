@@ -186,12 +186,14 @@ public partial class MainViewModel
         try
         {
             CommandResultDto result = await _connection.AddBookmarkAsync(timeSeconds, name, _preferences.UserInitials);
-            StatusText = result.Success ? $"Bookmark added at {FormatTime(timeSeconds)}" : (result.Message ?? "Add bookmark failed");
+            StatusText = result.Success
+                ? $"Bookmark added at {FormatTime(timeSeconds)}"
+                : (result.Message ?? FailureText.CouldNot("add the bookmark", reason: null));
         }
         catch (Exception ex)
         {
             _log.AddBookmarkFailed(ex);
-            StatusText = $"Add bookmark error: {ex.Message}";
+            StatusText = FailureText.CouldNot("add the bookmark", ex);
         }
     }
 
@@ -209,7 +211,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.RenameBookmarkFailed(ex);
-            StatusText = $"Rename bookmark error: {ex.Message}";
+            StatusText = FailureText.CouldNot("rename the bookmark", ex);
         }
     }
 
@@ -231,7 +233,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.DeleteBookmarkFailed(ex);
-            StatusText = $"Delete bookmark error: {ex.Message}";
+            StatusText = FailureText.CouldNot("delete the bookmark", ex);
         }
     }
 

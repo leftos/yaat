@@ -7,7 +7,7 @@ Release (HFR) alias:REL
 Command…
 Note…
 ---
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Spawn now alias:SPAWN

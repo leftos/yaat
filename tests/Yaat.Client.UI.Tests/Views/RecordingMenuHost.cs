@@ -486,5 +486,5 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
     }
 
     /// <summary>An empty Favorite Commands submenu: the recording host has no favorites store.</summary>
-    public MenuItem BuildFavorites(IMenuAircraft? aircraft, MenuContext context) => new() { Header = "Favorite Commands" };
+    public MenuItem BuildFavorites(IMenuAircraft? aircraft, MenuContext context) => new() { Header = "Favorite commands" };
 }

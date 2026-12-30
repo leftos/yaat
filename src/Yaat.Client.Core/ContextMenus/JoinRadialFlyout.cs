@@ -384,7 +384,7 @@ public sealed class JoinRadialFlyoutPanel : StackPanel, IFlyoutPanel
         }
 
         double miles = Math.Round(GeoMath.DistanceNm(_aircraft.Position, position), MidpointRounding.AwayFromZero);
-        return $"{HoldFlyout.Three(radial)} radial · {miles.ToString("0", CultureInfo.InvariantCulture)} NM";
+        return $"{HoldFlyout.Three(radial)} radial · {miles.ToString("0", CultureInfo.InvariantCulture)} nm";
     }
 
     private string ToggleText(RadialSide side)

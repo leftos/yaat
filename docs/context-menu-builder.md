@@ -20,7 +20,7 @@ Rejected: a builder per view, or one builder with view branches and host capabil
 
 ## The view section
 
-A view adds only the canvas items it alone can serve, through the `viewSection` argument. The builder calls it once, never for a delayed spawn, and places what it returns last in All Commands after a separator; in a point menu it sits at the root, after the point items. Delete and the RPO hand-off items therefore never come before it, so a pointer overshooting a display item does not land on them.
+A view adds only the canvas items it alone can serve, through the `viewSection` argument. The builder calls it once, never for a delayed spawn, and places what it returns last in All commands after a separator; in a point menu it sits at the root, after the point items. Delete and the RPO hand-off items therefore never come before it, so a pointer overshooting a display item does not land on them.
 
 The Scope's section is its display items and Draw route, the ground's is Display, and the list's is empty. Section items are view-only: they have no catalog entry and no `MenuIds` constant, and no quick-command list can name them. `CanvasMenuItems` builds them from canvas state passed as arguments, so their labels are testable headlessly.
 

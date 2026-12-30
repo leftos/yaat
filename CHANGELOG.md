@@ -22,6 +22,8 @@
 - Light aircraft add half the gust to their approach speed and nothing for headwind; helicopters add nothing; a variable wind's gust now counts.
 - An aircraft on final goes around behind slower traffic when its real approach speed, wind included, would keep closing on it.
 - In Discord, an edited GitHub comment now updates in its thread, and a long one is split over several messages instead of cut off.
+- Menus, buttons, tooltips and errors read in one style: sentence case, one name for each thing, and errors that say why and what to do.
+- "Take control" of an aircraft is now "Assign self as RPO", and the map menu's "Hold at…" is now "Left 360s at…" or "Right 360s at…".
 
 ### Fixed
 

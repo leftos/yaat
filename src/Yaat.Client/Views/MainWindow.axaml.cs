@@ -580,7 +580,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
             }
 
-            string? error = await vm.AttemptConnectAsync(url, ct);
+            ConnectAttempt outcome = await vm.AttemptConnectAsync(url, ct);
 
             // User opened the Connect dialog (or otherwise took over) while we
             // were retrying — bail silently so we don't clobber their status
@@ -590,16 +590,15 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
             }
 
-            if (error is null)
+            if (outcome.Error is null)
             {
                 connected = true;
                 break;
             }
 
-            // Validation errors (missing identity info) — don't retry
-            if (!error.StartsWith("Error:", StringComparison.Ordinal))
+            if (!outcome.CanRetry)
             {
-                vm.StatusText = error;
+                vm.StatusText = outcome.Error;
                 return;
             }
 
@@ -635,7 +634,7 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             log.AutoCreatingRoomForScenario(scenarioId);
-            vm.StatusText = "Creating room...";
+            vm.StatusText = "Creating room…";
             await vm.CreateRoomCommand.ExecuteAsync(null);
 
             if (!vm.IsInRoom)
@@ -645,7 +644,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
 
             log.FetchingScenarioFromVNASAPI(scenarioId);
-            vm.StatusText = $"Fetching scenario {scenarioId}...";
+            vm.StatusText = $"Fetching scenario {scenarioId}…";
             VnasFetchResult<string> fetched;
             using (var training = new VnasTrainingClient())
             {
@@ -1077,7 +1076,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 return;
             }
 
-            var input = new TextBox { PlaceholderText = "Fix or FRD..." };
+            var input = new TextBox { PlaceholderText = "Fix or FRD…" };
             var listBox = new ListBox
             {
                 MaxHeight = 160,
@@ -1096,7 +1095,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 {
                     new TextBlock
                     {
-                        Text = "Reference Fix",
+                        Text = "Reference fix",
                         FontWeight = Avalonia.Media.FontWeight.Bold,
                         Margin = new Avalonia.Thickness(0, 0, 0, 4),
                     },
@@ -1616,7 +1615,7 @@ public sealed partial class MainWindow : Window, IDisposable
         // menu chain doesn't work in Avalonia — the parent menu loses focus
         // and dismisses, taking the flyout's anchor with it. The submenu
         // pattern (also used by RecentScenariosMenuItem) populates dynamically on SubmenuOpened.
-        var newTabItem = new MenuItem { Header = "_New strips tab…" };
+        var newTabItem = new MenuItem { Header = "_New vStrips tab…" };
         // Pre-seed with one placeholder so Avalonia recognises this as a real
         // parent and shows the expand arrow before the user opens it.
         newTabItem.Items.Add(new MenuItem { Header = "(Loading...)", IsEnabled = false });
@@ -1895,7 +1894,7 @@ public sealed partial class MainWindow : Window, IDisposable
         VTdlsViewModel? studentVm = vm.TdlsEntries.FirstOrDefault()?.Vm;
         if (studentVm is null || studentVm.AccessibleFacilities.Count == 0)
         {
-            submenu.Items.Add(new MenuItem { Header = "(No accessible TDLS facilities)", IsEnabled = false });
+            submenu.Items.Add(new MenuItem { Header = "(No vTDLS facilities this position can open)", IsEnabled = false });
             return;
         }
 
@@ -2399,7 +2398,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 IReadOnlyList<string> skippedTabs = await LayoutService.ApplyOpenTabsAsync(layout, vm);
                 if (skippedTabs.Count > 0)
                 {
-                    notes += $" ({skippedTabs.Count} tab(s) no longer available: {string.Join(", ", skippedTabs)})";
+                    notes += $" (tabs no longer available: {string.Join(", ", skippedTabs)})";
                 }
             }
 
@@ -2468,7 +2467,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         vm.RefreshDisplayFavorites();
-        return missingCount > 0 ? $" ({missingCount} favorite set(s) no longer exist)" : "";
+        return missingCount > 0 ? $" (favorite sets that no longer exist: {missingCount})" : "";
     }
 
     /// <summary>
@@ -2741,7 +2740,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         string notes = await ApplyLayoutAsync(vm, layout, new HashSet<string>(dlg.SelectedKeys));
-        vm.StatusText = $"Applied {dlg.SelectedKeys.Count} item(s) from layout \"{layout.Name}\"{notes}";
+        vm.StatusText = $"Applied layout \"{layout.Name}\" in part ({dlg.SelectedKeys.Count} of its items){notes}";
     }
 
     private static void ApplyScenarioViewCopy(MainViewModel vm, string sourceScenarioId, IReadOnlyList<string> selectedKeys)
@@ -2764,7 +2763,7 @@ public sealed partial class MainWindow : Window, IDisposable
             vm.Ground.ApplyCopiedSettings(merged);
         }
 
-        vm.StatusText = $"Copied {selected.Count} view-setting group(s) from the selected scenario";
+        vm.StatusText = $"Copied view settings from the selected scenario (groups: {selected.Count})";
     }
 
     private async void OnRecentScenarioClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -2813,7 +2812,7 @@ public sealed partial class MainWindow : Window, IDisposable
         }
         else
         {
-            vm.StatusText = "Failed to fetch weather from API";
+            vm.StatusText = "Could not load that weather: vNAS sent nothing for it. Try again, or load a weather file.";
         }
     }
 
@@ -3062,7 +3061,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 _sessionReportWindow = null;
             }
 
-            vm.StatusText = $"Session report error: {ex.Message}";
+            vm.StatusText = FailureText.CouldNot("open the session report", ex);
         }
     }
 
@@ -3088,7 +3087,7 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception ex)
         {
             Log.ExportRoomAsScenarioFailed(ex);
-            vm.StatusText = $"Export error: {ex.Message}";
+            vm.StatusText = FailureText.CouldNot("export the room", ex);
         }
     }
 
@@ -3115,7 +3114,7 @@ public sealed partial class MainWindow : Window, IDisposable
             vm.Preferences.SavedServers,
             vm.Preferences.LastUsedServerUrl,
             vm.Preferences.UserInitials,
-            connectAction: vm.AttemptConnectAsync,
+            connectAction: async (url, ct) => (await vm.AttemptConnectAsync(url, ct)).Error,
             saveAction: (servers, lastUrl) => vm.Preferences.SetSavedServers(servers, lastUrl),
             identitySaveAction: initials => vm.Preferences.SetUserInitials(initials),
             closeAction: () => connectWindow?.Close()
@@ -3890,7 +3889,7 @@ public sealed partial class MainWindow : Window, IDisposable
     /// Confirms the destructive, playback-ending Take Control, with <paramref name="message"/> as the body text — the
     /// Take Control button and a typed command reach it for different reasons and say so. Wired into
     /// <see cref="MainViewModel.TakeControlConfirmation"/> and <see cref="ServerConnection.TakeControlConfirmation"/> so
-    /// both gate on it. Returns true when the user clicks "Take Control", false on Cancel/Esc.
+    /// both gate on it. Returns true when the user clicks "Take control", false on Cancel/Esc.
     /// </summary>
     private async Task<bool> ConfirmTakeControlAsync(string message)
     {
@@ -3907,7 +3906,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         var confirmButton = new Button
         {
-            Content = "Take Control",
+            Content = "Take control",
             Width = 110,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
         };
@@ -4087,7 +4086,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
             var dialog = new Window
             {
-                Title = "Confirm Exit",
+                Title = "Exit YAAT?",
                 Width = 420,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -4123,11 +4122,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 Spacing = 16,
                 Children =
                 {
-                    new TextBlock
-                    {
-                        Text = "A scenario is currently loaded. Are you sure you want to exit?",
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                    },
+                    new TextBlock { Text = "A scenario is loaded.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                     new StackPanel
                     {
                         Orientation = Avalonia.Layout.Orientation.Horizontal,

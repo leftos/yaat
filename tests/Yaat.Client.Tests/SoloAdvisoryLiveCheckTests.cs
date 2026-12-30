@@ -62,7 +62,7 @@ public class SoloAdvisoryLiveCheckTests
     {
         AdvisoryCheck check = CheckOf("3 5 w c172 040", N22Rx);
 
-        Assert.Equal("→ N22RX clock ✓ ±1 h miles ✓ ±1 NM direction ✓ altitude ≈ 500 ft off type ≈ is SR22 · imprecise", check.Text);
+        Assert.Equal("→ N22RX clock ✓ ±1 h miles ✓ ±1 nm direction ✓ altitude ≈ 500 ft off type ≈ is SR22 · imprecise", check.Text);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class SoloAdvisoryLiveCheckTests
         Assert.Null(SoloAdvisoryModel.TruthOf(AdvisoryForm.Pattern, Recipient, N22Rx, []));
         Assert.Equal("N22RX is in no pattern leg", SoloAdvisoryModel.UnavailableReason(AdvisoryForm.Pattern, "N22RX", null));
         Assert.Equal(
-            "N22RX is not within 2 NM of a reporting point",
+            "N22RX is not within 2 nm of a reporting point",
             SoloAdvisoryModel.UnavailableReason(AdvisoryForm.Over, "N22RX", SoloAdvisoryModel.TruthOf(AdvisoryForm.Over, Recipient, N22Rx, []))
         );
         Assert.Null(

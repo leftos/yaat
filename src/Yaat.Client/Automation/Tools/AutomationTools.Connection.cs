@@ -66,7 +66,7 @@ public sealed partial class AutomationTools
         }
 
         using var timeout = new CancellationTokenSource(SessionTimeout);
-        string? error = await _viewModel.AttemptConnectAsync(url, timeout.Token);
+        string? error = (await _viewModel.AttemptConnectAsync(url, timeout.Token)).Error;
         if (error is not null)
         {
             // As --autoconnect does: the attempt's own answer becomes the status line the user sees.
@@ -75,7 +75,7 @@ public sealed partial class AutomationTools
 
         return _viewModel.IsConnected
             ? AppToolOutcome.Done($"Connected to {url}.")
-            : AppToolOutcome.Done($"Could not connect to {url}: {error ?? _viewModel.StatusText}");
+            : AppToolOutcome.Done($"Not connected to {url}. {error ?? _viewModel.StatusText}");
     }
 
     /// <summary>

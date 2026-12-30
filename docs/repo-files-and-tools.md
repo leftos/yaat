@@ -160,11 +160,11 @@ CRC closes an area's ring itself and draws it as an outline plus a hatched fill,
 
 `--append` merges a second flow's group into the same facility file, each group in its own SET; `--length`, `--tick-interval`, and `--tick-length` tune the geometry; `--set` files everything into one CRC SET so a controller can toggle the whole overlay off.
 
-Committing generated output is one way to author a sidecar; the other is drawing it in CRC and using the client's **Tools → Export ASDE-X / SAID Temp Data...**, which emits the same schema from a live room.
+Committing generated output is one way to author a sidecar; the other is drawing it in CRC and using the client's **Tools → Export ASDE-X / SAID temp data...**, which emits the same schema from a live room.
 
 ### yaat-crc-config — Standalone Rust binary (`tools/yaat-crc-config/`)
 
-Tiny (~200 KB) standalone tool that ports the YAAT client's `Tools → Configure CRC Environments` flow into a single small binary. Lets students who only want to point CRC at YAAT skip installing the full client.
+Tiny (~200 KB) standalone tool that ports the YAAT client's `Tools → Configure CRC environments` flow into a single small binary. Lets students who only want to point CRC at YAAT skip installing the full client.
 
 Released independently from the `crc-config-v*` tag via `.github/workflows/yaat-crc-config.yml`; the macOS build wraps the binary in a minimal `.app` bundle (the tool is dialog-driven, so it is double-clickable), signs it with the client's Developer ID Application certificate, and ships it notarized and stapled inside a likewise-notarized `.dmg`.
 

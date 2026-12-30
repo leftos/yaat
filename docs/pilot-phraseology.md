@@ -94,7 +94,7 @@ House rules every builder follows. **These are intentional — don't "correct" t
   runway segment (e.g. `TAXI 28R G D`) renders "on runway two eight right" / terminal "on 28R" — never
   the internal combined centerline id `28R/10L`. `TaxiRoute.ToSummary(turnHints, clearedRunways)` resolves
   the displayed designator via `seg.Edge.Edge.MatchesRunway(d)` against the cleared path
-  (`GroundCommandHandler` passes `taxi.Path`); with no command context (snapshot / Aircraft List) it falls
+  (`GroundCommandHandler` passes `taxi.Path`); with no command context (snapshot / aircraft list) it falls
   back to the de-padded combined id `28R/10L`.
 
 ### Readback of a rewritten clearance

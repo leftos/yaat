@@ -15,7 +15,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public class HelpMenuCheckForUpdatesTests
 {
-    private const string CheckForUpdatesHeader = "Chec_k for Updates...";
+    private const string CheckForUpdatesHeader = "Chec_k for updates…";
 
     private static (MainWindow Window, MainViewModel Vm) BootMainWindow()
     {
@@ -42,7 +42,7 @@ public class HelpMenuCheckForUpdatesTests
         var headers = help.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
 
         Assert.Contains(CheckForUpdatesHeader, headers);
-        Assert.Equal(headers.IndexOf("_About YAAT...") - 1, headers.IndexOf(CheckForUpdatesHeader));
+        Assert.Equal(headers.IndexOf("_About YAAT…") - 1, headers.IndexOf(CheckForUpdatesHeader));
     }
 
     [AvaloniaFact]

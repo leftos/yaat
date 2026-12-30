@@ -24,7 +24,7 @@ public class MenuGoldenTests
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>The labels that open a view's own section: the canvases' Display submenu and the Scope's Draw route.</summary>
-    private static readonly string[] ViewSectionHeads = ["Display", "Draw route"];
+    private static readonly string[] ViewSectionHeads = ["Display", "Draw route…"];
 
     private readonly NavigationDatabase _navDb;
 

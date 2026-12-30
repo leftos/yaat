@@ -10,7 +10,7 @@ Ident alias:IDENT
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Runway
     Cleared to land 28R alias:CLAND
     Force landing 28R alias:CLANDF
@@ -148,12 +148,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      SLMARINA · 0.6 NM · 225° — REPORT SLMARINA
-      VPBCQ · 0.7 NM · 281° — REPORT VPBCQ
-      OAK30NUM · 1.7 NM · 262° — REPORT OAK30NUM
-      VPBCR · 2.2 NM · 182° — REPORT VPBCR
-      VPBEH · 3.2 NM · 226° — REPORT VPBEH
-      VPCOL · 3.2 NM · 332° — REPORT VPCOL
+      SLMARINA · 0.6 nm · 225° — REPORT SLMARINA
+      VPBCQ · 0.7 nm · 281° — REPORT VPBCQ
+      OAK30NUM · 1.7 nm · 262° — REPORT OAK30NUM
+      VPBCR · 2.2 nm · 182° — REPORT VPBCR
+      VPBEH · 3.2 nm · 226° — REPORT VPBEH
+      VPCOL · 3.2 nm · 332° — REPORT VPCOL
     ---
     Ask pilot to say…
       Altitude
@@ -166,7 +166,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -201,7 +201,7 @@ All Commands
     Speed (knots IAS) — —
     ---
     Enter in any box sends — can't send
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

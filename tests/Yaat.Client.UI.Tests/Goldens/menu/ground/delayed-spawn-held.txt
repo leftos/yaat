@@ -7,7 +7,7 @@ strip row 1: -: coordination.release-held
 Command…
 Note…
 ---
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Spawn now alias:SPAWN

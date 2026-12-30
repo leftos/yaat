@@ -19,7 +19,6 @@ namespace Yaat.Client.Views.Ground;
 
 public partial class GroundView : UserControl
 {
-    public static readonly FuncValueConverter<bool, string> BoolToLockLabel = new(v => v ? "LOCK" : "UNLK");
     public static readonly FuncValueConverter<GroundFilterMode, bool> FilterIsActive = new(v => v == GroundFilterMode.LabelsAndIcons);
     public static readonly FuncValueConverter<GroundFilterMode, bool> FilterIsPartial = new(v => v == GroundFilterMode.IconsOnly);
     private static readonly ILogger MenuLog = AppLog.CreateLogger("GroundView");
@@ -1125,7 +1124,7 @@ public partial class GroundView : UserControl
                     FontWeight = Avalonia.Media.FontWeight.Bold,
                 }
             );
-            MenuItem sendItem = CreateMenuItem("Send", () => vm.SendDrawnRouteAsync(callsign, initials, command));
+            MenuItem sendItem = CreateMenuItem("Send route", () => vm.SendDrawnRouteAsync(callsign, initials, command));
             AttachPreviewHover(sendItem, vm, preview);
             menu.Items.Add(sendItem);
         }

@@ -204,6 +204,6 @@ uv run tools/parse_airfleets.py <pdf_path> -o .tmp/
 - `src/Yaat.Sim/Data/AirportAirlines.cs` — Static map: airport IATA/ICAO -> served airline ICAO list for arrival-generator callsign selection. See docs/airport-airlines.md. Loaded lazily from airport-airlines.json.br; normalizes K/P-prefixed U.S. ICAOs to local IDs
 - `src/Yaat.Sim/Data/airport-airlines.json.br` — Generated Brotli fixture from BTS T-100 segment data for current generator airports; OpenFlights route backfill is used only for airports missing BTS carrier hits
 - `src/Yaat.Sim/Data/airport-airlines.meta` — Provenance sidecar with source ZIP row counts, target airports, and unmapped BTS carriers
-- `src/Yaat.Sim/Data/AircraftDisplayNames.cs` — Static map: ICAO aircraft type → human-readable display name (e.g. "B738" → "Boeing 737-800"). Loaded lazily from aircraft-display-names.json; used by the Aircraft List Name column and radar/EuroScope/right-click fallbacks when no flight plan is filed.
+- `src/Yaat.Sim/Data/AircraftDisplayNames.cs` — Static map: ICAO aircraft type → human-readable display name (e.g. "B738" → "Boeing 737-800"). Loaded lazily from aircraft-display-names.json; used by the aircraft list Name column and radar/EuroScope/right-click fallbacks when no flight plan is filed.
 - `src/Yaat.Sim/Data/aircraft-display-names.json` — Generated map from tools/refresh-aircraft-display-names.py (one entry per ICAO type in AircraftSpecs.json).
 - `src/Yaat.Sim/Data/aircraft-display-names-source.meta` — Provenance sidecar: model + prompt hash + ICAO type list used at generation time.

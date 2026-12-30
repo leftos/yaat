@@ -63,7 +63,7 @@ Your **[ARTCC](#glossary)** is filled in automatically from your VATSIM/VATUSA p
 
 ## Step 4: Load a Scenario
 
-1. **Scenario > Load Scenario...** opens the scenario browser
+1. **Scenario > Load scenario…** opens the scenario browser
 
    ![The Scenario menu open, with Load Scenario and the weather items](docs/user-guide/img/menu-scenario.png)
 
@@ -80,7 +80,7 @@ Aircraft spawn at their configured starting positions. The window title updates 
 
 ## Step 5: Issue Your First Command
 
-With a scenario loaded, you'll see aircraft in the **Aircraft List** (the main grid). Try these:
+With a scenario loaded, you'll see aircraft in the **Aircraft list** (the main grid). Try these:
 
 1. **Select an aircraft** — click a row in the grid, or type a callsign in the command bar and press **Numpad +**
 2. **Issue a command** — with an aircraft selected, type a command and press **Enter**:
@@ -96,19 +96,19 @@ You can also prefix any command with a callsign: `UAL123 FH 270`.
 
 The **terminal panel** (below the grid) shows command confirmations, errors, and aircraft responses.
 
-![An aircraft selected in the Aircraft List, its FH 270 confirmation in the terminal, and a second command typed in the command bar](docs/user-guide/img/first-command.png)
+![An aircraft selected in the Aircraft list, its FH 270 confirmation in the terminal, and a second command typed in the command bar](docs/user-guide/img/first-command.png)
 
 ## Step 6: Explore the Views
 
 YAAT has three main views, accessible via tabs or pop-out windows (**View** menu):
 
-- **Aircraft List** — data grid with all aircraft state (altitude, speed, heading, phase, etc.)
-- **Ground View** — airport surface map for tower operations. Right-click aircraft or taxiway nodes for context menus (taxi routes, hold short, cross runway).
+- **Aircraft list** — data grid with all aircraft state (altitude, speed, heading, phase, etc.)
+- **Ground view** — airport surface map for tower operations. Right-click aircraft or taxiway nodes for context menus (taxi routes, hold short, cross runway).
 - **Radar** — STARS, ERAM and EuroScope radar display for approach/departure and en-route. Shows targets, video maps, and data blocks. Right-click for heading, altitude, and approach options.
 
-![The Aircraft List](docs/user-guide/img/aircraft-list.png)
+![The Aircraft list](docs/user-guide/img/aircraft-list.png)
 
-![The Ground View at Oakland](docs/user-guide/img/ground-view.png)
+![The Ground view at Oakland](docs/user-guide/img/ground-view.png)
 
 ![The Radar](docs/user-guide/img/radar-view.png)
 
@@ -116,9 +116,9 @@ YAAT has three main views, accessible via tabs or pop-out windows (**View** menu
 
 Weather affects aircraft performance — headwinds reduce ground speed, tailwinds increase it.
 
-- **Scenario > Load Weather...** — browse ARTCC or local weather profiles
-- **Scenario > Load Live Weather** — fetch real-world METARs and winds aloft
-- **Scenario > New Weather...** — create a custom weather profile
+- **Scenario > Load weather…** — browse ARTCC or local weather profiles
+- **Scenario > Load live weather** — fetch real-world METARs and winds aloft
+- **Scenario > New weather…** — create a custom weather profile
 
 ![The Load Weather dialog](docs/user-guide/img/load-weather-dialog.png)
 

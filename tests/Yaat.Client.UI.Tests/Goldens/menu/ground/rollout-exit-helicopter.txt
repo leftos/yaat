@@ -8,7 +8,7 @@ strip row 1: Taxi: ground.draw-taxi-route
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Runway
     Exit left alias:EL
       Pilot's choice — EL
@@ -26,7 +26,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -60,7 +60,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from N812HO
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

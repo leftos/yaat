@@ -179,9 +179,9 @@ internal sealed class AdvisorySend(Func<string, Task<CommandResultDto?>> send)
     /// <summary>Whether <paramref name="result"/> is the sim taking the advisory.</summary>
     public static bool IsTaken(CommandResultDto? result) => result is { Success: true };
 
-    /// <summary>The note when Enter finds <paramref name="missing"/> parts unset: <c>Set the clock, miles first; Enter sends nothing.</c></summary>
+    /// <summary>The note when Enter finds <paramref name="missing"/> parts unset: <c>Set the clock, miles first, then press Enter.</c></summary>
     public static string MissingNote(IEnumerable<AdvisoryPart> missing) =>
-        $"Set the {string.Join(", ", missing.Select(SoloAdvisoryText.KindWord))} first; Enter sends nothing.";
+        $"Set the {string.Join(", ", missing.Select(SoloAdvisoryText.KindWord))} first, then press Enter.";
 
     /// <summary>Lets go of a send in flight: its answer goes to nobody.</summary>
     public void Forget()

@@ -179,7 +179,7 @@ public class ScopeHeadingVectorGestureTests
     private static void PickDrawRoute(Shown s)
     {
         ContextMenu menu = s.View.BuildAircraftMenu(s.Scope, s.Aircraft, null, Callsign);
-        MenuItem item = Assert.Single(MenuItems(menu), m => m.Header is "Draw route");
+        MenuItem item = Assert.Single(MenuItems(menu), m => m.Header is "Draw route…");
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Dispatcher.UIThread.RunJobs();
     }

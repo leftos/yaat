@@ -484,7 +484,7 @@ sat in `RunwayExitPhase` for the rest of the session — never deleted under *On
 
 The no-taxi-graph test for that despawn reads the layout of the field the aircraft landed at (`SimulationEngine.LayoutWhereLanded`), not the primary airport's: an airport first named mid-session has runways only (the room's layout pin holds no layout for it), so an aircraft landing there rolls out, stops on the runway and despawns there while the primary has a full taxi graph. Mode `Never` still suppresses it.
 
-**The landing field.** At touchdown the aircraft's `AircraftState.AirportId` becomes the airport of the runway it touched down on, when that is a different field (`LandingPhase.SetTouchdownField`; the touch-and-go, stop-and-go and helicopter-on-a-runway phases do the same). Ground-layout resolution, field elevation, runway-command lookups, the SAID config choice, exports and the Ground View's airport fallback then read the landed field. An aircraft on the ground or landing at a known field runs on that field's layout or on none, never another airport's, live and on restore.
+**The landing field.** At touchdown the aircraft's `AircraftState.AirportId` becomes the airport of the runway it touched down on, when that is a different field (`LandingPhase.SetTouchdownField`; the touch-and-go, stop-and-go and helicopter-on-a-runway phases do the same). Ground-layout resolution, field elevation, runway-command lookups, the SAID config choice, exports and the ground view's airport fallback then read the landed field. An aircraft on the ground or landing at a known field runs on that field's layout or on none, never another airport's, live and on restore.
 
 ### Stopping on the remaining runway
 

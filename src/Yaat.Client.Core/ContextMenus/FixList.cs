@@ -245,7 +245,7 @@ public static class FixList
         double distance = GeoMath.DistanceNm(from, position);
         double bearing = MagneticDeclination.TrueToMagnetic(GeoMath.BearingTo(from, position), from);
         string miles = Math.Round(distance, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
-        return $"{miles} NM · {HeadingFlyout.WholeHeading(bearing).ToString("D3", CultureInfo.InvariantCulture)}°";
+        return $"{miles} nm · {HeadingFlyout.WholeHeading(bearing).ToString("D3", CultureInfo.InvariantCulture)}°";
     }
 
     /// <summary>

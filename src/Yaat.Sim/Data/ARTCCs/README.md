@@ -344,7 +344,7 @@ Arrival/Departure Windows — one of the facility-directive aids 7110.65 §3-9-9
 the §3-9-8 intersecting-runway provisions, where converging centerlines cross within 1 NM of a departure
 end. The window protects the arrival's missed approach from the converging departure; it does **not**
 change IFR separation standards. Each entry is one published window for one arrival/departure runway pair.
-YAAT draws the two ends of the window as reference marks in Ground View and does nothing else with them:
+YAAT draws the two ends of the window as reference marks in ground view and does nothing else with them:
 no separation logic, no pilot behavior, no scoring.
 
 ```json
@@ -521,7 +521,7 @@ An entry that fails any of the checks above is skipped with a warning at load, a
 
 ### `blockedTurns`
 
-Corners where no aircraft may turn through, whichever way it comes. Each entry is an ordered `path` of at least three waypoints tracing an L through the corner's apex; the middle point is the apex. Unlike `oneWayEdges` there is no `block` field and no wake-class exemption: the block is always both ways and always hard. Neither auto-routing nor an explicit `TAXI` clearance may turn through the corner, and Ground View hides the corner's fillet arc.
+Corners where no aircraft may turn through, whichever way it comes. Each entry is an ordered `path` of at least three waypoints tracing an L through the corner's apex; the middle point is the apex. Unlike `oneWayEdges` there is no `block` field and no wake-class exemption: the block is always both ways and always hard. Neither auto-routing nor an explicit `TAXI` clearance may turn through the corner, and ground view hides the corner's fillet arc.
 
 ```json
 "blockedTurns": [
@@ -1076,7 +1076,7 @@ facility's display. Anything controllers draw afterwards is kept in the server's
 store and layered on top; deleting a seeded object records a tombstone there rather than editing this
 file. Committing a change here therefore updates the baseline for rooms that have not overridden it.
 
-To produce a file, draw the geometry in CRC and use **Tools → Export ASDE-X / SAID Temp Data...**
+To produce a file, draw the geometry in CRC and use **Tools → Export ASDE-X / SAID temp data...**
 in the YAAT client, which writes exactly this schema, one file per facility.
 
 ```json

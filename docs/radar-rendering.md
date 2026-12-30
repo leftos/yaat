@@ -171,14 +171,14 @@ visibility change goes in one place — but you must preserve that draw/hit symm
 
 ### Ghost / unsupported tracks — per-view visibility
 
-`FilterAircraft` above is the Scope's filter; the Ground View and Aircraft List each have their *own* filter, and ghost / "unsupported" STARS tracks (`AircraftGhostTrack.IsUnsupported`) render differently on each — don't assume a shared rule. Two ghost kinds: pure **phantom** (CRC `DA`/`VP`, no real body, `IsOverlay=false`) and **overlay** (`GHOST`/AID slew on a real aircraft, `IsOverlay=true`).
+`FilterAircraft` above is the Scope's filter; the ground view and aircraft list each have their *own* filter, and ghost / "unsupported" STARS tracks (`AircraftGhostTrack.IsUnsupported`) render differently on each — don't assume a shared rule. Two ghost kinds: pure **phantom** (CRC `DA`/`VP`, no real body, `IsOverlay=false`) and **overlay** (`GHOST`/AID slew on a real aircraft, `IsOverlay=true`).
 
 | Surface | Filter | Rule |
 |---|---|---|
 | STARS blocks | `AircraftVisibility.FilterAircraft` | Hides airborne below the acquisition floor via server-stamped `BelowDisplayFloor`; otherwise shows ghosts. |
 | Radar | `ScopeCanvas.BuildFrame` calling `AircraftVisibility.FilterAircraft` | The rule above with `VisibilityContext.ShowTopDown` taken from `ScopeCanvas.ShowTopDown` (the Scope's TDM; `ScopeCanvas.DrawnVideoMaps` drops TDM-only maps the same way); the speech-bubble switches come from the preferences through `ScopeCanvas.FilterVisible`, so a ground aircraft carrying a bubble surfaces against `GroundShownAirportIdProvider`. |
 | Ground / Tower-Cab | `GroundCanvas.FilterActiveAircraft` (render + both hit-testers) | Out-the-window picture: shows real aircraft, drops **only** pure phantoms (`IsUnsupported && !IsGhostOverlay`). An overlay is a real aircraft → shown airborne or on-ground (no `IsOnGround` coupling, so no flicker at rotation); the ≤10 nm / ≤ min(ceiling, 6000 ft) AGL bound lives in `GroundRenderer.IsAirborneVisible`, not the filter. |
-| Aircraft List | `MainViewModel.IsAircraftVisible` | Hides pure phantoms, keeps overlays. |
+| Aircraft list | `MainViewModel.IsAircraftVisible` | Hides pure phantoms, keeps overlays. |
 
 **DTO position split:** the CRC **STARS** track uses the ghost's pinned position (`ac.Ghost.Latitude ?? ac.Position.Lat`), but the YAAT **SignalR** `AircraftStateDto` always sends the *real* `ac.Position` plus `IsUnsupported`/`IsGhostOverlay` booleans — so the YAAT client only ever draws the real position and handles ghosts by flag, never as a separate object.
 

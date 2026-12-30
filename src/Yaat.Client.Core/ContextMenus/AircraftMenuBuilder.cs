@@ -12,7 +12,7 @@ namespace Yaat.Client.ContextMenus;
 public static class AircraftMenuBuilder
 {
     /// <summary>The header of the submenu that holds the full command tree.</summary>
-    public const string AllCommandsHeader = "All Commands";
+    public const string AllCommandsHeader = "All commands";
 
     /// <summary>The section title over the quick commands (<see cref="SharedMenuGroups.SectionLabel"/> shows it upper case).</summary>
     public const string QuickCommandsTitle = "Quick commands";

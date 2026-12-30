@@ -79,23 +79,19 @@ public sealed partial class SimulationEngine
                 }
 
                 string dep = loaded.State.FlightPlan.Departure;
-                string? matchedAirportId = null;
                 foreach (string airportId in atcPos.Source.AutoTrackAirportIds)
                 {
                     if (NavigationDatabase.AirportIdsMatch(dep, airportId))
                     {
                         loaded.State.Track.Owner = atcPos.Owner;
                         spawnOwner = atcPos.Owner;
-                        matchedAirportId = airportId;
                         break;
                     }
                 }
 
                 if (loaded.State.Track.Owner is not null)
                 {
-                    messages.Add(
-                        $"[AutoTrack] Owned by " + $"{TrackEngine.FormatOwner(atcPos.Owner)} " + $"(autoTrackAirportIds: {matchedAirportId})"
-                    );
+                    messages.Add($"[AutoTrack] Owned by {TrackEngine.FormatOwner(atcPos.Owner)}");
                     break;
                 }
             }
@@ -122,7 +118,7 @@ public sealed partial class SimulationEngine
         {
             loaded.State.Track.Owner = owner;
             spawnOwner = owner;
-            messages.Add($"[AutoTrack] Owned by " + $"{TrackEngine.FormatOwner(owner)} " + "(autoTrackConditions)");
+            messages.Add($"[AutoTrack] Owned by {TrackEngine.FormatOwner(owner)}");
         }
         else
         {
@@ -149,9 +145,7 @@ public sealed partial class SimulationEngine
                     FireAtSeconds = fireAt,
                 }
             );
-            messages.Add(
-                $"[AutoTrack] Handoff to {targetLabel} queued (fireAt={fireAt}s, spawnDelay={spawnAt}s, handoffDelay={autoTrack.HandoffDelay}s)"
-            );
+            messages.Add($"[AutoTrack] Handoff to {targetLabel} due at {fireAt / 60}:{fireAt % 60:00}");
         }
 
         if (!string.IsNullOrEmpty(autoTrack.ScratchPad))

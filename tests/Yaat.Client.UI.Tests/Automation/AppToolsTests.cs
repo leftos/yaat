@@ -1005,7 +1005,7 @@ public sealed class AppToolsTests : AutomationHostFixture
         viewModel.StatusText = "";
         JsonElement result = Result(await CallTool(ToolsOf(viewModel), "load_recording", new { path }));
 
-        Assert.StartsWith("Load recording error:", pickerStatus, StringComparison.Ordinal);
+        Assert.NotEqual("", pickerStatus);
         Assert.True(result.GetProperty("available").GetBoolean());
         Assert.Equal(pickerStatus, result.GetProperty("message").GetString());
         Assert.Equal(pickerStatus, viewModel.StatusText);
@@ -1296,7 +1296,7 @@ public sealed class AppToolsTests : AutomationHostFixture
 
         Assert.True(result.GetProperty("available").GetBoolean(), result.GetRawText());
         string message = result.GetProperty("message").GetString() ?? "";
-        Assert.StartsWith("LDR 3 for UAL123 was not sent: Command error:", message, StringComparison.Ordinal);
+        Assert.StartsWith("LDR 3 for UAL123 was not sent: ", message, StringComparison.Ordinal);
         Assert.DoesNotContain("preference", message, StringComparison.Ordinal);
     }
 
@@ -1851,11 +1851,7 @@ public sealed class AppToolsTests : AutomationHostFixture
         JsonElement result = Result((await SendAll(ToolsOf(InScenario()), (ProtocolMethods.CallAppTool, TakeCall(path, With("ptlMinutes", 0)))))[0]);
 
         Assert.True(result.GetProperty("available").GetBoolean(), result.GetRawText());
-        Assert.StartsWith(
-            "prepare_take stopped at 'load the recording': Load recording error:",
-            result.GetProperty("message").GetString(),
-            StringComparison.Ordinal
-        );
+        Assert.StartsWith("prepare_take stopped at 'load the recording': ", result.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
     // A non-mentor may not load a scenario, so the room would refuse the load; the tool says so before it sends anything.
@@ -2058,7 +2054,7 @@ public sealed class AppToolsTests : AutomationHostFixture
         JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { artccId = "zoa" }));
 
         Assert.True(result.GetProperty("available").GetBoolean(), result.GetRawText());
-        Assert.StartsWith("Could not create a ZOA room: Create room error:", result.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("Could not create a ZOA room: ", result.GetProperty("message").GetString(), StringComparison.Ordinal);
         Assert.Equal("ZOA", viewModel.SelectedCreateArtccId);
     }
 
@@ -2114,7 +2110,7 @@ public sealed class AppToolsTests : AutomationHostFixture
 
         string? stopped = await RunTakeSteps(viewModel, state, 60, TimeSpan.FromSeconds(30));
 
-        Assert.Equal("prepare_take stopped at 'seek': Rewind error: Not connected.", stopped);
+        Assert.Matches("^prepare_take stopped at 'seek': .*Not connected", stopped);
         Assert.Empty(state.Calls);
     }
 

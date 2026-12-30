@@ -4,12 +4,12 @@ UAL402 · B738 [disabled]
 Command…
 Note…
 ---
-Favorite Commands
+Favorite commands
   (no items) [disabled]
-All Commands
+All commands
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···

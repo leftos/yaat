@@ -56,7 +56,7 @@ public partial class ScopeView
         if (AcceptsFlightCommands(ac))
         {
             string callsign = context.Callsign;
-            items.Add(CanvasMenuItems.DrawRoute("Draw route", () => vm.EnterDrawRoute(callsign)));
+            items.Add(CanvasMenuItems.DrawRoute("Draw route…", () => vm.EnterDrawRoute(callsign)));
         }
     }
 
@@ -182,7 +182,7 @@ public partial class ScopeView
         _routeWaypointMenu = menu;
     }
 
-    // The waypoint's menu: its name, then Confirm route, Delete waypoint, Delete waypoints after (not on the last
+    // The waypoint's menu: its name, then Send route, Delete waypoint, Delete waypoints after (not on the last
     // waypoint) and Cancel route.
     private static ContextMenu BuildWaypointMenu(ScopeViewModel vm, IReadOnlyList<DrawnWaypoint> waypoints, int index)
     {
@@ -197,7 +197,7 @@ public partial class ScopeView
             }
         );
         menu.Items.Add(new Separator());
-        menu.Items.Add(RouteMenuItem("Confirm route", () => _ = vm.ConfirmDrawRouteAsync()));
+        menu.Items.Add(RouteMenuItem("Send route", () => _ = vm.ConfirmDrawRouteAsync()));
         menu.Items.Add(RouteMenuItem("Delete waypoint", () => route.RemoveAt(index)));
         if (index < (waypoints.Count - 1))
         {

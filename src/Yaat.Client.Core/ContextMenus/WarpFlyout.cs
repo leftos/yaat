@@ -131,7 +131,7 @@ internal static partial class WarpFlyout
     private static InlineBoxSpec HeadingSpec(IMenuAircraft aircraft, Func<bool> filledAfter)
     {
         string present = PresentHeading(aircraft);
-        var blank = new BlankField(filledAfter, Kept(present), $"left out: the sim keeps {present}");
+        var blank = new BlankField(filledAfter, Kept(present), $"unchanged: {present}");
         return FieldSpec("Heading (magnetic)", $"keep {present}", HeadingBoxName, text => ReadField(text, blank, ReadHeading));
     }
 
@@ -141,10 +141,8 @@ internal static partial class WarpFlyout
         InlineBoxReading beforeFilled =
             (PresentAltitudeHundreds(aircraft) is { } hundreds)
                 ? Kept(hundreds)
-                : InlineBoxReading.Refuses(
-                    $"Blank before a filled field, and the present {feet} ft has no word the sim reads as it: type an altitude"
-                );
-        var blank = new BlankField(filledAfter, beforeFilled, $"left out: the sim keeps {feet} ft");
+                : InlineBoxReading.Refuses($"Type an altitude: the present {feet} ft cannot be sent for you");
+        var blank = new BlankField(filledAfter, beforeFilled, $"unchanged: {feet} ft");
         string placeholder = $"keep {AltitudeFlyout.PresentText(aircraft.AltitudeFeet)}";
         return FieldSpec("Altitude (hundreds, feet or FL)", placeholder, AltitudeBoxName, text => ReadField(text, blank, ReadAltitude));
     }
@@ -152,7 +150,7 @@ internal static partial class WarpFlyout
     private static InlineBoxSpec SpeedSpec(IMenuAircraft aircraft, Func<bool> filledAfter)
     {
         string present = PresentSpeed(aircraft);
-        var blank = new BlankField(filledAfter, Kept(present), $"left out: the sim keeps {present} kt");
+        var blank = new BlankField(filledAfter, Kept(present), $"unchanged: {present} kt");
         return FieldSpec("Speed (knots IAS)", $"keep {present}", SpeedBoxName, text => ReadField(text, blank, ReadSpeed));
     }
 
@@ -204,7 +202,7 @@ internal static partial class WarpFlyout
             return null;
         }
 
-        return string.Create(CultureInfo.InvariantCulture, $"{distance} NM on the {radial:D3}° radial of {anchor} (magnetic)");
+        return string.Create(CultureInfo.InvariantCulture, $"{distance} nm on the {radial:D3}° radial of {anchor} (magnetic)");
     }
 
     /// <summary>
@@ -230,8 +228,7 @@ internal static partial class WarpFlyout
     }
 
     /// <summary>A blank field's present value put in the command, with the line saying why.</summary>
-    private static InlineBoxReading Kept(string word) =>
-        InlineBoxReading.Keeps(word, $"kept: {word} sent in its place, since a gap would shift the slots");
+    private static InlineBoxReading Kept(string word) => InlineBoxReading.Keeps(word, $"unchanged: sends the present {word}");
 
     /// <summary>A typed heading (<see cref="FixValueFlyout.ParseHeading"/>) as three digits.</summary>
     private static InlineBoxReading ReadHeading(string text)

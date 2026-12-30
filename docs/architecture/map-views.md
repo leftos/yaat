@@ -1,6 +1,6 @@
 # Map views — tasks, tests and footguns
 
-The Radar Scope and the Ground View, the top-down maps drawn with SkiaSharp over a shared canvas base: datablocks, video maps, taxi-route overlays and map tools.
+The Radar Scope and the ground view, the top-down maps drawn with SkiaSharp over a shared canvas base: datablocks, video maps, taxi-route overlays and map tools.
 
 ## Subsystem docs
 

@@ -9,7 +9,7 @@ strip row 2: Approach: hold.pattern
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -158,7 +158,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from AAL211
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

@@ -366,14 +366,14 @@ public partial class MainViewModel
             }
             else
             {
-                StatusText = result.Message ?? "Weather load failed";
+                StatusText = result.Message ?? FailureText.CouldNot("load the weather", reason: null);
                 _log.WeatherLoadFailed(result.Message);
             }
         }
         catch (Exception ex)
         {
             _log.WeatherLoadError(ex);
-            StatusText = $"Weather error: {ex.Message}";
+            StatusText = FailureText.CouldNot("load the weather", ex);
         }
     }
 
@@ -400,14 +400,14 @@ public partial class MainViewModel
             }
             else
             {
-                StatusText = result.Message ?? "Weather load failed";
+                StatusText = result.Message ?? FailureText.CouldNot("load the weather", reason: null);
                 _log.WeatherLoadFailed(result.Message);
             }
         }
         catch (Exception ex)
         {
             _log.WeatherLoadError(ex);
-            StatusText = $"Weather error: {ex.Message}";
+            StatusText = FailureText.CouldNot("load the weather", ex);
         }
     }
 
@@ -416,7 +416,7 @@ public partial class MainViewModel
     {
         try
         {
-            StatusText = "Fetching live weather...";
+            StatusText = "Fetching live weather…";
             string artccId = _preferences.ArtccId;
             IReadOnlyList<string> airportIds = ArtccAirportResolver.ChooseLiveWeatherAirports(
                 await _airportResolver.GetAirportIdsAsync(artccId),
@@ -424,7 +424,7 @@ public partial class MainViewModel
             );
             if (airportIds.Count == 0)
             {
-                StatusText = "No airports found for ARTCC";
+                StatusText = $"Could not load live weather: no airports found for {artccId}.";
                 return;
             }
 
@@ -434,7 +434,7 @@ public partial class MainViewModel
             WeatherProfile? profile = await BuildLiveWeatherBesideGridAsync(artccId, airportIds, gridTask, gridCancel);
             if (profile is null)
             {
-                StatusText = "Failed to fetch live weather data";
+                StatusText = "Could not load live weather: no weather data came back. Try again, or load a weather file.";
                 return;
             }
 
@@ -449,7 +449,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.LiveWeatherError(ex);
-            StatusText = $"Live weather error: {ex.Message}";
+            StatusText = FailureText.CouldNot("load live weather", ex);
         }
     }
 
@@ -474,7 +474,7 @@ public partial class MainViewModel
         }
         else
         {
-            StatusText = result.Message ?? "Live weather load failed";
+            StatusText = result.Message ?? FailureText.CouldNot("load live weather", reason: null);
             _log.LiveWeatherLoadFailed(result.Message);
         }
     }
@@ -735,7 +735,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ClearWeatherError(ex);
-            StatusText = $"Weather error: {ex.Message}";
+            StatusText = FailureText.CouldNot("clear the weather", ex);
         }
     }
 
@@ -788,7 +788,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.SaveWeatherError(ex);
-            StatusText = $"Save error: {ex.Message}";
+            StatusText = FailureText.CouldNot("save the weather", ex);
         }
     }
 

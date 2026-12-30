@@ -82,7 +82,7 @@ public class ClientMenuHostTests
         // Not connected to a server, so the send throws; the host shows it rather than letting it escape the click.
         await host.SendAsync("AAL123", "FH 270", "AB");
 
-        Assert.StartsWith("Command error:", main.StatusText);
+        Assert.Equal(NotSent.Command, main.StatusText);
     }
 
     [AvaloniaFact]
@@ -400,7 +400,7 @@ public class ClientMenuHostTests
             else
             {
                 Assert.Null(rejection);
-                Assert.StartsWith("Command error:", main.StatusText);
+                Assert.Equal(NotSent.Command, main.StatusText);
             }
         }
         finally

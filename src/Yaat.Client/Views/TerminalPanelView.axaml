@@ -62,7 +62,7 @@
             <TextBox
               x:Name="TerminalSearchBox"
               Text="{Binding TerminalSearchText, Mode=TwoWay}"
-              PlaceholderText="Filter..."
+              PlaceholderText="Filter…"
               FontSize="{DynamicResource UiFontSizeSmall}"
               Padding="4,1"
               MinHeight="0"
@@ -96,63 +96,63 @@
               Classes="terminal-chip"
               IsChecked="{Binding ShowCommandEntries}"
               Content="CMD"
-              ToolTip.Tip="Show commands. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows commands. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="RspToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowResponseEntries}"
               Content="RSP"
-              ToolTip.Tip="Show responses. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows responses. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="SysToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowSystemEntries}"
               Content="SYS"
-              ToolTip.Tip="Show system messages. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows system messages. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="SayToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowSayEntries}"
               Content="SAY"
-              ToolTip.Tip="Show pilot/SAY transmissions. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows pilot/SAY transmissions. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="WrnToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowWarningEntries}"
               Content="WRN"
-              ToolTip.Tip="Show warnings. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows warnings. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="ErrToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowErrorEntries}"
               Content="ERR"
-              ToolTip.Tip="Show errors. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows errors. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="ChatToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowChatEntries}"
               Content="CHAT"
-              ToolTip.Tip="Show chat. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows chat. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="TdlsToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowTdlsEntries}"
               Content="TDLS"
-              ToolTip.Tip="Show vTDLS PDC broadcasts. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows vTDLS PDC broadcasts. Shift+Click shows only these; again brings the rest back."
             />
             <ToggleButton
               x:Name="StripToggle"
               Classes="terminal-chip"
               IsChecked="{Binding ShowStripEntries}"
               Content="STRP"
-              ToolTip.Tip="Show flight-strip commands and feedback. Shift+Click: solo (toggle to restore)."
+              ToolTip.Tip="Shows flight-strip commands and feedback. Shift+Click shows only these; again brings the rest back."
             />
           </StackPanel>
         </Grid>

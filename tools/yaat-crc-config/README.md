@@ -1,6 +1,6 @@
 # yaat-crc-config
 
-Tiny standalone tool that adds YAAT server entries to CRC's `DevEnvironments.json`. Equivalent to `Tools → Configure CRC Environments` in the full YAAT client, but distributed as a single small binary so students who only need to point CRC at YAAT don't have to install the full client or vStrips.
+Tiny standalone tool that adds YAAT server entries to CRC's `DevEnvironments.json`. Equivalent to `Tools → Configure CRC environments` in the full YAAT client, but distributed as a single small binary so students who only need to point CRC at YAAT don't have to install the full client or vStrips.
 
 ## What it does
 
@@ -19,7 +19,7 @@ The tool is **idempotent**: running it twice is safe — the second run will tel
 
 If you run a YAAT server yourself, add its entry to `DevEnvironments.json` by hand (see [Reverting](#reverting) for the file's location) — the tool only configures the hosted server.
 
-The full YAAT app (`Tools → Configure CRC Environments`) and the `Setup-CrcEnvironment.ps1` PowerShell script all use the **same** entry list, sourced from `docs/crc-environments.json` in this repo.
+The full YAAT app (`Tools → Configure CRC environments`) and the `Setup-CrcEnvironment.ps1` PowerShell script all use the **same** entry list, sourced from `docs/crc-environments.json` in this repo.
 
 ## Download
 

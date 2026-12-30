@@ -529,6 +529,6 @@ public partial class DirectToFlyoutTests
         return new LatLon(lat, lon);
     }
 
-    [GeneratedRegex(@"^\d+ NM · \d{3}°$")]
+    [GeneratedRegex(@"^\d+ nm · \d{3}°$")]
     private static partial Regex DistanceAndBearing();
 }

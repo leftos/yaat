@@ -78,7 +78,7 @@ internal static class EuroScopeRunwayFlyout
         menu.Items.Add(
             new MenuItem
             {
-                Header = "(For other airports: type 'RWY 28L' in the command bar)",
+                Header = "(For another airport, type RWY 28L in the command input)",
                 IsEnabled = false,
                 FontStyle = FontStyle.Italic,
             }

@@ -914,7 +914,7 @@ These mutate ASDE-X display state only; they never change the underlying scenari
 | `TAXI D @NEW1` (OAK, from the E exit) | A clearance whose taxiways do not join up is taxied as far as it goes: E does not meet D (C joins them), so the aircraft holds short of C on E and the response notes `[Holding short of C: route to @NEW1 needs C, not in clearance]`. Continue with a `TAXI` that includes C (`TAXI C D @NEW1`); `RES` and `CROSS` are refused there. See [Incomplete clearances](#incomplete-clearances) below. |
 | `RWY 28R TAXI F C HS 33` (OAK, from OLD1) | F and C never reach 28R; B does, off the east end of C. The aircraft taxis F and C (holding short of 33 on the way) and holds short of B: `[Holding short of B: route to RWY 28R needs B, not in clearance]`. |
 | `TAXI M4 M1 A A1 RWY 1R` (from a gate or mid-lane) | When the **first** taxiway is a parallel ramp taxilane the ground map does not connect to the aircraft's own lane (SFO Terminal 1: M3 / M4 / M5 share one ramp with no painted connectors, and M4 only joins M1), the pilot cuts straight across the apron onto that lane and taxis the clearance as issued — from a gate whose alley opens onto M3, or while already rolling on M3. Only a lane with the same letter prefix (`M3` → `M4`, `M5`) within ~450 ft, with no runway and no other taxiway between, qualifies; a taxiway across the field or across a runway is still rejected with `Cannot taxi via …`. A gate-adjacent lane that is *not* such a sibling lane is omitted with the warning `unable via K — no ramp connection from the gate; taxiing via M3`. |
-| `TAXI #42 #18 #95` | Taxi via exact node IDs (used by draw route; see Ground View debug overlay). Consecutive adjacent nodes pin the route to those exact edges. Leading nodes the aircraft has already taxied past are dropped — a route drawn while the aircraft keeps moving starts from where it actually is, not where it was when you began drawing. |
+| `TAXI #42 #18 #95` | Taxi via exact node IDs (used by draw route; see ground view debug overlay). Consecutive adjacent nodes pin the route to those exact edges. Leading nodes the aircraft has already taxied past are dropped — a route drawn while the aircraft keeps moving starts from where it actually is, not where it was when you began drawing. |
 | `TAXI A #42 B` | Mixed: walk taxiway A, A* to node 42, walk taxiway B |
 | `TAXI >A B <C D` | Taxi via A, B, C, D with turn-direction hints: right onto A, left onto C (the `>`/`<` glyph biases which way the aircraft turns onto that taxiway) |
 | `TAXI 28R G D` | Taxi **along** runway 28R, then taxiways G, D — a runway named as a path segment is taxied along its centerline (e.g. back-taxi). The aircraft taxis straight onto the cleared runway; a *different* runway the route crosses still holds short. Adding `HS` for the same runway (`TAXI F 33 D HS 33`) overrides the straight-on entry: the aircraft holds short at every 33 boundary on the route until each is cleared (`CROSS 33`), then proceeds onto/along it. |
@@ -1019,7 +1019,7 @@ A `PUSH` queued behind a `WAIT`, a condition or an earlier block is read back wh
 | `(taxiway <X> is <n> ft away; long push)` | `PUSH <X> …` tows more than 500 ft across the ramp before the aircraft is lined up on X — accepted, but check the taxiway name. |
 | `(<facing> is <n> ft away; facing only)` | The facing taxiway's junction with X is more than 1,500 ft from where the push ends, so it only chose which way the nose points along X; the push ends at the exit. |
 
-A spot is not a stand, so a completed `PUSH $spot` leaves the aircraft **holding after pushback** rather than at parking: the Aircraft List reads "holding position", the aircraft no longer names the gate it was pushed off, and a further `PUSH` or `PUSHM` is accepted from there without a `TAXI` in between. `PUSH @<gate>` parks it, as a push onto a stand should.
+A spot is not a stand, so a completed `PUSH $spot` leaves the aircraft **holding after pushback** rather than at parking: the aircraft list reads "holding position", the aircraft no longer names the gate it was pushed off, and a further `PUSH` or `PUSHM` is accepted from there without a `TAXI` in between. `PUSH @<gate>` parks it, as a push onto a stand should.
 
 `PUSHM <target> <target> …` chains two or more targets into one tug move (`PUSHM $6A $6B`, `PUSHM @D5 #503 $5A FACE E`): the same `$spot` / `@gate` / `#node` tokens `WARPG` takes, and an optional final `FACE`/`TAIL` for the last target (not a gate). A single target is plain `PUSH`, except under tow (below). With no target it is refused. Every point before the last is a waypoint for the tug.
 
@@ -1059,7 +1059,7 @@ While the stand push-off of a `PUSH` is still running — the short straight pus
 
 Once a turn has begun the amendment is rejected with `Unable, pushback turn in progress`; a push to a gate is never amended (`Unable, a pushback to a stand keeps the stand's heading`); a `PUSHM` carries no amendment, and a `PUSH FACE`/`PUSH TAIL` during a `PUSHP` tow is refused `Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`. Any other `PUSH` during a tow is rejected (`only face/tail amendment accepted during pushback`; a `PUSHP` gets its own refusal, above) — redirect the tug with `PUSHM` (one target is enough), or `TAXI` out of it.
 
-A `TAXI`, `TAXIAUTO`, `RTAXI`, `AIRTAXI`, `LAND` or `PUSHM` that clears a tow still moving does not stop it dead: the tug brakes it to rest at 1 kt/s (about 5 s and 21 ft from 5 kt) along the way it was moving, the Aircraft List keeps showing "Pushback", and the new command starts from rest with no pause. During that brake `HOLD` reads back "during pushback", `RES` is accepted, any `PUSH` or `PUSHP` is refused (`Unable, tug stopping`), a `PUSHM` is planned from where the tow will stop, and a taxi's follow-ups (`HS`, `CROSS`, `SPD`, `FOLLOWG`) are answered as the taxi's. `DEL` mid-tow still stops it dead, and `WARP`/`WARPG` take the tug off at once.
+A `TAXI`, `TAXIAUTO`, `RTAXI`, `AIRTAXI`, `LAND` or `PUSHM` that clears a tow still moving does not stop it dead: the tug brakes it to rest at 1 kt/s (about 5 s and 21 ft from 5 kt) along the way it was moving, the aircraft list keeps showing "Pushback", and the new command starts from rest with no pause. During that brake `HOLD` reads back "during pushback", `RES` is accepted, any `PUSH` or `PUSHP` is refused (`Unable, tug stopping`), a `PUSHM` is planned from where the tow will stop, and a taxi's follow-ups (`HS`, `CROSS`, `SPD`, `FOLLOWG`) are answered as the taxi's. `DEL` mid-tow still stops it dead, and `WARP`/`WARPG` take the tug off at once.
 
 Where two runways cross, a taxi **along** one holds short of the other at a holding position on the runway itself (SFO, along 1L across 28R); `CROSS`, `HS` and auto-cross treat it as any other crossing. The ground view's menus do not offer these positions, so type the `HS`.
 
@@ -2015,7 +2015,7 @@ The leg keywords are the same whether arming or cancelling — `BASE`, `FINAL`, 
 
 **Approach scoring:** When an aircraft completes an approach, the terminal shows an approach report evaluating the quality of the approach setup. Scored criteria include intercept angle (judged by the pilot's capture rule: the smaller of the heading against the final approach course and, on a straight-in, the heading and the assigned heading against the runway number; the report shows the angle against the course, and the establishment line adds "(N° by the runway number)" when the judged angle is at least 1° smaller), the minimum intercept distance (only for an aircraft vectored onto the final approach course; a final reached through the published procedure or a direct-to records the distance but is not graded on it; a `JFAC`/`JLOC` join captured with no approach clearance in force is graded on neither angle nor distance), the glideslope deviation as the aircraft crosses the final approach fix (on a visual, at the FAF's distance; measured from the cleared final approach course, so an offset course such as KDCA 19 is graded too; an `EF` sidestep to a parallel before the fix moves the report to the new runway), and on a vectored ILS or GLS the altitude where it joins the final course (more than one dot above the glideslope, or more than 100 ft under the chart's glideslope intercept altitude, each costs two demerits on top of the FAF term; visuals, pattern traffic and a `JFAC`/`JLOC` join with no approach clearance are not graded on it), final approach speed, and stabilization. The report's "GS @ FAF" column shows that deviation and "GS @ intercept" the one at the join; the landing line adds ", GS +500ft above at the intercept" (or below) when it was graded. An approach that never reached the FAF has no glideslope sample and gets no letter grade unless its intercept was breached (then it is graded on the intercept alone, a D): its Grade and "GS @ FAF" read "n/a", the landing line reads "Grade: n/a (GS n/a)", and the overall grade leaves it out.
 
-The approach outcomes table in **Scenario > Session Report** lists every approach report from the session, with its GS @ intercept and GS @ FAF columns.
+The approach outcomes table in **Scenario > Session report** lists every approach report from the session, with its GS @ intercept and GS @ FAF columns.
 
 ### Direct To (DCT)
 
@@ -2226,7 +2226,7 @@ YAAT carries the DoD **AP/1B** routes: 648 IR/VR/SR training routes and 247 AR r
 
 **One-way.** AP/1B routes prohibit course reversals, so an aircraft joins at the published entry point (or the first point still ahead of it), and a `DCT` back to a point it has already passed is rejected.
 
-The protected corridor either side of the centerline is drawn on the radar under **Show nav route**, and the Aircraft List's **MTR** column shows the route and its current block in controller shorthand (`IR149 050B060`).
+The protected corridor either side of the centerline is drawn on the radar under **Show nav route**, and the aircraft list's **MTR** column shows the route and its current block in controller shorthand (`IR149 050B060`).
 
 ### Speed Management
 
@@ -2696,7 +2696,7 @@ on the aircraft when warning bubbles are enabled — when the departure **depart
 expires (late), **departs before** the window opens (early), or is **still holding for release** when
 the window expires. Rejected if the aircraft is already airborne (nothing to release).
 
-While a window is active, the **Aircraft List** "Info" column shows a live amber `CFR M:SS` countdown badge for that departure (turning red `CFR EXP` past the window); while it is on the ground, the aircraft's right-click menu (radar / ground / list) also shows a **Check release window** icon in its icon strip that runs `CFR CHECK`.
+While a window is active, the **aircraft list** "Info" column shows a live amber `CFR M:SS` countdown badge for that departure (turning red `CFR EXP` past the window); while it is on the ground, the aircraft's right-click menu (radar / ground / list) also shows a **Check release window** icon in its icon strip that runs `CFR CHECK`.
 
 ### Timer (TIMER / TMR)
 
@@ -2901,7 +2901,7 @@ The radar / Tower Cab datablock shows a trailing `*` on the callsign while a del
 
 `NODEL` as a bare verb is distinct from the `NODEL` *modifier* on `CLAND` / `LAND` / `TAXI` / `EL` / `ER` / `EXIT`. The modifier sets `AutoDeleteExempt` at the time those commands are issued; the bare verb does the same plus strips every queued delete block.
 
-Both forms also mark the aircraft as kept by the controller, which is the only thing that exempts it from the session's departure auto-delete distance (Settings › Scenario defaults › *Auto-delete departures beyond (nm)*, or *Delete departures beyond (nm)* in the session flyout).
+Both forms also mark the aircraft as kept by the controller, which is the only thing that exempts it from the session's departure auto-delete distance (Settings › Scenario defaults › *Auto-delete departures beyond (nm)*, or *Delete departures beyond (nm)* in the Session settings panel).
 
 That setting removes an airborne departure from the primary airport once it is farther than the set distance, tracked or not and whatever the arrival auto-delete mode. A plain `AutoDeleteExempt` does not protect it, because spawn sets that flag on every aircraft that starts on the ground.
 
@@ -2950,9 +2950,9 @@ Trailing tokens are matched left-to-right against `heading → altitude → spee
 
 So `WARP SJC 5000` sets altitude 5,000 ft (the value can't be a heading), and `WARP SJC 270` sets heading 270 (any value 1–360 is taken as a heading first). To set altitude alone in heading-overlap range, use full feet (e.g., `WARP SJC 5000`) rather than shorthand (`50`).
 
-**WARPG** accepts two taxiway names (finds their intersection), a node reference (`#nodeId`), a parking (`@parking`), or a taxi spot (`$spot`) — matching the `@`/`$` prefixes used by `TAXI`/`PUSH`. Use the Ground View debug overlay (Ctrl+D) to find node IDs.
+**WARPG** accepts two taxiway names (finds their intersection), a node reference (`#nodeId`), a parking (`@parking`), or a taxi spot (`$spot`) — matching the `@`/`$` prefixes used by `TAXI`/`PUSH`. Use the ground view debug overlay (Ctrl+D) to find node IDs.
 
-A warp onto a **gate or helipad** parks the aircraft at that stand: it comes to rest on the stand's nose-in heading, the Aircraft List names the stand, and `PUSH` is accepted straight away — the same state a scenario spawn or a taxi-in produces. `LUAW` and `CTO` are refused there, as at any stand. Every other target — a taxi spot, a taxiway intersection, a node on the pavement — leaves the aircraft holding in position with no stand, so a warp off a gate also clears the stand it was on.
+A warp onto a **gate or helipad** parks the aircraft at that stand: it comes to rest on the stand's nose-in heading, the aircraft list names the stand, and `PUSH` is accepted straight away — the same state a scenario spawn or a taxi-in produces. `LUAW` and `CTO` are refused there, as at any stand. Every other target — a taxi spot, a taxiway intersection, a node on the pavement — leaves the aircraft holding in position with no stand, so a warp off a gate also clears the stand it was on.
 
 ### Say Commands
 

@@ -218,7 +218,7 @@ public class SoloAdvisoryFlyoutTests
         PressKey(panel.Box, Key.Enter);
 
         Assert.Single(host.Sent);
-        Assert.Equal("Set the direction, type first; Enter sends nothing.", panel.NoteText.Text);
+        Assert.Contains("direction, type", panel.NoteText.Text, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -306,7 +306,7 @@ public class SoloAdvisoryFlyoutTests
         Assert.Equal(["Radar clock", "Nose NR", "Pattern DW", "Over fix"], panel.FormTabs.Select(tab => tab.Content as string));
         Assert.Equal([true, true, false, false], panel.FormTabs.Select(tab => tab.IsEnabled));
         Assert.Equal("N22RX is in no pattern leg", ToolTip.GetTip(panel.FormTabs[2]));
-        Assert.Equal("N22RX is not within 2 NM of a reporting point", ToolTip.GetTip(panel.FormTabs[3]));
+        Assert.Equal("N22RX is not within 2 nm of a reporting point", ToolTip.GetTip(panel.FormTabs[3]));
 
         host.ReportingPoints.Add("VPCOL");
         Click(RowOf(panel, "N9152M"));

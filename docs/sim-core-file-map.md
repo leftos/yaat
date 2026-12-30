@@ -122,7 +122,7 @@ HeadingTurnPreview.cs          # Static: the turn onto the assigned heading as t
 GeoMath.cs                     # Static: DistanceNm (haversine), BearingTo, TurnHeadingToward, GenerateArcPoints (RF/AF), PointInRing (even-odd ray-cast)
                                # Each primary function has scalar (double, double, double, double) and LatLon (LatLon, LatLon) overloads
                                # FootOfPerpendicular returns (LatLon Foot, double AlongNm, bool Clamped)
-ClientKind.cs                  # Static constants: Main / VStrips / VTdls identify which YAAT app a SignalR client is running; TowerCab marks a Tower Cab 3D viewer listed in Room Members from the CRC hub. DisplayName() labels one on its own (Room Members badge); DisplaySuffix() appends to a sentence.
+ClientKind.cs                  # Static constants: Main / VStrips / VTdls identify which YAAT app a SignalR client is running; TowerCab marks a Tower Cab 3D viewer listed in Room members from the CRC hub. DisplayName() labels one on its own (Room members badge); DisplaySuffix() appends to a sentence.
 ClientVersions.cs              # Compares client version strings for the server's version gate. Numeric major.minor.patch only — the -beta suffix carries no ordering. Fails open on anything unparseable.
                                # Sent on CreateRoom/JoinRoom; stored in RoomMember.Kind; DisplaySuffix appends e.g.
                                # " (Flight Strips)" / " (vTDLS)" to terminal-broadcast verbs ("joined the room (vTDLS)").
@@ -157,7 +157,7 @@ Situation/AircraftSituationState.cs # Satellite: the stored situation, the last 
 Situation/SituationFlags.cs # [Flags] inputs for the quick-list visibility rules (nearing the departure bar, holding short of the departure runway, inside the FAF, rollout decelerating, field / traffic in sight, cleared for takeoff, past V1, cleared for the approach with descent, given an EAPP, established on the expected final, a deferred approach clearance pending); append-only bits
 Situation/ExpectedFinalGeometry.cs # IsEstablished(…): whether an airborne aircraft is established on the final course of its expected approach by geometry alone (course offset, track, outside the FAF within the localizer range, altitude floor, nearer this course than another aligned runway's); the input of SituationFlags.EstablishedOnExpectedFinal
 Situation/SituationFlagCalculator.cs # Compute(ac, situation, previous, …) → SituationFlags and NextCrossingRunway(ac, situation, groundLayout, activeRunways) → the runway, by its active end, whose bar is the next uncleared one on the taxi route (null while a previous runway is not yet crossed, §3-7-2.c), once a second in the Situation step; the latches and bands read the previous flags
-AircraftStatusDescriber.cs     # Pure AircraftState→text projection for the Aircraft List "Info" column.
+AircraftStatusDescriber.cs     # Pure AircraftState→text projection for the aircraft list "Info" column.
                                # Describe(AircraftState) / Describe(AircraftStatusView); server computes once
                                # per broadcast → AircraftDto.SmartStatus (client just displays it), TickRecorder
                                # calls it too. One implementation so all surfaces agree. AircraftStatusView carries DepartureIntent and CircuitEnd (enum)

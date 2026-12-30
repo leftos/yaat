@@ -158,7 +158,7 @@ the SignalR `AircraftUpdated` / `AircraftSpawned` deserialization.
 - **`Targets` is get-only and restored in place.** `AircraftState.Targets` is `{ get; }` (`AircraftState.cs`). It cannot be reassigned from a snapshot — restore mutates the existing instance via the static `ControlTargets.RestoreFrom(dto, ac.Targets)` (`AircraftState.cs`, `ControlTargets.cs`).
 
   The same in-place pattern applies to the get-only lists: `NavigationRoute` restores with `Clear()` + `Add` per element (`ControlTargets.cs`), and `PositionHistory` / `DeferredDispatches` are appended into the existing list in `FromSnapshot`. By contrast the satellites are reassigned wholesale (`FlightPlan = AircraftFlightPlan.FromSnapshot(dto.FlightPlan)`, etc.).
-- **Two `AircraftType` fields, different drivers.** `AircraftState.AircraftType` (`AircraftState.cs`) is the **physical** type — fixed at spawn, drives physics/performance, the Tower Cab datablock, and the operator Aircraft List. `AircraftFlightPlan.AircraftType` (`AircraftFlightPlan.cs`) is the **filed** type — mutable by instructor amendment, displayed by STARS/ASDE-X/strips/ERAM/the FP editor.
+- **Two `AircraftType` fields, different drivers.** `AircraftState.AircraftType` (`AircraftState.cs`) is the **physical** type — fixed at spawn, drives physics/performance, the Tower Cab datablock, and the operator aircraft list. `AircraftFlightPlan.AircraftType` (`AircraftFlightPlan.cs`) is the **filed** type — mutable by instructor amendment, displayed by STARS/ASDE-X/strips/ERAM/the FP editor.
 
   They intentionally do **not** cross-fill. Both expose a `BaseAircraftType` that strips the `H/`/`J/`/`S/` wake prefix via `AircraftState.StripTypePrefix` (`AircraftState.cs`).
 
@@ -204,7 +204,7 @@ the SignalR `AircraftUpdated` / `AircraftSpawned` deserialization.
   them as read-only — mutating one outside the `_lock` races the tick loop.
 - **`Targets` cannot be reassigned.** It is `{ get; }` and is restored via `ControlTargets.RestoreFrom(dto, ac.Targets)` mutating in place. The same
   applies to the get-only lists (`NavigationRoute`, `PositionHistory`, `DeferredDispatches`), which restore via `Clear()` + `Add`.
-- **Two `AircraftType` fields with different drivers.** `AircraftState.AircraftType` is physical (fixed at spawn → physics/Tower Cab/Aircraft List);
+- **Two `AircraftType` fields with different drivers.** `AircraftState.AircraftType` is physical (fixed at spawn → physics/Tower Cab/aircraft list);
   `AircraftFlightPlan.AircraftType` is filed (mutable by amendment → STARS/ASDE-X/strips/ERAM/FP editor). They do not cross-fill. `BaseAircraftType`
   strips the wake prefix.
 - **Per-tick drain lists are an outbox, not durable state.** `PendingWarnings`, `PendingNotifications`, `PendingPilotSpeech`,

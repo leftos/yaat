@@ -1084,10 +1084,10 @@ public partial class CommandInputController : ObservableObject
 
         TryAddCondition("LV", "Level at {altitude} — trigger at altitude", partial, text, parsed);
         TryAddCondition("AT", "At {fix/FR/FRD} — trigger at fix, radial, or FRD point", partial, text, parsed);
-        TryAddCondition("ATFN", "At fix nautical miles {distance} — trigger at distance from fix", partial, text, parsed);
+        TryAddCondition("ATFN", "On final {distance} — trigger inside that many nm of the assigned runway's threshold", partial, text, parsed);
         TryAddCondition("ONHO", "On handoff — trigger when handoff is accepted", partial, text, parsed);
         TryAddCondition("GIVEWAY", "Give way to {callsign} — delay until target passes", partial, text, parsed);
-        TryAddCondition("BEHIND", "Behind {callsign} — alias for give way", partial, text, parsed);
+        TryAddCondition("BEHIND", "Behind {callsign} — same as GIVEWAY", partial, text, parsed);
     }
 
     private void TryAddCondition(string keyword, string description, string partial, string text, CommandInputParseResult parsed)

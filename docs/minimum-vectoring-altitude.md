@@ -75,7 +75,7 @@ All client-side, reading `MvaDatabase.Default` + the aircraft snapshot — no se
   With the pointer on an airborne aircraft's target (`AircraftUnder`), the row whose ring and band (`SectorSlice.Holds`) hold the aircraft is drawn in inverse video; on a shared boundary the
   higher slice wins, and an aircraft on the ground highlights nothing. The box flips left/above the pointer near the right/bottom edge (`MvaLabelOrigin`). Threaded through the render
   snapshot (`MvaHover`, a list of `ScopeMvaLine` plus the highlight index) like `HoveredFixName`. `OnKeyDown`/`OnKeyUp` also track Ctrl, so pressing or
-  releasing it shows or clears the label without moving the pointer. The Ground View's Ctrl node label
+  releasing it shows or clears the label without moving the pointer. The ground view's Ctrl node label
   (`docs/ground-rendering.md`) shows only the MVA line, as before.
 
 ## Not yet wired: automated evaluation

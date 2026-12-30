@@ -22,17 +22,10 @@ public partial class MainViewModel
     // The word that unpins one band value: .scope hist auto, .scope vector auto.
     private const string ScopeUnpinWord = "auto";
 
-    private static string ScopeUsageFor(ScopeViewModel scope) =>
-        $"Usage: .scope range <{RangeLimitsOf(scope)}> | .scope brite <group> <value>"
-        + " | .scope map <id> <on|off> | .scope db <item> <value>"
-        + " | .scope pref <save|saveas|load|rename|delete> | .scope profile <stars|eram|mixed> | .scope datablock <default|euroscope>"
-        + $" | .scope others <full|partial> | .scope auto | .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|own|all|auto> | .scope hist {ScopeHistRange}"
-        + " | .scope rings <jring|cone> <size> <callsign> | .scope rings <dri5|dri3> <callsign> | .scope rings clear [callsign]"
-        + " | .scope tdm <on|off> | .scope ptl <callsign> | .scope ptl clear [callsign]"
-        + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
-        + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
-        + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315> | .scope declutter <0-3>";
+    // Every word .scope takes; most of them answer with their own values when typed alone.
+    internal const string ScopeUsage =
+        "Usage: .scope <range|brite|map|db|pref|profile|datablock|others|auto|vector|hist|rings|tdm|ptl|lens|mva|lock|center|rr|wx|fix|dcnf|"
+        + "bar|rdb|declutter>; most show their own usage when typed with no value";
 
     private const string ScopeLensUsage = "Usage: .scope lens <on|off> | .scope lens <path|queue|checkin> <on|off> | .scope lens path <callsign>";
 
@@ -346,7 +339,7 @@ public partial class MainViewModel
         };
         if (handler is null)
         {
-            return RunFeatureVerb(scope, verb, parts) ?? ScopeUsageFor(scope);
+            return RunFeatureVerb(scope, verb, parts) ?? ScopeUsage;
         }
 
         return handler(scope, parts);
@@ -925,7 +918,7 @@ public partial class MainViewModel
     /// <summary>The status line's echo of a PTL change: <c>Scope PTL N123AB</c>, with <c> removed</c> on a removal.</summary>
     internal static string ScopePtlEcho(string callsign, bool on) => $"Radar PTL {callsign}{(on ? "" : " removed")}";
 
-    /// <summary>The status line's echo of a ring change: <c>Scope J-ring 3.0 NM N123AB</c>, with <c> removed</c> on a removal.</summary>
+    /// <summary>The status line's echo of a ring change: <c>Radar J-ring 3.0 nm N123AB</c>, with <c> removed</c> on a removal.</summary>
     internal static string ScopeRingEcho(ScopeRingTool tool, double sizeNm, string callsign, bool placed)
     {
         string what = tool switch
@@ -934,7 +927,7 @@ public partial class MainViewModel
             ScopeRingTool.Cone => $"cone {ScopeRingGeometry.FormatSize(sizeNm)}",
             _ => $"DRI {sizeNm.ToString("0", CultureInfo.InvariantCulture)}",
         };
-        return $"Radar {what} NM {callsign}{(placed ? "" : " removed")}";
+        return $"Radar {what} nm {callsign}{(placed ? "" : " removed")}";
     }
 
     /// <summary>The status line's echo of a profile change: <c>Scope profile ERAM</c>.</summary>

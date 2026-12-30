@@ -199,7 +199,7 @@ in aircraft state, and nothing in the `Verbalize → VerbalizeCore → ExtractAr
 
 ## Client display surfaces
 
-- **Aircraft List** — an `MTR` column showing designator plus block (`IR149 050B060`). The block is
+- **Aircraft list** — an `MTR` column showing designator plus block (`IR149 050B060`). The block is
   written in the hundreds-of-feet strip form of §4-5-2 / §13-1-1, not `5,000-6,000`.
 - **Radar** — `NavRouteShapeKind.MilitaryRouteCorridor` draws the protected corridor as a closed
   dashed polygon under "Show nav route". §9-2-6.d is the one fact in §9-2-6 a controller must keep

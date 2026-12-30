@@ -8,7 +8,7 @@ strip row 1: Taxi: ground.air-taxi ground.draw-taxi-route ground.follow
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Taxi
     Taxi to runway alias:TAXI
       Finding runway entries…
@@ -31,7 +31,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -57,7 +57,7 @@ All Commands
     Acknowledge release alias:RDACK
     ---
     Edit flight plan
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

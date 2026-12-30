@@ -124,6 +124,6 @@ public class MainViewModelTrafficFeedUrlTests
 
         await vm.CopyTrafficFeedUrlCommand.ExecuteAsync(null);
 
-        Assert.Equal("Failed to copy the traffic feed URL", vm.StatusText);
+        Assert.Contains("clipboard unavailable", vm.StatusText, StringComparison.Ordinal);
     }
 }

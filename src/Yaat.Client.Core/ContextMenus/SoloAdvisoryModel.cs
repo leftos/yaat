@@ -198,7 +198,7 @@ public static class SoloAdvisoryModel
             : form switch
             {
                 AdvisoryForm.Pattern => $"{callsign} is in no pattern leg",
-                AdvisoryForm.Over => $"{callsign} is not within {LandmarkRadiusText} NM of a reporting point",
+                AdvisoryForm.Over => $"{callsign} is not within {LandmarkRadiusText} nm of a reporting point",
                 _ => null,
             };
 
@@ -328,7 +328,7 @@ public static class SoloAdvisoryModel
         }
 
         double offNm = GeoMath.DistanceNm(match.Target.Position, landmark);
-        AdvisorySegment point = (offNm <= 1.0) ? new("point ✓", AdvisoryTone.Good) : new($"point ≈ {offNm:0.0} NM off", AdvisoryTone.Off);
+        AdvisorySegment point = (offNm <= 1.0) ? new("point ✓", AdvisoryTone.Good) : new($"point ≈ {offNm:0.0} nm off", AdvisoryTone.Off);
         return (match, error, [point, TypeMark(match.Target, over.AircraftType)]);
     }
 
@@ -343,7 +343,7 @@ public static class SoloAdvisoryModel
         List<AdvisorySegment> marks =
         [
             Mark("clock", clockError, 1, " h"),
-            Mark("miles", milesError, 1, " NM"),
+            Mark("miles", milesError, 1, " nm"),
             Mark("direction", directionError, 0, " octant"),
         ];
         if (radar.Altitude is { } altitude)
@@ -362,7 +362,7 @@ public static class SoloAdvisoryModel
             IndexOf(SoloAdvisoryText.Positions, nose.Position)
         );
         int milesError = Math.Abs(TrafficAdvisoryMatcher.MilesFrom(recipient, target) - nose.Miles);
-        return [Mark("position", positionError, 0, " octant"), Mark("miles", milesError, 1, " NM"), TypeMark(target, nose.AircraftType)];
+        return [Mark("position", positionError, 0, " octant"), Mark("miles", milesError, 1, " nm"), TypeMark(target, nose.AircraftType)];
     }
 
     private static List<AdvisorySegment> PatternMarks(TrafficAdvisoryCandidate target, TrafficPatternDetails pattern)
@@ -371,7 +371,7 @@ public static class SoloAdvisoryModel
             target.PatternPosition?.DistanceNm
             ?? throw new InvalidOperationException($"{target.Callsign} matched a pattern advisory without a pattern position.");
         int milesError = Math.Abs((int)Math.Round(distanceNm, MidpointRounding.AwayFromZero) - pattern.Miles);
-        return [new AdvisorySegment("leg ✓", AdvisoryTone.Good), Mark("miles", milesError, 1, " NM"), TypeMark(target, pattern.AircraftType)];
+        return [new AdvisorySegment("leg ✓", AdvisoryTone.Good), Mark("miles", milesError, 1, " nm"), TypeMark(target, pattern.AircraftType)];
     }
 
     /// <summary>

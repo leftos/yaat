@@ -119,7 +119,7 @@ public partial class MainViewModel
             catch (Exception ex)
             {
                 _log.ChatSendFailed(ex);
-                line.Sink.ReportError($"Chat error: {ex.Message}");
+                line.Sink.ReportError(FailureText.CouldNot("send the chat message", ex));
             }
         }
 
@@ -610,12 +610,12 @@ public partial class MainViewModel
             line.Sink.AddHistory("", line.OriginalInput);
             line.Sink.ClearInput();
 
-            ReportResult(line.Sink, result, "(half-strip)");
+            ReportResult(line.Sink, result, "the half strip");
         }
         catch (Exception ex)
         {
             _log.HalfStripCommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 
@@ -670,7 +670,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.CommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 
@@ -831,7 +831,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.SoloNaturalCommandFailed(ex);
-            line.Sink.ReportError($"Command error: {ex.Message}");
+            line.Sink.ReportError(FailureText.CommandNotSent(ex));
         }
     }
 

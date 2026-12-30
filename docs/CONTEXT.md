@@ -894,7 +894,7 @@ A clause spoken as its canonical text in every load band because it has no short
 How busy a frequency is, in three steps (quiet, normal, busy), judged by the dead-air share of the last 60 s (`FrequencyLoadBand`, docs/solo-training-pilot-speech.md).
 
 **Lowest position worked**:
-The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the session flyout's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
+The lowest position type a solo student works (`SimScenarioState.StudentLowestWorkedLevel`, CTR > APP > TWR > GND > DEL): the student works its own position and every type below it down to this one, answers the pilot calls those types take, and the sim plays the rest. The sidecar, the session-setup prompt or the Session settings panel's "Positions you work" row sets it, and `ScenarioAnswers` carries it per scenario.
 
 **Phonemize**:
 Turn TTS text into IPA phoneme codepoints with espeak-ng (`EspeakPhonemizer`, NuGet piper.phonemize) before synthesis; sherpa-onnx 2.0 has no text frontend for Piper, Kitten or Matcha and renders silence without it (docs/solo-training-pilot-speech.md).
@@ -1028,10 +1028,10 @@ _Avoid_: Scope in menus and docs, and scope alone (the router's **Scope** is a d
 The one `ScopeViewModel` the main view model builds at startup (`MainViewModel.PrimaryScope`) and keeps until the app exits: shown as the main window's Radar tab, or in its own window while popped out.
 
 **Extra Radar window**:
-Another Radar window ("YAAT Radar #2", "#3", …; View › Windows › New Radar window…) over a `ScopeViewInstance` with its own `ScopeViewModel` and state, saved in its own slot of the facility's current state; the primary Scope is the implicit #1, and extra windows are not reopened at startup.
+Another Radar window ("YAAT Radar #2", "#3", …; View › Windows › New radar window…) over a `ScopeViewInstance` with its own `ScopeViewModel` and state, saved in its own slot of the facility's current state; the primary Scope is the implicit #1, and extra windows are not reopened at startup.
 
 **Layout**:
-A saved, named window arrangement in the desktop client (View › Layout): window geometries, the pop-out windows (the Scope's included), extra Radar/Ground windows, Aircraft List columns, favorite sets and the open Strips/vTDLS tabs; never radar, ground or terminal view settings.
+A saved, named window arrangement in the desktop client (View › Layout): window geometries, the pop-out windows (the Scope's included), extra Radar/Ground windows, Aircraft list columns, favorite sets and the open Strips/vTDLS tabs; never radar, ground or terminal view settings.
 _Avoid_: window profile (its old name); Profile (a Radar display file)
 
 **Alert cones (Radar)**:
@@ -1259,20 +1259,24 @@ A named bucket of aircraft phases and state (Taxiing, Holding short, Final, IFR 
 _Avoid_: phase (one situation spans several phases)
 
 **Quick commands**:
-The short, user-editable list of commands an aircraft's right-click menu shows first for its current situation; the rest sit under All Commands.
-_Avoid_: favorites (the Favorite Commands submenu is the user's own typed commands, the same in every situation)
+The short, user-editable list of commands an aircraft's right-click menu shows first for its current situation; the rest sit under All commands.
+_Avoid_: favorites (the Favorite commands submenu is the user's own typed commands, the same in every situation)
 
 **Alias (menu alias)**:
 The command verb a menu row shows beside its label, right-aligned and dimmed, so a mouse user learns what to type: the row's verb as the controller's command scheme spells it (the primary verb), `A / B` for a row sending two verbs and `A …` for three or more.
 
-**All Commands**:
+**All commands**:
 The aircraft menu's submenu holding every command for the aircraft, grouped by task category in one fixed order, each shown by its catalog predicate alone; the quick commands are a filtered pick from it.
 
 **Armed behind**:
 The pending state the For section's Behind {traffic}, then taxi… sets on a Ground view (`GroundViewModel.ArmedBehind`): the aircraft's next taxi from that view's point menu or a drawn route is sent as `BEHIND {traffic} …`, and nothing is sent until then.
 
+**Assign self as RPO**:
+Makes the user the RPO of an aircraft, from the aircraft menus, `TAKE` or the Take control key (Ctrl+T); **Unassign self as RPO** gives it up, **Assign RPO** gives it to another room member and **Unassign RPO** leaves it to nobody. It is who works the aircraft in the room, never its track.
+_Avoid_: take control, give control (**Take control** ends a playback)
+
 **Task category**:
-One of the seven groups All Commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
+One of the seven groups All commands sorts its commands into, in this order: Runway, Taxi, Vectors, Approach, Pattern, Pilot reports, Track and coordination (`MenuCategory`; `MenuCategories.Of` gives a catalog id's category, `Label` the group's header). Live traffic (Assume items) and Sim (Warp, Delete) are categories too, for the quick commands only. An id in none (Favorites, Command…, Note…, the spawn, point-menu and For-section items) is in `MenuCategories.Uncategorized`.
 
 **Icon strip**:
 The glyph buttons at the top of an aircraft menu, six to a row: every glyph-bearing quick command, grouped by task category (each group a strip segment under its category label); the rest show as text below it. A point menu opens with its own flat, unlabelled icon strip of the ground point items that apply. The Show quick command icons setting turns every strip off and lists those commands as text rows instead.
@@ -1284,7 +1288,7 @@ The dimmed, disabled row under an aircraft menu's title that says what the aircr
 The state line's row while an icon strip's icon is pointed at (or keyboard-focused): it shows the entry's name and the command it sends in place of the state line, scrolling as a marquee when too long, and is blank at rest on a menu with no state line (`QuickCommandLabelLine`).
 
 **Quick-list visibility rule**:
-A rule that hides a quick command in its situation by the server's situation flags or `NextCrossingRunway` (Cross only when a runway lies next on the taxi route, Cancel takeoff clearance only before V1); quick list only, All Commands keeps the entry (`AircraftCommandApplicability.Shows*`, applied by `QuickCommandResolver`).
+A rule that hides a quick command in its situation by the server's situation flags or `NextCrossingRunway` (Cross only when a runway lies next on the taxi route, Cancel takeoff clearance only before V1); quick list only, All commands keeps the entry (`AircraftCommandApplicability.Shows*`, applied by `QuickCommandResolver`).
 
 **Quick-list widening**:
 A rule that admits a quick command in a phase its catalog predicate leaves out, once a sim acceptance test proves the sim takes the command there (`AircraftCommandApplicability.Widens*`); quick list only.
@@ -1329,7 +1333,7 @@ A STARS entry a key press begins (F3 `IC`, F7 `F`, End `MIN`, Ctrl+F10 `RANGE` a
 A runway end is landable for a physical aircraft type when its landing distance available is at least 1.15 times the type's landing distance, and short otherwise (`RunwayLandability`); a type with no figure, a helicopter and a `VEH*` type are always landable. The pattern entries' flyout lists landable ends first and marks short ones "short".
 
 **Designed flyout**:
-A quick command's strip flyout built from rows with their own layout (glyph or badge, label, what it sends) instead of a copy of a context submenu; the same rows serve the entry's All Commands submenu. Cleared for takeoff, the pattern entries' runway flyout, Push back to…, Follow…, Give way to…, Hold short of…, Preset taxi route, Taxi to runway, Air taxi, Land, Exit left, Exit right, Cleared approach and Expect approach are designed flyouts.
+A quick command's strip flyout built from rows with their own layout (glyph or badge, label, what it sends) instead of a copy of a context submenu; the same rows serve the entry's All commands submenu. Cleared for takeoff, the pattern entries' runway flyout, Push back to…, Follow…, Give way to…, Hold short of…, Preset taxi route, Taxi to runway, Air taxi, Land, Exit left, Exit right, Cleared approach and Expect approach are designed flyouts.
 
 **Detail row**:
 A disabled, dimmed label row in a menu that sends nothing (`SharedMenuGroups.DetailRow`), such as the point menu's FRD, distance and bearing line; not a command row.
@@ -1369,7 +1373,7 @@ A run of one task category's icons on one icon-strip row (`QuickCommandStripSegm
 The row of tabs at the top of a designed flyout, each a runway or group, with a state beside its label: nothing when its rows are known, a spinner while they are searched, a dimmed `none` when there are none (`FlyoutTabStrip`, `FlyoutTabState`); the arrow keys move between tabs without wrapping; Taxi to runway has one tab per runway end.
 
 **View section**:
-The few canvas-only items a view adds to the shared aircraft menu, which the builder places last in All Commands after a separator, or at the root of the point menu (the Radar's Display and Draw route, the ground's Display; the aircraft list has none); they have no catalog entry and never sit on a quick-command list. The Radar's Draw route has a catalog twin, Draw route… (`MenuIds.RouteDraw`), which arms the same route drawing and sits on the VFR quick-command lists; the canvas item itself stays out of the catalog.
+The few canvas-only items a view adds to the shared aircraft menu, which the builder places last in All commands after a separator, or at the root of the point menu (the Radar's Display and Draw route, the ground's Display; the aircraft list has none); they have no catalog entry and never sit on a quick-command list. The Radar's Draw route has a catalog twin, Draw route… (`MenuIds.RouteDraw`), which arms the same route drawing and sits on the VFR quick-command lists; the canvas item itself stays out of the catalog.
 
 **Menu session**:
 The session settings an aircraft menu's predicates read (`MenuSession`): the user's initials, solo training mode and the VFR-commands-for-IFR mode.
@@ -1413,7 +1417,7 @@ The Radar view's overlay that merges the room's RD lists (every channel, unfilte
 The View › Bars › Rundowns… window: one section per STARS RD list that has items, each row a coordination line with a right-click menu like the RUNDOWN list's, then the hold-for-release rundown's Release next and Release buttons while a field is armed (`RundownsWindow`, docs/client-file-map.md). Not the Radar view's RUNDOWN list.
 
 **Tower Cab member**:
-A Tower Cab 3D connection listed in Room Members (`ClientKind.TowerCab`, keyed by its CRC client id): it never counts toward attendance or OpenPositions, is never persisted, and a kick of its CID removes it with the CID's other connections.
+A Tower Cab 3D connection listed in Room members (`ClientKind.TowerCab`, keyed by its CRC client id): it never counts toward attendance or OpenPositions, is never persisted, and a kick of its CID removes it with the CID's other connections.
 
 ## CRC driver hook
 
@@ -1446,10 +1450,10 @@ Report field in sight… in RPO and in solo training: the user types the clock a
 An incoming named entry (a macro, a favorite set, a layout) that matches an existing one under Merge, resolved per entry by Skip, Overwrite or Rename.
 
 **Info column**:
-The Aircraft List column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
+The Aircraft list column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
 
 **Room-only setting**:
-A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
+A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the Session settings panel or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
 **Route-fix alias**:
@@ -1458,7 +1462,7 @@ A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fi
 **Section link**:
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).
 
-**Session flyout**:
+**Session settings**:
 The gear flyout on the command input that shows and changes the room's live session settings for every RPO in it; Settings › Scenario defaults holds the user's defaults that a scenario load sends to it (docs/client-settings-and-menus.md).
 
 **Settings bundle**:
@@ -1469,7 +1473,7 @@ _Avoid_: settings backup, profile (a layout is not a bundle)
 Report traffic in sight… in a solo session: the student types the advisory as they would say it (clock, miles, direction, type, altitude, or a pattern or reporting-point form) and Enter sends the structured `RTIS`; its ghost is the grey hint under the box naming the next part, its Builder sets the same call by part, and no row sends anything (docs/client-context-menus.md).
 
 **Solo advisory settings**:
-The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the session flyout that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
+The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the Session settings panel that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
 
 **Sound cue**:
 A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), in a solo session a pilot line off the student's frequency plays none, and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).

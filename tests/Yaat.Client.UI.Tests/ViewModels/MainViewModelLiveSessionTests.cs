@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -155,7 +156,7 @@ public class MainViewModelLiveSessionTests
 
         await vm.GoLiveCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Go live error", vm.StatusText);
+        Assert.EndsWith(NotSent.Cause, vm.StatusText, StringComparison.Ordinal);
         Assert.True(vm.IsPlaybackMode);
         Assert.Equal(90, vm.PlaybackTapeEnd);
     }

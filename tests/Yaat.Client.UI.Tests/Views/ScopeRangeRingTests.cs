@@ -489,7 +489,7 @@ public class ScopeRangeRingTests
     [AvaloniaFact]
     public async Task RrVerbs_InEramMode_AreRefused_AndChangeNothing()
     {
-        const string refusal = "Range rings are not available in ERAM mode";
+        const string refusal = MainViewModel.ScopeRrInEramRefusal;
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         try
         {

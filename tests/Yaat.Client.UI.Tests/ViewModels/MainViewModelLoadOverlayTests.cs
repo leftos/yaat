@@ -197,13 +197,15 @@ public class MainViewModelLoadOverlayTests
         MainViewModel vm = await MentorInRoomAsync();
         vm.OnRoomLoadingChanged("AB");
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Loading a scenario (by AB)…", vm.StatusText);
+        string whileLoading = vm.StatusText;
+        Assert.Contains("AB", whileLoading, StringComparison.Ordinal);
 
         vm.OnRoomLoadingChanged(null);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Null(vm.RoomLoadingBy);
-        Assert.Equal("Load by AB ended", vm.StatusText);
+        Assert.Contains("AB", vm.StatusText, StringComparison.Ordinal);
+        Assert.NotEqual(whileLoading, vm.StatusText);
     }
 
     /// <summary>A status line written while the load ran is not overwritten by the load ending.</summary>

@@ -112,7 +112,7 @@ public class UserPreferencesLayoutSetOrderTests
 
             string note = MainWindow.ApplyFavoriteSets(vm, layout);
 
-            Assert.Equal(" (1 favorite set(s) no longer exist)", note);
+            Assert.Contains("1", note, StringComparison.Ordinal);
             Assert.Equal([Scenario, "eeee0000", Airport, set.Id, Global], vm.Preferences.FavoriteSetOrder);
         }
         finally

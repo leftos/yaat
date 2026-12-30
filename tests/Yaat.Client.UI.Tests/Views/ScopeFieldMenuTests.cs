@@ -2003,7 +2003,7 @@ public partial class ScopeFieldMenuTests
         );
         try
         {
-            Assert.Equal("Cannot take control — not in a multi-user room", main.StatusText);
+            Assert.Equal(MainViewModel.NoRoomForRpo, main.StatusText);
             Assert.Same(ac, main.SelectedAircraft);
             Assert.Null(view.ActiveContextMenu);
         }
@@ -2157,7 +2157,7 @@ public partial class ScopeFieldMenuTests
     }
 
     // What an offline send leaves on the status line, so a send shows there and a stage does not.
-    private const string NotConnected = "Command error: Not connected.";
+    private static readonly string NotConnected = NotSent.Command;
 
     // A jet's speed, so the speed flyout offers the 250-knot chip.
     private static void Speedy(AircraftModel ac) => ac.IndicatedAirspeed = 280;
@@ -2641,7 +2641,7 @@ public partial class ScopeFieldMenuTests
         try
         {
             List<string> headers = EuroScopeHeaders(OpenEuroScopeMenu(view, "Speed — UAL238"));
-            Assert.Equal("Resume Normal Speed (RNS)", headers[1]);
+            Assert.Equal("Resume normal speed (RNS)", headers[1]);
             Assert.Equal([.. Enumerable.Range(8, 28).Reverse().Select(s => $"{s * 10:D3} kt")], headers.Skip(2).Take(28));
         }
         finally
@@ -2652,7 +2652,7 @@ public partial class ScopeFieldMenuTests
         var host = new RecordingMenuHost("");
         ContextMenu menu = EuroScopeSpeedFlyout.Build(new AircraftModel { Callsign = "UAL238", GroundSpeed = 250 }, host);
         Pick(EuroScopeRow(menu, "250 kt"));
-        Pick(EuroScopeRow(menu, "Resume Normal Speed (RNS)"));
+        Pick(EuroScopeRow(menu, "Resume normal speed (RNS)"));
         Assert.Equal(["UAL238 SPD 250", "UAL238 RNS"], SentCommands(host));
     }
 

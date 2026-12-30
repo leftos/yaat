@@ -20,7 +20,7 @@ public partial class MainViewModel
 
     private const string ScopeRrUsage = "Usage: .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20>";
 
-    internal const string ScopeRrInEramRefusal = "Range rings are not available in ERAM mode";
+    internal const string ScopeRrInEramRefusal = "The ERAM profile has no range rings";
 
     private const string ScopeWxUsage = "Usage: .scope wx <on|off>";
 

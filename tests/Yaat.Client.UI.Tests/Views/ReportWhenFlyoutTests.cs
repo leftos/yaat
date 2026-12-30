@@ -577,7 +577,7 @@ public class ReportWhenFlyoutTests
         host.NearbyReportingPoints.Add(new NearbyReportingPoint("VPCOL", 0.84, 0.0));
         MenuItem flyout = Flyout(PatternAircraft(), host);
 
-        Assert.Equal("0.8 NM · 347°", Assert.Single(SendRows(flyout), pair => pair.Row.Label == "VPCOL").Row.Note);
+        Assert.Equal("0.8 nm · 347°", Assert.Single(SendRows(flyout), pair => pair.Row.Label == "VPCOL").Row.Note);
     }
 
     /// <summary>

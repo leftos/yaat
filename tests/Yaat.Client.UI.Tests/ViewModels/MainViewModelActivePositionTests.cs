@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Sim;
@@ -47,9 +48,9 @@ public class MainViewModelActivePositionTests
         // Simulate the dropdown writing a new selection back to the bound property.
         vm.ActiveTcp = "4U";
 
-        // No live connection → the AS send fails and surfaces as an AS error, proving the
+        // No live connection → the AS send fails and surfaces in the status line, proving the
         // user-pick path attempted to send (unlike the suppressed server path above).
-        Assert.StartsWith("AS error", vm.StatusText);
+        Assert.EndsWith(NotSent.Cause, vm.StatusText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

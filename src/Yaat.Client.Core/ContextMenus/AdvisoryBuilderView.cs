@@ -306,7 +306,7 @@ public sealed class AdvisoryBuilderView : Grid
         }
 
         list.Children.Add(
-            new TextBlock { Text = $"points within {SoloAdvisoryModel.LandmarkRadiusText} NM of {pointed}", TextWrapping = TextWrapping.Wrap }
+            new TextBlock { Text = $"points within {SoloAdvisoryModel.LandmarkRadiusText} nm of {pointed}", TextWrapping = TextWrapping.Wrap }
                 .Paint(TextBlock.ForegroundProperty, FlyoutPanelParts.TitleKey)
                 .UseSmall()
         );

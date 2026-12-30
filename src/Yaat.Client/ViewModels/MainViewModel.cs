@@ -123,11 +123,11 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The room's student position type (<c>GND</c>, <c>TWR</c>, <c>APP</c>, <c>CTR</c>, ...), or null when it is unknown.</summary>
     internal string? StudentPositionType => _studentPositionType;
 
-    /// <summary>The flyout's auto cleared-to-land toggle, naming the student's position type: "Auto cleared-to-land (TWR)".</summary>
-    public string SessionAutoClearedToLandLabel => WithStudentPositionSuffix("Auto cleared-to-land");
+    /// <summary>The flyout's auto cleared-to-land toggle, naming the student's position type: "Auto-clear aircraft to land (TWR)".</summary>
+    public string SessionAutoClearedToLandLabel => WithStudentPositionSuffix("Auto-clear aircraft to land");
 
-    /// <summary>The flyout's auto arrival spacing toggle, naming the student's position type: "Auto arrival spacing (TWR)".</summary>
-    public string SessionAutoArrivalSpacingLabel => WithStudentPositionSuffix("Auto arrival spacing");
+    /// <summary>The flyout's auto arrival spacing toggle, naming the student's position type as the landing toggle does.</summary>
+    public string SessionAutoArrivalSpacingLabel => WithStudentPositionSuffix("Space arrivals behind traffic on the runway");
 
     // The room holds one flag per setting; the Settings defaults it came from are per position type (GND, TWR, APP,
     // CTR), so the label says which one the room is working. Any other position type leaves the label bare.
@@ -398,7 +398,7 @@ public partial class MainViewModel : ObservableObject
     public string LiveTrafficStatusText => FormatLiveTrafficStatus(LiveTrafficStatus);
 
     /// <summary>Why the sim-rate picker is locked: live traffic runs at real time only.</summary>
-    public string? SimRateToolTip => SessionLiveTrafficEnabled ? "Sim rate is fixed at 1× while Live Traffic is on" : null;
+    public string? SimRateToolTip => SessionLiveTrafficEnabled ? "The sim rate stays at 1x while live traffic is on." : null;
 
     public static string FormatLiveTrafficStatus(LiveTrafficStatusDto? status)
     {
@@ -1140,13 +1140,13 @@ public partial class MainViewModel : ObservableObject
         {
             if (InitialDelayedSpawnCount == 0)
             {
-                return "Aircraft List";
+                return "Aircraft list";
             }
             if (PendingDelayedSpawnCount <= 0)
             {
-                return "Aircraft List (No pending spawns)";
+                return "Aircraft list (none delayed)";
             }
-            return PendingDelayedSpawnCount == 1 ? "Aircraft List (1 pending spawn)" : $"Aircraft List ({PendingDelayedSpawnCount} pending spawns)";
+            return $"Aircraft list ({PendingDelayedSpawnCount} delayed)";
         }
     }
 
@@ -2996,7 +2996,7 @@ public partial class MainViewModel : ObservableObject
         if (GlobalSinkHandlerFor(parsed.Type) is not { } handler)
         {
             _log.GlobalCommandHasNoHandler(parsed.Type);
-            sink.ReportError($"{parsed.Type} has no global command handler");
+            sink.ReportError("Could not run this command: YAAT cannot send it on its own. Report it with Help › Report a bug…");
             return;
         }
 
@@ -3101,7 +3101,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.Failed(ex, verb);
-            sink.ReportError($"{verb} error: {ex.Message}");
+            sink.ReportError(FailureText.CouldNot($"send {verb}", ex));
         }
         sink.ClearInput();
     }
@@ -3153,7 +3153,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.Failed(ex, verb);
-            sink.ReportError($"{verb} error: {ex.Message}");
+            sink.ReportError(FailureText.CouldNot($"send {verb}", ex));
         }
         sink.ClearInput();
     }
@@ -3219,7 +3219,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.BMFailed(ex);
-            sink.ReportError($"BM error: {ex.Message}");
+            sink.ReportError(FailureText.CouldNot("send BM", ex));
         }
     }
 
@@ -3302,7 +3302,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.PauseResumeFailed(ex);
-            StatusText = $"Pause error: {ex.Message}";
+            StatusText = FailureText.CouldNot("pause or resume", ex);
         }
     }
 
@@ -3331,7 +3331,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.SimRateChangeFailed(ex);
-            StatusText = $"SimRate error: {ex.Message}";
+            StatusText = FailureText.CouldNot("change the sim rate", ex);
         }
     }
 
@@ -3477,7 +3477,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.ViewCommandFailed(ex, command);
-            StatusText = $"Command error: {ex.Message}";
+            StatusText = FailureText.CommandNotSent(ex);
             return null;
         }
     }
@@ -4034,7 +4034,7 @@ public partial class MainViewModel : ObservableObject
             _isApplyingSessionSettings = true;
             SessionLiveTrafficEnabled = !value;
             _isApplyingSessionSettings = false;
-            AddSystemEntry(result.Message ?? "Live traffic setting rejected");
+            AddSystemEntry(result.Message ?? FailureText.CouldNot("change live traffic", reason: null));
         });
     }
 
@@ -4061,14 +4061,14 @@ public partial class MainViewModel : ObservableObject
             CommandResultDto result = await _connection.SetLiveTrafficFilterAsync(value);
             if (!result.Success)
             {
-                StatusText = result.Message ?? "Live traffic filter rejected";
-                AddSystemEntry($"Live traffic filter rejected: {result.Message}");
+                StatusText = FailureText.CouldNot("change the live traffic filter", result.Message);
+                AddSystemEntry(StatusText);
             }
         }
         catch (Exception ex)
         {
             _log.SetLiveTrafficFilterFailed(ex);
-            StatusText = $"Live traffic filter error: {ex.Message}";
+            StatusText = FailureText.CouldNot("change the live traffic filter", ex);
         }
     }
 

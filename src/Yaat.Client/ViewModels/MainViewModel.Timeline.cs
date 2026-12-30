@@ -82,7 +82,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.TogglePlaybackFailed(ex);
-            StatusText = $"Playback error: {ex.Message}";
+            StatusText = FailureText.CouldNot("pause or resume", ex);
         }
     }
 
@@ -116,7 +116,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.TakeControlFailed(ex);
-            StatusText = $"Take control error: {ex.Message}";
+            StatusText = FailureText.CouldNot("take control", ex);
         }
     }
 
@@ -197,11 +197,11 @@ public partial class MainViewModel
         _lastRewindSink = sink;
         try
         {
-            sink.ReportStatus($"Rewinding to {FormatTime(targetSeconds)}...");
+            sink.ReportStatus($"Rewinding to {FormatTime(targetSeconds)}…");
             RewindResultDto? result = await (RewindSender?.Invoke(targetSeconds) ?? _connection.RewindToAsync(targetSeconds));
             if (result is null || !result.Success)
             {
-                string failed = $"Rewind failed: {result?.Error ?? "Unknown error"}";
+                string failed = FailureText.CouldNot("rewind", result?.Error);
                 sink.ReportError(failed);
                 return new RewindOutcome(false, failed);
             }
@@ -213,7 +213,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.RewindFailed(ex);
-            string error = $"Rewind error: {ex.Message}";
+            string error = FailureText.CouldNot("rewind", ex);
             sink.ReportError(error);
             return new RewindOutcome(false, error);
         }
@@ -279,7 +279,7 @@ public partial class MainViewModel
         }
 
         IsExportingRecording = true;
-        ExportingStatusText = "Preparing recording...";
+        ExportingStatusText = "Preparing recording…";
         IsExportIndeterminate = true;
         ExportProgress = 0;
         bool wasPaused = IsPaused;
@@ -328,7 +328,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.SaveRecordingFailed(ex);
-            StatusText = $"Save recording error: {ex.Message}";
+            StatusText = FailureText.CouldNot("save the recording", ex);
         }
         finally
         {
@@ -386,7 +386,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.SaveBugReportBundleFailed(ex);
-            StatusText = $"Save bug report bundle error: {ex.Message}";
+            StatusText = FailureText.CouldNot("save the bug report bundle", ex);
         }
     }
 
@@ -403,7 +403,7 @@ public partial class MainViewModel
         }
 
         IsExportingRecording = true;
-        ExportingStatusText = "Preparing bug report bundle...";
+        ExportingStatusText = "Preparing bug report bundle…";
         IsExportIndeterminate = true;
         ExportProgress = 0;
         _connection.ExportRecordingProgress += OnExportRecordingProgress;
@@ -646,7 +646,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ExportSurfaceTempDataFailed(ex);
-            StatusText = $"Export temp data error: {ex.Message}";
+            StatusText = FailureText.CouldNot("export the temp data", ex);
         }
     }
 
@@ -677,7 +677,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ResetSurfaceTempDataFailed(ex);
-            StatusText = $"Reset temp data error: {ex.Message}";
+            StatusText = FailureText.CouldNot("reset the temp data", ex);
         }
     }
 
@@ -689,7 +689,7 @@ public partial class MainViewModel
             {
                 IsExportIndeterminate = false;
                 ExportProgress = (double)currentSeconds / totalSeconds;
-                ExportingStatusText = $"Generating snapshots ({currentSeconds}/{totalSeconds}s)...";
+                ExportingStatusText = $"Preparing recording ({currentSeconds} of {totalSeconds} s)…";
             }
         });
     }
@@ -918,7 +918,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.LoadRecordingFilePickFailed(ex);
-            StatusText = $"Load recording error: {ex.Message}";
+            StatusText = FailureText.CouldNot("load the recording", ex);
         }
     }
 
@@ -934,11 +934,11 @@ public partial class MainViewModel
         {
             byte[] recordingBytes = await File.ReadAllBytesAsync(path);
 
-            StatusText = "Loading recording...";
+            StatusText = "Loading recording…";
             RewindResultDto? result = await _connection.LoadRecordingAsync(recordingBytes);
             if (result is null || !result.Success)
             {
-                string failed = $"Load recording failed: {result?.Error ?? "Unknown error"}";
+                string failed = FailureText.CouldNot("load the recording", result?.Error);
                 StatusText = failed;
                 return new RecordingLoadOutcome(false, failed);
             }
@@ -961,7 +961,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.LoadRecordingFailed(ex);
-            string error = $"Load recording error: {ex.Message}";
+            string error = FailureText.CouldNot("load the recording", ex);
             StatusText = error;
             return new RecordingLoadOutcome(false, error);
         }

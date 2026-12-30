@@ -231,7 +231,7 @@ public sealed class JoinAirwayFlyoutPanel : StackPanel, IFlyoutPanel
     private readonly StackPanel _list = new();
     private readonly TextBlock _filedHeader = GroupHeader("Filed");
     private readonly TextBlock _nearbyHeader = GroupHeader(
-        $"Through the route and fixes within {JoinAirwayFlyout.NearbyRadiusNm:0} NM · nearest first"
+        $"Through the route and fixes within {JoinAirwayFlyout.NearbyRadiusNm:0} nm · nearest first"
     );
     private readonly List<JoinAirwayRow> _rows = [];
 

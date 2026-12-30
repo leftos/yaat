@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope.Prefs;
@@ -90,7 +91,7 @@ public class MainViewModelScopeSinkTests
 
         RecordingSink sink = await SendAsync(vm, "SQALL");
 
-        Assert.Equal(["SQALL error: Not connected."], sink.Errors);
+        Assert.Matches("SQALL.*Not connected", Assert.Single(sink.Errors));
         Assert.Equal(1, sink.Clears);
         AssertCommandLineUntouched(vm, statusBefore);
     }
@@ -442,7 +443,7 @@ public class MainViewModelScopeSinkTests
         RecordingSink sink = await SendAsync(vm, "BM GO 1");
 
         string error = Assert.Single(sink.Errors);
-        Assert.StartsWith("Rewind", error, StringComparison.Ordinal);
+        Assert.EndsWith(NotSent.Cause, error, StringComparison.Ordinal);
         AssertCommandLineUntouched(vm, statusBefore);
     }
 

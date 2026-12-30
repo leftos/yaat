@@ -346,7 +346,7 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
 
   A held aircraft has no seed, so its submenu shows `Computing targets…` until the plan lands.
 
-  The client keeps one in-flight plan per callsign, shared by the quick-command and All Commands copies of the entry, and reuses it while the layout, design group and origin are the same: the same stand name, or a held pose within 1 ft and 1° of the earlier one.
+  The client keeps one in-flight plan per callsign, shared by the quick-command and All commands copies of the entry, and reuses it while the layout, design group and origin are the same: the same stand name, or a held pose within 1 ft and 1° of the earlier one.
 - **Staleness.** The entry's key carries the push-target algorithm hash and `AirportSidecarHash`, so an edit to the planner, the tug files (`Tug*.cs`, outside the layout source set) or the airport's sidecar recomputes the push half only. An edit to `standLeadIns` or `spotEdges` is the exception.
 
   Their combined layout sidecar hash (the key's `LayoutSidecarHash`, `AirportSidecarHash.ForLayoutSidecar`; notes left out) is part of the layout match, so it stales the layout and the push half (reason "the layout sidecar hash differs").
@@ -509,7 +509,7 @@ The pilot reads a forced single `PUSH` as `push back to …` / `pull forward to 
 
 It never mentions `/PUSH` or `/PULL`, because a hint is passed rather than reached. A facing on any target but the last is refused: `Unable, marked point 1 is passed through; only the last point takes a facing`. The wording is an aviation judgement call (no FAA phraseology exists for tows), aviation-reviewed.
 
-The Ground View's push-route draw mode writes both (`GroundViewModel`): Shift+click or Shift+drag places a marked point, and the right-click leg menu on a waypoint marker forces its leg.
+The ground view's push-route draw mode writes both (`GroundViewModel`): Shift+click or Shift+drag places a marked point, and the right-click leg menu on a waypoint marker forces its leg.
 
 The preview resolves a marked point through the same `GroundCommandHandler.ResolveMarkedPointGoal` the command path calls and names it with `MarkedPointLabel`, and a lone spot or stand target through `GroundCommandHandler.ResolveStandOrSpotGoal`, the body `PUSH $spot` / `PUSH @stand` run, so preview and execution plan and refuse alike. Only the last point keeps a facing: appending a target clears the facing a Shift+drag gave the previous last point.
 

@@ -5,7 +5,7 @@ AAL501 · B738 [disabled]
 Command…
 Note…
 ---
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Spawn now alias:SPAWN

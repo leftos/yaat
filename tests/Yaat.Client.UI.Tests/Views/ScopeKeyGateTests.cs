@@ -79,7 +79,7 @@ public class ScopeKeyGateTests
 
             main.DispatchKey(Key.T, RawInputModifiers.Control);
 
-            Assert.Equal("Cannot take control — not in a multi-user room", vm.StatusText);
+            Assert.Equal(MainViewModel.NoRoomForRpo, vm.StatusText);
         }
         finally
         {
@@ -108,7 +108,7 @@ public class ScopeKeyGateTests
 
             window.DispatchKey(Key.T, RawInputModifiers.Control);
 
-            Assert.Equal("Cannot take control — not in a multi-user room", vm.StatusText);
+            Assert.Equal(MainViewModel.NoRoomForRpo, vm.StatusText);
         }
         finally
         {

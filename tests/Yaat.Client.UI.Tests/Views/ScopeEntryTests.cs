@@ -295,8 +295,8 @@ public class ScopeEntryTests
 
             Assert.Equal("", scope.EntryText);
             Assert.Equal("UAL238 FH 270", scope.LastSentEntryText);
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, "Command error: Not connected.", "$UAL238 FH 270", []), scope.EntryResponse);
-            Assert.Equal(["Command error: Not connected.", "$UAL238 FH 270"], Lines(view.EntryLayer.StarsArea));
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, NotSent.Command, "$UAL238 FH 270", []), scope.EntryResponse);
+            Assert.Equal(NotSent.Command + "$UAL238 FH 270", string.Concat(Lines(view.EntryLayer.StarsArea)));
             Assert.Contains(main.CommandHistory, h => h.Command == "$UAL238 FH 270");
             Assert.Equal(statusBefore, main.StatusText);
             Assert.Equal(Untouched, main.CommandText);
@@ -1362,9 +1362,9 @@ public class ScopeEntryTests
             await RunEntryAsync(scope, "$DM 110");
 
             Assert.Equal("DM 110", scope.LastSentEntryText);
-            // With no hub, SendTextAsync answers "Command error: Not connected." only once it has resolved a target aircraft (with
+            // With no hub, SendTextAsync answers NotSent.Command only once it has resolved a target aircraft (with
             // none it answers NoAircraftMatchedMessage), and it writes the resolved target back to SelectedAircraft.
-            Assert.Equal("Command error: Not connected.", Assert.IsType<ScopeEntryResponse>(scope.EntryResponse).Message);
+            Assert.Equal(NotSent.Command, Assert.IsType<ScopeEntryResponse>(scope.EntryResponse).Message);
             Assert.Same(aal2, main.SelectedAircraft);
         }
     }

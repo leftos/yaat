@@ -9,7 +9,7 @@ Ident alias:IDENT
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Runway
     Cleared to land 30 alias:CLAND
     Force landing 30 alias:CLANDF
@@ -104,7 +104,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -139,7 +139,7 @@ All Commands
     Speed (knots IAS) — —
     ---
     Enter in any box sends — can't send
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

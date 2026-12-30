@@ -59,7 +59,7 @@ Each snapshot (`StateSnapshotDto`) captures: all aircraft (position, physics, co
 
 ## Bug Report Bundles
 
-A `.yaat-bug-report-bundle.zip` packages a recording with client and server logs into a single file. Created via **Scenario > Save Bug Report Bundle...** in the client.
+A `.yaat-bug-report-bundle.zip` packages a recording with client and server logs into a single file. Created via **Scenario > Save bug report bundle...** in the client.
 
 **Contents:**
 | Entry | Description |

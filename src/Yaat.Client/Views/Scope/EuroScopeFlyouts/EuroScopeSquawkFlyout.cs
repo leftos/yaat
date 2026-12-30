@@ -27,17 +27,17 @@ internal static class EuroScopeSquawkFlyout
         );
         menu.Items.Add(new Separator());
 
-        Add(menu, "Squawk Normal (SN)", host, aircraft, "SN");
-        Add(menu, "Squawk Standby (SS)", host, aircraft, "SS");
+        Add(menu, "Squawk normal (SN)", host, aircraft, "SN");
+        Add(menu, "Squawk standby (SS)", host, aircraft, "SS");
         Add(menu, "Squawk VFR (SQVFR)", host, aircraft, "SQVFR");
         Add(menu, "Ident (IDENT)", host, aircraft, "IDENT");
-        Add(menu, "Random Squawk (RANDSQ)", host, aircraft, "RANDSQ");
+        Add(menu, "Squawk random (RANDSQ)", host, aircraft, "RANDSQ");
 
         menu.Items.Add(new Separator());
         menu.Items.Add(
             new MenuItem
             {
-                Header = "(For specific code: type 'SQ 1234' in the command bar)",
+                Header = "(For a code, type SQ 1234 in the command input)",
                 IsEnabled = false,
                 FontStyle = FontStyle.Italic,
             }

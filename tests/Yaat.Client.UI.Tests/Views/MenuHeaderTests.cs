@@ -287,7 +287,7 @@ public class MenuHeaderTests
         RaiseKey(textBox, Key.Enter);
         HeadlessWindowExtensions.PumpDispatcher();
 
-        Assert.StartsWith("Command error:", main.StatusText);
+        Assert.Equal(NotSent.Command, main.StatusText);
     }
 
     [AvaloniaFact]
@@ -430,10 +430,10 @@ public class MenuHeaderTests
     {
         int command = items.IndexOf("Command…");
         Assert.Equal(["---", Commands], items[(command - 2)..command]);
-        Assert.Equal(["Command…", "Note…", AircraftMenuBuilder.AllCommandsHeader, "Favorite Commands", "---"], items[command..(command + 5)]);
+        Assert.Equal(["Command…", "Note…", AircraftMenuBuilder.AllCommandsHeader, "Favorite commands", "---"], items[command..(command + 5)]);
         Assert.Single(items, i => i == "Command…");
         Assert.Single(items, i => i == "Note…");
-        Assert.Single(items, i => i == "Favorite Commands");
+        Assert.Single(items, i => i == "Favorite commands");
     }
 
     [AvaloniaFact]

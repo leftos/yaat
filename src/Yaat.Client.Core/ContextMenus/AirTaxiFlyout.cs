@@ -59,7 +59,7 @@ public static class AirTaxiFlyout
     public const string NoMatchText = "No destination matches";
 
     /// <summary>The Land flyout's check box, which appends <c>NODEL</c> to every command.</summary>
-    public const string KeepNodelText = "Keep NODEL";
+    public const string KeepNodelText = "Keep after landing";
 
     /// <summary>The tallest the rows panel grows below the tabs before it scrolls.</summary>
     public const double RowsMaxHeight = 420;
@@ -840,7 +840,7 @@ public sealed class AirTaxiPanel : StackPanel
                 Margin = new Thickness(10, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(KeepNodel, "Keep after landing (NODEL): every row and Enter send LAND … NODEL");
+            ToolTip.SetTip(KeepNodel, "Adds NODEL, so the aircraft is not deleted after it lands.");
             Grid.SetColumn(KeepNodel, 3);
             top.Children.Add(KeepNodel);
         }

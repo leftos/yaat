@@ -8,7 +8,7 @@ strip row 1: Taxi: ground.air-taxi ground.taxi-preset ground.draw-taxi-route
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Taxi
     Push back alias:PUSH
     Push back to… alias:PUSH
@@ -34,7 +34,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -81,7 +81,7 @@ All Commands
     ---
     Blank target
     Unblank target
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

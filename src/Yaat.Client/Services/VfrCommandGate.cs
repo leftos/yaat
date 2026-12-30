@@ -1,5 +1,7 @@
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Settings;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Services;
@@ -26,6 +28,10 @@ public sealed record VfrGateResult(bool Allowed, string? RejectionMessage, bool 
 /// </summary>
 public static class VfrCommandGate
 {
+    // Where the user changes the policy, for the refusals.
+    private static readonly string SettingPath =
+        $"Settings › {SettingsNavigation.ItemFor(SettingsSectionId.ScenarioDefaults).Title} › VFR commands for IFR aircraft";
+
     /// <summary>Force-override prefix the RPO can put in front of a command.</summary>
     private const string ForcePrefix = "**";
 
@@ -101,11 +107,10 @@ public static class VfrCommandGate
         if (command is FlyHeadingCommand { Cardinal: not null } heading)
         {
             return $"FH {heading.Cardinal} is VFR only; use FH {heading.MagneticHeading.ToDisplayString()} on {target.Callsign} "
-                + "— or change Settings > Scenarios > VFR commands for IFR aircraft.";
+                + $"— or change {SettingPath}.";
         }
 
         string verb = CommandDescriber.DescribeCommand(command);
-        return $"{verb} requires a VFR aircraft — use CIFR on {target.Callsign} first, "
-            + "or change Settings > Scenarios > VFR commands for IFR aircraft.";
+        return $"{verb} requires a VFR aircraft — use CIFR on {target.Callsign} first, " + $"or change {SettingPath}.";
     }
 }

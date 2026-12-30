@@ -8,7 +8,7 @@ strip row 1: Live traffic: livetraffic.assume livetraffic.assume-and-track
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Assume control alias:ASSUME
   Assume and track alias:ASSUME / TRACK
   ---
@@ -102,7 +102,7 @@ All Commands
       Leaving an altitude — ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -143,7 +143,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from UAL401
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

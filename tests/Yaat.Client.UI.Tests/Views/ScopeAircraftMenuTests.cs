@@ -537,7 +537,7 @@ public class ScopeAircraftMenuTests
         try
         {
             List<string> all = Headers(AllCommands(s.Menu()));
-            Assert.Equal(["Display", "Draw route"], all[^2..]);
+            Assert.Equal(["Display", "Draw route…"], all[^2..]);
         }
         finally
         {
@@ -671,7 +671,7 @@ public class ScopeAircraftMenuTests
         {
             MenuItem display = Display(s.Menu());
             Assert.NotEmpty(display.Items);
-            Assert.DoesNotContain("Draw route", Headers(AllCommands(s.Menu())));
+            Assert.DoesNotContain("Draw route…", Headers(AllCommands(s.Menu())));
             Assert.NotNull(Find(display, "Hide datablock"));
         }
         finally

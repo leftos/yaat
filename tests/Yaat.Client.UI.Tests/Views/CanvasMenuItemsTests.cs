@@ -127,9 +127,9 @@ public class CanvasMenuItemsTests
     public void DrawRoute_NamedLabel_AndClickEnters()
     {
         string? entered = null;
-        MenuItem item = CanvasMenuItems.DrawRoute("Draw route", () => entered = Callsign);
+        MenuItem item = CanvasMenuItems.DrawRoute("Draw route…", () => entered = Callsign);
 
-        Assert.Equal("Draw route", item.Header as string);
+        Assert.Equal("Draw route…", item.Header as string);
 
         Click(item);
         Assert.Equal(Callsign, entered);

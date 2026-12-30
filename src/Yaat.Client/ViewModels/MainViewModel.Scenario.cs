@@ -128,7 +128,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ExportRoomAsScenarioFailed(ex);
-            AddWarningEntry($"Export failed: {ex.Message}");
+            AddWarningEntry(FailureText.CouldNot("export the room", ex));
             return [];
         }
 
@@ -183,7 +183,7 @@ public partial class MainViewModel
             (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => SelectHardestDifficulty(json));
             foreach (string w in warnings)
             {
-                AddWarningEntry($"[WARN] {w}");
+                AddWarningEntry(w);
             }
 
             _pendingScenarioSource = null;
@@ -201,7 +201,7 @@ public partial class MainViewModel
         {
             _log.AutoLoadScenarioError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -383,7 +383,7 @@ public partial class MainViewModel
         {
             _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -507,7 +507,7 @@ public partial class MainViewModel
             (string scenarioJson, List<string> warnings, string scenarioId) = await Task.Run(() => FilterAndResolve(payload.Json, level));
             foreach (string w in warnings)
             {
-                AddWarningEntry($"[WARN] {w}");
+                AddWarningEntry(w);
             }
 
             if (saveGoAround)
@@ -521,7 +521,7 @@ public partial class MainViewModel
         {
             _log.ScenarioLoadError(ex);
             LoadOverlay.ApplyRefusal();
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -566,7 +566,7 @@ public partial class MainViewModel
             if (result.Json is null)
             {
                 _log.ScenarioFetchByIdReturnedNo();
-                StatusText = "Scenario load failed";
+                StatusText = FailureText.CouldNot("load the scenario", "the server returned nothing for it");
                 return;
             }
 
@@ -575,7 +575,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.LoadScenarioByIdError(ex);
-            ReportScenarioActionFailure("Load", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("load the scenario", ex));
         }
     }
 
@@ -666,7 +666,7 @@ public partial class MainViewModel
         _log.ScenarioLoadFailed(reason ?? "(no reason given)");
         if (reason is null)
         {
-            StatusText = "Scenario load failed";
+            StatusText = FailureText.CouldNot("load the scenario", reason: null);
             return;
         }
 
@@ -747,7 +747,7 @@ public partial class MainViewModel
 
         if ((previous is not null) && (StatusText == RoomLoadingStatusText(previous)))
         {
-            StatusText = $"Load by {previous} ended";
+            StatusText = $"{previous}'s scenario load has ended";
         }
     }
 
@@ -787,7 +787,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.UnloadScenarioFailed(ex);
-            ReportScenarioActionFailure("Unload", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("unload the scenario", ex));
         }
     }
 
@@ -839,7 +839,7 @@ public partial class MainViewModel
             CommandResultDto result = await _connection.RestartScenarioAsync();
             if (!result.Success)
             {
-                ReportScenarioActionFailure("Restart", result.Message ?? "Restart failed");
+                ReportScenarioActionFailure(FailureText.CouldNot("restart the scenario", result.Message));
                 return;
             }
 
@@ -848,7 +848,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.RestartScenarioFailed(ex);
-            ReportScenarioActionFailure("Restart", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("restart the scenario", ex));
         }
     }
 
@@ -860,10 +860,10 @@ public partial class MainViewModel
     /// alone reads as "nothing happened" — it is a line of small gray text at the bottom of the window
     /// that a controller watching the scope never sees.
     /// </summary>
-    private void ReportScenarioActionFailure(string action, string message)
+    private void ReportScenarioActionFailure(string message)
     {
-        StatusText = $"{action} error: {message}";
-        AddWarningEntry($"{action} scenario failed: {message}");
+        StatusText = message;
+        AddWarningEntry(message);
     }
 
     [RelayCommand]
@@ -879,7 +879,7 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             _log.ConfirmUnloadScenarioFailed(ex);
-            ReportScenarioActionFailure("Unload", ex.Message);
+            ReportScenarioActionFailure(FailureText.CouldNot("unload the scenario", ex));
         }
     }
 

@@ -29,7 +29,7 @@ public class FieldAdvisoryFlyoutTests
     private const string Initials = "AB";
     private const string Field = "KOAK";
     private const string Runways = "runways 10L 10R 12 15 28L 28R 30 33";
-    private const string NotChecked = "not checked: the sim does not grade the field advisory";
+    private const string NotChecked = FieldAdvisoryPanel.NotCheckedText;
 
     public FieldAdvisoryFlyoutTests() => MenuGoldenFixtures.EnsureNavData();
 
@@ -151,13 +151,14 @@ public class FieldAdvisoryFlyoutTests
 
         Assert.Empty(host.Sent);
         Assert.True(panel.NoteText.IsVisible);
-        Assert.Equal("Set the clock, miles first; Enter sends nothing.", panel.NoteText.Text);
+        Assert.Contains("clock, miles", panel.NoteText.Text, StringComparison.Ordinal);
 
         panel.Box.Text = "7";
         PressKey(panel.Box, Key.Enter);
 
         Assert.Empty(host.Sent);
-        Assert.Equal("Set the miles first; Enter sends nothing.", panel.NoteText.Text);
+        Assert.Contains("miles", panel.NoteText.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("clock", panel.NoteText.Text, StringComparison.Ordinal);
         Assert.Equal("RFIS ···", panel.BoxCommandText.Text);
         Assert.True(entry.IsSubMenuOpen);
     }

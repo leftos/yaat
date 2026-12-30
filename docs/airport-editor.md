@@ -1,6 +1,6 @@
 # Airport Editor
 
-The Airport Editor is the in-client editor for a vNAS (ATCTrainer) airport map: the GeoJSON FeatureCollection of taxiways, runways, parking positions, spots and helipads that YAAT's ground layouts are built from. It is a window in `Yaat.Client` opened from Tools > Airport Editor, drawn on the client's own `MapCanvasBase`, and needs no server connection. Its UI-free logic (the map model, edits, undo, snapping, validation, taxi probe, sidecar writer) lives in `Yaat.Sim`.
+The Airport Editor is the in-client editor for a vNAS (ATCTrainer) airport map: the GeoJSON FeatureCollection of taxiways, runways, parking positions, spots and helipads that YAAT's ground layouts are built from. It is a window in `Yaat.Client` opened from Tools > Airport editor, drawn on the client's own `MapCanvasBase`, and needs no server connection. Its UI-free logic (the map model, edits, undo, snapping, validation, taxi probe, sidecar writer) lives in `Yaat.Sim`.
 
 The window, its Settings blocks, imagery, export and unsaved-edits behaviour are specified surface by surface in [client-settings-and-menus.md](client-settings-and-menus.md) (Tools menu: Airport Editor); this doc holds the design and the file map.
 
@@ -65,7 +65,7 @@ A magenta crosshair marks the snap target. The threshold (0 to 100 ft, default 1
 
 ## Imagery
 
-The airport's vNAS tower-cab image (the Ground View's image and cache) draws under the map, with USGS NAIPPlus tiles where vNAS has none. The toolbar's Imagery toggle and Settings > Ground > Airport Editor Imagery (the show checkbox and a 0-100 brightness) set the same preferences. The download, tile cache and status texts are in client-settings-and-menus.md.
+The airport's vNAS tower-cab image (the ground view's image and cache) draws under the map, with USGS NAIPPlus tiles where vNAS has none. The toolbar's Imagery toggle and Settings > Ground > Airport Editor Imagery (the show checkbox and a 0-100 brightness) set the same preferences. The download, tile cache and status texts are in client-settings-and-menus.md.
 
 ## Graph overlay and validation
 

@@ -27,7 +27,7 @@ This guide is written for students who may never have worked as an RPO in YAAT, 
 
 - [Getting Started](GETTING_STARTED.md) - installation, identity setup, and first scenario load.
 - [User Guide: Command Bar](USER_GUIDE.md#command-bar) - where to type commands and how feedback appears.
-- [User Guide: Loading a Scenario](USER_GUIDE.md#loading-a-scenario) - ARTCC scenarios, local files, and Scenario Setup.
+- [User Guide: Loading a Scenario](USER_GUIDE.md#loading-a-scenario) - ARTCC scenarios, local files, and Scenario setup.
 - [User Guide: Connecting CRC for Students](USER_GUIDE.md#connecting-crc-for-students) - CRC environment setup details.
 - [Command Reference](COMMANDS.md) - every command, alias, argument, and example.
 - [Command Reference: Solo Training Command Differences](COMMANDS.md#solo-training-command-differences) - solo/RPO mode differences.
@@ -41,15 +41,15 @@ Self-training needs your training administrator's (TA's) and your mentor's appro
 On a YAAT server, creating a room and loading a scenario require a **VATUSA mentor role**, a **facility training staff role (FE, TA, ATM or DATM) at your home facility**, or a **VATSIM Instructor rating (I1/I2/I3) or higher**. Everything else — issuing commands, working the frequency, reading the Session Report — is open to any signed-in VATSIM controller. That means there are two ways into a solo session:
 
 - **You hold a mentor or training staff role, or an instructor rating.** Sign in, create your own room, load whatever scenario you like, and run the session start to finish on your own.
-- **You are a student.** You cannot start a solo session by yourself. You sign in and connect, and then you wait in the **YAAT Lobby** for a room assignment. A mentor, training staff or instructor has to create the room, load the scenario they want you to train on, and pull you into it from **Room > Members...**. Once you are in the room, you work the traffic exactly as the rest of this guide describes.
+- **You are a student.** You cannot start a solo session by yourself. You sign in and connect, and then you wait in the **YAAT lobby** for a room assignment. A mentor, training staff or instructor has to create the room, load the scenario they want you to train on, and pull you into it from **Room > Members...**. Once you are in the room, you work the traffic exactly as the rest of this guide describes.
 
 As a student you cannot create a room, load or unload a scenario, join a room you were not pulled into, or kick anyone. The practical consequence is that **your mentor chooses the scenario.** Solo Training is not a self-serve sandbox — it is a training session your facility's staff sets up for you, with the pilot side automated instead of staffed by a human RPO.
 
-Once you are in a room, the **Solo Training Mode** toggle in the session-settings flyout (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
+Once you are in a room, the **Solo training mode** toggle in the session-settings flyout (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
 
 ### The Mentor Does Not Have To Stay
 
-Setting up the session and watching it are separate choices. Once the scenario is loaded and the student has been pulled in, the mentor can leave the room (**Room > Leave Room**) or close YAAT entirely, and the session carries on:
+Setting up the session and watching it are separate choices. Once the scenario is loaded and the student has been pulled in, the mentor can leave the room (**Room > Leave room**) or close YAAT entirely, and the session carries on:
 
 - The room and its simulation keep running as long as at least one client is still connected. The mentor holds nothing the session needs — every command in this guide works for any room member.
 - If the student's client drops, their invitation stays valid for the life of the room, so they rejoin automatically.
@@ -104,18 +104,18 @@ The setup steps belong to whoever holds the mentor or training staff role, or th
 **Mentor, training staff or instructor:**
 
 1. Open **Settings › Scenario defaults** and enable **Solo training mode**. This is a saved default for future scenario loads.
-2. Create a room, then load traffic from **Scenario > Load Scenario...**. Solo Training works with ARTCC scenarios from vNAS and local ATCTrainer-format scenario files.
-3. If **Scenario Setup** appears, choose the difficulty and any solo workload pacing controls.
-4. If the student is not a mentor, training staff or instructor themselves, open **Room > Members...** and click **Pull** next to them in the **YAAT Lobby** to bring them into the room.
+2. Create a room, then load traffic from **Scenario > Load scenario…**. Solo Training works with ARTCC scenarios from vNAS and local ATCTrainer-format scenario files.
+3. If **Scenario setup** appears, choose the difficulty and any solo workload pacing controls.
+4. If the student is not a mentor, training staff or instructor themselves, open **Room > Members...** and click **Pull** next to them in the **YAAT lobby** to bring them into the room.
 5. Stay and observe, or leave — the session runs without you. See [The Mentor Does Not Have To Stay](#the-mentor-does-not-have-to-stay).
 
 **Student:**
 
 1. Open **Settings › Speech**, enable Solo pilot voice and download the Piper voice pack. Pilots in solo training talk through text-to-speech, so without it you will not hear readbacks or requests. While pilot voice is not set up, a red banner says so, and the first time you unpause a session YAAT asks you to set it up (**Voice settings**) or **Start anyway**.
 2. Work the traffic from the command bar and watch both command feedback and pilot transmissions in the terminal.
-3. Open **Scenario > Session Report** during or after the run to review score, active issues, coaching notes, and runway/approach outcomes.
+3. Open **Scenario > Session report** during or after the run to review score, active issues, coaching notes, and runway/approach outcomes.
 
-After a scenario is loaded, the gear button next to the command bar controls live session settings, including the active Solo Training Mode toggle and any workload pacing sliders. Any room member can change these, and they affect the room session, not only your local window.
+After a scenario is loaded, the gear button next to the command bar controls live session settings, including the active Solo training mode toggle and any workload pacing sliders. Any room member can change these, and they affect the room session, not only your local window.
 
 ## Recommended Setup: CRC for the Scope, YAAT for Pilot Control
 
@@ -126,7 +126,7 @@ Solo Training is most useful when you mirror the real working environment: drive
 ### One-Time CRC Setup
 
 1. Install CRC normally and sign in once with your VATSIM credentials so the per-user config exists.
-2. In YAAT, open **Tools > Configure CRC Environments**. This writes (or updates) CRC's `DevEnvironments.json` with the hosted server entry, **YAAT1** (`https://yaat1.leftos.dev`). If you are running a server yourself, add an entry for it by hand.
+2. In YAAT, open **Tools > Configure CRC environments**. This writes (or updates) CRC's `DevEnvironments.json` with the hosted server entry, **YAAT1** (`https://yaat1.leftos.dev`). If you are running a server yourself, add an entry for it by hand.
 3. Restart CRC so it picks up the new environment list.
 4. In CRC's environment selector, choose **YAAT1** (or the entry for your own server), then connect with your VATSIM credentials.
 
@@ -166,9 +166,9 @@ If a student insists on using the YAAT radar instead of CRC, the session is no l
 
 ## Scenario Setup And Pacing
 
-Scenario Setup appears only when there is something to choose. A scenario with multiple difficulty levels shows **Difficulty**. In Solo Training, scenarios with matching workload sources can also show:
+Scenario setup appears only when there is something to choose. A scenario with multiple difficulty levels shows **Difficulty**. In Solo Training, scenarios with matching workload sources can also show:
 
-- **Parking initial call-up interval** - how often parked aircraft make their first ready-to-taxi call.
+- **Parking call-up interval** - how often parked aircraft make their first ready-to-taxi call.
 - **Arrival generator rate** - what percentage of generated arrivals should spawn.
 - **Pilot go-around probability** - 0–100% chance that each AI aircraft entering final approach spontaneously goes around. Rolls once per approach; default 0 (existing behavior unchanged). Set a global default under **Settings › Scenario defaults**; override per-scenario from the scenario setup dialog or the live session settings flyout (per-scenario value persists either way).
 
@@ -322,7 +322,7 @@ These safeguards are training aids. They make missed clearances and airspace gat
 
 ## Session Report
 
-**Scenario > Session Report** updates live in Solo Training Mode: score and grade, active safety or separation issues, coaching notes, event timeline, approach outcomes, runway statistics, and an **Aircraft** tab with one debrief row (operation, route, times, status, findings, a coaching note) per aircraft that has passed through your airspace.
+**Scenario > Session report** updates live in Solo training mode: score and grade, active safety or separation issues, coaching notes, event timeline, approach outcomes, runway statistics, and an **Aircraft** tab with one debrief row (operation, route, times, status, findings, a coaching note) per aircraft that has passed through your airspace.
 
 **Show on Timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
 

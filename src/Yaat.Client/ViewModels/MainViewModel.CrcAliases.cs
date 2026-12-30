@@ -124,7 +124,7 @@ public partial class MainViewModel
                 return;
             default:
                 _log.UnhandledCRCAliasActionFor(execution.Action, verb);
-                sink.ReportError($"CRC alias {verb}: unhandled result");
+                sink.ReportError($"Could not run the CRC alias {verb}: YAAT does not support what it does.");
                 return;
         }
     }

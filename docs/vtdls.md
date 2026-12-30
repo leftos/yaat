@@ -344,11 +344,11 @@ Subsequent connect follows the same shape as vStrips: `FindRoomForMyCid`
 The browser app's `JoinRoom` uses `ClientKind.VTdls`, so the room
 terminal log marks the participant as `(vTDLS)` for everyone else.
 
-The desktop client opens this app via **Tools → Open TDLS in Browser**
+The desktop client opens this app via **Tools → Open vTDLS in browser**
 (`MainViewModel.OpenTdlsInBrowserCommand`), which shells out to the
 default browser with `{server}/vtdls/?cid=…&initials=…&artcc=…&room=…`
-prefilled from the live connection — the vTDLS analog of **Open Strips
-in Browser**.
+prefilled from the live connection — the vTDLS analog of **Open vStrips
+in browser**.
 
 ## Light and dark mode
 

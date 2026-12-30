@@ -9,7 +9,7 @@ Ident alias:IDENT
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -93,12 +93,12 @@ All Commands
       Reaching an altitude — ···
       Leaving an altitude — ···
       Reporting points · nearest first [disabled]
-      VPBCN · 0.2 NM · 255° — REPORT VPBCN
-      VPBDS · 0.9 NM · 006° — REPORT VPBDS
-      VPBEL · 2.4 NM · 201° — REPORT VPBEL
-      VPCOL · 2.5 NM · 068° — REPORT VPCOL
-      OAK30NUM · 3.1 NM · 135° — REPORT OAK30NUM
-      VPBCQ · 3.6 NM · 119° — REPORT VPBCQ
+      VPBCN · 0.2 nm · 255° — REPORT VPBCN
+      VPBDS · 0.9 nm · 006° — REPORT VPBDS
+      VPBEL · 2.4 nm · 201° — REPORT VPBEL
+      VPCOL · 2.5 nm · 068° — REPORT VPCOL
+      OAK30NUM · 3.1 nm · 135° — REPORT OAK30NUM
+      VPBCQ · 3.6 nm · 119° — REPORT VPBCQ
     ---
     Ask pilot to say…
       Altitude
@@ -111,7 +111,7 @@ All Commands
       Custom — SAY ···
   Track and coordination
     TRACK [disabled]
-    Initiate Track alias:TRACK
+    Initiate track alias:TRACK
     DATA BLOCK [disabled]
     Scratchpad… alias:SP1 / SP2
       Scratchpad — SP ···
@@ -154,7 +154,7 @@ All Commands
       Follow “Show all” setting [checked]
     Hide datablock
     Measure from N301AB
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

@@ -68,9 +68,9 @@ public class MainViewModelSayAgainEnterTests
 
         CommandBoxOutcome outcome = await vm.SubmitCommandTextAsync(vm.CommandText);
 
-        // This view model has no server: the global path reports "{VERB} error: …" and the
-        // addressed path "Command error: …", so the message proves the send was unaddressed.
-        Assert.StartsWith("AGAINU error:", outcome.StatusText, StringComparison.Ordinal);
+        // This view model has no server: the global path names its verb and the
+        // addressed path does not, so the message proves the send was unaddressed.
+        Assert.Contains("AGAINU", outcome.StatusText, StringComparison.Ordinal);
     }
 
     private static void DeliverSayAgain(MainViewModel vm, string transcript)

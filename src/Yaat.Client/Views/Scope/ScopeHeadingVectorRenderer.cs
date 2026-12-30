@@ -95,8 +95,8 @@ public sealed class ScopeHeadingVectorRenderer : IDisposable
     {
         string heading = new MagneticHeading(headingMag).ToDisplayString();
         return overlay.GroundSpeed > 1
-            ? $"{heading}M  {distNm:0.0}nm  {ScopeHeadingVectorState.FormatEta(distNm, overlay.GroundSpeed)}"
-            : $"{heading}M  {distNm:0.0}nm";
+            ? $"{heading}M  {distNm:0.0} nm  {ScopeHeadingVectorState.FormatEta(distNm, overlay.GroundSpeed)}"
+            : $"{heading}M  {distNm:0.0} nm";
     }
 
     private void DrawLabel(SKCanvas canvas, string text, float x, float y)

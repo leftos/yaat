@@ -9,7 +9,7 @@ strip row 2: Approach: hold.pattern
 COMMANDS [disabled]
 Command…
 Note…
-All Commands
+All commands
   Vectors
     HEADING [disabled]
     Present heading alias:FPH
@@ -152,7 +152,7 @@ All Commands
     Speed (knots IAS) — —
     ---
     Enter in any box sends — can't send
-Favorite Commands
+Favorite commands
   (no items) [disabled]
 ---
 Delete alias:DEL

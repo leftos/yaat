@@ -671,7 +671,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
     settings, hub method, `RecordedSettingChange`). The client preference is per student position like auto-cleared-to-land —
     `UserPreferences.GetAutoArrivalSpacingOnOccupiedRunway(positionType)`: GND defaults on, TWR defaults **off** (a local-control
     scenario's tight arrival spacing is often deliberate), APP/CTR push false, and a missing or unknown position type reads the
-    TWR value — and the session flyout greys the toggle (`MainViewModel.SessionAutoArrivalSpacingApplies`) for an APP or CTR
+    TWR value — and the Session settings panel greys the toggle (`MainViewModel.SessionAutoArrivalSpacingApplies`) for an APP or CTR
     student. v0.13.1 shipped TWR on and saved it to every preferences file, so `UserPreferences.MigratePreferences` resets it
     to off once for a file with no `preferencesVersion` (v0 → v1); later user choices are kept.
   Speed is still its only actuator; a real TRACON would vector first (§5-7-1.a.1). Aviation-reviewed against

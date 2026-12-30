@@ -104,8 +104,8 @@ public static class HoldFlyout
         {
             HoldLeg.OneMinute => "1 min",
             HoldLeg.OneAndHalfMinutes => "1½ min",
-            HoldLeg.FiveMiles => "5 NM",
-            HoldLeg.TenMiles => "10 NM",
+            HoldLeg.FiveMiles => "5 nm",
+            HoldLeg.TenMiles => "10 nm",
             _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "Unknown hold leg."),
         };
 

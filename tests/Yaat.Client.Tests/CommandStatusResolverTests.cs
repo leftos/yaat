@@ -48,7 +48,7 @@ public class CommandStatusResolverTests
 
         string status = CommandStatusResolver.Resolve(result, "N427MX");
 
-        Assert.Contains("no reason supplied", status);
+        Assert.Contains(FailureText.NoReason, status);
         Assert.Contains("N427MX", status);
     }
 }
