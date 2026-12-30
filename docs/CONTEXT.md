@@ -1542,6 +1542,9 @@ One model in one mode on one device, measured over the bench clips: load time, l
 **Benchmark run**:
 One whole sweep of benchmark rows: each downloaded model in each mode on each device, run one child process at a time and shown in the Speech benchmark window (`SttBenchService.RunAsync`; its result is the last run, docs/speech-recognition-pipeline.md). Not a **Benchmark row**, which is one measurement of the sweep.
 
+**Class key**:
+What groups the scenario sweep's findings across scenarios: the finding's source (load failure, refused preset, log error and so on) plus what one defect shares, such as its kind or its message with the scenario's names masked (`SweepFinding.ClassKey`, yaat-server).
+
 **Cloaked window**:
 A window the client has hidden from the desktop with a DWM cloak (`DWMWA_CLOAK`) while it keeps rendering, so window capture still records it; an automation-mode client cloaks every window before its first show when `YAAT_CLOAK=1` (`launch_yaat` `cloaked`), and the app tool `set_cloaked` toggles it on a running client (yaat-server `docs/client-driver-mcp.md`).
 
@@ -1601,6 +1604,9 @@ A committed text snapshot of an aircraft right-click menu for one view and one s
 
 **Heavy slot**:
 One of the `(logical processors - 1) / 4` slots (`heavy` in `%LOCALAPPDATA%\gate\slot-counts.json` overrides the count, live) for a gate whose command keeps many threads busy: a build, a `dotnet test` or `dotnet run` that builds first, `test-all.ps1` (which gates itself). Every yaat gate call is heavy.
+
+**Horizon (scenario sweep)**:
+The sim-seconds the scenario sweep runs one scenario: its last scheduled event plus a tail, held between a floor (higher for a scenario with a generator) and a cap; a scenario whose schedule passes the cap is marked capped (`SweepHorizon`, yaat-server).
 
 **Injected file picker**:
 The file picker an automation-mode client uses in place of the native dialog (`InjectedFilePickerService`, built by `FilePickerFactory`): each open or save call takes the oldest answer an agent queued with `queue_file_pick` (a path or a cancel), and fails at once on an empty queue, so no dialog ever opens (yaat-server `docs/client-driver-mcp.md`).
@@ -1668,6 +1674,9 @@ A STARS function that shows another position's tracks with full data blocks with
 
 **RTF** (real-time factor):
 A TTS model's synthesis time divided by the duration of the audio it produced; below 1.0 it synthesises faster than the audio plays (`--tts-bench`, docs/speech-recognition-pipeline.md).
+
+**Scenario sweep**:
+A headless run of training scenarios, each in a room of its own with nobody controlling, that returns every load, spawn and preset failure as a finding (yaat-server `src/Yaat.Server/Sweep/`).
 
 **Screen** (TTS benchmark):
 The cheap first phase of `--tts-bench`: 3 readback lines, 1 voice, at 8, 4 and 2 threads, each count a cold load in its own process. A count passes at p90 first audio of 1.5 s or less and median RTF under 1.0; a model that passes or is marginal goes on to the full run (docs/speech-recognition-pipeline.md).

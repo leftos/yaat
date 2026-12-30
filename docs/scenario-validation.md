@@ -10,6 +10,10 @@ Three offline surfaces, all driven by `ScenarioValidator.Validate()` (`src/Yaat.
 2. **Discord CI** — `.github/workflows/discord-scenario-validation.yml` in yaat-server runs the CLI weekly (and on the `/validate` button) and posts one report per ARTCC to that ARTCC's "Scenario Validation" channel. The post is built by hand from the JSON in the workflow's embedded Python (`format_message`), so **a new check only reaches Discord once that function extracts its list** — see "Adding a check".
 3. **Local corpus sweep** — `tests/Yaat.Sim.Tests/Scenarios/VnasScenarioParseTests.cs` runs the validator over the cached scenarios under `tests/Yaat.Sim.Tests/TestData/Scenarios/{ARTCC}/` (refreshed by yaat-server's `tools/validate-all-scenarios.py`); it asserts only that the JSON deserialises and logs the findings.
 
+The validator never loads or runs a scenario, so it misses what only shows then: aircraft the loader defers or drops, ARTCC and ground-map problems of the load, generators that fail to spawn, queued spawns that never appear, presets the simulation refuses and ticks that throw.
+
+The scenario sweep finds these: yaat-server's `SweepScenarioRunner` (`src/Yaat.Server/Sweep/`) loads one scenario into a room of its own, runs it to its horizon with nobody controlling and returns each failure as a finding with a class key and a subject. It is a library with no command line.
+
 ## What it checks
 
 `ScenarioValidationResult` carries one list per check. Only the first is a hard failure; the rest are advisories that the report lists but never fails on. The ground-map check (below) runs per unit beside them, and a map that cannot be parsed is also a hard failure.
