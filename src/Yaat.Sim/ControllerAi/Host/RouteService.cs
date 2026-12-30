@@ -123,7 +123,8 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
 
     /// <summary>
     /// The cheapest route from the first node of <paramref name="earlier"/> to its last that makes none of the forbidden moves; null
-    /// when there is none. Between the ends of a route with nothing to drive lies that route itself.
+    /// when there is none. Between the ends of a route with nothing to drive lies that route itself. A route that starts off the map is
+    /// searched as <see cref="SearchStart"/> says, from the first map node it drives from.
     /// </summary>
     private static TaxiRoute? BetweenTheEndsOf(TicketedRoute earlier, IReadOnlySet<(int From, int To)> forbidden)
     {
@@ -141,7 +142,14 @@ internal sealed class RouteService(AiRuleScope scope) : IRouteSearch
             NearestGoalRequest.NoCostedStretches
         );
         int from = route.Segments[0].FromNodeId;
-        return TaxiPathfinder.FindRouteToNearestGoal(earlier.Layout, from, earlier.Category, earlier.WakeClass, request)?.Route;
+        if (earlier.Layout.Nodes.ContainsKey(from))
+        {
+            return TaxiPathfinder.FindRouteToNearestGoal(earlier.Layout, from, earlier.Category, earlier.WakeClass, request)?.Route;
+        }
+
+        return (SearchStart.FirstOnTheMap(earlier.Layout, route) is { } first)
+            ? SearchStart.From(earlier.Aircraft, earlier.Layout, route, first).Search(earlier.Aircraft, earlier.Layout, request)
+            : null;
     }
 
     private static bool IsAgainstTheFlow(TicketedRoute asked, TaxiRoute route)

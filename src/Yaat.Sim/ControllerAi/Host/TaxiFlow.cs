@@ -1,11 +1,10 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Yaat.ControllerAi.Routes;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
-using Yaat.Sim.Data.Faa;
+using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.ControllerAi.Host;
 
@@ -25,10 +24,9 @@ internal static class TaxiFlow
 
     /// <summary>
     /// The first route choice for <paramref name="aircraft"/>: <paramref name="routers"/>, unless it drives a stretch against the flow
-    /// that binds the aircraft; then the cheapest route between its ends on the map with the cost of those stretches added, or
-    /// <paramref name="routers"/> after all when that search finds none. A route that starts off the map, with the leg from where the
-    /// aircraft stands (<see cref="TaxiApproachLeg"/>), is judged and searched again from the first map node it drives from, and an
-    /// aircraft standing mid-way along a taxiway is never turned back over it: rather than that, it keeps <paramref name="routers"/>.
+    /// that binds the aircraft; then the cheapest route between its ends on the map with the cost of those stretches added, from where
+    /// <see cref="SearchStart"/> puts it. <paramref name="routers"/> is kept when that search finds none, and when the route it finds would
+    /// turn an aircraft about that the router's does not (a stand's tug turns it, so an aircraft on one is exempt).
     /// </summary>
     /// <param name="scope">The rule evaluation, whose runway in use sets the flow.</param>
     /// <param name="aircraft">The aircraft that is to taxi.</param>
@@ -48,23 +46,28 @@ internal static class TaxiFlow
             return routers;
         }
 
-        TaxiRouteSegment start = routers.Segments.First(segment => layout.Nodes.ContainsKey(segment.FromNodeId));
-        List<FlowStretch> binding = Binding(scope, layout, stretches, start.Edge.Edge);
+        TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
+        List<FlowStretch> binding = Binding(scope, layout, stretches, first.Edge.Edge);
         if (!binding.Any(stretch => Drives(routers, stretch)))
         {
             return routers;
         }
 
-        bool startsOffTheMap = !ReferenceEquals(start, routers.Segments[0]);
-        (int From, int To)? back = startsOffTheMap ? BackOverTheEdgeUnder(aircraft, layout, start.FromNodeId) : null;
+        var start = SearchStart.From(aircraft, layout, routers, first);
         int goal = routers.Segments[^1].ToNodeId;
-        if (WithTheCostsOf(binding, aircraft, layout, (start.FromNodeId, goal, back)) is not { } withTheFlow)
+        if (start.Search(aircraft, layout, WithTheCostsOf(binding, goal)) is not { } withTheFlow)
         {
-            Log.NoRouteWithTheFlow(aircraft.Callsign, start.FromNodeId, goal);
+            Log.NoRouteWithTheFlow(aircraft.Callsign, start.NodeId, goal);
             return routers;
         }
 
-        return startsOffTheMap ? FromWhereItStands(aircraft, layout, withTheFlow) : withTheFlow;
+        if (TurnsAboutForTheFlowAlone(aircraft, layout, routers, withTheFlow))
+        {
+            Log.FlowRouteTurnsAbout(aircraft.Callsign, start.NodeId, goal);
+            return routers;
+        }
+
+        return withTheFlow;
     }
 
     /// <summary>The airport's stretches that resolve on <paramref name="layout"/>, cached; empty when it has no facility knowledge.</summary>
@@ -173,52 +176,13 @@ internal static class TaxiFlow
         ];
     }
 
-    /// <summary>
-    /// The move from <paramref name="startNodeId"/> back over the taxiway edge the aircraft stands mid-way along
-    /// (<see cref="AirportGroundLayout.FindMidEdgeTaxiStart"/>); null when it stands on none, or on one the node is no end of.
-    /// </summary>
-    private static (int From, int To)? BackOverTheEdgeUnder(AircraftState aircraft, AirportGroundLayout layout, int startNodeId) =>
-        ((layout.FindMidEdgeTaxiStart(aircraft.Position) is { } under) && under.HasNode(startNodeId))
-            ? (startNodeId, under.OtherNodeId(startNodeId))
-            : null;
+    private static bool TurnsAboutForTheFlowAlone(AircraftState aircraft, AirportGroundLayout layout, TaxiRoute routers, TaxiRoute withTheFlow) =>
+        (aircraft.Phases?.CurrentPhase is not AtParkingPhase)
+        && SearchStart.TurnsAbout(aircraft, layout, withTheFlow)
+        && !SearchStart.TurnsAbout(aircraft, layout, routers);
 
-    private static bool TurnsAbout(AircraftState aircraft, TaxiRoute? route) =>
-        (route?.Segments is [var first, ..])
-        && RerouteBounds.TurnsAbout(
-            PictureBuilder.DirectionOf(aircraft.TrueHeading),
-            PictureBuilder.DirectionOf(new TrueHeading(first.Edge.DepartureBearing))
-        );
-
-    /// <summary>
-    /// <paramref name="route"/> with the leg from the aircraft to its start node in front, as the router's own route had one; without it
-    /// when <see cref="TaxiApproachLeg.Prepend"/> refuses the leg for the way this route leaves that node.
-    /// </summary>
-    private static TaxiRoute FromWhereItStands(AircraftState aircraft, AirportGroundLayout layout, TaxiRoute route) =>
-        TaxiApproachLeg.Prepend(layout, aircraft.Position, aircraft.TrueHeading, route, AircraftLength.ResolveFt(aircraft.AircraftType));
-
-    /// <summary>
-    /// The cheapest route between <paramref name="ends"/> with the costs of <paramref name="binding"/>; null when there is none, or when
-    /// the aircraft, with a move it may not start with, would turn about to set out on it.
-    /// </summary>
-    private static TaxiRoute? WithTheCostsOf(
-        List<FlowStretch> binding,
-        AircraftState aircraft,
-        AirportGroundLayout layout,
-        (int Start, int Goal, (int From, int To)? NotFirst) ends
-    )
-    {
-        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
-        var request = new NearestGoalRequest(
-            new HashSet<int> { ends.Goal },
-            ends.NotFirst,
-            null,
-            NearestGoalRequest.NoForbiddenMoves,
-            [.. binding.Select(stretch => stretch.Costed)]
-        );
-        WakeTurbulenceData.WakeClass wakeClass = WakeTurbulenceData.WakeClassForType(aircraft.AircraftType, category);
-        TaxiRoute? route = TaxiPathfinder.FindRouteToNearestGoal(layout, ends.Start, category, wakeClass, request)?.Route;
-        return ((ends.NotFirst is not null) && TurnsAbout(aircraft, route)) ? null : route;
-    }
+    private static NearestGoalRequest WithTheCostsOf(List<FlowStretch> binding, int goal) =>
+        new(new HashSet<int> { goal }, null, null, NearestGoalRequest.NoForbiddenMoves, [.. binding.Select(stretch => stretch.Costed)]);
 }
 
 /// <summary>A stretch the facility keeps for one direction, and its moves against the flow on one layout.</summary>
@@ -240,4 +204,11 @@ internal static partial class TaxiFlowLog
             + "sets out ahead; it is kept"
     )]
     internal static partial void NoRouteWithTheFlow(this ILogger logger, string callsign, int start, int goal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: the route with the one-way flow from node {Start} to node {Goal} would turn it about, the router's does not; "
+            + "the router's is kept"
+    )]
+    internal static partial void FlowRouteTurnsAbout(this ILogger logger, string callsign, int start, int goal);
 }

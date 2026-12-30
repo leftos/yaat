@@ -79,7 +79,7 @@ strings name the SOP paragraph that fired, so a soak finding traces to the line.
 
 An `againstTheFlow` entry names a stretch of `taxiway` between its junctions with `from` and `to` that costs a route `costNm` extra each time it enters it driving from `from` toward `to`, while `runway` is in use for departures or arrivals. The other way is the flow. It is a cost, never a ban.
 
-AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends are searched once more with the cost added. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
+AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai.md](controller-ai.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
 
 An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free. A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
 
