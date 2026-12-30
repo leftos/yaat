@@ -705,7 +705,7 @@ public sealed class SurfaceWindFieldTests
         noLayers.WindLayers = [];
         WeatherProfile unmarked = LiveWeather([Ksfo], null, marked: false);
 
-        double? EddySpeedAt(WeatherProfile profile, string airport, double altitudeFt) =>
+        static double? EddySpeedAt(WeatherProfile profile, string airport, double altitudeFt) =>
             WindInterpolator.GetSteadyWindAt(profile, new WindSamplePoint(Airport(airport), 0), altitudeFt).Inputs.EddySpeedKts;
 
         foreach (string airport in new[] { "KSFO", "KOAK", "KRNO" })
