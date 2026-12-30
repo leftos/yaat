@@ -23,6 +23,7 @@ Open the matching doc **before exploring, searching, or editing** the code it li
 - [`speech-recognition-pipeline.md`](./speech-recognition-pipeline.md) — `src/Yaat.Sim/Speech/`, `WhisperSttEngine`, `LocalLlm*`, `SpeechRecognitionService`, `tools/Yaat.SpeechSandbox` (STT input); also [`speech-context-decoder.md`](./speech-context-decoder.md), and measurements in [`research/`](./research/) (e.g. the controller-voice ouroboros baseline)
 - [`solo-training-pilot-speech.md`](./solo-training-pilot-speech.md) — `src/Yaat.Sim/Pilot/`, `PendingPilotTransmissions`, `FrequencyState` (`SimulationWorld.Frequencies`), `PilotVoiceService` (TTS output)
 - [`pilot-phraseology.md`](./pilot-phraseology.md) — `PilotResponder.Build*`, `PhraseologyVerbalizer`, `PilotSpeechText` (Terminal/Tts/RpoTerminal): what pilots say + AIM/7110.65 grounding (read before changing any pilot wording) → source corpus for `PhraseologyRule.PilotVariants`: [`pilot-phraseology-examples.md`](./pilot-phraseology-examples.md)
+- [`ui-text.md`](./ui-text.md) — how the client's own text is written: case, names, tooltips, questions, errors, units (read before writing or changing a label, tooltip, description or message)
 - [`flight-strips.md`](./flight-strips.md) — `FlightStripState`, `StripItemDto`, `CrcClientState.Strips.cs`, strip commands
 - [`vtdls.md`](./vtdls.md) — Tower Data Link Services (PDC) emulation: `src/Yaat.Client.Tdls/`, `tools/Yaat.VTdls.Web`, server vTDLS state
 - [`phases.md`](./phases.md) — anything under `src/Yaat.Sim/Phases/` (base contract, `CommandAcceptance`, `PhaseRunner`)
