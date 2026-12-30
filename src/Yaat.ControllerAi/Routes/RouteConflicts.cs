@@ -11,7 +11,10 @@ internal enum RouteConflictKind
     /// <summary>The routes meet at a place about the same time, each from its own side.</summary>
     Junction,
 
-    /// <summary>The other aircraft stands on the route's pavement, facing against it, with nothing saying when it moves.</summary>
+    /// <summary>
+    /// The other aircraft stands on the route's pavement with nothing saying when it moves: facing against it, or put there by a tug
+    /// whichever way it faces.
+    /// </summary>
     Occupied,
 }
 
@@ -56,6 +59,12 @@ internal static class RouteConflicts
 
     /// <summary>The room a wingtip needs beside another, feet.</summary>
     private const double WingtipBufferFt = 25;
+
+    /// <summary>
+    /// An aircraft this near the point its route starts at stands at it, so it has no way to that start, feet. The host takes an
+    /// aircraft that near a map point as standing at it.
+    /// </summary>
+    private const double AtStartFt = 15;
 
     /// <summary>
     /// Every other aircraft on the ground of the asker's field, in the picture's order: one entry for the route it drives, one for a
@@ -121,6 +130,11 @@ internal static class RouteConflicts
         return timed.SecondsAtFt(timed.StartFt(route.Legs.Count));
     }
 
+    /// <summary>Whether a tug pushes the aircraft, or it still stands where its push ended.</summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <returns>True for one pushing or holding after its push.</returns>
+    public static bool IsPushed(AircraftPicture aircraft) => aircraft.Place.Kind is PlaceKind.Pushing or PlaceKind.HoldingAfterPush;
+
     private static RouteConflict? First(IEnumerable<RouteConflict?> conflicts) =>
         conflicts.OfType<RouteConflict>().MinBy(conflict => conflict.AlongFt);
 
@@ -128,6 +142,10 @@ internal static class RouteConflicts
     private static bool IsToldToWaitFor(AircraftPicture other, string askerId) =>
         other.HeldUpBy.Any(held => (held.Cause == HoldCause.ToldToGiveWay) && string.Equals(held.By, askerId, StringComparison.Ordinal))
         || other.Told.Any(order => string.Equals(order.WaitsForAircraft, askerId, StringComparison.Ordinal));
+
+    /// <summary>Whether the aircraft stays where it is for the asker: it was told to wait for it, or yields to it by itself.</summary>
+    private static bool WaitsFor(AircraftPicture other, string askerId) =>
+        IsToldToWaitFor(other, askerId) || other.HeldUpBy.Any(held => string.Equals(held.By, askerId, StringComparison.Ordinal));
 
     private static List<RouteTraffic> EntriesOf(TrafficPicture picture, AircraftPicture asker, AircraftPicture other, IssuedRoute? issued)
     {
@@ -240,21 +258,87 @@ internal static class RouteConflicts
 
     /// <summary>
     /// The traffic standing on the candidate's pavement with nothing saying when it moves, facing against it. One facing the
-    /// candidate's way is a queue, and one on the ramp is not on the movement area; neither is a conflict.
+    /// candidate's way is a queue, and one on the ramp is not on the movement area; neither is a conflict. A pushed one is judged by
+    /// <see cref="PushedOccupied"/> instead.
     /// </summary>
     private static RouteConflict? Occupied(TimedRoute asker, RouteTraffic entry)
     {
         AircraftPicture other = entry.Aircraft;
-        if (entry.Route is { StartsInSeconds: not null } || !IsOnMovementArea(other) || (other.Position is not { } position))
+        bool isPushed = IsPushed(other);
+        if (entry.Route is { StartsInSeconds: not null } || (!isPushed && !IsOnMovementArea(other)) || (other.Position is not { } position))
         {
             return null;
         }
 
+        if (isPushed)
+        {
+            return PushedOccupied(asker, other, position);
+        }
+
         int index = FieldMath.NearestLeg(position, asker.Legs);
         IReadOnlyList<FieldPoint> shape = asker.Legs[index].Shape;
-        double halfSpansFt = (asker.Aircraft.Kind.WingspanFt + other.Kind.WingspanFt) / 2;
-        bool isClear = FieldMath.DistanceToPolylineFt(position, shape) >= halfSpansFt + WingtipBufferFt;
-        return (isClear || !FacesAgainst(other, shape)) ? null : new RouteConflict(other.Id, RouteConflictKind.Occupied, asker.StartFt(index), index);
+        bool isInTheWay = (FieldMath.DistanceToPolylineFt(position, shape) < RoomFt(asker.Aircraft, other)) && FacesAgainst(other, shape);
+        return isInTheWay ? OccupiedAt(asker, other, index) : null;
+    }
+
+    /// <summary>
+    /// A pushed aircraft on the candidate's pavement. It is no queue and counts on the ramp too, whichever way it faces: it needs its own
+    /// taxi before it moves, and often turns about for it. It is out of the way while it waits for the asker. Between the asker and a
+    /// route that starts ahead of it, it is in the way of the first leg. Otherwise the leading legs whose start it stands behind are
+    /// behind the point the asker sets out from, and the nearest of the legs after them within its wingtips is the one it stands in.
+    /// </summary>
+    private static RouteConflict? PushedOccupied(TimedRoute asker, AircraftPicture other, FieldPoint position)
+    {
+        if (WaitsFor(other, asker.Aircraft.Id))
+        {
+            return null;
+        }
+
+        IReadOnlyList<FieldPoint> firstLeg = asker.Legs[asker.First].Shape;
+        double roomFt = RoomFt(asker.Aircraft, other);
+        if (IsOnTheWayToStart(asker.Aircraft, position, firstLeg, roomFt))
+        {
+            return OccupiedAt(asker, other, asker.First);
+        }
+
+        int? nearest = Enumerable
+            .Range(asker.First, asker.Legs.Count - asker.First)
+            .SkipWhile(leg => IsBehindStart(position, asker.Legs[leg].Shape))
+            .Select(leg => (Leg: leg, AsideFt: FieldMath.DistanceToPolylineFt(position, asker.Legs[leg].Shape)))
+            .Where(near => near.AsideFt < roomFt)
+            .OrderBy(near => near.AsideFt)
+            .Select(near => (int?)near.Leg)
+            .FirstOrDefault();
+        return (nearest is { } index) ? OccupiedAt(asker, other, index) : null;
+    }
+
+    /// <summary>How near the two come before a wingtip lacks its room: half of both spans and the buffer, feet.</summary>
+    private static double RoomFt(AircraftPicture asker, AircraftPicture other) =>
+        ((asker.Kind.WingspanFt + other.Kind.WingspanFt) / 2) + WingtipBufferFt;
+
+    private static RouteConflict OccupiedAt(TimedRoute asker, AircraftPicture other, int leg) =>
+        new(other.Id, RouteConflictKind.Occupied, asker.StartFt(leg), leg);
+
+    /// <summary>
+    /// Whether the line's start is its nearest point to the position, which lies more than a right angle off the way from the line's
+    /// start to its end.
+    /// </summary>
+    private static bool IsBehindStart(FieldPoint position, IReadOnlyList<FieldPoint> line) =>
+        (FieldMath.DistanceFt(position, line[0]) <= FieldMath.DistanceToPolylineFt(position, line))
+        && (FieldMath.Dot(Toward(line[0], position), WayOf(line)) < 0);
+
+    /// <summary>
+    /// Whether the line starts ahead of the asker, farther than <see cref="AtStartFt"/> from it, and the position lies on that side of
+    /// the asker, nearer than <paramref name="roomFt"/> to the straight way to that start.
+    /// </summary>
+    private static bool IsOnTheWayToStart(AircraftPicture asker, FieldPoint position, IReadOnlyList<FieldPoint> line, double roomFt)
+    {
+        FieldPoint from = asker.Position ?? throw new ArgumentException($"{asker.Id} has a route to check and no position; give it", nameof(asker));
+        FieldDirection toStart = Toward(from, line[0]);
+        return (FieldMath.DistanceFt(from, line[0]) > AtStartFt)
+            && (FieldMath.Dot(toStart, WayOf(line)) > 0)
+            && (FieldMath.Dot(Toward(from, position), toStart) > 0)
+            && (FieldMath.DistanceToPolylineFt(position, [from, line[0]]) < roomFt);
     }
 
     private static bool IsOnMovementArea(AircraftPicture standing) =>
@@ -266,9 +350,14 @@ internal static class RouteConflicts
     {
         FieldDirection facing =
             aircraft.Facing ?? throw new ArgumentException($"{aircraft.Id} has a position and no facing; give both", nameof(aircraft));
-        var way = new FieldDirection(line[^1].EastFt - line[0].EastFt, line[^1].NorthFt - line[0].NorthFt);
-        return FieldMath.Dot(facing, way) < 0;
+        return FieldMath.Dot(facing, WayOf(line)) < 0;
     }
+
+    /// <summary>The way from the line's start to its end; not a unit vector, its length is the distance between the two in feet.</summary>
+    private static FieldDirection WayOf(IReadOnlyList<FieldPoint> line) => Toward(line[0], line[^1]);
+
+    /// <summary>The way from one point to another, its length the distance between them in feet.</summary>
+    private static FieldDirection Toward(FieldPoint from, FieldPoint to) => new(to.EastFt - from.EastFt, to.NorthFt - from.NorthFt);
 
     /// <summary>The first place both pass at about the same time, each entering it from its own side, with no head-on there.</summary>
     private static RouteConflict? Junction(TimedRoute asker, RouteTraffic entry)

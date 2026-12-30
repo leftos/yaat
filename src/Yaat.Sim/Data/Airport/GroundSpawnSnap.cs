@@ -157,7 +157,7 @@ public static class GroundSpawnSnap
     /// The nearest straight <c>RAMP</c> edge (the apron connectors <see cref="AirportGroundLayout.FindNearestTaxiEdge(LatLon)"/>
     /// skips).
     /// </summary>
-    private static double NearestRampEdgeFt(AirportGroundLayout layout, LatLon position)
+    internal static double NearestRampEdgeFt(AirportGroundLayout layout, LatLon position)
     {
         double best = double.MaxValue;
         foreach (GroundEdge edge in layout.Edges)

@@ -2307,6 +2307,7 @@ public class GroundRulesTests
 
         AiCommandRequest answered = Assert.Single(probe.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
         Assert.True(IsTaxiTo(answered.Canonical, "30"), answered.Canonical);
+        HeldPushProof.AssertStandsBy(probe.Sink.Issued, asker);
     }
 
     /// <summary>
@@ -2478,7 +2479,7 @@ public class GroundRulesTests
     }
 
     /// <summary>
-    /// A B738 holding after its push where <paramref name="subject"/> stands, so every target of it grades blocked by an aircraft
+    /// A B738 holding in position where <paramref name="subject"/> stands, so every target of it grades blocked by an aircraft
     /// that can move.
     /// </summary>
     private static AircraftState HoldingOnTopOf(SimulationEngine engine, AircraftState subject)
@@ -2494,7 +2495,7 @@ public class GroundRulesTests
             AirportId = "OAK",
             Phases = new PhaseList(),
         };
-        blocker.Phases.Add(new HoldingAfterPushbackPhase());
+        blocker.Phases.Add(new HoldingInPositionPhase());
         blocker.Phases.Start(CommandDispatcher.BuildMinimalContext(blocker, ActiveRunways.Empty, layout));
         return blocker;
     }
@@ -2685,7 +2686,7 @@ public class GroundRulesTests
 
     /// <summary>
     /// The jet on RON10 asked for its push long ago and finds every target blocked by a B738 holding on the taxilane behind it,
-    /// outside its alley, so it reserves its ramp area and alley; then a tow starts pushing off RON9, the push is held for its
+    /// outside its alley, so it reserves its ramp area and alley; then a tow off RON9 is out behind RON7, the push is held for its
     /// ramp area, and the B738 asks to taxi in to RON9, a route into the alley. Once the ramp is free the push waits on the
     /// B738 again, so its reservation waits on that last target blocker and never holds it: the B738 is taxied while the push
     /// waits on the tow. Driven through the Ground brain's full pass.
@@ -2712,7 +2713,9 @@ public class GroundRulesTests
         AiCommandRequest blocked = Assert.Single(run.Sink.Issued);
         Assert.Equal((asker.Callsign, "STBY"), (blocked.Callsign, blocked.Canonical));
         Assert.Contains($"blocked by {taxier.Callsign}", blocked.Intent.Rationale, StringComparison.Ordinal);
-        run.World.Add(TowOffRon9(engine, asker, yieldingTo: null));
+        AircraftState tow = TowOffRon9(engine, asker, yieldingTo: null);
+        tow.Position = HeldPushProof.BehindStand(engine.ResolveGroundLayout(asker)!, "RON7", TaxierBehindFt);
+        run.World.Add(tow);
         TaxiInRequested(taxier, "RON9", now + 2);
         for (int t = 3; (t <= 60) && (run.Moved.Count == 0); t++)
         {
@@ -2797,10 +2800,7 @@ public class GroundRulesTests
         run.Tick(now + 1);
         run.Tick(now + 2);
 
-        string all = run.Issued;
-        AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
-        Assert.True(IsTaxiTo(answered.Canonical, "@RON9"), all);
-        Assert.Equal([taxier.Callsign], run.Moved);
+        AssertTaxiedToRon9(run, asker, taxier);
     }
 
     /// <summary>
@@ -2825,7 +2825,7 @@ public class GroundRulesTests
         run.Tick(now + 1);
         run.Tick(now + 2);
 
-        AssertTaxiedToRon9(run, taxier);
+        AssertTaxiedToRon9(run, asker, taxier);
     }
 
     /// <summary>
@@ -2851,16 +2851,16 @@ public class GroundRulesTests
         run.Tick(now + 1);
         run.Tick(now + 2);
 
-        AssertTaxiedToRon9(run, taxier);
+        AssertTaxiedToRon9(run, asker, taxier);
     }
 
-    /// <summary>The taxier's only answer was its taxi to RON9, and it was the one aircraft moved.</summary>
-    private static void AssertTaxiedToRon9(GroundBrainRun run, AircraftState taxier)
+    /// <summary>The taxier's only answer was its taxi to RON9, and it was the one aircraft moved: the push is still held.</summary>
+    private static void AssertTaxiedToRon9(GroundBrainRun run, AircraftState asker, AircraftState taxier)
     {
-        string all = run.Issued;
         AiCommandRequest answered = Assert.Single(run.Sink.Issued, issued => issued.Callsign == taxier.Callsign);
-        Assert.True(IsTaxiTo(answered.Canonical, "@RON9"), all);
+        Assert.True(IsTaxiTo(answered.Canonical, "@RON9"), run.Issued);
         Assert.Equal([taxier.Callsign], run.Moved);
+        HeldPushProof.AssertStillHeld(run, asker);
     }
 
     /// <summary>

@@ -6,10 +6,10 @@ public abstract record StandbyReason
     private protected StandbyReason() { }
 }
 
-/// <summary>"traffic Southwest taxiing southeast on W"; "on your route" when the taxiway is unknown.</summary>
+/// <summary>"traffic Southwest taxiing southeast on W"; "on your route" when the taxiway is unknown or the traffic stands on the ramp.</summary>
 /// <param name="Traffic">The traffic.</param>
 /// <param name="Taxiing">Where it moves; null for traffic that stands.</param>
-/// <param name="Taxiway">The taxiway it is on; null when unknown.</param>
+/// <param name="Taxiway">The taxiway it is on; null when unknown, and for traffic that stands on the ramp.</param>
 public sealed record TrafficOnRoute(Traffic Traffic, CompassPoint? Taxiing, string? Taxiway) : StandbyReason;
 
 /// <summary>"multiple aircraft on your route".</summary>

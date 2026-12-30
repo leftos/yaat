@@ -382,6 +382,61 @@ public sealed partial class ControllerSpeechTests
         Assert.Equal(new SaidReason($"{coded} on W", $"{written} on W", $"{spoken} on whiskey"), reason);
     }
 
+    /// <summary>One on an alley's ramp, nearer it than any named taxiway, is on no taxiway to name: the words point at the route.</summary>
+    [Fact]
+    public void TaxiReason_ForTrafficOnARampAlley_NamesTheRouteAndNoTaxiway()
+    {
+        AirportGroundLayout layout = Oak();
+        AircraftState traffic = OnRampAlley(layout, "SWA12", "B738");
+
+        Assert.Null(GroundTrafficSaid.Taxiway(traffic, layout));
+        Assert.Equal(
+            new SaidReason("traffic SWA on your route", "traffic Southwest on your route", "traffic southwest on your route"),
+            GroundTrafficSaid.Traffic(traffic, layout, hasRoute: false)
+        );
+    }
+
+    /// <summary>One taxiing through the same place may be on its way off the ramp, so it keeps the nearest taxiway's name.</summary>
+    [Fact]
+    public void TaxiReason_ForTrafficTaxiingThroughARampAlley_NamesTheNearestTaxiway()
+    {
+        AirportGroundLayout layout = Oak();
+        AircraftState traffic = OnRampAlley(layout, "SWA12", "B738");
+        string? nearest = layout.FindNearestTaxiEdge(traffic.Position)?.Edge.TaxiwayName;
+
+        Assert.EndsWith($" on {nearest}", GroundTrafficSaid.Traffic(traffic, layout, hasRoute: true).Coded);
+    }
+
+    /// <summary>
+    /// An aircraft 10 ft abeam the middle of the ramp edge nearest stand 27 that joins no stand, over 50 ft from every named taxiway.
+    /// </summary>
+    private static AircraftState OnRampAlley(AirportGroundLayout layout, string callsign, string type)
+    {
+        GroundNode stand = layout.FindParkingByName("27") ?? throw new InvalidOperationException("no stand 27");
+        (GroundEdge edge, LatLon beside) = layout
+            .Edges.Where(edge => edge.IsRamp && edge.Nodes.All(node => node.Type is not (GroundNodeType.Parking or GroundNodeType.Helipad)))
+            .Select(edge => (Edge: edge, Beside: BesideMiddle(edge, 10)))
+            .Where(alley => TaxiwayDistanceFt(layout, alley.Beside) > 50)
+            .OrderBy(alley => GeoMath.DistanceNm(alley.Beside, stand.Position))
+            .First();
+        Assert.InRange(GeoMath.DistanceToSegmentFt(beside, edge.Nodes[0].Position, edge.Nodes[1].Position), 9, 11);
+        Assert.InRange(TaxiwayDistanceFt(layout, beside), 50, double.MaxValue);
+        Assert.False(string.IsNullOrEmpty(layout.FindNearestTaxiEdge(beside)?.Edge.TaxiwayName));
+        return Standing(Aircraft(callsign, type), beside, edge.Nodes[0].Position);
+    }
+
+    private static LatLon BesideMiddle(GroundEdge edge, double asideFt)
+    {
+        LatLon first = edge.Nodes[0].Position;
+        LatLon second = edge.Nodes[1].Position;
+        var middle = new LatLon((first.Lat + second.Lat) / 2.0, (first.Lon + second.Lon) / 2.0);
+        var abeam = new TrueHeading((GeoMath.BearingTo(first, second) + 90) % 360);
+        return GeoMath.ProjectPoint(middle, abeam, asideFt / GeoMath.FeetPerNm);
+    }
+
+    private static double TaxiwayDistanceFt(AirportGroundLayout layout, LatLon position) =>
+        (layout.FindNearestTaxiEdge(position)?.DistNm ?? throw new InvalidOperationException("no taxi edge")) * GeoMath.FeetPerNm;
+
     private static void AssertWords(SaidReason? reason, params string[] spoken)
     {
         Assert.NotNull(reason);

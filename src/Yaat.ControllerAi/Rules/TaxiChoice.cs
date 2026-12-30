@@ -6,8 +6,8 @@ using Yaat.ControllerAi.Services;
 namespace Yaat.ControllerAi.Rules;
 
 /// <summary>
-/// The answer to a taxi request as the ground stands. A route that meets another aircraft head-on, or runs into one stopped facing it,
-/// is not issued: the asker gets a clear reroute when one costs little more, else it stands by.
+/// The answer to a taxi request as the ground stands. A route that meets another aircraft head-on, or runs into one stopped facing it
+/// or left on it by a tug, is not issued: the asker gets a clear reroute when one costs little more, else it stands by.
 /// </summary>
 internal abstract record TaxiChoice
 {
@@ -170,8 +170,8 @@ internal abstract record TaxiChoice
 
     /// <summary>
     /// The answer when a blocker waits on the asker, so that standing by would never end: the reroute whatever it costs and however it
-    /// starts; else the first choice, when every blocker only stands in the way, asks for no taxi that could be answered first, and
-    /// itself waits through some chain on the asker; else null, a circle nothing breaks.
+    /// starts; else the first choice, when every blocker only stands in the way, was not left there by a tug, asks for no taxi that
+    /// could be answered first, and itself waits through some chain on the asker; else null, a circle nothing breaks.
     /// </summary>
     private static Issue? BreakCircle(RouteCheck check, WordedRoute first, WordedRoute? reroute, IReadOnlyList<RouteConflict> blockers)
     {
@@ -180,12 +180,16 @@ internal abstract record TaxiChoice
             return new Issue(reroute, $"{ClearOf(blockers)}; circle of waits");
         }
 
-        bool standIdle = blockers.All(blocker =>
-            (blocker.Kind == RouteConflictKind.Occupied)
-            && (check.Question.Traffic.AircraftOf(blocker.AircraftId).Ask is not { Kind: AskKind.TaxiOut or AskKind.TaxiIn })
-            && ReachesTheAsker(check.Question, [blocker.AircraftId])
-        );
-        return standIdle ? new Issue(first, "") : null;
+        return blockers.All(blocker => StandsIdle(check.Question, blocker)) ? new Issue(first, "") : null;
+    }
+
+    private static bool StandsIdle(TaxiQuestion question, RouteConflict blocker)
+    {
+        AircraftPicture aircraft = question.Traffic.AircraftOf(blocker.AircraftId);
+        return (blocker.Kind == RouteConflictKind.Occupied)
+            && !RouteConflicts.IsPushed(aircraft)
+            && (aircraft.Ask is not { Kind: AskKind.TaxiOut or AskKind.TaxiIn })
+            && ReachesTheAsker(question, [aircraft.Id]);
     }
 
     private static bool ReachesTheAsker(TaxiQuestion question, IReadOnlyList<string> waitsOn) =>
@@ -250,7 +254,7 @@ internal abstract record TaxiChoice
     /// <summary>One request's route check: the traffic every route of the asker's is compared with.</summary>
     private sealed record RouteCheck(TaxiQuestion Question, IReadOnlyList<RouteTraffic> Traffic)
     {
-        /// <summary>The conflicts that keep a route from being issued: a head-on, or a stopped aircraft facing it.</summary>
+        /// <summary>The conflicts that keep a route from being issued: a head-on, or a stopped aircraft in its way.</summary>
         public IReadOnlyList<RouteConflict> BlockersOf(WordedRoute route) =>
             [
                 .. RouteConflicts

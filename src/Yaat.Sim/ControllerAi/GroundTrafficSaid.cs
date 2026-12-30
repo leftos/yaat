@@ -13,17 +13,30 @@ internal static class GroundTrafficSaid
     /// <summary>The nearest of the eight compass points to <paramref name="heading"/>, in words.</summary>
     public static string Direction(TrueHeading heading) => Compass.Word(Compass.Nearest(heading.Degrees));
 
-    /// <summary>The name of the taxi edge nearest the aircraft; null when the layout has none.</summary>
-    public static string? Taxiway(AircraftState aircraft, AirportGroundLayout layout) =>
-        layout.FindNearestTaxiEdge(aircraft.Position)?.Edge.TaxiwayName;
+    /// <summary>
+    /// The taxiway a standing aircraft is on: the name of the taxi edge nearest it; null when the layout has none, or a ramp edge is
+    /// nearer, since one standing on the ramp is on no taxiway a crew could look for it on.
+    /// </summary>
+    public static string? Taxiway(AircraftState aircraft, AirportGroundLayout layout)
+    {
+        if (layout.FindNearestTaxiEdge(aircraft.Position) is not { } nearest)
+        {
+            return null;
+        }
+
+        bool isOnRamp = GroundSpawnSnap.NearestRampEdgeFt(layout, aircraft.Position) < (nearest.DistNm * GeoMath.FeetPerNm);
+        return isOnRamp ? null : nearest.Edge.TaxiwayName;
+    }
 
     /// <summary>
     /// The traffic as a standby gives it: <c>traffic SWA taxiing southeast on W</c> for one with a route, <c>traffic SWA on W</c>
-    /// for one that stands with none; in words, "traffic southwest taxiing southeast on whiskey".
+    /// for one that stands with none; in words, "traffic southwest taxiing southeast on whiskey". One with a route is on the taxiway nearest
+    /// it, one that stands on the one <see cref="Taxiway"/> gives; with none to name it is "on your route".
     /// </summary>
     public static SaidReason Traffic(AircraftState aircraft, AirportGroundLayout layout, bool hasRoute)
     {
-        string? taxiway = Taxiway(aircraft, layout);
+        // One with a route may be taxiing off the ramp, so the nearest taxiway still says where to look for it.
+        string? taxiway = hasRoute ? layout.FindNearestTaxiEdge(aircraft.Position)?.Edge.TaxiwayName : Taxiway(aircraft, layout);
         CompassPoint? taxiing = hasRoute ? Compass.Nearest(aircraft.TrueHeading.Degrees) : null;
         string named = (TrafficName.Of(aircraft) is { } name) ? $"traffic {name.Coded}" : "traffic";
         string moving = hasRoute ? $" taxiing {Direction(aircraft.TrueHeading)}" : "";

@@ -16,7 +16,10 @@ internal enum TaxiConflictKind
     /// <summary>The routes meet at a node about the same time, each from its own side.</summary>
     Junction,
 
-    /// <summary>The other aircraft stands on the candidate's pavement, facing against it, with nothing saying when it moves.</summary>
+    /// <summary>
+    /// The other aircraft stands on the candidate's pavement with nothing saying when it moves: facing against it, or put there by a tug
+    /// whichever way it faces.
+    /// </summary>
     Occupied,
 }
 

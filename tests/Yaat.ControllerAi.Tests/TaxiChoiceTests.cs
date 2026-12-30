@@ -274,6 +274,17 @@ public class TaxiChoiceTests
         AssertNeverEnds($"{Blocker} stopped on the route", Choose(At(Blocker, 1500, 0) with { Ask = new PilotAsk(asks) }));
     }
 
+    [Theory]
+    [InlineData(PlaceKind.Pushing)]
+    [InlineData(PlaceKind.HoldingAfterPush)]
+    public void PushedBlockerThatWaitsOnTheAsker_IsNeverDrivenUpTo_AndTheCircleNeverEnds(PlaceKind kind)
+    {
+        _routes.Reroute = null;
+        _waits.Set("test", Blocker, Asker);
+
+        AssertNeverEnds($"{Blocker} stopped on the route", Choose(At(Blocker, 1500, 0) with { Place = new Place(kind, null) }));
+    }
+
     [Fact]
     public void OnlyOneOfTwoBlockersWaitsOnTheAsker_IsACircleThatNeverEnds()
     {

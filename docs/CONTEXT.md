@@ -410,6 +410,9 @@ _Avoid_: release (a release lifts a hold the aircraft is already stopped at)
 **Pushback at the pilot's discretion**:
 A mark on a stand, from the airport sidecar's `pushbackAtDiscretionStands`, that holds for an aircraft only while it is still on that stand (`PushbackDiscretion.AppliesTo`).
 
+**Pushed aircraft** (AI Ground):
+An aircraft a tug is pushing, or one still holding where its push ended (`RouteConflicts.IsPushed`).
+
 **Request queue** (AI Ground):
 The pilot requests, runway crossings and transfers to Local AI Ground has to serve, derived afresh each tick, most urgent first: by urgency tier, then crossings and transfers (by distance to the bar) before requests (by first ask) (`GroundRequestQueue`). A held pushback reserves its ramp area and stand alley against other pushbacks and taxi requests (see **Reservation**).
 _Avoid_: departure queue (aircraft holding short of a runway)

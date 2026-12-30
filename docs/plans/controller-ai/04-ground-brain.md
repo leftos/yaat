@@ -142,13 +142,13 @@ would obscure v1 signal.
 
   Two things keep a route from being issued. A **head-on** is pavement both drive in opposite directions within `HeadOnMarginSeconds` of each other, overlap assumed when the traffic's time is unknown.
 
-  The other is an aircraft stopped on the route on the movement area, facing against it. Junction conflicts are found but nothing acts on them.
+  The other is an aircraft standing on the route: one on the movement area facing against it, or a pushed one (pushing or holding after its push) on any pavement, ramp included, whichever way it faces, within wingtip distance of the route ahead. A pushed one does not count while it waits for the asker or when it is behind the point the asker sets out from. Junction conflicts are found but nothing acts on them.
 
   Ground then issues a reroute, worded the same way, if a clear route costs no more than `RerouteBounds.MaxExtraSeconds` over the first choice or `RerouteBounds.MaxFactor` times it (either bound) and, off a stand, does not start by turning about, more than 100 degrees off its nose (`RerouteBounds.TurnsAbout`).
 
   A reroute never drives against a one-way lane, adds an avoided taxiway the first choice did not use, or enters an alley a held push has reserved. With no such route the crew hears `STBY traffic …` (`GroundTrafficSaid`) once per asking, and the request is judged again every `HeldRecheckSeconds`.
 
-  When the traffic waits, through any chain, on the asker (a circle of waits), the length and turn-about bounds are lifted. With no reroute even then, the first choice is issued if every blocker only stands in the way, itself waits on the asker and has no taxi request of its own.
+  When the traffic waits, through any chain, on the asker (a circle of waits), the length and turn-about bounds are lifted. With no reroute even then, the first choice is issued if every blocker only stands in the way, was not left there by a tug, itself waits on the asker and has no taxi request of its own.
 
   An RPO's `GIVEWAY` or `BEHIND` naming the asker counts as such a wait. Traffic under one stands where it is until the asker has passed, so it blocks only a route that runs into it.
 
