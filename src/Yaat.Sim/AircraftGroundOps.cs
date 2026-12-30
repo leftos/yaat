@@ -584,6 +584,12 @@ public class AircraftGroundOps
     /// </summary>
     public int? TakeoffClearedInTransmission { get; set; }
 
+    /// <summary>
+    /// Scenario-elapsed seconds of the takeoff clearance in force, the latest one given; null when none was given, or once it is withdrawn.
+    /// A rejected takeoff keeps it.
+    /// </summary>
+    public double? TakeoffClearedAtSeconds { get; set; }
+
     /// <summary>Scenario-elapsed seconds of <see cref="RefusedTakeoff"/>, or null.</summary>
     public double? RefusedTakeoffAtSeconds => RefusedTakeoff?.AtSeconds;
 
@@ -672,6 +678,7 @@ public class AircraftGroundOps
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = RefusedTakeoff?.ToSnapshot(),
             TakeoffClearedInTransmission = TakeoffClearedInTransmission,
+            TakeoffClearedAtSeconds = TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = ReleaseWindowEndUtc,
@@ -737,6 +744,7 @@ public class AircraftGroundOps
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
             RefusedTakeoff = dto.RefusedTakeoff is { } refusedTakeoff ? RefusedTakeoff.FromSnapshot(refusedTakeoff) : null,
             TakeoffClearedInTransmission = dto.TakeoffClearedInTransmission,
+            TakeoffClearedAtSeconds = dto.TakeoffClearedAtSeconds,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = dto.ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = dto.ReleaseWindowEndUtc,

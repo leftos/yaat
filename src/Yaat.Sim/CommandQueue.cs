@@ -680,7 +680,7 @@ public class CommandBlock
         };
 }
 
-public class CommandQueue
+public partial class CommandQueue
 {
     public List<CommandBlock> Blocks { get; } = [];
 

@@ -84,6 +84,8 @@ The level also rides the tape as a `StudentLowestWorkedLevel` setting change (th
 
 `AircraftSnapshotDto.TunedToStudent` (the pilot is on the student's frequency, left out while false) is also added without a bump: an earlier snapshot restores false, so a pilot with no tuned position reads as never tuned.
 
+`AircraftGroundOpsDto.TakeoffClearedAtSeconds` (the second of the takeoff clearance in force, left out while null) and `LinedUpAndWaitingPhaseDto.BuiltForTakeoff` (the takeoff clearance itself put the wait in, left out while false) are added without a bump too. An earlier snapshot restores null and false: the landing gate then counts no time since the clearance, and reads every wait ahead as one the pilot was told of.
+
 The table lists only the steps with a data *transform*; the authoritative full chain (up to `SnapshotSchemaMigrator.CurrentSchemaVersion`; v22 added `ServerSnapshotDto.Strips` / `.Tdls`, null-safe) is the `Migrate()` source. `Migrate` must tolerate leniently-deserialized nulls on the fields it touches — e.g. a legacy aircraft snapshot can carry a null `FlightPlan`, so the v3→v4 seed guards with `ac.FlightPlan is { AircraftType: null or "" }` rather than dereferencing.
 
 **Renaming a field is a bump even when the step transforms nothing** — schema 24 renamed `SharedStateDto.IsQueriedUntil` (a wall-clock `DateTime?`) to `QueriedUntilElapsedSeconds`; the legacy property is skipped on read and the new one restores null (an old recording shows no query flash rather than one that expired with the recorded session), and the step exists so the version names the change.
@@ -835,6 +837,7 @@ PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for
                                # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
+LinedUpAndWaitingPhaseDto.cs   # LinedUpAndWaitingPhase's DTO: the departure instruction and assigned altitude, and BuiltForTakeoff (omitted while false)
 ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant; RadioCollisions: absent reads off), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);
                                # AtcPositions (AtcPositionDto: the resolved ATC roster — scenario atc record + owner + TCP; null in a pre-feature snapshot leaves the loader's roster);
                                # AsdexSafetyLogicConfigs (Dictionary<facility id, AsdexSafetyLogicConfigDto + AsdexRunwayConfigDto>, the DTO carrying RunwayConfigurationChosen, omitted while false, and InhibitStartSeconds / SupersededConfigurationIds, omitted while empty, no schema bump (an inhibited position with no start restores as set at the snapshot's second); null-absent when empty — a restore replaces, so null restores as no config);

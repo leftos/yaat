@@ -26,8 +26,8 @@ namespace Yaat.Sim;
 /// Runs once per sim-second from <see cref="Simulation.SimulationEngine.TickPrePhysics"/> over the full world
 /// snapshot — the same computed-with-world / read-as-own pattern as <see cref="GroundConflictDetector"/>.
 /// (TickPrePhysics, not post-physics, because it is the one per-second hook the live server shares with the
-/// standalone tick path — the server runs its own post-physics.) Display only: never gates movement,
-/// clearances, or physics.
+/// standalone tick path — the server runs its own post-physics.) It never gates movement,
+/// clearances, or physics: beside the displays, only the AI landing gate's rows read it, computed once a second.
 /// </summary>
 public static class RunwayDepartureQueue
 {

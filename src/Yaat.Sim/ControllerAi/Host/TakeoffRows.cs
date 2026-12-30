@@ -102,7 +102,8 @@ internal static class TakeoffRows
 
     private static SurfaceUse Untimed(AircraftState other, SurfaceUseKind kind) => new(other.Callsign, kind, TurningOff: false, ClearSeconds: null);
 
-    private static DepartureRow RowFor(AircraftState departure, RollStart start, GateInputs inputs) =>
+    /// <summary>The row of <paramref name="departure"/>, its roll starting at <paramref name="start"/>.</summary>
+    internal static DepartureRow RowFor(AircraftState departure, RollStart start, GateInputs inputs) =>
         new()
         {
             AircraftId = departure.Callsign,

@@ -1526,6 +1526,7 @@ internal static partial class DepartureClearanceHandler
                     luawPhase.SatisfyClearance(ClearanceType.ClearedForTakeoff);
                     luawPhase.Departure = departure;
                     luawPhase.AssignedAltitude = assignedAltitude;
+                    luawPhase.BuiltForTakeoff = true;
                 }
             }
 
@@ -3012,15 +3013,7 @@ internal static partial class DepartureClearanceHandler
     {
         if (currentPhase is LinedUpAndWaitingPhase luawCancel)
         {
-            foreach (ClearanceRequirement req in luawCancel.Requirements)
-            {
-                if (req.Type == ClearanceType.ClearedForTakeoff)
-                {
-                    req.IsSatisfied = false;
-                }
-            }
-            luawCancel.Departure = null;
-            luawCancel.AssignedAltitude = null;
+            luawCancel.WithdrawTakeoffClearance();
             aircraft.Targets.AssignedAltitude = null;
             return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
         }
@@ -3163,15 +3156,7 @@ internal static partial class DepartureClearanceHandler
             Phase p = phases[i];
             if (p is LinedUpAndWaitingPhase upcomingLuaw && p.Status == PhaseStatus.Pending)
             {
-                foreach (ClearanceRequirement req in upcomingLuaw.Requirements)
-                {
-                    if (req.Type == ClearanceType.ClearedForTakeoff)
-                    {
-                        req.IsSatisfied = false;
-                    }
-                }
-                upcomingLuaw.Departure = null;
-                upcomingLuaw.AssignedAltitude = null;
+                upcomingLuaw.WithdrawTakeoffClearance();
                 aircraft.Targets.AssignedAltitude = null;
                 // 7110.65 §3-9-11 lets the controller cancel a takeoff clearance at
                 // any time. The aircraft stops where it is — it does not continue

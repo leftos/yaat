@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xunit;
+using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Runways;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi.Gates;
@@ -55,14 +56,14 @@ public partial class LandingGateTests
     }
 
     /// <summary>
-    /// Off the runway a clearance to take off or to line up counts from anywhere on the way: "holding in position or taxiing to LUAW"
-    /// (7110.65 3-10-5.e.1).
+    /// Off the runway a clearance to line up counts from anywhere on the way: "holding in position or taxiing to LUAW" (7110.65 3-10-5.e.1).
+    /// A takeoff clearance makes a departure the arrival 8 NM out has room behind, so it leaves the gate open.
     /// </summary>
     [Theory]
-    [InlineData("taxiing", "CTO", true)]
+    [InlineData("taxiing", "CTO", false)]
     [InlineData("taxiing", "LUAW", true)]
     [InlineData("taxiing", null, false)]
-    [InlineData("at the bar", "CTO", true)]
+    [InlineData("at the bar", "CTO", false)]
     [InlineData("at the bar", "LUAW", true)]
     [InlineData("at the bar", null, false)]
     public void ShortOfTheRunway_IsALineUpOperationOnceItGoesOn(string place, string? clearance, bool closes)
@@ -78,9 +79,7 @@ public partial class LandingGateTests
     }
 
     [Theory]
-    [InlineData("taxiing", "CTO")]
     [InlineData("taxiing", "LUAW")]
-    [InlineData("at the bar", "CTO")]
     [InlineData("at the bar", "LUAW")]
     public void ClearanceInItsReactionDelay_IsALineUpOperation(string place, string clearance)
     {
@@ -92,6 +91,152 @@ public partial class LandingGateTests
         AircraftState leader = Find(engine, Leader);
         Assert.Contains(leader.DeferredDispatches, deferred => deferred.IsReactionDelay);
         AssertOnly(Evaluate(engine, "28R"), LineUp());
+    }
+
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(2, true)]
+    public void ClearedFromTheHoldShort_ClosesByTheArrivalsDistance(double distanceNm, bool closes)
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival("B738", distanceNm);
+        Send(engine, Leader, "CTO");
+
+        LandingLeader.ClearedDeparture cleared = OnlyCleared(engine);
+        Assert.Equal(0, cleared.SecondsSinceCleared);
+        AssertClosesOnly(closes, Evaluate(engine, "28R"), PrecedingDeparture());
+    }
+
+    [Theory]
+    [InlineData("B738")]
+    [InlineData("B77W")]
+    public void LiningUpFromAHoldShortClearance_IsAClearedDeparture(string type)
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival(type, 8);
+        Send(engine, Leader, "CTO");
+        TickToLineUp(engine);
+
+        LandingLeader.ClearedDeparture cleared = OnlyCleared(engine);
+        Assert.True(cleared.Departure.LiningUp);
+        Assert.InRange(cleared.SecondsSinceCleared, 0.1, LagSeconds + 5);
+    }
+
+    [Theory]
+    [InlineData("LUAW", "CTO")]
+    [InlineData("CTO", "CTOC", "CTO")]
+    public void ToldToWait_StaysInPositionWhileItLinesUp(params string[] clearances)
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival("B738", 8);
+        Send(engine, Leader, clearances[0]);
+        TickToLineUp(engine);
+        foreach (string clearance in clearances[1..])
+        {
+            Send(engine, Leader, clearance);
+        }
+
+        AssertInPosition(engine);
+    }
+
+    [Theory]
+    [InlineData("taxiing", 8, false)]
+    [InlineData("taxiing", 2, true)]
+    [InlineData("at the bar", 8, false)]
+    [InlineData("at the bar", 2, true)]
+    public void TakeoffInItsReactionDelay_ClosesByTheArrivalsDistance(string place, double distanceNm, bool closes)
+    {
+        SimulationEngine engine = Load("SFO", OnFinal(Follower, "B738", "28R", distanceNm), TaxiingTo28R(Leader, "B738"));
+        TickToPlace(engine, place);
+        engine.Scenario!.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        Send(engine, Leader, "CTO");
+
+        Assert.Contains(Find(engine, Leader).DeferredDispatches, deferred => deferred.IsReactionDelay);
+        Assert.Equal(0, OnlyCleared(engine).SecondsSinceCleared);
+        AssertClosesOnly(closes, Evaluate(engine, "28R"), PrecedingDeparture());
+    }
+
+    [Fact]
+    public void StoredLineUpThenTakeoffBeforeTheBar_IsAClearedDeparture()
+    {
+        SimulationEngine engine = Load("SFO", OnFinal(Follower, "B738", "28R", 8), TaxiingTo28R(Leader, "B738"));
+        TickToPlace(engine, "taxiing");
+        Send(engine, Leader, "LUAW");
+        Send(engine, Leader, "CTO");
+
+        Assert.Equal(0, OnlyCleared(engine).SecondsSinceCleared);
+    }
+
+    [Theory]
+    [InlineData("CTO")]
+    [InlineData("LUAW", "CTO")]
+    public void ClearanceInItsReactionDelay_IsInPositionOnlyWithALineUp(params string[] clearances)
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival("B738", 8);
+        engine.Scenario!.CommandRunDelayMinSeconds = 5;
+        engine.Scenario.CommandRunDelayMaxSeconds = 5;
+        foreach (string clearance in clearances)
+        {
+            Send(engine, Leader, clearance);
+        }
+
+        if (clearances.Length == 1)
+        {
+            Assert.Equal(0, OnlyCleared(engine).SecondsSinceCleared);
+            return;
+        }
+
+        AssertInPosition(engine);
+    }
+
+    [Fact]
+    public void HeldForReleaseWithAStoredClearance_ClosesWithNoTime()
+    {
+        SimulationEngine engine = Load("SFO", OnFinal(Follower, "B738", "28R", 8), TaxiingTo28R(Leader, "B738"));
+        TickToPlace(engine, "taxiing");
+        Send(engine, Leader, "CTO");
+        Find(engine, Leader).Ground.HeldForRelease = true;
+
+        Assert.True(OnlyCleared(engine).Departure.HeldForRelease);
+        AssertOnly(Evaluate(engine, "28R"), PrecedingDeparture());
+    }
+
+    /// <summary>The clock keeps running for one that does not move, so the arrival is not cleared behind it for ever.</summary>
+    [Theory]
+    [InlineData(5, false)]
+    [InlineData(30, false)]
+    [InlineData(120, true)]
+    public void StandingAtTheBarAfterItsClearance_ClosesInTheEnd(int seconds, bool closes)
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival("B738", 8);
+        Send(engine, Leader, "CTO");
+        Find(engine, Leader).Phases!.CurrentPhase!.ElapsedSeconds += seconds;
+        engine.Scenario!.ElapsedSeconds += seconds;
+
+        Assert.Equal(seconds, OnlyCleared(engine).SecondsSinceCleared, 3);
+        AssertClosesOnly(closes, Evaluate(engine, "28R"), PrecedingDeparture());
+    }
+
+    [Fact]
+    public void SecondInTheLineAtTheBar_HasNoTimeToIt()
+    {
+        SimulationEngine engine = AtTheBarWithAnArrival("B738", 8);
+        Send(engine, Leader, "CTO");
+        Find(engine, Leader).Ground.RunwayQueuePosition = 2;
+
+        LandingLeader.ClearedDeparture cleared = OnlyCleared(engine);
+        Assert.Null(cleared.Departure.SecondsToBar);
+        Assert.Equal(0, cleared.SecondsSinceCleared);
+        AssertOnly(Evaluate(engine, "28R"), PrecedingDeparture());
+    }
+
+    [Fact]
+    public void ClearanceWithdrawn_LeavesNoRow()
+    {
+        SimulationEngine engine = Load("SFO", OnFinal(Follower, "B738", "28R", 8), TaxiingTo28R(Leader, "B738"));
+        TickToPlace(engine, "taxiing");
+        Send(engine, Leader, "CTO");
+        Send(engine, Leader, "CTOC");
+
+        Assert.Empty(Question(engine, "28R").Ahead);
     }
 
     [Fact]
@@ -112,6 +257,24 @@ public partial class LandingGateTests
             60
         );
     }
+
+    /// <summary>A departure at the 28R bar with no clearance, and an arrival on final to 28R.</summary>
+    private static SimulationEngine AtTheBarWithAnArrival(string type, double distanceNm)
+    {
+        SimulationEngine engine = Load("SFO", OnFinal(Follower, "B738", "28R", distanceNm), TaxiingTo28R(Leader, type));
+        TickToPlace(engine, "at the bar");
+        return engine;
+    }
+
+    private static void TickToLineUp(SimulationEngine engine) =>
+        AiTestFixture.TickUntil(engine, Leader, leader => leader.Phases?.CurrentPhase is LineUpPhase { ElapsedSeconds: >= 2 }, 30);
+
+    private LandingLeader.ClearedDeparture OnlyCleared(SimulationEngine engine) =>
+        Assert.IsType<LandingLeader.ClearedDeparture>(Assert.Single(Question(engine, "28R").Ahead));
+
+    private void AssertInPosition(SimulationEngine engine) => Assert.IsType<LandingLeader.InPosition>(Assert.Single(Question(engine, "28R").Ahead));
+
+    private static GateBlock PrecedingDeparture() => new(GateBlockKind.PrecedingDeparture, Leader, "3-10-3.a.2", null);
 
     private static GateBlock LineUp() => new(GateBlockKind.LineUpOperation, Leader, "3-10-5.e.1", null);
 
@@ -165,7 +328,7 @@ public partial class LandingGateTests
     }
 
     /// <summary>A running scene at <paramref name="airport"/>, a second in.</summary>
-    private static SimulationEngine Load(string airport, params string[] aircraft)
+    internal static SimulationEngine Load(string airport, params string[] aircraft)
     {
         string json = $$"""
             {
@@ -199,7 +362,7 @@ public partial class LandingGateTests
             """{ "id": "p1", "command": "TAXI E RWY 28R", "timeOffset": 0 }"""
         );
 
-    private static string Spawn(string callsign, string type, string start, string preset) =>
+    internal static string Spawn(string callsign, string type, string start, string preset) =>
         $$"""
             {
               "id": "{{callsign}}", "aircraftId": "{{callsign}}", "aircraftType": "{{type}}", "transponderMode": "C", "airportId": "FIELD",

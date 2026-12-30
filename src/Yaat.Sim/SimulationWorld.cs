@@ -379,6 +379,7 @@ public sealed partial class SimulationWorld
                     continue;
                 }
 
+                ac.Queue.PresentSecond = simTimeSeconds;
                 preTick?.Invoke(ac, deltaSeconds);
 
                 if (timingCallback is not null)

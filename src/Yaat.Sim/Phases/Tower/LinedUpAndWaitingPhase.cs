@@ -26,6 +26,7 @@ public sealed class LinedUpAndWaitingPhase : Phase
             Requirements = Requirements.Count > 0 ? [.. Requirements.Select(r => r.ToSnapshot())] : null,
             Departure = Departure?.ToSnapshot(),
             AssignedAltitude = AssignedAltitude,
+            BuiltForTakeoff = BuiltForTakeoff,
         };
 
     public static LinedUpAndWaitingPhase FromSnapshot(LinedUpAndWaitingPhaseDto dto)
@@ -34,6 +35,7 @@ public sealed class LinedUpAndWaitingPhase : Phase
         {
             Departure = dto.Departure is not null ? DepartureInstruction.FromSnapshot(dto.Departure) : null,
             AssignedAltitude = dto.AssignedAltitude,
+            BuiltForTakeoff = dto.BuiltForTakeoff,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
         };
@@ -54,6 +56,25 @@ public sealed class LinedUpAndWaitingPhase : Phase
 
     /// <summary>Altitude override from CTO command.</summary>
     public int? AssignedAltitude { get; set; }
+
+    /// <summary>
+    /// True for the wait a takeoff clearance itself put in, for a type that needs time in position: the pilot was never told to wait, so it
+    /// is still a departure on its way to the roll.
+    /// </summary>
+    public bool BuiltForTakeoff { get; internal set; }
+
+    /// <summary>Takes the takeoff clearance back: what it gave the wait goes, and the wait is one the pilot was told of.</summary>
+    public void WithdrawTakeoffClearance()
+    {
+        foreach (ClearanceRequirement requirement in Requirements.Where(requirement => requirement.Type == ClearanceType.ClearedForTakeoff))
+        {
+            requirement.IsSatisfied = false;
+        }
+
+        Departure = null;
+        AssignedAltitude = null;
+        BuiltForTakeoff = false;
+    }
 
     /// <summary>
     /// Delay before the "ready, waiting on takeoff clearance" reminder fires once. Anchored at

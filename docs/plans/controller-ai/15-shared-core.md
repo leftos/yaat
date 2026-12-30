@@ -332,7 +332,7 @@ public sealed record LeaderDeparture(
 
 A landing is asked about with a `LandingQuestion`, which `LandingGate.Judge` reads: a `LandingRow` for the arrival, and lists of `LandingLeader` (`ClearedDeparture`, `RollingDeparture`, `ArrivalAhead`, `InPosition`), `SurfaceUse`, crossing claimants and, for traffic from the other end, `LeaderRow`. `JudgedOperation` tells `OppositeDirection` whether a takeoff or a landing is judged.
 
-`Yaat.Sim` fills it in `Host/LandingRows`, behind the shell `Gates/LandingGate`, without the `ArrivalAhead` and `ClearedDeparture` leaders: a cleared departure not yet rolling is given as `InPosition`.
+`Yaat.Sim` fills it in `Host/LandingRows`, behind the shell `Gates/LandingGate`, without the `ArrivalAhead` leader. A departure cleared for takeoff and still on its way to the roll is a `ClearedDeparture`; one lined up or running up, told to line up and wait, or on the runway and not lining up is `InPosition`.
 
 `ArrivalRow` is filled from the host's arrival estimate. Which leg the arrival is on, its latest time and its landing clearance come with their first reader, as do a departure's runway end, its roll's start point and its time to airborne. A host may call the core's public separation tables (`SameRunwayMinima`) to work out `LeaderSpacing.DistanceSeconds`.
 

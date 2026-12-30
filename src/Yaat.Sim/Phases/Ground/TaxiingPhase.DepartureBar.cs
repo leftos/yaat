@@ -134,6 +134,7 @@ public sealed partial class TaxiingPhase
                 luawPhase.SatisfyClearance(ClearanceType.ClearedForTakeoff);
                 luawPhase.Departure = dep.Departure;
                 luawPhase.AssignedAltitude = dep.AssignedAltitude;
+                luawPhase.BuiltForTakeoff = true;
             }
 
             if (takeoffPhase is TakeoffPhase fwT)

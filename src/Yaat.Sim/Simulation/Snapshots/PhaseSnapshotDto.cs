@@ -2045,12 +2045,6 @@ public sealed class LineUpArcPlaybackDto
     public required bool RightTurn { get; init; }
 }
 
-public sealed class LinedUpAndWaitingPhaseDto : PhaseDto
-{
-    public DepartureInstructionDto? Departure { get; init; }
-    public int? AssignedAltitude { get; init; }
-}
-
 public sealed class FinalApproachPhaseDto : PhaseDto
 {
     public required bool SkipInterceptCheck { get; init; }

@@ -332,6 +332,18 @@ public static partial class CommandDispatcher
         return (at < 0) ? message + referral : message.Insert(at + odpSuffix.Length, referral);
     }
 
+    private static CommandResult CancelTakeoffClearance(AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
+    {
+        CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(aircraft, currentPhase, ctx);
+        // A rejected takeoff has used its clearance, so its time stays; a cancel before the roll rejects nothing.
+        if (result.Success && (aircraft.Phases?.CurrentPhase is not RejectedTakeoffPhase))
+        {
+            aircraft.Ground.TakeoffClearedAtSeconds = null;
+        }
+
+        return result;
+    }
+
     private static CommandResult? TryApplyTowerCommandCore(
         ParsedCommand command,
         AircraftState aircraft,
@@ -379,6 +391,14 @@ public static partial class CommandDispatcher
                     isTakeoffClearance: true
                 );
 
+                if (applied.Success)
+                {
+                    // The landing gate times a departure from the takeoff clearance in force, so a new one starts it again.
+                    // One fired from the queue holds the clock of the transmission that queued it, so it reads the present second instead.
+                    double? firedAt = firedFromQueue ? aircraft.Queue.PresentSecond : null;
+                    aircraft.Ground.TakeoffClearedAtSeconds = firedAt ?? ctx.ScenarioElapsedSeconds;
+                }
+
                 // The pilot reads back the clearance as bound (CTO ODP31 080: climb and maintain 8,000), not as typed.
                 return ((!applied.Success) || ReferenceEquals(cto, given)) ? applied : applied with { EffectiveCommand = cto };
             }
@@ -386,7 +406,7 @@ public static partial class CommandDispatcher
             case CancelTakeoffClearanceCommand:
                 // Cancelling the takeoff clearance moots any pending expedite intent.
                 aircraft.Ground.IsExpeditingLineup = false;
-                return DepartureClearanceHandler.TryCancelTakeoff(aircraft, currentPhase, ctx);
+                return CancelTakeoffClearance(aircraft, currentPhase, ctx);
 
             case LineUpAndWaitCommand luawCmd:
             {
