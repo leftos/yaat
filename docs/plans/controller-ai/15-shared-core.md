@@ -20,7 +20,7 @@ The dividing question is: would a different game's controller need this decision
 | `AiPacing`, `AiAircraftMemo`, `Brains/AircraftMemos`, `Rules/IDecisionRule` | Core | Become `Desk` and `AircraftMemory` |
 | `Brains/GroundBrain`, `Brains/LocalBrain` | Core, last | They conduct from Yaat.Sim until their rules have moved. Built: Local's conductor (`Rules/LocalConductor`); `LocalBrain` runs the watchdogs, calls it, and words and sends what it returns |
 | `GroundRequestQueue`, `GroundReservations` (with `GroundWaitGraph`), `AiCoordinationBus` | Core | Built: the wait graph (`Waits/WaitGraph`; Yaat.Sim keeps `GroundWaitGraph` as a shell that reads each aircraft's yields), the reservations (`Waits/Reservations`, with `GroundReservations` as its shell) and the bus, as `CrossingLedger` (`AiCoordinationBus` stays as its shell) |
-| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), the route conflicts (`Routes/RouteConflicts`; `TaxiRouteConflicts` puts its answers by aircraft and is read by tests only) and the choice of taxi (`Rules/TaxiChoice`; `TaxiChooser` is its shell) |
+| `TaxiRouteConflicts`, `Rules/TaxiChooser`, `ReservedTaxiHold`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `HandToLocalRule`, `TaxiRouteProgress` | Core | Built: hand-to-Local and the reading of the next bar (Yaat.Sim keeps `HandToLocalRule` and `TaxiRouteProgress` as shells), the route conflicts (`Routes/RouteConflicts`; `TaxiRouteConflicts` puts its answers by aircraft and is read by tests only) the choice of taxi (`Rules/TaxiChoice`; `TaxiChooser` is its shell) and the two taxi rules with their reserved hold (`Rules/AnswerTaxiOut`, `Rules/AnswerTaxiIn`, `Rules/ReservedHold`; Yaat.Sim keeps `AnswerTaxiOutRule`, `AnswerTaxiInRule` and `ReservedTaxiHold` as shells) |
 | `Rules/CabStaffing` | Stays | It reads the position catalog. The picture carries its answer as `FieldPicture.TowerPosition` |
 | `Rules/PushOffStandRule` | Core | Target grading becomes the push check service. Built: the choice among targets (Yaat.Sim keeps the holds, the re-check and the rest of the rule until step 9) |
 | `Rules/RunwayCrossingRule`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingGate` | Core | Phase reading becomes `RunwayUser` rows. Built (Yaat.Sim keeps all four as shells) |
@@ -31,7 +31,7 @@ The dividing question is: would a different game's controller need this decision
 | `GroundTrafficSaid`, `StudentSpeech`, `AiCommands`, `EngineAiCommandSink` | Stay | Wording and dispatch |
 | `PositionJurisdiction`, `AiTickContext`, `AiControllerService`, `IAiStaffing` | Stay | The host side of the tick |
 | `ControlRole`, `AiPositionConfig`, `AiPositionResolver`, `ControllerAiConfig`, `ToweredAirports`, `Rules/DeparturePosition` | Stay | vNAS identity |
-| `RunwayInUse`, `Knowledge/*` | Stay | The picture carries the answer |
+| `RunwayInUse`, `Knowledge/*` | Stay | The core asks for the answer (`ITaxiAnswerHost.DepartureRunwayOf`) |
 | `AiAnomaly`, `ObserverBrain`, `StuckAircraftRule`, `UnansweredPilotRequestRule`, `HandoffUnacceptedRule`, `ConflictAlertInAiJurisdictionRule`, `GroundWaitChain` | Stay | They watch the sim. The core reports findings, and the host keeps the ledger |
 
 New host code goes in `src/Yaat.Sim/ControllerAi/Host/`, one file per kind of row, so parallel steps do not share a file.
@@ -190,7 +190,7 @@ public readonly record struct TaxiGoal(string? RunwayEnd, string? Stand);
 public sealed record FieldMap                     // built once per layout, shared by every tick
 {
     public required int Version { get; init; }                                        // 5  a new number when the field is redrawn
-    public required IReadOnlyList<StandInfo> Stands { get; init; }                    // 7  by Name
+    public required IReadOnlyList<StandInfo> Stands { get; init; }                    // 9  by Name
     public required IReadOnlyList<(string A, string B)> SiblingLanes { get; init; }   // 9
     public required double RampRadiusFt { get; init; }                                // 9  600 in yaat; 0 = the push check alone decides
 }
@@ -387,6 +387,8 @@ public sealed record FieldServices(IRouteSearch Routes, IPushCheck Pushes);
 ```
 
 **As built so far:** `IRouteSearch` and its records are in the core, and `Host/RouteService` implements it for one tick; the core's `Rules/TaxiChoice` asks through it, and AI Ground calls that through `Rules/TaxiAnswer`, from `TaxiChooser`. The reroute cost and turn-about bounds are `Routes/RerouteBounds`.
+
+A third interface, `ITaxiAnswerHost`, is what the two taxi rules ask while they serve a request (the route search, the departure runway, the arrival's stand and the rough route); `Host/TaxiAnswerHost` implements it.
 
 `StandbyCause` (section 5) is built with the causes the taxi choice gives. `FieldServices` is not built.
 
@@ -589,9 +591,11 @@ Notes on single steps:
 - **Step 6** is built in four landings. The first is built: the route service (`Services/IRouteSearch`, `Host/RouteService`), `Picture/TaxiGoal` and `Routes/RerouteBounds`. The second is built: the core's choice (`Rules/TaxiChoice` over `Rules/TaxiQuestion`), `StandbyCause`, the picture's `PilotAsk` and the waiting request in `AircraftMemory`.
 
   The third is built: `TaxiChooser` is the shell over that choice, the held taxi and the wait that never ends are read from `AircraftMemory` while the memo keeps the words, and `Host/RouteService` words the routes. The fourth is built: `Taxi` and `Standby` are core instructions, given at the desk and worded by `Host/InstructionWords`.
-- **Step 7** is being built in landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged. The second is built: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the plain standbys owed to requests passed over (`Rules/TaxiDeferrals`), with `ReservedTaxiHold` and its `TaxiDeferrals` as shells, and the picture's `PilotAsk` says whether the request is answered and when it was heard and first asked. The third is built: the core answers a taxi request (`Rules/TaxiAnswer`) with a `TaxiReply`, which `TaxiChooser` words and sends, and a wait that never ends is a `Finding` (`EndlessTaxiWait`).
+- **Step 7** is built, in four landings. The first is built: the core judges the alley reservations (`Waits/Reservations`) over plain rows, with `GroundReservations` as its shell, and the picture carries `NearestNode`, `TailInsideRunway` and `StoppedOnRunwayExit`. The host looks the node up when it is first read and keeps it while the aircraft's layout and position are unchanged. The second is built: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the plain standbys owed to requests passed over (`Rules/TaxiDeferrals`), with `ReservedTaxiHold` as a shell, and the picture's `PilotAsk` says whether the request is answered and when it was heard and first asked.
 
-  The picture asks for the runway in use only for an aircraft with an open, heard taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind.
+  The third is built: the core answers a taxi request (`Rules/TaxiAnswer`) with a `TaxiReply`, which `TaxiChooser` words and sends, and a wait that never ends is a `Finding` (`EndlessTaxiWait`). The fourth is built: both taxi rules are decided in the core (`Rules/AnswerTaxiOut` and `Rules/AnswerTaxiIn` over `Rules/TaxiRequestRule`), which asks the host through `ITaxiAnswerHost`, and the Yaat.Sim rules are shells.
+
+  The runway in use is not put into the picture: the core asks for it (`ITaxiAnswerHost.DepartureRunwayOf`) only while it serves a taxi-out request. `RunwayInUseState` keeps its first answer, so asking earlier could pin another wind. `FieldMap` and `StandInfo` are not built here; they are left to step 9.
 - **Step 8** is built. The core chooses among a stand's push targets (`Rules/PushChoice`, memory in `Rules/PushWait`) over `IPushCheck`, which `Host/PushService` answers. `PushOffStandRule` keeps the ramp and alley holds, the re-check and the rest until step 9. Whether a blocker never moves is a predicate the host fills until steps 6 and 9.
 - **Step 10** keeps a `RunwayCrossingGate.IsClear` shell with today's signature, which the lander and back-taxi tests call.
 - **Step 11** is done in parts. Part 1 is built: the ledger, runway claims, crossing safety and the approving rule are in the core (`Coordination/`, `Rules/ApproveCrossing`), with `Host/CrossingRows` filling their rows. Part 2 is built: Ground's asking rule is in the core (`Rules/RunwayCrossing`), with `Host/CrossingAskRows` and `Host/TickCrossingChecks` reading the traffic for it, and `RunwayCrossingRule` as its shell. Part 3 is built: the Local conductor is in the core (`Rules/LocalConductor`, with its `LocalTick`), running the approving rule and then hand-to-departure, which completes the step.

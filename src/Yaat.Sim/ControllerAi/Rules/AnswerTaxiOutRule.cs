@@ -9,13 +9,13 @@ namespace Yaat.Sim.ControllerAi.Rules;
 /// naming the taxiways to the airport's runway in use (7110.65 §3-7-2; the pathfinder routes, the phases hold short of every
 /// runway on the way) — the runway the facility's assignment policy gives this aircraft when the airport has a knowledge file.
 /// A route that meets other traffic head-on is replaced by another or a standby, and one that cannot be put into words by a
-/// standby (<see cref="TaxiChooser"/>).
+/// standby. The core decides it (<see cref="AnswerTaxiOut"/>); the words and the sending stay here (<see cref="TaxiChooser"/>).
 /// </summary>
 public sealed class AnswerTaxiOutRule : IQueueServingRule
 {
-    private readonly TaxiDeferrals _deferrals = new();
+    private readonly AnswerTaxiOut _core = new();
 
-    public string Name => "answer-taxi-out";
+    public string Name => AnswerTaxiOut.RuleName;
 
     public void Evaluate(AiRuleScope scope) => QueueServing.EvaluateAlone(this, scope);
 
@@ -26,65 +26,15 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
     /// aircraft it does not answer (one that left the jurisdiction or the world included), and clears the wait edges it wrote
     /// for any aircraft it no longer answers; other rules' edges stay.
     /// </summary>
-    public void BeginPass(AiRuleScope scope)
-    {
-        var answered = new HashSet<string>(StringComparer.Ordinal);
-        foreach (AircraftState aircraft in scope.Jurisdiction)
-        {
-            if (Applies(aircraft, scope.Now))
-            {
-                answered.Add(aircraft.Callsign);
-                continue;
-            }
+    public void BeginPass(AiRuleScope scope) => TaxiChooser.BeginPass(scope, _core, Applies);
 
-            scope.MemoFor(aircraft).ForgetObservation(Name);
-        }
-
-        _deferrals.KeepOnly(answered);
-        scope.Waits.KeepOwned(Name, answered);
-    }
-
-    public void Serve(AiRuleScope scope, QueuedRequest entry)
-    {
-        AircraftState aircraft = entry.Aircraft;
-        AiAircraftMemo memo = scope.MemoFor(aircraft);
-        if (!memo.CanAct(scope.Now) || (aircraft.PendingPilotRequest is not { } request))
-        {
-            return;
-        }
-
-        var ask = new TaxiAsk(aircraft, memo, request, Name);
-        string? airport = PilotContactRoster.SurfaceAirportOf(aircraft);
-        if (string.IsNullOrWhiteSpace(airport) || scope.Tick.RunwayInUse.For(airport, scope.Tick, scope.Position.PositionId) is not { } decision)
-        {
-            scope.Waits.Clear(Name, aircraft.Callsign);
-            _deferrals.StandbyIfDeferred(scope, ask, "no runway in use resolved");
-            return;
-        }
-
-        string runway = scope.Tick.RunwayInUse.DepartureRunwayFor(aircraft, decision, scope.Tick);
-        if (ReservedTaxiHold.Holds(scope, ask, layout => ReservedTaxiHold.RouteToRunway(scope, aircraft, layout, runway)))
-        {
-            return;
-        }
-
-        string why = $"ready to taxi answered with runway {runway} ({decision.Rationale})";
-        TaxiAnswerOutcome outcome = TaxiChooser.Answer(scope, ask, TaxiDestination.ToRunway(runway), why);
-        if (outcome == TaxiAnswerOutcome.Issued)
-        {
-            memo.Intent = GroundIntent.TaxiIssued;
-        }
-        else if (outcome == TaxiAnswerOutcome.NotSaid)
-        {
-            _deferrals.NoteUnanswered(scope, ask);
-        }
-    }
+    public void Serve(AiRuleScope scope, QueuedRequest entry) => TaxiChooser.Serve(scope, entry.Aircraft, _core);
 
     /// <summary>Forgets every deferral: a snapshot restore resets the brain.</summary>
-    public void Reset() => _deferrals.Clear();
+    public void Reset() => _core.Reset();
 
     /// <summary>Whether the rule still keeps a taxi deferral for <paramref name="callsign"/>.</summary>
-    internal bool KeepsDeferralFor(string callsign) => _deferrals.Remembers(callsign);
+    internal bool KeepsDeferralFor(string callsign) => _core.KeepsDeferralFor(callsign);
 
     public void EndPass(AiRuleScope scope) { }
 

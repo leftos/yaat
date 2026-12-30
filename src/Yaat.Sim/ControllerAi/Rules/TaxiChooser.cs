@@ -2,7 +2,6 @@ using Yaat.ControllerAi;
 using Yaat.ControllerAi.Desks;
 using Yaat.ControllerAi.Picture;
 using Yaat.ControllerAi.Rules;
-using Yaat.ControllerAi.Services;
 using Yaat.ControllerAi.Waits;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.Data.Airport;
@@ -32,9 +31,10 @@ internal abstract record TaxiDecision
 internal sealed record HeldTaxi(double FirstRequestedAtSeconds, TaxiDestination To, double JudgedAtSeconds, TaxiDecision.Hold Decision);
 
 /// <summary>
-/// Answers a taxi request with what the core decides (<see cref="TaxiAnswer"/>), over the tick's traffic, the router and the wording of
-/// taxis (<see cref="RouteService"/>), and sends it. Every taxi names its taxiways, as a controller says it, and the route those words
-/// resolve to is the one judged, remembered and issued. What the crew hears of a standby is worded here, when it is judged.
+/// Runs the core's taxi rules (<see cref="TaxiRequestRule"/>) over the tick's traffic, with the router, the wording of taxis and the
+/// field's runways and stands behind them (<see cref="TaxiAnswerHost"/>), and sends what they decide. Every taxi names its taxiways, as
+/// a controller says it, and the route those words resolve to is the one judged, remembered and issued. What the crew hears of a standby
+/// is worded here, when it is judged.
 /// </summary>
 internal static class TaxiChooser
 {
@@ -45,8 +45,64 @@ internal static class TaxiChooser
     internal static readonly SaidReason WorkingOnRoute = SaidReason.Of("working on your route", new WorkingOnRoute());
 
     /// <summary>
-    /// Answers <paramref name="ask"/> with a taxi to <paramref name="to"/>, or a standby said once per asking, as
-    /// <see cref="ReservedTaxiHold"/> says its own. No route is computed on a tick that could not transmit the answer.
+    /// The pass of <paramref name="rule"/> over the jurisdiction (<see cref="TaxiRequestRule.BeginPass"/>). The memo of every aircraft it
+    /// does not answer is asked for, which also notes the ground layout the aircraft is on now.
+    /// </summary>
+    /// <param name="scope">The rule evaluation.</param>
+    /// <param name="rule">The core's rule.</param>
+    /// <param name="applies">Whether the rule answers an aircraft's request at that time.</param>
+    public static void BeginPass(AiRuleScope scope, TaxiRequestRule rule, Func<AircraftState, double, bool> applies)
+    {
+        var answered = new HashSet<string>(StringComparer.Ordinal);
+        foreach (AircraftState aircraft in scope.Jurisdiction)
+        {
+            if (applies(aircraft, scope.Now))
+            {
+                answered.Add(aircraft.Callsign);
+            }
+            else
+            {
+                scope.MemoFor(aircraft);
+            }
+        }
+
+        rule.BeginPass(scope.Jurisdiction.Select(aircraft => aircraft.Callsign), answered, scope.Desk, scope.Waits.Core);
+    }
+
+    /// <summary>Has <paramref name="rule"/> serve the open request of <paramref name="aircraft"/>, and sends what it decides.</summary>
+    /// <param name="scope">The rule evaluation.</param>
+    /// <param name="aircraft">The aircraft whose turn it is.</param>
+    /// <param name="rule">The core's rule.</param>
+    /// <returns>What the core decided.</returns>
+    public static TaxiServed Serve(AiRuleScope scope, AircraftState aircraft, TaxiRequestRule rule)
+    {
+        AiAircraftMemo memo = scope.MemoFor(aircraft);
+        if (aircraft.PendingPilotRequest is not { } request)
+        {
+            return new TaxiServed();
+        }
+
+        var ask = new TaxiAsk(aircraft, memo, request, rule.Name);
+        var host = new TaxiAnswerHost(scope);
+        TaxiTurn turn = host.TurnOf(ask);
+        RememberedStandby? before = memo.Memory.HeldTaxi;
+        TaxiServed served = rule.Serve(turn);
+        if ((served.Standby is { } standby) && TrySayStandby(scope, ask, standby, served.HeldBy))
+        {
+            rule.NoteSaid(turn.Asker, standby);
+        }
+
+        if (served.Answer is { } reply)
+        {
+            CarryOut(scope, ask, host, before, reply);
+        }
+
+        return served;
+    }
+
+    /// <summary>
+    /// Answers <paramref name="ask"/> with a taxi to <paramref name="to"/>, or a standby said once per asking, with no look at the
+    /// reservations first. No route is computed on a tick that could not transmit the answer.
     /// </summary>
     /// <param name="scope">The rule evaluation.</param>
     /// <param name="ask">The request.</param>
@@ -55,13 +111,32 @@ internal static class TaxiChooser
     /// <returns>What came of it.</returns>
     public static TaxiAnswerOutcome Answer(AiRuleScope scope, TaxiAsk ask, TaxiDestination to, string why)
     {
-        var judging = new Judging(scope, ask, to);
-        AircraftMemory memory = ask.Memo.Memory;
-        RememberedStandby? before = memory.HeldTaxi;
-        TaxiReply reply = TaxiAnswer.To(judging.RequestOf(why));
-        if (!ReferenceEquals(memory.HeldTaxi, before))
+        var host = new TaxiAnswerHost(scope);
+        RememberedStandby? before = ask.Memo.Memory.HeldTaxi;
+        TaxiReply reply = TaxiAnswer.To(host.TurnOf(ask).RequestUnder(ask.Rule, new TaxiGoal(to.Runway, to.Parking), why));
+        CarryOut(scope, ask, host, before, reply);
+        return reply.Outcome;
+    }
+
+    /// <summary>Says a standby the core gave in place of an answer, once the think time is over and the position may transmit.</summary>
+    /// <param name="scope">The rule evaluation.</param>
+    /// <param name="ask">The request.</param>
+    /// <param name="standby">The standby.</param>
+    /// <param name="heldBy">The reservation that holds the request; null for a plain standby.</param>
+    /// <returns>Whether it went out.</returns>
+    internal static bool TrySayStandby(AiRuleScope scope, TaxiAsk ask, StandbyAnswer standby, Reservation? heldBy)
+    {
+        SaidReason? said = InstructionWords.ReasonOf(standby.Instruction, ask.Aircraft, HolderOf(scope, heldBy));
+        return scope.TryStandBy(ask.Aircraft, ask.Memo, said, new AiIntent(standby.Why.Rule, standby.Why.Detail), ask.Request);
+    }
+
+    /// <summary>Keeps the words of a standby just judged, opens the anomaly, sends the answer and remembers the taxi, in that order.</summary>
+    private static void CarryOut(AiRuleScope scope, TaxiAsk ask, TaxiAnswerHost host, RememberedStandby? before, TaxiReply reply)
+    {
+        RememberedStandby? held = ask.Memo.Memory.HeldTaxi;
+        if (!ReferenceEquals(held, before))
         {
-            ask.Memo.KeepHeldWords((memory.HeldTaxi is { } judged) ? judging.Said(judged.Standby) : null);
+            ask.Memo.KeepHeldWords((held is null) ? null : Said(scope, ask, held.Standby));
         }
 
         if (reply.Finding is { } finding)
@@ -70,108 +145,58 @@ internal static class TaxiChooser
             scope.Tick.Anomalies.Open(AiAnomalyKind.UnansweredPilotRequest, finding.PositionId, finding.AircraftId, scope.Now, finding.Detail);
         }
 
-        if (reply.Issued is { } issued)
+        if (reply.Issued is not { } issued)
         {
-            scope.SendAnswer(ask, issued, judging.SaidWith(reply));
+            return;
         }
 
-        if (reply.Route is { } route)
+        scope.SendAnswer(ask, issued, SaidWith(scope, ask, reply));
+        if ((reply.Route is { } route) && (issued.Instruction is Instruction.Taxi taxi))
         {
-            ask.Memo.IssuedTaxi = IssuedOf(judging.RouteOf(route), to, scope, ask);
+            ask.Memo.IssuedTaxi = IssuedOf(host.RouteOf(route.Ticket), new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand), scope, ask);
         }
-
-        return reply.Outcome;
     }
 
     /// <summary>What to remember of an issued taxi; null when it has nothing to drive, the aircraft already standing where it goes.</summary>
     private static IssuedTaxi? IssuedOf(TaxiRoute route, TaxiDestination to, AiRuleScope scope, TaxiAsk ask) =>
         (route.Segments.Count == 0) ? null : new IssuedTaxi(route, to, scope.Now, ask.Aircraft.Ground.AssignedTaxiRoute);
 
-    /// <summary>One request put to the core: the question, and what its answer's tickets and ids stand for.</summary>
-    private sealed class Judging
+    /// <summary>
+    /// The reason the crew hears with the answer's instruction: for a held push it is worded now, for any other standby it is the one kept
+    /// when the standby was judged, which may be an earlier tick; null for a taxi.
+    /// </summary>
+    private static SaidReason? SaidWith(AiRuleScope scope, TaxiAsk ask, TaxiReply reply) =>
+        reply.Issued?.Instruction switch
+        {
+            Instruction.Standby { Cause: StandbyCause.PushingAhead } standby => InstructionWords.ReasonOf(
+                standby,
+                ask.Aircraft,
+                HolderOf(scope, reply.HeldBy)
+            ),
+            Instruction.Standby => ask.Memo.HeldTaxi?.Decision.Said,
+            _ => null,
+        };
+
+    private static AircraftState? HolderOf(AiRuleScope scope, Reservation? heldBy) =>
+        (heldBy is null) ? null : scope.Reservations.MadeFrom(heldBy).Holder;
+
+    /// <summary>What the crew hears of the standby, with the traffic as it is now.</summary>
+    private static SaidReason Said(AiRuleScope scope, TaxiAsk ask, TaxiChoice.Standby standby) =>
+        standby.Cause switch
+        {
+            StandbyCause.TrafficOnRoute => TrafficSaid(scope, ask, standby),
+            StandbyCause.SeveralOnRoute => MultipleAircraft,
+            StandbyCause.NoRoute => WorkingOnRoute,
+            _ => throw new ArgumentOutOfRangeException(nameof(standby), standby.Cause, "Not a defined StandbyCause value"),
+        };
+
+    private static SaidReason TrafficSaid(AiRuleScope scope, TaxiAsk ask, TaxiChoice.Standby standby)
     {
-        private readonly AiRuleScope _scope;
-        private readonly TaxiAsk _ask;
-        private readonly RouteService _routes;
-        private readonly TaxiQuestion _question;
-
-        /// <summary>The reservation the route last asked about enters; null when it enters none.</summary>
-        private Reservation? _reservation;
-
-        public Judging(AiRuleScope scope, TaxiAsk ask, TaxiDestination to)
-        {
-            _scope = scope;
-            _ask = ask;
-            _routes = new RouteService(scope);
-            _question = new TaxiQuestion
-            {
-                Asker = scope.Picture.AircraftOf(ask.Aircraft.Callsign),
-                Goal = new TaxiGoal(to.Runway, to.Parking),
-                Traffic = scope.Picture,
-                Routes = _routes,
-                IssuedTo = id => scope.Memos.GetValueOrDefault(id)?.Memory.IssuedRoute,
-                Waits = scope.Waits.Core,
-                EntersReservedAlley = route => EntersReservedAlley(route.Ticket),
-            };
-        }
-
-        /// <summary>The request as the core answers it.</summary>
-        /// <param name="why">The rationale of a taxi to its goal.</param>
-        public TaxiRequest RequestOf(string why) =>
-            new()
-            {
-                Question = _question,
-                Hold = ReservedTaxiHold.QuestionOf(_scope, _ask),
-                ReservationFound = () => _reservation,
-                Why = why,
-                CanTransmit = _scope.Pacing.CanTransmit(_scope.Now),
-                Desk = _scope.Desk,
-                Memory = _ask.Memo.Memory,
-            };
-
-        /// <summary>The taxi route a route of the core's answer stands for.</summary>
-        public TaxiRoute RouteOf(WordedRoute route) => _routes.RouteOf(route.Ticket);
-
-        /// <summary>
-        /// The reason the crew hears with the answer's instruction: for a held push it is worded now, for any other standby it is the
-        /// one kept when the standby was judged, which may be an earlier tick; null for a taxi.
-        /// </summary>
-        public SaidReason? SaidWith(TaxiReply reply) =>
-            reply.Issued?.Instruction switch
-            {
-                Instruction.Standby { Cause: StandbyCause.PushingAhead } standby => InstructionWords.ReasonOf(
-                    standby,
-                    _ask.Aircraft,
-                    (reply.HeldBy is { } held) ? _scope.Reservations.MadeFrom(held).Holder : null
-                ),
-                Instruction.Standby => _ask.Memo.HeldTaxi?.Decision.Said,
-                _ => null,
-            };
-
-        /// <summary>What the crew hears of the standby, with the traffic as it is now.</summary>
-        public SaidReason Said(TaxiChoice.Standby standby) =>
-            standby.Cause switch
-            {
-                StandbyCause.TrafficOnRoute => TrafficSaid(standby),
-                StandbyCause.SeveralOnRoute => MultipleAircraft,
-                StandbyCause.NoRoute => WorkingOnRoute,
-                _ => throw new ArgumentOutOfRangeException(nameof(standby), standby.Cause, "Not a defined StandbyCause value"),
-            };
-
-        private SaidReason TrafficSaid(TaxiChoice.Standby standby)
-        {
-            string callsign = standby.Blockers.Single();
-            AircraftState blocker = _scope.Tick.Snapshot.First(aircraft => string.Equals(aircraft.Callsign, callsign, StringComparison.Ordinal));
-            AirportGroundLayout layout =
-                _scope.Tick.LayoutFor(_ask.Aircraft)
-                ?? throw new InvalidOperationException($"{_ask.Aircraft.Callsign} waits for traffic on its route and is on no ground layout");
-            return GroundTrafficSaid.Traffic(blocker, layout, standby.BlockerHasRoute);
-        }
-
-        private bool EntersReservedAlley(int ticket)
-        {
-            _reservation = ReservedTaxiHold.ReservationOn(_scope, _ask, _routes.RouteOf(ticket));
-            return _reservation is not null;
-        }
+        string callsign = standby.Blockers.Single();
+        AircraftState blocker = scope.Tick.Snapshot.First(aircraft => string.Equals(aircraft.Callsign, callsign, StringComparison.Ordinal));
+        AirportGroundLayout layout =
+            scope.Tick.LayoutFor(ask.Aircraft)
+            ?? throw new InvalidOperationException($"{ask.Aircraft.Callsign} waits for traffic on its route and is on no ground layout");
+        return GroundTrafficSaid.Traffic(blocker, layout, standby.BlockerHasRoute);
     }
 }
