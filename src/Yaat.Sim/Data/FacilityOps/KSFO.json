@@ -31,5 +31,42 @@
       }
     },
     "source": "SFO ATCT SOP 1-5, 1-8, 4-3.a"
-  }
+  },
+  "againstTheFlow": [
+    { "runway": "28R", "taxiway": "A", "from": "A1", "to": "M1", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "M1", "to": "M", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "M", "to": "H", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "H", "to": "G", "costNm": 1.5, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "G", "to": "F1", "costNm": 1.5, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "F1", "to": "E", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "E", "to": "T", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "T", "to": "D", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "D", "to": "K", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "K", "to": "Q1", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "Q1", "to": "B1", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "B1", "to": "Q", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "Q", "to": "B2", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "B2", "to": "B3", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "B3", "to": "B4", "costNm": 1.5, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "B4", "to": "B3", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "B3", "to": "B2", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "B2", "to": "B1", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "B1", "to": "Q", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "Q", "to": "Q1", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "Q1", "to": "K", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "K", "to": "D", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "D", "to": "T", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "T", "to": "E", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "M1", "to": "M", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "M", "to": "H", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "H", "to": "G", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "G", "to": "F1", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "F1", "to": "E", "costNm": 1.0, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "F1", "to": "G", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "G", "to": "H", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "H", "to": "M", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "A", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "H", "to": "M", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "B", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" }
+  ]
 }

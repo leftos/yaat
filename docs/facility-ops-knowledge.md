@@ -101,6 +101,10 @@ A stretch whose junctions or taxiway run are not on the airport map binds nobody
 
 At KOAK with runway 30 in use, U and B between W and T are costed toward T, except from W3.
 
+At KSFO with 28R in use, A is costed counterclockwise from A1 to B4, and B is costed toward E on both sides of it: from B4 and from M1. Each stretch is one piece between two neighbouring connectors, so a route pays for every piece it drives against the flow.
+
+For arrivals only, A is also costed clockwise from F1 to M1 and B from H to M1, so that an arrival rides B; between H and F1 the counterclockwise cost of A binds arrivals alone, since a departure to the 28s drives it to reach F.
+
 ## Authoring
 
 - Transcribe operational facts only, each with its `source` (`"OAK ATCT SOP 4-2.c"`); the PDFs stay out of the repo
