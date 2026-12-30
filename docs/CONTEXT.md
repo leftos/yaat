@@ -1726,11 +1726,20 @@ The deployment name a server stamps into the recordings it exports (`Yaat:Server
 
 ## Weather
 
+**Layer 0**:
+The lowest wind layer of a weather profile; see **Surface wind layer**.
+
 **Smoothed wind**:
 The wind vector averaged over the present second and the six before it, which the crab on final and in the landing is computed from (`FlightPhysics.SmoothedWindCorrectionAngleDeg`, docs/weather-and-wind.md).
 
+**Station core**:
+The circle round a reporting station, under **station surface winds**, inside which its wind alone is flown: the smaller of 3 NM and a third of the distance to its nearest other station.
+
+**Station surface winds**:
+Each reporting airport's own METAR wind, flown near that airport and blended by distance in between (`SurfaceWindField`), in weather marked `stationSurfaceWinds`, which live weather alone sets.
+
 **Surface wind layer**:
-A weather profile's lowest wind layer (layer 0): the wind the ground, the runway in use, the approach-speed additives and the reported METAR read. Live weather builds it from METARs at 0 ft.
+A weather profile's lowest wind layer (layer 0): the wind the runway in use, the approach-speed additives and the reported METAR read, and the ground too except under **station surface winds**, where it counts only away from the stations. Live weather builds it at 0 ft by averaging METARs.
 _Avoid_: ground wind
 
 **Wind frame mark**:

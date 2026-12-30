@@ -333,15 +333,10 @@ public static class LiveTrafficKinematics
         // declination turns a gridded wind magnetic, so a replay on another day must evaluate it on the recorded day.
         FlightPhysics.RefreshDeclinationCache(ac, magneticModelDateUtc);
         double phaseSeconds = WindVariation.PhaseSecondsFor(ac.Callsign);
+        var at = new WindSamplePoint(ac.Position, ac.Declination);
         ac.WindComponents = ac.IsOnGround
-            ? WindInterpolator.GetWindComponents(weather, ac.Altitude, simTimeSeconds, phaseSeconds)
-            : WindInterpolator.GetWindComponents(
-                weather,
-                new WindSamplePoint(ac.Position, ac.Declination),
-                ac.Altitude,
-                simTimeSeconds,
-                phaseSeconds
-            );
+            ? WindInterpolator.GetGroundWindComponents(weather, at, ac.Altitude, simTimeSeconds, phaseSeconds)
+            : WindInterpolator.GetWindComponents(weather, at, ac.Altitude, simTimeSeconds, phaseSeconds);
         ac.WindComponentsAreTrue = weather?.WindDirectionsAreTrue ?? false;
 
         WritePose(ac, lt);

@@ -70,6 +70,17 @@ internal static class VcoaOrbitFit
         return (kias < AircraftPerformance.ClimbSpeed(ctx.AircraftType, ctx.Category, altitudeFt)) ? kias : null;
     }
 
-    /// <summary>The steady wind speed at the aircraft's altitude, knots: the layers' mean wind, without gusts or variation.</summary>
-    private static double WindAtAircraftKts(PhaseContext ctx) => WindInterpolator.GetMeanWindAt(ctx.Weather, ctx.Aircraft.Altitude).SpeedKts;
+    /// <summary>
+    /// The steady wind speed at the aircraft's altitude, knots, without gusts or variation: the mean over the aircraft's position
+    /// in weather that flies its stations' winds, else (no station usable included) the layers' mean.
+    /// </summary>
+    private static double WindAtAircraftKts(PhaseContext ctx)
+    {
+        AircraftState aircraft = ctx.Aircraft;
+        WindAtAltitude? overPosition =
+            (ctx.Weather is { } weather) && (weather.SurfaceWindAt(aircraft.Position) is not null)
+                ? WindInterpolator.GetGriddedMeanWindTrueAt(weather, new WindSamplePoint(aircraft.Position, aircraft.Declination), aircraft.Altitude)
+                : null;
+        return (overPosition ?? WindInterpolator.GetMeanWindAt(ctx.Weather, aircraft.Altitude)).SpeedKts;
+    }
 }

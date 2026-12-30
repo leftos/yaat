@@ -12,7 +12,14 @@ public readonly record struct WindAtAltitude(double DirectionDeg, double SpeedKt
 /// </summary>
 public readonly record struct WindSamplePoint(LatLon Position, double DeclinationDeg);
 
-public static class WindInterpolator
+/// <summary>
+/// The wind at a position and altitude before its variation in time: what <see cref="WindVariation.Compute"/> perturbs, and the
+/// speed of a variable wind carried apart from it (<see cref="WindVariation.Wander"/>; 0 where a VRB layer is perturbed as one).
+/// One of these gives the wind at any second.
+/// </summary>
+public readonly record struct SteadyWind(WindPerturbationInputs Inputs, double WanderKts);
+
+public static partial class WindInterpolator
 {
     private const double DegToRad = Math.PI / 180.0;
     private const double RadToDeg = 180.0 / Math.PI;
@@ -46,15 +53,8 @@ public static class WindInterpolator
     /// observation/reporting surfaces, <see cref="WindVariation.PhaseSecondsFor"/>
     /// for a specific aircraft.
     /// </summary>
-    public static WindAtAltitude GetWindAt(WeatherProfile? profile, double altitudeFt, double simTimeSeconds, double phaseSeconds)
-    {
-        if (profile is null || profile.WindLayers.Count == 0)
-        {
-            return new WindAtAltitude(0, 0);
-        }
-
-        return SampleLayers(profile.WindLayers, profile.SurfaceElevationFt(), altitudeFt, simTimeSeconds, phaseSeconds);
-    }
+    public static WindAtAltitude GetWindAt(WeatherProfile? profile, double altitudeFt, double simTimeSeconds, double phaseSeconds) =>
+        WindVariation.Compute(LayerInputs(profile, altitudeFt), simTimeSeconds, phaseSeconds);
 
     /// <summary>
     /// <see cref="GetWindAt(WeatherProfile?, double, double, double)"/> at a position. Where the profile's
@@ -68,20 +68,43 @@ public static class WindInterpolator
     /// inside the variability taper band (below <see cref="WindVariation.ZeroAmplitudeTopAglFt"/> above the surface) carries
     /// layer 0's gust and direction-spread amplitudes, so the taper alone fades them with height. The altitude interpolation
     /// and the perturbation then run as they do over the layers. With no grid, outside it, or with no grid level kept, the
-    /// result is exactly the overload without a position. Nothing is allocated.
+    /// result is exactly the overload without a position. Weather that flies its stations' winds
+    /// (<see cref="WeatherProfile.FliesStationWinds"/>) has the surface wind of the position at the bottom of its column, with a
+    /// grid or without one (<see cref="StationBracket"/>). Nothing is allocated.
     /// </summary>
-    public static WindAtAltitude GetWindAt(WeatherProfile? profile, WindSamplePoint at, double altitudeFt, double simTimeSeconds, double phaseSeconds)
-    {
-        if ((profile is null) || (GridBracket(profile, at, altitudeFt, LayerFrame(profile)) is not { } bracket))
-        {
-            return GetWindAt(profile, altitudeFt, simTimeSeconds, phaseSeconds);
-        }
+    public static WindAtAltitude GetWindAt(
+        WeatherProfile? profile,
+        WindSamplePoint at,
+        double altitudeFt,
+        double simTimeSeconds,
+        double phaseSeconds
+    ) => WindIn(GetSteadyWindAt(profile, at, altitudeFt), simTimeSeconds, phaseSeconds);
 
-        double heightAglFt = Math.Max(0, altitudeFt - profile.SurfaceElevationFt());
+    /// <summary>
+    /// The wind <see cref="GetWindAt(WeatherProfile?, WindSamplePoint, double, double, double)"/> varies in time, for a caller that
+    /// needs it at several seconds in one place: the column is sampled once.
+    /// </summary>
+    public static SteadyWind GetSteadyWindAt(WeatherProfile? profile, WindSamplePoint at, double altitudeFt) =>
+        (profile is not null) && (PositionBracket(profile, at, altitudeFt, LayerFrame(profile)) is { } bracket)
+            ? SteadyWindIn(bracket, altitudeFt)
+            : new SteadyWind(LayerInputs(profile, altitudeFt), 0);
+
+    private static SteadyWind SteadyWindIn(ColumnBracket bracket, double altitudeFt)
+    {
+        double heightAglFt = Math.Max(0, altitudeFt - bracket.SurfaceFt);
         WindPerturbationInputs inputs = bracket.High is { } high
             ? InputsBetween(bracket.Low, high, bracket.T, heightAglFt)
             : InputsAt(bracket.Low, heightAglFt);
-        return WindVariation.Compute(inputs, simTimeSeconds, phaseSeconds);
+        return new SteadyWind(inputs with { EddySpeedKts = bracket.EddySpeedKts }, bracket.WanderKts);
+    }
+
+    /// <summary>A steady wind at one second.</summary>
+    private static WindAtAltitude WindIn(SteadyWind steady, double simTimeSeconds, double phaseSeconds)
+    {
+        WindAtAltitude wind = WindVariation.Compute(steady.Inputs, simTimeSeconds, phaseSeconds);
+        return steady.WanderKts > 0
+            ? WithWander(wind, WindVariation.Wander(steady.WanderKts, steady.Inputs.HeightAglFt, simTimeSeconds, phaseSeconds))
+            : wind;
     }
 
     /// <summary>
@@ -95,39 +118,43 @@ public static class WindInterpolator
     /// the profile's altimeter setting (<see cref="WeatherProfile.SurfaceAltimeterInHg"/>) lies below standard (29.92).
     /// </summary>
     public static double SurfacePressureAltitudeFt(WeatherProfile profile) =>
-        profile.SurfaceElevationFt() + ((WeatherProfile.StandardAltimeterInHg - profile.SurfaceAltimeterInHg()) * 1000.0);
+        PressureAltitudeFt(profile.SurfaceElevationFt(), profile.SurfaceAltimeterInHg());
+
+    private static double PressureAltitudeFt(double elevationFt, double altimeterInHg) =>
+        elevationFt + ((WeatherProfile.StandardAltimeterInHg - altimeterInHg) * 1000.0);
 
     /// <summary>
-    /// The perturbed wind at <paramref name="altitudeFt"/> over a non-empty, altitude-ascending layer list:
-    /// clamped to the end layers outside their range, interpolated between the bracketing layers inside it.
+    /// The wind to perturb at <paramref name="altitudeFt"/> over the profile's altitude-ascending layers: clamped to the end
+    /// layers outside their range, interpolated between the bracketing layers inside it; calm without a layer.
     /// </summary>
-    private static WindAtAltitude SampleLayers(
-        List<WindLayer> layers,
-        double surfaceElevationFt,
-        double altitudeFt,
-        double simTimeSeconds,
-        double phaseSeconds
-    )
+    private static WindPerturbationInputs LayerInputs(WeatherProfile? profile, double altitudeFt)
     {
+        if (profile is null || profile.WindLayers.Count == 0)
+        {
+            return new WindPerturbationInputs(0, 0, 0, 0, false, 0);
+        }
+
+        List<WindLayer> layers = profile.WindLayers;
+
         // Height above the ground drives the variability taper. The datum is the profile's
         // resolved field elevation, NOT the lowest layer's altitude — real profiles author
         // their lowest layer well above the field, and live weather authors it at 0 MSL
         // regardless of terrain, either of which would misplace (or entirely disable) the
         // taper at high-elevation airports.
-        double heightAglFt = Math.Max(0, altitudeFt - surfaceElevationFt);
+        double heightAglFt = Math.Max(0, altitudeFt - profile.SurfaceElevationFt());
 
         if (altitudeFt <= layers[0].Altitude)
         {
-            return WindVariation.Compute(InputsAt(ColumnLevel.Of(layers[0]), heightAglFt), simTimeSeconds, phaseSeconds);
+            return InputsAt(ColumnLevel.Of(layers[0]), heightAglFt);
         }
 
         if (altitudeFt >= layers[^1].Altitude)
         {
-            return WindVariation.Compute(InputsAt(ColumnLevel.Of(layers[^1]), heightAglFt), simTimeSeconds, phaseSeconds);
+            return InputsAt(ColumnLevel.Of(layers[^1]), heightAglFt);
         }
 
         (WindLayer low, WindLayer high, double t) = Bracket(layers, altitudeFt);
-        return WindVariation.Compute(InputsBetween(ColumnLevel.Of(low), ColumnLevel.Of(high), t, heightAglFt), simTimeSeconds, phaseSeconds);
+        return InputsBetween(ColumnLevel.Of(low), ColumnLevel.Of(high), t, heightAglFt);
     }
 
     /// <summary>
@@ -143,6 +170,13 @@ public static class WindInterpolator
         bool Variable
     )
     {
+        /// <summary>
+        /// How far the mean from this level to the one above is the lerp of the whole vectors (<see cref="MeanBetween"/>): 1 for a
+        /// station column's surface wind, since where two stations' winds nearly cancel its direction carries no weight of its
+        /// own; for a level counted in part, the share it lacks, so that it comes and goes on that line; 0 for any other.
+        /// </summary>
+        public double VectorShare { get; init; }
+
         /// <summary>An authored layer, its amplitudes resolved from its gusts and direction variability.</summary>
         public static ColumnLevel Of(WindLayer layer)
         {
@@ -169,7 +203,7 @@ public static class WindInterpolator
     /// </summary>
     private static WindPerturbationInputs InputsBetween(ColumnLevel low, ColumnLevel high, double t, double heightAglFt)
     {
-        WindAtAltitude mean = InterpolateMean(low.DirectionDeg, low.SpeedKts, high.DirectionDeg, high.SpeedKts, t);
+        WindAtAltitude mean = MeanBetween(low, high, t);
         double gustExcess = low.GustExcessKts + (t * (high.GustExcessKts - low.GustExcessKts));
         double halfSpread = low.HalfSpreadDeg + (t * (high.HalfSpreadDeg - low.HalfSpreadDeg));
         bool variable = t < 0.5 ? low.Variable : high.Variable;
@@ -197,19 +231,19 @@ public static class WindInterpolator
     /// <see cref="GetWindAt(WeatherProfile?, WindSamplePoint, double, double, double)"/> samples, with the grid's levels as the
     /// grid gives them and the METAR surface layer turned true with <see cref="WindSamplePoint.DeclinationDeg"/> unless it is
     /// true already (<see cref="WeatherProfile.WindDirectionsAreTrue"/>). Null where
-    /// that overload falls back to the layers: no grid, a position outside it, or no grid level kept.
+    /// that overload falls back to the layers: no grid, a position outside it, or no grid level kept. Weather that flies its
+    /// stations' winds (<see cref="WeatherProfile.FliesStationWinds"/>) has a column without a grid too; a variable wind there is
+    /// no part of the mean (<see cref="SurfaceWindSample.WanderKts"/>).
     /// </summary>
     public static WindAtAltitude? GetGriddedMeanWindTrueAt(WeatherProfile profile, WindSamplePoint at, double altitudeFt)
     {
-        if (GridBracket(profile, at, altitudeFt, ColumnFrame.True) is not { } bracket)
+        if (PositionBracket(profile, at, altitudeFt, ColumnFrame.True) is not { } bracket)
         {
             return null;
         }
 
         ColumnLevel low = bracket.Low;
-        return bracket.High is { } high
-            ? InterpolateMean(low.DirectionDeg, low.SpeedKts, high.DirectionDeg, high.SpeedKts, bracket.T)
-            : new WindAtAltitude(low.DirectionDeg, low.SpeedKts);
+        return bracket.High is { } high ? MeanBetween(low, high, bracket.T) : new WindAtAltitude(low.DirectionDeg, low.SpeedKts);
     }
 
     /// <summary>The unperturbed wind at <paramref name="altitudeFt"/> over a non-empty, altitude-ascending layer list.</summary>
@@ -248,12 +282,7 @@ public static class WindInterpolator
     /// true, unless it is already, and the grid's directions stay. Null without a grid, outside it, or with no grid level
     /// kept. Only the two bracketing grid levels are sampled (<see cref="GriddedWindField.SampleBracket"/>).
     /// </summary>
-    private static (ColumnLevel Low, ColumnLevel? High, double T)? GridBracket(
-        WeatherProfile profile,
-        WindSamplePoint at,
-        double altitudeFt,
-        ColumnFrame frame
-    )
+    private static ColumnBracket? GridBracket(WeatherProfile profile, WindSamplePoint at, double altitudeFt, ColumnFrame frame)
     {
         if (profile.WindGrid is not { } grid)
         {
@@ -261,29 +290,8 @@ public static class WindInterpolator
         }
 
         double surfaceFt = profile.SurfaceElevationFt();
-        double floorFt = Math.Max(SurfacePressureAltitudeFt(profile) + GridLevelGroundClearanceFt, Math.BitIncrement(surfaceFt));
-        if (
-            (grid.SampleBracket(at.Position.Lat, at.Position.Lon, altitudeFt, floorFt) is not { } bracket)
-            || ((bracket.Below is null) && (bracket.Above is null))
-        )
-        {
-            return null;
-        }
-
         ColumnLevel? surface = profile.WindLayers.Count > 0 ? SurfaceLevel(profile, surfaceFt, at, frame) : null;
-        ColumnLevel? low = bracket.Below is { } below ? GridLevel(below, surface, surfaceFt, at, frame) : surface;
-        ColumnLevel? high = bracket.Above is { } above ? GridLevel(above, surface, surfaceFt, at, frame) : null;
-        if (low is not { } lowLevel)
-        {
-            return (high!.Value, null, 0);
-        }
-
-        if ((high is not { } highLevel) || (altitudeFt <= lowLevel.AltitudeFt))
-        {
-            return (lowLevel, null, 0);
-        }
-
-        return (lowLevel, highLevel, (altitudeFt - lowLevel.AltitudeFt) / (highLevel.AltitudeFt - lowLevel.AltitudeFt));
+        return KeptGridBracket(grid, new ColumnGround(surface, surfaceFt, SurfacePressureAltitudeFt(profile)), at, altitudeFt, frame);
     }
 
     /// <summary>
@@ -377,6 +385,10 @@ public static class WindInterpolator
         double simTimeSeconds,
         double phaseSeconds
     ) => ToComponents(GetWindAt(profile, at, altitudeFt, simTimeSeconds, phaseSeconds));
+
+    /// <summary>The components of <see cref="GetSteadyWindAt"/>'s wind at one second.</summary>
+    public static (double NorthKts, double EastKts) GetWindComponents(SteadyWind steady, double simTimeSeconds, double phaseSeconds) =>
+        ToComponents(WindIn(steady, simTimeSeconds, phaseSeconds));
 
     /// <summary>The (northKts, eastKts) vector a wind blowing FROM <see cref="WindAtAltitude.DirectionDeg"/> pushes toward.</summary>
     private static (double NorthKts, double EastKts) ToComponents(WindAtAltitude wind)

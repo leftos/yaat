@@ -30,13 +30,14 @@ public static partial class FlightPhysics
         }
 
         var at = new WindSamplePoint(aircraft.Position, aircraft.Declination);
+        SteadyWind steady = WindInterpolator.GetSteadyWindAt(weather, at, aircraft.Altitude);
         double windPhaseSeconds = WindVariation.PhaseSecondsFor(aircraft.Callsign);
         double northKts = 0;
         double eastKts = 0;
         int samples = 0;
         for (int back = 0; (back <= SmoothedWindLookbackSeconds) && ((back == 0) || (simTimeSeconds - back >= 0)); back++)
         {
-            (double north, double east) = WindInterpolator.GetWindComponents(weather, at, aircraft.Altitude, simTimeSeconds - back, windPhaseSeconds);
+            (double north, double east) = WindInterpolator.GetWindComponents(steady, simTimeSeconds - back, windPhaseSeconds);
             northKts += north;
             eastKts += east;
             samples++;

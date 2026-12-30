@@ -1,5 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Phases;
 
@@ -56,4 +59,67 @@ public sealed class VcoaOrbitFitTests
     [InlineData("E75L", 141)]
     public void FloorKias_IsTheTypesMinimumDepartureSpeed_RoundedUp(string type, int expectedKias) =>
         Assert.Equal(expectedKias, VcoaOrbitFit.FloorKias(type, AircraftCategory.Jet));
+
+    private static int? CeilingAtKsfo(WeatherProfile weather, double limitNm)
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "ORBIT01",
+            AircraftType = "B738",
+            Position = SurfaceWindFieldTests.Airport("KSFO"),
+            Altitude = 1_000,
+        };
+        var ctx = new PhaseContext
+        {
+            ActiveRunways = ActiveRunways.Empty,
+            Aircraft = aircraft,
+            Targets = aircraft.Targets,
+            Category = AircraftCategory.Jet,
+            DeltaSeconds = 1,
+            FieldElevation = 13,
+            Weather = weather,
+            Logger = NullLogger.Instance,
+        };
+        var leg = new ProcedureLeg
+        {
+            Type = ProcedureLegType.ClimbOverAirport,
+            TargetAltitudeFt = 1_900,
+            RemainWithinNm = limitNm,
+        };
+        return VcoaOrbitFit.CeilingKias(ctx, leg);
+    }
+
+    private static int CeilingIn(double windKts, double limitNm) =>
+        (int)Math.Floor(WindInterpolator.TasToIas(VcoaOrbitFit.FitTasKts(limitNm) - windKts, 1_900));
+
+    /// <summary>Over KSFO, reporting 35 kt where the averaged layer has 16, the orbit is fitted to the wind over KSFO.</summary>
+    [Fact]
+    public void CeilingKias_InWeatherThatFliesItsStationsWinds_FitsTheWindAtTheAircraft()
+    {
+        const double LimitNm = 2.2;
+        WeatherProfile weather = SurfaceWindFieldTests.LiveWeather(["KSFO 161456Z 18035KT 10SM CLR 18/11 A3000"], null, marked: true);
+        var at = new WindSamplePoint(SurfaceWindFieldTests.Airport("KSFO"), 0);
+        double overKsfoKts = WindInterpolator.GetGriddedMeanWindTrueAt(weather, at, 1_000)!.Value.SpeedKts;
+        double averagedKts = WindInterpolator.GetMeanWindAt(weather, 1_000).SpeedKts;
+        Assert.NotEqual(CeilingIn(averagedKts, LimitNm), CeilingIn(overKsfoKts, LimitNm));
+
+        Assert.Equal(CeilingIn(overKsfoKts, LimitNm), CeilingAtKsfo(weather, LimitNm));
+    }
+
+    [Fact]
+    public void CeilingKias_WithNoUsableStation_IsTheOneWithoutTheStationMark()
+    {
+        const double LimitNm = 1.9;
+        WeatherProfile weather = SurfaceWindFieldTests.LiveWeather(
+            ["KSFO 161456Z 10SM CLR 18/11 A3000"],
+            GriddedWindSamplingTests.Field,
+            marked: true
+        );
+        var at = new WindSamplePoint(SurfaceWindFieldTests.Airport("KSFO"), 0);
+        double gridKts = WindInterpolator.GetGriddedMeanWindTrueAt(weather, at, 1_000)!.Value.SpeedKts;
+        double layersKts = WindInterpolator.GetMeanWindAt(weather, 1_000).SpeedKts;
+        Assert.NotEqual(CeilingIn(gridKts, LimitNm), CeilingIn(layersKts, LimitNm));
+
+        Assert.Equal(CeilingIn(layersKts, LimitNm), CeilingAtKsfo(weather, LimitNm));
+    }
 }

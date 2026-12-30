@@ -165,4 +165,74 @@ public class LiveWeatherServiceTests
         Assert.Equal(25, layer.Speed);
         Assert.True(profile.WindDirectionsAreTrue);
     }
+
+    [Fact]
+    public void BuildProfile_IsMarkedAsFlyingItsStationsWinds()
+    {
+        WeatherProfile profile = LiveWeatherService.BuildProfile("ZOA", [Station("METAR KSFO 081956Z 18018KT 10SM CLR 19/03 A3016", 180, 18)], null);
+
+        Assert.True(profile.StationSurfaceWinds);
+        Assert.True(profile.FliesStationWinds);
+    }
+
+    // -------------------------------------------------------------------------
+    // Which reports count
+    // -------------------------------------------------------------------------
+
+    private static string Report(string station, string timeGroup) => $"METAR {station} {timeGroup} 18018KT 10SM CLR 19/03 A3016";
+
+    private static List<string> Current(DateTime fetchedAtUtc, params string[] reports) =>
+        [.. LiveWeatherService.CurrentReports([.. reports.Select(r => Station(r, 180, 18))], fetchedAtUtc).Select(m => m.RawOb)];
+
+    private static DateTime Utc(int year, int month, int day, int hour, int minute) => new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void CurrentReports_KeepsTheNewestOfAStation_InWhateverOrderTheyCome()
+    {
+        DateTime fetched = Utc(2026, 10, 8, 20, 10);
+
+        Assert.Equal(
+            [Report("KSFO", "081956Z"), Report("KOAK", "081953Z")],
+            Current(fetched, Report("KSFO", "081856Z"), Report("KOAK", "081953Z"), Report("KSFO", "081956Z"), Report("KOAK", "081853Z"))
+        );
+    }
+
+    [Theory]
+    [InlineData("081840Z", true)] // 90 minutes
+    [InlineData("081839Z", false)] // 91 minutes
+    [InlineData("082015Z", true)] // a clock ahead of this one
+    [InlineData("072010Z", false)] // a day
+    [InlineData("092010Z", false)] // last month's: tomorrow's is not written yet
+    public void CurrentReports_LeavesOutAReportOlderThanNinetyMinutes(string timeGroup, bool kept) =>
+        Assert.Equal(kept ? 1 : 0, Current(Utc(2026, 10, 8, 20, 10), Report("KSFO", timeGroup)).Count);
+
+    [Theory]
+    [InlineData(2026, 11, 1, "312356Z", true)] // October has 31 days
+    [InlineData(2026, 3, 1, "282356Z", true)] // February has 28
+    [InlineData(2028, 3, 1, "292356Z", true)] // and 29 in a leap year
+    [InlineData(2027, 1, 1, "312356Z", true)] // the turn of the year
+    [InlineData(2026, 11, 1, "302356Z", false)] // a day older
+    [InlineData(2026, 3, 1, "302356Z", false)] // February has no 30: January's
+    public void CurrentReports_ReadsTheDayAcrossTheTurnOfTheMonth(int year, int month, int day, string timeGroup, bool kept) =>
+        Assert.Equal(kept ? 1 : 0, Current(Utc(year, month, day, 0, 10), Report("KSFO", timeGroup)).Count);
+
+    [Fact]
+    public void CurrentReports_BeforeMidnightAtTheEndOfAMonth_KeepsNextMonthsFirstReport() =>
+        Assert.Single(Current(Utc(2026, 10, 31, 23, 58), Report("KSFO", "010001Z")));
+
+    [Theory]
+    [InlineData("METAR KSFO 18018KT 10SM CLR 19/03 A3016")] // no time
+    [InlineData("METAR KSFO 082560Z 18018KT 10SM CLR 19/03 A3016")] // no such time
+    [InlineData("")] // no text: its wind fields may still count in the averaged layer
+    [InlineData(null)] // a JSON null
+    public void CurrentReports_KeepsAReportWithoutAReadableTime(string? report) =>
+        Assert.Equal([report!], Current(Utc(2026, 10, 8, 20, 10), report!));
+
+    [Fact]
+    public void CurrentReports_PrefersAReportWithATimeToOneWithout()
+    {
+        const string timeless = "METAR KSFO 18018KT 10SM CLR 19/03 A3016";
+
+        Assert.Equal([Report("KSFO", "081956Z")], Current(Utc(2026, 10, 8, 20, 10), timeless, Report("KSFO", "081956Z")));
+    }
 }

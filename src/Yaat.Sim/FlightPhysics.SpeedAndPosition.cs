@@ -355,17 +355,13 @@ public static partial class FlightPhysics
         // Cache wind on the ground too: motion there is wheel-driven (along the wheels, no
         // vector sum), but the takeoff roll's rotation gate and the touchdown frame flip
         // read AircraftState.HeadwindKts from this cache. On the ground the wind is the
-        // METAR surface layer (the layers without a position); airborne it is sampled at
-        // the aircraft's position, from the GFS grid's column there when the weather carries one.
+        // METAR surface layer (the layers without a position), or the airport's own in weather
+        // that flies its stations' winds; airborne it is sampled at the aircraft's position,
+        // from the GFS grid's column there when the weather carries one.
+        var at = new WindSamplePoint(pos, aircraft.Declination);
         aircraft.WindComponents = aircraft.IsOnGround
-            ? WindInterpolator.GetWindComponents(weather, aircraft.Altitude, simTimeSeconds, windPhaseSeconds)
-            : WindInterpolator.GetWindComponents(
-                weather,
-                new WindSamplePoint(pos, aircraft.Declination),
-                aircraft.Altitude,
-                simTimeSeconds,
-                windPhaseSeconds
-            );
+            ? WindInterpolator.GetGroundWindComponents(weather, at, aircraft.Altitude, simTimeSeconds, windPhaseSeconds)
+            : WindInterpolator.GetWindComponents(weather, at, aircraft.Altitude, simTimeSeconds, windPhaseSeconds);
 
         if (aircraft.IsOnGround)
         {

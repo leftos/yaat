@@ -52,7 +52,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
   Motion is 4 Hz because the clock is the physics `dt`, not the per-second `ElapsedSeconds`.
 - **Air vector, not track = heading.** `AircraftState.GroundSpeed` is *computed* from IAS→TAS along `TrueHeading` plus the
   cached `WindComponents`. `Advance` therefore writes `TrueHeading = dir(G − W)` and `IndicatedAirspeed = TasToIas(|G − W|)`
-  with `W` the room wind at altitude (an airborne shadow samples it at its own position, from the GFS grid where the weather carries one; a surface shadow stays on the layers), so `ac.GroundSpeed == SampleGroundSpeed` under any wind and every GS-derived readout
+  with `W` the room wind at altitude (an airborne shadow samples it at its own position, from the GFS grid where the weather carries one; a surface shadow stays on the layers, except under station surface winds, where it takes the wind at its position), so `ac.GroundSpeed == SampleGroundSpeed` under any wind and every GS-derived readout
   (datablock, strips, ATPA closure, change-tracker fingerprint) agrees with the motion on the scope. The room wind is not
   the real atmosphere, so the derived IAS carries the wind-model error; accepted. On the surface (`Asdex`) IAS carries
   the wheel speed and heading = track. `Advance` also fills the caches `FlightPhysics.Update` would own:

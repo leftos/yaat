@@ -16,7 +16,15 @@ public readonly record struct WindPerturbationInputs(
     double HalfSpreadDeg,
     bool Variable,
     double HeightAglFt
-);
+)
+{
+    /// <summary>
+    /// The speed the gust and swing noise takes its period from; null for the mean's own. The noise is read at time / period, so
+    /// late in a session a mean that changes a little from place to place would redraw the whole gust each second: a wind whose
+    /// mean varies with position sets one speed for everywhere instead.
+    /// </summary>
+    public double? EddySpeedKts { get; init; }
+}
 
 /// <summary>
 /// Deterministic time-varying wind perturbation. Computes the instantaneous wind an
@@ -272,11 +280,7 @@ public static class WindVariation
             return new WindAtAltitude(inputs.MeanDirectionDeg, inputs.MeanSpeedKts);
         }
 
-        double basePeriod = Math.Clamp(
-            BaseEddyPeriodNumerator / Math.Max(inputs.MeanSpeedKts, 1.0),
-            MinBaseEddyPeriodSeconds,
-            MaxBaseEddyPeriodSeconds
-        );
+        double basePeriod = BaseEddyPeriodSeconds(inputs.EddySpeedKts ?? inputs.MeanSpeedKts);
 
         double speed = inputs.MeanSpeedKts;
         if (inputs.GustExcessKts > 0)
@@ -296,6 +300,9 @@ public static class WindVariation
         return new WindAtAltitude(direction, speed);
     }
 
+    private static double BaseEddyPeriodSeconds(double speedKts) =>
+        Math.Clamp(BaseEddyPeriodNumerator / Math.Max(speedKts, 1.0), MinBaseEddyPeriodSeconds, MaxBaseEddyPeriodSeconds);
+
     private static WindAtAltitude ComputeVrb(WindPerturbationInputs inputs, double t)
     {
         // Polar formulation with the observation semantics built in: the reported VRB speed
@@ -312,14 +319,40 @@ public static class WindVariation
             return new WindAtAltitude(inputs.MeanDirectionDeg, inputs.MeanSpeedKts);
         }
 
-        double nSpd = OctaveNoise(t, VrbBaseEddyPeriodSeconds, SeedVrbSpeed, includeMeander: false, envelopeScale: 1.0);
-        double nDir = OctaveNoise(t, VrbBaseEddyPeriodSeconds, SeedVrbDirection, includeMeander: false, envelopeScale: 1.0);
+        (double nSpd, double nDir) = VrbNoise(t);
 
         double speed = Math.Max(inputs.MeanSpeedKts * (1.0 + (VrbSpeedVariationFraction * vrbTaper * nSpd)), 0);
         double direction = NormalizeDeg(inputs.MeanDirectionDeg + (VrbWanderAmplitudeDeg * vrbTaper * nDir));
 
         return new WindAtAltitude(direction, speed);
     }
+
+    /// <summary>
+    /// The wind a variable report of <paramref name="wanderKts"/> adds to a mean wind it is carried apart from: at the ground
+    /// what a VRB layer of that speed with direction 0 gives, a FROM direction and a speed. With height the vector shrinks to
+    /// nothing by the VRB taper rather than its swing narrowing, since a narrowing swing would turn the wind as an aircraft
+    /// descends, and leave a steady wind from a direction nobody reported. Pure, and quantized to whole seconds as
+    /// <see cref="Compute"/> is.
+    /// </summary>
+    public static WindAtAltitude Wander(double wanderKts, double heightAglFt, double simTimeSeconds, double phaseSeconds)
+    {
+        double vrbTaper = SmoothTaper(heightAglFt, VrbFullAmplitudeTopAglFt, VrbZeroAmplitudeTopAglFt);
+        if ((wanderKts <= 0) || (vrbTaper <= 0))
+        {
+            return new WindAtAltitude(0, 0);
+        }
+
+        (double nSpd, double nDir) = VrbNoise(Math.Floor(simTimeSeconds) + phaseSeconds);
+        double speed = wanderKts * vrbTaper * (1.0 + (VrbSpeedVariationFraction * nSpd));
+        return new WindAtAltitude(NormalizeDeg(VrbWanderAmplitudeDeg * nDir), speed);
+    }
+
+    /// <summary>The VRB model's two noise channels at a phased time, each in [-1, 1].</summary>
+    private static (double Speed, double Direction) VrbNoise(double t) =>
+        (
+            OctaveNoise(t, VrbBaseEddyPeriodSeconds, SeedVrbSpeed, includeMeander: false, envelopeScale: 1.0),
+            OctaveNoise(t, VrbBaseEddyPeriodSeconds, SeedVrbDirection, includeMeander: false, envelopeScale: 1.0)
+        );
 
     /// <summary>1 at/below the full-amplitude band, 0 at/above the zero band, smoothstep between.</summary>
     public static double AmplitudeTaper(double heightAglFt) => SmoothTaper(heightAglFt, FullAmplitudeTopAglFt, ZeroAmplitudeTopAglFt);

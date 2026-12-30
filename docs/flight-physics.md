@@ -167,11 +167,13 @@ This is the load-bearing model the rest of physics rests on. (This material prev
 `ComputeWindCorrectionAngle`, and `GetWindComponents`. Wind layers are vector-interpolated by altitude
 (`WindInterpolator.GetWindAt`) so the 0/360 boundary is handled correctly.
 
-Airborne, `FlightPhysics` samples the wind at the aircraft's own position (`WindSamplePoint(Position, Declination)` overloads of `GetWindAt` / `GetWindComponents`) for the crab angle and the groundspeed vector: where the weather carries a GFS grid covering the aircraft, the winds above the METAR surface layer come from the grid's column there, otherwise from the layers as before.
+Airborne, `FlightPhysics` samples the wind at the aircraft's own position (`WindSamplePoint(Position, Declination)` overloads of `GetWindAt` / `GetWindComponents`) for the crab angle and the groundspeed vector: where the weather carries a GFS grid covering the aircraft, the winds above the METAR surface layer come from the grid's column there, otherwise from the layers.
+
+Live weather puts each airport's own METAR wind at the bottom of that column, on the ground too ([weather-and-wind.md](weather-and-wind.md), Station surface winds).
 
 Final approach and landing crab for a smoothed wind instead: `SmoothedWindCorrectionAngleDeg` (`FlightPhysics.SmoothedWind.cs`), see [weather-and-wind.md](weather-and-wind.md).
 
-The ground samples stay on the layers (no position). See [weather-and-wind.md](weather-and-wind.md#sampling-the-grid-at-a-position).
+The ground samples stay on the layers (no position), except in weather that flies station surface winds. See [weather-and-wind.md](weather-and-wind.md#sampling-the-grid-at-a-position).
 
 ## Heading integration (`UpdateHeading`)
 

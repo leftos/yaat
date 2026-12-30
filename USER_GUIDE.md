@@ -2591,6 +2591,8 @@ The airports fetched are the underlying airports of every STARS facility in your
 
 Live weather builds wind layers from FAA Winds and Temperatures Aloft (FD) data at standard levels (3000–39000 ft) and a surface layer averaged from METARs. Wind directions are true, as METARs and forecasts give them, and the wind blows from that direction.
 
+In live weather an aircraft near a reporting airport, in the air or on the ground, flies that airport's own METAR wind and gust. Between airports the winds are blended by distance, and from 40 to 50 NM away from the nearest one they give way to the averaged surface layer. Approach speeds, the runway in use and the exits-ahead forecast still use the averaged layer. YAAT uses the newest report of each airport and leaves out any more than 90 minutes old.
+
 Load Live Weather also downloads a NOAA GFS wind grid (0.25° forecast, newest posted cycle, the forecast hour nearest now) covering your ARTCC from NOMADS and sends it to the room, so winds aloft vary across the ARTCC instead of being one set of layers. The status bar shows the download while it runs, and the METAR window's **Winds aloft:** line names the grid's run afterwards (see [Viewing METARs](#viewing-metars)).
 
 If the grid cannot be had (NOMADS down or slow, no cycle posted, the ARTCC box too large, or the server refusing the grid), the weather still loads with the FD winds aloft and a warning appears in the terminal giving the reason, for example `Live weather: GFS winds unavailable — no GFS cycle posted; using FD winds aloft only.` Weather with no FD winds aloft gets `Live weather: GFS winds unavailable — no GFS cycle posted; METAR surface winds only.` instead.
@@ -2620,7 +2622,7 @@ The editor has two panels:
 - **Left panel** — period list. Use **+ Add** to create new periods and **- Remove** to delete the selected one (minimum one period). Each period shows its start time.
 - **Right panel** — selected period details: start time (minutes), transition duration (minutes), precipitation type, wind layers grid (altitude, direction, speed, gusts, ±Var, VRB), and METARs list.
 
-Type a layer's direction as a true direction, as a METAR gives it: the column reads **Dir (°T)**. Every weather you load is read this way, whether it comes from a file, the vNAS data API or the editor.
+Type a layer's direction as a true direction, as a METAR gives it: the column reads **Dir (°T)**. Every weather you load is read this way, whether it comes from a file, the vNAS data API or the editor. Weather applied from the editor, live weather included, flies its wind layers and not each airport's own wind.
 
 **Variable wind:** winds are no longer perfectly steady. A layer with **Gusts** produces real gusts — groundspeed readouts wobble, approach speeds rise (pilots fly Vref plus a wind additive on gusty days), headwinds shorten takeoff rolls and landing rollouts — and a **±Var (°)** value makes the direction wander within that arc around the mean (crab hunting on final). Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface.
 

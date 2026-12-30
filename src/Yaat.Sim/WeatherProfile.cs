@@ -79,6 +79,45 @@ public class WeatherProfile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool WindDirectionsAreTrue { get; set; }
 
+    /// <summary>
+    /// True when an aircraft near an airport flies that airport's own wind among <see cref="Metars"/> rather than the averaged
+    /// surface layer, as live weather does. It has effect only beside <see cref="WindDirectionsAreTrue"/>
+    /// (<see cref="FliesStationWinds"/>), since a METAR's wind is true. Left out of the JSON while false, so weather without the
+    /// mark flies exactly as it was recorded. A weather timeline has no such mark and gives none to its profiles.
+    /// </summary>
+    [JsonPropertyName("stationSurfaceWinds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StationSurfaceWinds { get; set; }
+
+    /// <summary>Whether <see cref="StationSurfaceWinds"/> is in effect.</summary>
+    [JsonIgnore]
+    public bool FliesStationWinds => StationSurfaceWinds && WindDirectionsAreTrue;
+
+    private SurfaceWindField? _surfaceWindField;
+
+    /// <summary>
+    /// The surface wind at a position in weather that flies its stations' winds (<see cref="FliesStationWinds"/>); null in other
+    /// weather and when no METAR gives a wind at a known airport, where the wind layers alone count. The field is built once per
+    /// profile and immutable, and its reference is written last, so the tick thread and a hub thread may both call this at
+    /// once: a reader sees no field (and builds an equal one) or a whole one.
+    /// </summary>
+    public SurfaceWindSample? SurfaceWindAt(LatLon position)
+    {
+        if (!FliesStationWinds)
+        {
+            return null;
+        }
+
+        SurfaceWindField? field = Volatile.Read(ref _surfaceWindField);
+        if (field is null)
+        {
+            field = SurfaceWindField.Of(this);
+            Volatile.Write(ref _surfaceWindField, field);
+        }
+
+        return field.HasStations ? field.SampleAt(position) : null;
+    }
+
     private List<WindLayer> _windLayers = [];
     private readonly Dictionary<string, MetarParser.ParsedMetar?> _metarCache = new(StringComparer.OrdinalIgnoreCase);
     private List<(string AirportId, LatLon Position)>? _stationIndex;
@@ -225,13 +264,12 @@ public class WeatherProfile
     /// </summary>
     public double SurfaceElevationFt()
     {
-        if (_surfaceElevationResolved)
+        if (Volatile.Read(ref _surfaceElevationResolved))
         {
             return _surfaceElevationFt ?? (_windLayers.Count > 0 ? _windLayers[0].Altitude : 0);
         }
 
-        _surfaceElevationResolved = true;
-        NavigationDatabase navDb = NavigationDatabase.Instance;
+        double? found = null;
         foreach (string metarStr in Metars)
         {
             MetarParser.ParsedMetar? parsed = MetarParser.Parse(metarStr);
@@ -240,20 +278,30 @@ public class WeatherProfile
                 continue;
             }
 
-            double? elevation = navDb.GetAirportElevation(parsed.StationId);
-            if (elevation is null && parsed.StationId.Length == 4 && (parsed.StationId[0] is 'K' or 'k'))
+            if (ResolveStationElevationFt(parsed.StationId) is { } resolved)
             {
-                elevation = navDb.GetAirportElevation(parsed.StationId[1..]);
-            }
-
-            if (elevation is { } resolved)
-            {
-                _surfaceElevationFt = resolved;
-                return resolved;
+                found = resolved;
+                break;
             }
         }
 
-        return _windLayers.Count > 0 ? _windLayers[0].Altitude : 0;
+        // The value before the flag, as in SurfaceAltimeterInHg: the surface wind field keeps what it reads here.
+        _surfaceElevationFt = found;
+        Volatile.Write(ref _surfaceElevationResolved, true);
+        return found ?? (_windLayers.Count > 0 ? _windLayers[0].Altitude : 0);
+    }
+
+    /// <summary>A METAR station's field elevation (ft MSL), by its id or that without the ICAO 'K'; null when unknown.</summary>
+    internal static double? ResolveStationElevationFt(string stationId)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        double? elevation = navDb.GetAirportElevation(stationId);
+        if ((elevation is null) && (stationId.Length == 4) && (stationId[0] is 'K' or 'k'))
+        {
+            elevation = navDb.GetAirportElevation(stationId[1..]);
+        }
+
+        return elevation;
     }
 
     /// <summary>The altimeter setting a METAR carries when none is reported: standard pressure, inches of mercury.</summary>
@@ -318,7 +366,7 @@ public class WeatherProfile
     /// matches, and <c>NavigationDatabase.GetAirportElevation</c> accepts either
     /// form. Null if the station is not in the nav database.
     /// </summary>
-    private static (string AirportId, LatLon Position)? ResolveStationAirport(string stationId)
+    internal static (string AirportId, LatLon Position)? ResolveStationAirport(string stationId)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         (double Lat, double Lon)? pos = navDb.GetAirportPosition(stationId);

@@ -1,8 +1,11 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Yaat.Sim.Data;
+using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Weather;
 
 namespace Yaat.Sim.Tests;
 
@@ -213,5 +216,146 @@ public class GroundWindFrameTests
         Assert.Equal(15, aircraft.IndicatedAirspeed, 0.5);
         Assert.Equal(15, aircraft.GroundSpeed, 0.5);
         Assert.Equal(15.0 / 60.0, GeoMath.DistanceNm(start, aircraft.Position), 0.02);
+    }
+
+    // --- An airport's own wind ---
+
+    private static WeatherProfile LiveWeather(bool grid, bool marked) =>
+        SurfaceWindFieldTests.LiveWeather(
+            [SurfaceWindFieldTests.Ksfo, SurfaceWindFieldTests.Koak, SurfaceWindFieldTests.Ksql],
+            grid ? GriddedWindSamplingTests.Field : null,
+            marked
+        );
+
+    private static AircraftState StandingAt(string airport)
+    {
+        double fieldFt = NavigationDatabase.Instance.GetAirportElevation(airport)!.Value;
+        return new AircraftState
+        {
+            Callsign = "STAND01",
+            AircraftType = "B738",
+            Position = SurfaceWindFieldTests.Airport(airport),
+            TrueHeading = new TrueHeading(RunwayHeading),
+            TrueTrack = new TrueHeading(RunwayHeading),
+            Altitude = fieldFt,
+            IsOnGround = true,
+        };
+    }
+
+    private static AircraftState ShadowAt(string airport)
+    {
+        LatLon position = SurfaceWindFieldTests.Airport(airport);
+        double fieldFt = NavigationDatabase.Instance.GetAirportElevation(airport)!.Value;
+        var sample = new LiveTrafficSample(0, position.Lat, position.Lon, fieldFt, 0, RunwayHeading, 0, LiveTrafficSource.Asdex, 4521);
+        return LiveTrafficKinematics.CreateShadow("STAND01", "B738", sample, new AircraftFlightPlan());
+    }
+
+    /// <summary>The averaged layer's speed in live weather, which times every gust over it.</summary>
+    private const double AveragedLayerKts = 16;
+
+    private static (double N, double E) ReportedComponents(double fromDeg, double speedKts, double gustKts, double second)
+    {
+        (double gust, double spread) = WindVariation.ResolveAmplitudes(speedKts, gustKts, null, false);
+        WindAtAltitude wind = WindVariation.Compute(
+            new WindPerturbationInputs(fromDeg, speedKts, gust, spread, false, 0) { EddySpeedKts = AveragedLayerKts },
+            second,
+            WindVariation.PhaseSecondsFor("STAND01")
+        );
+        double fromRad = wind.DirectionDeg * Math.PI / 180.0;
+        return (-wind.SpeedKts * Math.Cos(fromRad), -wind.SpeedKts * Math.Sin(fromRad));
+    }
+
+    [Theory]
+    [InlineData("KSFO", true, 180, 18, 29)]
+    [InlineData("KSFO", false, 180, 18, 29)]
+    [InlineData("KOAK", true, 140, 17, 25)]
+    [InlineData("KOAK", false, 140, 17, 25)]
+    public void StationWinds_StandingAtAnAirport_FeelsItsOwnReport(string airport, bool grid, double fromDeg, double speedKts, double gustKts)
+    {
+        WeatherProfile weather = LiveWeather(grid, marked: true);
+        AircraftState aircraft = StandingAt(airport);
+        AircraftState shadow = ShadowAt(airport);
+        Assert.True(shadow.IsOnGround);
+
+        for (int second = 0; second < 60; second += 10)
+        {
+            FlightPhysics.Update(aircraft, 1.0, null, weather, simTimeSeconds: second);
+            LiveTrafficKinematics.Advance(shadow, 0, weather, second, MagneticDeclination.EvaluationDateUtc);
+
+            (double north, double east) = ReportedComponents(fromDeg, speedKts, gustKts, second);
+            Assert.Equal(north, aircraft.WindComponents.N, 9);
+            Assert.Equal(east, aircraft.WindComponents.E, 9);
+            Assert.Equal(north, shadow.WindComponents.N, 9);
+            Assert.Equal(east, shadow.WindComponents.E, 9);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WithoutTheStationMark_StandingAtAnAirport_FeelsTheLayersWithoutAPosition(bool grid)
+    {
+        WeatherProfile weather = LiveWeather(grid, marked: false);
+        AircraftState aircraft = StandingAt("KSFO");
+        AircraftState shadow = ShadowAt("KSFO");
+        double phaseSeconds = WindVariation.PhaseSecondsFor("STAND01");
+
+        for (int second = 0; second < 60; second += 10)
+        {
+            FlightPhysics.Update(aircraft, 1.0, null, weather, simTimeSeconds: second);
+            LiveTrafficKinematics.Advance(shadow, 0, weather, second, MagneticDeclination.EvaluationDateUtc);
+
+            Assert.Equal(WindInterpolator.GetWindComponents(weather, aircraft.Altitude, second, phaseSeconds), aircraft.WindComponents);
+            Assert.Equal(WindInterpolator.GetWindComponents(weather, shadow.Altitude, second, phaseSeconds), shadow.WindComponents);
+        }
+    }
+
+    /// <summary>Marked weather whose stations give no usable wind is the same weather without the mark.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_WithNoUsableStation_StandAsWithoutTheMark(bool grid)
+    {
+        GriddedWindField? field = grid ? GriddedWindSamplingTests.Field : null;
+        List<string> unusable = ["KSFO 161456Z 10SM FEW010 18/11 A3000", "KZZZ 161456Z 36040KT 10SM CLR 18/11 A3000"];
+        WeatherProfile marked = SurfaceWindFieldTests.LiveWeather(unusable, field, marked: true);
+        WeatherProfile unmarked = SurfaceWindFieldTests.LiveWeather(unusable, field, marked: false);
+
+        foreach (string airport in new[] { "KSFO", "KRNO" })
+        {
+            var at = new WindSamplePoint(SurfaceWindFieldTests.Airport(airport), 13);
+            foreach (double altitudeFt in new[] { 0.0, 13, 800, 1_500, 4_415, 10_000 })
+            {
+                Assert.Equal(
+                    WindInterpolator.GetGroundWindComponents(unmarked, at, altitudeFt, 40, 11),
+                    WindInterpolator.GetGroundWindComponents(marked, at, altitudeFt, 40, 11)
+                );
+                WindAtAltitude expected = WindInterpolator.GetWindAt(unmarked, at, altitudeFt, 40, 11);
+                Assert.Equal(expected, WindInterpolator.GetWindAt(marked, at, altitudeFt, 40, 11));
+                Assert.Equal(
+                    WindInterpolator.GetGriddedMeanWindTrueAt(unmarked, at, altitudeFt),
+                    WindInterpolator.GetGriddedMeanWindTrueAt(marked, at, altitudeFt)
+                );
+            }
+        }
+    }
+
+    /// <summary>Reno, 4,415 ft, lies beyond 50 NM of every station: the averaged layer, not the wind aloft at its elevation.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StationWinds_StandingBeyondEveryStationsReach_FeelsTheAveragedLayer(bool grid)
+    {
+        WeatherProfile weather = LiveWeather(grid, marked: true);
+        AircraftState aircraft = StandingAt("KRNO");
+
+        for (int second = 0; second < 60; second += 10)
+        {
+            FlightPhysics.Update(aircraft, 1.0, null, weather, simTimeSeconds: second);
+
+            (double north, double east) = ReportedComponents(132, 16, 28, second);
+            Assert.Equal(north, aircraft.WindComponents.N, 9);
+            Assert.Equal(east, aircraft.WindComponents.E, 9);
+        }
     }
 }
