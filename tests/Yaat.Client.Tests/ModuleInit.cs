@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -105,6 +106,11 @@ internal static class ModuleInit
             catch (InvalidOperationException)
             {
                 return false;
+            }
+            catch (Win32Exception)
+            {
+                // Windows refuses to open another account's or an elevated process, and one it refuses to open is running.
+                return true;
             }
         }
         catch (IOException)

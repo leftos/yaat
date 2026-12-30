@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Xunit;
@@ -84,6 +85,28 @@ public sealed class ModuleInitSweepTests : IDisposable
         ModuleInit.SweepStaleDirs(_root);
 
         Assert.True(Directory.Exists(subdir), $"a live process owns {subdir}, but the sweep reaped it");
+    }
+
+    [Fact]
+    public void FolderWhosePidNowBelongsToAProcessWeMayNotOpen_IsKept()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "only Windows refuses to open another account's process to ask whether it has exited");
+
+        // The System process: always running, and closed to every account that is not elevated.
+        const int systemPid = 4;
+        using (var system = Process.GetProcessById(systemPid))
+        {
+            Exception? denied = Record.Exception(() => system.HasExited);
+            Assert.SkipWhen(denied is null, "this run is elevated enough to open the System process, so nothing is denied");
+            Assert.IsType<Win32Exception>(denied);
+        }
+
+        string subdir = NewSubfolder();
+        File.WriteAllText(Path.Combine(subdir, PidMarker), systemPid.ToString(CultureInfo.InvariantCulture));
+
+        ModuleInit.SweepStaleDirs(_root);
+
+        Assert.True(Directory.Exists(subdir), $"a running process holds the pid in {subdir}, but the sweep reaped it");
     }
 
     // xUnit's exit watchdog fails the run when the process outlives Main by 11 s, so nothing ModuleInit sets up may work at
