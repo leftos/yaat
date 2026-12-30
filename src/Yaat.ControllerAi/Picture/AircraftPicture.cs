@@ -60,7 +60,26 @@ public sealed record AircraftPicture
     /// one that crosses the runway.
     /// </summary>
     public bool UsingRunway { get; init; }
+
+    /// <summary>
+    /// The map node nearest to it, found when first read and so only for the aircraft a rule asks about; it holds null in the air, or
+    /// when the host has no map of the field.
+    /// </summary>
+    public Lazy<MapNode?> NearestNode { get; init; } = NoNode;
+
+    /// <summary>Its tail is still inside a runway's hold lines.</summary>
+    public bool TailInsideRunway { get; init; }
+
+    /// <summary>It is an arrival stopped on its runway exit, or held just after clearing the runway.</summary>
+    public bool StoppedOnRunwayExit { get; init; }
+
+    private static readonly Lazy<MapNode?> NoNode = new((MapNode?)null);
 }
+
+/// <summary>A node of the field's map.</summary>
+/// <param name="Number">The number of the place, as <see cref="RouteLeg.To"/> gives it.</param>
+/// <param name="Point">Where it is in the field's frame.</param>
+public sealed record MapNode(int Number, FieldPoint Point);
 
 /// <summary>Why an aircraft waits for another.</summary>
 public enum HoldCause

@@ -22,6 +22,8 @@ A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture an
 
 `PushOffStandRule` calls the core for the choice of push target (`PushChoice`), with `Host/PushService` answering its push check, and keeps the ramp and alley holds, the re-check and the rest itself. The tower's two rules run from the core's `Rules/LocalConductor`, which `LocalBrain` calls after its watchdogs. The other rules are still decided in `Yaat.Sim`. `GroundWaitGraph` is such a shell over the core's `WaitGraph`, and reads each aircraft's yields for it.
 
+`GroundReservations` is one over the core's `Reservations`, which judges who may hold an alley reservation, whether an aircraft stands in the alley, whether a route enters it and which reservation is taken first.
+
 The picture carries what a route check needs, and the core finds route conflicts from it (`Routes/RouteConflicts`). `TaxiRouteConflicts` puts those answers in terms of aircraft and taxi routes; only tests read it. The taxi issued but not yet driven, the held taxi request and the wait that never ends are kept in the core's `AircraftMemory`.
 
 A head-on, or an aircraft standing on a route's pavement, keeps the route from being issued. A standing aircraft counts when it is on the movement area, faces against the route and has nothing saying when it moves.
@@ -48,13 +50,14 @@ InstructionReport.cs     # InstructionReport and ReportKind (Accepted, Carried, 
 Instruction.cs           # Instruction (Contact, Taxi, Standby, Cross), Reason, IssuedInstruction
 Finding.cs               # Something wrong a controller sees, found again on every tick it lasts (CoordinationTimeout); the host opens and closes the episode and words it
 Picture/TrafficPicture.cs  # The picture at one instant: now, the pilot's longest reaction time, aircraft, tower-cab positions, fields
-Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing, runway use and open taxi request), PilotAsk and AskKind, AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
+Picture/AircraftPicture.cs  # AircraftPicture (with its field, responsible position, place, driven route, assigned route number, position, facing, runway use, open taxi request, nearest map node (looked up when first read), tail inside a runway and stopped on a runway exit), MapNode, PilotAsk and AskKind, AircraftKind, DepartureOut, HeldUp and HoldCause, PendingOrder and OrderKind
 Picture/Place.cs         # Place and PlaceKind (what an aircraft is doing where it is), HoldBar and BarKind
 Picture/FieldRoute.cs    # RouteLeg, RouteBar and FieldRoute: a whole taxi route of an aircraft (each leg with its ends, length, shape and the corner a curve cuts), its bars beside the legs, how much is driven, when it starts, the straight distance left on the leg in progress and whether the start bar is still ahead
 Picture/TaxiGoal.cs       # Where a taxi goes: a runway end or a stand
 Picture/FieldPoint.cs     # FieldPoint (feet east and north in a field's flat frame) and FieldDirection (a unit vector there)
 Picture/FieldMath.cs      # Flat geometry by arithmetic and square roots alone: distances to a segment and a polyline, the nearest leg of a route, the dot product of two directions
 Waits/WaitGraph.cs        # Who waits on whom, by aircraft id: the edges each rule records until it clears them; Reach follows them and the yields the host answers, breadth first in ordinal order
+Waits/Reservations.cs     # Reservation (the alley, or the radius round the stand, one held push keeps for a tick; CanHold, EntersAlley) and Reservations (in the order made; TakenBy gives the first that holds a taxi request, none for a tail inside a runway or an arrival stopped on its exit)
 Picture/FieldPicture.cs  # A field with an aircraft on its surface, and its tower by the name a pilot is told (null while nobody works it)
 Picture/PositionPicture.cs  # CabRoles, StaffedBy, PositionPicture
 Picture/RunwayPicture.cs  # RunwayPicture (one runway and the aircraft using it, by id), RunwayUser, RunwayUserKind

@@ -59,6 +59,12 @@ internal static class PictureBuilder
     /// </summary>
     private static readonly ConditionalWeakTable<AircraftState, MovementAreaAnswer> MovementAreaAnswers = [];
 
+    /// <summary>
+    /// Each aircraft's nearest node, looked up when first read and kept while it stands where it was: the lookup walks every node,
+    /// and few rows are asked for it.
+    /// </summary>
+    private static readonly ConditionalWeakTable<AircraftState, NearestNodeAnswer> NearestNodeAnswers = [];
+
     /// <summary>The tick's traffic and its active AI tower-cab positions.</summary>
     /// <param name="scope">The rule scope of the tick.</param>
     /// <param name="nextPositions">Finds the position that works a departure next.</param>
@@ -120,20 +126,12 @@ internal static class PictureBuilder
         AirportGroundLayout? layout = aircraft.IsOnGround ? scope.Tick.LayoutFor(aircraft) : null;
         FieldRoute? route = RouteRows.RouteOf(aircraft, layout);
         bool usesARunway = RouteRows.UsesARunway(aircraft);
-        return new AircraftPicture
+        return SurfaceRowOf(aircraft, layout) with
         {
-            Id = aircraft.Callsign,
-            Kind = KindOf(aircraft),
             Departing = DepartureRows.RowFor(scope, aircraft, nextPositions),
-            FieldId = FieldOf(aircraft, layout),
             ResponsiblePositionId = scope.Tick.View.ResponsiblePosition(aircraft)?.PositionId,
-            Place = RouteRows.PlaceOf(aircraft),
             Route = route,
             RouteNumber = RouteRows.NumberOf(aircraft),
-            HeldUpBy = HeldUpByOf(aircraft),
-            Told = [.. aircraft.DeferredDispatches.Select(OrderOf)],
-            Position = (layout is null) ? null : FieldFrame.Of(layout).Project(aircraft.Position),
-            Facing = (layout is null) ? null : DirectionOf(aircraft.TrueHeading),
             OnMovementArea =
                 ((layout is null) || usesARunway || !MayBeInTheWayWhereItIs(aircraft, route)) ? null : IsOnMovementArea(aircraft, layout),
             UsingRunway = usesARunway,
@@ -142,14 +140,75 @@ internal static class PictureBuilder
     }
 
     /// <summary>
+    /// The part of an aircraft's row that needs no tick: what it is, where it stands on <paramref name="layout"/> and what holds it.
+    /// It names no departure, no responsible position and no route, so it serves a judgement that reads none of them.
+    /// </summary>
+    /// <param name="aircraft">The aircraft.</param>
+    /// <param name="layout">The ground layout it is judged on; null when there is none.</param>
+    /// <returns>The row.</returns>
+    public static AircraftPicture SurfaceRowOf(AircraftState aircraft, AirportGroundLayout? layout) =>
+        new()
+        {
+            Id = aircraft.Callsign,
+            Kind = KindOf(aircraft),
+            Departing = null,
+            FieldId = FieldOf(aircraft, layout),
+            ResponsiblePositionId = null,
+            Place = RouteRows.PlaceOf(aircraft),
+            Route = null,
+            HeldUpBy = HeldUpByOf(aircraft),
+            Told = [.. aircraft.DeferredDispatches.Select(OrderOf)],
+            Position = (layout is null) ? null : FieldFrame.Of(layout).Project(aircraft.Position),
+            Facing = (layout is null) ? null : DirectionOf(aircraft.TrueHeading),
+            NearestNode = NearestNodeOf(aircraft, layout),
+            // Tier 1 is the tail inside a runway, told apart before the layout is read.
+            TailInsideRunway = GroundRequestQueue.TaxiTier(aircraft, layout: null) == 1,
+            StoppedOnRunwayExit = GroundRequestQueue.HeldOnTheRunwayExit(aircraft),
+        };
+
+    /// <summary>The field of a ground layout, as <see cref="AircraftPicture.FieldId"/> names it.</summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The field's id.</returns>
+    public static string FieldIdOf(AirportGroundLayout layout) => NavigationDatabase.NormalizeAirport(layout.AirportId);
+
+    /// <summary>
     /// The field of the layout the aircraft is on, so that two aircraft are at one field exactly when they are on one layout; without
     /// a layout, the airport its state names.
     /// </summary>
     private static string? FieldOf(AircraftState aircraft, AirportGroundLayout? layout)
     {
-        string? airport = layout?.AirportId ?? (aircraft.IsOnGround ? PilotContactRoster.SurfaceAirportOf(aircraft) : null);
+        if (layout is not null)
+        {
+            return FieldIdOf(layout);
+        }
+
+        string? airport = aircraft.IsOnGround ? PilotContactRoster.SurfaceAirportOf(aircraft) : null;
         return (airport is null) ? null : NavigationDatabase.NormalizeAirport(airport);
     }
+
+    private static Lazy<MapNode?> NearestNodeOf(AircraftState aircraft, AirportGroundLayout? layout)
+    {
+        if (layout is null)
+        {
+            return new Lazy<MapNode?>((MapNode?)null);
+        }
+
+        if (
+            !NearestNodeAnswers.TryGetValue(aircraft, out NearestNodeAnswer? answer)
+            || !ReferenceEquals(answer.Layout, layout)
+            || (answer.Position != aircraft.Position)
+        )
+        {
+            LatLon position = aircraft.Position;
+            answer = new NearestNodeAnswer(layout, position, new Lazy<MapNode?>(() => NodeNearest(layout, position)));
+            NearestNodeAnswers.AddOrUpdate(aircraft, answer);
+        }
+
+        return answer.Node;
+    }
+
+    private static MapNode? NodeNearest(AirportGroundLayout layout, LatLon position) =>
+        (layout.FindNearestNode(position) is { } node) ? new MapNode(node.Id, FieldFrame.Of(layout).Project(node.Position)) : null;
 
     /// <summary>The aircraft's open taxi request; null for one answered and for any other kind, which no core rule reads.</summary>
     private static PilotAsk? AskOf(AircraftState aircraft) =>
@@ -235,4 +294,7 @@ internal static class PictureBuilder
         };
 
     private sealed record MovementAreaAnswer(AirportGroundLayout Layout, LatLon Position, string AircraftType, bool IsOn);
+
+    /// <summary>The nearest node of an aircraft, and the layout and position it was asked for.</summary>
+    private sealed record NearestNodeAnswer(AirportGroundLayout Layout, LatLon Position, Lazy<MapNode?> Node);
 }

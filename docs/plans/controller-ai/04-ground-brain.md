@@ -107,7 +107,7 @@ would obscure v1 signal.
   While the issued `PUSH` is still in the pilot's reaction delay, each AI tick re-checks it as it was issued: same-ramp-area pushers, inbound alley taxiers and the live target check. A blocked target with another one clear gets a new `PUSH` (usual think time and pacing), which replaces the pending one.
 
   A same-ramp-area pusher, an inbound alley taxier or no clear target makes the rule send `HP`, which withdraws the pending push and returns the request to standby; it pushes once a target clears. A push from another issuer or a `WAIT` also pending on the aircraft leaves it alone. A pending AI push counts its aircraft as pushing in its ramp area, and a withdrawn one does not ([command-pipeline.md](../../command-pipeline.md), Deferred dispatch).
-- **Stage B: reservations** (YAAT-4208) — a push held by a same-ramp pusher, an inbound alley taxier or no clear target reserves its ramp area and stand alley (`GroundReservations`, built afresh each tick).
+- **Stage B: reservations** (YAAT-4208) — a push held by a same-ramp pusher, an inbound alley taxier or no clear target reserves its ramp area and stand alley (`GroundReservations`, built afresh each tick; the core's `Waits/Reservations` judges whom each one holds).
 
   Every held push's reservation is decided, in queue order, before the walk serves any entry (`PushOffStandRule.DecideHolds`), so it holds a taxi request wherever either stands in the queue. Each answer is still said when the walk reaches its entry.
 

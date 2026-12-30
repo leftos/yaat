@@ -1,7 +1,7 @@
 using Yaat.ControllerAi.Waits;
+using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.ControllerAi;
 
@@ -34,41 +34,25 @@ public sealed record GroundReservation
     /// </summary>
     public required IReadOnlySet<string> WaitsOn { get; init; }
 
+    /// <summary>The core's row of this reservation, which judges what it holds.</summary>
+    internal Reservation Row =>
+        new(Holder.Callsign, Stand, FieldFrame.Of(Layout).Project(StandNode.Position), PictureBuilder.FieldIdOf(Layout))
+        {
+            Alley = Alley,
+            RadiusFt = PushOffStandRule.RampAreaRadiusFt,
+            WaitsOn = WaitsOn,
+        };
+
     /// <summary>
-    /// Whether the reservation holds <paramref name="aircraft"/> at this hold decision: never the holder itself, never an aircraft
-    /// its push reaches from its direct waits through any chain of waits as they stand now, the edges of <paramref name="waits"/>
-    /// and each reached aircraft's physical yield in <paramref name="snapshot"/> (<see cref="GroundWaitGraph.Reach"/>; holding
-    /// that one would close a cycle of waits), and never an aircraft already standing inside the reserved alley and not parked,
-    /// whose leaving frees the alley.
+    /// Whether the reservation holds <paramref name="aircraft"/> at this hold decision (<see cref="Reservation.CanHold"/>), on the edges
+    /// of <paramref name="waits"/> as they stand now and each reached aircraft's physical yield in <paramref name="snapshot"/>
+    /// (<see cref="GroundWaitGraph.Reach"/>).
     /// </summary>
     public bool CanHold(AircraftState aircraft, GroundWaitGraph waits, IReadOnlyList<AircraftState> snapshot) =>
-        !ReferenceEquals(aircraft, Holder) && !waits.Reach(WaitsOn, snapshot).Contains(aircraft.Callsign) && !StandsInAlleyUnparked(aircraft);
+        Row.CanHold(PictureBuilder.SurfaceRowOf(aircraft, Layout), waits.Core, callsign => GroundWaitGraph.YieldTargetsOf(callsign, snapshot));
 
-    private bool StandsInAlleyUnparked(AircraftState aircraft) =>
-        (aircraft.Phases?.CurrentPhase is not AtParkingPhase) && (Layout.FindNearestNode(aircraft.Position) is { } node) && InAlley(node);
-
-    /// <summary>Whether <paramref name="node"/> is in the reserved alley (with no alley, within the ramp-area radius of the stand).</summary>
-    private bool InAlley(GroundNode node) =>
-        (Alley is null)
-            ? (GeoMath.DistanceNm(StandNode.Position, node.Position) * GeoMath.FeetPerNm <= PushOffStandRule.RampAreaRadiusFt)
-            : Alley.Contains(node.Id);
-
-    /// <summary>
-    /// Whether <paramref name="route"/> reaches a node of the reserved alley anywhere along it (with no alley, a node within
-    /// <see cref="PushOffStandRule.RampAreaRadiusFt"/> of the stand).
-    /// </summary>
-    public bool RouteEntersAlley(TaxiRoute route)
-    {
-        foreach (TaxiRouteSegment segment in route.Segments)
-        {
-            if (InAlley(segment.Edge.ToNode))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>Whether <paramref name="route"/> enters the reserved alley (<see cref="Reservation.EntersAlley"/>).</summary>
+    public bool RouteEntersAlley(TaxiRoute route) => Row.EntersAlley(RouteRows.NotDriven(route, Layout).Legs);
 }
 
 /// <summary>
@@ -81,19 +65,27 @@ public sealed class GroundReservations
 {
     private readonly List<GroundReservation> _held = [];
 
+    /// <summary>The core's list, which judges which reservation is taken; each row keeps the record it was made from.</summary>
+    private readonly Reservations _rows = new();
+
+    private readonly Dictionary<Reservation, GroundReservation> _madeFrom = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The reservations made so far this tick, earliest entry first.</summary>
     public IReadOnlyList<GroundReservation> Held => _held;
 
     /// <summary>Records <paramref name="reservation"/> for the hold decisions made after it on this tick.</summary>
-    public void Reserve(GroundReservation reservation) => _held.Add(reservation);
+    public void Reserve(GroundReservation reservation)
+    {
+        Reservation row = reservation.Row;
+        _held.Add(reservation);
+        _rows.Add(row);
+        _madeFrom.Add(row, reservation);
+    }
 
     /// <summary>
     /// The first reservation on <paramref name="layout"/> that can hold <paramref name="aircraft"/> and whose alley the route it
-    /// would taxi enters; null when none does. No reservation holds a taxi request whose base tier, before any age promotion, is
-    /// the most urgent (a tail still inside a runway, <see cref="GroundRequestQueue.TaxiTier"/>), nor an arrival stopped on its
-    /// runway exit (<see cref="GroundRequestQueue.HeldOnTheRunwayExit"/>); an age-promoted request is judged on its base tier.
-    /// Each reservation decides on <paramref name="waits"/> and <paramref name="snapshot"/> as they stand now. The route is built
-    /// only when such a reservation exists, and a null route (no route found) is held by none.
+    /// would taxi enters; null when none does (<see cref="Reservations.TakenBy"/>). Each reservation decides on
+    /// <paramref name="waits"/> and <paramref name="snapshot"/> as they stand now. A null route (no route found) is held by none.
     /// </summary>
     public GroundReservation? TakenBy(
         AircraftState aircraft,
@@ -103,28 +95,19 @@ public sealed class GroundReservations
         Func<TaxiRoute?> wouldTaxi
     )
     {
-        if (NeverHeld(aircraft, layout))
+        if (_held.Count == 0)
         {
             return null;
         }
 
-        List<GroundReservation> candidates =
-        [
-            .. _held.Where(held => ReferenceEquals(held.Layout, layout) && held.CanHold(aircraft, waits, snapshot)),
-        ];
-        if ((candidates.Count == 0) || (wouldTaxi() is not { } route))
-        {
-            return null;
-        }
-
-        return candidates.FirstOrDefault(held => held.RouteEntersAlley(route));
+        Reservation? taken = _rows.TakenBy(
+            PictureBuilder.SurfaceRowOf(aircraft, layout),
+            waits.Core,
+            callsign => GroundWaitGraph.YieldTargetsOf(callsign, snapshot),
+            () => (wouldTaxi() is { } route) ? RouteRows.NotDriven(route, layout) : null
+        );
+        return (taken is null) ? null : _madeFrom[taken];
     }
-
-    /// <summary>The base tier of a taxi request whose tail is still inside a runway: never held by a reservation.</summary>
-    private const int TailInsideARunwayTier = 1;
-
-    private static bool NeverHeld(AircraftState aircraft, AirportGroundLayout layout) =>
-        (GroundRequestQueue.TaxiTier(aircraft, layout) == TailInsideARunwayTier) || GroundRequestQueue.HeldOnTheRunwayExit(aircraft);
 }
 
 /// <summary>
@@ -181,7 +164,7 @@ public sealed class GroundWaitGraph
     /// The callsigns <paramref name="callsign"/> yields to as <paramref name="snapshot"/> shows it: the ground conflict detector's
     /// yield, its give-way hold's target, then each deferred order's, in that order.
     /// </summary>
-    private static IEnumerable<string> YieldTargetsOf(string callsign, IReadOnlyList<AircraftState> snapshot)
+    internal static IEnumerable<string> YieldTargetsOf(string callsign, IReadOnlyList<AircraftState> snapshot)
     {
         AircraftState? aircraft = snapshot.FirstOrDefault(other => string.Equals(other.Callsign, callsign, StringComparison.Ordinal));
         if (aircraft is null)

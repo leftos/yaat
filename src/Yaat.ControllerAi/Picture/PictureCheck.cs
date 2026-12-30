@@ -342,6 +342,17 @@ internal static class PictureCheck
         CheckNumber($"{nameof(FieldPoint.NorthFt)} of {aircraft.Id}", aircraft.Position?.NorthFt);
         CheckNumber($"{nameof(AircraftPicture.Facing)} east of {aircraft.Id}", aircraft.Facing?.East);
         CheckNumber($"{nameof(AircraftPicture.Facing)} north of {aircraft.Id}", aircraft.Facing?.North);
+        CheckNearestNode(aircraft);
+    }
+
+    // A node no rule has read is not looked up for the check: the lookup is the host's to make only when it is asked for.
+    private static void CheckNearestNode(AircraftPicture aircraft)
+    {
+        if (aircraft.NearestNode is { IsValueCreated: true, Value: { } node })
+        {
+            CheckNumber($"{nameof(AircraftPicture.NearestNode)} east of {aircraft.Id}", node.Point.EastFt);
+            CheckNumber($"{nameof(AircraftPicture.NearestNode)} north of {aircraft.Id}", node.Point.NorthFt);
+        }
     }
 
     private static void CheckNumbers(string aircraftId, FieldRoute route)
