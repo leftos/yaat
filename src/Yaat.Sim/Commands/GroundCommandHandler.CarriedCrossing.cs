@@ -16,7 +16,8 @@ public static partial class GroundCommandHandler
     /// (<see cref="TaxiDispatch.ClearsHeldCrossing"/>). A bar the route leaves by and comes back over later stays uncleared, since it
     /// does not hold the aircraft on the way out (<see cref="TaxiRoute.IsExitPass"/>). Returns the crossing the response and the
     /// readback state or, for a bar the aircraft leaves by on the side of the runway it is on, that bar in its place, unread (AIM
-    /// 4-3-21). Both null when nothing is carried.
+    /// 4-3-21). The crossing can also be returned with no bar cleared: it is under way and the new route has no hold short there
+    /// (<see cref="CrossingLabelWithNoHoldShort"/>). Both null when nothing is carried.
     /// </summary>
     private static (string? ImplicitCrossLabel, HoldShortPoint? LeftRunwayBar) CarryPriorRunwayCrossing(
         AircraftState aircraft,
@@ -39,7 +40,7 @@ public static partial class GroundCommandHandler
 
         if (CarriedCrossing(route, groundLayout, aircraft, priorRwy) is not { TargetName: { Length: > 0 } crossingRwy } carried)
         {
-            return (null, null);
+            return (CrossingLabelWithNoHoldShort(route, groundLayout, aircraft, priorRwy), null);
         }
 
         // A bar the route leaves by and comes back over is not cleared: the hold is the later crossing's.
@@ -51,6 +52,31 @@ public static partial class GroundCommandHandler
 
         return GoesOverRunway(route, groundLayout, aircraft, priorRwy) ? (crossingRwy, null) : (null, carried);
     }
+
+    /// <summary>
+    /// The runway a TAXI names when <paramref name="route"/> has no hold short to carry for it: the one the aircraft is crossing now.
+    /// Null when the route enters that runway at the first bar of it that it meets, which is a crossing of its own, when it has a hold
+    /// short of any kind at that bar, which speaks for itself, and when the aircraft is not crossing.
+    /// </summary>
+    internal static string? CrossingLabelWithNoHoldShort(TaxiRoute route, AirportGroundLayout layout, AircraftState aircraft, string priorRwy) =>
+        (IsCrossingNow(aircraft, layout) && SaysNothingAtFirstBar(route, layout, priorRwy)) ? priorRwy : null;
+
+    private static bool SaysNothingAtFirstBar(TaxiRoute route, AirportGroundLayout layout, string runway) =>
+        (FirstBarOf(route, layout, runway) is not { } first)
+        || (!first.IsEntry && !route.HoldShortPoints.Exists(hold => hold.NodeId == first.NodeId));
+
+    /// <summary>
+    /// Whether the aircraft is crossing a runway, as against getting clear of one it was on: it crosses from a near bar, or its taxi
+    /// started on the other side of the runway from the bar it leaves by.
+    /// </summary>
+    private static bool IsCrossingNow(AircraftState aircraft, AirportGroundLayout layout) =>
+        aircraft.Phases?.CurrentPhase switch
+        {
+            CrossingRunwayPhase => true,
+            TaxiingPhase => (TaxiingPhase.CrossingUnderwayRunway(aircraft, layout) is { } underway)
+                && ((underway.CrossingBarNodeId is not null) || (underway.FarSideExitNodeId is not null)),
+            _ => false,
+        };
 
     /// <summary>
     /// Whether the way to and past the first bar of <paramref name="priorRwy"/> goes over that runway: the route enters the runway
@@ -188,8 +214,8 @@ public static partial class GroundCommandHandler
 public partial record CommandResult
 {
     /// <summary>
-    /// The runway whose crossing a TAXI or TAXIAUTO carried over as cleared and states, as its message writes it ("28R/10L"); null
-    /// when it carried none.
+    /// The runway whose crossing a TAXI or TAXIAUTO carried over and states, as its message writes it ("28R/10L"): cleared on the new
+    /// route's bar, or under way with no hold short there to clear. Null when it carried none.
     /// </summary>
     public string? CarriedCrossingLabel { get; init; }
 

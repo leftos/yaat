@@ -249,30 +249,33 @@ internal sealed class RouteCrossings
     }
 
     /// <summary>
-    /// The nearest runway bar the aircraft has passed: the passed segments are walked back from the one before the cursor while their
-    /// end node lies within one aircraft length of the aircraft, so a short segment after the bar (a fillet tangent) does not hide it.
-    /// Null when none lies that close.
+    /// The nearest runway bar behind the route's cursor, walking the passed segments back from the one before it. The bar counts while
+    /// every end node back to it lies within one aircraft length of the aircraft, so a short segment after the bar (a fillet tangent)
+    /// does not hide it. The cursor passes a bar's segment before the aircraft reaches the bar, so one farther than that counts too
+    /// while the aircraft is still between the runway's bars at it (<see cref="IsBetweenBars"/>). Null otherwise.
     /// </summary>
     private RouteRunwayBar? PassedBar()
     {
+        bool outOfReach = false;
         for (int i = Math.Min(_route.CurrentSegmentIndex, _route.Segments.Count) - 1; i >= 0; i--)
         {
-            if (
-                !_layout.Nodes.TryGetValue(_route.Segments[i].ToNodeId, out GroundNode? node)
-                || ((GeoMath.DistanceNm(_aircraft.Position, node.Position) * GeoMath.FeetPerNm) > LengthFt)
-            )
+            if (!_layout.Nodes.TryGetValue(_route.Segments[i].ToNodeId, out GroundNode? node))
             {
                 return null;
             }
 
+            outOfReach |= (GeoMath.DistanceNm(_aircraft.Position, node.Position) * GeoMath.FeetPerNm) > LengthFt;
             if (_bars.FirstOrDefault(row => row.SegmentIndex == i) is { } bar)
             {
-                return bar;
+                return (!outOfReach || IsStillShortOf(node, bar)) ? bar : null;
             }
         }
 
         return null;
     }
+
+    private bool IsStillShortOf(GroundNode barNode, RouteRunwayBar bar) =>
+        (RunwayNamed(bar.RunwayId.ToString()) is { } runway) && IsBetweenBars(barNode, runway);
 
     /// <summary>
     /// Whether the aircraft, on its way to leave <paramref name="runway"/> by <paramref name="exitBar"/>, is between the runway's bars

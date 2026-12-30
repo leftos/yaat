@@ -1154,7 +1154,9 @@ In a solo session, and for a `TAXI` from an AI controller, it clears nothing at 
 
 The pilot's readback of a `TAXI` stops at the first hold short that stops the aircraft and says nothing past it, in the order route, crossings, hold short (7110.65 §3-7-2.b). A `CROSS` or `RES` in the same transmission as the `TAXI` that names only crossings the readback already reads adds no clause of its own. See [`docs/pilot-phraseology.md`](docs/pilot-phraseology.md).
 
-The same holds for an aircraft partway across a runway: a `TAXI` given when its nose is past the runway's entry marking, or it is between the runway's bars, keeps that runway cleared, and the aircraft finishes crossing instead of stopping on it; a `TAXI` repeated during the crossing names it again (`(cross 28R/10L)`). Short of the marking the new route holds short as written.
+The same holds for an aircraft partway across a runway: a `TAXI` given when its nose is past the runway's entry marking, or it is between the runway's bars, keeps that runway cleared, and the aircraft finishes crossing instead of stopping on it. Short of the marking the new route holds short as written.
+
+A crossing is under way until the tail is past the far hold line. A `TAXI` repeated in that time names it again (`(cross 28R/10L)`, read back `cross runway 28R`), even when the new route has no hold short at that line; a route that enters the runway afresh is a new crossing.
 
 A `TAXI` back over the runway just left, given once the nose is past the hold line with the tail still inside it, holds short of the runway. One that turns straight back across before the nose reaches that line crosses at once, and the response and read-back name the crossing.
 

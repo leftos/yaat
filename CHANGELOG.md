@@ -39,6 +39,7 @@
 - Winds blow from their real direction, no longer turned by the magnetic variation; a direction typed into a weather layer is now true, like a METAR.
 - In live weather, flight near an airport, approach speeds, the runway in use and re-issued METARs follow its own reported wind, not a center-wide average.
 - In a crosswind, arrivals crab to hold the centreline, capture the glideslope and land, instead of drifting off and going around over the runway.
+- A TAXI repeated while an aircraft crosses a runway keeps that crossing, and names it, until its tail is past the far hold line.
 
 ## v0.22.2-beta [2026/12/26]
 

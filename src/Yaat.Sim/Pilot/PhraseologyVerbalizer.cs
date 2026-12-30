@@ -34,7 +34,7 @@ namespace Yaat.Sim.Pilot;
 /// verbs (WARP, PAUSE, TRACK, strip ops) intentionally have no PhraseologyRule and therefore
 /// produce no readback.
 /// </summary>
-public static class PhraseologyVerbalizer
+public static partial class PhraseologyVerbalizer
 {
     private static readonly ILogger Log = SimLog.CreateLogger("PhraseologyVerbalizer");
 
@@ -1027,44 +1027,6 @@ public static class PhraseologyVerbalizer
     }
 
     /// <summary>
-    /// What a route readback reads off a resolved route: the route from <see cref="StartSegment"/>, the taxiway names it
-    /// may say (<see cref="TaxiwayNamed"/>: a leg the clearance left out is driven silently), each named taxiway's turn
-    /// hint, the runway designators the clearance named, which pick the end a two-ended runway is read as, the runways
-    /// crossed "without delay" (<see cref="ExpeditedRunways"/>), the cleared bars read as uncleared
-    /// (<see cref="UnclearedBars"/>, matched by reference): a bar another command's own clause crosses, which ends the walk
-    /// silently, read neither as a crossing nor as a hold short, with nothing past it, and what picks the end of a runway the
-    /// clearance did not name (<see cref="UnnamedEnd"/>).
-    /// </summary>
-    public sealed record TaxiRouteReadbackInputs(
-        TaxiRoute Route,
-        int StartSegment,
-        Func<string, bool> TaxiwayNamed,
-        IReadOnlyDictionary<string, TurnDirection>? TurnHints,
-        IReadOnlyCollection<string> NamedRunways,
-        IReadOnlyCollection<string> ExpeditedRunways,
-        IReadOnlyCollection<HoldShortPoint> UnclearedBars,
-        RunwayEndChooser UnnamedEnd
-    )
-    {
-        /// <summary>
-        /// Cleared bars the walk passes without reading a crossing: the bar of the runway the aircraft stands on and leaves.
-        /// </summary>
-        public IReadOnlyCollection<HoldShortPoint> SilentBars { get; init; } = [];
-
-        /// <summary>
-        /// The runway an approved back-taxi already names ("back-taxi on runway 28R, …"), so the route's leading leg on it is
-        /// not said again and the next leg leads the route ("taxi via L"). Null when the readback approves no back-taxi.
-        /// </summary>
-        public string? BackTaxiRunway { get; init; }
-
-        /// <summary>
-        /// The runway the aircraft stands on, whose leading roll the readback leaves out when the clearance does not name it
-        /// (<see cref="TaxiRouteFormatter.IsUnsaidStandingRunwayLead"/>). Null off every runway.
-        /// </summary>
-        public string? StandingRunway { get; init; }
-    }
-
-    /// <summary>
     /// What picks the end of a runway a readback names that the clearance did not: the aircraft reading back, the airport's
     /// ground layout and the room's active runways (<see cref="RunwayEndNamed"/>).
     /// </summary>
@@ -1136,6 +1098,7 @@ public static class PhraseologyVerbalizer
         int startCrossings = crossings.Count;
         (HoldShortPoint? stop, int lastSegment, bool endsAtUnclearedBar) = WalkFromStart(inputs, start, released, stopAtDestinationRunway, crossings);
         int legsEnd = ReadbackLegsEnd(inputs, lastSegment, stop, stopAtDestinationRunway, crossings);
+        AddUnderwayCrossing(crossings, startCrossings, inputs);
         return new TaxiRouteClauses(
             RenderRouteLegs(inputs, legsEnd, fmt),
             [.. crossings.Take(startCrossings).Select(c => c with { Runway = $"runway {fmt.Runway(c.Runway)}" })],

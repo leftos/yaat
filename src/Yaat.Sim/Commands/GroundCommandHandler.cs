@@ -1108,6 +1108,7 @@ public static partial class GroundCommandHandler
             LeftRunwayBar = crossings.LeftRunwayBar,
             StandingRunway = crossings.StandingRunway,
             NamesNoRoute = options.IsTaxiAuto,
+            UnderwayCrossing = UnreadCrossing(route, groundLayout, crossings.ImplicitCrossLabel),
         };
         return CommandDispatcher.Ok(msg) with
         {
@@ -1493,36 +1494,6 @@ public static partial class GroundCommandHandler
     private const double StopAheadToleranceFt = 1.0;
 
     /// <summary>
-    /// What a TAXI's route readback is read from (<see cref="RouteReadback"/>): the route, its layout, the clearance as the
-    /// controller worded it, whether the route ends short of its destination, the aircraft reading it back, and the room's
-    /// active runways, which pick the end of a runway the clearance did not name.
-    /// </summary>
-    internal sealed record TaxiRouteReadbackSource(
-        TaxiRoute Route,
-        AirportGroundLayout Layout,
-        TaxiCommand AsCleared,
-        bool EndsShort,
-        AircraftState Aircraft,
-        ActiveRunways ActiveRunways
-    )
-    {
-        /// <summary>
-        /// The bar the aircraft leaves the runway it was on when cleared by, carried as cleared and left unread: it leaves that runway,
-        /// it does not cross it (<see cref="PhraseologyVerbalizer.TaxiRouteReadbackInputs.SilentBars"/>). Null otherwise.
-        /// </summary>
-        public HoldShortPoint? LeftRunwayBar { get; init; }
-
-        /// <summary>The clearance named no route (a TAXIAUTO), so the readback says none of its taxiways.</summary>
-        public bool NamesNoRoute { get; init; }
-
-        /// <summary>
-        /// The runway the aircraft stood on when cleared (<see cref="StandingRunwayOf"/>), whose leading roll the readback leaves out
-        /// unless the clearance names it (<see cref="PhraseologyVerbalizer.TaxiRouteReadbackInputs.StandingRunway"/>). Null otherwise.
-        /// </summary>
-        public string? StandingRunway { get; init; }
-    }
-
-    /// <summary>
     /// The TAXI route readback read again from <paramref name="source"/>'s route as it stands now, after the rest of its block
     /// pre-cleared hold shorts on it (<see cref="BlockTaxiReadback"/>), with <paramref name="coveredRunways"/>, the runways the
     /// covered commands named, picking the end each crossed runway is read as, <paramref name="expeditedRunways"/>, the runways
@@ -1713,6 +1684,9 @@ public static partial class GroundCommandHandler
             SilentBars = SilentBarsOf(source, route),
             StandingRunway = source.StandingRunway,
             BackTaxiRunway = BackTaxiRunway(asCleared, route, source),
+            UnderwayCrossing = source.UnderwayCrossing is { } underway
+                ? RunwayCrossingEnd.Spoken(source.Aircraft, underway, layout, source.ActiveRunways)
+                : null,
         };
     }
 

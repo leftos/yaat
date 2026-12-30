@@ -756,6 +756,8 @@ A `TAXI` given while the aircraft is partway across a runway keeps that runway c
 
 Only the first bar of that runway on the new route is carried (`CarriedCrossing`): the bar the route leaves the runway by, or the entry bar of the crossing the aircraft is at (`IsAtEntry`). A bar the route leaves by and later comes back over is not cleared (`ComesBackOverFirstBar`). A runway the aircraft is only getting clear of is at no entry, so a `TAXI` back over it, given once the nose is past the hold line with the tail still inside, holds short.
 
+A route with no hold short to carry still names the crossing under way, in the response and the read-back (`CrossingLabelWithNoHoldShort`), unless it enters that runway at the first bar of it that it meets. The read-back's walk takes that runway as an input (`TaxiRouteReadbackInputs.UnderwayCrossing`) and reads it first among the further crossings, before the hold short. Only a crossing counts (`IsCrossingNow`), not getting clear of a runway.
+
 `TaxiingPhase.CrossingUnderwayRunway` asks `RouteCrossings.Underway`, which reads the assigned route against its `RouteRunwayBars` rows.
 
 First, the cleared crossing ahead (`RouteCrossings.Ahead`, the first cleared bar the route enters a crossing by, `RouteRunwayBars.FarBarOf`, passing over a bar exempt on that pass) that the aircraft has reached (`HasReached`): its nose past the near holding-position marking, and either the crossing starts on the route's start node or its centre is within half a length of the painted stop along the route, so the taxi has not yet handed over to `CrossingRunwayPhase`.
@@ -764,7 +766,9 @@ While the route is on its first segment, a cleared near bar on its start node co
 
 Second, `PastNearBar`: the crossing whose cleared near bar is behind the route's cursor and whose far bar is still ahead.
 
-Third, `JustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedBar` walks back from the segment before the cursor over segments whose end node lies within one aircraft length of the aircraft (so a short fillet segment after the bar does not hide it) to the nearest runway bar, which must be one the route leaves the runway by, cleared, exempt on that pass, or the far bar of a cleared crossing.
+Third, `JustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedBar` walks back from the segment before the cursor to the nearest runway bar, which must be one the route leaves the runway by, cleared, exempt on that pass, or the far bar of a cleared crossing.
+
+That bar counts while every end node back to it lies within one aircraft length of the aircraft (so a short fillet segment after it does not hide it). The cursor passes a bar's segment before the aircraft reaches the bar, so one farther off counts too while the aircraft is between the runway's bars at it (`IsStillShortOf`).
 
 The runway stays reported while the tail is on the runway's pavement or inside that bar's holding position marking (`RunwayHoldBars.DepthPastMarkingFt` above zero, no tolerance), and no longer (AIM 2-3-5.a.1: not clear until all parts have crossed the marking).
 
@@ -775,6 +779,8 @@ The aircraft counts as on the runway while the route's start node, its nose or i
 Short of the entry marking the re-route is a new route like any other, and `HOLD` or `HS` still stop the aircraft. A `HOLD` on a crossing that starts on the route's start node is met while the nose is past the marking (`HoldAtCrossingAhead`), since no painted stop lies ahead to measure to. An explicit `CROSS` clearance stands until used.
 
 Pins: `OakTaxiMidRunwayCrossingTests` (KOAK 28R, re-routed on the runway between its bars and off its pavement short of the north marking), `CarriedCrossingAfterExitTests` and `TaxiRepeatedOnTheRunwayTests` (a `TAXI` given leaving or crossing a runway), `SeaCrossingNotYetReachedTests` (KSEA D and 34R: past the marking's line but short of the crossing), and the cleared-crossing cases of `HoldInsideStoppingDistanceOfBarTests`.
+
+`CrossingUnderwayTests` pins a `TAXI` repeated during a KOAK 28R crossing until the tail clears the far marking.
 
 ### A crossing brakes onto the next stop
 

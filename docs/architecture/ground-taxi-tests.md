@@ -25,6 +25,8 @@ Where the ground taxi and FOLLOWG behaviour is pinned by tests.
 
     `Simulation/GroundTaxi/OakTaxiMidRunwayCrossingTests.cs` (YAAT-710: a `TAXI` given to a C56X crossing KOAK 28R, on the runway between its bars or off its pavement short of the north marking, keeps 28R cleared and finishes clearing it instead of holding at the far bar).
 
+    `Simulation/GroundTaxi/CrossingUnderwayTests.cs` (a C172 crossing KOAK 28R on B, given `TAXI` again until its tail passes the far marking: the crossing is named and kept cleared, and the aircraft does not stop between the hold lines).
+
     `Simulation/GroundTaxi/SeaCrossingNotYetReachedTests.cs` (YAAT-732: a C172 on KSEA C past the line through D's 34R marking but short of the crossing is held by a plain HOLD and holds short as written on a re-route that leaves the crossing out). `Simulation/GroundTaxi/OakTaxiToOccupiedStandTests.cs` (YAAT-711: a `TAXI` to a KOAK stand another aircraft is parked on names the occupant in its response, also on the landing rollout, and says nothing for a free stand).
 
     `Simulation/GroundTaxi/TaxiStartsOnOccupiedTaxiwayTests.cs` (a TAXI to an aircraft mid-way along a straight taxi edge starts on that taxiway, at KOAK C and KSFO B, and one in a fillet arc starts at the arc's end ahead).
