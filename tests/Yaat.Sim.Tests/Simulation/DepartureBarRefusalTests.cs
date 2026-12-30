@@ -467,41 +467,67 @@ public class DepartureBarRefusalTests
         ];
         var random = new Random(4507);
         int refusals = 0;
+        var refusedFor = new HashSet<string>();
         for (int scene = 0; scene < 400; scene++)
         {
             AircraftState pilot = AtTheBar(room, Pilot, designator, bars[random.Next(bars.Length)]);
             string staging = $"scene {scene}: bar {GateTraffic.AlongFt(pilot.Position, runway):F0} ft";
-            foreach (string callsign in random.Next(2) == 0 ? new[] { Other } : [Other, "SWA400"])
+            bool alone = random.Next(2) == 0;
+            // Out of the scene unless it is staged, wherever the scene before left it.
+            DepartureBarMovingTrafficTests.Put(room.Aircraft("SWA400"), runway, new HoldingInPositionPhase(), (-20000, 0, 0));
+            string state = "";
+            foreach (string callsign in alone ? new[] { Other } : [Other, "SWA400"])
             {
-                staging += ", " + Stage(room, random, callsign, runway);
+                (state, string where) = Stage(room, random, callsign, runway);
+                staging += $", {callsign} {state} {where}";
             }
 
-            AircraftState? inTheWay = DepartureBarRefusal.InTheWay(
+            BarTraffic? inTheWay = DepartureBarRefusal.InTheWay(
                 pilot,
                 runway,
                 (pilot.Position, pilot.TrueHeading),
-                room.Engine.World.GetSnapshot(),
+                (room.Engine.World.GetSnapshot(), room.Now),
                 room.Layout
             );
             if (inTheWay is not null)
             {
                 refusals++;
+                if (alone)
+                {
+                    refusedFor.Add(state);
+                }
+
                 Assert.True(room.ReasonToWait(pilot, designator) is not null, $"the tower clears what the pilot refuses, {staging}");
             }
         }
 
         Assert.InRange(refusals, 50, 399);
+        Assert.Superset(
+            new HashSet<string> { "takeoff", "rejected takeoff", "landing rollout", "back-taxi", "arrival 20 s out", "hover" },
+            refusedFor
+        );
+        Assert.DoesNotContain("arrival 40 s out", refusedFor);
     }
 
-    /// <summary>Puts the aircraft on the runway or beside it in a drawn state, and says how.</summary>
-    private static string Stage(SfoDepartureRoom room, Random random, string callsign, RunwayInfo runway)
+    /// <summary>Puts the aircraft on the runway, over it or beside it in a drawn state, and says which and how.</summary>
+    private static (string State, string Where) Stage(SfoDepartureRoom room, Random random, string callsign, RunwayInfo runway)
     {
         double alongFt = random.NextDouble() * runway.PavementLengthFt;
         bool otherEnd = random.Next(4) == 0;
         RunwayInfo end = otherEnd ? RunwayClearance.OtherEndOf(runway) : runway;
         AircraftState other = room.LineUpAt(callsign, end.Designator, otherEnd ? runway.PavementLengthFt - alongFt : alongFt);
         other.AircraftType = random.Next(2) == 0 ? "B738" : "C172";
+        other.IsOnGround = true;
+        other.Altitude = end.ElevationFt;
+        other.VerticalSpeed = 0;
         LinedUpAndWaitingPhase waiting = other.Phases!.Phases.OfType<LinedUpAndWaitingPhase>().Single();
+        double onEndFt = otherEnd ? runway.PavementLengthFt - alongFt : alongFt;
+        if (random.Next(2) == 0)
+        {
+            string moving = StageMoving(room, random, other, end, onEndFt);
+            return (moving, $"{other.AircraftType} on {end.Designator} at {alongFt:F0} ft, {other.IndicatedAirspeed:F0} kt");
+        }
+
         int state = random.Next(7);
         double speedKts = random.Next(2) * 12;
         switch (state)
@@ -531,7 +557,47 @@ public class DepartureBarRefusalTests
         }
 
         other.IndicatedAirspeed = state is 2 or 5 or 6 ? speedKts : 0;
-        return $"{callsign} {other.AircraftType} state {state} on {end.Designator} at {alongFt:F0} ft, {other.IndicatedAirspeed:F0} kt";
+        string where = $"{other.AircraftType} on {end.Designator} at {alongFt:F0} ft, {other.IndicatedAirspeed:F0} kt";
+        return (state == 5 ? "takeoff" : $"state {state}", where);
+    }
+
+    /// <summary>Puts the aircraft in a drawn state that moves along the runway, comes to it or hovers over it, and names it.</summary>
+    private static string StageMoving(SfoDepartureRoom room, Random random, AircraftState other, RunwayInfo end, double alongFt)
+    {
+        int state = random.Next(8);
+        switch (state)
+        {
+            case 0:
+                DepartureBarMovingTrafficTests.Put(other, end, new TakeoffPhase(), (alongFt, 0, 90));
+                return "takeoff";
+            case 1:
+                DepartureBarMovingTrafficTests.Put(other, end, new RejectedTakeoffPhase(15), (alongFt, 0, 60));
+                return "rejected takeoff";
+            case 2:
+                DepartureBarMovingTrafficTests.Put(other, end, new LandingPhase(), (alongFt, 0, 80));
+                return "landing rollout";
+            case 3:
+                DepartureBarMovingTrafficTests.Put(other, end, new TaxiingPhase(), (alongFt, 0, 15));
+                return "back-taxi";
+            case 4:
+                DepartureBarMovingTrafficTests.PutOnFinal(room.Layout, other, end, 20);
+                return "arrival 20 s out";
+            case 5:
+                DepartureBarMovingTrafficTests.PutOnFinal(room.Layout, other, end, 40);
+                return "arrival 40 s out";
+            case 6:
+                other.AircraftType = "EC35";
+                DepartureBarMovingTrafficTests.Put(other, end, new VfrHoldPhase(), (alongFt, 50, 0));
+                return "hover";
+            default:
+                DepartureBarMovingTrafficTests.Put(
+                    other,
+                    end,
+                    new InitialClimbPhase { Departure = new DefaultDeparture(), CruiseAltitude = 35000 },
+                    (alongFt, 450, 150)
+                );
+                return "climbing out";
+        }
     }
 
     private static SfoDepartureRoom? LoadAt(string airport) =>
@@ -602,20 +668,24 @@ public class DepartureBarRefusalTests
     }
 
     /// <summary>It said so once, holds at the bar with nothing left of the clearance, and a restore of that moment is the same.</summary>
-    internal static void AssertRefused(SfoDepartureRoom room, AircraftState pilot, string designator)
+    internal static void AssertRefused(SfoDepartureRoom room, AircraftState pilot, string designator) =>
+        AssertRefused(room, pilot, designator, Words);
+
+    /// <summary>The same with the <paramref name="words"/> it refuses with.</summary>
+    internal static void AssertRefused(SfoDepartureRoom room, AircraftState pilot, string designator, string words)
     {
         AssertHoldsWithoutAClearance(pilot, designator);
         Assert.True(pilot.Ground.RefusedTakeoffAtSeconds is not null, "the refusal is not remembered");
         RefusedTakeoff? refused = pilot.Ground.RefusedTakeoff;
         // The frequency may still be busy with the readbacks before it.
         Assert.True(
-            (room.TimesSaid(pilot.Callsign, Words) > 0) || room.TickUntil(() => room.TimesSaid(pilot.Callsign, Words) > 0, 30),
+            (room.TimesSaid(pilot.Callsign, words) > 0) || room.TickUntil(() => room.TimesSaid(pilot.Callsign, words) > 0, 30),
             $"heard: {room.Heard(pilot.Callsign)}"
         );
         room.TickUntil(() => false, 3);
 
         AssertHoldsWithoutAClearance(pilot, designator);
-        Assert.True(room.TimesSaid(pilot.Callsign, Words) == 1, $"heard: {room.Heard(pilot.Callsign)}");
+        Assert.True(room.TimesSaid(pilot.Callsign, words) == 1, $"heard: {room.Heard(pilot.Callsign)}");
 
         StateSnapshotDto snapshot = room.Engine.CaptureSnapshot();
         room.Engine.RestoreFromSnapshot(snapshot);

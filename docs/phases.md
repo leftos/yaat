@@ -437,7 +437,7 @@ auto-reject); `FlightPhysics.UpdatePosition`'s clamp stays a last-resort backsto
   ahead; at or above it reject only when `!CanOverfly` — the liftoff point (`IasToTas(Vr)` minus headwind, in the ground frame) plus
   `RejectedTakeoffOverflyMarginFt` (3000 / 2000 / 1500 ft, all-engines sized) does not fit inside the effective distance. Past V1 the same
   `!CanOverfly` test is the emergency reject.
-- **Before the runway the pilot refuses instead.** `DepartureBarRefusal` turns down a takeoff clearance at (or on the way to) the departure bar while traffic has yet to leave the runway ahead, whatever `AutoRejectTakeoffOnOccupiedRunway` says ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "Refused takeoff clearance at the departure bar").
+- **Before the runway the pilot refuses instead.** `DepartureBarRefusal` turns down a takeoff clearance at (or on the way to) the departure bar while traffic blocks the runway or is coming toward it, whatever `AutoRejectTakeoffOnOccupiedRunway` says ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "Refused takeoff clearance at the departure bar").
 - **A standstill declines, it does not abort.** Below `RollUnderwayMinKts` (5 kt groundspeed) the pilot answers "unable, traffic on the runway" and
   goes straight to `HoldingInPositionPhase` — there is no maneuver to terminate yet.
 - **`RejectedTakeoff.Install` is the single construction site** for both the auto trigger and the controller's CTOC mid-roll abort (the
@@ -601,7 +601,8 @@ LineUpGraphRoute.cs            # Graph-aware lineup route (issue #239): walks ta
 LineUpGeometry.cs              # Pure geometry fallback: classifies aircraft pose as Aligned, Pivot, or Fault; builds LineUpPathPlan with closed-form primitives (nose-out, arc, pivot turns, straight, rollout). The single-arc Aligned path is gated by a 90° turn cap + convergence check (above 90° the straight nose-out backs toward the runway-start corner, issue #203); large-turn / non-converging / parallel-taxiway poses fall through to the Pivot (issue #193), as do shallow poses where the straight path wastes >20% of remaining runway (issue #142). Fault only when there is no room to pivot (cross-track < main-gear turn radius), past runway end, or degenerate pivot; ResumedRolloutSpeedKts / ResumedSwingRolloutLengthFt size the restore-only fallback rollout so a mid-turn restore finishes its swing at the ground yaw rate (LineUpPhase publishes TurnRateOverride and clears it in OnEnd)
 LineUpArcPlayback.cs           # Closed-form circular-arc playback (invariant I2: position and heading are functions of a single scalar)
 LineUpRoom.cs                  # Whether one aircraft gets onto a runway ahead of another waiting on it: by its way onto it and the ground conflict detector, else by room from the roll's start
-DepartureBarRefusal.cs         # The pilot's "unable, traffic on the runway" to a takeoff clearance before it enters the runway, and the reverting of that clearance
+DepartureBarRefusal.cs         # The pilot's "unable" to a takeoff clearance before it enters the runway (traffic yet to leave it ahead, or DepartureBarTraffic's), and the reverting of that clearance
+DepartureBarTraffic.cs         # Traffic a departure at its bar refuses for because it comes toward it or cannot get clear (on the ground, on final, climbing out, a low helicopter), and BarTraffic's pilot words and tower reason
 RefusedTakeoff.cs              # Record of a refused takeoff clearance: the refusal's second, departure instruction and assigned altitude
 LinedUpAndWaitingPhase.cs      # Hold at threshold; await ClearedForTakeoff
 TakeoffPhase.cs                # Ground roll→Vr→400ft AGL; each roll tick offers RejectedTakeoff.TryTrigger a shot at ending the roll

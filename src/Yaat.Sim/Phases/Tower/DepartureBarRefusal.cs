@@ -12,10 +12,11 @@ namespace Yaat.Sim.Phases.Tower;
 
 /// <summary>
 /// The pilot's refusal of a takeoff clearance before it enters the runway: with another aircraft ahead that has not begun its roll, or that stands
-/// on the runway, it says "unable, traffic on the runway", gives the clearance back and stays at its bar until it is cleared again. A clearance
-/// given at the bar is judged there (<see cref="RefusesAtTheBar"/>), one stored for the taxi when the bar comes within stopping distance
-/// (<see cref="RefusesOnTheWay"/>). A line-up clearance is never refused. Whether a roll already begun is given up is
-/// <see cref="RejectedTakeoff"/>'s, with its session setting; this holds whatever that is.
+/// on the runway, and with one that comes toward it or cannot get clear (<see cref="DepartureBarTraffic"/>), it says "unable" and where the traffic
+/// is, gives the clearance back and stays at its bar until it is cleared again. A clearance given at the bar is judged there
+/// (<see cref="RefusesAtTheBar"/>), one stored for the taxi when the bar comes within stopping distance (<see cref="RefusesOnTheWay"/>). A line-up
+/// clearance is never refused. Whether a roll already begun is given up is <see cref="RejectedTakeoff"/>'s, with its session setting; this holds
+/// whatever that is.
 /// </summary>
 internal static class DepartureBarRefusal
 {
@@ -24,37 +25,56 @@ internal static class DepartureBarRefusal
     /// <summary>
     /// The nearest aircraft that keeps <paramref name="departure"/> from lining up at <paramref name="from"/> and starting its roll at once: on
     /// <paramref name="runway"/>, either end, not rolling yet or standing still (<see cref="HasYetToLeave"/>), and not one it lines up ahead of
-    /// (<see cref="LineUpRoom"/>). Null when nobody does.
+    /// (<see cref="LineUpRoom"/>), or coming toward it or unable to get clear of the runway, wherever it is (<see cref="DepartureBarTraffic"/>).
+    /// Null when nobody does.
     /// </summary>
     /// <param name="departure">The departure at its bar or on its way there.</param>
     /// <param name="runway">The runway end it departs from.</param>
     /// <param name="from">Where it leaves the bar from, and its heading there.</param>
-    /// <param name="traffic">Every aircraft in the world.</param>
+    /// <param name="traffic">Every aircraft in the world, and the scenario second it is seen at.</param>
     /// <param name="layout">The airport's ground layout; may be null.</param>
-    /// <returns>The aircraft in the way, or null.</returns>
-    public static AircraftState? InTheWay(
+    /// <returns>The aircraft in the way and where it is, or null.</returns>
+    public static BarTraffic? InTheWay(
         AircraftState departure,
         RunwayInfo runway,
         (LatLon Position, TrueHeading Heading) from,
-        IReadOnlyList<AircraftState> traffic,
+        (IReadOnlyList<AircraftState> Aircraft, double NowSeconds) traffic,
         AirportGroundLayout? layout
     )
     {
-        var standing = traffic
-            .Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase) && HasYetToLeave(other, runway))
-            .ToList();
+        var entry = new DepartureEntry(runway, GateTraffic.AlongFt(from.Position, runway), layout, traffic.NowSeconds);
+        List<AircraftState> others =
+        [
+            .. traffic.Aircraft.Where(other => !string.Equals(other.Callsign, departure.Callsign, StringComparison.OrdinalIgnoreCase)),
+        ];
+        return StandingAhead(departure, runway, from, others, layout)
+            .Select(other => new BarTraffic(other, BarTrafficKind.OnRunway))
+            .Concat(
+                others.Select(other => DepartureBarTraffic.KindOf(other, entry) is { } kind ? new BarTraffic(other, kind) : null).OfType<BarTraffic>()
+            )
+            .MinBy(other => GeoMath.DistanceNm(from.Position, other.Aircraft.Position));
+    }
+
+    /// <summary>Those that have yet to leave the runway (<see cref="HasYetToLeave"/>) and that the departure does not line up ahead of.</summary>
+    private static IEnumerable<AircraftState> StandingAhead(
+        AircraftState departure,
+        RunwayInfo runway,
+        (LatLon Position, TrueHeading Heading) from,
+        List<AircraftState> others,
+        AirportGroundLayout? layout
+    )
+    {
+        List<AircraftState> standing = others.FindAll(other => HasYetToLeave(other, runway));
         if (standing.Count == 0)
         {
-            return null;
+            return [];
         }
 
         IReadOnlyList<LatLon> way = LineUpRoom.WayOnto(departure, runway, from, layout);
         double startFt = GateTraffic.AlongFt(from.Position, runway) + RollStart.LineUpAdvanceFt;
-        return standing
-            .Where(other =>
-                way.Count > 0 ? !LineUpRoom.IsAheadOf(departure, way, runway, other) : !LineUpRoom.IsAheadOf(departure, startFt, runway, other)
-            )
-            .MinBy(other => GeoMath.DistanceNm(from.Position, other.Position));
+        return standing.Where(other =>
+            way.Count > 0 ? !LineUpRoom.IsAheadOf(departure, way, runway, other) : !LineUpRoom.IsAheadOf(departure, startFt, runway, other)
+        );
     }
 
     /// <summary>
@@ -193,9 +213,9 @@ internal static class DepartureBarRefusal
         (ctx.GroundLayout?.Nodes.GetValueOrDefault(bar.NodeId) is { } node)
         && (GeoMath.DistanceNm(ctx.Aircraft.Position, node.Position) * GeoMath.FeetPerNm <= TaxiingPhase.SetBackStopTakeFt);
 
-    private static AircraftState? Blocker(PhaseContext ctx, (LatLon Position, TrueHeading Heading) from) =>
+    private static BarTraffic? Blocker(PhaseContext ctx, (LatLon Position, TrueHeading Heading) from) =>
         ((ctx.ListAircraft is { } traffic) && (RunwaySpawnCall.RunwayOf(ctx.Aircraft) is { } runway))
-            ? InTheWay(ctx.Aircraft, runway, from, traffic(), ctx.GroundLayout)
+            ? InTheWay(ctx.Aircraft, runway, from, (traffic(), ctx.ScenarioElapsedSeconds), ctx.GroundLayout)
             : null;
 
     /// <summary>
@@ -248,10 +268,10 @@ internal static class DepartureBarRefusal
     /// Says "unable" and undoes the clearance, remembering it as <paramref name="refused"/>. Where nobody in the room answers for the tower, a
     /// departure that was released gets its release back, which the clearance had used up.
     /// </summary>
-    private static void GiveTheClearanceBack(PhaseContext ctx, HoldShortPoint bar, AircraftState other, RefusedTakeoff refused)
+    private static void GiveTheClearanceBack(PhaseContext ctx, HoldShortPoint bar, BarTraffic other, RefusedTakeoff refused)
     {
         AircraftState aircraft = ctx.Aircraft;
-        Log.TakeoffRefusedAtTheBar(aircraft.Callsign, bar.TargetName ?? "?", other.Callsign);
+        Log.TakeoffRefusedAtTheBar(aircraft.Callsign, bar.TargetName ?? "?", other.Aircraft.Callsign, other.Reason);
         if ((aircraft.Phases!.DepartureClearance is null) && DepartureClearanceHandler.IsCircuitDeparture(refused.Departure))
         {
             TakeDownTheCircuit(aircraft, refused.Departure);
@@ -265,7 +285,7 @@ internal static class DepartureBarRefusal
             aircraft.Ground.ReleasedForDeparture = true;
         }
 
-        PilotResponder.RouteByTunedPosition(aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildUnable(aircraft, "traffic on the runway"));
+        PilotResponder.RouteByTunedPosition(aircraft, PilotReportRouting.From(ctx), PilotResponder.BuildUnable(aircraft, other.PilotWords));
     }
 
     /// <summary>
@@ -323,7 +343,7 @@ internal static partial class DepartureBarRefusalLog
 {
     [LoggerMessage(
         Level = LogLevel.Debug,
-        Message = "[DepartureBarRefusal] {Callsign}: refuses its takeoff clearance at the bar of {Runway}, {Other} has yet to leave the runway"
+        Message = "[DepartureBarRefusal] {Callsign}: refuses its takeoff clearance at the bar of {Runway}, {Other} {Reason}"
     )]
-    internal static partial void TakeoffRefusedAtTheBar(this ILogger logger, string callsign, string runway, string other);
+    internal static partial void TakeoffRefusedAtTheBar(this ILogger logger, string callsign, string runway, string other, string reason);
 }

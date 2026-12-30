@@ -250,7 +250,15 @@ Warning messages appear when the simulator detects potential issues:
 
   In the `CTO` case a cleared aircraft that has not left its departure bar may refuse the clearance (below); one already lining up stops behind that traffic instead of taxiing through it, continuing once the runway is clear.
 
-  A pilot cleared for takeoff while another aircraft has yet to leave the runway ahead (lining up or lined up and not yet rolling, or standing still on it, and not one it can line up ahead of) says only "unable, traffic on the runway", with no readback of the clearance, and holds short without one; send `CTO` again once the traffic has gone.
+  A pilot cleared for takeoff refuses it for traffic that blocks the runway or is coming toward it, from full length and intersections alike. It says only "unable" and where the traffic is (the nearest, if several), with no readback of the clearance, and holds short without one; send `CTO` again once the traffic has gone.
+
+  - "unable, traffic on final": an arrival within about 30 seconds of the threshold, where it would go around at once, that has yet to pass the departing aircraft (one landing to hold short beyond it counts until it is down).
+  - "unable, opposite direction traffic": a departure or go-around in the air, coming from the other end.
+  - "unable, traffic on the runway": everything else. That is an aircraft lined up and not yet rolling, or standing on the runway, ahead (unless it can line up ahead of it).
+
+    It is also one taking off or landing that is rolling toward it, from the other end or from behind; one climbing out over it from behind; any aircraft taxiing along the runway, except one behind it moving away; one braking after a rejected takeoff; a stop-and-go ahead before its second roll; a landing rollout ahead that will hold short; and a helicopter low over the runway that comes toward it, or ahead of it hovers, lands or air-taxies along the runway.
+
+  A leader rolling ahead, a landing rollout or touch-and-go ahead that is moving away, and an aircraft crossing the runway do not stop it.
 
   With a clearance given during the taxi it says so as it nears the bar, then stops there. This holds whether or not automatic rejected takeoffs are on, and `LUAW` is never refused.
 

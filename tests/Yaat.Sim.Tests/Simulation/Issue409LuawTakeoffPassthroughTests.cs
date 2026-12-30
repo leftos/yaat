@@ -66,6 +66,10 @@ public class Issue409LuawTakeoffPassthroughTests(ITestOutputHelper output)
         // stalls; this fixture is the CTO behind the LUAW occupant, so it is deleted before that queue forms.
         engine.Replay(recording, 780);
         engine.DeleteAircraft("N237RU", "DEL");
+        // AAL739, ahead of the pair, refuses its recorded clearance for UAL514 on final and would hold the bar. Cleared again behind UAL514 it
+        // goes, but so late that N630LT gets to the bar with UPS1342 lining up ahead and its takeoff clearance of t=910 already given, refuses, and
+        // never lines up ahead of DAL802: AAL739 is deleted too.
+        engine.DeleteAircraft("AAL739", "DEL");
         // Replay on to just before DAL802's CTO (t=877); N630LT received LUAW at t=853.
         for (int t = 781; t <= 875; t++)
         {

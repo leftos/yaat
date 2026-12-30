@@ -39,7 +39,7 @@ internal sealed record TowerTakeoff(AircraftState Departure, RunwayInfo Runway, 
 /// stored as above, or an arrival to it is inside the final gate (7110.65 3-9-8.b). An aircraft lining up or lined up there without a takeoff
 /// clearance is not counted (AIM 5-2-5.f), nor is one holding on the crossing runway only because it exited off another runway onto it
 /// (<see cref="RunwayOccupancy.IsOnExitRunway"/>).</item>
-/// <item>the pilot, at its bar, would refuse the clearance for one that has yet to leave the runway ahead
+/// <item>the pilot, at its bar, would refuse the clearance for one that is on final, comes the other way or has yet to leave the runway
 /// (<see cref="DepartureBarRefusal"/>).</item>
 /// </list>
 /// An aircraft that stands on a runway behind one lined up there and waiting for its clearance (<see cref="RunwaysStoodBehindOn"/>) holds no
@@ -109,17 +109,17 @@ internal static class SimulatedTowerRunwayGuard
     private static string? RefusalReason(Judged judged)
     {
         AircraftState departure = judged.Aircraft;
-        AircraftState? inTheWay =
+        BarTraffic? inTheWay =
             departure.Phases?.CurrentPhase is HoldingShortPhase
                 ? DepartureBarRefusal.InTheWay(
                     departure,
                     judged.Runway,
                     (departure.Position, departure.TrueHeading),
-                    judged.Departure.Inputs.Aircraft,
+                    (judged.Departure.Inputs.Aircraft, judged.Departure.Inputs.NowSeconds),
                     judged.Layout
                 )
                 : null;
-        return inTheWay is null ? null : $"{inTheWay.Callsign} yet to leave runway {judged.Runway.Designator} ahead";
+        return inTheWay is null ? null : $"{inTheWay.Aircraft.Callsign} {inTheWay.Reason} ({judged.Runway.Designator})";
     }
 
     /// <summary>
