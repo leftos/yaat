@@ -17,35 +17,9 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// holding short, only the crossing it stands at, and that only for a TAXI typed in a room with an RPO. KOAK, an arrival off 28R at
 /// G taxiing C and B back across 28R, and KSFO and KSEA arrivals held between parallel runways.
 /// </summary>
-public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
+public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output) : ExitAtGArrivalTests(output)
 {
-    private const string Callsign = "ARR1";
-    private const string Type = "C172";
     private const string BackAcross = "C B RWY 28L";
-    private const int MaxSeconds = 900;
-
-    private sealed record Run(SimulationEngine Engine, AircraftState Aircraft, AirportGroundLayout Layout);
-
-    /// <summary>The arrival, cleared to land on 28R and told to exit at G, ticked until <paramref name="until"/> holds.</summary>
-    private Run? Arrive(Func<Run, bool> until) => ArriveAs(Type, until);
-
-    private Run? ArriveAs(string type, Func<Run, bool> until)
-    {
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
-        if (ShortFinalArrival.SpawnClearedToLand("OAK", "28R", type, Callsign, 1.0) is not { } spawned)
-        {
-            return null;
-        }
-
-        var run = new Run(spawned.Engine, spawned.Aircraft, spawned.Aircraft.Ground.Layout!);
-        Send(run, "EXIT G");
-        TickUntil(run, () => until(run));
-        return run;
-    }
-
-    private static bool Exiting(Run run) => run.Aircraft.Phases?.CurrentPhase is RunwayExitPhase;
-
-    private static bool Exited(Run run) => run.Aircraft.Phases?.CurrentPhase is HoldingAfterExitPhase;
 
     /// <summary>On the exit, the nose past 28R's bar on G and the tail still inside it.</summary>
     private static bool NosePastExitBar(Run run)
@@ -57,46 +31,9 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
                 .Any(bar => GeoMath.DistanceNm(bar.Position, run.Aircraft.Position) * GeoMath.FeetPerNm < halfLengthFt);
     }
 
-    private static void TickUntil(Run run, Func<bool> done)
-    {
-        for (int second = 0; (second < MaxSeconds) && !done(); second++)
-        {
-            run.Engine.TickOneSecond();
-        }
-
-        Assert.True(done(), $"not reached in {MaxSeconds} s; phase {run.Aircraft.Phases?.CurrentPhase?.Name}");
-    }
-
-    private CommandResult Send(Run run, string command)
-    {
-        CommandResult result = run.Engine.SendCommand(run.Aircraft.Callsign, command);
-        output.WriteLine($"{command}: success={result.Success} message={result.Message}");
-        Assert.True(result.Success, $"{command} refused: {result.Message}");
-        return result;
-    }
-
-    private static List<int> Bars(Run run, string runway, string taxiway) =>
-        [.. TestLayoutNodes.RunwayHoldShortsOnTaxiway(run.Layout, runway, taxiway).Select(n => n.Id)];
-
-    private HoldingShortPhase TickToHoldShort(Run run)
-    {
-        TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is HoldingShortPhase);
-        HoldingShortPhase hold = Assert.IsType<HoldingShortPhase>(run.Aircraft.Phases?.CurrentPhase);
-        output.WriteLine($"holding short of {hold.HoldShort.TargetName} at #{hold.HoldShort.NodeId}");
-        return hold;
-    }
-
     /// <summary>28R's bar on B on C's side of the runway, the one an aircraft coming off C meets first.</summary>
     private static int NearBarOnB(Run run) =>
         TestLayoutNodes.RunwayHoldShortsOnTaxiway(run.Layout, "28R", "B").MaxBy(bar => CentrelineFt(run, "28L", bar.Position))!.Id;
-
-    private static double CentrelineFt(Run run, string runway, LatLon point)
-    {
-        GroundRunway strip = run.Layout.FindRunway(runway) ?? throw new InvalidOperationException($"no runway {runway}");
-        (double lat1, double lon1) = strip.Coordinates[0];
-        (double lat2, double lon2) = strip.Coordinates[^1];
-        return GeoMath.DistanceToSegmentFt(point, new LatLon(lat1, lon1), new LatLon(lat2, lon2));
-    }
 
     /// <summary>
     /// The first stop is 28R's near bar on B, held until CROSS, which then takes the aircraft across; once clear of 28R after
@@ -117,7 +54,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
             }
         );
         HoldingShortPhase hold = Assert.IsType<HoldingShortPhase>(run.Aircraft.Phases?.CurrentPhase);
-        output.WriteLine($"holding short of {hold.HoldShort.TargetName} at #{hold.HoldShort.NodeId}, never nearer 28R than {closestFt:F0} ft");
+        Output.WriteLine($"holding short of {hold.HoldShort.TargetName} at #{hold.HoldShort.NodeId}, never nearer 28R than {closestFt:F0} ft");
         Assert.Equal(NearBarOnB(run), hold.HoldShort.NodeId);
         Assert.True(closestFt > 200.0, $"came within {closestFt:F0} ft of 28R's centreline before the CROSS");
         for (int second = 0; second < 30; second++)
@@ -128,22 +65,6 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         Assert.Same(hold, run.Aircraft.Phases?.CurrentPhase);
         Send(run, "CROSS 28R");
         TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase);
-    }
-
-    private static void Tick(Run run, int seconds)
-    {
-        for (int second = 0; second < seconds; second++)
-        {
-            run.Engine.TickOneSecond();
-        }
-    }
-
-    private static string Readback(CommandResult result) => result.PilotReadback?.Speech.Terminal ?? "";
-
-    private static void AssertNoCrossingSaid(CommandResult result)
-    {
-        Assert.DoesNotContain("cross ", result.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("cross ", Readback(result), StringComparison.OrdinalIgnoreCase);
     }
 
     private void AssertNoCrossingCarried(Run run, CommandResult result)
@@ -212,7 +133,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
 
         Send(run, "TAXI " + BackAcross);
         Tick(run, secondsAfterFirst);
-        output.WriteLine($"repeated in {run.Aircraft.Phases?.CurrentPhase?.Name}");
+        Output.WriteLine($"repeated in {run.Aircraft.Phases?.CurrentPhase?.Name}");
 
         AssertNoCrossingCarried(run, Send(run, "TAXI " + BackAcross));
     }
@@ -255,7 +176,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
     [Fact]
     public void AtLahsoHold_StoredTaxi_ClearsNoCrossingOfTheRunwayButTheLeavingBar()
     {
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        SimLogBuilder.CreateForTest(Output).InitializeSimLog();
         if (ShortFinalArrival.SpawnClearedToLand("SFO", "28R", "E75L", Callsign, 1.0) is not { } spawned)
         {
             return;
@@ -292,7 +213,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
 
     private Run? AtJsx1()
     {
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        SimLogBuilder.CreateForTest(Output).InitializeSimLog();
         TestVnasData.EnsureInitialized();
         var groundData = new TestAirportGroundData();
         if ((TestVnasData.NavigationDb is null) || (groundData.GetLayout("OAK") is not { } layout))
@@ -385,7 +306,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         run.Engine.Scenario!.SoloTrainingMode = true;
 
         CommandResult result = Send(run, "TAXI B RWY 28L");
-        output.WriteLine($"readback: {Readback(result)}");
+        Output.WriteLine($"readback: {Readback(result)}");
 
         Assert.Contains("short", Readback(result), StringComparison.OrdinalIgnoreCase);
         AssertStaysHeldUntilCross(run, result);
@@ -400,7 +321,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         }
 
         CommandResult result = run.Engine.DispatchAiCommand(TestAiPositions.OakGround(zoa), Callsign, "TAXI B RWY 28L");
-        output.WriteLine($"AI TAXI: success={result.Success} message={result.Message}");
+        Output.WriteLine($"AI TAXI: success={result.Success} message={result.Message}");
         Assert.True(result.Success, result.Message);
 
         AssertStaysHeldUntilCross(run, result);
@@ -432,14 +353,14 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
             .Min(bar => GeoMath.DistanceNm(bar.Position, run.Aircraft.Position) * GeoMath.FeetPerNm);
 
     private void WriteState(Run run, string taxiway) =>
-        output.WriteLine(
+        Output.WriteLine(
             $"{run.Aircraft.Phases?.CurrentPhase?.Name}: {FromBarFt(run, taxiway):F1} ft from {taxiway}'s bar, "
                 + $"{CentrelineFt(run, "28R", run.Aircraft.Position):F1} ft from 28R's centreline, "
                 + $"{CentrelineFt(run, "28L", run.Aircraft.Position):F1} ft from 28L's"
         );
 
     private void WriteBars(Run run) =>
-        output.WriteLine(
+        Output.WriteLine(
             "bars: "
                 + string.Join(
                     ", ",
@@ -511,7 +432,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         WriteState(run, "B");
 
         CommandResult result = Send(run, "TAXI B RWY 28L");
-        output.WriteLine($"readback: {Readback(result)}");
+        Output.WriteLine($"readback: {Readback(result)}");
         WriteBars(run);
 
         AssertCrossingSaid(result);
@@ -541,7 +462,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         WriteState(run, "G");
 
         CommandResult result = Send(run, "TAXI G RWY 28L");
-        output.WriteLine($"readback: {Readback(result)}");
+        Output.WriteLine($"readback: {Readback(result)}");
         WriteBars(run);
 
         AssertCrossingSaid(result);
@@ -562,7 +483,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         run.Engine.Scenario!.SoloTrainingMode = solo;
 
         CommandResult result = Send(run, "TAXIAUTO 28L");
-        output.WriteLine($"readback: {Readback(result)}");
+        Output.WriteLine($"readback: {Readback(result)}");
 
         if (solo)
         {
@@ -610,7 +531,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
             ActiveRunways.Empty
         );
         Assert.NotNull(readback);
-        output.WriteLine($"readback: {readback.Terminal}");
+        Output.WriteLine($"readback: {readback.Terminal}");
         Assert.Equal(2, readback.Terminal.Split("cross ", StringSplitOptions.None).Length);
         Assert.Equal(2, readback.Tts.Split("cross ", StringSplitOptions.None).Length);
         TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase);
@@ -738,7 +659,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         string taxiway
     )
     {
-        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        SimLogBuilder.CreateForTest(Output).InitializeSimLog();
         if (ShortFinalArrival.SpawnClearedToLand(airport, landing, "B738", Callsign, 1.0) is not { } spawned)
         {
             return;
@@ -767,22 +688,6 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         );
     }
 
-    /// <summary>
-    /// How far (ft) the part of the aircraft nearest 28R's centreline is outside 28R's hold line on G on that part's side of the
-    /// runway; negative while any part of it is inside the lines.
-    /// </summary>
-    private static double OutsideLinesOnGFt(Run run)
-    {
-        double halfLengthNm = AircraftLength.ResolveFt(Type) / 2.0 / GeoMath.FeetPerNm;
-        AircraftState aircraft = run.Aircraft;
-        List<GroundNode> lines = TestLayoutNodes.RunwayHoldShortsOnTaxiway(run.Layout, "28R", "G");
-        return new[] { aircraft.TrueHeading, aircraft.TrueHeading.ToReciprocal() }
-            .Select(toEnd => GeoMath.ProjectPoint(aircraft.Position, toEnd, halfLengthNm))
-            .Min(end =>
-                CentrelineFt(run, "28R", end) - CentrelineFt(run, "28R", lines.MinBy(line => GeoMath.DistanceNm(line.Position, end))!.Position)
-            );
-    }
-
     private static Run Restored(Run run)
     {
         string json = JsonSerializer.Serialize(run.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
@@ -792,29 +697,6 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         AircraftState restored = run.Engine.World.GetSnapshot().Single(a => a.Callsign == Callsign);
         Assert.NotSame(run.Aircraft, restored);
         return run with { Aircraft = restored };
-    }
-
-    /// <summary>Ticks the aircraft out over 28R's line on G, all of it, failing when it stops with a part inside the lines.</summary>
-    private static void TickOutOverTheLine(Run run) =>
-        TickUntil(
-            run,
-            () =>
-            {
-                bool outside = OutsideLinesOnGFt(run) >= 0.0;
-                Assert.True(outside || (run.Aircraft.GroundSpeed > 0.5), $"stopped {-OutsideLinesOnGFt(run):F0} ft inside 28R's line on the way out");
-                return outside;
-            }
-        );
-
-    /// <summary>The next hold is short of 28R at its line on G, with all of the aircraft outside the line.</summary>
-    private HoldingShortPhase AssertHoldsShortOnTheWayBack(Run run)
-    {
-        HoldingShortPhase hold = TickToHoldShort(run);
-        double outsideFt = OutsideLinesOnGFt(run);
-        output.WriteLine($"held {outsideFt:F1} ft outside the line");
-        Assert.Contains(hold.HoldShort.NodeId, Bars(run, "28R", "G"));
-        Assert.True(outsideFt > -1.0, $"held with {-outsideFt:F1} ft of it inside 28R's line");
-        return hold;
     }
 
     /// <summary>
@@ -843,7 +725,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
             Tick(run, second);
             clearOfTheLine = OutsideLinesOnGFt(run) >= 0.0;
             string at = $"{second} s, {run.Aircraft.Phases?.CurrentPhase?.Name}";
-            output.WriteLine(at);
+            Output.WriteLine(at);
             Exception? failure = Record.Exception(() =>
             {
                 AssertNoCrossingSaid(Send(run, "TAXI C G RWY 28L"));
@@ -882,7 +764,7 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
         }
 
         CommandResult cross = Send(run, "CROSS 28R");
-        output.WriteLine($"readback: {Readback(cross)}");
+        Output.WriteLine($"readback: {Readback(cross)}");
         Assert.StartsWith("cross runway 28R, continue taxi via ", Readback(cross), StringComparison.Ordinal);
         Assert.EndsWith("G, hold short of runway 28L", Readback(cross), StringComparison.Ordinal);
         run = restoredBeforeTheLine ? Restored(run) : run;

@@ -443,7 +443,7 @@ public static class HoldShortAnnotator
     {
         for (int i = 0; i < route.Segments.Count; i++)
         {
-            if (route.Segments[i].ToNodeId == holdShort.NodeId)
+            if ((route.Segments[i].ToNodeId == holdShort.NodeId) && (route.Segments[i].FromNodeId != holdShort.ExemptFromNodeId))
             {
                 return i;
             }

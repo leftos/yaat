@@ -1114,7 +1114,7 @@ public static partial class PilotResponder
                 continue;
             }
 
-            int index = SegmentIndexAhead(route, bar.NodeId);
+            int index = route.BindingSegmentIndexAhead(bar);
             if ((armed is null) || (index < armedIndex))
             {
                 armed = bar;
@@ -1123,27 +1123,6 @@ public static partial class PilotResponder
         }
 
         return armed;
-    }
-
-    /// <summary>
-    /// Index of the route segment that ends at <paramref name="nodeId"/>, counting from the segment in
-    /// progress, or <see cref="int.MaxValue"/> when no segment ahead ends there — which orders a bar the
-    /// route has already passed, or one on no segment at all, behind every bar still to come.
-    /// </summary>
-    /// <param name="route">The route being taxied.</param>
-    /// <param name="nodeId">The node the bar protects.</param>
-    /// <returns>The segment index, or <see cref="int.MaxValue"/>.</returns>
-    private static int SegmentIndexAhead(TaxiRoute route, int nodeId)
-    {
-        for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
-        {
-            if (route.Segments[i].ToNodeId == nodeId)
-            {
-                return i;
-            }
-        }
-
-        return int.MaxValue;
     }
 
     /// <summary>

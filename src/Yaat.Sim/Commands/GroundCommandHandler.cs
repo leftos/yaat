@@ -5310,46 +5310,6 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// The hold-shorts of <paramref name="complete"/> on the <paramref name="kept"/> part, ending the route held short:
-    /// a runway bar at the cut stays the hold there, uncleared (the route goes no further, so the aircraft holds short of
-    /// the runway); any other hold already there stands; with none, a <see cref="HoldShortReason.RouteIncomplete"/> hold
-    /// of <paramref name="missing"/> is added. With <paramref name="endsNoDestinationRoute"/>, the hold at the cut is marked
-    /// as the one ending the route (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>).
-    /// </summary>
-    private static List<HoldShortPoint> HoldShortsAtCut(TaxiRoute complete, List<TaxiRouteSegment> kept, string missing, bool endsNoDestinationRoute)
-    {
-        int holdNodeId = kept[^1].ToNodeId;
-        var keptNodes = new HashSet<int>(kept.Select(s => s.ToNodeId)) { kept[0].FromNodeId };
-        List<HoldShortPoint> holdShorts =
-        [
-            .. complete
-                .HoldShortPoints.Where(h => keptNodes.Contains(h.NodeId))
-                .Select(h => (h.NodeId == holdNodeId) && h.IsCleared && IsRunwayHold(h) ? Uncleared(h) : h),
-        ];
-        if (!holdShorts.Any(h => h.NodeId == holdNodeId))
-        {
-            holdShorts.Add(
-                new HoldShortPoint
-                {
-                    NodeId = holdNodeId,
-                    Reason = HoldShortReason.RouteIncomplete,
-                    TargetName = missing,
-                }
-            );
-        }
-
-        if (endsNoDestinationRoute)
-        {
-            foreach (HoldShortPoint end in holdShorts.Where(h => h.NodeId == holdNodeId))
-            {
-                end.EndsNoDestinationRoute = true;
-            }
-        }
-
-        return holdShorts;
-    }
-
-    /// <summary>
     /// What a <see cref="HoldShortBeforeTaxiway"/> cut holds short of: the taxiway <paramref name="Missing"/> it stops before,
     /// <paramref name="Warning"/>, the controller's note to add (none when null), built from what the aircraft holds short
     /// of, and whether the hold it ends at ends a route that goes nowhere past it
@@ -6030,18 +5990,7 @@ public static partial class GroundCommandHandler
 
         LogParkingRouteReversal(inputs, combined, destLabel);
 
-        return SetDestination(
-            new TaxiRoute
-            {
-                Segments = combined,
-                HoldShortPoints = holdShorts,
-                Warnings = warnings,
-                ImpliedLanes = [.. explicitRoute.ImpliedLanes],
-                ClearanceTaxiways = explicitRoute.ClearanceTaxiways,
-                MandatoryConnectorCount = explicitRoute.MandatoryConnectorCount,
-            },
-            taxi
-        );
+        return SetDestination(ExtendedParkingRoute(groundLayout, explicitRoute, combined, holdShorts, warnings), taxi);
     }
 
     /// <summary>Logs the first reversal (a→b immediately followed by b→a) in a combined parking route, which should have none.</summary>
@@ -9253,11 +9202,11 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// <paramref name="hs"/> lies ahead on <paramref name="route"/>, or at the node the aircraft's current segment leaves from (a
+    /// <paramref name="hs"/> binds ahead on <paramref name="route"/>, or lies at the node the aircraft's current segment leaves from (a
     /// route that starts at the bar the aircraft stands at).
     /// </summary>
     private static bool IsBarStillToCross(TaxiRoute route, HoldShortPoint hs) =>
-        (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue) || IsAtCurrentSegmentStart(route, hs);
+        (route.BindingSegmentIndexAhead(hs) != int.MaxValue) || IsAtCurrentSegmentStart(route, hs);
 
     /// <summary>
     /// Whether <paramref name="hs"/> lies at the node the aircraft's current segment on <paramref name="route"/> leaves from; never when
@@ -10267,7 +10216,7 @@ public static partial class GroundCommandHandler
             (layout is not null)
             && (route.NextUnclearedHoldShortAhead() is { Reason: HoldShortReason.RunwayCrossing or HoldShortReason.ExplicitHoldShort } far)
             && (far.TargetName == crossed.TargetName)
-            && HoldShortAnnotator.IsBarLeavingRunway(layout, route.Segments[route.SegmentIndexAhead(far.NodeId)])
+            && HoldShortAnnotator.IsBarLeavingRunway(layout, route.Segments[route.BindingSegmentIndexAhead(far)])
         )
         {
             far.IsCleared = true;
