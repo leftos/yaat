@@ -201,6 +201,7 @@ public sealed partial class SimulationEngine
             // enabled. A host that lets the enabled positions change mid-session must rebuild the service alongside.
             Scenario.ControllerAi = scenarioDto.ControllerAi is { } controllerAi ? ControllerAiConfig.FromSnapshot(controllerAi) : null;
             Scenario.AiAnomalies.Clear();
+            Scenario.AiCommandFates.Clear();
             ControllerAi?.Reset();
 
             // Rebuild the forward-evolving weather timeline from the persisted source — otherwise it

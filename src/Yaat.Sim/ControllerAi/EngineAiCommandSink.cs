@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Yaat.ControllerAi;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation;
 
@@ -22,12 +23,18 @@ public sealed class EngineAiCommandSink(SimulationEngine engine) : IAiCommandSin
         if (!StudentSpeech.CanSay(request.Canonical))
         {
             Log.RefusedNotStudentSpeech(request.From.Callsign, request.Callsign, request.Canonical);
-            _outcomes.Add(new AiCommandOutcome(request, false, StudentSpeech.Refusal));
+            _outcomes.Add(new AiCommandOutcome(request, ReportKind.Refused, StudentSpeech.Refusal));
             return;
         }
 
         CommandResult result = engine.DispatchAiCommand(request.From, request.Callsign, request.Canonical);
-        _outcomes.Add(new AiCommandOutcome(request, result.Success, result.Success ? null : result.Message));
+        ReportKind kind = ReportKind.Refused;
+        if (result.Success)
+        {
+            kind = engine.NoteAiAccepted(request.Callsign, request.Canonical, request.Number) ? ReportKind.Accepted : ReportKind.Carried;
+        }
+
+        _outcomes.Add(new AiCommandOutcome(request, kind, result.Success ? null : result.Message));
     }
 
     public IReadOnlyList<AiCommandOutcome> DrainOutcomes()

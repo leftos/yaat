@@ -53,21 +53,17 @@ internal sealed class AircraftMemos(AiPositionConfig position)
         Settlement settled = Desk.Settle([
             .. context
                 .Outcomes.Where(outcome => string.Equals(outcome.Request.From.PositionId, position.PositionId, StringComparison.Ordinal))
-                .Select(outcome => new InstructionReport(
-                    outcome.Request.Number,
-                    outcome.Success ? ReportKind.Carried : ReportKind.Refused,
-                    outcome.Reason
-                )),
+                .Select(outcome => new InstructionReport(outcome.Request.Number, outcome.Kind, outcome.Reason)),
         ]);
 
         foreach (SettledInstruction refused in settled.Refused)
         {
-            ByCallsign[refused.AircraftId].ForgetRefused();
+            ByCallsign[refused.AircraftId].ForgetRefused(refused.Number);
         }
 
         foreach (SettledInstruction expired in settled.Expired)
         {
-            AiCommandRequest? stale = ByCallsign[expired.AircraftId].ForgetRefused();
+            AiCommandRequest? stale = ByCallsign[expired.AircraftId].ForgetRefused(expired.Number);
             context.Anomalies.Record(
                 AiAnomalyKind.CommandRejected,
                 position.PositionId,

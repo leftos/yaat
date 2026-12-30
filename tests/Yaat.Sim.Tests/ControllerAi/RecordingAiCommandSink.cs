@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi;
 
 namespace Yaat.Sim.Tests.ControllerAi;
@@ -19,7 +20,8 @@ internal sealed class RecordingAiCommandSink : IAiCommandSink
         Issued.Add(request);
     }
 
-    public void Complete(AiCommandRequest request, bool success, string? reason) => _outcomes.Add(new AiCommandOutcome(request, success, reason));
+    public void Complete(AiCommandRequest request, bool success, string? reason) =>
+        _outcomes.Add(new AiCommandOutcome(request, success ? ReportKind.Carried : ReportKind.Refused, reason));
 
     public IReadOnlyList<AiCommandOutcome> DrainOutcomes()
     {

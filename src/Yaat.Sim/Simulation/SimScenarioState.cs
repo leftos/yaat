@@ -106,6 +106,9 @@ public sealed class SimScenarioState
     /// <summary>The controller AI's anomaly ledger. Never snapshotted — cleared on load and restore, re-derived by the rules.</summary>
     public ControllerAi.AiAnomalyLog AiAnomalies { get; } = new();
 
+    /// <summary>What became of delayed AI commands since the last AI tick, which takes them. Never snapshotted — cleared on restore.</summary>
+    public List<Yaat.ControllerAi.InstructionReport> AiCommandFates { get; } = [];
+
     /// <summary>
     /// Who answers pilot calls this session — see <see cref="Pilot.PilotContactRoster"/>. Memoized on its inputs (solo
     /// mode, student position and type, the lowest worked level, the ATC roster, the AI staffing version, the ARTCC

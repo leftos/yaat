@@ -48,6 +48,9 @@ public sealed class AiAircraftMemo
     private AiCommandRequest? _lastRequest;
     private IssuedTaxi? _issuedTaxi;
 
+    /// <summary>The number of the command <see cref="_issuedTaxi"/> was issued with; null when none is held or no command was noted.</summary>
+    private long? _issuedTaxiNumber;
+
     /// <summary>What the crew hears of the core's held taxi, with the very standby the words were made for.</summary>
     private (RememberedStandby Standby, SaidReason Said)? _heldWords;
 
@@ -98,7 +101,7 @@ public sealed class AiAircraftMemo
     /// <summary>
     /// The taxi clearance the brain issued the aircraft that it does not drive yet; null before one, after one the host rejected,
     /// and once the aircraft has a newer route (<see cref="ForgetInstalledTaxi"/>). Setting it is the one way the core's copy
-    /// (<see cref="AircraftMemory.IssuedTaxi"/>) changes.
+    /// (<see cref="AircraftMemory.IssuedTaxi"/>) changes. It is set once its command has been noted, and goes with that one's number.
     /// </summary>
     /// <exception cref="InvalidOperationException">A taxi is set and <see cref="GroundLayout"/> is not.</exception>
     public IssuedTaxi? IssuedTaxi
@@ -108,6 +111,7 @@ public sealed class AiAircraftMemo
         {
             Memory.IssuedTaxi = (value is null) ? null : RememberedOf(value);
             _issuedTaxi = value;
+            _issuedTaxiNumber = (value is null) ? null : _lastRequest?.Number;
         }
     }
 
@@ -193,18 +197,26 @@ public sealed class AiAircraftMemo
         Memory.Settle(new InstructionReport(number, success ? ReportKind.Carried : ReportKind.Refused, null), now);
         if (!success)
         {
-            ForgetRefused();
+            ForgetRefused(number);
         }
     }
 
     /// <summary>Keeps the text of the command the desk has just numbered.</summary>
     internal void RememberRequest(AiCommandRequest request) => _lastRequest = request;
 
-    /// <summary>Forgets the taxi the refused command was to bring about; the core has forgotten the intent.</summary>
+    /// <summary>
+    /// Forgets the taxi the refused command was to bring about; the core has settled the intent. The taxi of another command stays: a
+    /// refusal at the end of a delay may come after a newer taxi, or after a standby that followed the taxi.
+    /// </summary>
+    /// <param name="number">The number of the refused command.</param>
     /// <returns>The last command issued for the aircraft; null when there was none.</returns>
-    internal AiCommandRequest? ForgetRefused()
+    internal AiCommandRequest? ForgetRefused(long number)
     {
-        IssuedTaxi = null;
+        if (_issuedTaxiNumber == number)
+        {
+            IssuedTaxi = null;
+        }
+
         return _lastRequest;
     }
 

@@ -203,11 +203,12 @@ public sealed partial class SimulationEngine
         TrackOwner? tunedBefore = aircraft.TunedPosition;
         bool retuned = false;
         DispatchContext fireCtx = BuildDeferredContext(d, aircraft, _ => retuned = true) with { DeferralsSetAside = [survivingDeferrals, toFire] };
-        bool applied = (payload.Blocks.Count > 0) && FireDeferredDispatch(d, payload, aircraft, fireCtx);
+        CommandResult? fired = (payload.Blocks.Count > 0) ? FireDeferredDispatch(d, payload, aircraft, fireCtx) : null;
+        NoteAiFate(d, fired);
         DropUnusedToldToLeaveMark(d, payload, aircraft, retuned);
         // Whatever the result: a refused payload may have applied a transfer ahead of what was refused, and read it back.
         AwaitFiredReadbacks(d, aircraft, readbacksBefore, tunedBefore);
-        if (!applied)
+        if (fired is not { Success: true })
         {
             CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
             CompoundCommand head = HeadAheadOfRefusal(payload);
@@ -320,16 +321,16 @@ public sealed partial class SimulationEngine
     /// <see cref="DeferredDispatch.ActingAs"/>: a pure-track payload to the track engine, a flight-plan or global one to the
     /// scripted route (<see cref="TryApplyScriptedArms"/>) and a pure-coordination one to the coordination handler, mirroring the
     /// preset path, and everything else through <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could
-    /// not apply" warning. Returns false for a refusal.
+    /// not apply" warning.
     /// </summary>
-    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, DispatchContext ctx)
+    private CommandResult FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft, DispatchContext ctx)
     {
         // A pure-track deferred payload (e.g. WAIT 5 SP1 …) has no ApplyCommand arm; route it to
         // the track engine directly, mirroring DispatchSinglePreset. Strip payloads stay on
         // DispatchCompound below — the ApplyCommand strip arm queues them for the host to apply.
         if (TryDispatchImmediateTrackPreset(payload, aircraft, d.ActingAs))
         {
-            return true;
+            return new CommandResult(true, null);
         }
 
         CommandResult deferredResult =
@@ -344,7 +345,7 @@ public sealed partial class SimulationEngine
             EmitTerminal("Warning", aircraft.Callsign, $"[Deferred] could not apply: {deferredResult.Message}");
         }
 
-        return deferredResult.Success;
+        return deferredResult;
     }
 
     /// <summary>The dispatch context a deferral's payload fires under, acting as <see cref="DeferredDispatch.ActingAs"/>.</summary>

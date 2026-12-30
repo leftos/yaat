@@ -115,6 +115,13 @@ public sealed class DeferredDispatch
     /// </summary>
     public ClosedPilotRequest? ClosedRequest { get; set; }
 
+    /// <summary>
+    /// A reaction delay's: the number of the AI controller's instruction it holds, which what becomes of it is reported under
+    /// (<see cref="Simulation.SimulationEngine.NoteAiAccepted"/>); null for any other deferral. Never snapshotted: after a restore the
+    /// AI's memory starts afresh and waits for no earlier number.
+    /// </summary>
+    public long? AiInstructionNumber { get; set; }
+
     public DeferredDispatch(double seconds, CompoundCommand payload)
     {
         RemainingSeconds = seconds;

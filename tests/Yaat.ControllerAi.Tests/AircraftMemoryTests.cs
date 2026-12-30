@@ -172,6 +172,20 @@ public class AircraftMemoryTests
     }
 
     [Fact]
+    public void RefusalOfTheLastInstructionAfterAccepted_ForgetsTheIntent()
+    {
+        var memory = new AircraftMemory();
+        memory.MarkIssued(1, 0, 15);
+        memory.SetIntent(AircraftIntent.PushIssued);
+        memory.Settle(Report(1, ReportKind.Accepted), 1);
+        Assert.Equal(AircraftIntent.PushIssued, memory.Intent);
+
+        memory.Settle(Report(1, ReportKind.Refused), 9);
+
+        Assert.Equal(AircraftIntent.None, memory.Intent);
+    }
+
+    [Fact]
     public void OnlyTheRuleThatIsThinking_KeepsAndEndsItsThinkTime()
     {
         var memory = new AircraftMemory();

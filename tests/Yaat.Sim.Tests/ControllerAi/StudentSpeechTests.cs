@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi;
 using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
@@ -490,7 +491,7 @@ public class StudentSpeechTests
 
         sink.Issue(request);
 
-        Assert.Equal(new AiCommandOutcome(request, false, "not something a student could say"), Assert.Single(sink.DrainOutcomes()));
+        Assert.Equal(new AiCommandOutcome(request, ReportKind.Refused, "not something a student could say"), Assert.Single(sink.DrainOutcomes()));
         Assert.Empty(engine.Scenario!.ActionLog);
         Assert.Null(engine.FindAircraft(AiTestFixture.Callsign)!.Ground.AssignedTaxiRoute);
     }

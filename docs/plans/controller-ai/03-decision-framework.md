@@ -73,7 +73,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 | `RuleFailed` | a rule threw; the tick's commands are dropped, and the brains and the coordination bus cleared (the runway choice stays) |
 
 - **Bounded retry:** a rule may retry a rejected command at most **2** times with pacing backoff;
-  then the aircraft is marked stuck (safety rules still apply) and left alone. An unexpected
+  then the controller gives the aircraft up (`GaveUp`; safety rules still apply) and leaves it alone. An unexpected
   rejection is *the product* for the soak harness — retrying forever would mask bugs.
 - Hosts drain the log: the soak harness turns entries into findings
   ([08](08-detectors-and-findings.md)); live rooms show each as a warning terminal line with initials AI and a timeline bookmark ([controller-ai.md](../../controller-ai.md), Problems the AI notices).
@@ -98,7 +98,7 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
 | `LongWaitRule` | (Ground) a heard taxi request is still without a taxi 300 s after its first ask for a landed arrival off its stand, 600 s for any other aircraft, whatever was answered and whatever the phase (P/CG STAND BY included). A request garbled every time so far does not count; pushback requests are the pushback rule's | the request is answered or dropped, or the aircraft leaves |
 | `HandoffUnacceptedRule` | (radar roles) a handoff to or from the position is pending longer than its auto-accept delay + 60 s (the room's `AutoAcceptDelay` when the student is at either end, else `MinimumAutoAcceptSeconds`, 5 s; a house threshold — §2-1-17.a is qualitative); never for an aircraft on the ground or a live-feed-owned track; a handoff auto-accept withholds (below field + 1,500 ft or coasting) is skipped unless the receiver is CRC-attended (directly or by consolidation) or the student's position | accepted, recalled, or the aircraft leaves |
 | `ConflictAlertInAiJurisdictionRule` | a terminal conflict alert names an aircraft in the position's jurisdiction (one episode per AI position involved) | the engine clears the alert or a controller acknowledges it |
-| `CommandRejected` (service) | the dispatcher rejects an AI command, or the sink refuses it | point event |
+| `CommandRejected` (service) | the dispatcher rejects an AI command, at once or when its reaction delay ends, or the sink refuses it | point event |
 
 ## CA1 notes (2026-09-01)
 
@@ -106,10 +106,10 @@ Result: no every-tick spam, realistic cadence, bounded per-tick work.
   2–8 s from `Pacing.ThinkSeconds` (stateless), and `IssuedThisTick` — one transmission per position
   per tick. `AiRuleScope.TryIssue` is the emission path for a rule outside the core, over the position's `Desk`: it starts the aircraft's think-time clock for the rule (`AiAircraftMemo.
   Observe`), and once the think time and the gap have elapsed issues the request and marks it in flight. An answer to a pilot request goes through `TryAnswer`, which runs the think time from when the request's call was heard and never issues on the tick the rule first notices it.
-- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued}
+- **Memo FSM** (`AiAircraftMemo`): `GroundIntent` {None, PushIssued, TaxiIssued, CrossingRequested, CrossingIssued, HandedToLocal, TaxiInIssued}
   (`HandedToLocal` is not stored: it is read from the core's standing instruction, and setting another intent lets the transfer be made again),
-  `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command whose outcome never arrives counts as
-  rejected), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
+  `InFlight` + `IssuedAtSeconds` + `EffectDeadlineSeconds` (reaction delay + 15 s; a command with no outcome by then counts as
+  rejected; an accepted one has no deadline), `Rejections` / `NextAttemptAtSeconds` (backoff 10 s × rejections) / `GaveUp` (after `MaxRetries` = 2 retries), the
   think-time observation, and the crossing bookkeeping. `AircraftMemos.SettleOutcomes` (shared by the Ground and Local brains) reports the host's outcomes to the desk by instruction
   number before any rule runs. Every intent re-derives from world state after `Reset()`; the accepted cost is timing (a duplicate `CT`).
 - **`CoordinationTimeout`** joins the anomaly kinds: Ground asked a staffed Local for a crossing (one terminal line per bar) and the request

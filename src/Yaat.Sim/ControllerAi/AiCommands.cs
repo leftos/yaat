@@ -1,3 +1,4 @@
+using Yaat.ControllerAi;
 using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.ControllerAi;
@@ -29,13 +30,23 @@ public sealed record AiCommandRequest(
     PilotSpeechText? StandbyWords
 );
 
-/// <summary>What became of an issued command once the host dispatched it.</summary>
-public sealed record AiCommandOutcome(AiCommandRequest Request, bool Success, string? Reason);
+/// <summary>
+/// What became of an issued command. One that waits out the pilot's reaction delay has two outcomes: <see cref="ReportKind.Accepted"/>
+/// when the host dispatched it, and then what became of it.
+/// </summary>
+/// <param name="Request">The command.</param>
+/// <param name="Kind">What became of it.</param>
+/// <param name="Reason">Why it was refused; null for every other outcome.</param>
+public sealed record AiCommandOutcome(AiCommandRequest Request, ReportKind Kind, string? Reason)
+{
+    /// <summary>Whether it was not refused.</summary>
+    public bool Success => Kind != ReportKind.Refused;
+}
 
 /// <summary>
 /// Where brains send commands. The host owns dispatch (the pure engine dispatches synchronously; a live room queues the
-/// request and dispatches it through <c>RoomEngine.SendCommandAsync</c> between ticks) and reports outcomes back
-/// through <see cref="DrainOutcomes"/> on the next AI tick.
+/// request and dispatches it through <c>RoomEngine.SendCommandAsync</c> between ticks) and reports what the dispatch said back
+/// through <see cref="DrainOutcomes"/> on the next AI tick; the fate of a command it reports as accepted comes from the engine.
 /// </summary>
 public interface IAiCommandSink
 {

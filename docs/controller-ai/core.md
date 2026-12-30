@@ -22,6 +22,8 @@ An aircraft standing mid-way along a taxiway is never turned back over the pavem
 
 The host is `Yaat.Sim`: `ControllerAi/Host/` builds the picture, keeps the desk's memory of each aircraft in the memos, and words each instruction.
 
+The host answers each instruction number with an `InstructionReport`. A command that waits out the pilot's reaction delay is reported `Accepted`, then `Carried`, `Refused` or `Dropped` once the delay is over; a refusal then is counted against the retry limit like an immediate one.
+
 A moved rule keeps its class in `Yaat.Sim` as a shell that builds the picture and calls the core, as `HandToDepartureRule`, `HandToLocalRule`, `TaxiRouteProgress`, `RunwayCrossingGate`, `ApproveCrossingRule`, `RunwayClaims`, `RunwayCrossingRule`, `AnswerTaxiOutRule`, `AnswerTaxiInRule`, `TaxiChooser`, `AiCoordinationBus`, the takeoff gate (`Gates/TakeoffGate`) and the landing gate (`Gates/LandingGate`) do.
 
 So does `ReservedTaxiHold`, which keeps the rough route: the core holds a taxi request for a reservation (`Rules/ReservedHold`) and keeps the requests passed over (`Rules/TaxiDeferrals`), and `TaxiChooser` sends each standby.
@@ -48,7 +50,7 @@ BannedSymbols.txt        # What the core may not call: clocks, random draws, mat
 Desks/Desk.cs            # One position's desk for its life: tick start, settling of reports and deadlines, MemoryOf / CanAct / IsStanding / MarkSeen / Notice / NoticeThoughtOver / Forget, paced issue (TryIssue, TryGive for an instruction that does not stand, TryInstruct, TryAnswer (also with an instruction, which does not stand), TryTransmit), Reset
 Desks/Pacing.cs          # A frequency is serial: one transmission per position per tick, a 5 ± 2 s gap drawn from seed, position and transmission count, a 2–8 s per-aircraft think time (FNV-1a on callsign + rule)
 Desks/AircraftIntent.cs  # What a controller last did for an aircraft, and so what it waits to see
-Desks/AircraftMemory.cs  # What one controller remembers of one aircraft: thinking rule, instruction in flight and deadline, awaited numbers, retry ledger (2 retries, backoff, GaveUp), standing instruction, the rules that have seen it, the last intent, the crossing's bar and when it was asked for, the taxi issued and not yet assigned (RememberedTaxi; IssuedRoute gives it to the route check), the taxi request that waits (RememberedStandby) and when the request whose wait never ends was first made; a refusal of the instruction in flight clears the intent
+Desks/AircraftMemory.cs  # What one controller remembers of one aircraft: thinking rule, instruction in flight and deadline, awaited numbers, retry ledger (2 retries, backoff, GaveUp), standing instruction, the rules that have seen it, the last intent, the crossing's bar and when it was asked for, the taxi issued and not yet assigned (RememberedTaxi; IssuedRoute gives it to the route check), the taxi request that waits (RememberedStandby) and when the request whose wait never ends was first made; a refusal of the last instruction issued, in flight or accepted, clears the intent
 Desks/IAircraftMemories.cs  # Where a desk keeps its memories (a host may keep them beside its own data) + AircraftMemories, the plain store
 StandbyCause.cs          # Why a request waits, as far as the crew is told: one aircraft on the route, several, no route that can be put into words, a push off a stand ahead that holds the alley, or not said
 InstructionNumbers.cs    # The counter every position of a run shares

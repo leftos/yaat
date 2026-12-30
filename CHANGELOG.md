@@ -43,6 +43,7 @@
 - After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
 - A pilot at the hold line refuses a takeoff clearance, such as "unable, traffic on final", for traffic blocking the runway or coming toward it.
 - In solo sessions, the tower's own takeoffs, released departures included, wait for earlier wakes and for aircraft cleared on the same or a crossing runway.
+- AI Ground notices when its instruction fails after the pilot's reaction delay, and stops after three tries instead of repeating it.
 
 ## v0.22.2-beta [2026/12/26]
 

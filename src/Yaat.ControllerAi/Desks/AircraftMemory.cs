@@ -40,6 +40,7 @@ internal sealed class AircraftMemory
     private readonly HashSet<string> _seenBy = new(StringComparer.Ordinal);
     private (string Rule, long Number)? _standing;
     private AircraftIntent _intent;
+    private long? _lastIssued;
 
     /// <summary>The rule that is thinking about the aircraft; null when none is.</summary>
     public string? ThinkingRule { get; private set; }
@@ -66,8 +67,9 @@ internal sealed class AircraftMemory
     public bool GaveUp { get; private set; }
 
     /// <summary>
-    /// What was last done for the aircraft. A transfer to the tower counts for as long as it stands. Once the instruction in flight is
-    /// refused it is nothing, whatever that instruction was, and a transfer that stood may be made again.
+    /// What was last done for the aircraft. A transfer to the tower counts for as long as it stands. Once the last
+    /// instruction is refused, at once or after it was accepted, it is nothing, whatever that instruction was, and a transfer that
+    /// stood may be made again.
     /// </summary>
     public AircraftIntent Intent => IsStanding(HandToLocal.RuleName) ? AircraftIntent.HandedToLocal : _intent;
 
@@ -153,6 +155,7 @@ internal sealed class AircraftMemory
     public void MarkIssued(long number, double nowSeconds, double effectWindowSeconds)
     {
         InFlight = number;
+        _lastIssued = number;
         IssuedAtSeconds = nowSeconds;
         DeadlineSeconds = nowSeconds + effectWindowSeconds;
     }
@@ -204,7 +207,8 @@ internal sealed class AircraftMemory
                 break;
             case ReportKind.Refused:
                 StopStanding(report.Number);
-                if (wasInFlight)
+                // An instruction the pilot had accepted is no longer in flight, and what was last done is still its doing.
+                if (report.Number == _lastIssued)
                 {
                     SetIntent(AircraftIntent.None);
                 }

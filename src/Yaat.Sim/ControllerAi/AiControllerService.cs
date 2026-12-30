@@ -55,6 +55,9 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
     /// <summary>The positions a person held on the last tick; the brain of one the AI gets back is reset first.</summary>
     private readonly HashSet<string> _heldByPerson = new(StringComparer.Ordinal);
 
+    /// <summary>The commands that wait out the pilot's reaction delay, by number, until it is known what became of them.</summary>
+    private readonly Dictionary<long, AiCommandRequest> _accepted = [];
+
     /// <summary>
     /// Whether <paramref name="exception"/> was thrown by a brain during <see cref="Tick"/>, so a host can let the room go on
     /// without the tick's AI commands.
@@ -70,20 +73,16 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         ResetReturnedPositions(active);
 
         double now = scenario.ElapsedSeconds;
-        // The outcome of a command to a position a person has since taken is nobody's: its brain is reset before it plays again.
-        List<AiCommandOutcome> outcomes = [.. Sink.DrainOutcomes().Where(outcome => !_heldByPerson.Contains(outcome.Request.From.PositionId))];
-        foreach (AiCommandOutcome outcome in outcomes)
+        List<AiCommandOutcome> outcomes = TakeOutcomes(inputs);
+        foreach (AiCommandOutcome outcome in outcomes.Where(outcome => outcome.Kind == ReportKind.Refused))
         {
-            if (!outcome.Success)
-            {
-                scenario.AiAnomalies.Record(
-                    AiAnomalyKind.CommandRejected,
-                    outcome.Request.From.PositionId,
-                    outcome.Request.Callsign,
-                    now,
-                    $"{outcome.Request.Canonical}: {outcome.Reason}"
-                );
-            }
+            scenario.AiAnomalies.Record(
+                AiAnomalyKind.CommandRejected,
+                outcome.Request.From.PositionId,
+                outcome.Request.Callsign,
+                now,
+                $"{outcome.Request.Canonical}: {outcome.Reason}"
+            );
         }
 
         var jurisdiction = new JurisdictionInputs
@@ -129,6 +128,57 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
         issued.PassTo(Sink);
         TickCount++;
     }
+
+    /// <summary>
+    /// What became of the brains' commands since the last tick. The sink's outcomes come first: a command accepted into a delay of no
+    /// length has fired by now, and its fate counts only once it is known as accepted.
+    /// </summary>
+    private List<AiCommandOutcome> TakeOutcomes(AiTickInputs inputs)
+    {
+        List<AiCommandOutcome> outcomes = [.. Sink.DrainOutcomes()];
+        foreach (AiCommandOutcome outcome in outcomes.Where(outcome => outcome.Kind == ReportKind.Accepted))
+        {
+            _accepted[outcome.Request.Number] = outcome.Request;
+        }
+
+        foreach (InstructionReport fate in inputs.Scenario.AiCommandFates)
+        {
+            if (_accepted.Remove(fate.Number, out AiCommandRequest? request))
+            {
+                outcomes.Add(new AiCommandOutcome(request, fate.Kind, fate.Why));
+            }
+        }
+
+        inputs.Scenario.AiCommandFates.Clear();
+        AddDropped(inputs.Aircraft, outcomes);
+
+        // The outcome of a command to a position a person has since taken is nobody's: its brain is reset before it plays again.
+        foreach (AiCommandRequest request in _accepted.Values.Where(IsOfHeldPosition).ToList())
+        {
+            _accepted.Remove(request.Number);
+        }
+
+        outcomes.RemoveAll(outcome => IsOfHeldPosition(outcome.Request));
+        return outcomes;
+    }
+
+    /// <summary>Adds the accepted commands that no longer wait and never fired: superseded, withdrawn, or gone with their aircraft.</summary>
+    private void AddDropped(IReadOnlyList<AircraftState> aircraft, List<AiCommandOutcome> outcomes)
+    {
+        if (_accepted.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<long> waiting = [.. aircraft.SelectMany(ac => ac.DeferredDispatches).Select(d => d.AiInstructionNumber).OfType<long>()];
+        foreach (long number in _accepted.Keys.Where(number => !waiting.Contains(number)).Order().ToList())
+        {
+            outcomes.Add(new AiCommandOutcome(_accepted[number], ReportKind.Dropped, null));
+            _accepted.Remove(number);
+        }
+    }
+
+    private bool IsOfHeldPosition(AiCommandRequest request) => _heldByPerson.Contains(request.From.PositionId);
 
     /// <summary>
     /// Resets the brain of each position that goes back from a person to the AI: what it remembers of the traffic is from before
@@ -195,6 +245,7 @@ public sealed class AiControllerService(IReadOnlyList<IPositionBrain> brains, IA
     private void ForgetIssued()
     {
         Coordination.Clear();
+        _accepted.Clear();
         foreach (IPositionBrain brain in Brains)
         {
             brain.Reset();

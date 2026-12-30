@@ -454,10 +454,10 @@ A rule that has not moved words its own command. It takes a number from the desk
 |---|---|---|
 | `Accepted` | The pilot has it and has not acted | No longer in flight, now awaited. The retry count is unchanged |
 | `Carried` | It took effect | Retry count cleared |
-| `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared. A refusal of the one in flight clears the last intent |
+| `Refused` | Refused at once or when its delay ended | Counted, backs off, may give up. A newer instruction in flight is not cleared. A refusal of the last one issued, in flight or accepted, clears the last intent |
 | `Dropped` | Superseded or cancelled before it took effect | Neutral |
 
-This is what YAAT-4448 needs: a refusal when the delay ends is a second report on the same number. Until it lands, yaat reports every accepted command as `Carried`, which is today's behaviour.
+A command that waits out the pilot's reaction delay gets two reports on one number: the sink reports `Accepted`, and when the delay ends the engine notes `Carried`, `Refused` or `Dropped` (`SimulationEngine.NoteAiAccepted`, `SimScenarioState.AiCommandFates`), which `AiControllerService` takes on its next tick. An accepted command that no longer waits and never fired is reported `Dropped`. Any other command is reported `Carried` or `Refused` at once.
 
 An instruction with no report at all by its deadline counts as refused. An accepted one has no deadline.
 

@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.ControllerAi;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Brains;
 using Yaat.Sim.Data.Airport;
@@ -32,7 +33,7 @@ public class AircraftMemosTests
         AiCommandRequest issued = Issue(memos, ground, AiTestFixture.Callsign);
         AiCommandRequest foreign = issued with { From = TestAiPositions.OakTower(_zoa) };
 
-        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(foreign, true, null)]));
+        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(foreign, ReportKind.Carried, null)]));
 
         Assert.Same(issued, memos.ByCallsign[AiTestFixture.Callsign].InFlight);
     }
@@ -51,7 +52,7 @@ public class AircraftMemosTests
         AiCommandRequest copy = issued with { };
         Assert.NotSame(issued, copy);
 
-        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(copy, true, null)]));
+        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(copy, ReportKind.Carried, null)]));
 
         Assert.Null(memos.ByCallsign[AiTestFixture.Callsign].InFlight);
         Assert.Equal(0, memos.ByCallsign[AiTestFixture.Callsign].Rejections);
@@ -70,7 +71,7 @@ public class AircraftMemosTests
         AiCommandRequest issued = Issue(memos, ground, AiTestFixture.Callsign);
         AiCommandRequest other = issued with { Number = issued.Number + 1 };
 
-        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(other, true, null)]));
+        memos.SettleOutcomes(Context(Engine(), [], 1, [new AiCommandOutcome(other, ReportKind.Carried, null)]));
 
         Assert.Same(issued, memos.ByCallsign[AiTestFixture.Callsign].InFlight);
     }
@@ -88,7 +89,7 @@ public class AircraftMemosTests
         AiCommandRequest issued = Issue(memos, ground, AiTestFixture.Callsign);
         const double now = 5;
 
-        memos.SettleOutcomes(Context(Engine(), [], now, [new AiCommandOutcome(issued, false, "refused")]));
+        memos.SettleOutcomes(Context(Engine(), [], now, [new AiCommandOutcome(issued, ReportKind.Refused, "refused")]));
 
         Assert.Null(memos.ByCallsign[AiTestFixture.Callsign].InFlight);
         Assert.Equal(now + 10, memos.ByCallsign[AiTestFixture.Callsign].NextAttemptAtSeconds);
@@ -197,7 +198,7 @@ public class AircraftMemosTests
 
         memo.IssuedTaxi = new IssuedTaxi(issued, TaxiDestination.ToRunway("28R"), now, null);
         Assert.Same(issued, Seen());
-        memo.ForgetRefused();
+        memo.ForgetRefused(request.Number);
         Assert.Null(memo.IssuedTaxi);
         Assert.Null(Seen());
 
@@ -233,6 +234,45 @@ public class AircraftMemosTests
 
         Assert.Same(held, memo.IssuedTaxi);
         Assert.Same(issued, Assert.Single(TaxiRouteConflicts.TrafficFor(probe.Scope([asker, other], now), asker, layout)).Route);
+    }
+
+    /// <summary>
+    /// An earlier command refused at the end of its delay leaves the taxi issued since; that taxi's own refusal forgets it, though a
+    /// standby was the last command by then.
+    /// </summary>
+    [Fact]
+    public void RefusalOfAnOlderNumber_KeepsTheNewerTaxi()
+    {
+        Assert.SkipWhen(_zoa is null, "ZOA config not available");
+        SimulationEngine engine = Engine();
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
+        var memos = new AircraftMemos(ground);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(engine.FindAircraft(AiTestFixture.Callsign)!)!;
+        var memo = new AiAircraftMemo { GroundLayout = layout };
+        memos.ByCallsign[AiTestFixture.Callsign] = memo;
+        AiCommandRequest older = Accept(1, "HP");
+        AiCommandRequest taxi = Accept(2, Canonical);
+        var issued = new IssuedTaxi(RouterRoutes.StandToRunway(layout), TaxiDestination.ToRunway("28R"), 2, null);
+        memo.IssuedTaxi = issued;
+        Accept(3, "STBY");
+
+        Report(older, ReportKind.Refused);
+        Assert.Same(issued, memo.IssuedTaxi);
+
+        Report(taxi, ReportKind.Refused);
+        Assert.Null(memo.IssuedTaxi);
+        Assert.Equal(2, memo.Rejections);
+
+        AiCommandRequest Accept(long number, string canonical)
+        {
+            var request = new AiCommandRequest(number, ground, AiTestFixture.Callsign, canonical, new AiIntent("probe", "memo test"), null);
+            memo.MarkIssued(request, number, 15);
+            Report(request, ReportKind.Accepted);
+            return request;
+        }
+
+        void Report(AiCommandRequest request, ReportKind kind) =>
+            memos.SettleOutcomes(Context(engine, [], 5, [new AiCommandOutcome(request, kind, null)]));
     }
 
     private static AiCommandRequest Issue(AircraftMemos memos, AiPositionConfig position, string callsign)
