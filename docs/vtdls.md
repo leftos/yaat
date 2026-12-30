@@ -7,7 +7,7 @@ before changing anything under:
   `TdlsChangeTracker.cs`) and `src/Yaat.Sim/Simulation/SimulationEngine.Tdls.cs` (the tick steps, the spawn hook)
 - `src/Yaat.Server/Simulation/TdlsBroadcaster.cs` (the wire projection and the SignalR pushes)
 - `src/Yaat.Server/Dtos/CrcDtos.Tdls.cs`
-- `src/Yaat.Server/Hubs/TrainingHub.cs` (TDLS hub methods)
+- `src/Yaat.Server/Hubs/TrainingHub.Facilities.cs` (TDLS hub methods)
 - `src/Yaat.Sim/Data/Vnas/ArtccConfig.cs` (TDLS config records)
 - `src/Yaat.Sim/Commands/CanonicalCommandType.cs` (TDLSQ/TDLSS/TDLSW/TDLSDUMP)
 - `src/Yaat.Client.Tdls/` (transport, viewmodels, view)

@@ -46,7 +46,7 @@ Compound syntax:
 
 ### 3. Hub — `TrainingHub.SendCommand`
 
-(`yaat-server: src/Yaat.Server/Hubs/TrainingHub.cs`)
+(`yaat-server: src/Yaat.Server/Hubs/TrainingHub.Commands.cs`)
 
 Resolves the connection's `RoomEngine`, opens a room scope, and delegates to `RoomEngine.SendCommandAsync(connectionId, callsign, command, initials)`.
 

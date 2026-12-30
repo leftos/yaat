@@ -30,7 +30,7 @@ For the subsystem itself, go from the Areas table of [`architecture.md`](../arch
 
 ## Patterns
 
-- **SignalR**: JSON on `/hubs/training`; the client's DTO records are in `src/Yaat.Client.Core/Services/ServerConnection.cs`, the server's methods in `TrainingHub.cs`. Callbacks reach the UI through `Dispatcher.UIThread.Post()`.
+- **SignalR**: JSON on `/hubs/training`; the client's DTO records are in `src/Yaat.Client.Core/Services/ServerConnection.cs`, the server's methods in the `TrainingHub` partials (`Hubs/TrainingHub*.cs`). Callbacks reach the UI through `Dispatcher.UIThread.Post()`.
 - **MVVM**: `[ObservableProperty]` and `[RelayCommand]`; a `_camelCase` field becomes a `PascalCase` property.
 - **NavigationDatabase** is a static singleton. Tests install another one only through `ScopedOverride`.
 - **No dependency injection in the client**: `MainWindow` creates `MainViewModel`.

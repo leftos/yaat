@@ -441,7 +441,7 @@ A feed consumer lists the rooms its user may watch through an authenticated yaat
 
 The desktop client builds the URL (`MainViewModel.BuildTrafficFeedUrl`) for Tools → Copy traffic feed URL (`CopyTrafficFeedUrlCommand`, enabled when connected, the server URL is known and the user is in a room; the window supplies the clipboard through `MainViewModel.ClipboardWriter`).
 
-## `TrainingHub` — the RPC surface (`Hubs/TrainingHub.cs`)
+## `TrainingHub` — the RPC surface (`Hubs/TrainingHub*.cs`)
 
 Identity comes only from the session-token claims (`CallerCid`, `CallerRating`, `CallerArtcc`, `CallerIsTrainingStaffOrInstructor`).
 `CreateRoom` validates the client's `artccId` against `CallerPermittedArtccs` (`ArtccAccessPolicy`: token home ARTCC plus
@@ -450,15 +450,11 @@ and `StartLiveSession` resolves positions in — so a room's ARTCC is always one
 re-checks the canonical scenario's `artccId` against the same set before the rating gate. See
 [vatsim-auth.md](vatsim-auth.md) § ARTCC gate.
 
-A thin hub that resolves the caller to a `RoomEngine` via `ResolveEngine(connectionId)` (`:1340`) — which routes admins
-through their single-room filter and regular clients through `GetRoomForClient` — then opens a `BeginRoomScope` and
-delegates (e.g. `SendCommand`, `:508`). Methods return a failure DTO (e.g. `CommandResultDto(false, "Not in a room")`)
-or early-return rather than throw when the engine resolves to null. The CID auto-join push `RoomAvailableForCid`
-(`:257`/`:281`) notifies a registered SignalR connection when a same-CID sibling makes a room available. The full
-method-string → hub-method catalog and the server→client event catalog are in
-[training-hub-contract.md](training-hub-contract.md) — that doc owns the wire shape; treat the code as source of truth
-over the hand-written lists in yaat-server's `.claude/rules/rooms-commands.md`, which go stale (e.g. `CreateRoom` now takes `kind`,
-`SendCommand` takes `initials`, and `SpawnAircraft`/`DeleteAircraft` are `SendCommand`-routed verbs, not hub methods).
+A thin hub that resolves the caller to a `RoomEngine` via `ResolveEngine(connectionId)` (in `TrainingHub.cs`) — which routes admins through their single-room filter and regular clients through `GetRoomForClient` — then opens a `BeginRoomScope` and delegates (e.g. `SendCommand`, in `TrainingHub.Commands.cs`). Methods return a failure DTO (e.g. `CommandResultDto(false, "Not in a room")`) or early-return rather than throw when the engine resolves to null.
+
+The CID auto-join push `RoomAvailableForCid` (`NotifyCidConnectionsRoomAvailableAsync`) notifies a registered SignalR connection when a same-CID sibling makes a room available.
+
+The full method-string → hub-method catalog and the server→client event catalog are in [training-hub-contract.md](training-hub-contract.md) — that doc owns the wire shape; treat the code as source of truth over the hand-written lists in yaat-server's `.claude/rules/rooms-commands.md`, which go stale (e.g. `CreateRoom` now takes `kind`, `SendCommand` takes `initials`, and `SpawnAircraft`/`DeleteAircraft` are `SendCommand`-routed verbs, not hub methods).
 
 **Scope ERAM entries.** `SendScopeEramEntry` (outside a room it answers `NOT IN A ROOM`) runs under the room gate through `ScopeEramEntryService` (`Hubs/ScopeEramEntryService.cs`): the connection's position (`ResolveIdentity`, its persistent `AS` selection else the student) must be an ERAM sector (`SESSION NOT ACTIVE`, `NOT ADAPTED` otherwise). The entry runs on a headless viewer `CrcClientState`, made per entry over `DetachedWebSocket`, never registered in `CrcClientManager`, and made the viewer by `ActAsScopeViewer`: it acts as that position in the room's ARTCC and `DispatchEramElements` is the same verb switch a CRC message reaches, so validation, feedback and recorded writes are shared. Its records carry `EramEntrySource.Scope` and its terminal echo is `[SCOPE] …`. The wire shape is in [training-hub-contract.md](training-hub-contract.md).
 

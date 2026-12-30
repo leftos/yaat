@@ -1,13 +1,8 @@
 # Training Hub Wire Contract (Client ↔ Server)
 
-> Read this before adding a hub method, adding or changing a DTO field that crosses `/hubs/training`, or wiring a new
-> server→client broadcast. It documents the JSON wire shape between `ServerConnection.cs` (yaat) and `TrainingHub.cs`
-> (yaat-server), the three source-generated JSON contexts, and the one checklist that keeps a new `AircraftUpdated`
-> field from silently never updating. For the server-side internals behind the contract — the hosted tick loop, the
-> `RoomEngine` routing chain, room isolation, and the delta engine — see [server-rooms-and-hub.md](server-rooms-and-hub.md).
-> For one command's full journey through the parser and dispatcher see [command-pipeline.md](command-pipeline.md); for
-> broadcast *timing* see [tick-loop.md](tick-loop.md); for the parallel CRC (MessagePack) protocol see
-> [crc-display-state.md](crc-display-state.md).
+> Read this before adding a hub method, adding or changing a DTO field that crosses `/hubs/training`, or wiring a new server→client broadcast. It documents the JSON wire shape between `ServerConnection.cs` (yaat) and the `TrainingHub` partials (yaat-server), the three source-generated JSON contexts, and the one checklist that keeps a new `AircraftUpdated` field from silently never updating. For the server-side internals behind the contract — the hosted tick loop, the `RoomEngine` routing chain, room isolation, and the delta engine — see [server-rooms-and-hub.md](server-rooms-and-hub.md).
+>
+> For one command's full journey through the parser and dispatcher see [command-pipeline.md](command-pipeline.md); for broadcast *timing* see [tick-loop.md](tick-loop.md); for the parallel CRC (MessagePack) protocol see [crc-display-state.md](crc-display-state.md).
 
 ## Authentication
 
@@ -36,9 +31,7 @@ The two ends live in:
 - **Client** — `src/Yaat.Client.Core/Services/ServerConnection.cs`: every `InvokeAsync` wrapper, every `On<T>` handler
   (wired in `ConnectAsync`), and the client copies of the DTO records (from
   `AircraftDto` on).
-- **Server** — `../yaat-server/src/Yaat.Server/Hubs/TrainingHub.cs` (the hub methods) and
-  `../yaat-server/src/Yaat.Server/Dtos/TrainingDtos.cs` (the server DTO records). The server→client payloads are built by
-  `../yaat-server/src/Yaat.Server/Simulation/DtoConverter.cs` and fanned out by `TrainingBroadcastService.cs`.
+- **Server** — `../yaat-server/src/Yaat.Server/Hubs/TrainingHub*.cs` (the hub methods, one partial class split by area) and `../yaat-server/src/Yaat.Server/Dtos/TrainingDtos.cs` (the server DTO records). The server→client payloads are built by `../yaat-server/src/Yaat.Server/Simulation/DtoConverter.cs` and fanned out by `TrainingBroadcastService.cs`.
 
 ## The `AircraftStateDto` ↔ `AircraftDto` pair (the central trap)
 
@@ -99,7 +92,7 @@ Every row is `ServerConnection` wrapper → the **string literal** passed to `In
 string literal is the contract; the C# method names on either side are cosmetic. **Several string literals diverge from
 both the wrapper name and the hub method's own semantics** — grep for the string, not the method:
 
-| Client wrapper (`ServerConnection.cs`) | Invoke string | Server method (`TrainingHub.cs`) |
+| Client wrapper (`ServerConnection.cs`) | Invoke string | Server method (`TrainingHub`) |
 |---|---|---|
 | `CreateRoomAsync(initials, artccId, kind)` | `CreateRoom` | `CreateRoom(initials, artccId, kind)` — CID/rating from token claims; `artccId` must be a permitted ARTCC (token home + operator grants) or it throws `HubException` |
 | `GetMyPermittedArtccsAsync()` | `GetMyPermittedArtccs` | `GetMyPermittedArtccs()` — home ARTCC first, then operator grants (every vNAS ARTCC under dev auth) |
@@ -200,11 +193,7 @@ see the routing chain in [server-rooms-and-hub.md](server-rooms-and-hub.md). `Cr
 
 ### The "Not in a room" sentinel
 
-Most hub methods resolve the caller's engine via `ResolveEngine(connectionId)` (`TrainingHub.cs:1340`) and, when it
-returns null, **return a failure DTO rather than throw** — e.g. `SendCommand` returns
-`new CommandResultDto(false, "Not in a room")` (`TrainingHub.cs:513`). Setters that return `void`/`Task` simply
-early-return. Clients must check `Success`, not rely on exceptions. `ResolveEngine` also routes admins through their
-single-room filter (`GetAdminFilter`); an admin with no filter set resolves to null.
+Most hub methods resolve the caller's engine via `TrainingHub.ResolveEngine(connectionId)` and, when it returns null, **return a failure DTO rather than throw** — e.g. `TrainingHub.SendCommand` returns `new CommandResultDto(false, "Not in a room")`. Setters that return `void`/`Task` simply early-return. Clients must check `Success`, not rely on exceptions. `ResolveEngine` also routes admins through their single-room filter (`GetAdminFilter`); an admin with no filter set resolves to null.
 
 ### Training staff/instructor gating throws, it doesn't return a failure DTO
 

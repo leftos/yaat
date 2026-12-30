@@ -265,7 +265,7 @@ Against a Development server with `RequireVatsimAuth` off, TowerCab signs in thr
 - Server: `src/Yaat.Server/Auth/*` (`VatsimAuthService`, `VatusaService`, `YaatTokenService`,
   `AuthEndpoints`, `AuthStateStore`, `AuthExchangeStore`, `RefreshTokenRegistry`,
   `TrainingHubAccessRequirement`, `VatsimUser`, `ArtccGrantList`, `ArtccAccessPolicy`), `ServerApp.cs` (JwtBearer +
-  `token_use` gate + forwarded headers + policy wiring + grants load), `Hubs/TrainingHub.cs` (gate + claim reading +
+  `token_use` gate + forwarded headers + policy wiring + grants load), `Hubs/TrainingHub.cs` (gate + claim reading), `Hubs/TrainingHub.Rooms.cs` and `TrainingHub.Scenarios.cs` (
   ARTCC gate), `Simulation/ScenarioLifecycleService.cs` (ARTCC + rating scenario gate), `YaatOptions.cs`,
   `Data/artcc-grants.json`; `Feeds/VatsimRoomListEndpoints.cs` (`GET /feed/rooms`, `VatsimIdentityCache`, `VatsimCallLimiter`),
   `Simulation/TrainingRoomManager.cs` (`ListingArtccOf`, `GetListedRoomInfos`), `Auth/VatsimAuthService.cs` (`VatsimOutage`).
