@@ -1110,6 +1110,8 @@ A `TAXI` whose taxiways do not reach its destination is not refused when one mor
 - **At the end** — the named taxiways stop short of the gate, spot or runway (OAK `RWY 28R TAXI F C HS 33` from OLD1 holds short of B; `TAXI C @OLD1` from C holds short of F, whose run to OLD1 is too long for an implied lead-in). For a runway the missing taxiway chosen is the one whose entry is nearest the threshold.
 - **At the start** — the taxiway the aircraft is on does not reach the first cleared one (N9225L `TAXI D @NEW1` from the E exit: C joins E to D). The aircraft holds short of the missing link on the taxiway it occupies.
 
+A hold comes before the missing taxiway is first driven. When the first cleared taxiway can only be reached by turning back over a taxiway the clearance does not name, the `TAXI` is refused and the aircraft stays where it is: `Unable, route to F from D needs K, not in clearance`. Naming the taxiway the aircraft is on first clears the turn round on it, and an aircraft on a stand, which has to turn to leave it, is not refused for this.
+
 A runway-entry connector that is not a numbered variant of the last cleared taxiway is never implied, so it also ends in this hold. A hold that would fall on runway pavement moves back to the runway's near-side holding position, and the aircraft holds short of the runway there; the response names the runway but still the missing taxiway (SFO `TAXI A2 @B1`: `[Holding short of runway 01L/19R: route to @B1 needs M1, not in clearance]`). When no hold can be placed the `TAXI` is refused, naming the missing taxiway, with the resolver's own reason alongside when it has one: `Unable, route to G from E needs C, not in clearance`.
 
 At the hold the pilot reports `holding short of C at E, request further taxi`. `RES` and `CROSS` are refused there (`holding short of C where the route issued ends — issue a TAXI that includes C`): the route goes no further, so the way on is a new `TAXI` that includes the missing taxiway (`TAXI C D @NEW1`). An `HS C` there keeps the aircraft where it is.
@@ -1134,9 +1136,11 @@ Hints are a best-effort preference — when the geometry only admits the other d
 
 When you taxi to a hold-short point (via context menu or command), the runway is automatically assigned based on the closest threshold. Override with `RWY {id}` if needed.
 
-A `TAXI` clearance does not need to name the taxiway the aircraft is already on. When the cleared taxiways begin with one the aircraft can turn onto directly from its current taxiway, that current taxiway is added to the route automatically — `TAXI W` from W5 routes as `TAXI W5 W`, and `TAXI E RWY 28R` from C routes as `TAXI C E RWY 28R`. The current taxiway appears in the readback only when the route actually drives along it.
+A `TAXI` clearance does not need to name the taxiway the aircraft is already on. When the cleared taxiways begin with one the aircraft can turn onto directly from its current taxiway, or one that lies straight over a runway from it, that current taxiway is added to the route automatically — `TAXI W` from W5 routes as `TAXI W5 W`, `TAXI E RWY 28R` from C routes as `TAXI C E RWY 28R`, and `TAXI F` from D at Oakland routes as `TAXI D F`.
 
-An aircraft whose current taxiway was never set occupies the movement-area taxiway nearest it, within 150 ft — except on a stand, where it occupies none however close a taxiway runs. When the current taxiway and the first cleared taxiway meet only across a runway, the inference does not apply and the runway crossing must still be cleared explicitly.
+The current taxiway appears in the readback only when the route actually drives along it.
+
+An aircraft whose current taxiway was never set occupies the movement-area taxiway nearest it, within 150 ft — except on a stand, where it occupies none however close a taxiway runs. Adding the taxiway does not clear a runway crossing. When the two taxiways lie across a runway with no straight way over between them, nothing is added.
 
 An aircraft that is leaving or has just left a runway is implicitly cleared, when it receives a `TAXI` or `TAXIAUTO`, only past the hold-short bar it leaves that runway by; the same runway met again later on the route is held short of, and like a different runway still requires `CROSS`.
 

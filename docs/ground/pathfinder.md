@@ -81,7 +81,9 @@ A `TAXI`/`TAXIAUTO` command reaches the pathfinder through the command pipeline 
 
       Holding short of K on B, `TAXI A` → `K A`, while `TAXI B T` carries straight on along B. The X leg must join the first cleared taxiway at X's first junction with it, reached from the bar, with no runway hold-short or crossing and no reversal of 150° or more (`HeldShortLegRejection`). A rejected leg falls through to the next start.
    2. **The path as cleared.**
-   3. **The current taxiway prepended** (`aircraft.Ground.CurrentTaxiway`), as a fallback. This applies only when the start node lies on it, the path doesn't already begin with it, and it shares a direct junction with the first cleared taxiway (`SharesDirectJunction`). When the two meet only across a runway it is left to the runway-crossing bridge, so the crossing still needs an explicit clearance.
+   3. **The current taxiway prepended** (`aircraft.Ground.CurrentTaxiway`), as a fallback. This applies only when the start node lies on it, the path doesn't already begin with it, and it meets the first cleared taxiway (`Meets`): at a direct junction (`SharesDirectJunction`), or straight over a runway (`MeetsStraightOverRunway`, so OAK `TAXI F` from D reads as `TAXI D F` over 15/33).
+
+      A pair with no straight-over leg (MIA L11 and M11) is not prepended. The held-short leg of the first start takes a direct junction only.
 
    Before the three starts, `AnchorToFirstClearedTaxiway` moves a start node that is not on the first cleared taxiway to the nearest node on it within 100 ft, when that node is at least as close to the aircraft (a stopped aircraft pushed back onto a parallel taxiway, WJA1521).
 
@@ -419,7 +421,7 @@ After that the destination-aware terminus search can't reach it without a U-turn
 
 So — exactly as the runway case treats the runway hold-short as the de-facto next waypoint — the final transition into a parking/spot/helipad destination replaces the coarse penalty with a **destination-reach probe** (`ProbeParkingReachCost`).
 
-Each junction candidate is scored by the realized cost of resolving the last taxiway to the destination from it (`LocalSearchToJunction` direct-to-dest, else `SelectBestParkingStop` walk+extend, capped at `ProbeStopCandidateCap = 4` stops), returning `TailUnresolvablePenaltyNm` when the destination is not reachable staying on the taxiway from that junction.
+Each junction candidate is scored by the cost of resolving the last taxiway to the destination from it (`LocalSearchToJunction` direct-to-dest, which returns the router's accumulated cost; else `SelectBestParkingStop` walk+extend, which adds the walk's cost to the extension's distance alone, capped at `ProbeStopCandidateCap = 4` stops), returning `TailUnresolvablePenaltyNm` when the destination is not reachable staying on the taxiway from that junction.
 
 The junction from which the gate is admissibly reachable wins (SFO node 46: probe cost ~0.04 nm vs the wrong junction's ~1.4 nm). Bounded to the top level (`enableLookahead`) so it never fires inside a `ProbeTailCost` recursion, and only for the final transition (no meaningful tail) — runway, node, and end-of-taxiway destinations keep the runway anchor / geometric heuristic.
 
@@ -830,7 +832,7 @@ From the movement area a bare gate or spot TAXI routes as before, unconfined, an
 
 ### Incomplete clearances — the route-incomplete hold (issue #461)
 
-The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, after the resolved-route cut and every other recovery, is `ApplyMissingTaxiwayFallbacks`. It handles a clearance whose taxiways do not join up, and it replaced the unconstrained extension retry. It runs two checks, start first.
+The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, after the resolved-route cut and every other recovery, is `ApplyMissingTaxiwayFallbacks`. It handles a clearance whose taxiways do not join up, and it replaced the unconstrained extension retry. It runs two checks, start first. Both, and the turn-back rules below, are in `GroundCommandHandler.MissingTaxiwayHold.cs`.
 
 - **The start** (`CheckStartReachesFirstCleared`). Take the clearance's first taxiway the aircraft is not already on. If the start cannot reach a straight edge of it over edges carrying no uncleared movement-area name (`ReachesTaxiwayWithout`, never along a runway centreline), the missing link X is the first uncleared name on the resolved route, or else on the unconstrained route to that taxiway's nearest node.
 
@@ -845,7 +847,16 @@ The last step of the TAXI failure ladder in `GroundCommandHandler.TryTaxiCore`, 
 
   The filter is sound only while every hard-exclusion search tests just the router's resolved taxiway name (`RouteCostFunction.ResolveTaxiwayName`, which the floods use for edge names too). A new avoided-set search must keep that true, or the filter would drop a candidate the router could have used.
 
-  Each candidate is appended to the path and resolved as usual, so the resolver's destination-reach probe picks the junction. A route that reaches the destination is cut before X (`HoldShortBeforeTaxiway`). A runway destination prefers the X whose entry is nearest the threshold (beyond 100 ft), then the better route (`IsBetterRoute`); a gate or spot prefers the better route. OAK `RWY 28R TAXI F C HS 33` from OLD1 holds short of B.
+  Each candidate is appended to the path and resolved as usual, so the resolver's destination-reach probe picks the junction. A route that reaches the destination is cut before X (`HoldShortBeforeTaxiway`): where it first meets X after the last cleared taxiway, or, when it drives X on the way to that taxiway, before X is first driven. A runway destination prefers the X whose entry is nearest the threshold (beyond 100 ft), then the better route (`IsBetterRoute`).
+
+  A gate or spot prefers the better route. OAK `RWY 28R TAXI F C HS 33` from OLD1 holds short of B.
+
+**No turning back over an uncleared taxiway.** A route turns the aircraft back when it starts at a node behind it, starts off behind it (`TurnBackDeg` off the nose) or reverses on the way (`TurnsBack`). An aircraft that occupies no taxiway, such as one on a stand, is exempt.
+
+- At the start, when the first taxiway ahead is the clearance's very first token, a resolved route that turns back to reach it (`ReachesByTurningBack`) is refused, and so no hold short of X that turns back is placed. Naming the occupied taxiway first clears the turn round on it.
+- At the end, a candidate X needed before the last cleared taxiway whose hold would turn back is dropped. When no route resolved and no other candidate holds, the refusal names the first such X (`TurnBackRefusal`): `Unable, route to F from D needs K, not in clearance`, or `route to <dest> needs K` when the first cleared taxiway ahead meets one the aircraft is on. The aircraft stays where it is.
+
+Before such a refusal, or a hold that stops short of the clearance's first taxiway, a start node off the occupied taxiway is replaced by one on it and the clearance resolved again (`StartOnOccupiedTaxiway`), so a parallel taxiway close by does not change the answer. A rollout keeps its start.
 
 The cut never ends on runway pavement (`KeepOffRunwayPavement`). A taxiway can change name on the runway, so the first node on X can be a centreline or end node (SFO `TAXI A2 @B1` becomes M1 on the 01L threshold). A cut past a runway's near-side bar and short of its far-side bar moves back to that bar, which stays the route's hold, uncleared, and the note then names the runway as the hold's target while still naming X: `Holding short of runway 01L/19R: route to @B1 needs M1, not in clearance` (the runway pair on SFO data). A cut on a centreline with no bar before it leaves nothing to taxi.
 
@@ -1035,5 +1046,7 @@ Both live in `src/Yaat.Sim/Data/Airport/ExplicitPathOptions.cs`.
 | `src/Yaat.Sim/Data/Airport/TaxiStartChooser.cs` | `FirstRoutable`: the first taxi start (`AirportGroundLayout.TaxiStartCandidates`) the caller's resolution routes from, shared by `TryTaxi`, `FOLLOWG`'s planner and the client's route preview. |
 | `src/Yaat.Sim/Data/Airport/TaxiRoute.cs` | Output type: segments, hold-shorts, warnings, implied one-way lanes, destination, current index. |
 | `src/Yaat.Sim/Commands/GroundCommandHandler.cs` | `TryTaxi`/`TryTaxiAuto` entry point. |
+| `src/Yaat.Sim/Commands/GroundCommandHandler.CurrentTaxiway.cs` | The occupied taxiway (`OccupiedTaxiway`) and the taxiway put in front of a clearance (`CurrentTaxiwayPrepend`, `PrependTaxiwayJoiningPath`). |
+| `src/Yaat.Sim/Commands/GroundCommandHandler.MissingTaxiwayHold.cs` | `ApplyMissingTaxiwayFallbacks`: where a route needing an uncleared taxiway is held, and the turn-back refusal. |
 
 **Tooling:** `tools/Yaat.LayoutInspector` with `--fillet-mode standard` to inspect the graph. See `docs/e2e-tdd-issue-debugging.md` for detailed layout-inspector usage.

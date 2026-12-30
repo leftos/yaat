@@ -168,7 +168,7 @@ public sealed class TaxiRepeatedOnTheRunwayTests(ITestOutputHelper output)
     /// bar until a CROSS.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Seconds), 29, 40)]
+    [MemberData(nameof(Seconds), 29, 44)]
     public void GettingClear_OnARouteBackOverTheRunway_TaxiBackByTheExitBar_HoldsShortThere(int second, bool solo)
     {
         if (Exiting("C172", "G") is not { } run)
@@ -192,6 +192,44 @@ public sealed class TaxiRepeatedOnTheRunwayTests(ITestOutputHelper output)
         Assert.Same(hold, run.Aircraft.Phases?.CurrentPhase);
         Send(run, "CROSS 28R");
         TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase);
+    }
+
+    /// <summary>
+    /// Off at G and along C, close beside D: the TAXI back by G is answered alike all along C until the junction with
+    /// G is behind, never "needs D".
+    /// </summary>
+    [Theory]
+    [InlineData("C172", true)]
+    [InlineData("C172", false)]
+    [InlineData("B738", true)]
+    [InlineData("B738", false)]
+    public void RollingAlongC_BesideD_TaxiG_AnswersAlikeEverySecond(string type, bool solo)
+    {
+        List<string> answers = [];
+        for (int second = 36; second <= 43; second++)
+        {
+            if (Exiting("C172", "G") is not { } run)
+            {
+                return;
+            }
+
+            run.Engine.Scenario!.SoloTrainingMode = solo;
+            Send(run, "TAXI C B RWY 28L");
+            Tick(run, second);
+            run.Aircraft.AircraftType = type;
+            CommandResult result = run.Engine.SendCommand(Callsign, "TAXI G RWY 28L");
+            string answer = $"{result.Success} {result.Message}";
+            if (result.Success)
+            {
+                TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
+                answer += $" | {route.TurnAboutShape} {route.ToSummary()}";
+            }
+
+            output.WriteLine($"second {second}: {answer}");
+            answers.Add(answer);
+        }
+
+        Assert.StartsWith("True", Assert.Single(answers.Distinct()), StringComparison.Ordinal);
     }
 
     /// <summary>

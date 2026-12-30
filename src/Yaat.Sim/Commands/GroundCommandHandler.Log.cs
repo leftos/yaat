@@ -164,6 +164,12 @@ internal static partial class GroundCommandHandlerLog
     )]
     internal static partial void TryTaxiStartNodeIsNotOn(this ILogger logger, string callsign, int old, string twy, int @new);
 
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[TryTaxi] {Callsign}: start node {Old} is not on occupied {Twy}; its answer is replaced by the one from on-taxiway node {New}"
+    )]
+    internal static partial void TryTaxiAnswerReplacedFromOccupied(this ILogger logger, string callsign, int old, string twy, int @new);
+
     [LoggerMessage(Message = "[TryTaxi] {Callsign}: refused — {Reason}")]
     internal static partial void TryTaxiRefused2(this ILogger logger, LogLevel level, string callsign, string reason);
 

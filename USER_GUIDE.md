@@ -953,7 +953,7 @@ If the exit is too close to make you get *"unable {taxiway}."*, and if it is alr
 
 With scenario auto-cross on (All runways, or Inactive runways only for the runways outside the active list), other runways on the route are crossed automatically, but the landing runway's own re-crossing (for example OAK 28R's left exit, which crosses 28L) waits for your `CROSS`. A go-around, an exit the pilot gives up, a different exit instruction, or the aircraft stopping with no exit ahead cancels the stored route; `CROSS` is then refused until you issue a new `TAXI`.
 
-**Taxiing from where the aircraft already is.** A `TAXI` clearance need not name the taxiway the aircraft currently occupies — issue just the continuation (`TAXI W` to an aircraft sitting on W5, `TAXI E RWY 28R` to one on C) and the current taxiway is added to the route automatically when it joins the first cleared taxiway directly.
+**Taxiing from where the aircraft already is.** A `TAXI` clearance need not name the taxiway the aircraft currently occupies — issue just the continuation (`TAXI W` to an aircraft sitting on W5, `TAXI E RWY 28R` to one on C) and the current taxiway is added to the route automatically when it joins the first cleared taxiway directly or lies straight over a runway from it (`TAXI F` from D at Oakland reads as `TAXI D F`).
 
 The aircraft is never warned about the taxiway it is already on, and a `TAXI` issued just after a runway exit also clears the aircraft past the hold-short bar it leaves that runway by; the same runway met again later on the route still needs `CROSS`. A route that turns straight back across the runway before the nose reaches that hold line crosses at once, and the response names the crossing. See [Command Reference](COMMANDS.md) for details and the across-a-runway exception.
 
@@ -984,6 +984,8 @@ Routes also never taxi **along** a runway you didn't name in the path — a clea
 An implied lane is named in the readback and flagged `[M1 not in clearance]`; neither exception is ever implied past a runway holding position. When the first taxiway you clear is some way off across the ramp (pushed off B2 onto M5, `TAXI A`), the aircraft taxis the ramp to it on its own, up to 4,000 ft.
 
 When the route you gave falls one taxiway short — `TAXI D @NEW1` to an aircraft on E, where C joins E to D, or `RWY 28R TAXI F C HS 33` from OAK gate OLD1, where B is the way to 28R — the aircraft taxis as far as the clearance goes and **holds short of the missing taxiway**. The echo names it (`[Holding short of C: route to @NEW1 needs C, not in clearance]`), and on arrival the pilot calls "holding short of C at E, request further taxi".
+
+The hold comes before the missing taxiway is first driven. When your first taxiway can only be reached by turning back over one you did not clear, the `TAXI` is refused and the aircraft stays where it is (`Unable, route to F from D needs K, not in clearance`); naming the taxiway it is on first clears the turn, and an aircraft on a stand is not refused for this.
 
 `RES` and `CROSS` don't move it on from there; issue a new `TAXI` that includes the missing taxiway (`TAXI C D @NEW1`). A hold that would land on a runway is moved back to that runway's holding position, and the echo then names the runway but still the missing taxiway (SFO `TAXI A2 @B1`: `[Holding short of runway 01L/19R: route to @B1 needs M1, not in clearance]`). When no hold can be placed at all, the `TAXI` is refused with the taxiway it needs (`Unable, route to G from E needs C, not in clearance`).
 

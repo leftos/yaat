@@ -709,7 +709,7 @@ public sealed record SearchContext(
     /// Looks up the taxiway pairs declared a crossing for <paramref name="layout"/>'s airport from the global
     /// <see cref="NavigationDatabase"/>. Best-effort: empty when no database is initialized or the airport is unconfigured.
     /// </summary>
-    private static IReadOnlyList<CrossingPair> ResolveCrossingPairs(AirportGroundLayout layout)
+    internal static IReadOnlyList<CrossingPair> ResolveCrossingPairs(AirportGroundLayout layout)
     {
         NavigationDatabase? db = NavigationDatabase.InstanceOrNull;
         return db is null ? [] : db.AirportSidecars.GetCrossingPairs(layout.AirportId);

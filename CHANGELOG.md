@@ -11,10 +11,12 @@
 
 ### Changed
 
+- TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
 - After landing, TAXI clears only the exit hold line; in solo or from AI Ground, TAXI from a hold short no longer crosses the runway.
 
 ### Fixed
 
+- TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
 - An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.
 - When a pilot turns out to be unable to follow an instruction they had read back, their request opens again and they call again.

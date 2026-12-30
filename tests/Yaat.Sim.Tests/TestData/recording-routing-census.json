@@ -1729,6 +1729,23 @@
     "Solo": false
   },
   {
+    "File": "oak-taxi-f-from-d-recording.yaat-bug-report-bundle.zip",
+    "Commands": 192,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 66,
+      "FlightPlan": 4,
+      "GhostTrack": 1,
+      "SetActivePosition": 3,
+      "Strip": 116,
+      "TrackOwnership": 1
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 6,
+    "Solo": false
+  },
+  {
     "File": "oak-taxi-resolution-recording.zip",
     "Commands": 166,
     "ByKind": {
