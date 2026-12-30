@@ -97,6 +97,18 @@
       "side": "right",
       "arrivalClass": "cargo",
       "notes": "Cargo without a parking remark vacates right; west-field cargo plots (2, 6, 9, 11, 12) lie left of 28R, so scenario authors give those flights a parking remark."
+    },
+    {
+      "runway": "28L",
+      "side": "right",
+      "arrivalClass": "ga",
+      "notes": "GA arrivals park north of 28R (Signature and the north ramps), so they vacate right, between the runways, and cross 28R only."
+    },
+    {
+      "runway": "28L",
+      "side": "right",
+      "arrivalClass": "cargo",
+      "notes": "Cargo without a parking remark vacates right; west-field cargo plots (2, 6, 9, 11, 12) lie left of 28L, so scenario authors give those flights a parking remark."
     }
   ],
   "cargoOperators": [

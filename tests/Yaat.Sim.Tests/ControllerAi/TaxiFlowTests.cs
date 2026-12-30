@@ -23,6 +23,8 @@ public class TaxiFlowTests
     private const string Asker = "SWA200";
     private const string Pusher = "SWA300";
 
+    private static readonly string[] SfoRunwayEnds = ["1L", "1R", "10L", "10R", "19L", "19R", "28L", "28R"];
+
     private readonly ArtccConfigRoot? _zoa = TestArtccConfig.LoadZoa();
 
     public TaxiFlowTests()
@@ -196,6 +198,103 @@ public class TaxiFlowTests
         }
     }
 
+    /// <summary>A stretch of U for arrivals off runway 30 binds one that stands off it, and no other.</summary>
+    [Theory]
+    [InlineData("30", true)]
+    [InlineData("28R", false)]
+    [InlineData(null, false)]
+    public void StretchOffARunway_BindsOnlyAnArrivalThatLeftThatRunway(string? runwayLeft, bool binds)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        // No other test may have resolved this layout's stretches.
+        AirportGroundLayout layout = TestAirportGroundData.LoadUncached("OAK")!;
+        (AiRuleScope scope, AircraftState arrival) = ArrivalAtW5();
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, layout, TaxiDestination.ToParking("29"))!;
+        var offRunway30 = new AgainstFlowStretch
+        {
+            Runway = "30",
+            Taxiway = "U",
+            From = "W",
+            To = "T",
+            CostNm = 1.0,
+            ArrivalsOnly = true,
+            OffRunway = "30",
+            Source = "test",
+        };
+        IReadOnlySet<(int From, int To)> againstTheFlow = Assert.Single(TaxiFlow.StretchesOf(layout, [offRunway30])).Costed.Moves;
+        Assert.Contains(OnTheMap(routers), againstTheFlow.Contains);
+        if (runwayLeft is not null)
+        {
+            HoldIn(arrival, layout, new HoldingAfterExitPhase(runwayLeft, "W5", null, null));
+        }
+
+        TaxiRoute first = TaxiFlow.FirstChoice(scope, arrival, layout, routers)!;
+
+        if (binds)
+        {
+            Assert.DoesNotContain(OnTheMap(first), againstTheFlow.Contains);
+        }
+        else
+        {
+            Assert.Same(routers, first);
+        }
+    }
+
+    /// <summary>
+    /// SFO keeps an arrival off 28L ahead of its nose: the same jet in the same place, on a stand or off 28R, keeps the router's route
+    /// though it turns the jet about.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetOutAheadOff28L_LeavesAJetOnAStand_AndOneOff28R_AsTheyWere(bool onAStand)
+    {
+        (AiRuleScope scope, AircraftState jet) = SfoNorthSideArrivalTests.AskingOffE();
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, jet, layout, TaxiDestination.ToParking("42-3"))!;
+        Assert.True(SearchStart.TurnsAbout(jet, layout, routers));
+        Assert.False(SearchStart.TurnsAbout(jet, layout, TaxiFlow.FirstChoice(scope, jet, layout, routers)!));
+
+        HoldIn(jet, layout, onAStand ? new AtParkingPhase() : new HoldingAfterExitPhase("28R", "E", null, null));
+
+        Assert.Same(routers, TaxiFlow.FirstChoice(scope, jet, layout, routers));
+    }
+
+    [Fact]
+    public void SetOutAheadOff28L_LeavesARouteToARunway_AsItWas()
+    {
+        (AiRuleScope scope, AircraftState jet) = SfoNorthSideArrivalTests.AskingOffE();
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        List<TaxiRoute> about =
+        [
+            .. SfoRunwayEnds
+                .Select(runway => TaxiInstruction.PreviewAuto(scope, jet, layout, TaxiDestination.ToRunway(runway)))
+                .OfType<TaxiRoute>()
+                .Where(route => SearchStart.TurnsAbout(jet, layout, route)),
+        ];
+
+        Assert.NotEmpty(about);
+        Assert.All(about, routers => AssertTheListChangesNothing(scope, jet, layout, routers));
+    }
+
+    [Theory]
+    [InlineData("B17")]
+    [InlineData("D16")]
+    [InlineData("F7")]
+    public void SetOutAheadOff28L_LeavesARouteThatSetsOutAhead_AsItWas(string stand)
+    {
+        (AiRuleScope scope, AircraftState jet) = SfoNorthSideArrivalTests.AskingOffE();
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, jet, layout, TaxiDestination.ToParking(stand))!;
+        Assert.False(SearchStart.TurnsAbout(jet, layout, routers));
+
+        AssertTheListChangesNothing(scope, jet, layout, routers);
+    }
+
     [Theory]
     [InlineData("29")]
     [InlineData("8")]
@@ -319,6 +418,49 @@ public class TaxiFlowTests
         parked.Ground.ParkingSpot = "29";
         return (new RuleProbe(engine, ground).Scope([parked], engine.Scenario!.ElapsedSeconds), parked);
     }
+
+    /// <summary>
+    /// At the end of a lead-in, nose in, the only way out lies behind: with no way ahead the first choice is the way with the flow, as it is
+    /// without the facility's list, not the router's.
+    /// </summary>
+    [Fact]
+    public void SetOutAheadOff28L_WithNoWayAhead_LeavesTheWayWithTheFlow()
+    {
+        (AiRuleScope scope, AircraftState jet) = SfoNorthSideArrivalTests.AskingOffE();
+        AirportGroundLayout layout = scope.Tick.LayoutFor(jet)!;
+        GroundNode end = GroundNodeOf(layout.FindParkingByName("F21"), "stand F21");
+        IGroundEdge leadIn = Assert.Single(end.Edges);
+        jet.Position = end.Position;
+        jet.TrueHeading = new TrueHeading(GeoMath.BearingTo(leadIn.OtherNode(end).Position, end.Position));
+        HoldIn(jet, layout, new HoldingAfterExitPhase("28L", "E", null, null));
+        int moved = 0;
+        foreach (GroundNode goal in layout.Nodes.Values.Where(node => (node.Type == GroundNodeType.Parking) && (node.Name is not null)))
+        {
+            if (TaxiInstruction.PreviewAuto(scope, jet, layout, TaxiDestination.ToParking(goal.Name!)) is not { Segments.Count: > 0 } routers)
+            {
+                continue;
+            }
+
+            Assert.True(SearchStart.TurnsAbout(jet, layout, routers), goal.Name);
+            AssertTheListChangesNothing(scope, jet, layout, routers);
+            moved += ReferenceEquals(routers, TaxiFlow.FirstChoice(scope, jet, layout, routers)) ? 0 : 1;
+        }
+
+        Assert.NotEqual(0, moved);
+    }
+
+    private static void HoldIn(AircraftState aircraft, AirportGroundLayout layout, Phase phase)
+    {
+        aircraft.Phases = new PhaseList();
+        aircraft.Phases.Add(phase);
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
+    }
+
+    private static void AssertTheListChangesNothing(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute routers) =>
+        Assert.Equal(
+            OnTheMap(TaxiFlow.FirstChoice(scope, aircraft, layout, routers, [])!),
+            OnTheMap(TaxiFlow.FirstChoice(scope, aircraft, layout, routers)!)
+        );
 
     private static List<(int From, int To)> OnTheMap(TaxiRoute route) =>
         [.. route.Segments.Where(segment => segment.FromNodeId >= 0).Select(segment => (segment.FromNodeId, segment.ToNodeId))];

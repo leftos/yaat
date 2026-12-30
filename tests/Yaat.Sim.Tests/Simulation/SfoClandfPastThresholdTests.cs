@@ -96,7 +96,13 @@ public class SfoClandfPastThresholdTests(ITestOutputHelper output)
 
             if (ac.IsOnGround && (phase is LandingPhase or RunwayExitPhase))
             {
-                MaxAlongOnRunwayFt = Math.Max(MaxAlongOnRunwayFt, alongFt);
+                // An exit at the far end can curve on past the end's line once it is clear of the runway's side.
+                double crossTrackFt = GeoMath.SignedCrossTrackDistanceNm(ac.Position, threshold, heading) * GeoMath.FeetPerNm;
+                if (Math.Abs(crossTrackFt) <= RunwayHalfWidthFt)
+                {
+                    MaxAlongOnRunwayFt = Math.Max(MaxAlongOnRunwayFt, alongFt);
+                }
+
                 if ((FirstStopAlongFt is null) && (ac.GroundSpeed < 1.0))
                 {
                     FirstStopAlongFt = alongFt;

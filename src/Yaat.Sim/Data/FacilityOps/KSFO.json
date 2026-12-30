@@ -67,6 +67,9 @@
     { "runway": "28R", "taxiway": "A", "from": "H", "to": "M", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
     { "runway": "28R", "taxiway": "A", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
     { "runway": "28R", "taxiway": "B", "from": "H", "to": "M", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
-    { "runway": "28R", "taxiway": "B", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" }
-  ]
+    { "runway": "28R", "taxiway": "B", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" },
+    { "runway": "28R", "taxiway": "Z", "from": "S", "to": "C", "costNm": 0.8, "arrivalsOnly": true, "offRunway": "28L", "source": "Owner's ruling: off 28L to the north side by B and D" },
+    { "runway": "28R", "taxiway": "K", "from": "B", "to": "C", "costNm": 0.1, "arrivalsOnly": true, "offRunway": "28L", "source": "Owner's ruling: off 28L to the north side by B and D" }
+  ],
+  "setOutAheadOff": [{ "runway": "28L", "side": "left" }]
 }

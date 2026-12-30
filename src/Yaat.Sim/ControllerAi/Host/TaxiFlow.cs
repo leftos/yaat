@@ -4,6 +4,7 @@ using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.ControllerAi.Host;
@@ -23,23 +24,117 @@ internal static class TaxiFlow
     private static readonly ConditionalWeakTable<AirportGroundLayout, Lazy<IReadOnlyList<FlowStretch>>> Cache = [];
 
     /// <summary>
-    /// The first route choice for <paramref name="aircraft"/>: <paramref name="routers"/>, unless it drives a stretch against the flow
-    /// that binds the aircraft; then the cheapest route between its ends on the map with the cost of those stretches added, from where
-    /// <see cref="SearchStart"/> puts it. <paramref name="routers"/> is kept when that search finds none, and when the route it finds would
-    /// turn an aircraft about that the router's does not (a stand's tug turns it, so an aircraft on one is exempt).
+    /// The first route choice for <paramref name="aircraft"/>: the way ahead (<see cref="AheadOffTheRunway"/>) where the facility keeps an
+    /// arrival off its runway to one (<see cref="FacilityOps.SetOutAheadOff"/>), else the way with the flow (<see cref="WithTheFlow"/>).
     /// </summary>
     /// <param name="scope">The rule evaluation, whose runway in use sets the flow.</param>
     /// <param name="aircraft">The aircraft that is to taxi.</param>
     /// <param name="layout">The ground it stands on.</param>
     /// <param name="routers">The router's own route for it; null when there is none.</param>
     /// <returns>The route; null when the router has none.</returns>
-    public static TaxiRoute? FirstChoice(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute? routers)
+    public static TaxiRoute? FirstChoice(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute? routers) =>
+        FirstChoice(scope, aircraft, layout, routers, FacilityOpsDatabase.For(layout.AirportId)?.SetOutAheadOff ?? []);
+
+    /// <summary>The first route choice with the runway sides of <paramref name="setOutAheadOff"/> for those of the facility's file.</summary>
+    /// <param name="scope">The rule evaluation, whose runway in use sets the flow.</param>
+    /// <param name="aircraft">The aircraft that is to taxi.</param>
+    /// <param name="layout">The ground it stands on.</param>
+    /// <param name="routers">The router's own route for it; null when there is none.</param>
+    /// <param name="setOutAheadOff">The runway sides an arrival just off them sets out ahead from.</param>
+    /// <returns>The route; null when the router has none.</returns>
+    internal static TaxiRoute? FirstChoice(
+        AiRuleScope scope,
+        AircraftState aircraft,
+        AirportGroundLayout layout,
+        TaxiRoute? routers,
+        IReadOnlyList<RunwaySide> setOutAheadOff
+    )
     {
         if (routers is not { Segments.Count: > 0 })
         {
             return routers;
         }
 
+        bool keptAhead = setOutAheadOff.Any(off => StandsOff(scope, aircraft, layout, off));
+        return (keptAhead ? AheadOffTheRunway(scope, aircraft, layout, routers) : null) ?? WithTheFlow(scope, aircraft, layout, routers);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> has just left the runway of <paramref name="off"/> as an arrival and stands on its side of the
+    /// centreline: one that left to the other side may have its stand back across the runway, and every way ahead leads round the field.
+    /// </summary>
+    private static bool StandsOff(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, RunwaySide off)
+    {
+        if (
+            !AgainstFlowStretch.IsSameEnd(off.Runway, RunwayLeft(aircraft))
+            || (scope.Tick.NavDb.GetRunway(layout.AirportId, off.Runway) is not { } runway)
+        )
+        {
+            return false;
+        }
+
+        var end = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        double rightNm = GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, end, runway.TrueHeading);
+        return (off.Side == ExitSide.Right) == (rightNm > 0.0);
+    }
+
+    /// <summary>
+    /// The runway end <paramref name="aircraft"/> has just left as an arrival, while it still stands where it stopped off it; null once it
+    /// has been taxied on, and for any other aircraft.
+    /// </summary>
+    private static string? RunwayLeft(AircraftState aircraft) => (aircraft.Phases?.CurrentPhase as HoldingAfterExitPhase)?.RunwayId;
+
+    /// <summary>
+    /// The cheapest route to the stand, spot or helipad <paramref name="routers"/> ends at that does not make its first move, with the cost
+    /// of the stretches that bind the aircraft; null when <paramref name="routers"/> does not turn the aircraft about, and when every other
+    /// route does too.
+    /// </summary>
+    private static TaxiRoute? AheadOffTheRunway(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute routers)
+    {
+        int goal = routers.Segments[^1].ToNodeId;
+        if (
+            !SearchStart.TurnsAbout(aircraft, layout, routers)
+            || !layout.Nodes.TryGetValue(goal, out GroundNode? end)
+            || !AgainstFlowStretch.EndsAnArrival(end)
+        )
+        {
+            return null;
+        }
+
+        TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
+        var start = SearchStart.From(aircraft, layout, routers, first);
+        // An arrival stops beside a map node, not in mid-edge, and then nothing holds the start to one way.
+        SearchStart ahead = start with
+        {
+            NotFirst = start.NotFirst ?? (first.FromNodeId, first.ToNodeId),
+        };
+        List<FlowStretch> binding = Binding(scope, aircraft, layout, first.Edge.Edge, end);
+        TaxiRoute? route = ahead.Search(aircraft, layout, WithTheCostsOf(binding, goal));
+        if (route is null)
+        {
+            Log.NoRouteAhead(aircraft.Callsign, ahead.NodeId, goal);
+        }
+        else
+        {
+            Log.SetsOutAhead(aircraft.Callsign, ahead.NodeId, goal);
+        }
+
+        return route;
+    }
+
+    /// <summary>
+    /// <paramref name="routers"/>, unless it drives a stretch against the flow that binds the aircraft; then the cheapest route between
+    /// its ends on the map with the cost of those stretches added, from where <see cref="SearchStart"/> puts it. <paramref name="routers"/>
+    /// is kept when that search finds none, and when the route it finds would turn an aircraft about that the router's does not (a stand's
+    /// tug turns it, so an aircraft on one is exempt).
+    /// </summary>
+    /// <param name="scope">The rule evaluation, whose runway in use sets the flow.</param>
+    /// <param name="aircraft">The aircraft that is to taxi.</param>
+    /// <param name="layout">The ground it stands on.</param>
+    /// <param name="routers">The router's own route for it.</param>
+    /// <returns>The route.</returns>
+    private static TaxiRoute WithTheFlow(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute routers)
+    {
         IReadOnlyList<FlowStretch> stretches = StretchesOf(layout);
         if (!stretches.Any(stretch => Drives(routers, stretch)))
         {
@@ -48,7 +143,7 @@ internal static class TaxiFlow
 
         TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
         int goal = routers.Segments[^1].ToNodeId;
-        List<FlowStretch> binding = Binding(scope, layout, stretches, first.Edge.Edge, layout.Nodes[goal]);
+        List<FlowStretch> binding = Binding(scope, aircraft, layout, first.Edge.Edge, layout.Nodes[goal]);
         if (!binding.Any(stretch => Drives(routers, stretch)))
         {
             return routers;
@@ -153,13 +248,13 @@ internal static class TaxiFlow
         route.Segments.Exists(segment => stretch.Costed.Moves.Contains((segment.FromNodeId, segment.ToNodeId)));
 
     /// <summary>
-    /// The stretches of a runway in use whose scope covers a route to <paramref name="goal"/>, less those that let an aircraft starting on
-    /// <paramref name="firstEdge"/> drive them.
+    /// The stretches of a runway in use whose scope covers the aircraft's route to <paramref name="goal"/>, less those that let an aircraft
+    /// starting on <paramref name="firstEdge"/> drive them.
     /// </summary>
     private static List<FlowStretch> Binding(
         AiRuleScope scope,
+        AircraftState aircraft,
         AirportGroundLayout layout,
-        IReadOnlyList<FlowStretch> stretches,
         IGroundEdge firstEdge,
         GroundNode goal
     )
@@ -170,13 +265,15 @@ internal static class TaxiFlow
         }
 
         HashSet<string> inUse = [.. decision.DepartureRunways.Concat(decision.ArrivalRunways).Select(RunwayIdentifier.NormalizeDesignator)];
+        string? runwayLeft = RunwayLeft(aircraft);
         return
         [
-            .. stretches.Where(stretch =>
-                inUse.Contains(RunwayIdentifier.NormalizeDesignator(stretch.Known.Runway))
-                && stretch.Known.ScopeCovers(goal)
-                && !stretch.Known.ExceptFrom.Any(firstEdge.MatchesTaxiway)
-            ),
+            .. StretchesOf(layout)
+                .Where(stretch =>
+                    inUse.Contains(RunwayIdentifier.NormalizeDesignator(stretch.Known.Runway))
+                    && stretch.Known.ScopeCovers(goal, runwayLeft)
+                    && !stretch.Known.ExceptFrom.Any(firstEdge.MatchesTaxiway)
+                ),
         ];
     }
 
@@ -201,6 +298,19 @@ internal static partial class TaxiFlowLog
         Message = "One-way flow at {Airport}: {Taxiway} from {From} to {To} is not on the airport map; the stretch binds nobody"
     )]
     internal static partial void StretchDoesNotResolve(this ILogger logger, string airport, string taxiway, string from, string to);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: the router's route turns it about off its runway; it sets out ahead from node {Start} to node {Goal}"
+    )]
+    internal static partial void SetsOutAhead(this ILogger logger, string callsign, int start, int goal);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "{Callsign}: the router's route turns it about off its runway, and no other route from node {Start} to node {Goal} "
+            + "sets out ahead"
+    )]
+    internal static partial void NoRouteAhead(this ILogger logger, string callsign, int start, int goal);
 
     [LoggerMessage(
         Level = LogLevel.Debug,

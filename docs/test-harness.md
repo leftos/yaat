@@ -679,8 +679,7 @@ Run it: `pwsh tools/gate.ps1 -Log .tmp/test.log -TimeoutSeconds 30 -Slot heavy -
   failures, unlike the shipping app). Client.UI's redirects `YAAT_APPDATA_DIR` to a PID-marked temp dir. **Any project touching
   `UserPreferences`/`AppLog`/`MainViewModel`/per-user cache MUST have the `YAAT_APPDATA_DIR` initializer** or it corrupts the developer's
   real state.
-- **`EnsureInitialized()` re-sets the nav DB on *every* call**, not just the first, because parser tests swap in a synthetic
-  `NavigationDatabase.ForTesting()` and a later real-data test would otherwise inherit it.
+- **A scenario-JSON `OnFinal`/`OnRunway` aircraft's runway is at `airportId`, else the filed departure:** an SFO arrival from elsewhere needs `"airportId": "SFO"`, or never appears.
 - **`SimLog` swallows everything by default** (`NullLoggerFactory`). Use `SimLogBuilder.CreateForTest(output).EnableCategory(...)
   .InitializeSimLog()` (which uses `InitializeForTest`, scoped — not `Initialize`, which poisons the process-wide static for parallel
   tests) and run the project as a process with `--show-live-output on` (see [Running tests](#running-tests)).

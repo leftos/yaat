@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
 
 namespace Yaat.Sim.ControllerAi.Knowledge;
 
@@ -42,11 +43,26 @@ public sealed class FacilityOps
     [JsonPropertyName("againstTheFlow")]
     public List<AgainstFlowStretch> AgainstTheFlow { get; init; } = [];
 
+    /// <summary>The sides of a runway from which an arrival just off it never turns about while another way to its stand is ahead.</summary>
+    [JsonPropertyName("setOutAheadOff")]
+    public List<RunwaySide> SetOutAheadOff { get; init; } = [];
+
     public RunwayConfiguration? Configuration(string name) =>
         RunwayConfigurations.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The named configuration's runway sets at <paramref name="airportId"/> (FAA or ICAO form), or null.</summary>
     public ConfigurationRunways? RunwaysAt(string configurationName, string airportId) => Configuration(configurationName)?.RunwaysAt(airportId);
+}
+
+/// <summary>One side of a runway, seen along the landing direction of one of its ends.</summary>
+public sealed class RunwaySide
+{
+    /// <summary>The runway end landed on.</summary>
+    [JsonPropertyName("runway")]
+    public required string Runway { get; init; }
+
+    [JsonPropertyName("side")]
+    public required ExitSide Side { get; init; }
 }
 
 /// <summary>
@@ -121,17 +137,40 @@ public sealed class AgainstFlowStretch
     [JsonPropertyName("toRunway")]
     public string? ToRunway { get; init; }
 
+    /// <summary>
+    /// The runway end whose arrivals, still where they stopped off it, the stretch binds, and no one else; null when it binds wherever the
+    /// aircraft came from.
+    /// </summary>
+    [JsonPropertyName("offRunway")]
+    public string? OffRunway { get; init; }
+
     [JsonPropertyName("source")]
     public required string Source { get; init; }
 
+    /// <summary>Whether <paramref name="goal"/> is where an arrival's taxi ends: a parking, a spot or a helipad.</summary>
+    /// <param name="goal">The node a route ends at.</param>
+    /// <returns>False for a runway's bar and any other node.</returns>
+    internal static bool EndsAnArrival(GroundNode goal) => goal.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad;
+
     /// <summary>
-    /// Whether <see cref="ArrivalsOnly"/> and <see cref="ToRunway"/> let the stretch bind a route that ends at <paramref name="goal"/>; a
-    /// stretch with neither binds them all.
+    /// Whether <see cref="ArrivalsOnly"/>, <see cref="ToRunway"/> and <see cref="OffRunway"/> let the stretch bind a route that ends at
+    /// <paramref name="goal"/>; a stretch with none of them binds them all.
     /// </summary>
     /// <param name="goal">The node the route ends at.</param>
-    internal bool ScopeCovers(GroundNode goal) =>
+    /// <param name="runwayLeft">The runway end the aircraft has just left as an arrival; null for any other aircraft.</param>
+    /// <returns>False when one of the three leaves the route out.</returns>
+    internal bool ScopeCovers(GroundNode goal, string? runwayLeft) => CoversGoal(goal) && ((OffRunway is not { } off) || IsSameEnd(off, runwayLeft));
+
+    /// <summary>Whether two designators name one runway end, however each writes a leading zero.</summary>
+    /// <param name="end">A runway end.</param>
+    /// <param name="other">The other; null names none.</param>
+    /// <returns>False when <paramref name="other"/> is null.</returns>
+    internal static bool IsSameEnd(string end, string? other) =>
+        (other is not null) && (RunwayIdentifier.NormalizeDesignator(end) == RunwayIdentifier.NormalizeDesignator(other));
+
+    private bool CoversGoal(GroundNode goal) =>
         ArrivalsOnly
-            ? goal.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad
+            ? EndsAnArrival(goal)
             : (ToRunway is not { } runway) || ((goal.Type == GroundNodeType.RunwayHoldShort) && (goal.RunwayId is { } bar) && bar.Contains(runway));
 }
 

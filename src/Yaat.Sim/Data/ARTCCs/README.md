@@ -491,7 +491,7 @@ The Airport Editor writes entries here: select a stand, set its Gate area sectio
 
 An entry with a blank area, no stands, a blank stand, a `*` anywhere but at a stand's end, or a `{n}` in a stand whose area has none warns and is skipped. A `maxAdg` that is not I to VI warns and is ignored: the area loads without it. An `airlines` code that is not three letters warns (`airlines[<j>] '<code>' is not a three-letter operator, skipping`) and is skipped: the area still loads. The first matching area wins; an area no entry matches gives no side. `TAXI … @GATE` and `TAXIAUTO @GATE` with an area-only remark use the same match to pick a free stand in the area that fits the aircraft type (the whole area when none fits); an area no entry matches, or one whose stands are all taken, refuses the command.
 
-SFO sets 28R GA and cargo arrivals to exit right. West-field cargo plots (2, 6, 9, 11, 12) lie left of 28R, so scenario authors give those flights a parking remark.
+SFO sends GA and cargo arrivals on 28L and 28R out to the right. West-field cargo plots (2, 6, 9, 11, 12) lie left of both, so authors give them a parking remark.
 
 ### `exitCapacity`
 

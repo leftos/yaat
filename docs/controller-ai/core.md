@@ -12,6 +12,8 @@ While they serve a request they ask the host through `ITaxiAnswerHost`, which `H
 
 The first choice is the router's route (`Host/TaxiFlow`). When that route drives a stretch against the one-way flow of a runway in use ([facility-ops-knowledge.md](../facility-ops-knowledge.md)), the same ends on the map are searched once more with the stretches' cost added. The router's route is kept when that search finds none, and when the route found would turn the aircraft about as it sets out and the router's would not (one on a stand is exempt: its tug turns it); a Debug line says which.
 
+Before that, the facility file's `setOutAheadOff` is read. An arrival still holding where it left a listed runway end, on the listed side, whose router's route to a stand, spot or helipad would turn it about, is searched again from a node ahead, with the move back forbidden and the binding stretches' cost added (`TaxiFlow`, `AheadOffTheRunway`). When no such route exists, the flow choice above applies; a Debug line says which.
+
 A held push judges an arrival, and a departure, by the same choice (`ReservedTaxiHold`). A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not read the flow.
 
 An aircraft may stand between map nodes, so that its route starts off the map. The flow search, and a reroute of such a route, set out as `Host/SearchStart` says: from a map node, with the leg from the aircraft put back in front of the route found, unless `TaxiApproachLeg.Prepend` refuses that leg for the way the route leaves the node.

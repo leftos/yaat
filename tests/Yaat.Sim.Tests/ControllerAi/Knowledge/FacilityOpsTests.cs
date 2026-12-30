@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.ControllerAi.Knowledge;
 using Yaat.Sim.Data;
+using Yaat.Sim.Phases;
 
 namespace Yaat.Sim.Tests.ControllerAi.Knowledge;
 
@@ -192,6 +193,39 @@ public class FacilityOpsTests
         );
         Assert.All(ops.AgainstTheFlow, s => Assert.StartsWith("Owner's ruling", s.Source));
     }
+
+    [Fact]
+    public void Ksfo_KeepsArrivalsOff28LAhead_AndPricesTwoStretchesForThem()
+    {
+        FacilityOps ops = FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KSFO.json"), Navigation);
+
+        Assert.Equal([("28L", ExitSide.Left)], ops.SetOutAheadOff.Select(off => (off.Runway, off.Side)));
+        Assert.Equal(
+            [("Z", "S", "C", 0.8, true, "28L"), ("K", "B", "C", 0.1, true, "28L")],
+            ops.AgainstTheFlow.Where(s => s.OffRunway is not null).Select(s => (s.Taxiway, s.From, s.To, s.CostNm, s.ArrivalsOnly, s.OffRunway!))
+        );
+    }
+
+    [Fact]
+    public void AFileWithoutTheFieldsForArrivals_KeepsNoneAhead_AndBindsWhereverTheyLanded()
+    {
+        FacilityOps ops = FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KOAK.json"), Navigation);
+
+        Assert.Empty(ops.SetOutAheadOff);
+        Assert.All(ops.AgainstTheFlow, stretch => Assert.Null(stretch.OffRunway));
+    }
+
+    [Theory]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"runway\": \"28X\", \"side\": \"left\"", "Off[].runway: KSFO has no runway 28X")]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"runway\": \"\", \"side\": \"left\"", "setOutAheadOff[].runway is missing")]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"side\": \"left\"", "'runway'")]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"runway\": \"28L\"", "'side'")]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"runway\": \"28L\", \"side\": \"port\"", "ExitSide")]
+    [InlineData("\"runway\": \"28L\", \"side\": \"left\"", "\"runway\": \"28L\", \"side\": 7", "setOutAheadOff[].side 7 is neither")]
+    [InlineData("\"offRunway\": \"28L\"", "\"offRunway\": \"28X\"", "[28R Z].offRunway: KSFO has no runway 28X")]
+    [InlineData("\"offRunway\": \"28L\"", "\"offRunway\": \"\"", "[28R Z].offRunway is missing")]
+    public void AWrongRunwayAnArrivalLeft_FailsToLoad(string find, string replaceWith, string expectedError) =>
+        AssertFailsToLoad(Broken(KsfoJson, find, replaceWith), expectedError);
 
     [Fact]
     public void AMissingDirectory_IsNoKnowledge_NotAnError() =>

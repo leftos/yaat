@@ -137,6 +137,7 @@ public static class FacilityOpsValidator
             ValidateStretch(errors, ops, stretch, navigation);
         }
 
+        ValidateSetOutAheadOff(errors, ops, navigation);
         return errors;
     }
 
@@ -394,6 +395,19 @@ public static class FacilityOpsValidator
         ValidateStretchScope(errors, ops, stretch, where, navigation);
     }
 
+    private static void ValidateSetOutAheadOff(List<string> errors, FacilityOps ops, NavigationDatabase navigation)
+    {
+        foreach (RunwaySide off in ops.SetOutAheadOff)
+        {
+            RequireRunway(errors, ops, off.Runway, "setOutAheadOff[].runway", navigation);
+            // The enum's converter refuses an unknown word but takes any number.
+            if (!Enum.IsDefined(off.Side))
+            {
+                errors.Add($"setOutAheadOff[].side {off.Side} is neither left nor right");
+            }
+        }
+    }
+
     private static void ValidateStretchScope(
         List<string> errors,
         FacilityOps ops,
@@ -402,6 +416,11 @@ public static class FacilityOpsValidator
         NavigationDatabase navigation
     )
     {
+        if (stretch.OffRunway is { } left)
+        {
+            RequireRunway(errors, ops, left, $"{where}.offRunway", navigation);
+        }
+
         if (stretch.ToRunway is not { } runway)
         {
             return;
@@ -413,6 +432,15 @@ public static class FacilityOpsValidator
             errors.Add($"{where} binds arrivals only and departures to {runway}: nobody");
         }
 
+        if (!string.IsNullOrWhiteSpace(runway) && (navigation.GetRunway(ops.AirportId, runway) is null))
+        {
+            errors.Add($"{where}: {ops.AirportId} has no runway {runway}");
+        }
+    }
+
+    private static void RequireRunway(List<string> errors, FacilityOps ops, string runway, string where, NavigationDatabase navigation)
+    {
+        RequireText(errors, runway, where);
         if (!string.IsNullOrWhiteSpace(runway) && (navigation.GetRunway(ops.AirportId, runway) is null))
         {
             errors.Add($"{where}: {ops.AirportId} has no runway {runway}");
