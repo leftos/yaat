@@ -91,7 +91,7 @@ KSFO's order is 28/01 (`SFOW`), 28/28, 19/10 (`SFOE`), 19/19, 10/10, 01/01. Its 
 
 An `againstTheFlow` entry names a stretch of `taxiway` between its junctions with `from` and `to` that costs a route `costNm` extra each time it enters it driving from `from` toward `to`, while `runway` is in use for departures or arrivals. The other way is the flow. It is a cost, never a ban.
 
-AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai.md](controller-ai.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
+AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai/core.md](controller-ai/core.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
 
 An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free. A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
 

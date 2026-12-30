@@ -591,7 +591,7 @@ Notes on single steps:
 - **The crossing-runway rows** are built (`Host/{CrossingTrafficRows, CrossingPrecedingRows, CrossingWakeRows}`), and an open gate names the traffic to tell (`GateResult.TrafficToTell`). No controller calls the takeoff gate yet.
 - **The landing gate** is built in the core (`Runways/{LandingGate, LandingTraffic}`) for same-runway traffic, traffic from the other end and crossing claims. The `Yaat.Sim` rows (`Gates/LandingGate`, `Host/LandingRows`) are built without the arrivals ahead in the air (YAAT-4524). Traffic on crossing runways and full core alert are not built, and nothing calls it.
 - **Steps 5, 8 and 9** are the largest. Split one at its listed halves if its brief runs past the limit.
-- Each step updates the File map in [controller-ai.md](../../controller-ai.md). Step 1 adds the project to the layers in `architecture.md`.
+- Each step updates the File maps in [core.md](../../controller-ai/core.md), [host.md](../../controller-ai/host.md) and [rules-and-gates.md](../../controller-ai/rules-and-gates.md). Step 1 adds the project to the layers in `architecture.md`.
 
 ### When the waiting rules resume
 

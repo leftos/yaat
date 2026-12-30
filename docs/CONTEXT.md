@@ -1568,7 +1568,7 @@ The list of a position's rules in the order they run, which the core is to hold:
 The in-memory record of what AI positions have asked of and approved for each other, standing in for the interphone: AI Ground's runway-crossing requests and AI Local's approvals (`AiCoordinationBus`, the host's shell over the **Crossing ledger**). Unrelated to the STARS coordination channels of the RD lists.
 
 **Core (controller AI)**:
-`Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai.md).
+`Yaat.ControllerAi`, the part of the controller AI that decides from the picture and answers with instructions, and references nothing of `Yaat.Sim` (docs/controller-ai/core.md).
 
 **Desk**:
 One controller's clock, frequency pacing and memory of each aircraft, with the numbering of what it says; it lasts as long as the position and its rules keep no state of their own (`Desk`).

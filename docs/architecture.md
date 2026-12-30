@@ -10,7 +10,7 @@ Per-file detail lives in each subsystem doc's `## File map`, listed in [README.m
 
 | Area | A task in it | Subsystem docs |
 |------|--------------|----------------|
-| [Controller AI](architecture/controller-ai.md) | A rule of the AI that staffs open positions | [controller-ai](controller-ai.md), [facility-ops-knowledge](facility-ops-knowledge.md) |
+| [Controller AI](architecture/controller-ai.md) | A rule of the AI that staffs open positions | [controller-ai](controller-ai.md), [controller-ai/core](controller-ai/core.md), [controller-ai/host](controller-ai/host.md), [controller-ai/rules-and-gates](controller-ai/rules-and-gates.md), [facility-ops-knowledge](facility-ops-knowledge.md) |
 | [Tooling and automation](architecture/tooling-and-automation.md) | Repo scripts, the automation pipe, logging, test harness, Discord | [repo-files-and-tools](repo-files-and-tools.md), [test-harness](test-harness.md), [logging](logging.md) |
 | [Pilot and speech](architecture/pilot-and-speech.md) | What a simulated pilot says, or how push-to-talk is understood | [solo-training-pilot-speech](solo-training-pilot-speech.md), [pilot-phraseology](pilot-phraseology.md), [speech-recognition-pipeline](speech-recognition-pipeline.md) |
 | [Scope input](architecture/scope-input.md) | A Scope entry, toolbar button, profile or preference | [radar-rendering](radar-rendering.md) |

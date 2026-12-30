@@ -492,7 +492,7 @@ The caller settles the route first with `GroundCommandHandler.SettleRunwayCrossi
 
 It throws `ArgumentException` for a `TAXI` it would word when the context has no `TaxiRoute`, and for a `CT` naming a position when the context has no `ContactTarget` or one with another callsign.
 
-A standby's reason is made as a `SaidReason` in its coded, written and spoken forms ([controller-ai.md](controller-ai.md)). `SaidReason.Of` takes the coded text and a `StandbyReason`, whose written and spoken words come from `ControllerWords.Reason`.
+A standby's reason is made as a `SaidReason` in its coded, written and spoken forms ([controller-ai/host.md](controller-ai/host.md)). `SaidReason.Of` takes the coded text and a `StandbyReason`, whose written and spoken words come from `ControllerWords.Reason`.
 
 In words, traffic is its airline's telephony, else its model or manufacturer (`AirlinerModelNames.TypeWords`: `737`, "seven thirty-seven", §2-4-21.b), with `heavy` or `super`; a pushback reason says `company` or the airline before the type. Traffic nothing names is just `traffic`.
 
@@ -566,7 +566,7 @@ Pilot/ClauseVerbalization.cs # Record struct: one readback clause as VerbalizeCl
 Pilot/ApproachReadbackName.cs  # Static: an approach's readback name, type and variant before the runway ("ILS runway two eight right", "RNAV Zulu runway 28R"); from a typed id (ForShorthand), a resolved CifpApproachProcedure (ForProcedure), an id's type-and-runway (TypeAndRunway, the on-final check-in) or a circling id (ForCirclingId, "VOR Alpha"; also `PhraseologyVerbalizer.SpellApproach`). Shared by the CAPP/JAPP/PTAC readbacks, EAPP and PilotResponder.SpokenApproachName.
 Pilot/ControllerSpeech.cs      # Static: Say(ParsedCommand, ControllerSpeechContext) → PilotSpeechText?, an AI controller's words for a command it issued (The controller's words): maps the command to a Yaat.Phraseology item, which ControllerWords words
 Pilot/ControllerSpeechContext.cs # Record: what Say needs beyond the command; ControllerTaxiRoute (settled route, UnsaidBars, unnamed runway end) and ControllerContactTarget
-ControllerAi/Host/TransmissionWords.cs # Static: For(engine, AiCommandRequest) → the words for a command before it is dispatched (controller-ai.md)
+ControllerAi/Host/TransmissionWords.cs # Static: For(engine, AiCommandRequest) → the words for a command before it is dispatched (controller-ai/host.md)
 Pilot/AirlinerModelNames.cs    # Static: TypeWords, the model a controller names an airliner by (Yaat.Phraseology's AirlinerModels), else the manufacturer
 Pilot/PilotResponder.cs        # Static: BuildReadback(CompoundCommand, AircraftState) → PilotSpeechText? (compact terminal + spoken TTS) for solo-training mode.
 Pilot/TrafficName.cs           # Record: how other traffic is named, by airline or type plus heavy or super, in its coded ("HAL heavy"), written ("Hawaiian heavy") and spoken forms. Shared by the give-way read-back and AI Ground's standby reasons (GroundTrafficSaid, PushOffStandRule); its written and spoken forms come from Yaat.Phraseology's TrafficWords. Its airline words also name ControllerSpeech's callsign, and AirlinerModelNames falls back to its manufacturer words
