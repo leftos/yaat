@@ -19,7 +19,7 @@ namespace Yaat.Client.Views.Ground;
 /// <summary>
 /// SkiaSharp canvas that renders airport ground layout with aircraft positions.
 /// </summary>
-public sealed class GroundCanvas : MapCanvasBase, IDisposable
+public sealed partial class GroundCanvas : MapCanvasBase, IDisposable
 {
     public static readonly StyledProperty<GroundLayoutDto?> LayoutProperty = AvaloniaProperty.Register<GroundCanvas, GroundLayoutDto?>(
         nameof(Layout)

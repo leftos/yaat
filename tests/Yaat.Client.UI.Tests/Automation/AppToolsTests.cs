@@ -57,7 +57,6 @@ public sealed class AppToolsTests : AutomationHostFixture
 
     /// <summary>The centre of the facility area <see cref="ScopeReady"/> loads, where the Scope seeds.</summary>
     private const double AreaLat = 37.62;
-
     private const double AreaLon = -122.38;
 
     /// <summary>
@@ -226,6 +225,7 @@ public sealed class AppToolsTests : AutomationHostFixture
                 "get_traffic(airport:string,activeOnly:bool)",
                 "hover(window:string,selector:string,x:double,y:double,durationMs:int)",
                 "load_recording(path:string)",
+                "locate_aircraft(callsign:string,view:string)",
                 "pause()",
                 "place_rbl(from:string,to:string)",
                 "play()",
