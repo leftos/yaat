@@ -111,13 +111,22 @@ public class WeatherProfile
     /// </summary>
     public LandingWind LandingWindFor(string? airportId, LatLon position)
     {
-        if (StationField()?.ReportedFor(airportId, position) is { } reported)
+        if (ReportedWindFor(airportId, position) is { } reported)
         {
             return reported;
         }
 
         return WindLayers.Count > 0 ? SurfaceLayerWind(WindLayers[0]) : LandingWind.Calm;
     }
+
+    /// <summary>
+    /// The one report <see cref="LandingWindFor"/> takes in weather that flies its stations' winds; null in weather that does not
+    /// fly them and with no station within reach.
+    /// </summary>
+    public LandingWind? ReportedWindFor(string? airportId, LatLon position) => StationField()?.ReportedFor(airportId, position);
+
+    /// <summary>The named station of the field; null in weather that does not fly its stations' winds and for a station not in it.</summary>
+    public ReportingStation? ReportingStationNamed(string stationId) => StationField()?.StationNamed(stationId);
 
     private static LandingWind SurfaceLayerWind(WindLayer layer) =>
         LandingWind.Of(layer.Direction, layer.Speed, layer.Gusts, layer.Variable ?? false);

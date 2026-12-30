@@ -1899,7 +1899,7 @@ Per 7110.65 §7-4-3 the pilot must have reported **either** the field in sight (
 
 At an untowered field the pilot picks the runway — the one the controller already named (the expected visual, else the destination runway, when the airport is the destination), else among the room's active arrival runways, else among every runway end of the airport.
 
-Ends past the tailwind limit (10 kt dry, 5 kt wet) are dropped, then the end with the most headwind wins (the aircraft's track breaks ties); in calm (under 5 kt), variable or no wind the straight-in end most nearly aligned with the track wins.
+Ends past the tailwind limit (10 kt dry, 5 kt wet) are dropped, then the end with the most headwind wins (the aircraft's track breaks ties); in calm (under 5 kt), variable or no wind the straight-in end most nearly aligned with the track wins. In live weather the wind is the airport's own reported wind and gust, else the nearest station's within 50 NM.
 
 Landability is judged per end: an end the type cannot land on is skipped, and the other end of that runway can still be picked.
 

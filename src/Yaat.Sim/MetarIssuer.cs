@@ -8,7 +8,10 @@ namespace Yaat.Sim;
 /// reported string holds steady between issuances (a realistic observation lag); operational logic
 /// must keep using the continuous weather, never these reports. The observation clock is the session
 /// start plus elapsed sim time, so the :53 grid is a function of sim time — a room returning to live
-/// resumes the grid the live room was on.
+/// resumes the grid the live room was on. Each station of weather that flies its stations' winds
+/// (<see cref="WeatherProfile.FliesStationWinds"/>) is observed at its own position; all other weather has one surface wind for
+/// every station. Weather that flies its stations' winds holds steady for as long as one profile instance is loaded, so there
+/// the issuer observes only when the routine is due or another instance arrives.
 /// </summary>
 public sealed class MetarIssuer
 {
@@ -18,6 +21,7 @@ public sealed class MetarIssuer
     private readonly List<string> _stationOrder = [];
     private readonly Dictionary<string, StationReport> _stations = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _lastRoutineInstantUtc;
+    private WeatherProfile _lastWeather;
 
     /// <param name="weather">The loaded weather; its METAR strings seed the station list and baselines.</param>
     /// <param name="sessionStartUtc">
@@ -38,6 +42,7 @@ public sealed class MetarIssuer
     )
     {
         _sessionStartUtc = sessionStartUtc;
+        _lastWeather = weather;
         DateTime observationUtc = sessionStartUtc.AddSeconds(elapsedSeconds);
 
         // The most recent routine instant counts as already issued so construction never re-stamps
@@ -48,7 +53,8 @@ public sealed class MetarIssuer
         DateTime routineInstant = MostRecentRoutineInstant(observationUtc);
         bool carriesRoutine = routineInstant >= sessionStartUtc;
 
-        ObservedWind? obs = WindObservation.Observe(weather, elapsedSeconds);
+        Sampling now = SamplingAt(weather, elapsedSeconds);
+        var issuance = new Issuance(weather, stationLocator, elapsedSeconds, observationUtc);
         foreach (string raw in weather.Metars)
         {
             MetarParser.ParsedMetar? parsed = MetarParser.Parse(raw);
@@ -58,7 +64,7 @@ public sealed class MetarIssuer
             }
 
             string baseMetar = raw.Trim();
-            ReportedConditions conditions = Sample(parsed.StationId, weather, stationLocator, obs, elapsedSeconds, observationUtc);
+            ReportedConditions conditions = Sample(parsed.StationId, issuance, WindFor(parsed.StationId, now));
             _stationOrder.Add(parsed.StationId);
             _stations[parsed.StationId] = new StationReport(
                 carriesRoutine ? MetarComposer.Compose(baseMetar, conditions, routineInstant, isSpeci: false) : baseMetar,
@@ -69,6 +75,9 @@ public sealed class MetarIssuer
 
         _lastRoutineInstantUtc = routineInstant;
     }
+
+    /// <summary>How many times the simulated wind has been observed, a measure of what the issuer's ticks cost.</summary>
+    internal int ObservationCount { get; private set; }
 
     /// <summary>The current reported METAR string per station, in the order they were loaded.</summary>
     public IReadOnlyList<string> Reports
@@ -95,31 +104,29 @@ public sealed class MetarIssuer
         DateTime routineInstant = MostRecentRoutineInstant(observationUtc);
         bool routineDue = routineInstant > _lastRoutineInstantUtc;
 
-        // The surface-wind observation is station-independent (one ARTCC-wide surface
-        // layer) — observe once per tick, not once per station. The two look-back
-        // observations bound the SPECI wind criteria in time (a shift/squall must happen
-        // within its window, not merely since a report that may be an hour old); the
-        // field is a pure function of elapsed time, so past sampling is free.
-        ObservedWind? obsNow = WindObservation.Observe(weather, elapsedSeconds);
-        ObservedWind? obsShiftBaseline = WindObservation.Observe(weather, elapsedSeconds - SpeciCriteria.WindShiftWindowSeconds);
-        ObservedWind? obsSquallBaseline = WindObservation.Observe(weather, elapsedSeconds - SpeciCriteria.SquallWindowSeconds);
+        WeatherProfile previous = _lastWeather;
+        _lastWeather = weather;
+        if (weather.FliesStationWinds && (!routineDue) && ReferenceEquals(previous, weather))
+        {
+            return false;
+        }
+
+        // The two look-back observations bound the SPECI wind criteria in time (a shift/squall
+        // must happen within its window, not merely since a report that may be an hour old).
+        // A profile's station winds do not change in time, so what a station read a window ago
+        // is what the profile before this one gave it.
+        WeatherProfile earlier = weather.FliesStationWinds ? previous : weather;
+        var samplings = new TickSamplings(
+            SamplingAt(weather, elapsedSeconds),
+            SamplingAt(earlier, elapsedSeconds - SpeciCriteria.WindShiftWindowSeconds),
+            SamplingAt(earlier, elapsedSeconds - SpeciCriteria.SquallWindowSeconds)
+        );
+        var issuance = new Issuance(weather, stationLocator, elapsedSeconds, observationUtc);
 
         bool changed = false;
         foreach (string id in _stationOrder)
         {
-            StationReport state = _stations[id];
-            ReportedConditions current = Sample(id, weather, stationLocator, obsNow, elapsedSeconds, observationUtc);
-
-            bool isSpeci = !routineDue && SpeciCriteria.IsSpeciWorthy(state.LastIssued, current, obsNow, obsShiftBaseline, obsSquallBaseline);
-            if (!routineDue && !isSpeci)
-            {
-                continue;
-            }
-
-            string baseMetar = FindBaseMetar(weather, id) ?? state.CurrentReport;
-            string report = MetarComposer.Compose(baseMetar, current, observationUtc, isSpeci);
-            _stations[id] = state with { CurrentReport = report, LastIssued = current, LastIssuedUtc = observationUtc };
-            changed = true;
+            changed |= IssueIfDue(id, issuance, samplings, routineDue);
         }
 
         if (routineDue)
@@ -128,6 +135,64 @@ public sealed class MetarIssuer
         }
 
         return changed;
+    }
+
+    /// <summary>Re-issues one station's report if the routine is due or its conditions warrant a SPECI; true if it did.</summary>
+    private bool IssueIfDue(string stationId, Issuance issuance, TickSamplings samplings, bool routineDue)
+    {
+        StationReport state = _stations[stationId];
+        StationWind wind = WindFor(stationId, samplings.Now);
+        ReportedConditions current = Sample(stationId, issuance, wind);
+
+        bool isSpeci =
+            !routineDue
+            && SpeciCriteria.IsSpeciWorthy(
+                state.LastIssued,
+                current,
+                wind.Observed,
+                WindFor(stationId, samplings.ShiftBaseline).Observed,
+                WindFor(stationId, samplings.SquallBaseline).Observed
+            );
+        if (!routineDue && !isSpeci)
+        {
+            return false;
+        }
+
+        string baseMetar = FindBaseMetar(issuance.Weather, stationId) ?? state.CurrentReport;
+        string report = MetarComposer.Compose(baseMetar, current, issuance.ObservationUtc, isSpeci);
+        _stations[stationId] = state with { CurrentReport = report, LastIssued = current, LastIssuedUtc = issuance.ObservationUtc };
+        return true;
+    }
+
+    /// <summary>The weather at one second, with the observation every station without a wind of its own shares.</summary>
+    private Sampling SamplingAt(WeatherProfile weather, double elapsedSeconds)
+    {
+        ObservationCount++;
+        return new Sampling(weather, elapsedSeconds, WindObservation.Observe(weather, elapsedSeconds));
+    }
+
+    /// <summary>
+    /// What a station's wind is coded from: its own observation and report in weather that flies its stations' winds, else the
+    /// shared surface layer. A station with a wind group that the field does not hold (the navigation data does not place it)
+    /// gets neither, and so restates its report.
+    /// </summary>
+    private StationWind WindFor(string stationId, Sampling sampling)
+    {
+        WeatherProfile weather = sampling.Weather;
+        var shared = new StationWind(sampling.Shared, weather.WindLayers.Count > 0 ? weather.WindLayers[0] : null);
+        if (!weather.FliesStationWinds)
+        {
+            return shared;
+        }
+
+        if (weather.ReportingStationNamed(stationId) is { } station)
+        {
+            ObservationCount++;
+            var at = new WindSamplePoint(station.Position, MagneticDeclination.GetDeclination(station.Position));
+            return new StationWind(WindObservation.Observe(weather, at, station.ElevationFt, sampling.ElapsedSeconds), station.Wind);
+        }
+
+        return weather.GetWeatherForAirport(stationId)?.WindSpeedKts is null ? shared : new StationWind(null, null);
     }
 
     private static DateTime MostRecentRoutineInstant(DateTime time)
@@ -150,17 +215,14 @@ public sealed class MetarIssuer
         return null;
     }
 
-    private static ReportedConditions Sample(
-        string stationId,
-        WeatherProfile weather,
-        Func<string, (double Lat, double Lon)?> stationLocator,
-        ObservedWind? obs,
-        double elapsedSeconds,
-        DateTime observationUtc
-    )
+    private static ReportedConditions Sample(string stationId, Issuance issuance, StationWind stationWind)
     {
-        MetarParser.ParsedMetar? parsed = weather.GetWeatherForAirport(stationId);
-        ReportedConditions wind = SampleWind(stationId, weather, parsed, stationLocator, obs, elapsedSeconds, observationUtc);
+        MetarParser.ParsedMetar? parsed = issuance.Weather.GetWeatherForAirport(stationId);
+        ReportedConditions wind = SampleWind(stationId, issuance, parsed, stationWind);
+        if (issuance.Weather.FliesStationWinds)
+        {
+            wind = WithReportedArc(wind, parsed);
+        }
 
         return wind with
         {
@@ -168,19 +230,24 @@ public sealed class MetarIssuer
             Layers = parsed?.Layers ?? [],
             CeilingFeetAgl = parsed?.CeilingFeetAgl,
             AltimeterInHg = parsed?.AltimeterInHg,
-            Precipitation = !string.IsNullOrWhiteSpace(weather.Precipitation),
+            Precipitation = !string.IsNullOrWhiteSpace(issuance.Weather.Precipitation),
         };
     }
 
-    private static ReportedConditions SampleWind(
-        string stationId,
-        WeatherProfile weather,
-        MetarParser.ParsedMetar? parsed,
-        Func<string, (double Lat, double Lon)?> stationLocator,
-        ObservedWind? observation,
-        double elapsedSeconds,
-        DateTime observationUtc
-    )
+    /// <summary>
+    /// A coded dddVddd group restated as the station reported it: its arc need not be centred on the mean, which the half-spread
+    /// a layer holds cannot say.
+    /// </summary>
+    private static ReportedConditions WithReportedArc(ReportedConditions wind, MetarParser.ParsedMetar? parsed) =>
+        (wind.WindVarFromTrueDeg is not null) && (parsed is { WindVarFromDeg: { } from, WindVarToDeg: { } to })
+            ? wind with
+            {
+                WindVarFromTrueDeg = from,
+                WindVarToTrueDeg = to,
+            }
+            : wind;
+
+    private static ReportedConditions SampleWind(string stationId, Issuance issuance, MetarParser.ParsedMetar? parsed, StationWind stationWind)
     {
         // The mean and peak come from observing the simulated field (2-min means, 10-min
         // peak/lull at phase 0), reported true (see ReportedTrue). The envelope groups
@@ -188,9 +255,9 @@ public sealed class MetarIssuer
         // noise's true envelope IS the authored arc, which a finite sample only ever
         // under-estimates. Fall back to the base METAR's own (already-true) wind for
         // text-only weather.
-        if (observation is { } obs)
+        if (stationWind is { Observed: { } obs, Authored: { } surface })
         {
-            double ToTrue(double layerDeg) => ReportedTrue(layerDeg, stationId, weather, stationLocator);
+            double ToTrue(double layerDeg) => ReportedTrue(layerDeg, stationId, issuance.Weather, issuance.StationLocator);
 
             int meanSpeed = (int)Math.Round(obs.MeanSpeedKts, MidpointRounding.AwayFromZero);
             if (obs.MeanSpeedKts < WindObservation.CalmBelowKt)
@@ -203,7 +270,6 @@ public sealed class MetarIssuer
             // intensity, one unknown) but would fabricate METAR groups nobody observed
             // (a gust group from a spread-only wind, a 100°+ arc from a gust-only wind),
             // and the physics amplitude clamp must not rewrite a loaded real report.
-            WindLayer surface = weather.WindLayers[0];
             bool layerVariable = surface.Variable ?? false;
             double halfSpread = surface.DirectionVariabilityDeg ?? 0;
             double spread = 2.0 * halfSpread;
@@ -243,7 +309,7 @@ public sealed class MetarIssuer
                 {
                     PeakWindKt = peakKt,
                     PeakWindDirTrueDeg = RoundToTen(ToTrue(obs.PeakDirectionDeg)),
-                    PeakWindUtc = observationUtc.AddSeconds(obs.PeakElapsedSeconds - elapsedSeconds),
+                    PeakWindUtc = issuance.ObservationUtc.AddSeconds(obs.PeakElapsedSeconds - issuance.ElapsedSeconds),
                 };
             }
 
@@ -324,6 +390,19 @@ public sealed class MetarIssuer
         rounded = ((rounded % 360) + 360) % 360;
         return rounded == 0 ? 360 : rounded;
     }
+
+    private readonly record struct Sampling(WeatherProfile Weather, double ElapsedSeconds, ObservedWind? Shared);
+
+    private readonly record struct StationWind(ObservedWind? Observed, WindLayer? Authored);
+
+    private sealed record TickSamplings(Sampling Now, Sampling ShiftBaseline, Sampling SquallBaseline);
+
+    private sealed record Issuance(
+        WeatherProfile Weather,
+        Func<string, (double Lat, double Lon)?> StationLocator,
+        double ElapsedSeconds,
+        DateTime ObservationUtc
+    );
 
     private sealed record StationReport(string CurrentReport, ReportedConditions LastIssued, DateTime LastIssuedUtc);
 }

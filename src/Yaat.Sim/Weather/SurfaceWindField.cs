@@ -26,6 +26,12 @@ public readonly record struct SurfaceWindSample(
 );
 
 /// <summary>
+/// One station of the field as it reports: where it stands, its field elevation (ft MSL) and its report's wind as an authored
+/// layer, with a true direction, the gust, the VRB mark and half the arc of a dddVddd group.
+/// </summary>
+public readonly record struct ReportingStation(LatLon Position, double ElevationFt, WindLayer Wind);
+
+/// <summary>
 /// The surface wind over an area with several reporting stations: near a station its own METAR wind, between stations a blend by
 /// distance, and far from all of them the profile's averaged surface layer (layer 0). Built from the profile's METARs, which stay
 /// the one home of the winds, and immutable, so any number of threads may sample it at once. Sampling allocates nothing.
@@ -139,6 +145,21 @@ public sealed class SurfaceWindField
         return nearest;
     }
 
+    /// <summary>The station reporting as <paramref name="stationId"/>; null when the field has none of that name.</summary>
+    public ReportingStation? StationNamed(string stationId)
+    {
+        string icao = MetarParser.ToIcao(stationId);
+        foreach (ref readonly Station station in _stations.AsSpan())
+        {
+            if (string.Equals(station.Icao, icao, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ReportingStation(station.Position, station.Wind.ElevationFt, station.Layer);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>1 to <see cref="FullReachNm"/>, falling linearly to 0 at <see cref="MaxReachNm"/>.</summary>
     private static double ReachAt(double distanceNm) => Math.Clamp((MaxReachNm - distanceNm) / (MaxReachNm - FullReachNm), 0.0, 1.0);
 
@@ -189,6 +210,14 @@ public sealed class SurfaceWindField
         {
             Icao = MetarParser.ToIcao(report.StationId),
             Reported = LandingWind.Of(report.WindDirectionDeg ?? 0, speedKts, report.WindGustKts, variable),
+            Layer = new WindLayer
+            {
+                Direction = report.WindDirectionDeg ?? 0,
+                Speed = speedKts,
+                Gusts = report.WindGustKts,
+                DirectionVariabilityDeg = reportedSpreadDeg,
+                Variable = variable,
+            },
         };
     }
 
@@ -227,6 +256,9 @@ public sealed class SurfaceWindField
 
         /// <summary>The report's wind as it stands, for a pilot who has the report rather than the wind around him.</summary>
         public required LandingWind Reported { get; init; }
+
+        /// <summary>The report's wind as authored, for what restates the report.</summary>
+        public required WindLayer Layer { get; init; }
     }
 
     /// <summary>A mean wind as its FROM vector, which is what a blend averages.</summary>

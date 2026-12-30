@@ -1753,9 +1753,8 @@ public static class ApproachCommandHandler
     private static List<RunwayInfo> RankLandingEnds(IEnumerable<RunwayInfo> ends, AircraftState aircraft, DispatchContext ctx)
     {
         List<RunwayInfo> candidates = [.. ends];
-        LatLon? airport = candidates.Count > 0 ? new LatLon(candidates[0].ThresholdLatitude, candidates[0].ThresholdLongitude) : null;
         DateTime modelDate = ctx.SessionStartUtc.Date;
-        SurfaceWind? wind = RunwayInUseResolver.SampleWind(ctx.Weather, airport, modelDate);
+        SurfaceWind? wind = candidates is [var first, ..] ? RunwayInUseResolver.SampleWindAt(ctx.Weather, first, modelDate) : null;
         double limit = FacilityRunwayKnowledge.IsWet(ctx.Weather) ? RunwayUsabilityGate.MaxTailwindKtWet : RunwayUsabilityGate.MaxTailwindKtDry;
         SurfaceWind? steadyWind = (wind is { Variable: false } && (wind.EffectiveSpeedKt >= RunwayInUseResolver.CalmWindBelowKt)) ? wind : null;
         return

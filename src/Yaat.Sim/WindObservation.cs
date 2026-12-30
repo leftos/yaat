@@ -70,7 +70,18 @@ public static class WindObservation
         // Sample at the field-elevation datum (an anemometer stands on the ground), so the
         // observation sees the same full-amplitude wind a runway-level aircraft flies in.
         double surfaceAltitude = weather.SurfaceElevationFt();
+        return Average(sampleTime => SampleAt(weather, surfaceAltitude, sampleTime), elapsedSeconds);
+    }
 
+    /// <summary>
+    /// The observation of one station: the wind at <paramref name="at"/> and the station's own field elevation, which in weather
+    /// that flies its stations' winds is that station's wind.
+    /// </summary>
+    public static ObservedWind Observe(WeatherProfile weather, WindSamplePoint at, double elevationFt, double elapsedSeconds) =>
+        Average(sampleTime => WindInterpolator.GetWindAt(weather, at, elevationFt, sampleTime, 0), elapsedSeconds);
+
+    private static ObservedWind Average(Func<double, WindAtAltitude> sampleAt, double elapsedSeconds)
+    {
         // One pass over the 10-minute window for peak/lull speeds (plus the peak's
         // direction and time for the PK WND remark); the first 24 samples (2 minutes)
         // also feed the scalar mean speed (ASOS reports scalar, not vector, mean speed)
@@ -85,7 +96,7 @@ public static class WindObservation
         for (int k = 0; k < PeakWindowSamples; k++)
         {
             double sampleTime = elapsedSeconds - (k * SampleIntervalSeconds);
-            WindAtAltitude sample = SampleAt(weather, surfaceAltitude, sampleTime);
+            WindAtAltitude sample = sampleAt(sampleTime);
 
             if (sample.SpeedKts > peak)
             {

@@ -195,6 +195,24 @@ public class CvaAirportLevelTests
         Assert.Equal("11", aircraft.Procedure.DestinationRunway);
     }
 
+    /// <summary>
+    /// Petaluma reports no weather. In weather that flies its stations' winds the pilot takes Santa Rosa's westerly report; in
+    /// other weather the averaged layer's south-easterly (132 true at 16).
+    /// </summary>
+    [Theory]
+    [InlineData(true, "29")]
+    [InlineData(false, "11")]
+    public void UntoweredField_PicksByTheNearestStationsWind_WhereTheWeatherFliesIt(bool marked, string expected)
+    {
+        AircraftState aircraft = PetalumaArrival(200);
+        WeatherProfile weather = SurfaceWindFieldTests.LiveWeather(["KSTS 161453Z 29012KT 10SM CLR 18/11 A2992"], null, marked);
+
+        CommandResult result = Dispatch("CVA", aircraft, weather: weather);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal($"Cleared visual approach to O69, landing runway {expected}", result.Message);
+    }
+
     [Theory]
     [InlineData(290, "29")]
     [InlineData(110, "11")]

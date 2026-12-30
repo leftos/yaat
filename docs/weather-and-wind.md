@@ -163,7 +163,7 @@ time (no RNG, no state), so replays reproduce exactly and no `RecordedAction` ex
 - **Sim time is quantized to whole seconds** inside `Compute` so the live 1 Hz path and the 0.25 s sub-tick replay path agree.
 
 `WindObservation.Observe(weather, elapsedSeconds)` samples the phase-0 field the way an ASOS does (2-min scalar mean speed +
-vector mean direction, 10-min peak/lull, 5-s grid, at the `SurfaceElevationFt()` datum). `MetarIssuer` reports the observed
+vector mean direction, 10-min peak/lull, 5-s grid, at the `SurfaceElevationFt()` datum; a second overload observes at a given position and elevation). `MetarIssuer` reports the observed
 means (so successive reports differ realistically) while coding the ENVELOPE groups — G value, dddVddd arc, VRB
 classification — from the authored layer values (a finite sample only under-estimates a bounded envelope; cross-derived
 amplitudes drive physics but never fabricate a reported group). FMH-1 coding: spread ≥180° → VRB at any speed; ≥60° → VRB at
@@ -292,8 +292,8 @@ Ground samples (`FlightPhysics` on the ground, ground shadows) go through `GetGr
 
 Consumers without a position:
 
-- `WindObservation` interpolates the layers at `SurfaceElevationFt()`, as unmarked ground samples do at the aircraft's; so does the exits-ahead forecast (field elevation) outside station-wind weather.
-- Runway-in-use selection reads layer 0 itself.
+- The position-less `WindObservation.Observe` interpolates the layers at `SurfaceElevationFt()`, as unmarked ground samples do at the aircraft's; so does the exits-ahead forecast (field elevation) outside station-wind weather.
+- Runway-in-use selection reads one report, the airport's own (`WeatherProfile.ReportedWindFor`), and layer 0 where there is none.
 
 ### Station surface winds (`Weather/SurfaceWindField.cs`)
 
@@ -319,7 +319,9 @@ Weather with `FliesStationWinds` (live weather) flies, near an airport, that air
 
 The weather editor builds a new profile without `stationSurfaceWinds`, so weather applied from it flies its layers.
 
-Runway selection (`RunwayInUseResolver.SampleWind`) turns a marked layer's direction magnetic with the declination at the airport on the session's magnetic-model date (null for an airport without runways), and takes an unmarked number as it stands.
+Runway selection (`RunwayInUseResolver.SampleWind`: the runway in use and the airport-level `CVA`) reads one report too, not this blend. `WeatherProfile.ReportedWindFor` gives the airport's own mean and gust, else those of the nearest station within 50 NM, and layer 0 stands in where there is neither.
+
+Its true direction, or a marked layer's, turns magnetic with the declination at the airport on the session's magnetic-model date; an unmarked layer's number is taken as it stands. An airport without runways has no position, so it reads layer 0 alone and gets no wind from marked weather.
 
 The approach speed reads one report, not this blend: `WeatherProfile.LandingWindFor` gives the landing airport's own, else the nearest within 50 NM, else layer 0.
 
@@ -386,7 +388,10 @@ The METAR *string* broadcast to clients (`WeatherChangedDto.Metars`) is reconstr
 - The observation clock is the **session clock** — `SimScenarioState.SessionStartUtc` + elapsed sim time (`SimTimeUtc`), so pause/SimRate behave and the :53 grid is a function of sim time — a room returning to live after a rewind resumes the grid the live room was on (a reconstruction host issues nothing; `ReconstructionHost.IssueMetars` is empty); conditions are **sampled and frozen at issuance** so the report holds steady between issues (realistic observation lag).
 
   An issuer built mid-session (the rebuild after a rewind) seeds its last-routine instant and every station's baseline from the current second and already carries the routine that fell inside the session, so its first tick re-issues nothing and the reports do not revert to the load-time text until the next :53.
-- Surface wind comes from the lowest layer (the physics surface wind, except in weather that flies station surface winds), reported **true** — a marked profile's direction as it stands, an unmarked one converted with `MagneticToTrue` at the station. Encoding follows AIM 7-1-28 (10SM cap, `CLR` for automated clear, altimeter truncated, clouds >12,000 ft omitted).
+- Surface wind comes from the lowest layer, except in weather that flies station surface winds (below), and is reported **true** — a marked profile's direction as it stands, an unmarked one converted with `MagneticToTrue` at the station. Encoding follows AIM 7-1-28 (10SM cap, `CLR` for automated clear, altimeter truncated, clouds >12,000 ft omitted).
+- **Station winds** (`FliesStationWinds`): a station of the field (`WeatherProfile.ReportingStationNamed`) is observed at its own position and elevation, and its gust, arc and `VRB` groups come from its own report. A station without a wind group takes layer 0; one with a wind group that the field does not hold restates its report.
+
+  Such weather holds steady while one profile instance is loaded, so the issuer observes only when the routine is due or another instance arrives. The SPECI wind criteria then compare with what the previous profile gave each station, so only a station that changed gets one.
 - **Display-only**: physics, visual acquisition, and all operational logic keep reading the continuous `World.Weather` — never the reported strings. Only the broadcast DTO carries them.
 - Enabled per load via the `reconstructMetars` flag on `LoadWeather` — **true** for file/API weather, **false** for live-fetched weather (left untouched). The *intent* persists separately from the live issuer: `SimScenarioState.MetarReissuanceEnabled` (serialized in the snapshot DTO and the recording manifest) plus `WeatherSourceJson` (the last-applied weather JSON).
 
@@ -491,6 +496,7 @@ The behaviors above already have regression coverage — find the right harness 
 | `tests/Yaat.Sim.Tests/MagneticDeclinationTests.cs` | WMM declination values, true↔magnetic round-trips. |
 | `tests/Yaat.Client.Tests/LiveWeatherServiceTests.cs`, `LiveWeatherRealDataTests.cs` | live fetch assembly, surface and FD layers keeping their true directions, the profile's mark, the newest report of each station and the 90-minute limit across the turn of a month. |
 | `tests/Yaat.Sim.Tests/SurfaceWindFieldTests.cs` | each airport's own wind, cores, the blend between stations and out to the far field, calm, VRB, unusable stations. |
+| `tests/Yaat.Sim.Tests/MetarIssuerStationWindTests.cs` | re-issued METARs in station-wind weather: each station's own wind groups, and a SPECI only for the station that changed. |
 | `tests/Yaat.Sim.Tests/WindTrueFrameTests.cs` | marked weather flown as it stands, runway selection and the re-issued METAR over it, and unmarked weather unchanged. |
 | `tests/Yaat.Client.UI.Tests/ViewModels/MainViewModelWeatherMarkTests.cs` | every client load (live, file, API) reaches the server marked, and the room's echo is still the client's own load. |
 | `tests/Yaat.Server.Tests/DtoConverterWindTests.cs` (yaat-server) | the training hub's wind: magnetic over marked weather, the layer's number over unmarked. |
@@ -517,7 +523,7 @@ The behaviors above already have regression coverage — find the right harness 
 - **`DeclinationCachePosition` is snapshotted** (`AircraftSnapshotDto.DeclinationCachePosition`), so a restored aircraft keeps the position its `Declination` was computed at and recomputes where the original did. It is `null` only for an aircraft whose cache was cold, or from a snapshot written before the field existed. Looping `ReplayFromStartTo(t)` — which resets to `t=0` every call — is still wrong for a declination check; use `FastForwardTo(target, …)` to advance from current state.
 - **`ParsedMetarOverrides` is `[JsonIgnore]`** (`WeatherProfile.cs`) and only populated by `WeatherTimeline.GetWeatherAt` during a transition window; `GetWeatherForAirport` checks it before its own cache (`WeatherProfile.cs`). After a snapshot round-trip mid-transition the overrides are gone and ceilings/visibility revert to parsing the raw METAR text — a subtle replay divergence to watch for if interpolated weather "jumps" on restore.
 - **`WindGrid` is `[JsonIgnore]`; the weather text carries `WindGridHash` and `WindGridRegistry.Attach` resolves it.** A hash whose grid is not registered, or on weather that is not live weather, flies the layer path with only a log warning. A saved weather file therefore embeds the grid bytes (`windGridGrib2`) and Load Weather re-uploads them, because a bare hash would load silently on the FD layers on any server that no longer holds the grid; a file with a hash and no usable bytes is stripped client-side and warns. A profile rebuilt from a weather timeline carries no grid.
-- **Position-aware and position-less readers must not be mixed up.** Airborne consumers sample at their position, and so does the ground in weather that flies station surface winds; the exits-ahead forecast (at the threshold) included. Approach speeds take `LandingWindFor`; runway-in-use and `WindObservation` take the layers, whose layer 0 is an average in live weather.
+- **Position-aware and position-less readers must not be mixed up.** Airborne consumers sample at their position, and so does the ground in weather that flies station surface winds; the exits-ahead forecast (at the threshold) included. Approach speeds take `LandingWindFor` and runway-in-use takes `ReportedWindFor`, each with layer 0 (an average in live weather) where no station reaches; the position-less `WindObservation.Observe` takes the layers.
 
   A new wind reader picks one deliberately (see the task row "Change the live surface wind or who reads it" in [architecture/phases-and-physics.md](architecture/phases-and-physics.md)).
 - **The WMM epoch is fixed on its first read** (`MagneticDeclination.EpochDate`; a test process may pin it first with `PinEvaluationDate`). A long-lived process whose date passes the newest bundled epoch clamps to the last valid day; declination will not track the calendar past that point.
@@ -590,6 +596,6 @@ MetarInterpolator.cs           # Static: GetWeatherForAirport — exact station 
 ReportedConditions.cs          # Snapshot of modeled surface weather for one station (true wind, vis, sky/ceiling, altimeter, precip)
 MetarComposer.cs               # Static: reconstructs a reported METAR by patching dynamic groups into a base METAR (AIM 7-1-28)
 SpeciCriteria.cs               # Static: SPECI decision vs last issued (wind shift, vis/ceiling crossings, precip) — AIM TBL 7-1-1
-MetarIssuer.cs                 # Per-room state machine: routine METAR at :53 + SPECI on change; freezes conditions at issuance
+MetarIssuer.cs                 # Per-room state machine: routine METAR at :53 + SPECI on change; freezes conditions at issuance; per-station winds in station-wind weather
 WindsAloftParser.cs            # Static: parses FAA FD fixed-width text → StationWinds[]; DecodeWind handles 100+kt, light/variable
 ```

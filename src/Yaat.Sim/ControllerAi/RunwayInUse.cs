@@ -65,13 +65,20 @@ public static class RunwayInUseResolver
     public const double CalmWindBelowKt = 5;
 
     /// <summary>
-    /// The weather's surface layer as a runway decision reads it. A layer whose direction is true
+    /// The surface wind as a runway decision at <paramref name="airportId"/> reads it. Weather that flies its stations' winds gives
+    /// the airport's reported mean and gust (<see cref="WeatherProfile.ReportedWindFor"/>), never the wind blended at a threshold.
+    /// Any other weather, and an airport no station reaches, gives the surface layer: a layer whose direction is true
     /// (<see cref="WeatherProfile.WindDirectionsAreTrue"/>) turns magnetic with the declination at <paramref name="airport"/> on
-    /// the session's magnetic-model day; any other layer's number is taken as it stands. Null without wind layers, and for a
-    /// true wind with no airport position to turn it at (an airport without runways, where no end can be ranked).
+    /// the session's magnetic-model day, any other layer's number is taken as it stands. Null without a report or wind layers, and
+    /// for a true wind with no airport position to turn it at (an airport without runways, where no end can be ranked).
     /// </summary>
-    public static SurfaceWind? SampleWind(WeatherProfile? weather, LatLon? airport, DateTime magneticModelDateUtc)
+    public static SurfaceWind? SampleWind(WeatherProfile? weather, string airportId, LatLon? airport, DateTime magneticModelDateUtc)
     {
+        if ((airport is { } at) && (weather?.ReportedWindFor(airportId, at) is { } reported))
+        {
+            return FromReport(reported, at, magneticModelDateUtc);
+        }
+
         if (weather?.WindLayers is not { Count: > 0 } layers)
         {
             return null;
@@ -91,6 +98,19 @@ public static class RunwayInUseResolver
 
         return new SurfaceWind(direction, surface.Speed, surface.Gusts, surface.Variable == true);
     }
+
+    /// <summary><see cref="SampleWind"/> for the airport of <paramref name="end"/>, turned magnetic at that end's threshold.</summary>
+    internal static SurfaceWind? SampleWindAt(WeatherProfile? weather, RunwayInfo end, DateTime magneticModelDateUtc) =>
+        SampleWind(weather, end.AirportId, new LatLon(end.ThresholdLatitude, end.ThresholdLongitude), magneticModelDateUtc);
+
+    /// <summary>A station's report, whose direction is true, as a runway decision reads it.</summary>
+    private static SurfaceWind FromReport(LandingWind report, LatLon airport, DateTime magneticModelDateUtc) =>
+        new(
+            MagneticDeclination.TrueToMagnetic(report.DirectionDeg, airport, magneticModelDateUtc),
+            report.SpeedKts,
+            report.GustExcessKts > 0 ? report.SpeedKts + report.GustExcessKts : null,
+            report.Variable
+        );
 
     /// <summary>Where an airport's surface wind is turned magnetic: its first pavement's first threshold; null without runways.</summary>
     internal static LatLon? WindPosition(IReadOnlyList<RunwayInfo> runways) =>
@@ -115,7 +135,7 @@ public static class RunwayInUseResolver
             return Decision(airportId, chosen, RunwayUseSource.Override, $"runway {chosen.Designator} set for the session");
         }
 
-        SurfaceWind? wind = SampleWind(weather, WindPosition(runways), magneticModelDateUtc);
+        SurfaceWind? wind = SampleWind(weather, airportId, WindPosition(runways), magneticModelDateUtc);
         if (wind is { Variable: false } && (wind.EffectiveSpeedKt >= CalmWindBelowKt))
         {
             RunwayEnd aligned = ends.OrderBy(e => GeoMath.AbsBearingDifference(wind.DirectionMagnetic, e.MagneticHeading(magneticModelDateUtc)))
@@ -268,6 +288,7 @@ public sealed class RunwayInUseState(Func<string?, FacilityOps?> knowledge)
         string key = CacheKey(airportId);
         SurfaceWind? wind = RunwayInUseResolver.SampleWind(
             context.Weather,
+            airportId,
             RunwayInUseResolver.WindPosition(context.RunwaysFor(airportId)),
             context.Scenario.MagneticModelDateUtc
         );
@@ -453,6 +474,7 @@ public static class FacilityRunwayKnowledge
 
         SurfaceWind? wind = RunwayInUseResolver.SampleWind(
             query.Weather,
+            query.AirportId,
             RunwayInUseResolver.WindPosition(query.Runways),
             query.MagneticModelDateUtc
         );

@@ -36,7 +36,7 @@
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
 - Completing a callsign by typing in front of it, such as `asa` before `1225`, picks that aircraft, not the first match of the letters typed.
 - Winds blow from their real direction, no longer turned by the magnetic variation; a direction typed into a weather layer is now true, like a METAR.
-- In live weather, aircraft near an airport fly its own reported wind and gusts, approach speeds included, not one wind averaged over the whole center.
+- In live weather, flight near an airport, approach speeds, the runway in use and re-issued METARs follow its own reported wind, not a center-wide average.
 - In a crosswind, arrivals crab to hold the centreline, capture the glideslope and land, instead of drifting off and going around over the runway.
 
 ## v0.22.2-beta [2026/12/26]
