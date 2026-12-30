@@ -708,6 +708,8 @@ An A388 (wheelbase about 100 ft) cannot turn on 25 ft. Because it only raises th
 
 ### Stopping at an uncleared bar
 
+A hold short exempt on the pass the route is making ([pathfinder.md](./pathfinder.md#hold-short-handling--truncation)) is no bar to the taxi's stops and speed plan: the aircraft rolls over it, though it stays uncleared.
+
 An uncleared bar's painted stop puts the centre at the stop and the nose at the holding position marking (AIM 2-3-5.a.1). `TaxiingPhase` caps the published speed for it beyond the navigator's own plan, because the navigator's plan alone can carry the nose over the marking, and because a re-route, `HOLD` or `GIVEWAY` can leave the aircraft inside its taxi-rate stopping distance of the stop.
 
 **The stop curve is led by a tick.** The navigator reads its braking curve where the aircraft stands at the start of the sub-tick, and physics then moves the aircraft a further `v·dt` before the next read. A target taken from that curve trails the aircraft by a tick, and flown at the full brake rate the speed that lag leaves over is never lost again: about `v·dt` past the stop, 8 ft from a piston's 20 kt.
@@ -752,23 +754,23 @@ A `TAXI` given while the aircraft is partway across a runway keeps that runway c
 
 `GroundCommandHandler` takes the runway as already cleared (`CarryPriorRunwayCrossing`, reading `PriorRunwayOf`) from the phase the aircraft is in: a `CrossingRunwayPhase` with its nose past the near marking (`NosePastNearMarkingFt`), or a `TaxiingPhase` for which `TaxiingPhase.CrossingUnderwayRunway` names a runway.
 
-Only the first bar of that runway on the new route is carried (`CarriedCrossing`): the bar the route leaves the runway by, or the entry bar of the crossing the aircraft is at (`IsAtEntry`). A runway the aircraft is only getting clear of is at no entry, so a `TAXI` back over it, given once the nose is past the hold line with the tail still inside, holds short.
+Only the first bar of that runway on the new route is carried (`CarriedCrossing`): the bar the route leaves the runway by, or the entry bar of the crossing the aircraft is at (`IsAtEntry`). A bar the route leaves by and later comes back over is not cleared (`ComesBackOverFirstBar`). A runway the aircraft is only getting clear of is at no entry, so a `TAXI` back over it, given once the nose is past the hold line with the tail still inside, holds short.
 
 `TaxiingPhase.CrossingUnderwayRunway` asks `RouteCrossings.Underway`, which reads the assigned route against its `RouteRunwayBars` rows.
 
-First, the cleared crossing ahead (`RouteCrossings.Ahead`, the first cleared bar the route enters a crossing by, `RouteRunwayBars.FarBarOf`) that the aircraft has reached (`HasReached`): its nose past the near holding-position marking, and either the crossing starts on the route's start node or its centre is within half a length of the painted stop along the route, so the taxi has not yet handed over to `CrossingRunwayPhase`.
+First, the cleared crossing ahead (`RouteCrossings.Ahead`, the first cleared bar the route enters a crossing by, `RouteRunwayBars.FarBarOf`, passing over a bar exempt on that pass) that the aircraft has reached (`HasReached`): its nose past the near holding-position marking, and either the crossing starts on the route's start node or its centre is within half a length of the painted stop along the route, so the taxi has not yet handed over to `CrossingRunwayPhase`.
 
 While the route is on its first segment, a cleared near bar on its start node counts as ahead until the tail is past the far bar's marking. A nose past the marking's line drawn on across the airport, with the crossing itself still round a corner, is not reached; that re-route holds short as written.
 
 Second, `PastNearBar`: the crossing whose cleared near bar is behind the route's cursor and whose far bar is still ahead.
 
-Third, `JustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedBar` walks back from the segment before the cursor over segments whose end node lies within one aircraft length of the aircraft (so a short fillet segment after the bar does not hide it) to the nearest runway bar, which must be one the route leaves the runway by, cleared or the far bar of a cleared crossing.
+Third, `JustLeft` judges the exit bar the aircraft has just passed, whatever lies further along the route: `PassedBar` walks back from the segment before the cursor over segments whose end node lies within one aircraft length of the aircraft (so a short fillet segment after the bar does not hide it) to the nearest runway bar, which must be one the route leaves the runway by, cleared, exempt on that pass, or the far bar of a cleared crossing.
 
 The runway stays reported while the tail is on the runway's pavement or inside that bar's holding position marking (`RunwayHoldBars.DepthPastMarkingFt` above zero, no tolerance), and no longer (AIM 2-3-5.a.1: not clear until all parts have crossed the marking).
 
-Last, `BeingLeft`: the first runway bar ahead is cleared and is one the route leaves the runway by, and the aircraft is not yet clear of the runway. The route's start is read through the first segment's from-node (`route.Segments[0].Edge.FromNode`), which can be the approach leg's virtual start node.
+Last, `BeingLeft`: the first runway bar ahead (a `RouteRunwayBars` row) is one the route leaves the runway by and does not hold at (no hold short, a cleared one, or one exempt on that pass), and the aircraft is not yet clear of the runway. The route's start is read through the first segment's from-node (`route.Segments[0].Edge.FromNode`), which can be the approach leg's virtual start node.
 
-The aircraft counts as on the runway while the route's start node, its nose or its tail is on the pavement, or it is between the bars (`IsBetweenBars`, over the runway's length with half a width of slack past each threshold): on the exit bar's side with its tail short of that bar's marking, or on the other side with its centre nearer the centreline than the bar on that side. An uncleared bar coming first ends the question. Pinned by `OakTaxiMidRunwayCrossingTests`.
+The aircraft counts as on the runway while the route's start node, its nose or its tail is on the pavement, or it is between the bars (`IsBetweenBars`, over the runway's length with half a width of slack past each threshold): on the exit bar's side with its tail short of that bar's marking, or on the other side with its centre nearer the centreline than the bar on that side. A bar coming first that is not such an exit ends the question. Pinned by `OakTaxiMidRunwayCrossingTests`.
 
 Short of the entry marking the re-route is a new route like any other, and `HOLD` or `HS` still stop the aircraft. A `HOLD` on a crossing that starts on the route's start node is met while the nose is past the marking (`HoldAtCrossingAhead`), since no painted stop lies ahead to measure to. An explicit `CROSS` clearance stands until used.
 
@@ -820,7 +822,11 @@ After the switch, if an alignment slow-turn just completed (`result == ArrivedAt
 
 ### `TickStraight` step order
 
-1. **Arrival check**: arrives when `distNm ≤ arrivalThreshold`, or overshoot, or by the **advance-on-pass rule**. Threshold is tight (`FinalNodeArrivalThresholdNm ≈ 1.8 ft`) on the last segment, stop targets, a node carrying a hold-short (cleared or not; `_targetHasHoldShort`, set by `BuildSpeedConstraints`, which leaves the node's required speed alone so a cleared bar is still crossed rolling), short edges, or when the next segment is a Bézier arc; a straight that ends on a flown lone bend's arc (`StraightArrival.OnLoneBend`, [Lone-bend arc](#lone-bend-arc)), which is arrived at near the apex, never ~91 ft early; otherwise loose (`NodeArrivalThresholdNm ≈ 91 ft`).
+1. **Arrival check**: arrives when `distNm ≤ arrivalThreshold`, or overshoot, or by the **advance-on-pass rule**.
+
+   Threshold is tight (`FinalNodeArrivalThresholdNm ≈ 1.8 ft`) on the last segment, stop targets, a node carrying a hold-short point, whichever pass it binds on (cleared or not; `_targetHasHoldShort`, set by `BuildSpeedConstraints`, which leaves the node's required speed alone so a cleared bar is still crossed rolling), short edges, or when the next segment is a Bézier arc.
+
+   The same list takes in a straight that ends on a flown lone bend's arc (`StraightArrival.OnLoneBend`, [Lone-bend arc](#lone-bend-arc)), which is arrived at near the apex, never ~91 ft early. Otherwise the threshold is loose (`NodeArrivalThresholdNm ≈ 91 ft`).
 
    The advance-on-pass rule: the aircraft also arrives when its *along-track projection* (foot-of-perpendicular distance from the segment start) reaches or passes the to-node (`alongNm ≥ edgeLengthNm`), independent of cross-track.
 

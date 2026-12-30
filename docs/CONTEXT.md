@@ -105,7 +105,7 @@ The runway ends a room is using, per airport, each for departures, arrivals or b
 The mentor's answer to the load prompt, or the last live `ARWY`, kept on the room per scenario (an answer of `NONE` is an empty list). A load of the same scenario starts on it; a restart starts on the list in use, and a rewind on what the session started on (`InitialActiveRunways`).
 
 **Carried crossing**:
-The runway-crossing hold short a new `TAXI` or `TAXIAUTO` route starts with already cleared, because of the runway the aircraft is at, on or crossing (`GroundCommandHandler.CarriedCrossing`): the bar it leaves by, a crossing under way or released, or, in a room with an RPO, the bar it holds short of. A later bar of the same runway takes its own `CROSS`.
+The runway-crossing hold short a new `TAXI` or `TAXIAUTO` route starts with already cleared, because of the runway the aircraft is at, on or crossing (`GroundCommandHandler.CarriedCrossing`): the bar it leaves by (not one it later comes back over), a crossing under way or released, or, in a room with an RPO, the bar it holds short of. A later bar of the same runway takes its own `CROSS`.
 
 **ScenarioAnswers**:
 The room's store of per-scenario answers (`TrainingRoom.ScenarioAnswers`): the carried active runways and the lowest position worked, each keyed by normalized scenario id; only a load reads them.
@@ -652,6 +652,9 @@ A named exit the arrival can make, as the Exit left / Exit right flyouts list it
 
 **Exit capacity segment**:
 The stretch of an exit taxiway between a landing runway's exit hold-short and the parallel runway's hold-short, capped by a sidecar `exitCapacity` rule; when it is full an arrival treats that exit as occupied (`ExitCapacitySegment`, docs/landing-and-runway-exit.md). A crossover segment is one such stretch shared by both runways' arrivals: either hold-short is an exit bar, and aircraft in both directions count against it.
+
+**Exit pass** (of a hold line):
+The pass on which a route leaves a runway over a bar it later comes back over; the bar's hold short does not hold the aircraft on it (`TaxiRoute.IsExitPass`).
 
 **Arrival class**:
 The group an arrival falls in for a sidecar `exitDirections` entry's `arrivalClass`: `ga` (a registration callsign, or an operator in the sidecar's `gaOperators`, which also pools it as non-gate for arrival parking) or `cargo` (an operator in the sidecar's `cargoOperators`); cargo is judged first (`ArrivalExitSide.Classify`).

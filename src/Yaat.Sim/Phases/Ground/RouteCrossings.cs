@@ -26,6 +26,26 @@ internal sealed class RouteCrossings
     /// <summary>The crossings of <paramref name="route"/> as <paramref name="aircraft"/> stands on it now.</summary>
     public static RouteCrossings Of(AircraftState aircraft, TaxiRoute route, AirportGroundLayout layout) => new(aircraft, route, layout);
 
+    /// <summary>
+    /// The far bar of the crossing <paramref name="entryHoldShort"/> enters, met at or after the segment the route is on
+    /// (<see cref="RouteRunwayBar.PartnerRow"/>), without touching it. Null when the route enters no crossing there: the bar is one
+    /// the aircraft leaves a runway by, whatever later bar of that runway the route meets, or the route ends on the runway.
+    /// </summary>
+    internal static RouteRunwayBar? FarBarFrom(TaxiRoute route, HoldShortPoint entryHoldShort, AirportGroundLayout? layout)
+    {
+        if (layout is null)
+        {
+            return null;
+        }
+
+        // The cursor is on the segment that ends at the bar, or on the one after it once a hold there has been taken.
+        IReadOnlyList<RouteRunwayBar> bars = RouteRunwayBars.Of(layout, route.Segments);
+        RouteRunwayBar? entry = bars.FirstOrDefault(bar =>
+            (bar.NodeId == entryHoldShort.NodeId) && (bar.SegmentIndex >= route.CurrentSegmentIndex - 1) && !route.IsExitPass(bar.SegmentIndex)
+        );
+        return (entry is null) ? null : RouteRunwayBars.FarBarOf(bars, entry.SegmentIndex);
+    }
+
     private double LengthFt => AircraftLength.ResolveFt(_aircraft.AircraftType);
 
     private LatLon Nose => GeoMath.ProjectPoint(_aircraft.Position, _aircraft.TrueHeading, LengthFt / 2.0 / GeoMath.FeetPerNm);
@@ -56,7 +76,8 @@ internal sealed class RouteCrossings
     /// <summary>
     /// The cleared runway crossing ahead: the first cleared bar the route enters a crossing by (<see cref="RouteRunwayBars.FarBarOf"/>).
     /// While the route is on its first segment, a cleared near bar on its start node comes first, until the aircraft's tail is past the
-    /// far bar's marking. Null when an uncleared bar comes first, or there is none.
+    /// far bar's marking. A bar the route leaves a runway by and comes back over later is passed over on the way out. Null when an
+    /// uncleared bar comes first, or there is none.
     /// </summary>
     public CrossingStart? Ahead()
     {
@@ -67,7 +88,7 @@ internal sealed class RouteCrossings
 
         for (int i = Math.Max(0, _route.CurrentSegmentIndex); i < _route.Segments.Count; i++)
         {
-            if (_route.GetHoldShortAt(_route.Segments[i].ToNodeId) is not { } bar)
+            if (_route.HoldAtSegmentEnd(i) is not { } bar)
             {
                 continue;
             }
@@ -95,7 +116,7 @@ internal sealed class RouteCrossings
         if (
             (_route.CurrentSegmentIndex > 0)
             || (RouteRunwayBars.FarBarOf(_bars, RouteRunwayBar.StartSegmentIndex) is not { } far)
-            || (ClearedCrossingBarAt(_route.Segments[0].FromNodeId) is not { } startBar)
+            || (ClearedCrossingBarAt(_bars[0]) is not { } startBar)
         )
         {
             return null;
@@ -130,9 +151,7 @@ internal sealed class RouteCrossings
             return null;
         }
 
-        return (ClearedCrossingBarAt(near.NodeId) is { TargetName: { Length: > 0 } runwayId })
-            ? new RunwayUnderway(runwayId, near.NodeId, null)
-            : null;
+        return (ClearedCrossingBarAt(near) is { TargetName: { Length: > 0 } runwayId }) ? new RunwayUnderway(runwayId, near.NodeId, null) : null;
     }
 
     /// <summary>
@@ -149,11 +168,8 @@ internal sealed class RouteCrossings
             return null;
         }
 
-        int? nearBar = NearBarOf(exit);
-        if (
-            (ClearedCrossingBarAt(nearBar ?? exit.NodeId) is not { TargetName: { Length: > 0 } runwayId })
-            || (RunwayNamed(runwayId) is not { } runway)
-        )
+        RouteRunwayBar? nearBar = NearBarOf(exit);
+        if ((ClearedCrossingBarAt(nearBar ?? exit) is not { TargetName: { Length: > 0 } runwayId }) || (RunwayNamed(runwayId) is not { } runway))
         {
             return null;
         }
@@ -162,22 +178,19 @@ internal sealed class RouteCrossings
         bool tailInside =
             RunwayOccupancy.IsWithinPavement(tail, runway)
             || (RunwayHoldBars.DepthPastMarkingFt(_layout, runway, _layout.Nodes[exit.NodeId], tail, _aircraft.Position) > 0.0);
-        return tailInside ? new RunwayUnderway(runwayId, nearBar, FarSideExit(exit)) : null;
+        return tailInside ? new RunwayUnderway(runwayId, nearBar?.NodeId, FarSideExit(exit)) : null;
     }
 
     /// <summary>
-    /// The runway the aircraft is between the bars of, leaving it: the first runway bar ahead is cleared and one the route leaves the
-    /// runway by, and the aircraft is not yet clear of the runway: the route's start node, its nose or its tail on the runway's
-    /// pavement (<see cref="RunwayOccupancy.IsWithinPavement"/>), or its centre off it with its tail short of that bar's marking
-    /// (<see cref="IsBetweenBars"/>). Null otherwise, when an uncleared bar comes first, or the bar names no runway the airport has.
+    /// The runway the aircraft is between the bars of, leaving it: the first runway bar ahead (<see cref="FirstBarAhead"/>) is one the
+    /// route leaves the runway by and does not hold at (<see cref="IsReleased"/>), and the aircraft is not yet clear of the runway:
+    /// the route's start node, its nose or its tail on the runway's pavement (<see cref="RunwayOccupancy.IsWithinPavement"/>), or its
+    /// centre off it with its tail short of that bar's marking (<see cref="IsBetweenBars"/>). Null otherwise, or when
+    /// the bar's runway is none the airport has.
     /// </summary>
     private RunwayUnderway? BeingLeft()
     {
-        if (
-            (TaxiingPhase.FirstRunwayBarAhead(_route, _layout) is not { Bar: { IsCleared: true, TargetName: { Length: > 0 } runwayId } } ahead)
-            || (_bars.FirstOrDefault(row => row.SegmentIndex == ahead.SegmentIndex) is not { IsExit: true } exit)
-            || (RunwayNamed(runwayId) is not { } runway)
-        )
+        if ((FirstBarAhead() is not { IsExit: true } exit) || !IsReleased(exit) || (RunwayNamed(exit.RunwayId.ToString()) is not { } runway))
         {
             return null;
         }
@@ -187,19 +200,46 @@ internal sealed class RouteCrossings
             || RunwayOccupancy.IsWithinPavement(Nose, runway)
             || RunwayOccupancy.IsWithinPavement(Tail, runway)
             || IsBetweenBars(_layout.Nodes[exit.NodeId], runway);
-        return notClear ? new RunwayUnderway(runwayId, null, FarSideExit(exit)) : null;
+        return notClear ? new RunwayUnderway(exit.RunwayId.ToString(), null, FarSideExit(exit)) : null;
     }
 
-    /// <summary>The near bar's node of the crossing <paramref name="exit"/> only ends, or null when the route started on the runway.</summary>
-    private int? NearBarOf(RouteRunwayBar exit) => ((exit.Role == RunwayBarRole.Exit) && (exit.PartnerRow is { } entry)) ? _bars[entry].NodeId : null;
+    /// <summary>
+    /// The first runway bar the route meets from its cursor on. The bar it starts on is one while it is on its first segment, unless
+    /// that is an entry with no hold short: the aircraft is past it.
+    /// </summary>
+    private RouteRunwayBar? FirstBarAhead()
+    {
+        int cursor = _route.CurrentSegmentIndex;
+        return _bars.FirstOrDefault(row =>
+            (row.SegmentIndex == RouteRunwayBar.StartSegmentIndex)
+                ? (cursor <= 0) && (row.IsExit || (_route.HoldOfNode(row.NodeId) is not null))
+                : (row.SegmentIndex >= cursor)
+        );
+    }
+
+    /// <summary>
+    /// Whether the route passes <paramref name="row"/> without holding: no hold short there, a cleared one, or one exempt on this pass.
+    /// </summary>
+    private bool IsReleased(RouteRunwayBar row) =>
+        (_route.HoldOfNode(row.NodeId) is not { } hold) || hold.IsCleared || _route.IsExitPass(row.SegmentIndex);
+
+    /// <summary>The near bar of the crossing <paramref name="exit"/> only ends, or null when the route started on the runway.</summary>
+    private RouteRunwayBar? NearBarOf(RouteRunwayBar exit) =>
+        ((exit.Role == RunwayBarRole.Exit) && (exit.PartnerRow is { } entry)) ? _bars[entry] : null;
 
     /// <summary>The node of <paramref name="exit"/> when the route starts on the other side of the runway from it, else null.</summary>
     private int? FarSideExit(RouteRunwayBar exit) =>
         RouteRunwayBars.IsAcrossRunwayFrom(_layout, _layout.Nodes[exit.NodeId], _route.Segments[0].Edge.FromNode.Position) ? exit.NodeId : null;
 
-    /// <summary>The cleared hold-short point at <paramref name="nodeId"/> that is a runway crossing's, or null.</summary>
-    private HoldShortPoint? ClearedCrossingBarAt(int nodeId) =>
-        ((_route.GetHoldShortAt(nodeId) is { IsCleared: true } bar) && TaxiingPhase.NeedsRunwayCrossing(bar, _layout)) ? bar : null;
+    /// <summary>The hold-short point at <paramref name="row"/> that is a runway crossing's, cleared or exempt on this pass, or null.</summary>
+    private HoldShortPoint? ClearedCrossingBarAt(RouteRunwayBar row) =>
+        (
+            (_route.HoldOfNode(row.NodeId) is { } bar)
+            && (bar.IsCleared || _route.IsExitPass(row.SegmentIndex))
+            && TaxiingPhase.NeedsRunwayCrossing(bar, _layout)
+        )
+            ? bar
+            : null;
 
     /// <summary>The runway <paramref name="runwayId"/> names on the layout's airport, or null when it has none that id overlaps.</summary>
     private RunwayInfo? RunwayNamed(string runwayId)

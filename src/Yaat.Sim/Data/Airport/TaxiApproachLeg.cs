@@ -105,7 +105,7 @@ public static class TaxiApproachLeg
         TaxiRouteSegment leg = VirtualNode.CreateSegment(VirtualNode.Create(position.Lat, position.Lon), from, "RAMP");
         Log.ApproachLegPrependedFtFreeSpaceLeg(distFt, from.Id);
 
-        return new TaxiRoute
+        var led = new TaxiRoute
         {
             Segments = [leg, .. route.Segments],
             HoldShortPoints = route.HoldShortPoints,
@@ -119,6 +119,10 @@ public static class TaxiApproachLeg
             // The leg is one more segment ahead of the spot line-up's pull.
             SpotLineUpPullFromSegment = route.SpotLineUpPullFromSegment + 1,
         };
+
+        // A bar the route started on is now reached by the leg, so a stamp made for a start on it matches no pass any more.
+        led.StampExitPasses(layout);
+        return led;
     }
 
     /// <summary>Where the aircraft stands, which way it points, and its fuselage length (ft).</summary>

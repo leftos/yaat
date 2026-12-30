@@ -15,7 +15,7 @@
 ### Changed
 
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
-- After landing, TAXI clears only the exit hold line; in solo or from AI Ground, TAXI from a hold short no longer crosses the runway.
+- After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
 
 ### Fixed
 

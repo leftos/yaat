@@ -13,9 +13,10 @@ public static partial class GroundCommandHandler
     /// Clears on <paramref name="route"/> what the aircraft already has of the runway it is at (<see cref="CarriedCrossing"/>): the bar
     /// it leaves the runway by, the crossing it is making, or the crossing whose bar it holds short of. The last only when a CROSS
     /// has already released the hold (<see cref="HoldIsCleared"/>) or <paramref name="clearsHeldCrossing"/> says the TAXI does
-    /// (<see cref="TaxiDispatch.ClearsHeldCrossing"/>). Returns the crossing the response and the readback state or, for a bar the
-    /// aircraft leaves by on the side of the runway it is on, that bar in its place, unread (AIM 4-3-21). Both null when nothing is
-    /// carried.
+    /// (<see cref="TaxiDispatch.ClearsHeldCrossing"/>). A bar the route leaves by and comes back over later stays uncleared, since it
+    /// does not hold the aircraft on the way out (<see cref="TaxiRoute.IsExitPass"/>). Returns the crossing the response and the
+    /// readback state or, for a bar the aircraft leaves by on the side of the runway it is on, that bar in its place, unread (AIM
+    /// 4-3-21). Both null when nothing is carried.
     /// </summary>
     private static (string? ImplicitCrossLabel, HoldShortPoint? LeftRunwayBar) CarryPriorRunwayCrossing(
         AircraftState aircraft,
@@ -41,8 +42,13 @@ public static partial class GroundCommandHandler
             return (null, null);
         }
 
-        carried.IsCleared = true;
-        Log.TryTaxiImplicitCrossOfAtNode(aircraft.Callsign, crossingRwy, carried.NodeId, priorRwy);
+        // A bar the route leaves by and comes back over is not cleared: the hold is the later crossing's.
+        if (!ComesBackOverFirstBar(route, groundLayout, priorRwy))
+        {
+            carried.IsCleared = true;
+            Log.TryTaxiImplicitCrossOfAtNode(aircraft.Callsign, crossingRwy, carried.NodeId, priorRwy);
+        }
+
         return GoesOverRunway(route, groundLayout, aircraft, priorRwy) ? (crossingRwy, null) : (null, carried);
     }
 
@@ -123,6 +129,13 @@ public static partial class GroundCommandHandler
             : (first.LeavesStartRunway && (aircraft.Phases?.CurrentPhase is not HoldingShortPhase));
         return carries ? route.HoldShortPoints.Find(h => (h.NodeId == first.NodeId) && (h.Reason == HoldShortReason.RunwayCrossing)) : null;
     }
+
+    /// <summary>
+    /// Whether <paramref name="route"/> leaves <paramref name="runway"/> over the first bar of it that it meets and comes back over
+    /// that bar later (<see cref="TaxiRoute.IsExitPass"/>).
+    /// </summary>
+    private static bool ComesBackOverFirstBar(TaxiRoute route, AirportGroundLayout layout, string runway) =>
+        (FirstBarOf(route, layout, runway) is { } first) && route.IsExitPass(first.SegmentIndex);
 
     /// <summary>The first bar of <paramref name="runway"/> that <paramref name="route"/> meets, the one it starts on included.</summary>
     private static RouteRunwayBar? FirstBarOf(TaxiRoute route, AirportGroundLayout layout, string runway)

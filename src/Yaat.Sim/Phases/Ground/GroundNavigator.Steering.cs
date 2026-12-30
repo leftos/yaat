@@ -291,7 +291,7 @@ public sealed partial class GroundNavigator
 
             double lengthFt =
                 (edge.Edge is GroundArc ? edge.DistanceNm : GeoMath.DistanceNm(edge.FromNode.Position, edge.ToNode.Position)) * GeoMath.FeetPerNm;
-            double stopBeforeFt = route.GetHoldShortAt(edge.ToNodeId) is { } bar ? StopDistanceBeforeNodeNm(route, i, bar) * GeoMath.FeetPerNm : 0.0;
+            double stopBeforeFt = route.HoldAtSegmentEnd(i) is { } bar ? StopDistanceBeforeNodeNm(route, i, bar) * GeoMath.FeetPerNm : 0.0;
             (legs ??= []).Add(
                 new RouteWalkLeg
                 {

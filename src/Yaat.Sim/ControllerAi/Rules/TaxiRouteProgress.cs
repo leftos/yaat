@@ -72,7 +72,7 @@ public static class TaxiRouteProgress
             TaxiRouteSegment segment = route.Segments[i];
             distanceNm +=
                 i == route.CurrentSegmentIndex ? GeoMath.DistanceNm(aircraft.Position, segment.Edge.ToNode.Position) : segment.Edge.DistanceNm;
-            if (route.GetHoldShortAt(segment.ToNodeId) is { IsCleared: false } bar)
+            if (route.HoldAtSegmentEnd(i) is { IsCleared: false } bar)
             {
                 return wanted(bar) ? new PendingHoldShort(bar, distanceNm * GeoMath.FeetPerNm) : null;
             }

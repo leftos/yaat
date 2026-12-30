@@ -750,9 +750,9 @@ public static class RunwayOccupancy
     /// A taxiing aircraft cleared past <paramref name="runway"/>'s holding position marking beside it: its route carries a cleared
     /// hold-short at any of this runway's bars on its side within <see cref="HoldLineFootprint.MarkedBarReachFt"/> of it along the
     /// runway — a crossing cleared before one bar of a wide junction, or a line-up or takeoff clearance that cleared the destination
-    /// runway's hold-short.
+    /// runway's hold-short — or one that does not hold it the next time it gets there, because it leaves the runway over it.
     /// </summary>
-    private static bool IsClearedPastTheMarking(AircraftState ac, RunwayInfo runway, AirportGroundLayout layout)
+    internal static bool IsClearedPastTheMarking(AircraftState ac, RunwayInfo runway, AirportGroundLayout layout)
     {
         if (ac.Ground.AssignedTaxiRoute is not { } route)
         {
@@ -761,10 +761,7 @@ public static class RunwayOccupancy
 
         return RunwayHoldBars
             .SameSideBars(layout, runway, ac.Position)
-            .Any(bar =>
-                (AlongRunwayFt(runway, ac.Position, bar) <= HoldLineFootprint.MarkedBarReachFt)
-                && (route.GetHoldShortAt(bar.Id) is { IsCleared: true })
-            );
+            .Any(bar => (AlongRunwayFt(runway, ac.Position, bar) <= HoldLineFootprint.MarkedBarReachFt) && route.PassesHoldFreely(bar.Id));
     }
 
     /// <summary>How far (ft) apart <paramref name="point"/> and <paramref name="bar"/> lie measured along <paramref name="runway"/>.</summary>
@@ -830,7 +827,7 @@ public static class RunwayOccupancy
         for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
         {
             TaxiRouteSegment segment = route.Segments[i];
-            HoldShortPoint? holdShort = route.GetHoldShortAt(segment.ToNodeId);
+            HoldShortPoint? holdShort = route.HoldAtSegmentEnd(i);
             bool isLast = i == (route.Segments.Count - 1);
             if ((holdShort is not { IsCleared: false }) && !isLast)
             {

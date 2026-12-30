@@ -774,7 +774,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     {
         for (int i = exitIdx; i < route.Segments.Count; i++)
         {
-            if (route.GetHoldShortAt(route.Segments[i].ToNodeId) is { IsCleared: false } bar)
+            if (route.HoldAtSegmentEnd(i) is { IsCleared: false } bar)
             {
                 double stopFt = route.PrefixDistanceFt(i + 1) - (route.HoldShortSetbackNm(i, bar) * GeoMath.FeetPerNm);
                 return new OnwardStop(stopFt, bar, i);
@@ -1347,29 +1347,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// </summary>
     private static CrossingSlice? BuildSlice(PhaseContext ctx, TaxiRoute route, SliceSpec spec, TailDecision? storedTail, int? storedHeldShortBarId)
     {
-        int approachNodeId = spec.ApproachNodeId;
-        int targetNodeId = spec.TargetNodeId;
-
-        // Find the slice [entryIdx..exitIdx] in the existing route:
-        //   entryIdx: first segment whose FromNodeId == approachNodeId
-        //   exitIdx:  first segment at or after entryIdx whose ToNodeId == targetNodeId
-        int entryIdx = -1;
-        int exitIdx = -1;
-        for (int i = 0; i < route.Segments.Count; i++)
-        {
-            TaxiRouteSegment seg = route.Segments[i];
-            if (entryIdx < 0 && seg.FromNodeId == approachNodeId)
-            {
-                entryIdx = i;
-            }
-            if (entryIdx >= 0 && seg.ToNodeId == targetNodeId)
-            {
-                exitIdx = i;
-                break;
-            }
-        }
-
-        if (entryIdx < 0 || exitIdx < 0)
+        if (route.CrossingSegments(spec.ApproachNodeId, spec.TargetNodeId) is not (int entryIdx, int exitIdx))
         {
             return null;
         }
@@ -1972,8 +1950,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             return true;
         }
 
-        return BindingHoldShortWithin(route, exitIdx, lengthFt / GeoMath.FeetPerNm, ctx.GroundLayout)
-            || ExitIsBindingHoldShort(route, route.Segments[exitIdx].ToNodeId);
+        return BindingHoldShortWithin(route, exitIdx, lengthFt / GeoMath.FeetPerNm, ctx.GroundLayout) || ExitIsBindingHoldShort(route, exitIdx);
     }
 
     /// <summary>
@@ -2043,7 +2020,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// overshooting puts the aircraft inside the holding position markings of a runway it has no clearance to
     /// enter (AIM 4-3-18.a.5). Tail-over-runway exposure is reported by <see cref="HoldShortPoint.TailOverRunwayNodeId"/>.
     /// </summary>
-    private static bool ExitIsBindingHoldShort(TaxiRoute route, int targetNodeId) => route.GetHoldShortAt(targetNodeId) is { IsCleared: false };
+    private static bool ExitIsBindingHoldShort(TaxiRoute route, int exitIdx) => route.HoldAtSegmentEnd(exitIdx) is { IsCleared: false };
 
     /// <summary>
     /// Snap the navigator's target to the exit hold-short's nose-at-line position once the crossing is aimed at
@@ -2063,7 +2040,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             return;
         }
 
-        if (route.GetHoldShortAt(_targetNodeId) is { IsCleared: false, Latitude: { } lat, Longitude: { } lon })
+        if (route.HoldAtNextPass(_targetNodeId) is { IsCleared: false, Latitude: { } lat, Longitude: { } lon })
         {
             _navigator.OverrideTargetPosition(ctx, lat, lon);
         }
@@ -2091,7 +2068,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
             accumulated += GeoMath.DistanceNm(from.Position, to.Position);
 
-            HoldShortPoint? hs = route.GetHoldShortAt(seg.ToNodeId);
+            HoldShortPoint? hs = route.HoldAtSegmentEnd(i);
             if (hs is not null && !hs.IsCleared && accumulated <= withinNm)
             {
                 return true;

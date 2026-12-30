@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -7,6 +8,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
@@ -763,5 +765,231 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output)
                 return run.Aircraft.Phases?.CurrentPhase is AtParkingPhase;
             }
         );
+    }
+
+    /// <summary>
+    /// How far (ft) the part of the aircraft nearest 28R's centreline is outside 28R's hold line on G on that part's side of the
+    /// runway; negative while any part of it is inside the lines.
+    /// </summary>
+    private static double OutsideLinesOnGFt(Run run)
+    {
+        double halfLengthNm = AircraftLength.ResolveFt(Type) / 2.0 / GeoMath.FeetPerNm;
+        AircraftState aircraft = run.Aircraft;
+        List<GroundNode> lines = TestLayoutNodes.RunwayHoldShortsOnTaxiway(run.Layout, "28R", "G");
+        return new[] { aircraft.TrueHeading, aircraft.TrueHeading.ToReciprocal() }
+            .Select(toEnd => GeoMath.ProjectPoint(aircraft.Position, toEnd, halfLengthNm))
+            .Min(end =>
+                CentrelineFt(run, "28R", end) - CentrelineFt(run, "28R", lines.MinBy(line => GeoMath.DistanceNm(line.Position, end))!.Position)
+            );
+    }
+
+    private static Run Restored(Run run)
+    {
+        string json = JsonSerializer.Serialize(run.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+        run.Engine.RestoreFromSnapshot(
+            Assert.IsType<StateSnapshotDto>(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default))
+        );
+        AircraftState restored = run.Engine.World.GetSnapshot().Single(a => a.Callsign == Callsign);
+        Assert.NotSame(run.Aircraft, restored);
+        return run with { Aircraft = restored };
+    }
+
+    /// <summary>Ticks the aircraft out over 28R's line on G, all of it, failing when it stops with a part inside the lines.</summary>
+    private static void TickOutOverTheLine(Run run) =>
+        TickUntil(
+            run,
+            () =>
+            {
+                bool outside = OutsideLinesOnGFt(run) >= 0.0;
+                Assert.True(outside || (run.Aircraft.GroundSpeed > 0.5), $"stopped {-OutsideLinesOnGFt(run):F0} ft inside 28R's line on the way out");
+                return outside;
+            }
+        );
+
+    /// <summary>The next hold is short of 28R at its line on G, with all of the aircraft outside the line.</summary>
+    private HoldingShortPhase AssertHoldsShortOnTheWayBack(Run run)
+    {
+        HoldingShortPhase hold = TickToHoldShort(run);
+        double outsideFt = OutsideLinesOnGFt(run);
+        output.WriteLine($"held {outsideFt:F1} ft outside the line");
+        Assert.Contains(hold.HoldShort.NodeId, Bars(run, "28R", "G"));
+        Assert.True(outsideFt > -1.0, $"held with {-outsideFt:F1} ft of it inside 28R's line");
+        return hold;
+    }
+
+    /// <summary>
+    /// The TAXI back over the line given at every whole second of the exit, alone or again after one given as the exit starts: the
+    /// aircraft never stops on the way out and always holds short on the way back.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TaxiBackOverTheLine_GivenAtAnySecondOfTheExit_HoldsShortOnTheWayBack(bool alsoAtTheStart)
+    {
+        List<string> failures = [];
+        int second = 0;
+        for (bool clearOfTheLine = false; !clearOfTheLine; second++)
+        {
+            if (Arrive(Exiting) is not { } run)
+            {
+                return;
+            }
+
+            if (alsoAtTheStart)
+            {
+                Send(run, "TAXI C G RWY 28L");
+            }
+
+            Tick(run, second);
+            clearOfTheLine = OutsideLinesOnGFt(run) >= 0.0;
+            string at = $"{second} s, {run.Aircraft.Phases?.CurrentPhase?.Name}";
+            output.WriteLine(at);
+            Exception? failure = Record.Exception(() =>
+            {
+                AssertNoCrossingSaid(Send(run, "TAXI C G RWY 28L"));
+                TickOutOverTheLine(run);
+                AssertHoldsShortOnTheWayBack(run);
+            });
+            if (failure is not null)
+            {
+                failures.Add($"{at}: {failure.Message}");
+            }
+        }
+
+        Assert.True(second > 10, $"the exit took only {second} s");
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>
+    /// A CROSS given before the line, or between its two passes, takes the aircraft over 28R once with no stop at the line or past it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void CrossGivenAheadOfTheWayBack_CrossesOnceWithoutStopping(bool betweenPasses, bool restoredBeforeTheLine)
+    {
+        if (Arrive(Exiting) is not { } run)
+        {
+            return;
+        }
+
+        Send(run, "TAXI C G RWY 28L");
+        Tick(run, 5);
+        if (betweenPasses)
+        {
+            TickOutOverTheLine(run);
+        }
+
+        CommandResult cross = Send(run, "CROSS 28R");
+        output.WriteLine($"readback: {Readback(cross)}");
+        Assert.StartsWith("cross runway 28R, continue taxi via ", Readback(cross), StringComparison.Ordinal);
+        Assert.EndsWith("G, hold short of runway 28L", Readback(cross), StringComparison.Ordinal);
+        run = restoredBeforeTheLine ? Restored(run) : run;
+
+        int crossings = 0;
+        bool wasCrossing = false;
+        TickUntil(
+            run,
+            () =>
+            {
+                bool crossing = run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase;
+                crossings += (crossing && !wasCrossing) ? 1 : 0;
+                wasCrossing = crossing;
+                bool holding = run.Aircraft.Phases?.CurrentPhase is HoldingShortPhase;
+                Assert.True(holding || (run.Aircraft.GroundSpeed > 0.5), $"stopped in {run.Aircraft.Phases?.CurrentPhase?.Name}");
+                return holding;
+            }
+        );
+        Assert.Contains(TickToHoldShort(run).HoldShort.NodeId, Bars(run, "28L", "G"));
+        Assert.Equal(1, crossings);
+    }
+
+    /// <summary>
+    /// The TAXI's readback names the taxiways up to the first line that binds and the hold short there; a route that passes each
+    /// line once reads the same as ever.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "TAXI C G RWY 28L", "runway 28L, taxi via G C G, hold short of runway 28R")]
+    [InlineData(true, "TAXI C G RWY 28L", "runway 28L, taxi via G C G, hold short of runway 28R")]
+    [InlineData(false, "TAXI C B RWY 28L", "runway 28L, taxi via C B, hold short of runway 28R")]
+    [InlineData(true, "TAXI C B RWY 28L", "runway 28L, taxi via C B, hold short of runway 28R")]
+    public void TaxiReadback_ReadsToTheFirstLineThatBinds(bool afterExit, string taxi, string expected)
+    {
+        if (Arrive(afterExit ? Exited : Exiting) is not { } run)
+        {
+            return;
+        }
+
+        Assert.Equal(expected, Readback(Send(run, taxi)));
+    }
+
+    /// <summary>
+    /// The TAXI leads back over the line the aircraft leaves 28R by: it goes out over that line without stopping, then holds short
+    /// there on the way back, all of it outside the line, until a CROSS.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void TaxiBackOverTheLineItLeavesBy_GoesOutThenHoldsShortThere(bool afterExit, bool repeated, bool restoredBetweenPasses)
+    {
+        if (Arrive(afterExit ? Exited : Exiting) is not { } run)
+        {
+            return;
+        }
+
+        AssertNoCrossingSaid(Send(run, "TAXI C G RWY 28L"));
+        if (repeated)
+        {
+            Tick(run, 5);
+            AssertNoCrossingSaid(Send(run, "TAXI C G RWY 28L"));
+        }
+
+        WriteBars(run);
+        TickOutOverTheLine(run);
+        run = restoredBetweenPasses ? Restored(run) : run;
+
+        HoldingShortPhase hold = AssertHoldsShortOnTheWayBack(run);
+        Tick(run, 30);
+        Assert.Same(hold, run.Aircraft.Phases?.CurrentPhase);
+
+        Send(run, "CROSS 28R");
+        TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase);
+        Assert.Contains(TickToHoldShort(run).HoldShort.NodeId, Bars(run, "28L", "G"));
+    }
+
+    /// <summary>Getting clear of 28R on one TAXI, a second one that leads back over it never stops the aircraft between the lines.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public void SecondTaxiWhileGettingClear_NeverStopsInsideTheLines(int secondsAfterFirst)
+    {
+        if (Arrive(Exiting) is not { } run)
+        {
+            return;
+        }
+
+        Tick(run, 20);
+        Send(run, "TAXI " + BackAcross);
+        WriteBars(run);
+        Tick(run, secondsAfterFirst);
+        WriteState(run, "G");
+
+        Send(run, "TAXI G RWY 28L");
+        WriteBars(run);
+        TickUntil(
+            run,
+            () =>
+            {
+                Assert.True(
+                    (run.Aircraft.GroundSpeed > 0.5) || (OutsideLinesOnGFt(run) > -1.0),
+                    $"stopped {-OutsideLinesOnGFt(run):F0} ft inside 28R's lines in {run.Aircraft.Phases?.CurrentPhase?.Name}"
+                );
+                return run.Aircraft.Phases?.CurrentPhase is HoldingShortPhase;
+            }
+        );
+        WriteState(run, "G");
     }
 }

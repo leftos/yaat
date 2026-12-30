@@ -1603,7 +1603,8 @@ public static partial class GroundCommandHandler
     /// The index of the segment ending at the first hold short the TAXI readback stops at
     /// (<see cref="PhraseologyVerbalizer.RenderRouteToFirstStop"/>): an uncleared named one, or one of
     /// <paramref name="unclearedBars"/>, other than the destination runway's own bar; the segment count when none. -1 when the
-    /// readback stops at the bar the route starts on (<see cref="PhraseologyVerbalizer.HeldStartBar"/>).
+    /// readback stops at the bar the route starts on (<see cref="PhraseologyVerbalizer.HeldStartBar"/>). A bar the route leaves a runway
+    /// over is no stop on that pass (<see cref="TaxiRoute.IsExitPass"/>).
     /// </summary>
     private static int FirstStopSegment(TaxiRoute route, IReadOnlyCollection<HoldShortPoint> unclearedBars)
     {
@@ -1616,7 +1617,8 @@ public static partial class GroundCommandHandler
         {
             int node = route.Segments[i].ToNodeId;
             if (
-                route.HoldShortPoints.Any(hs =>
+                !route.IsExitPass(i)
+                && route.HoldShortPoints.Any(hs =>
                     (hs.NodeId == node)
                     && !IsReadCleared(hs, unclearedBars)
                     && (hs.TargetName is { Length: > 0 })
@@ -1633,16 +1635,17 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// Where the readback walk reaches <paramref name="bar"/>: -1 at the start node, else the index of the first segment
-    /// ending at it; <see cref="int.MaxValue"/> when the route never reaches it.
+    /// ending at it, a pass that only leaves the runway over it left out (<see cref="TaxiRoute.IsExitPass"/>); <see cref="int.MaxValue"/>
+    /// when the route never reaches it.
     /// </summary>
     private static int BarSegment(TaxiRoute route, HoldShortPoint bar)
     {
-        if ((route.Segments.Count > 0) && (route.Segments[0].FromNodeId == bar.NodeId))
+        if ((route.Segments.Count > 0) && (route.Segments[0].FromNodeId == bar.NodeId) && (bar.ExemptFromNodeId != bar.NodeId))
         {
             return -1;
         }
 
-        int index = route.Segments.FindIndex(s => s.ToNodeId == bar.NodeId);
+        int index = route.Segments.FindIndex(s => (s.ToNodeId == bar.NodeId) && (s.FromNodeId != bar.ExemptFromNodeId));
         return index < 0 ? int.MaxValue : index;
     }
 
@@ -1829,12 +1832,15 @@ public static partial class GroundCommandHandler
     private static bool IsFollowing(PhaseList? phases) =>
         (phases?.CurrentPhase is FollowingPhase) || ((phases is not null) && (ArmedFollowBehindHold(phases) is not null));
 
-    /// <summary>The first segment of <paramref name="route"/> from the current one that leaves <paramref name="released"/>; null when none.</summary>
+    /// <summary>
+    /// The first segment of <paramref name="route"/> from the current one that leaves <paramref name="released"/> after a pass that holds
+    /// there, not on the way out of the runway (<see cref="TaxiRoute.IsExitPass"/>); null when none.
+    /// </summary>
     private static int? SegmentLeaving(TaxiRoute route, HoldShortPoint released)
     {
         for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
         {
-            if (route.Segments[i].FromNodeId == released.NodeId)
+            if ((route.Segments[i].FromNodeId == released.NodeId) && !route.IsExitPass(i - 1))
             {
                 return i;
             }
@@ -1851,7 +1857,7 @@ public static partial class GroundCommandHandler
         (next is not null)
         && !ReferenceEquals(next, released)
         && !IsAtCurrentSegmentStart(route, released)
-        && (route.SegmentIndexAhead(next.NodeId) < route.SegmentIndexAhead(released.NodeId));
+        && (route.BindingSegmentIndexAhead(next) < route.BindingSegmentIndexAhead(released));
 
     /// <summary>
     /// The clearance's taxiways after the last one the route drives (<see cref="TaxiRoute.ClearanceTaxiways"/>), by the same rule
@@ -1902,7 +1908,7 @@ public static partial class GroundCommandHandler
     private static HoldShortPoint? FirstHoldShortAhead(TaxiRoute route, Func<HoldShortPoint, bool> matches) =>
         route
             .HoldShortPoints.Where(matches)
-            .Select(hs => (Bar: hs, Index: route.SegmentIndexAhead(hs.NodeId)))
+            .Select(hs => (Bar: hs, Index: route.BindingSegmentIndexAhead(hs)))
             .Where(static b => (b.Index >= 0) && (b.Index < int.MaxValue))
             .OrderBy(static b => b.Index)
             .Select(static b => b.Bar)
@@ -8924,7 +8930,8 @@ public static partial class GroundCommandHandler
         {
             if ((cross.RunwayIds.Count == 0) && (cross.HoldShorts.Count == 0) && (released is null))
             {
-                targets.AddRange(route.HoldShortPoints.Where(static hs => !hs.IsCleared).Take(1));
+                HoldShortPoint? next = HeldBarAtCurrentSegmentStart(route) ?? route.NextUnclearedHoldShortAhead();
+                targets.AddRange(next is null ? [] : [next]);
             }
 
             targets.AddRange(route.HoldShortPoints.Where(hs => cross.RunwayIds.Any(r => HoldShortAnnotator.TargetMatches(hs.TargetName, r))));
@@ -9252,9 +9259,15 @@ public static partial class GroundCommandHandler
     private static bool IsBarStillToCross(TaxiRoute route, HoldShortPoint hs) =>
         (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue) || IsAtCurrentSegmentStart(route, hs);
 
-    /// <summary>Whether <paramref name="hs"/> lies at the node the aircraft's current segment on <paramref name="route"/> leaves from.</summary>
-    private static bool IsAtCurrentSegmentStart(TaxiRoute route, HoldShortPoint hs) =>
-        (route.CurrentSegmentIndex < route.Segments.Count) && (route.Segments[Math.Max(0, route.CurrentSegmentIndex)].FromNodeId == hs.NodeId);
+    /// <summary>
+    /// Whether <paramref name="hs"/> lies at the node the aircraft's current segment on <paramref name="route"/> leaves from; never when
+    /// the pass just made there was the way out of the runway (<see cref="TaxiRoute.IsExitPass"/>).
+    /// </summary>
+    private static bool IsAtCurrentSegmentStart(TaxiRoute route, HoldShortPoint hs)
+    {
+        int current = Math.Max(0, route.CurrentSegmentIndex);
+        return (current < route.Segments.Count) && (route.Segments[current].FromNodeId == hs.NodeId) && !route.IsExitPass(current - 1);
+    }
 
     /// <summary>
     /// The OK of a route pre-clearance: held at another bar the aircraft goes nowhere yet; rolling, it reads on from the first

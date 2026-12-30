@@ -1189,13 +1189,14 @@ public static class PhraseologyVerbalizer
 
     /// <summary>
     /// The runways cleared at the bar the walk starts on (the aircraft holding short there), which is behind no segment and is
-    /// read only as a crossing; <paramref name="released"/> counts as cleared.
+    /// read only as a crossing; <paramref name="released"/> counts as cleared. None when the walk starts by leaving the runway over the
+    /// bar (<see cref="TaxiRoute.IsExitPass"/>): the crossing is made on a later pass.
     /// </summary>
     private static List<RunwayCrossing> StartNodeCrossings(TaxiRouteReadbackInputs inputs, int start, HoldShortPoint? released)
     {
         var crossings = new List<RunwayCrossing>();
         TaxiRoute route = inputs.Route;
-        if (start >= route.Segments.Count)
+        if ((start >= route.Segments.Count) || route.IsExitPass(start - 1))
         {
             return crossings;
         }
@@ -1217,10 +1218,10 @@ public static class PhraseologyVerbalizer
     /// The bar segment <paramref name="start"/> of <paramref name="route"/> leaves from when it ends the no-destination route
     /// there (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>), is a runway crossing, or is the controller's explicit hold short of a runway, and
     /// <paramref name="readCleared"/> does not read it as cleared: the aircraft holds short at it, so a readback stops before
-    /// anything past it. Null otherwise.
+    /// anything past it. Null otherwise, and when the route leaves the runway over the bar there (<see cref="TaxiRoute.IsExitPass"/>).
     /// </summary>
     internal static HoldShortPoint? HeldStartBar(TaxiRoute route, int start, Func<HoldShortPoint, bool> readCleared) =>
-        start >= route.Segments.Count
+        (start >= route.Segments.Count) || route.IsExitPass(start - 1)
             ? null
             : route.HoldShortPoints.Find(h =>
                 (h.NodeId == route.Segments[start].FromNodeId) && StopsAtStart(h) && (h.TargetName is { Length: > 0 }) && !readCleared(h)
@@ -1258,7 +1259,8 @@ public static class PhraseologyVerbalizer
     /// Walks the route from <paramref name="start"/>, adding each cleared runway bar to <paramref name="crossings"/>, to the first
     /// uncleared hold short that stops the aircraft: the stop and the index of the segment ending at it, or no stop and the
     /// route's last segment. A stopping bar of <see cref="TaxiRouteReadbackInputs.UnclearedBars"/> ends the walk with no stop,
-    /// at the segment ending at it, and <c>EndsAtUnclearedBar</c> set.
+    /// at the segment ending at it, and <c>EndsAtUnclearedBar</c> set. A bar the route leaves a runway over
+    /// (<see cref="TaxiRoute.IsExitPass"/>) is neither a crossing nor a stop on that pass.
     /// </summary>
     private static (HoldShortPoint? Stop, int LastSegment, bool EndsAtUnclearedBar) WalkToFirstStop(
         TaxiRouteReadbackInputs inputs,
@@ -1270,8 +1272,7 @@ public static class PhraseologyVerbalizer
         TaxiRoute route = inputs.Route;
         for (int i = start; i < route.Segments.Count; i++)
         {
-            int node = route.Segments[i].ToNodeId;
-            foreach (HoldShortPoint hs in route.HoldShortPoints.Where(h => (h.NodeId == node) && (h.TargetName is { Length: > 0 })))
+            foreach (HoldShortPoint hs in NamedHoldsAtSegmentEnd(route, i))
             {
                 if (IsReadCleared(inputs, hs))
                 {
@@ -1286,6 +1287,12 @@ public static class PhraseologyVerbalizer
 
         return (null, route.Segments.Count - 1, false);
     }
+
+    /// <summary>The named hold shorts at the end of segment <paramref name="segment"/>; none when that pass leaves the runway over the bar.</summary>
+    private static IEnumerable<HoldShortPoint> NamedHoldsAtSegmentEnd(TaxiRoute route, int segment) =>
+        route.IsExitPass(segment)
+            ? []
+            : route.HoldShortPoints.Where(h => (h.NodeId == route.Segments[segment].ToNodeId) && (h.TargetName is { Length: > 0 }));
 
     /// <summary>
     /// The readback of a <c>CROSS</c> or <c>RES</c> that releases <paramref name="released"/> on a route that goes on past

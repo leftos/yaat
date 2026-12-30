@@ -660,7 +660,7 @@ public static class OccupiedRunwayGoAround
     /// at the computed position, this is the pose the aircraft comes to rest in (TaxiingPhase: "the painted stop already sits half a
     /// length before the bar node").
     /// </summary>
-    private static (LatLon Position, double HeadingDeg, bool NoseAtStop)? RouteStopPose(
+    internal static (LatLon Position, double HeadingDeg, bool NoseAtStop)? RouteStopPose(
         TaxiRoute route,
         RunwayInfo runway,
         AirportGroundLayout layout
@@ -669,7 +669,7 @@ public static class OccupiedRunwayGoAround
         for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
         {
             TaxiRouteSegment segment = route.Segments[i];
-            bool uncleared = route.GetHoldShortAt(segment.ToNodeId) is { IsCleared: false };
+            bool uncleared = route.HoldAtSegmentEnd(i) is { IsCleared: false };
             if ((!uncleared) && (i < (route.Segments.Count - 1)))
             {
                 continue;
@@ -681,7 +681,7 @@ public static class OccupiedRunwayGoAround
             }
 
             double headingDeg = GeoMath.BearingTo(segment.Edge.FromNode.Position, segment.Edge.ToNode.Position);
-            if (uncleared && (route.GetHoldShortAt(segment.ToNodeId) is { Latitude: { } lat, Longitude: { } lon }))
+            if (uncleared && (route.HoldAtSegmentEnd(i) is { Latitude: { } lat, Longitude: { } lon }))
             {
                 return (new LatLon(lat, lon), headingDeg, false);
             }

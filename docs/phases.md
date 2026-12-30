@@ -501,7 +501,9 @@ Skip any of these and old recordings will throw `InvalidOperationException` on r
   **Any state a phase writes into `ControlTargets` that physics depends on must be reconciled on phase-clear** — physics won't fall back to the `Assigned*` fields. Tests: `N85439ClimbStallAfterFhTests`, `ResumeAssignedAltitudeAfterPhaseClearTests`.
 - **A runway crossing can swallow the *next* runway's hold-short bar.** When a taxi route's crossing slice ends the route, `TaxiingPhase.BuildTerminalPhasesAtCrossingExit` — shared by `BuildResumePhases` and `BuildPreClearedCrossingPhases` — decides the terminal phase.
 
-  If the crossing's exit node still carries an **uncleared** `HoldShortPoint`, the terminal is `HoldingShortPhase`, not `HoldingInPositionPhase`: on parallel-runway geometry the far side of the crossed runway *is* the next runway's hold line (SFO taxiway C — cross 10R/28L, hold short 28R, ~190 ft apart with one painted bar between), so `FindRunwayCrossingExitNode`'s `requireSameRunwayExit: false` fallback legitimately returns the *destination-runway* bar.
+  If the crossing's exit node still carries an **uncleared** `HoldShortPoint` that binds on this pass (`TaxiRoute.HoldAtNextPass`), the terminal is `HoldingShortPhase`, not `HoldingInPositionPhase`.
+
+  On parallel-runway geometry the far side of the crossed runway *is* the next runway's hold line (SFO taxiway C — cross 10R/28L, hold short 28R, ~190 ft apart with one painted bar between), so `FindRunwayCrossingExitNode`'s `requireSameRunwayExit: false` fallback legitimately returns the *destination-runway* bar.
 
   Getting this wrong is silent and nasty (issue #315): the aircraft parks on the right line, skips its "holding short runway 28R" report, and LUAW routes to `DepartureClearanceHandler.LineUpFromPosition` instead of `LineUpFromHoldShort`.
 

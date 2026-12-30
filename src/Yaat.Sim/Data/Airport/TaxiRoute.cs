@@ -275,8 +275,9 @@ public sealed partial class TaxiRoute
     /// <summary>
     /// The first hold short still ahead of the aircraft and not cleared, in the order the route reaches them rather than the
     /// order <see cref="HoldShortPoints"/> lists them: a hold short added while taxiing is appended to the list. A bar is ahead
-    /// when a segment from <see cref="CurrentSegmentIndex"/> on ends at its node. "Next" is route order from the current segment
-    /// by design: a bar behind the aircraft is never next, whatever its cleared state. Null when there is none.
+    /// when a segment from <see cref="CurrentSegmentIndex"/> on ends at its node, a pass that only leaves the runway over it left out
+    /// (<see cref="BindingSegmentIndexAhead"/>). "Next" is route order from the current segment by design: a bar behind the aircraft is
+    /// never next, whatever its cleared state. Null when there is none.
     /// </summary>
     public HoldShortPoint? NextUnclearedHoldShortAhead() => FirstHoldShortAhead(skipCleared: true);
 
@@ -297,7 +298,7 @@ public sealed partial class TaxiRoute
                 continue;
             }
 
-            int index = SegmentIndexAhead(hs.NodeId);
+            int index = BindingSegmentIndexAhead(hs);
             if (index < nextIndex)
             {
                 next = hs;

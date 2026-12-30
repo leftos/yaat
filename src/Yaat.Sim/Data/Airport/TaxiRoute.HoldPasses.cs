@@ -48,6 +48,82 @@ public sealed partial class TaxiRoute
     }
 
     /// <summary>
+    /// The hold short that binds the next time the route, from <see cref="CurrentSegmentIndex"/> on, reaches
+    /// <paramref name="nodeId"/>; null when there is none, or when that next pass leaves the runway over the bar. The hold itself
+    /// when no segment ahead ends there.
+    /// </summary>
+    public HoldShortPoint? HoldAtNextPass(int nodeId)
+    {
+        if (HoldOfNode(nodeId) is not { ExemptFromNodeId: { } exemptFrom } hold)
+        {
+            return HoldOfNode(nodeId);
+        }
+
+        for (int i = Math.Max(0, CurrentSegmentIndex); i < Segments.Count; i++)
+        {
+            if (Segments[i].ToNodeId == nodeId)
+            {
+                return Segments[i].FromNodeId == exemptFrom ? null : hold;
+            }
+        }
+
+        return hold;
+    }
+
+    /// <summary>
+    /// Whether the route has a hold short at <paramref name="nodeId"/> that does not hold the aircraft the next time it gets there: it
+    /// is cleared, or that pass leaves the runway over the bar.
+    /// </summary>
+    public bool PassesHoldFreely(int nodeId) => (HoldOfNode(nodeId) is { } hold) && (hold.IsCleared || (HoldAtNextPass(nodeId) is null));
+
+    /// <summary>
+    /// The first segment that leaves the bar <paramref name="approachNodeId"/> into a crossing, and the first at or after it that ends
+    /// at <paramref name="targetNodeId"/>; null when the route lacks either. A segment that leaves the bar on the way out of the
+    /// runway (<see cref="IsExitPass"/>) starts no crossing: the route comes back over that bar later.
+    /// </summary>
+    internal (int EntryIndex, int ExitIndex)? CrossingSegments(int approachNodeId, int targetNodeId)
+    {
+        int entryIndex = -1;
+        for (int i = 0; i < Segments.Count; i++)
+        {
+            if ((entryIndex < 0) && (Segments[i].FromNodeId == approachNodeId) && !IsExitPass(i - 1))
+            {
+                entryIndex = i;
+            }
+
+            if ((entryIndex >= 0) && (Segments[i].ToNodeId == targetNodeId))
+            {
+                return (entryIndex, i);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether segment <paramref name="segmentIndex"/> ends at <paramref name="bar"/>'s node on a pass that does not leave the runway
+    /// over it. Read by node, so a bar that is not one of the route's own hold shorts is judged too.
+    /// </summary>
+    public bool ReachesBarAtSegmentEnd(int segmentIndex, HoldShortPoint bar) =>
+        (Segments[segmentIndex].ToNodeId == bar.NodeId) && !IsExitPass(segmentIndex);
+
+    /// <summary>
+    /// Whether the route leaves a runway over the bar at the end of segment <paramref name="segmentIndex"/>
+    /// (<see cref="RouteRunwayBar.StartSegmentIndex"/> for the bar it starts on) and its hold short is exempt on that pass.
+    /// </summary>
+    public bool IsExitPass(int segmentIndex)
+    {
+        if (segmentIndex == RouteRunwayBar.StartSegmentIndex)
+        {
+            int startNodeId = Segments[0].FromNodeId;
+            return HoldOfNode(startNodeId)?.ExemptFromNodeId == startNodeId;
+        }
+
+        TaxiRouteSegment segment = Segments[segmentIndex];
+        return HoldOfNode(segment.ToNodeId)?.ExemptFromNodeId == segment.FromNodeId;
+    }
+
+    /// <summary>
     /// The hold short at <paramref name="nodeId"/> when a pass from <see cref="CurrentSegmentIndex"/> on binds, null otherwise.
     /// </summary>
     public HoldShortPoint? HoldAhead(int nodeId) =>
