@@ -2159,6 +2159,22 @@
     "Solo": false
   },
   {
+    "File": "sfo-gusty-19l-landing-recording.yaat-bug-report-bundle.zip",
+    "Commands": 339,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 152,
+      "Delete": 23,
+      "SetActivePosition": 1,
+      "Strip": 127,
+      "TrackOwnership": 35
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 0,
+    "Solo": false
+  },
+  {
     "File": "sfo-hs-taxiway-recording.zip",
     "Commands": 68,
     "ByKind": {

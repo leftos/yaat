@@ -2109,7 +2109,7 @@ public sealed class FinalApproachPhaseDto : PhaseDto
     public bool? OvershootReported { get; init; }
 }
 
-public sealed class LandingPhaseDto : PhaseDto
+public sealed partial class LandingPhaseDto : PhaseDto
 {
     public required double FieldElevation { get; init; }
     public required double RunwayHeadingDeg { get; init; }

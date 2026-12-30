@@ -2624,6 +2624,8 @@ Type a layer's direction as a true direction, as a METAR gives it: the column re
 
 **Variable wind:** winds are no longer perfectly steady. A layer with **Gusts** produces real gusts — groundspeed readouts wobble, approach speeds rise (pilots fly Vref plus a wind additive on gusty days), headwinds shorten takeoff rolls and landing rollouts — and a **±Var (°)** value makes the direction wander within that arc around the mean (crab hunting on final). Checking **VRB** makes the wind light-and-variable: the direction wanders the full circle near the surface.
 
+**Crosswind landings:** an arrival on final turns its nose into the wind (crabs) to stay on the centreline, judging the wind over the last few seconds rather than each gust, and keeps the crab until it touches down, when the nose swings straight along the runway. A crosswind alone does not send it around.
+
 Re-issued METARs report what a real observing system would: the 2-minute mean wind (so successive reports differ slightly), the authored gust and `dddVddd` groups, `VRB` when the spread warrants it, and a `PK WND` remark when the 10-minute peak exceeds 25 knots. Each aircraft experiences its own decorrelated wobble, but everything shares the same mean wind — and layers without gusts or variability stay exactly steady, so existing scenarios behave as before.
 
 **Saving format:** If the editor has a single period, it saves as a v1 weather profile (compatible with ATCTrainer). With two or more periods, it saves as a v2 weather timeline.

@@ -100,7 +100,7 @@ public sealed class TouchAndGoPhase : Phase, IGroundRollClock
         _rolloutDuration = CategoryPerformance.TouchAndGoRolloutSeconds(ctx.Category);
 
         // Start decelerating on the runway (air → ground frame flip: the field becomes wheel speed)
-        GroundFrame.EnterGround(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed);
+        GroundFrame.TouchDown(ctx.Aircraft, ctx.Aircraft.IndicatedAirspeed, _runwayHeading);
         LandingPhase.SetTouchdownField(ctx.Aircraft, ctx.Runway);
 
         // Touchdown ends the arrival's ATC speed assignment (§5-7-1.b.4; AIM 4-4-12.g): the climb-out is a departure

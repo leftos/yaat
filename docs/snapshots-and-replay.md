@@ -215,6 +215,8 @@ A restore that kept no latch would let the stop go once the aircraft had slowed 
 
 The aircraft's own `AircraftGroundOps.TaxiEdgeTrail` is `[JsonIgnore]`; this DTO field is its carrier.
 
+`AircraftGroundOpsDto.CrabRemovalSecondsLeft` (the time left to swing the nose out of the crab after a crabbed touchdown; optional, no schema bump, left out of the JSON while null) restores null from an earlier snapshot: no removal.
+
 `AircraftGroundOpsDto` carries the ground conflict detector's cross-pass state the same additive way (no schema bump; each is written only when non-default, so a snapshot with none set is byte-identical to an older one, and an older snapshot restores them false or 0): `CrossingStopCurveCarry` (the crossing stop curve limited the aircraft last pass, so the next pass gives it the curve again), `CrossingStopCurveBoundClosureTravelFt` (the travel of traffic the curve counted since the carry began, which decides when a crosser held at its ground speed is released), `BrakedByDetectorLastPass` (the detector's limit was below the aircraft's ground speed) and `HeldBySweptPairLastPass` (the detector held the aircraft short of a tug move's swept path last pass, so a routeless mover it brought to rest keeps its swept path). A replay that dropped them would brake a carried crosser differently, so they round-trip bit-exact ([conflict-and-visual-detection.md](conflict-and-visual-detection.md)). `GiveWayStoppedTrafficReported` (the pilot has said "holding for … it appears stopped" under the current GIVEWAY) is written the same way and restored after `Hold`, since the latch belongs to that directive.
 
 `AircraftGroundOpsDto.TowWaitsFor`, `TowJudgedNeighbours` and `TowHeldWarnings`

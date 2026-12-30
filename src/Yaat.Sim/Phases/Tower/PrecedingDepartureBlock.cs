@@ -137,9 +137,13 @@ internal static class PrecedingDepartureBlock
         return dFt - ProjectedGroundRunFt(leader, RendezvousHorizonSeconds);
     }
 
-    /// <summary>Rolling toward the trailer on the same pavement rather than away from it (the classifier's axis test is modulo 180).</summary>
+    /// <summary>
+    /// Rolling toward the trailer on the same pavement rather than away from it (the classifier's axis test is modulo 180), by its
+    /// track: the nose of a touch-and-go just down in a crosswind may still be crabbed. A slow climb-out drifts far off the axis
+    /// in a strong crosswind and still goes away, so only a track that points back up the runway counts.
+    /// </summary>
     internal static bool IsOppositeDirection(AircraftState leader, RunwayInfo runway) =>
-        GeoMath.AbsBearingDifference(leader.TrueHeading.Degrees, runway.TrueHeading.Degrees) > RunwayOccupancy.SurfaceAxisToleranceDeg;
+        GeoMath.AbsBearingDifference(leader.TrueTrack.Degrees, runway.TrueHeading.Degrees) > 90;
 
     /// <summary>
     /// Along-runway distance (ft) the aircraft covers in <paramref name="seconds"/> at its present

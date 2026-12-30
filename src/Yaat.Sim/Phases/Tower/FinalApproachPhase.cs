@@ -83,8 +83,8 @@ public sealed class FinalApproachPhase : Phase
     private const double InterceptHeadingThresholdDeg = 15.0;
 
     /// <summary>
-    /// Lateral-established gate for starting the glideslope descent: the aircraft must be within
-    /// this many degrees of the final approach course (well inside the 7110.65 §5-9-2 intercept
+    /// Lateral-established gate for starting the glideslope descent: the aircraft's ground track must be
+    /// within this many degrees of the final approach course (well inside the 7110.65 §5-9-2 intercept
     /// ceiling) before glideslope capture, so it does not descend while still slewing onto course.
     /// </summary>
     private const double GsEstablishedHeadingDeg = 5.0;
@@ -1091,8 +1091,8 @@ public sealed class FinalApproachPhase : Phase
                 ? GeoMath.ProjectPoint(lateralAnchor, lateralCourse, aimAlongTrack)
                 : GeoMath.ProjectPoint(lateralAnchor, lateralCourse.ToReciprocal(), -aimAlongTrack);
         double bearing = GeoMath.BearingTo(ctx.Aircraft.Position, aimPoint);
-
-        ctx.Targets.TargetTrueHeading = new TrueHeading(bearing);
+        // The bearing is the track wanted: the nose is crabbed into the wind so that the wind does not push the aircraft off it.
+        ctx.Targets.TargetTrueHeading = FlightPhysics.CrabbedHeading(ctx.Aircraft, ctx.Weather, bearing, ctx.ScenarioElapsedSeconds);
 
         // JFAC/JLOC lateral intercept without CAPP: hold the assigned altitude on the final
         // approach course — no glideslope descent, no minimums/go-around/landing logic — until
@@ -1650,22 +1650,22 @@ public sealed class FinalApproachPhase : Phase
     }
 
     /// <summary>
-    /// Heading difference from the published final approach course. Keeps a runway-heading fallback
-    /// to absorb magnetic-variation noise when the FAC and runway heading are within
-    /// <see cref="IsAlignedToleranceDeg"/> of each other (Issue #101) — but never for genuine offset
-    /// approaches (LDA, RNAV with an offset CF leg, VOR offset like KCCR S19R), where tracking the
+    /// The ground track's difference from the published final approach course. The track, not the nose, says whether the aircraft
+    /// is established: in a crosswind it tracks the course with its nose crabbed off it. Keeps a runway-heading fallback to absorb
+    /// magnetic-variation noise when the FAC and runway heading are within <see cref="IsAlignedToleranceDeg"/> of each other — but
+    /// never for genuine offset approaches (LDA, RNAV with an offset CF leg, VOR offset like KCCR S19R), where tracking the
     /// runway centerline must not count as established on the offset course.
     /// </summary>
     private double ComputeFacHeadingDiff(PhaseContext ctx)
     {
-        double facDiff = ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        double facDiff = ctx.Aircraft.TrueTrack.AbsAngleTo(_finalApproachCourse);
         double facVsRwy = _finalApproachCourse.AbsAngleTo(_runwayHeading);
-        return facVsRwy < IsAlignedToleranceDeg ? Math.Min(facDiff, ctx.Aircraft.TrueHeading.AbsAngleTo(_runwayHeading)) : facDiff;
+        return facVsRwy < IsAlignedToleranceDeg ? Math.Min(facDiff, ctx.Aircraft.TrueTrack.AbsAngleTo(_runwayHeading)) : facDiff;
     }
 
     /// <summary>
     /// Whether the aircraft is laterally established on the final approach course closely enough to
-    /// begin the glideslope descent: within <see cref="GsEstablishedHeadingDeg"/> of the FAC and
+    /// begin the glideslope descent: tracking within <see cref="GsEstablishedHeadingDeg"/> of the FAC and
     /// <see cref="GsEstablishedCrossTrackNm"/> of centerline. PTACF forced intercepts (which
     /// intentionally S-turn back onto course) and visual approaches bypass the gate — the former
     /// would otherwise be stranded high, the latter have no electronic glideslope. A relaxed
@@ -1785,8 +1785,8 @@ public sealed class FinalApproachPhase : Phase
 
         // Use the capture angle (recorded at the actual intercept moment) when available.
         // At establishment time the aircraft is already aligned (< 15°), making the current
-        // heading diff meaningless for scoring.
-        double interceptAngle = ctx.Aircraft.TrueHeading.AbsAngleTo(_finalApproachCourse);
+        // difference meaningless for scoring. It is the track's, since a crab is no intercept angle.
+        double interceptAngle = ctx.Aircraft.TrueTrack.AbsAngleTo(_finalApproachCourse);
         string approachId = "";
         string airportCode = runway.AirportId;
         bool wasForced = false;

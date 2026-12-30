@@ -90,6 +90,8 @@ FlightPhysics*.cs              # Static partial class FlightPhysics, one file pe
                                # part FlightPhysics.HeadingAltitude.cs: UpdateHeading (airborne and ground) and UpdateAltitude
                                # part FlightPhysics.SpeedLimits.cs: the regulatory, terminal-area, envelope, SMAX and Mach hand-over speed limits
                                # part FlightPhysics.SpeedAndPosition.cs: UpdateSpeed and UpdatePosition
+                               # part FlightPhysics.SmoothedWind.cs: the wind correction angle for the wind of the last seconds, flown on final and in the landing
+                               # part FlightPhysics.CrabRemoval.cs: swings the nose out of the crab after a crabbed touchdown while the aircraft rolls along its steering target
                                # part FlightPhysics.CommandQueue.cs: UpdateCommandQueue: scans the chains, applies blocks, fires event-triggered blocks
                                # part FlightPhysics.GroundGiveWay.cs: ground give-way holds and their release, and altitude completion on the ground
                                # part FlightPhysics.Triggers.cs: command-completion judgements and the triggers that release queued blocks

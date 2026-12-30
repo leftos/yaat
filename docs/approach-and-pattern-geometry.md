@@ -572,7 +572,7 @@ under lateral tracking. There is also an already-on-course fast path
 > **Glideslope descent waits for lateral establishment, not capture.** The early/anticipated capture hands off
 > while the aircraft may still be a full category gate off the FAC (30°, 45° for a helicopter);
 > `FinalApproachPhase` does **not** start the glideslope
-> descent (`_gsCaptured`) until the aircraft is laterally established — within `GsEstablishedHeadingDeg = 5°` of the
+> descent (`_gsCaptured`) until the aircraft is laterally established — its ground track within `GsEstablishedHeadingDeg = 5°` of the
 > FAC **and** within `GsEstablishedCrossTrackNm = 0.15 nm` of centerline (`IsLaterallyEstablishedForGs`). This
 > reproduces "maintain until established on the localizer, cleared ILS" (AIM 5-4-7 / 7110.65 5-9-4): the aircraft
 > holds the assigned altitude through the turn-on, then descends. The gate is bypassed when there is no approach

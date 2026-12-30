@@ -174,6 +174,7 @@ public class PositionJurisdictionTests
             AircraftType = "C172",
             Position = new LatLon((runway.Lat1 + runway.Lat2) / 2, (runway.Lon1 + runway.Lon2) / 2),
             TrueHeading = runway.TrueHeading1,
+            TrueTrack = runway.TrueHeading1,
             IsOnGround = true,
             AirportId = "OAK",
             FlightPlan = new AircraftFlightPlan
@@ -190,6 +191,7 @@ public class PositionJurisdictionTests
         Assert.Equal("OAK_TWR", Resolve(engine, onRunway, Staffed())?.Callsign);
 
         onRunway.TrueHeading = new TrueHeading(runway.TrueHeading1.Degrees + 90);
+        onRunway.TrueTrack = onRunway.TrueHeading;
         Assert.Equal("OAK_GND", Resolve(engine, onRunway, Staffed())?.Callsign);
     }
 

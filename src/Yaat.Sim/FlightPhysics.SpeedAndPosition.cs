@@ -352,7 +352,7 @@ public static partial class FlightPhysics
         LatLon pos = aircraft.Position;
         double latRad = pos.Lat * DegToRad;
 
-        // Cache wind on the ground too: motion there is wheel-driven (track = heading, no
+        // Cache wind on the ground too: motion there is wheel-driven (along the wheels, no
         // vector sum), but the takeoff roll's rotation gate and the touchdown frame flip
         // read AircraftState.HeadwindKts from this cache. On the ground the wind is the
         // METAR surface layer (the layers without a position); airborne it is sampled at
@@ -377,15 +377,16 @@ public static partial class FlightPhysics
             }
 
             double speedNmPerSec = aircraft.IndicatedAirspeed / 3600.0;
-            double moveDir = aircraft.Ground.PushbackTrueHeading?.Degrees ?? aircraft.TrueHeading.Degrees;
+            TrueHeading track = GroundTrack(aircraft);
+            double moveDir = aircraft.Ground.PushbackTrueHeading?.Degrees ?? track.Degrees;
             double headingRad = moveDir * DegToRad;
 
             double dLat = speedNmPerSec * deltaSeconds * Math.Cos(headingRad) / NmPerDegLat;
             double dLon = speedNmPerSec * deltaSeconds * Math.Sin(headingRad) / (NmPerDegLat * Math.Cos(latRad));
             aircraft.Position = new LatLon(pos.Lat + dLat, pos.Lon + dLon);
 
-            // On the ground: Track follows Heading directly (GS is derived from IAS).
-            aircraft.TrueTrack = aircraft.TrueHeading;
+            // On the ground: Track follows Heading directly (GS is derived from IAS), but for a crab still being taken out.
+            aircraft.TrueTrack = track;
 
             if ((aircraft.Ground.SpeedLimit is { } activeLimit) && Log.IsEnabled(LogLevel.Debug))
             {

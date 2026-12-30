@@ -107,7 +107,7 @@ This is the load-bearing model the rest of physics rests on. (This material prev
 - **`IndicatedAirspeed` (KIAS) is the single source of truth for airspeed** (`AircraftState.cs`, `AircraftState.IndicatedAirspeed`). It is what ATC commands, what
   `TargetSpeed` targets, and the only stored airspeed value. Set it; everything else derives.
 - **ON THE GROUND the same field carries GROUNDSPEED (wheel speed)** — taxi speeds, rollout coast/exit speeds, and braking rates
-  are all ground-frame quantities, the gear resists lateral wind (track = heading, no vector sum), and the ASI is only meaningful
+  are all ground-frame quantities, the gear resists lateral wind (track = heading, no vector sum, but for the crab removal after touchdown), and the ASI is only meaningful
   at roll speeds. Wind and density enter at exactly the frame flips, owned by `GroundFrame`: the takeoff roll integrates
   groundspeed and rotates when `GroundFrame.IasForGroundSpeed` (TAS = GS + headwind, density-corrected) reaches Vr — a 20 kt
   headwind lifts off ~20 kt of groundspeed earlier and shortens the roll by the v² law — and touchdown converts
@@ -168,6 +168,8 @@ This is the load-bearing model the rest of physics rests on. (This material prev
 (`WindInterpolator.GetWindAt`) so the 0/360 boundary is handled correctly.
 
 Airborne, `FlightPhysics` samples the wind at the aircraft's own position (`WindSamplePoint(Position, Declination)` overloads of `GetWindAt` / `GetWindComponents`) for the crab angle and the groundspeed vector: where the weather carries a GFS grid covering the aircraft, the winds above the METAR surface layer come from the grid's column there, otherwise from the layers as before.
+
+Final approach and landing crab for a smoothed wind instead: `SmoothedWindCorrectionAngleDeg` (`FlightPhysics.SmoothedWind.cs`), see [weather-and-wind.md](weather-and-wind.md).
 
 The ground samples stay on the layers (no position). See [weather-and-wind.md](weather-and-wind.md#sampling-the-grid-at-a-position).
 
@@ -408,8 +410,10 @@ speed — unless an explicit ATC speed is active.
 `UpdatePosition(aircraft, deltaSeconds, weather)` (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.UpdatePosition`) advances lat/lon with a flat-earth approximation
 (`NmPerDegLat = 60`, longitude scaled by `cos(lat)`):
 
-- **Ground branch**: re-enforce `Ground.SpeedLimit` on IAS (instantly: a ground-conflict rule that slows rather than stops floors its own limit to a brake-feasible value, see [ground/navigator.md](ground/navigator.md)), move along `Ground.PushbackTrueHeading ?? TrueHeading` at
-  `IAS / 3600` nm/s, and set `TrueTrack = TrueHeading` (track follows heading directly; GS = IAS on the ground).
+- **Ground branch**: re-enforce `Ground.SpeedLimit` on IAS (instantly: a ground-conflict rule that slows rather than stops floors its own limit to a brake-feasible value, see [ground/navigator.md](ground/navigator.md)), move along `Ground.PushbackTrueHeading`, else `GroundTrack`, at
+  `IAS / 3600` nm/s, and set `TrueTrack = GroundTrack` (the nose, so track follows heading and GS = IAS on the ground).
+
+  The exception is the 2 s after a crabbed touchdown (`Ground.CrabRemovalSecondsLeft`, set by `GroundFrame.TouchDown`, `FlightPhysics.CrabRemoval.cs`): `GroundTrack` is the steering target while `UpdateHeading` swings the nose onto it with no bank, at whatever rate gets it there in time. See [landing-and-runway-exit.md](landing-and-runway-exit.md) (Crosswind).
 - **Airborne branch**: `TAS = IasToTas(IAS, alt)`; ground-speed vector = `TAS·(cos/sin heading) + wind` (sampled at the aircraft's position); **cache `WindComponents`**;
   `TrueTrack = atan2(gsE, gsN)`; displace by the full GS vector. This is where wind makes track diverge from heading.
 

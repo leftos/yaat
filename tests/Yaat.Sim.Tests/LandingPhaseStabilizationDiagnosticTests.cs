@@ -146,12 +146,13 @@ public class LandingPhaseStabilizationDiagnosticTests(ITestOutputHelper output)
     public void Reason_HighBank_NamesBankDegrees()
     {
         RunwayInfo rwy = MakeRunway();
-        // Force a bank by setting the aircraft heading 10° off runway centerline.
+        // Force a bank by setting the aircraft heading 4.9° off runway centerline, just inside the
+        // 5° past which the level hold begins and waits for the bank instead of the gate judging it.
         // LandingPhase's TickStabilizedApproach will demand runway heading; FlightPhysics
         // turns the aircraft at standard rate, producing a ~22° bank that persists until
-        // the turn completes (~3 sec at dt=0.25), tripping the bank gate.
+        // the turn completes, longer than the gate's grace, tripping the bank gate.
         AircraftState ac = MakeAircraftOnFinal(rwy, agl: 100, ias: 140, bank: 0, vs: 0, xteNm: 0);
-        ac.TrueHeading = rwy.TrueHeading + 10.0;
+        ac.TrueHeading = rwy.TrueHeading + 4.9;
         var world = new SimulationWorld(PushPlanStore.CreateShipped());
         world.AddAircraft(ac);
 

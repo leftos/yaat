@@ -679,11 +679,33 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
 
 - **Base-leg descent targets the rollout point.** `BasePhase`'s SA branch targets glideslope altitude at `(finalDist + turnRadius)`, not at `finalDist` — the 90° base→final turn translates the aircraft one turn radius further along the final, so targeting at `finalDist` would put it at GS-intercept altitude before the turn fires and trip the landing stabilization gate.
 - **The stabilization gate's speed limit is the type's, not the plan's.** `LandingPhase.StabilizedSpeedLimit` is `max(1.3 × type Vref, Vapp + 10 kt)` (`AircraftPerformance.TypeVrefKts`, `FinalApproachSpeedKts`), so an aircraft flying the Vapp `FinalApproachPhase` gave it does not trip the gate; the +10 kt is a judgement call (no local reference states a stabilized speed band). The go-around warning names the governing term, "(1.3·Vref)" or "(Vapp+10)". The landing plan's own Vref (flare, rollout, touchdown, exit forecast) stays category-based (YAAT-2302).
-- **LandingPhase floats over the runway while rolling out.** When heading-error from runway exceeds 5° (`_floatingForRollout`), LandingPhase holds level (target altitude = current, vertical rate = 0) until wings level, then resumes descent → flare → touchdown. This lets a tight turn complete before the bank-stabilization gate engages. The descent target is restored on the first non-rolling-out tick.
+- **LandingPhase holds level over the runway while a turn onto final is unfinished** (`LandingPhase.LevelHold.cs`, `IsRollingOutOverRunway`). The hold begins when the nose is more than `RolloutHeadingErrorDeg` (5°) off the heading that tracks the runway in the smoothed wind, so a nose crabbed into a crosswind begins none, and bank alone begins none.
+
+  It goes on until that error and the bank (`StabilizedBankDeg`) are both within limits, with target altitude = current and vertical rate = 0, so the turn finishes before the bank-stabilization gate engages. No hold lasts past `MaxFloatDistanceNm` (0.5 NM) beyond the threshold, where the gate judges the aircraft as it is.
+
+  A hold under way is in the snapshot (`LandingPhaseDto.FloatingForRollout`, not written while false), so a restore while the bank alone keeps it going goes on with the hold.
+
+  After it the descent resumes toward the field at the glidepath's rate for the ground speed (`ResumeDescentAfterHold`), not at the type's own descent rate.
+
+## Crosswind: crab and centreline
+
+- **Airborne, arrivals crab into the wind.** `FinalApproachPhase` treats its bearing to the aim point as the track wanted and adds the crab (`FlightPhysics.CrabbedHeading`). `LandingPhase`, down through the flare, flies the runway heading plus the same crab plus the cross-track correction (`LandingPhase.Crosswind.cs`, `AirborneCenterlineSteeringTarget`), so the heading does not jump at the hand-off.
+
+  The crab is for the [smoothed wind](weather-and-wind.md). `MaxCenterlineCorrectionDeg` bounds the cross-track part alone; the crab has its own bound, `MaxSmoothedWindCorrectionDeg`. No go-around is triggered by a crosswind figure.
+- **On the wheels there is no crab.** `GroundCenterlineSteeringTarget` is the runway heading plus the cross-track correction.
+- **The crab is taken out after touchdown.** `GroundFrame.TouchDown` (full stop, touch-and-go and stop-and-go) starts a 2 s removal when the nose is off the track by more than `StraightTouchdownDeg`: the nose swings onto the steering target while the aircraft rolls along that target (`FlightPhysics.CrabRemoval.cs`), so it does not swerve upwind.
+
+  The wheels start at the speed over the ground the aircraft had in the air, along its track, not at the smaller part of it along the nose. A straight touchdown, or one in an unfinished turn, starts at TAS − headwind.
+
+  A nose farther off the runway than `MaxCrabbedNoseDeg`, or a track farther off it than `MaxCrabbedTrackDeg`, is an unfinished turn and turns at the ground rate. The crab is held through the flare (the Airplane Flying Handbook, ch. 9, removes it just before touchdown).
+
+- **What compares an arrival with the runway reads its track, not its nose.** Glideslope capture and the approach score's establishment (`FinalApproachPhase.ComputeFacHeadingDiff`) judge `TrueTrack`, so a crabbed arrival is established when it tracks the course. The arrival's exit side, the exits-ahead search and `RunwayExitPhase` (its runway heading at the start) take the runway's own heading, so a hand-off during the removal picks the same exits as one in calm air.
 
 ## File map
 
 - `src/Yaat.Sim/Phases/Tower/LandingPhase.cs` — Flare → touchdown → rollout: rollout braking, exit candidate resolution, unable-replan, the forced (CLANDF) rollout. LAHSO-aware.
+  - `LandingPhase.LevelHold.cs`: the level hold over the runway for an unfinished turn onto final, and the descent after it
+  - `LandingPhase.Crosswind.cs`: the centreline steering targets, crabbed in the air and along the runway on the ground
   - `ListExitsAhead`: every taxiway and side an EL/ER would be accepted for, read-only; the rollout's exits-ahead list
   - `ListRunwayExits`: a runway's named exits on one side from the threshold, for the flyout's "Exit at" box
   - continuous exit evaluation: resolve → brake → commit/abandon → relax preference
@@ -715,7 +737,7 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
 - `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` and its `GroundNavigator.*.cs` parts — steering (`.Steering.cs`), turn anticipation and the entry-alignment arc (`.EntryAlignment.cs`), backward-propagated braking (`.Speed.cs`)
 - `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` — FindExitFromCenterline, FindAdjacentHoldShort, FindRunwayExit / TryGetExitRunwayCenterline (exit onto another runway), ResolveBareExitRunwayDesignators (a bare runway number), FindRunwayCrossings (every runway an exit taxiway crosses, for `HS {runway}`), WalkToFirstBarAhead (`CROSS` after an exit), InferPreferredExitSide, exit scoring
 - `src/Yaat.Sim/AircraftCategory.cs` — All category-specific performance constants
-- `src/Yaat.Sim/Phases/Tower/FinalApproachPhase.cs` — FAC tracking and the visual-alignment ramp onto the centerline.
+- `src/Yaat.Sim/Phases/Tower/FinalApproachPhase.cs` — FAC tracking and the visual-alignment ramp onto the centerline, the heading crabbed into the wind.
   - glideslope: captured, it targets the path a fixed lead ahead along the closure toward the threshold, capped below the aircraft, and flies a descent rate; below the path it shallows, never climbs
   - occupied-runway go-around (`OccupiedRunwayGoAround`, flag `RunwayOccupied`); lateral-alignment go-around (flag `ApproachQuality`; `CheckLateralAlignmentGate`: inside 1 nm, >0.08 nm off the live assigned runway's centerline, established track, not realigning by the threshold, 3 s sustain; retarget/join grace); then the no-clearance warning/go-around at the instrument minimums (ungated: no setting turns it off) (`MinimumsAltitudeFt`: a named-fix MAP's altitude, else threshold elevation + 200 ft; CIFP carries no DA/MDA), otherwise 200 ft AGL (a visual)
   - illegal intercept check (§5-9-1)

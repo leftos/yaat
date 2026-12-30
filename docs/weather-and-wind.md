@@ -284,7 +284,7 @@ A grid is recorded once, by content, not once per place the weather text appears
 - **Fallback is the old path exactly**: no grid, a position outside it, or no grid level kept after the floor reads the layers as the no-position overload does.
 - `GetGriddedMeanWindTrueAt(profile, at, altitudeFt)` is the same column unperturbed and in TRUE (the grid's directions as given, layer 0 turned true unless the profile is marked); it returns null where the fallback applies. ERAM `UR` uses it.
 
-Consumers that sample at their position: `FlightPhysics` (crab and the airborne groundspeed vector, from the aircraft's cached `Declination`), `LiveTrafficKinematics` (airborne shadows), `HoldingPatternPhase` (outbound heading and leg time), and yaat-server ERAM `UR`.
+Consumers that sample at their position: `FlightPhysics` (crab and the airborne groundspeed vector, from the aircraft's cached `Declination`), `LiveTrafficKinematics` (airborne shadows), `HoldingPatternPhase` (outbound heading and leg time), and yaat-server ERAM `UR`. `FinalApproachPhase` and `LandingPhase` sample through `FlightPhysics.SmoothedWindCorrectionAngleDeg` (below).
 
 Consumers that stay on the no-position layer path: ground samples (`FlightPhysics` on the ground, ground shadows), the exits-ahead touchdown forecast, the approach-speed additives (`AircraftPerformance.WindApproachAdditive`, `GustApproachAdditive`) and runway-in-use selection, all of which read layer 0.
 
@@ -325,7 +325,9 @@ Two physics steps consume weather (`FlightPhysics.Update` passes `weather` throu
 - **`UpdatePosition`** airborne branch: `TAS = IasToTas(IAS, alt)`; ground-speed vector = `TAS·(cos/sin heading) + GetWindComponents(...)` at the aircraft; the wind is **cached into `AircraftState.WindComponents`** so `GroundSpeed` can be recomputed on read without weather context. On the ground the cached wind is the no-position layer path (it feeds `HeadwindKts` for the frame flips); the ground branch's motion ignores wind — groundspeed is derived from IAS and track follows heading.
 
   `AircraftState.WindComponentsAreTrue` records the frame of the cached vector (set with it here and by `LiveTrafficKinematics`, carried through a snapshot).
+  The one exception on the ground is the crab removal after touchdown ([flight-physics.md](flight-physics.md)).
 - **The shown wind is magnetic**: yaat-server's `DtoConverter.ToTrainingDto` subtracts the aircraft's `Declination` from a wind flagged true, and shows any other as its number stands; under half a knot is calm, direction 0.
+- **Smoothed wind for the crab** (`FlightPhysics.SmoothedWind.cs`): `SmoothedWindCorrectionAngleDeg` averages the wind vectors at the aircraft's present position and altitude, now and at each of the 6 whole seconds before (none before time 0), and clamps the angle to 25° either way. It keeps no state, the wind being a function of simulation time, so a gust of a second hardly moves the heading on final.
 - **Other airborne readers**: `LiveTrafficKinematics.Advance` fills a shadow's `WindComponents` at its position (a ground shadow stays on the layer path); `HoldingPatternPhase` samples the wind at the aircraft for the outbound heading and leg time. ERAM `UR` in yaat-server reads the grid in true.
 
 See [tick-loop.md](tick-loop.md) for where these steps sit in the `FlightPhysics.Update` order and the PrePhysics→Physics×4→PostPhysics frame.
@@ -482,6 +484,8 @@ The behaviors above already have regression coverage — find the right harness 
 - **The WMM epoch is fixed on its first read** (`MagneticDeclination.EpochDate`; a test process may pin it first with `PinEvaluationDate`). A long-lived process whose date passes the newest bundled epoch clamps to the last valid day; declination will not track the calendar past that point.
 - **`FdRegionMapping` is a hand-maintained table** (`FdRegionMapping.cs`). An ARTCC missing from it silently disables FD winds.
 - **The mean/instantaneous split is load-bearing.** `WindLayer.Direction/Speed` stay the authored MEAN; the instantaneous wind exists only at the `GetWindAt` output. Reporting (`MetarIssuer`), SPECI decisions, runway selection, crosswind limits, and any approach-stability gate must read the mean (or the observed 2-minute mean via `WindObservation`) — never the instantaneous value, which wobbles by design.
+
+  The crab on final and in the landing, and the level hold over the runway, take the 6 s smoothed wind, as the pilot feels it.
 - **Weather lives in two places, and a scenario reload only rebuilds one.** `TrainingRoom.Weather` / `TrainingRoom.WeatherSourceJson` are room-scoped and survive anything; `World.Weather`, `SimScenarioState.WeatherTimeline`, and `MetarIssuer` belong to the engine, which a restart or rewind throws away.
 
   Rewind repairs itself and reproduces the tape: its starting weather, then every recorded weather change up to the target, a recorded clear included, and a clear taken in playback wins at a rewind to that second. With a snapshot at or before the target the snapshot restore supplies the weather; with none, `RecordingManager.ApplyTapeStartingWeather` loads the tape's starting weather before the replay. A **restart** has an empty tape and a **scenario load** starts one, so `RecordingManager.RestartScenarioAsync` and `ScenarioLifecycleService.CommitPreparedScenario` (its `ReapplyRoomWeather`) each explicitly re-run `RoomEngine.LoadWeather(Room.WeatherSourceJson, Room.SessionSettings.MetarReissuanceEnabled)` once the new engine is in place; a restart after the room's weather was cleared records a weather clear at t=0 on the fresh tape.
@@ -536,7 +540,7 @@ WindVariation.cs               # Deterministic time-varying wind perturbation: b
 WindObservation.cs             # ASOS-style observation of the simulated surface wind (2-min means, 10-min peak/lull, 5-s grid)
                                # feeding MetarIssuer's reported winds and SPECI time bounds
 GroundFrame.cs                 # Air<->ground frame conversions for IndicatedAirspeed (wheel speed on the ground): rotation gate,
-                               # liftoff/touchdown flips with headwind + density correction
+                               # liftoff/touchdown flips with headwind + density correction; TouchDown also starts a crabbed touchdown's crab removal
 MetarParser.cs                 # Static METAR parsing: station ID, ceiling (BKN/OVC), visibility (SM); ParsedMetar record
 DefaultMetar.cs                # Static: builds the no-weather default METAR (calm/10SM/CLR/29.92) shared by the METAR panel, radar/ground overlay, vStrips bar
 MetarInterpolator.cs           # Static: GetWeatherForAirport — exact station match then IDW interpolation within 50nm

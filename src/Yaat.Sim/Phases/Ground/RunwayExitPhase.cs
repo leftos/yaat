@@ -303,7 +303,8 @@ public sealed class RunwayExitPhase : Phase
     {
         ctx.Aircraft.IsOnGround = true;
         _runwayId = ctx.Aircraft.Phases?.AssignedRunway?.Designator;
-        _runwayHeading = ctx.Aircraft.TrueHeading;
+        // The runway's own heading: the nose may still be crabbed off it, and steering along the nose would leave the runway.
+        _runwayHeading = ctx.Aircraft.Phases?.AssignedRunway?.TrueHeading ?? ctx.Aircraft.TrueHeading;
         _lastResolvedPreference = ExitPreference.AsExitInstruction(ctx.Aircraft.Phases?.RequestedExit);
         _coastSpeed = CategoryPerformance.RolloutCoastSpeed(ctx.Category);
 
@@ -611,8 +612,7 @@ public sealed class RunwayExitPhase : Phase
         ctx.Targets.DesiredDecelRate = CategoryPerformance.TaxiDecelRate(ctx.Category);
         // Use ground turn rate (12 deg/s jet, 20 deg/s piston) rather than the
         // airborne turn rate (~2.5 deg/s). On the ground FlightPhysics uses this
-        // override via TurnRateOverride; V1 achieved the same effect by writing
-        // Aircraft.TrueHeading directly with GroundTurnRate.
+        // override via TurnRateOverride.
         ctx.Targets.TurnRateOverride = CategoryPerformance.GroundTurnRate(ctx.Category);
 
         // Continuously search for exits ahead

@@ -794,6 +794,9 @@ Taking the boundary hold out of the list (`PhaseList.LiftHold`) for the span of 
 **Inside the FAF**:
 Established on the final and no further out than a limit measured to the landing threshold. For the speed gate and the FOLLOW refusal the limit is the published FAF capped at 5 NM (`FinalApproachFix.IsInside`); for the altitude hold it is the published FAF uncapped (`FinalApproachFix.IsInsidePublishedFaf`, docs/approach-and-pattern-geometry.md). The go-around's rule is distance only (`FinalApproachFix.IsWithinFafDistanceOnCourse`).
 
+**Level hold** (over the runway):
+An arrival over the runway holding its height until an unfinished turn onto final is done, then descending at the glidepath rate (`LandingPhase.LevelHold.cs`, docs/landing-and-runway-exit.md). Not a low approach's level segment.
+
 **Pattern compression**:
 A traffic pattern flown narrower, at slower speeds and a 25° bank, because its normal size would cross another active runway; all or nothing, and only down to the type's compressed floor (`PatternCompression`, docs/approach-and-pattern-geometry.md, *Pattern compression*).
 
@@ -804,6 +807,9 @@ A boundary hold in front of a held phase ending itself, uncleared, because the h
 A runway's pavement plus its extended centerline 1 NM past each end, which pattern compression keeps a circuit's legs out of and the "crosses runway" warning tests (`PatternCompression`).
 
 ## Aircraft performance
+
+**Crab removal**:
+The 2 s after a crabbed touchdown in which the nose swings onto the runway while the aircraft rolls along its steering target (`GroundFrame.TouchDown`, `FlightPhysics.CrabRemoval.cs`, docs/landing-and-runway-exit.md).
 
 **Crossover** (IAS/Mach crossover):
 The altitude at which a constant Mach number and a constant indicated airspeed coincide. Above it the Mach number is the lower limit of the two, so a type's Mmo, not its Vmo, is the fastest it may fly; below it Vmo governs. It moves with the figures, so a refused speed names a Mach number above it and knots below.
@@ -1719,6 +1725,9 @@ The stand-in for a person in a bug report bundle, `A0`, `A1`, … by the person'
 The deployment name a server stamps into the recordings it exports (`Yaat:ServerName`, e.g. `yaat1.leftos.dev`), so a bug report bundle says whose server log to read; not the **Host** above, which is the simulation host.
 
 ## Weather
+
+**Smoothed wind**:
+The wind vector averaged over the present second and the six before it, which the crab on final and in the landing is computed from (`FlightPhysics.SmoothedWindCorrectionAngleDeg`, docs/weather-and-wind.md).
 
 **Surface wind layer**:
 A weather profile's lowest wind layer (layer 0): the wind the ground, the runway in use, the approach-speed additives and the reported METAR read. Live weather builds it from METARs at 0 ft.

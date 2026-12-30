@@ -36,14 +36,14 @@ namespace Yaat.Sim.Phases.Tower;
 /// hands off at <c>coastSpeed + 3 kt</c>.
 /// </para>
 /// </summary>
-public sealed class LandingPhase : Phase
+public sealed partial class LandingPhase : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("LandingPhase");
 
     // --- Braking / steering constants ---
 
     private const double CenterlineGainDegPerNm = 150.0;
-    private const double MaxCenterlineCorrectionDeg = 10.0;
+    internal const double MaxCenterlineCorrectionDeg = 10.0;
     private const double MinSoftBrakingRateKtsPerSec = 0.5;
 
     /// <summary>
@@ -85,20 +85,6 @@ public sealed class LandingPhase : Phase
     private const double StabilizedVsiFpm = -1200.0;
     private const double StabilizedXteNm = 0.08;
     private const double StabilizedGraceSeconds = 1.0;
-
-    // --- Float-on-arrival (short-approach rollout) ---
-    //
-    // When LandingPhase activates while the aircraft is still rolling out from
-    // a tight base→final turn (e.g. after `SA`), the wings-level/heading-aligned
-    // gate isn't met. Per AIM 4-3-3 the pilot may vary pattern size; on a short
-    // approach the pilot floats down the runway while wings level out before
-    // touchdown — the runway is long enough to absorb the delay. We hold level
-    // flight and suppress the stab gate while heading-error from the runway
-    // exceeds RolloutHeadingErrorDeg, capped at MaxFloatDistanceNm past the
-    // threshold so a misaligned approach can still trigger GA.
-
-    private const double RolloutHeadingErrorDeg = 5.0;
-    private const double MaxFloatDistanceNm = 0.5; // ~3000 ft — more than half a typical GA runway
 
     /// <summary>
     /// Observable sub-state of the landing phase. Public so tests can assert
@@ -232,7 +218,6 @@ public sealed class LandingPhase : Phase
     // A forced rollout's exit searches found nothing: skip them until the aircraft passes this point (nm along the runway
     // from the landing threshold) — the next branch point the last search saw, or the runway end when it saw none.
     private double? _forcedNoExitUntilAlongNm;
-    private bool _floatingForRollout;
 
     // Exit resolution state
     private ResolvedExitInfo? _candidateExit;
@@ -338,6 +323,7 @@ public sealed class LandingPhase : Phase
             TouchdownGroundSpeedKts = TouchdownGroundSpeedKts,
             ForcedNoExitUntilAlongNm = _forcedNoExitUntilAlongNm,
             StabilizedSinceSec = _stabilizedSinceSec,
+            FloatingForRollout = _floatingForRollout ? true : null,
             UnableBranchPointIds = _unableBranchPoints.Count > 0 ? [.. _unableBranchPoints] : null,
             InferredSideValue = (int?)_inferredSide,
             SideTowardTaxiRoute = _sideTowardTaxiRoute ? true : null,
@@ -461,6 +447,7 @@ public sealed class LandingPhase : Phase
         phase.TouchdownGroundSpeedKts = dto.TouchdownGroundSpeedKts;
         phase._forcedNoExitUntilAlongNm = dto.ForcedNoExitUntilAlongNm;
         phase._stabilizedSinceSec = dto.StabilizedSinceSec;
+        phase._floatingForRollout = dto.FloatingForRollout ?? false;
         if (dto.UnableBranchPointIds is not null)
         {
             foreach (int id in dto.UnableBranchPointIds)
@@ -711,13 +698,11 @@ public sealed class LandingPhase : Phase
     {
         double agl = ctx.Aircraft.Altitude - plan.FieldElevation;
 
-        // Write approach targets: runway heading + bounded XTE crab toward centerline,
-        // mirroring TickRollout. Without this crab, the aircraft commits to runway heading
-        // alone — fine if it crossed the threshold exactly on centerline, but for offset
-        // approaches the FAC-to-centerline lateral convergence is still completing in
-        // FinalApproachPhase. Picking up its bearing-derived crab here keeps the heading
-        // continuous across the handoff, avoiding a snap that trips the bank-stab gate.
-        ctx.Targets.TargetTrueHeading = ComputeCenterlineSteeringTarget(ctx, plan);
+        // Write approach targets: runway heading + bounded XTE correction toward centerline + crab for the wind. Without the
+        // correction, the aircraft commits to runway heading alone — fine if it crossed the threshold exactly on centerline, but
+        // for offset approaches the FAC-to-centerline lateral convergence is still completing in FinalApproachPhase. Picking up its
+        // bearing and its crab here keeps the heading continuous across the handoff, avoiding a snap that trips the bank-stab gate.
+        ctx.Targets.TargetTrueHeading = AirborneCenterlineSteeringTarget(ctx, plan);
         // Speed: don't accelerate above current IAS. FinalApproachPhase handles the
         // approach deceleration profile; if the aircraft arrives at the flare window
         // at 126 kts after a continuous-descent approach, targeting Vref (140) would
@@ -735,10 +720,7 @@ public sealed class LandingPhase : Phase
 
         if (_floatingForRollout)
         {
-            // Float ended — restore the descent target so the aircraft resumes
-            // its descent toward the runway instead of holding the float altitude.
-            ctx.Targets.TargetAltitude = plan.FieldElevation;
-            ctx.Targets.DesiredVerticalRate = null;
+            ResumeDescentAfterHold(ctx, plan);
             _floatingForRollout = false;
         }
 
@@ -821,51 +803,6 @@ public sealed class LandingPhase : Phase
         ctx.Targets.TargetAltitude = Math.Min(ctx.Aircraft.Altitude, floor);
     }
 
-    /// <summary>
-    /// Returns true when the aircraft entered LandingPhase while still rolling out
-    /// from a tight turn (e.g. short-approach base→final). Heading error from the
-    /// runway centerline exceeds <see cref="RolloutHeadingErrorDeg"/> and the
-    /// aircraft is within <see cref="MaxFloatDistanceNm"/> past the threshold so
-    /// the float doesn't extend forever down the runway.
-    /// </summary>
-    private static bool IsRollingOutOverRunway(PhaseContext ctx, LandingPlan plan)
-    {
-        if (ctx.Aircraft.IsOnGround)
-        {
-            return false;
-        }
-
-        double headingError = Math.Abs(NormalizeAngle180(ctx.Aircraft.TrueHeading.Degrees - plan.RunwayHeading.Degrees));
-        if (headingError <= RolloutHeadingErrorDeg)
-        {
-            return false;
-        }
-
-        // Cap the float so a genuinely misaligned approach doesn't fly down the
-        // entire runway — the stab gate still applies past the cap.
-        double bearing = GeoMath.BearingTo(new LatLon(plan.ThresholdLat, plan.ThresholdLon), ctx.Aircraft.Position);
-        double alongTrack = NormalizeAngle180(bearing - plan.RunwayHeading.Degrees);
-        bool pastThreshold = Math.Abs(alongTrack) <= 90.0;
-        if (!pastThreshold)
-        {
-            return true; // not yet over the runway → keep floating to reach centerline
-        }
-
-        double distFromThresholdNm = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(plan.ThresholdLat, plan.ThresholdLon));
-        return distFromThresholdNm <= MaxFloatDistanceNm;
-    }
-
-    /// <summary>
-    /// Holds level flight while the aircraft completes its rollout. No descent,
-    /// no flare progression — let bank/heading bleed off naturally before the
-    /// stab gate (and the flare entry) re-engage.
-    /// </summary>
-    private static void HoldLevelDuringRollout(PhaseContext ctx)
-    {
-        ctx.Targets.TargetAltitude = ctx.Aircraft.Altitude;
-        ctx.Targets.DesiredVerticalRate = 0;
-    }
-
     private static double NormalizeAngle180(double degrees)
     {
         double a = degrees % 360.0;
@@ -886,7 +823,7 @@ public sealed class LandingPhase : Phase
         {
             // Defer the flare playback until wings level — see TickStabilizedApproach.
             HoldLevelDuringRollout(ctx);
-            ctx.Targets.TargetTrueHeading = ComputeCenterlineSteeringTarget(ctx, plan);
+            ctx.Targets.TargetTrueHeading = AirborneCenterlineSteeringTarget(ctx, plan);
             ctx.Targets.TargetSpeed = Math.Min(plan.Vref, ctx.Aircraft.IndicatedAirspeed);
             CurrentState = State.StabilizedApproach;
             _floatingForRollout = true;
@@ -908,7 +845,7 @@ public sealed class LandingPhase : Phase
         // clamp has no time-dependent state — still effectively closed-form.
         double rampTarget = plan.Vref - ((plan.Vref - plan.Vtd) * fraction);
         ctx.Targets.TargetSpeed = Math.Min(rampTarget, ctx.Aircraft.IndicatedAirspeed);
-        ctx.Targets.TargetTrueHeading = ComputeCenterlineSteeringTarget(ctx, plan);
+        ctx.Targets.TargetTrueHeading = AirborneCenterlineSteeringTarget(ctx, plan);
 
         // Still monitor stabilization — a sudden disqualification in the flare
         // triggers a balked-landing go-around if speed allows.
@@ -1001,7 +938,9 @@ public sealed class LandingPhase : Phase
         // TAS minus the headwind component, so a 15 kt headwind shortens the rollout by
         // the v² law and makes an earlier exit reachable.
         double touchdownIas = Math.Min(ctx.Aircraft.IndicatedAirspeed, plan.Vtd);
-        GroundFrame.EnterGround(ctx.Aircraft, touchdownIas);
+        GroundFrame.TouchDown(ctx.Aircraft, touchdownIas, plan.RunwayHeading);
+        // The flare left its crabbed target: from the first sub-tick on the wheels the aircraft is steered along the runway.
+        ctx.Targets.TargetTrueHeading = GroundCenterlineSteeringTarget(ctx, plan);
 
         // Touchdown ends the arrival's ATC speed assignment (§5-7-1.b.4); the rollout and everything after it fly the
         // landing's own speeds.
@@ -1032,7 +971,7 @@ public sealed class LandingPhase : Phase
         // exit does so at coastSpeed ≥ 15 kt, well clear of the FlightPhysics.StationaryGroundSpeedKts floor;
         // a LAHSO rollout braking to a stop crosses that floor at the end, where the guard stops turning the
         // aircraft and it holds the heading it stopped on — which is what a stopped aircraft does.
-        ctx.Targets.TargetTrueHeading = ComputeCenterlineSteeringTarget(ctx, plan);
+        ctx.Targets.TargetTrueHeading = GroundCenterlineSteeringTarget(ctx, plan);
         // Use ground turn rate so XTE corrections apply at taxi cadence, not
         // airborne cadence. Cleared when the phase hands off to RunwayExitPhase.
         ctx.Targets.TurnRateOverride = CategoryPerformance.GroundTurnRate(ctx.Category);
@@ -1220,7 +1159,7 @@ public sealed class LandingPhase : Phase
     {
         // After the overrun call the crew brakes at max effort down to coast speed before any stop on the remaining runway is planned.
         bool overrunBraking = IsLahsoOverrunBraking(ctx, coastSpeed);
-        if (!overrunBraking && (NoExitStopGround(ctx) is { } ground))
+        if (!overrunBraking && (NoExitStopGround(ctx, plan) is { } ground))
         {
             return TickNoExitStop(ctx, plan, ground);
         }
@@ -1262,14 +1201,14 @@ public sealed class LandingPhase : Phase
     /// an exit is still available to the runway exit (<see cref="RunwayExitHasAnExitAhead"/>), so the rollout coasts and hands off.
     /// Asked every tick, so the stop disengages the tick an exit becomes available.
     /// </summary>
-    private NoExitGround? NoExitStopGround(PhaseContext ctx)
+    private NoExitGround? NoExitStopGround(PhaseContext ctx, LandingPlan plan)
     {
         if ((_candidateExit is not null) || _hasLahso || (ctx.GroundLayout is not { HasTaxiGraph: true } layout))
         {
             return null;
         }
 
-        if ((ctx.Runway is not { } runway) || (ctx.Aircraft.Phases is not { } phases) || RunwayExitHasAnExitAhead(ctx, layout))
+        if ((ctx.Runway is not { } runway) || (ctx.Aircraft.Phases is not { } phases) || RunwayExitHasAnExitAhead(ctx, plan, layout))
         {
             return null;
         }
@@ -1284,9 +1223,9 @@ public sealed class LandingPhase : Phase
     /// on this landing they pick as the runway exit does on the normal path; once it has engaged
     /// (<see cref="PhaseList.NoExitReachTestActive"/>) an exit that frees counts only when the reach test finds it can be made.
     /// </summary>
-    private bool RunwayExitHasAnExitAhead(PhaseContext ctx, AirportGroundLayout layout)
+    private bool RunwayExitHasAnExitAhead(PhaseContext ctx, LandingPlan plan, AirportGroundLayout layout)
     {
-        if (RunwayExitSearch(ctx, layout) is not { } search)
+        if (RunwayExitSearch(ctx, plan, layout) is not { } search)
         {
             return false;
         }
@@ -1299,18 +1238,18 @@ public sealed class LandingPhase : Phase
     }
 
     /// <summary>
-    /// The runway exit's search as it would start now (<see cref="RunwayExitPhase.ExitAheadSearchFor"/>), on the aircraft's heading,
+    /// The runway exit's search as it would start now (<see cref="RunwayExitPhase.ExitAheadSearchFor"/>), on the runway's heading,
     /// with the arrival's side resolved once per phase (<see cref="_runwayExitSide"/>).
     /// </summary>
-    private RunwayExitPhase.ExitAheadSearch? RunwayExitSearch(PhaseContext ctx, AirportGroundLayout layout)
+    private RunwayExitPhase.ExitAheadSearch? RunwayExitSearch(PhaseContext ctx, LandingPlan plan, AirportGroundLayout layout)
     {
         if (!_runwayExitSideResolved)
         {
-            _runwayExitSide = RunwayExitPhase.ArrivalSide(ctx.Aircraft, layout, ctx.Aircraft.TrueHeading);
+            _runwayExitSide = RunwayExitPhase.ArrivalSide(ctx.Aircraft, layout, plan.RunwayHeading);
             _runwayExitSideResolved = true;
         }
 
-        return RunwayExitPhase.ExitAheadSearchFor(ctx.Aircraft, layout, ctx.Aircraft.TrueHeading, _runwayExitSide);
+        return RunwayExitPhase.ExitAheadSearchFor(ctx.Aircraft, layout, plan.RunwayHeading, _runwayExitSide);
     }
 
     /// <summary>
@@ -1355,7 +1294,7 @@ public sealed class LandingPhase : Phase
 
         if (stop.FinalStop && !ground.Phases.ReportedNoExitAhead)
         {
-            bool exitsAheadOccupied = (RunwayExitSearch(ctx, ground.Layout) is { } search) && RunwayExitPhase.ExitAheadOccupied(ctx, search);
+            bool exitsAheadOccupied = (RunwayExitSearch(ctx, plan, ground.Layout) is { } search) && RunwayExitPhase.ExitAheadOccupied(ctx, search);
             RunwayExitPhase.ReportNoExitAhead(ctx, ground.Runway.Designator, plan.RunwayHeading, exitsAheadOccupied, stopped: false);
         }
 
@@ -2170,7 +2109,7 @@ public sealed class LandingPhase : Phase
     /// </summary>
     private static bool TickForcedRunwayEndStop(PhaseContext ctx, LandingPlan plan)
     {
-        ctx.Targets.TargetTrueHeading = ComputeCenterlineSteeringTarget(ctx, plan);
+        ctx.Targets.TargetTrueHeading = GroundCenterlineSteeringTarget(ctx, plan);
         ctx.Targets.TargetSpeed = 0;
 
         double alongFt =
@@ -2327,26 +2266,6 @@ public sealed class LandingPhase : Phase
     }
 
     // --- Helpers ---
-
-    /// <summary>
-    /// Runway centerline steering target = runway heading + bounded proportional XTE
-    /// correction. Shared by StabilizedApproach, Flare, and Rollout so the heading
-    /// command is continuous across the FinalApproach→LandingPhase handoff and across
-    /// flare/touchdown — for an aircraft still converging laterally onto the centerline
-    /// (offset approach), the bearing-derived crab in <see cref="FinalApproachPhase"/>
-    /// matches the runway-heading-plus-correction computed here, avoiding a snap that
-    /// would trip the bank-angle stabilization gate.
-    /// </summary>
-    private static TrueHeading ComputeCenterlineSteeringTarget(PhaseContext ctx, LandingPlan plan)
-    {
-        double signedXte = GeoMath.SignedCrossTrackDistanceNm(
-            ctx.Aircraft.Position,
-            new LatLon(plan.ThresholdLat, plan.ThresholdLon),
-            plan.RunwayHeading
-        );
-        double correction = Math.Clamp(signedXte * CenterlineGainDegPerNm, -MaxCenterlineCorrectionDeg, MaxCenterlineCorrectionDeg);
-        return new TrueHeading(plan.RunwayHeading.Degrees - correction);
-    }
 
     /// <summary>
     /// The stabilization gate's speed limit: <c>max(1.3 x Vref, Vapp + 10 kt)</c>, both from the aircraft's type, the source

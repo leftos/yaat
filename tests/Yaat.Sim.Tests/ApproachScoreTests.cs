@@ -42,6 +42,7 @@ public class ApproachScoreTests
             Callsign = "UAL123",
             AircraftType = type,
             TrueHeading = new TrueHeading(heading),
+            TrueTrack = new TrueHeading(heading),
             Altitude = altitude,
             IndicatedAirspeed = ias,
             Position = new LatLon(lat, lon),
