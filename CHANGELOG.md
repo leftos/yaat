@@ -9,6 +9,7 @@
 - The ground view's For section offers "Behind {traffic}, then taxi…": the next destination you pick sends BEHIND {traffic} TAXI to it.
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 - An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
+- When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
 
 ### Changed
 

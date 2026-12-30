@@ -263,6 +263,12 @@ To the left of the command box, the **active-position selector** shows the [TCP]
 | Alt+Up / Alt+Down | Cycle command variant (signature-help overload — e.g. the multiple forms of `PUSH`) |
 | Numpad + | Select aircraft matching the typed callsign *(default)* |
 
+**A callsign that matches several aircraft.** Pressing **Enter** on such a command sends nothing and lists the matches above the command box, the first highlighted. Each row shows a number (1 to 9), the callsign, the type and route, and where the aircraft is.
+
+Press **1** to **9** (top row or number pad), use **Up / Down** and **Enter**, or click a row to put the full callsign in the line and send it at once. **Tab** puts it in without sending. **Esc** closes the list and keeps the line, and any other change to the line or cursor closes it too. A digit bound to push-to-talk keeps that job.
+
+This also covers a callsign later in the line (`SWA5 FOLLOW 1225`), after a `;` or `,` too. When the callsign is inside a macro or follows one, the line you complete is the macro's expansion. The Radar's entry, the measuring tool and favorite buttons show only the message.
+
 #### Global / Window
 
 | Key | Action |

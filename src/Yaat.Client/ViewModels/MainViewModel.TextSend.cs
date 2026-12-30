@@ -93,6 +93,7 @@ public partial class MainViewModel
         if (prefixLength > 0)
         {
             line.ForceOverride = true;
+            line.OverridePrefix = line.Text[..prefixLength];
             line.Text = line.Text[prefixLength..];
         }
     }
@@ -337,10 +338,12 @@ public partial class MainViewModel
     /// </summary>
     private bool TryResolveCallsigns(TypedLine line)
     {
-        CallsignPrefixResolver.Result prefixResult = CallsignPrefixResolver.Resolve(line.Command, line.Scheme, Aircraft);
+        string expanded = line.Command;
+        int commandStart = 0;
+        CallsignPrefixResolver.Result prefixResult = CallsignPrefixResolver.Resolve(expanded, line.Scheme, Aircraft);
         if (prefixResult is CallsignPrefixResolver.Ambiguous ambiguousPrefix)
         {
-            line.Sink.ReportError(ambiguousPrefix.Message);
+            RefuseAmbiguousCallsign(line, expanded, ambiguousPrefix.Match, isForSelection: false);
             return false;
         }
 
@@ -348,13 +351,15 @@ public partial class MainViewModel
         {
             line.Target = resolvedPrefix.Aircraft;
             line.Command = resolvedPrefix.Remainder;
+            commandStart = expanded.TrimEnd().Length - resolvedPrefix.Remainder.Length;
             line.ResolvedCallsign = resolvedPrefix.Aircraft.Callsign;
         }
 
         CallsignArgumentResolver.Result rewrite = CallsignArgumentResolver.TryRewrite(line.Command, line.Scheme, Aircraft);
-        if (rewrite.Error is not null)
+        if (rewrite.Ambiguity is { } ambiguousArgument)
         {
-            line.Sink.ReportError(rewrite.Error);
+            bool isForSelection = line.ResolvedCallsign is null;
+            RefuseAmbiguousCallsign(line, expanded, ambiguousArgument.ShiftedBy(commandStart), isForSelection);
             return false;
         }
 
@@ -834,7 +839,7 @@ public partial class MainViewModel
     /// The main command line as an <see cref="ICommandTextSink"/>: its status line, its text box, the history and terminal. Two
     /// for the same <see cref="Owner"/> are equal, as they write to the same place.
     /// </summary>
-    private sealed record CommandLineSink(MainViewModel Owner) : ICommandTextSink
+    private sealed record CommandLineSink(MainViewModel Owner) : ICommandTextSink, ICallsignPickSink
     {
         public void ReportStatus(string status) => Owner.StatusText = status;
 
@@ -850,6 +855,9 @@ public partial class MainViewModel
         public void AddHistory(string callsign, string command) => Owner.AddHistory(callsign, command);
 
         public void AddWarning(string message) => Owner.AddWarningEntry(message);
+
+        public void OfferCallsigns(string line, AmbiguousCallsign ambiguity, AircraftModel? ownAircraft, bool isForSelection) =>
+            Owner.OfferCallsigns(line, ambiguity, ownAircraft, isForSelection);
     }
 
     /// <summary>One typed line as the send steps narrow it down from the text to a command for an aircraft.</summary>
@@ -861,6 +869,9 @@ public partial class MainViewModel
         public string Text { get; set; } = text;
 
         public bool ForceOverride { get; set; }
+
+        /// <summary>The <c>** </c> prefix as typed, empty without one.</summary>
+        public string OverridePrefix { get; set; } = "";
 
         public CommandScheme Scheme { get; } = scheme;
 

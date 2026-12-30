@@ -124,7 +124,10 @@ public partial class CommandInputView : UserControl
         base.OnLoaded(e);
 
         TextBox? cmdInput = this.FindControl<TextBox>("CommandInput");
-        cmdInput?.KeyDown += OnCommandKeyDown;
+        if (cmdInput is not null)
+        {
+            AttachCommandKeys(cmdInput);
+        }
 
         ListBox? suggestionList = this.FindControl<ListBox>("SuggestionList");
         suggestionList?.Tapped += OnSuggestionTapped;
@@ -224,23 +227,10 @@ public partial class CommandInputView : UserControl
             return;
         }
 
-        // Alt+Up/Down: cycle signature help overloads
-        if (e.Key is Key.Up or Key.Down && e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        if (TryCycleOverload(input, e) || TryHandlePickKey(cmdInput, vm, e))
         {
-            if (input.SignatureHelp.IsVisible && input.SignatureHelp.OverloadCount > 1)
-            {
-                if (e.Key == Key.Up)
-                {
-                    input.SignatureHelp.PreviousOverload();
-                }
-                else
-                {
-                    input.SignatureHelp.NextOverload();
-                }
-
-                e.Handled = true;
-                return;
-            }
+            e.Handled = true;
+            return;
         }
 
         switch (e.Key)
@@ -301,6 +291,27 @@ public partial class CommandInputView : UserControl
                 OnEnterKey(cmdInput, input, vm, e);
                 return;
         }
+    }
+
+    // Alt+Up/Down: cycle signature help overloads
+    private static bool TryCycleOverload(CommandInputController input, KeyEventArgs e)
+    {
+        bool isCycleKey = e.Key is Key.Up or Key.Down && e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (!isCycleKey || !input.SignatureHelp.IsVisible || (input.SignatureHelp.OverloadCount <= 1))
+        {
+            return false;
+        }
+
+        if (e.Key == Key.Up)
+        {
+            input.SignatureHelp.PreviousOverload();
+        }
+        else
+        {
+            input.SignatureHelp.NextOverload();
+        }
+
+        return true;
     }
 
     private void OnTabKey(TextBox? cmdInput, CommandInputController input, MainViewModel vm, KeyEventArgs e)
@@ -374,16 +385,19 @@ public partial class CommandInputView : UserControl
     {
         input.DismissSuggestions();
         input.SignatureHelp.Dismiss();
-        if (vm.SendCommandCommand.CanExecute(null))
-        {
-            vm.SendCommandCommand.Execute(null);
-        }
+        vm.SendFromCommandBox();
     }
 
     private void OnSuggestionTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is not MainViewModel vm)
         {
+            return;
+        }
+
+        if (vm.CommandInput.IsPickingCallsign)
+        {
+            OnPickTapped(vm, e);
             return;
         }
 
@@ -399,6 +413,8 @@ public partial class CommandInputView : UserControl
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
+        // A key let go while another window has the input is never reported here.
+        _heldPickKey = null;
         if (DataContext is MainViewModel vm)
         {
             vm.CommandInput.DismissSuggestions();

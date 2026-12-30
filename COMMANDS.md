@@ -101,6 +101,8 @@ Type the callsign (or any partial match that uniquely identifies one aircraft) b
 UAL123 FH 270
 ```
 
+A partial match that fits several aircraft is not sent. In the command box, **Enter** then lists them so you can [pick one](USER_GUIDE.md#command-input); the same holds for a callsign argument such as the one after `FOLLOW`.
+
 You can also select an aircraft without sending a command: type the callsign and press the aircraft select key (**Numpad +** by default). This selects the aircraft and clears the input.
 
 If an aircraft is already selected (clicked in the grid or via the select key), you can omit the callsign:

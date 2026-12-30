@@ -744,6 +744,21 @@ public partial class MainViewModel
     /// </summary>
     private void RemoveAircraftFromList(AircraftModel ac)
     {
+        HoldingSelection(() => RemoveKeepingSelection(ac));
+
+        // A measurement latched to this aircraft has nothing left to follow; drop it rather than leave a
+        // line frozen at the last known position (CRC drops RBLs on a dropped track the same way).
+        Measure.PruneMissing(FindAircraft);
+        foreach (ScopeViewModel scope in AllScopeViews)
+        {
+            scope.ClearRings(ac.Callsign);
+            scope.ClearPtl(ac.Callsign);
+            scope.ClearLensPath(ac.Callsign);
+        }
+    }
+
+    private void RemoveKeepingSelection(AircraftModel ac)
+    {
         AircraftModel? selectionToKeep = ReferenceEquals(SelectedAircraft, ac) ? null : SelectedAircraft;
 
         AircraftView.MoveCurrentToPosition(-1);
@@ -759,16 +774,6 @@ public partial class MainViewModel
         }
 
         SelectedAircraft = (selectionToKeep is not null && Aircraft.Contains(selectionToKeep)) ? selectionToKeep : null;
-
-        // A measurement latched to this aircraft has nothing left to follow; drop it rather than leave a
-        // line frozen at the last known position (CRC drops RBLs on a dropped track the same way).
-        Measure.PruneMissing(FindAircraft);
-        foreach (ScopeViewModel scope in AllScopeViews)
-        {
-            scope.ClearRings(ac.Callsign);
-            scope.ClearPtl(ac.Callsign);
-            scope.ClearLensPath(ac.Callsign);
-        }
     }
 
     private void OnAircraftSpawned(AircraftDto dto)

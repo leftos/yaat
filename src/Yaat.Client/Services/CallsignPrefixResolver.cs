@@ -24,9 +24,12 @@ internal static class CallsignPrefixResolver
 
     /// <summary>
     /// First token is callsign-shaped and matches multiple aircraft as a substring.
-    /// <see cref="Message"/> is the user-facing ambiguity message from <see cref="CallsignMatcher.FormatAmbiguityMessage"/>.
+    /// <see cref="Match"/> has the aircraft and the token's span in the input; <see cref="Message"/> is what the user is told.
     /// </summary>
-    internal sealed record Ambiguous(string Message) : Result;
+    internal sealed record Ambiguous(AmbiguousCallsign Match) : Result
+    {
+        internal string Message => Match.Message;
+    }
 
     /// <summary>Input does not look like a callsign-prefixed command; caller should fall through to its normal parsing path.</summary>
     internal sealed record NotAPrefix : Result;
@@ -72,7 +75,8 @@ internal static class CallsignPrefixResolver
 
         if (outcome == CallsignMatcher.Outcome.Ambiguous)
         {
-            return new Ambiguous(CallsignMatcher.FormatAmbiguityMessage(token, candidates));
+            int start = input.IndexOf(parts[0], StringComparison.Ordinal);
+            return new Ambiguous(new AmbiguousCallsign(token, start, start + token.Length, candidates));
         }
 
         if (match is null)

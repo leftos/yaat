@@ -9,7 +9,7 @@ public enum SuggestionKind
     Macro,
 }
 
-public sealed class SuggestionItem
+public class SuggestionItem
 {
     public required SuggestionKind Kind { get; init; }
     public required string Text { get; init; }

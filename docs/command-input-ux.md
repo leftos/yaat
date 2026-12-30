@@ -6,7 +6,7 @@
 
 ## Scope
 
-Everything here lives in `src/Yaat.Client/Services/` (plus one `Yaat.Sim` record and the view code-behind). It produces two things as the instructor types:
+Everything here lives in `src/Yaat.Client/Services/` (plus one `Yaat.Sim` record, the view code-behind and the pick list's `MainViewModel` partial). It produces two things as the instructor types:
 
 - **Autocomplete** — a dropdown of `SuggestionItem`s (callsigns, command verbs, runways, fixes, literals, modifiers, macros).
 - **Inline signature help** — a one-line parameter hint with the active parameter highlighted.
@@ -28,6 +28,11 @@ It also performs **one** server-bound mutation: `CallsignArgumentResolver.TryRew
 | `CallsignArgumentResolver.cs` | Send-path partial-callsign rewrite of argument tokens. |
 | `CommandFields.cs` | The favorite-field state of the command box (pure): the field names favorites declared and the field selected now; `NamesIn`, `Unfilled`, `NextUnfilled`, `LeaveCurrent`. |
 | `CallsignMatcher.cs` | Shared exact-then-substring matching with ambiguity detection. |
+| `AmbiguousCallsign.cs` | A word that matches several aircraft: the word, its span in the text it was read from, and the candidates. |
+| `CommandInputController.CallsignPick.cs` | The suggestion list as the callsign pick list: `OpenCallsignPick`, the rows, `IsPickingCallsign`, `HighlightedPick`, `PickNumbered`. |
+| `CallsignPickItem.cs` | A pick row: a `SuggestionItem` with its digit and the aircraft's whereabouts. |
+| `ViewModels/MainViewModel.CallsignPick.cs` | `ICallsignPickSink`, `SendFromCommandBox`, `TryKeepPick`, `RefuseAmbiguousCallsign`. |
+| `Views/CommandInputView.CallsignPick.cs` | The pick list's keys and clicks (`TryHandlePickKey`, `OnPickTapped`) and the held-key guard round `OnCommandKeyDown` (`AttachCommandKeys`). |
 | `CommandSignature.cs` (Yaat.Client.Services) | `SignaturePart` record (one rendered token of the hint; an AXAML `DataType` dependency). |
 | `Commands/CommandSignature.cs` (Yaat.Sim) | `CommandSignature` / `CommandSignatureSet` / `CommandParameter` records; the `CommandSignatureSet.FromDefinition` factory expands a `CommandDefinition`'s overloads. |
 | `Views/Authoring/CommandSuggestBox.axaml(.cs)` | The same autocomplete hosted in the Scenario Editor's preset-command and initialization-trigger boxes (see Scenario Editor command box). |
@@ -111,7 +116,7 @@ When the caret is still inside the condition argument (or the prefix itself), `P
 11. **`ArgumentSuggester.TryAddArgumentSuggestions`** — registry-driven argument suggestions.
 12. **`FixSuggester.TryAddFixSuggestions`** — `DCT`-fix context.
 
-`MaxSuggestions = 10` (`CommandInputController`) caps the list everywhere.
+`MaxSuggestions = 10` (`CommandInputController`) caps every autocomplete list. The callsign pick list is not capped (see Callsign pick list).
 
 **Callsign lists filter by the whole word.** Every callsign list (the leading callsign, the `GIVEWAY`/`BEHIND` condition argument, `FOLLOW`, `CVA FOLLOW` and the other callsign arguments) keeps the aircraft whose callsign contains the whole word the caret is in, because accepting replaces all of it: `asa` typed in front of `1225` lists `ASA1225`, not every `ASA` flight. An exact callsign is listed first (`CallsignMatcher.Suggested`).
 
@@ -208,9 +213,20 @@ What it does:
 
 - **Block-by-block.** `SplitBlocks` preserves `;`/`,` separators verbatim so structure round-trips.
 - **Allowlist.** Only `Follow`, `FollowGround`, `ReportTrafficInSight`, `ReportTrafficInSightForced` (`GenericCallsignArgCommands`), plus the `CVA FOLLOW` custom scan and `GIVEWAY`/`BEHIND` condition arguments, get partial-callsign resolution. For the generic commands it inspects the overloads that can take the typed number of arguments and rewrites an argument slot whose `TypeHint` contains `callsign` in one of them, so the clock position of `RTIS 3 5 N C172` is left alone.
-- **`CallsignMatcher.Match`** resolves each token: exact → leave (already canonical); unique substring → rewrite; none → leave untouched (the server rejects at exec time, matching typo behavior); ambiguous → return an error message and abort the send. Of several substring matches, delayed aircraft are set aside: one remaining active aircraft is the unique match, anything else is ambiguous. The leading-callsign resolver (`CallsignPrefixResolver`) matches through the same method.
+- **`CallsignMatcher.Match`** resolves each token: exact → leave (already canonical); unique substring → rewrite; none → leave untouched (the server rejects at exec time, matching typo behavior); ambiguous → abort with an `AmbiguousCallsign` (see Callsign pick list). Of several substring matches, delayed aircraft are set aside: one remaining active aircraft is the unique match, anything else is ambiguous. The leading-callsign resolver (`CallsignPrefixResolver`) matches through the same method.
 
 > A command whose parameter merely has a `callsign` `TypeHint` (e.g. `ACCEPT`) is **intentionally not** partial-resolved. The server's `FindAircraft` stays exact-match-only; partial resolution is a client convenience reserved for the allowlist.
+
+## Callsign pick list
+
+A send refused for an ambiguous callsign, leading or argument, reports the message and, from the command box, opens the suggestion list with one `CallsignPickItem` per candidate, the first highlighted. It is the ordinary list, so whatever rebuilds or closes that list ends the question.
+
+- **Who asks.** `RefuseAmbiguousCallsign` offers the candidates to a sink that implements `ICallsignPickSink`, which only `CommandLineSink` does. The list opens only while `SendFromCommandBox` runs, so a favorite button or the automation, which send through the same sink, get the message alone.
+- **What a row completes.** Each row's `InsertText` is the typed line, `** ` prefix included, with the callsign in place of the word. A word that stands inside or behind a macro completes the expanded command instead.
+- **Keys.** `TryHandlePickKey` runs before the ordinary key switch: Enter picks the highlighted row and sends, Tab picks without sending, and an unmodified 1 to 9 (top row or number pad) picks that row and sends, unless the key is the push-to-talk binding. A click on a row sends too. Up/Down and Escape are the ordinary list's.
+- **Held keys.** The key whose press opened the list or made a pick is ignored until it is released (Avalonia has no repeat flag), so auto-repeat neither picks from a list the user has not read nor types into the line. Losing focus or deactivating the window forgets it.
+- **Selection.** A line with no leading callsign of its own is for the aircraft selected when it was refused; a change of selection closes its list and sends nothing. A rebuild of the aircraft list (a spawn or deletion), which clears the selection and puts it back, is no change. A line that begins with a callsign keeps its list, and a pick sends nothing once that aircraft has left.
+- **After a pick.** `PickCallsign` sets the text and caret, then calls `DismissSuggestions` rather than setting `_pendingSuppressions`. A pick goes through only while the picked callsign still names its aircraft exactly (`TryKeepPick`); otherwise nothing is sent, the line stays as typed and the status says no aircraft matched.
 
 ## Favorite fields
 
@@ -239,6 +255,8 @@ The send is the typed one (`TypedCommandText.TryExpandMacros` and the rest), so 
 - **Triggers.** `MainViewModel.OnCommandTextChanged` and `OnCommandCaretIndexChanged` call `UpdateSuggestions` + `UpdateSignatureHelp`. `OnCommandTextChanged` clamps the caret to the new length first; `OnCommandCaretIndexChanged` skips updates while history navigation is active.
 - **Injection points.** `_commandInput.Macros` is set from preferences; `NavDbReady` flips true when the nav database loads; `PrimaryAirportId` is set on scenario/timeline bootstrap and cleared on disconnect (`ApplyScenarioBootstrap` and `ApplyRecordingResult` set it, `ClearScenarioState` clears it).
 - **Key handling** (`CommandInputView.OnCommandKeyDown`): Tab accepts (auto-selecting index 0 if none selected); Enter auto-expands the highlighted suggestion (gated on `Preferences.AutoExpandSuggestionOnEnter` and `SelectedSuggestionIndex >= 0` — usually satisfied by the auto-highlight above) then sends; Up/Down select within the dropdown or navigate history when it's closed; Escape dismisses popups or clears the input; Alt+Up/Down cycles signature-help overloads.
+
+  While the callsign pick list is open, its own Enter, Tab and digit keys come first (see Callsign pick list).
 
   With a favorite field left to fill, Tab and Enter act on the field first (see Favorite fields).
 - **History recall is aircraft-filtered.** Each `CommandHistory` entry is a `CommandHistoryEntry(Callsign, Command)` — the callsign-less command text plus the aircraft it was sent to (empty for global/untargeted commands). `MainViewModel.AddHistory` also records chat messages (the `'` `/` `>` prefixes) and client-only dot commands, aliases and `*T` input with an empty callsign, so they recall like any global command. The view passes `vm.GetRecallHistory()` (not the raw `CommandHistory`) to `NavigateHistory`: with an aircraft selected it returns only that aircraft's commands plus untargeted ones; with none selected it returns all.

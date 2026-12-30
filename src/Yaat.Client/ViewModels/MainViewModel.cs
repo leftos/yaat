@@ -2415,6 +2415,7 @@ public partial class MainViewModel : ObservableObject
         // selection does. Reset navigation state so a subsequent up-arrow starts fresh from the
         // new list instead of indexing into the previously-filtered one.
         _commandInput.ResetHistoryNavigation();
+        CloseCallsignPickForSelection();
     }
 
     /// <summary>
@@ -4376,11 +4377,14 @@ public partial class MainViewModel : ObservableObject
     private void RefreshAircraftView()
     {
         AircraftModel? saved = SelectedAircraft;
-        AircraftView.Refresh();
-        if ((saved is not null) && (SelectedAircraft is null) && Aircraft.Contains(saved))
+        HoldingSelection(() =>
         {
-            SelectedAircraft = saved;
-        }
+            AircraftView.Refresh();
+            if ((saved is not null) && (SelectedAircraft is null) && Aircraft.Contains(saved))
+            {
+                SelectedAircraft = saved;
+            }
+        });
     }
 
     /// <summary>
