@@ -47,14 +47,14 @@ internal static class TaxiFlow
         }
 
         TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
-        List<FlowStretch> binding = Binding(scope, layout, stretches, first.Edge.Edge);
+        int goal = routers.Segments[^1].ToNodeId;
+        List<FlowStretch> binding = Binding(scope, layout, stretches, first.Edge.Edge, layout.Nodes[goal]);
         if (!binding.Any(stretch => Drives(routers, stretch)))
         {
             return routers;
         }
 
         var start = SearchStart.From(aircraft, layout, routers, first);
-        int goal = routers.Segments[^1].ToNodeId;
         if (start.Search(aircraft, layout, WithTheCostsOf(binding, goal)) is not { } withTheFlow)
         {
             Log.NoRouteWithTheFlow(aircraft.Callsign, start.NodeId, goal);
@@ -153,13 +153,15 @@ internal static class TaxiFlow
         route.Segments.Exists(segment => stretch.Costed.Moves.Contains((segment.FromNodeId, segment.ToNodeId)));
 
     /// <summary>
-    /// The stretches of a runway in use, less those that let an aircraft starting on <paramref name="firstEdge"/> drive them.
+    /// The stretches of a runway in use whose scope covers a route to <paramref name="goal"/>, less those that let an aircraft starting on
+    /// <paramref name="firstEdge"/> drive them.
     /// </summary>
     private static List<FlowStretch> Binding(
         AiRuleScope scope,
         AirportGroundLayout layout,
         IReadOnlyList<FlowStretch> stretches,
-        IGroundEdge firstEdge
+        IGroundEdge firstEdge,
+        GroundNode goal
     )
     {
         if (scope.Tick.RunwayInUse.For(layout.AirportId, scope.Tick, scope.Position.PositionId) is not { } decision)
@@ -171,7 +173,9 @@ internal static class TaxiFlow
         return
         [
             .. stretches.Where(stretch =>
-                inUse.Contains(RunwayIdentifier.NormalizeDesignator(stretch.Known.Runway)) && !stretch.Known.ExceptFrom.Any(firstEdge.MatchesTaxiway)
+                inUse.Contains(RunwayIdentifier.NormalizeDesignator(stretch.Known.Runway))
+                && stretch.Known.ScopeCovers(goal)
+                && !stretch.Known.ExceptFrom.Any(firstEdge.MatchesTaxiway)
             ),
         ];
     }

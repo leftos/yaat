@@ -33,7 +33,7 @@ RunwayWaiver          { landing[], departing[], crosswindDryKt, tailwindDryKt, t
 PartnerCoupling       { partnerAirportId, partnerConfiguration, useConfiguration, source }
 RunwayAssignmentRule  { id, runways[], effect: Exclude, applies: AircraftPredicate, source }
 AircraftPredicate     { category?: Jet|Turboprop|Piston|Helicopter, sopClass?: P|T|J, mtowOverLb?, engineCount? }
-AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], source }
+AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], arrivalsOnly?, toRunway?, source }
 ```
 
 A **configuration is the unit of knowledge**: it carries every airport's runway sets it names (OAK's SFOW/OAKE/SFOE
@@ -93,7 +93,11 @@ An `againstTheFlow` entry names a stretch of `taxiway` between its junctions wit
 
 AI Ground's first route choice reads it (`ControllerAi/Host/TaxiFlow`): when the router's route drives a stretch against the flow, the same ends on the map are searched once more with the cost added; [controller-ai/core.md](controller-ai/core.md) says where that search starts and when the router's route is kept. A held push judges routes by the same choice. A reroute round traffic and a person's `TAXI` or `TAXIAUTO` do not.
 
-An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free. A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
+An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives the stretch free.
+
+A stretch binds every aircraft unless one of two fields narrows it, by where the router's route ends. `arrivalsOnly` binds a route to a stand, a spot or a helipad. `toRunway` binds a route to a hold-short bar of that runway; a bar names both ends of its pavement. The loader refuses a stretch with both, since it would bind nobody.
+
+A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
 
 At KOAK with runway 30 in use, U and B between W and T are costed toward T, except from W3.
 

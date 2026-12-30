@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.ControllerAi.Host;
 using Yaat.Sim.ControllerAi.Knowledge;
@@ -6,6 +7,8 @@ using Yaat.Sim.ControllerAi.Rules;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using static Yaat.Sim.Tests.ControllerAi.GroundRuleHarness;
 
@@ -107,6 +110,90 @@ public class TaxiFlowTests
         Assert.Single(log.Warnings, warning => warning.Contains("U from W to ZZ", StringComparison.Ordinal));
         Assert.Contains("U", TaxiRouteFormatter.CleanTaxiwaySequence(routers));
         Assert.Same(routers, TaxiFlow.FirstChoice(scope, arrival, layout, routers));
+    }
+
+    [Theory]
+    [InlineData(true, null, false)]
+    [InlineData(false, "30", true)]
+    public void ScopedStretch_BindsAnArrivalToAStand_OnlyWhenItsScopeCoversAStand(bool arrivalsOnly, string? toRunway, bool keepsRoutersRoute)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        // No other test may have resolved this layout's stretches.
+        AirportGroundLayout layout = TestAirportGroundData.LoadUncached("OAK")!;
+        (AiRuleScope scope, AircraftState arrival) = ArrivalAtW5();
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, layout, TaxiDestination.ToParking("29"))!;
+        AgainstFlowStretch shipped = Assert.Single(FacilityOpsDatabase.For("OAK")!.AgainstTheFlow, stretch => stretch.Taxiway == "U");
+        var scoped = new AgainstFlowStretch
+        {
+            Runway = shipped.Runway,
+            Taxiway = shipped.Taxiway,
+            From = shipped.From,
+            To = shipped.To,
+            CostNm = shipped.CostNm,
+            ExceptFrom = shipped.ExceptFrom,
+            ArrivalsOnly = arrivalsOnly,
+            ToRunway = toRunway,
+            Source = "test",
+        };
+        IReadOnlySet<(int From, int To)> againstTheFlow = Assert.Single(TaxiFlow.StretchesOf(layout, [scoped])).Costed.Moves;
+        Assert.Contains(OnTheMap(routers), againstTheFlow.Contains);
+
+        TaxiRoute first = TaxiFlow.FirstChoice(scope, arrival, layout, routers)!;
+
+        if (keepsRoutersRoute)
+        {
+            Assert.Same(routers, first);
+        }
+        else
+        {
+            Assert.DoesNotContain(OnTheMap(first), againstTheFlow.Contains);
+        }
+    }
+
+    /// <summary>A stretch of U toward W, which a departure from stand 29 to runway 30 drives on the router's route.</summary>
+    [Theory]
+    [InlineData(false, "30", true)]
+    [InlineData(false, "28R", false)]
+    [InlineData(true, null, false)]
+    public void ScopedStretch_BindsADepartureToRunway30_OnlyWhenItsScopeCoversThatRunway(bool arrivalsOnly, string? toRunway, bool binds)
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        // No other test may have resolved this layout's stretches.
+        AirportGroundLayout layout = TestAirportGroundData.LoadUncached("OAK")!;
+        (AiRuleScope scope, AircraftState departure) = ParkedAtStand29();
+        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, departure, layout, TaxiDestination.ToRunway("30"))!;
+        var scoped = new AgainstFlowStretch
+        {
+            Runway = "30",
+            Taxiway = "U",
+            From = "T",
+            To = "W",
+            CostNm = 10.0,
+            ArrivalsOnly = arrivalsOnly,
+            ToRunway = toRunway,
+            Source = "test",
+        };
+        IReadOnlySet<(int From, int To)> againstTheFlow = Assert.Single(TaxiFlow.StretchesOf(layout, [scoped])).Costed.Moves;
+        Assert.Contains(OnTheMap(routers), againstTheFlow.Contains);
+
+        TaxiRoute first = TaxiFlow.FirstChoice(scope, departure, layout, routers)!;
+
+        if (binds)
+        {
+            Assert.DoesNotContain(OnTheMap(first), againstTheFlow.Contains);
+        }
+        else
+        {
+            Assert.Same(routers, first);
+        }
     }
 
     [Theory]
@@ -216,6 +303,21 @@ public class TaxiFlowTests
         LatLon toward = GroundNodeOf(layout.FindIntersectionNode("W", "B"), "W/B intersection").Position;
         AircraftState arrival = HoldingOnTheTaxiway(engine, layout, Asker, at, toward);
         return (new RuleProbe(engine, ground).Scope([arrival], engine.Scenario!.ElapsedSeconds), arrival);
+    }
+
+    private (AiRuleScope Scope, AircraftState Departure) ParkedAtStand29()
+    {
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa!);
+        SimulationEngine engine = AiTestFixture.Load(AiTestFixture.ParkedAtOak, _zoa!, 7, [ground]);
+        AirportGroundLayout layout = OakLayout();
+        GroundNode stand = GroundNodeOf(layout.FindParkingByName("29"), "stand 29");
+        LatLon nose = GeoMath.ProjectPoint(stand.Position, stand.TrueHeading!.Value, 0.05);
+        AircraftState parked = HoldingOnTheTaxiway(engine, layout, Asker, stand.Position, nose);
+        parked.Phases = new PhaseList();
+        parked.Phases.Add(new AtParkingPhase());
+        parked.Phases.Start(CommandDispatcher.BuildMinimalContext(parked, ActiveRunways.Empty, layout));
+        parked.Ground.ParkingSpot = "29";
+        return (new RuleProbe(engine, ground).Scope([parked], engine.Scenario!.ElapsedSeconds), parked);
     }
 
     private static List<(int From, int To)> OnTheMap(TaxiRoute route) =>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Sim.ControllerAi.Knowledge;
 
@@ -109,8 +110,29 @@ public sealed class AgainstFlowStretch
     [JsonPropertyName("exceptFrom")]
     public List<string> ExceptFrom { get; init; } = [];
 
+    /// <summary>Whether the stretch binds only a route that ends at a parking, a spot or a helipad.</summary>
+    [JsonPropertyName("arrivalsOnly")]
+    public bool ArrivalsOnly { get; init; }
+
+    /// <summary>
+    /// The runway the stretch binds departures to, and no one else; null when it binds whatever the goal. A holding bar names both ends of
+    /// its pavement, so a route to either end of that pavement is bound.
+    /// </summary>
+    [JsonPropertyName("toRunway")]
+    public string? ToRunway { get; init; }
+
     [JsonPropertyName("source")]
     public required string Source { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="ArrivalsOnly"/> and <see cref="ToRunway"/> let the stretch bind a route that ends at <paramref name="goal"/>; a
+    /// stretch with neither binds them all.
+    /// </summary>
+    /// <param name="goal">The node the route ends at.</param>
+    internal bool ScopeCovers(GroundNode goal) =>
+        ArrivalsOnly
+            ? goal.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad
+            : (ToRunway is not { } runway) || ((goal.Type == GroundNodeType.RunwayHoldShort) && (goal.RunwayId is { } bar) && bar.Contains(runway));
 }
 
 /// <summary>

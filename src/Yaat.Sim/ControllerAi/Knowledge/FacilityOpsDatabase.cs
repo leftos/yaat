@@ -390,6 +390,33 @@ public static class FacilityOpsValidator
         {
             RequireText(errors, taxiway, $"{where}.exceptFrom[]");
         }
+
+        ValidateStretchScope(errors, ops, stretch, where, navigation);
+    }
+
+    private static void ValidateStretchScope(
+        List<string> errors,
+        FacilityOps ops,
+        AgainstFlowStretch stretch,
+        string where,
+        NavigationDatabase navigation
+    )
+    {
+        if (stretch.ToRunway is not { } runway)
+        {
+            return;
+        }
+
+        RequireText(errors, runway, $"{where}.toRunway");
+        if (stretch.ArrivalsOnly)
+        {
+            errors.Add($"{where} binds arrivals only and departures to {runway}: nobody");
+        }
+
+        if (!string.IsNullOrWhiteSpace(runway) && (navigation.GetRunway(ops.AirportId, runway) is null))
+        {
+            errors.Add($"{where}: {ops.AirportId} has no runway {runway}");
+        }
     }
 
     private static void RequireConfiguration(List<string> errors, FacilityOps ops, string name, string where)

@@ -73,6 +73,13 @@ public class FacilityOpsTests
     [InlineData("\"from\": \"W\", \"to\": \"T\", \"costNm\": 1.0", "\"from\": \"W\", \"to\": \"w\", \"costNm\": 1.0", "[30 U] runs from W to itself")]
     [InlineData("\"costNm\": 1.0", "\"costNm\": 0", "[30 U].costNm must be positive")]
     [InlineData("\"exceptFrom\": [\"W3\"]", "\"exceptFrom\": [\"W3\", \"\"]", "[30 U].exceptFrom[] is missing")]
+    [InlineData(
+        "\"taxiway\": \"U\"",
+        "\"taxiway\": \"U\", \"arrivalsOnly\": true, \"toRunway\": \"30\"",
+        "[30 U] binds arrivals only and departures to 30: nobody"
+    )]
+    [InlineData("\"taxiway\": \"U\"", "\"taxiway\": \"U\", \"toRunway\": \"\"", "[30 U].toRunway is missing")]
+    [InlineData("\"taxiway\": \"U\"", "\"taxiway\": \"U\", \"toRunway\": \"31\"", "[30 U]: KOAK has no runway 31")]
     [InlineData("\"source\": \"Owner's ruling on the drawn one-way flow for runway 30\"", "\"source\": \"\"", "[30 U].source is missing")]
     [InlineData(
         "\"KOAK\": { \"departure\": [\"28L\", \"28R\", \"30\"], \"arrival\": [\"28L\", \"28R\", \"30\"] }",
@@ -81,6 +88,28 @@ public class FacilityOpsTests
     )]
     public void ABrokenFile_FailsToLoad_NamingTheProblem(string find, string replaceWith, string expectedError) =>
         AssertFailsToLoad(Broken(KoakJson, find, replaceWith), expectedError);
+
+    [Theory]
+    [InlineData("\"arrivalsOnly\": true", true, null)]
+    [InlineData("\"toRunway\": \"28R\"", false, "28R")]
+    public void AStretchsScope_IsReadFromTheFile(string field, bool arrivalsOnly, string? toRunway)
+    {
+        string json = Broken(KoakJson, "\"taxiway\": \"U\"", $"\"taxiway\": \"U\", {field}");
+
+        AgainstFlowStretch stretch = Assert.Single(
+            JsonSerializer.Deserialize<FacilityOps>(json, FacilityOpsJson.Options)!.AgainstTheFlow,
+            s => s.Taxiway == "U"
+        );
+
+        Assert.Equal((arrivalsOnly, toRunway), (stretch.ArrivalsOnly, stretch.ToRunway));
+    }
+
+    [Fact]
+    public void AStretchWithNoScope_BindsWhateverTheGoal() =>
+        Assert.All(
+            JsonSerializer.Deserialize<FacilityOps>(KoakJson, FacilityOpsJson.Options)!.AgainstTheFlow,
+            stretch => Assert.Equal((false, null), (stretch.ArrivalsOnly, stretch.ToRunway))
+        );
 
     [Theory]
     [InlineData(
