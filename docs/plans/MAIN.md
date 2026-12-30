@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-4653 Flaky tests: seven helipad tests of the airport editor fail together when the whole client test project runs · release vNext — Urgent · Test fixtures and harness
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
 - [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
 
@@ -69,9 +70,6 @@
   - [ ] YAAT-4428 An AI controller briefs the human who takes over its position · ships when ready
   - [ ] YAAT-4429 AI Ground and Local handle helicopters: air-taxi, ramp departures and landings at the ramp or a taxiway · ships when ready
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
-  - [ ] YAAT-4464 Shared AI core step 7: reservations and both taxi answers move
-    - [ ] YAAT-4603 Core step 7c: the answer to a taxi request is put together in the shared core
-    - [ ] YAAT-4604 Core step 7d: both taxi answer rules move to the shared core
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
@@ -94,7 +92,12 @@
   - [ ] YAAT-4610 A runway choice held through a wind change is dropped once its runways are over their limits
   - [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
     - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
+      - [ ] YAAT-4646 Plan the way off the runway after a rejected takeoff: the first usable exit ahead, then the departure bar or a stand · ships when ready
+      - [ ] YAAT-4647 The simulated Tower orders the taxi off after a rejected takeoff, and nobody waits for ever · ships when ready
+      - [ ] YAAT-4648 After a rejected takeoff: runway crossings on the way back, the wait for the brakes at a stand, and the 120 kt case · ships when ready
     - [ ] YAAT-4618 A pilot left standing on the runway after a rejected takeoff asks to taxi back
+  - [ ] YAAT-4651 A departure at an untowered field that declines for traffic on the runway never goes, and blocks the runway · ships when ready
+  - [ ] YAAT-4657 The AI Tower counts a pilot who declined his takeoff lined up as in position · ships when ready
 - [ ] YAAT-4638 The same-runway warning at the start of a takeoff roll misses live traffic ahead
 
 ## Bug reports and feature requests
@@ -326,7 +329,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (22/51 done)
+### 1 Defects (23/51 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -373,7 +376,6 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
   - [ ] YAAT-4564 A taxi route that passes one hold line twice holds short there the second time · release vNext
-    - [ ] YAAT-4631 A taxiing aircraft holds at a line it left the runway by when its route comes back over it · release vNext
     - [ ] YAAT-4632 TAXI, CROSS and their readbacks tell the exit pass of a hold line from the later crossing · release vNext
     - [ ] YAAT-4633 A crossing is under way until the tail is past the far line, and a repeated TAXI names it · release vNext
     - [ ] YAAT-4634 Runway occupancy, situation flags and lead-ins know which pass of a hold line binds · release vNext
@@ -897,11 +899,10 @@
 
 ## Runway safety and solo scoring
 
-### 1 Defects (6/36 done)
+### 1 Defects (7/36 done)
 - [ ] YAAT-1787 RPO advisor and SameRunwaySeparation treat a restricted low approach (3-10-10) as a departing leader
 - [ ] YAAT-1371 Project a braking stop-and-go to its stop before judging the go-around (late go-around behind it) · release vNext+1
 - [ ] YAAT-1881 Floor the occupied-runway go-around edge band at the runway's half-width when a bar is painted very near
-- [ ] YAAT-4271 Solo evaluation: apply 5 NM to IFR pairs under en route control (7110.65 5-5-4) · release vNext
 - [ ] YAAT-4337 Cause: Runway occupancy lifetime of airborne and exiting aircraft · release vNext+1
   - [ ] YAAT-1369 Keep an airborne departure a runway user until it crosses the runway end or turns off, not 400 ft AGL (3-9-6.a)
   - [ ] YAAT-1474 Runway occupancy drops a crossing aircraft before its tail clears the far hold line
@@ -961,10 +962,9 @@
 - [ ] YAAT-3344 Auto go-around: a LAHSO lander braking to its hold-short point is watched to 15 s though it will stop
 - [ ] YAAT-4406 Solo scoring after YAAT-4270: exposure across a transfer gap, rejected-takeoff occupant, approach re-judged after a rewind
 - [ ] YAAT-4527 Solo evaluation: a takeoff clearance given while another aircraft still stands on the runway ahead is a finding
-
-## Context-menu quick commands (#471)
-
-- [ ] YAAT-4573 The ground view's menu moves out of the way while its taxi flyout previews a route · release vNext
+- [ ] YAAT-4649 Session Report window: coaching notes are cut off, score bars run over their cards, the Exposure header is clipped
+- [ ] YAAT-4654 Solo evaluation asks for traffic advisories between IFR aircraft in Class A airspace
+- [ ] YAAT-4655 Solo evaluation warns of a loss of separation for a climb that will level off 1,000 ft below the traffic
 
 ## Pushback, tug moves and stands
 
@@ -1678,7 +1678,7 @@
 
 ## Weather and winds
 
-### 1 Defects (3/12 done)
+### 1 Defects (4/15 done)
 - [ ] YAAT-713 Place the surface wind layer at each station's own elevation
 - [ ] YAAT-790 Count tape-named wind grids another room registered against the recording cap
 - [ ] YAAT-791 Say Saved weather, not Live weather, in the saved-load GFS warning
@@ -1687,6 +1687,8 @@
 - [ ] YAAT-4184 Live weather for ZUA: no ARTCC boundary, so the GFS grid fetch returns NoBoundary
 - [ ] YAAT-4185 FD winds-aloft fallback is dead: AWC retired the wind/temp tables for every region but other_pac
 - [ ] YAAT-4624 Live weather: an aircraft near an airport flies that airport's own METAR wind, not one averaged over the whole center · release vNext
+  - [ ] YAAT-4643 Approach speeds in live weather take the landing airport's own wind and gust · release vNext
+  - [ ] YAAT-4644 The runway in use, reissued METARs and the ERAM wind request read each airport's own wind · release vNext
 - [ ] YAAT-4636 Blended weather between two periods is missed when an airport is named by its FAA id
 
 ### 2 Refinements and rulings (0/6 done)
@@ -1695,9 +1697,12 @@
 - [ ] YAAT-775 Record where a weather came from so the winds-aloft line labels it exactly
 - [ ] YAAT-796 Merge the two warnings of a live weather load with neither GFS nor FD winds
 - [ ] YAAT-793 Catch WindGridLimitException at the LoadRecording hub method
-- [ ] YAAT-4629 Light aircraft add half the gust to their approach speed, not all of it
+- [ ] YAAT-4629 Light aircraft add half the gust to their approach speed, not all of it · release vNext
 
 ### 3 Hygiene and tests (0/0 done)
+
+### No milestone
+- [ ] YAAT-4656 Live weather: small steps in gust and wind at the edges of the forecast grid, the altimeter and 3,000 ft
 
 ## Context menus and flyouts
 
@@ -2271,6 +2276,7 @@
 - [ ] YAAT-2849 Cover RemoveCoordinationAtFloor in a JSON snapshot round trip
 - [ ] YAAT-3805 Share one recording-fixture resolver across the yaat-server replay tests
 - [ ] YAAT-4436 Stop tests from failing on nothing but a reworded sentence
+- [ ] YAAT-4652 Seven UI tests assert the status line without waiting for the navigation data load
 
 ## Gate, test-all and CI runs
 
@@ -2478,8 +2484,7 @@
 - [canvases/tts-benchmark/RECIPE.md](canvases/tts-benchmark/RECIPE.md) — YAAT-1617
 - [class-b-in-phase-hold.md](class-b-in-phase-hold.md) — YAAT-2791
 - [client-driver-locks/invariant-pass.md](client-driver-locks/invariant-pass.md) — YAAT-3661
-- [context-menu-builder-refactor.md](context-menu-builder-refactor.md) — Context-menu quick commands (#471)
-- [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329, Context-menu quick commands (#471)
+- [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
 - [controller-ai/05-tower-brain.md](controller-ai/05-tower-brain.md) — YAAT-4110, YAAT-4216, YAAT-4429
