@@ -1,4 +1,7 @@
 using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
@@ -32,6 +35,19 @@ public class HoldForReleaseSnapshotTests
 
         Assert.Equal(87.0, AircraftGroundOps.FromSnapshot(stamped.ToSnapshot(), layout: null).LeftStudentFrequencyAtSeconds);
         Assert.Null(AircraftGroundOps.FromSnapshot(unstamped.ToSnapshot(), layout: null).LeftStudentFrequencyAtSeconds);
+    }
+
+    [Fact]
+    public void GroundOps_RefusedTakeoff_RoundTrips()
+    {
+        var refused = new AircraftGroundOps
+        {
+            RefusedTakeoff = new RefusedTakeoff(87.0, new ClosedTrafficDeparture(PatternDirection.Right, "28L", 1500), 3000),
+        };
+        var other = new AircraftGroundOps();
+
+        Assert.Equal(refused.RefusedTakeoff, AircraftGroundOps.FromSnapshot(refused.ToSnapshot(), layout: null).RefusedTakeoff);
+        Assert.Null(AircraftGroundOps.FromSnapshot(other.ToSnapshot(), layout: null).RefusedTakeoff);
     }
 
     [Fact]

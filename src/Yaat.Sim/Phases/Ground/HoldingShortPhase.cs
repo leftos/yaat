@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
@@ -141,8 +142,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             && !_hasAnnouncedReady
             && _holdShort.Reason == HoldShortReason.DestinationRunway
             && _holdShort.TargetName is { Length: > 0 } runwayId
-            && ctx.PilotContacts.ResolveFor(ctx.Aircraft, "TWR", PilotContactRoster.SurfaceAirportOf(ctx.Aircraft), ctx.ToEligibilityContext(), false)
-                is { } answering
+            && (DepartureBarRefusal.TowerAnswering(ctx) is { } answering)
         )
         {
             _readyCallWithheld =
@@ -178,10 +178,34 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
         }
     }
 
-    private bool AnnounceReady(PhaseContext ctx, string runwayId, PilotAnsweringPosition answering)
+    /// <summary>
+    /// After the pilot has refused its takeoff clearance here: no ready call now, since the refusal said it is still there, but its request for
+    /// takeoff is open again at its departure bar, so that the usual follow-ups come, where somebody in the room answers for the tower.
+    /// </summary>
+    private void AskAgainLater(PhaseContext ctx)
+    {
+        _hasAnnouncedReady = true;
+        _readyCallWithheld = false;
+        if (
+            DepartureBarRefusal.IsItsDepartureBar(ctx.Aircraft, _holdShort)
+            && (_holdShort.TargetName is { Length: > 0 } runwayId)
+            && (DepartureBarRefusal.TowerAnswering(ctx) is { } answering)
+        )
+        {
+            (PilotSpeechText line, string facilityCallName) = ReadyLine(ctx, runwayId, answering);
+            PilotRequestTracker.ReopenTakeoff(ctx.Aircraft, ctx.ScenarioElapsedSeconds, line, PilotRequestContext.Runway(runwayId, facilityCallName));
+        }
+    }
+
+    private static (PilotSpeechText Line, string FacilityCallName) ReadyLine(PhaseContext ctx, string runwayId, PilotAnsweringPosition answering)
     {
         string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
-        PilotSpeechText line = PilotResponder.BuildHoldingShortReady(ctx.Aircraft, runwayId, facilityCallName);
+        return (PilotResponder.BuildHoldingShortReady(ctx.Aircraft, runwayId, facilityCallName), facilityCallName);
+    }
+
+    private bool AnnounceReady(PhaseContext ctx, string runwayId, PilotAnsweringPosition answering)
+    {
+        (PilotSpeechText line, string facilityCallName) = ReadyLine(ctx, runwayId, answering);
         PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
         PilotRequestTracker.RecordRequest(
             ctx.Aircraft,
@@ -297,31 +321,79 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
         return RunwayCrossingEnd.Spoken(ctx.Aircraft, combined, ctx.GroundLayout, ctx.ActiveRunways);
     }
 
+    /// <summary>
+    /// Whether the aircraft, cleared past its bar, leaves it now: not when its pilot refuses a takeoff clearance for traffic on the runway
+    /// (<see cref="DepartureBarRefusal"/>), which it then holds without, nor while it waits for the lead of its follow.
+    /// </summary>
+    private bool GoesOn(PhaseContext ctx)
+    {
+        if (DepartureBarRefusal.RefusesAtTheBar(ctx, _holdShort))
+        {
+            AskAgainLater(ctx);
+            return false;
+        }
+
+        _holdShort.IsCleared = true;
+        if (HoldsForFollowLead(ctx))
+        {
+            return false;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.HoldShortClearedAt(ctx.Aircraft.Callsign, _holdShort.TargetName ?? "unknown");
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// In an RPO room, where nobody is called and so no request stays open, a pilot that refused its takeoff clearance
+    /// (<see cref="AircraftGroundOps.RefusedTakeoff"/>) calls ready again at its departure bar every
+    /// <see cref="PilotRequestTracker.NormalFollowUpDelaySeconds"/> from the refusal on, until it has a takeoff, line-up, taxi or crossing
+    /// clearance or is told to hold. The seconds are counted from the snapshotted refusal, so a restored run says it at the same ones.
+    /// </summary>
+    private void RepeatReadyCallToTheRpo(PhaseContext ctx)
+    {
+        AircraftGroundOps ground = ctx.Aircraft.Ground;
+        if (ctx.SoloTrainingMode || (ground.RefusedTakeoffAtSeconds is not { } refusedAt) || !IsFirstTickOfASecond(ctx))
+        {
+            return;
+        }
+
+        if (ground.Hold is not null)
+        {
+            ground.RefusedTakeoff = null;
+            return;
+        }
+
+        if (
+            IsRepeatDue(ctx.ScenarioElapsedSeconds - refusedAt)
+            && DepartureBarRefusal.IsItsDepartureBar(ctx.Aircraft, _holdShort)
+            && (_holdShort.TargetName is { Length: > 0 } runwayId)
+            && (DepartureBarRefusal.TowerAnswering(ctx) is null)
+        )
+        {
+            PilotSpeechText line = PilotResponder.BuildHoldingShortReady(ctx.Aircraft, runwayId);
+            PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), line);
+        }
+    }
+
+    private static bool IsRepeatDue(double sinceRefusalSeconds) =>
+        (sinceRefusalSeconds >= PilotRequestTracker.NormalFollowUpDelaySeconds)
+        && (sinceRefusalSeconds % PilotRequestTracker.NormalFollowUpDelaySeconds < 1);
+
     public override bool OnTick(PhaseContext ctx)
     {
         ctx.Aircraft.IndicatedAirspeed = 0;
 
-        // Check if clearance has been satisfied
-        foreach (ClearanceRequirement req in Requirements)
+        if (Requirements.Any(requirement => requirement.IsSatisfied))
         {
-            if (req.IsSatisfied)
-            {
-                _holdShort.IsCleared = true;
-                if (HoldsForFollowLead(ctx))
-                {
-                    return false;
-                }
-
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.HoldShortClearedAt(ctx.Aircraft.Callsign, _holdShort.TargetName ?? "unknown");
-                }
-
-                return true;
-            }
+            return GoesOn(ctx);
         }
 
         RetryWithheldReadyCall(ctx);
+        RepeatReadyCallToTheRpo(ctx);
         if (
             (ElapsedSeconds >= InitialCallupCall.AfterTaxiArrivalDelaySeconds(ctx.Aircraft.Callsign)) && (PresetTaxiStopLocation(ctx) is { } location)
         )

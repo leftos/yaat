@@ -20,7 +20,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// management: hold-short insertion, runway crossing, departure clearance,
 /// parking, and route completion.
 /// </summary>
-public sealed class TaxiingPhase : Phase
+public sealed partial class TaxiingPhase : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("TaxiingPhase");
 
@@ -321,6 +321,8 @@ public sealed class TaxiingPhase : Phase
         {
             _nav.MaxSpeedKts = Math.Min(_nav.MaxSpeedKts, SpotLineUpPullSpeedKts);
         }
+
+        RefuseTakeoffNearTheBar(ctx, route);
 
         // A takeoff clearance can arrive mid-segment, after the speed profile for the segment in progress was
         // built with a stop at the bar. Re-plan the profile then and there, or the aircraft brakes for a bar it
@@ -3532,118 +3534,5 @@ public sealed class TaxiingPhase : Phase
                 );
             }
         }
-    }
-
-    internal static void ApplyDepartureClearanceIfPending(PhaseContext ctx)
-    {
-        PhaseList? phases = ctx.Aircraft.Phases;
-        DepartureClearanceInfo? dep = phases?.DepartureClearance;
-        if (dep is null || phases is null)
-        {
-            return;
-        }
-
-        // Hold-for-release: a held departure must not consume a takeoff clearance issued before its
-        // airport was armed — it holds short of the runway until released (REL clears the flag).
-        if (ctx.Aircraft.Ground.HeldForRelease)
-        {
-            return;
-        }
-
-        Commands.DepartureClearanceHandler.RememberDestinationBarIntersection(ctx.Aircraft, ctx.Aircraft.Ground.CurrentTaxiway);
-        var lineup = new LineUpPhase();
-        bool isHeli = ctx.Category == AircraftCategory.Helicopter;
-        Phase takeoffPhase = isHeli ? new HelicopterTakeoffPhase() : new TakeoffPhase();
-
-        // Rolling takeoff: if CTO is already in hand when the taxi phase
-        // consumes the stored clearance, omit LinedUpAndWaitingPhase. See
-        // DepartureClearanceHandler.InsertTowerPhasesAfterCurrent for the
-        // holding-short insertion site that mirrors this branch.
-        //
-        // Super and Heavy aircraft are prohibited from rolling takeoffs per
-        // 7110.65 §3-9-5.3. Fall back to the traditional stop-then-go
-        // sequence with a pre-satisfied LUAW for those categories.
-        bool rolling = dep.Type == ClearanceType.ClearedForTakeoff && LineUpPhase.IsAircraftEligibleForRollingTakeoff(ctx.Aircraft.AircraftType);
-        bool isCircuit = Commands.DepartureClearanceHandler.IsCircuitDeparture(dep.Departure);
-        LinedUpAndWaitingPhase? luawPhase = rolling ? null : new LinedUpAndWaitingPhase();
-
-        if (isCircuit)
-        {
-            if (rolling)
-            {
-                phases.InsertAfterCurrent([lineup, takeoffPhase]);
-            }
-            else
-            {
-                phases.InsertAfterCurrent([lineup, luawPhase!, takeoffPhase]);
-            }
-        }
-        else
-        {
-            var climb = new InitialClimbPhase
-            {
-                Departure = dep.Departure,
-                AssignedAltitude = dep.AssignedAltitude,
-                DepartureRoute = dep.DepartureRoute ?? [],
-                DepartureProcedureLegs = dep.DepartureProcedureLegs,
-                DepartureSidId = dep.DepartureSidId,
-                SidDepartureHeadingMagnetic = dep.SidDepartureHeadingMagnetic,
-                RvSidDeferHeadingUntilMinAlt = dep.RvSidDeferHeadingUntilMinAlt,
-                RvSidHoldRunwayHeading = dep.RvSidHoldRunwayHeading,
-                IsVfr = ctx.Aircraft.FlightPlan.IsVfr,
-                CruiseAltitude = ctx.Aircraft.FiledCruiseAltitudeFt ?? 0,
-            };
-            if (rolling)
-            {
-                phases.InsertAfterCurrent([lineup, takeoffPhase, climb]);
-            }
-            else
-            {
-                phases.InsertAfterCurrent([lineup, luawPhase!, takeoffPhase, climb]);
-            }
-        }
-
-        if (dep.Type == ClearanceType.ClearedForTakeoff)
-        {
-            // For the non-rolling CTO path, LUAW must be pre-satisfied so
-            // the aircraft doesn't hang waiting for an already-given
-            // clearance. Rolling mode skips LUAW entirely.
-            if (luawPhase is not null)
-            {
-                luawPhase.SatisfyClearance(ClearanceType.ClearedForTakeoff);
-                luawPhase.Departure = dep.Departure;
-                luawPhase.AssignedAltitude = dep.AssignedAltitude;
-            }
-
-            if (takeoffPhase is TakeoffPhase fwT)
-            {
-                fwT.SetAssignedDeparture(dep.Departure);
-            }
-            else if (takeoffPhase is HelicopterTakeoffPhase hpT)
-            {
-                hpT.SetAssignedDeparture(dep.Departure);
-            }
-
-            if (Commands.DepartureClearanceHandler.IsCircuitDeparture(dep.Departure) && phases.AssignedRunway is { } rwy)
-            {
-                // rwy is the departure runway here (AssignedRunway hasn't yet been overwritten to the
-                // pattern runway). The circuit apply resolves the pattern runway and cross-runway case.
-                Commands.DepartureClearanceHandler.ApplyCircuitDeparture(
-                    ctx.Aircraft,
-                    phases,
-                    new ApplyCircuitDepartureRequest
-                    {
-                        Departure = dep.Departure,
-                        FallbackRunway = rwy,
-                        AssignedAltitude = dep.AssignedAltitude,
-                        RemoveInitialClimb = false,
-                        ActiveRunways = ctx.ActiveRunways,
-                    }
-                );
-            }
-        }
-
-        phases.DepartureClearance = null;
-        Log.TaxiDepartureClearanceAppliedAtRoute(ctx.Aircraft.Callsign, dep.Type, rolling);
     }
 }

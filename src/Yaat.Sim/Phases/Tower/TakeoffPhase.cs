@@ -50,7 +50,7 @@ public sealed class TakeoffPhase : Phase, IGroundRollClock, IPendingPursuitClimb
             RunwayHeadingDeg = _runwayHeading.Degrees,
             ThresholdLat = _thresholdLat,
             ThresholdLon = _thresholdLon,
-            Departure = _departure?.ToSnapshot(),
+            Departure = (Status == PhaseStatus.Pending ? Departure : _departure)?.ToSnapshot(),
             RollElapsedSeconds = _rollElapsedSeconds,
             RunUpRemainingSeconds = _runUpRemainingSeconds > 0 ? _runUpRemainingSeconds : null,
             PursuesRunwaylessLeadAfterClimb = PursuesRunwaylessLeadAfterClimb ? true : null,

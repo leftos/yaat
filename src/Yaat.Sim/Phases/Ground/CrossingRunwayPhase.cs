@@ -27,7 +27,7 @@ namespace Yaat.Sim.Phases.Ground;
 /// an exactly perpendicular straight line (e.g. SFO H crossing 01L/19R —
 /// see GitHub issue #166).
 /// </summary>
-public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, string? runwayId) : Phase
+public sealed partial class CrossingRunwayPhase(int approachNodeId, int targetNodeId, string? runwayId) : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("CrossingRunwayPhase");
 
@@ -202,6 +202,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         }
 
         TickNotClearCall(ctx);
+        RefuseTakeoffNearTheBar(ctx);
 
         // A GIVEWAY does not act on the runway: the crossing runs on until the tail is past the far holding-position marking
         // (AIM 4-3-21.a/b) and the onward TaxiingPhase applies the give-way braking from there. A HOLD stops it here.
@@ -885,7 +886,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// the floor, the published target and the current speed, so a crossing taxiing above the floor starts braking onto the
     /// stop as early as its own speed needs, not the floor's.
     /// </summary>
-    private static double StopCapActivationFt(double speedKts, AircraftCategory category) =>
+    internal static double StopCapActivationFt(double speedKts, AircraftCategory category) =>
         GroundStopBraking.StoppingDistanceFt(speedKts, CategoryPerformance.TaxiDecelRate(category))
         + GroundNavigator.SetBackStopMarginFt
         + (speedKts * GroundStopBraking.FeetPerSecondPerKt * PhaseTickSeconds);
@@ -1009,21 +1010,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             return;
         }
 
-        BuiltSlice kept = KeepBuiltSlice(navigator, crossingRoute);
-        TearDownSlice(navigator, crossingRoute);
-        TryBuildCrossingRoute(ctx, replan: true);
-        if (!_initialized)
-        {
-            PutBackBuiltSlice(kept);
-            Log.CrossingCouldNotRePlanThe(ctx.Aircraft.Callsign, _runwayId ?? "?");
-            return;
-        }
-
-        if ((_crossingRoute is { IsComplete: false } slice) && (StopCapRemainingFt(ctx.Aircraft.Position) is < 0.0))
-        {
-            Log.CrossingAlreadyPastTheRePlanned(ctx.Aircraft.Callsign);
-            slice.CurrentSegmentIndex = slice.Segments.Count;
-        }
+        RePlanSlice(ctx, navigator, crossingRoute);
     }
 
     /// <summary>A built slice's state, kept by <see cref="EndAtRest"/> so a re-plan that cannot build a slice can put it back.</summary>

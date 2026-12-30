@@ -146,7 +146,7 @@ internal static class RunwayClearance
         (phases.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff }) || IsTakeoffAhead(phases);
 
     /// <summary>The next of the departure phases is a takeoff, or a wait in position already satisfied.</summary>
-    private static bool IsTakeoffAhead(PhaseList phases)
+    internal static bool IsTakeoffAhead(PhaseList phases)
     {
         IEnumerable<Phase> ahead = phases.Phases.Skip(phases.CurrentIndex);
         return (ahead.FirstOrDefault(phase => phase is LinedUpAndWaitingPhase or TakeoffPhase or HelicopterTakeoffPhase)) switch

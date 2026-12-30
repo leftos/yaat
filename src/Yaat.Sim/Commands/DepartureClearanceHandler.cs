@@ -88,7 +88,7 @@ internal sealed record PatternExitDepartureRequest
     public required ActiveRunways ActiveRunways { get; init; }
 }
 
-internal static class DepartureClearanceHandler
+internal static partial class DepartureClearanceHandler
 {
     private static readonly ILogger Log = SimLog.CreateLogger("DepartureClearanceHandler");
 
@@ -501,6 +501,19 @@ internal static class DepartureClearanceHandler
         FlightCommandHandler.RefuseAboveCeiling(aircraft, request.AssignedAltitude)
         ?? ClearForDeparture(aircraft, request, ctx, taxiDispatch, logger);
 
+    /// <summary>
+    /// A takeoff or line-up clearance ends the pilot's refusal of the last one (<see cref="AircraftGroundOps.RefusedTakeoff"/>); a takeoff
+    /// clearance notes the transmission it was given in (<see cref="AircraftGroundOps.TakeoffClearedInTransmission"/>).
+    /// </summary>
+    private static void RecordClearance(AircraftState aircraft, CommandResult result, ClearanceType clearance, int givenIn)
+    {
+        if (result.Success)
+        {
+            aircraft.Ground.RefusedTakeoff = null;
+            aircraft.Ground.TakeoffClearedInTransmission = clearance == ClearanceType.ClearedForTakeoff ? givenIn : null;
+        }
+    }
+
     /// <summary>A departure clearance (<see cref="TryDepartureClearance"/>), its altitude within the type's ceiling.</summary>
     private static CommandResult ClearForDeparture(
         AircraftState aircraft,
@@ -512,6 +525,7 @@ internal static class DepartureClearanceHandler
     {
         Phase? currentPhase = aircraft.Phases?.CurrentPhase;
         CommandResult result = TryDepartureClearanceCore(aircraft, currentPhase, request, ctx.GroundLayout, taxiDispatch, logger, ctx.ActiveRunways);
+        RecordClearance(aircraft, result, request.ClearanceType, ctx.GivenTransmissionId);
 
         // 7110.65 3-9-4: do not authorize LUAW when an aircraft holds a landing-family clearance
         // for the same runway, or is already holding in position on it (advisory only — the
@@ -766,7 +780,7 @@ internal static class DepartureClearanceHandler
     /// (authoritative), else its last explicit hold short that is not a spot, which handles "TAXI C E" + "HS 28R" + "CTO" given without
     /// a RWY directive. Null when the route has neither.
     /// </summary>
-    private static HoldShortPoint? DepartureHoldShort(TaxiRoute route)
+    internal static HoldShortPoint? DepartureHoldShort(TaxiRoute route)
     {
         HoldShortPoint? destination = null;
         HoldShortPoint? explicitFallback = null;
@@ -1399,30 +1413,7 @@ internal static class DepartureClearanceHandler
             runway = existing;
         }
 
-        // Pre-clear the destination hold-short and any runway crossings for the same runway.
-        // The route may cross the departure runway before reaching the destination hold-short
-        // (e.g., taxiway B at OAK crosses 28L/10R before reaching the 28L threshold).
-        // Track which IDs we flipped so CTOC can revert exactly those, leaving crossings
-        // independently cleared by LV/RC/CROSS untouched.
-        var preClearedIds = new List<int>();
-        if (!depHoldShort.IsCleared)
-        {
-            depHoldShort.IsCleared = true;
-            preClearedIds.Add(depHoldShort.NodeId);
-        }
-        foreach (HoldShortPoint hs in route.HoldShortPoints)
-        {
-            if (
-                hs.Reason == HoldShortReason.RunwayCrossing
-                && hs.TargetName is not null
-                && RunwayIdentifier.Parse(hs.TargetName).Contains(runway.Designator)
-                && !hs.IsCleared
-            )
-            {
-                hs.IsCleared = true;
-                preClearedIds.Add(hs.NodeId);
-            }
-        }
+        List<int> openedBars = OpenBarsForDeparture(aircraft, route, depHoldShort, runway);
 
         // Assign runway before SID resolution — TryResolveSidFromCifp selects the
         // runway transition (e.g. RW28B) and reads the VM heading from that leg.
@@ -1452,7 +1443,7 @@ internal static class DepartureClearanceHandler
             RvSidDeferHeadingUntilMinAlt = routeResult?.RvSidDeferHeadingUntilMinAlt ?? false,
             RvSidHoldRunwayHeading = routeResult?.RvSidHoldRunwayHeading ?? false,
             PatternRunway = patternRunway,
-            PreClearedHoldShortNodeIds = preClearedIds.Count > 0 ? preClearedIds : null,
+            PreClearedHoldShortNodeIds = openedBars.Count > 0 ? openedBars : null,
         };
         SyncControllerAssignedAltitude(aircraft, clearanceType, assignedAltitude);
 
@@ -3040,27 +3031,16 @@ internal static class DepartureClearanceHandler
         if ((currentPhase is TaxiingPhase taxiing) && (aircraft.Phases?.DepartureClearance is { Type: ClearanceType.ClearedForTakeoff } stored))
         {
             // CTO was issued mid-taxi and stored for the taxi phase to consume
-            // at the runway. Revert the hold-shorts that storage pre-cleared
-            // (only the ones this clearance flipped — leave LV/RC/CROSS state
-            // alone) and drop the stored clearance. The aircraft will reach
-            // the runway and hold short until a fresh clearance is issued.
-            TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
-            if (route is not null && stored.PreClearedHoldShortNodeIds is { } ids)
-            {
-                var idSet = ids.ToHashSet();
-                foreach (HoldShortPoint hs in route.HoldShortPoints)
-                {
-                    if (idSet.Contains(hs.NodeId))
-                    {
-                        hs.IsCleared = false;
-                    }
-                }
-            }
-            aircraft.Phases.DepartureClearance = null;
-            aircraft.Phases.LineUpIntersectionTaxiway = null;
-            aircraft.Targets.AssignedAltitude = null;
-            return UnableToStopForCancelledTakeoff(aircraft, taxiing, route, stored.PreClearedHoldShortNodeIds, ctx.GroundLayout)
-                ?? CommandDispatcher.Ok($"Cancel takeoff clearance (hold short{CommandDispatcher.RunwayLabel(aircraft)})");
+            // at the runway. The aircraft will reach the runway and hold short
+            // until a fresh clearance is issued.
+            RevertDepartureClearance(aircraft);
+            return UnableToStopForCancelledTakeoff(
+                    aircraft,
+                    taxiing,
+                    aircraft.Ground.AssignedTaxiRoute,
+                    stored.PreClearedHoldShortNodeIds,
+                    ctx.GroundLayout
+                ) ?? CommandDispatcher.Ok($"Cancel takeoff clearance (hold short{CommandDispatcher.RunwayLabel(aircraft)})");
         }
         if (currentPhase is TakeoffPhase rollingTakeoff && aircraft.IsOnGround)
         {

@@ -250,6 +250,10 @@ You work your own position and the positions you choose below it (the Session se
 
 The simulated tower's takeoff clearance can also wait for wake behind any earlier departure on that runway or a parallel, up to 3 minutes behind a heavy on a close parallel; wake behind live traffic is not timed yet.
 
+A departure cleared for takeoff while another aircraft has yet to leave the runway ahead says "unable, traffic on the runway" and holds short without a clearance.
+
+When you work Tower, clear it again once the runway is free; it calls ready again 120 seconds after refusing at the bar. The simulated tower clears it again in its turn with the same heading, circuit, exit and altitude (unless the refused clearance was for another runway), even one you never transferred; a new taxi clearance ends that for one you never transferred.
+
 Solo pilots make calls when the scenario and phase call for them. Common examples:
 
 - Parked departures call ready to taxi after the initial delay.

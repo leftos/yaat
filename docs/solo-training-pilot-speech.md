@@ -322,19 +322,43 @@ A null level means no range: the student answers every call type, `StudentWorksD
 
 Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`, so the ready-for-departure call, the lined-up reminder, the final-approach check-in and the closed-traffic request are never made), and the simulation plays the tower without a word:
 
-- **Departures** (`SimulationEngine.ProcessSimulatedTowerDepartures`, in `TickPrePhysics` right after `ProcessRunwaySpawnAutoTakeoffs`, solo rooms only). A ground departure the student transferred is cleared for takeoff (`AutoIssueTakeoffClearance`, scripted, terminal note "[Sim tower] Cleared for takeoff, runway 28R").
+- **Departures** (`SimulationEngine.ProcessDueDepartures`, in `TickPrePhysics` right after `ProcessRunwaySpawnAutoTakeoffs`, solo rooms only). A ground departure the student transferred is cleared for takeoff (`AutoIssueTakeoffClearance`, scripted, terminal note "[Sim tower] Cleared for takeoff, runway 28R").
 
-  It must be at its departure runway (holding short of it, or lined up with its release), `SimulatedTowerCtoDelaySeconds` after the transfer, and `SimulatedTowerRunwayGuard.ReasonToWait` must find the runway clear. The delay is 5–20 s, an FNV-1a draw on the callsign salted `simulated-tower-cto:` (replay-safe). A departure the student never transferred holds. A departure held for release or released is left to the hold-for-release path ([hold-for-release.md](hold-for-release.md)).
+  It must be at its departure runway (holding short of it, or lined up with its release), `SimulatedTowerCtoDelaySeconds` after the transfer, and `SimulatedTowerRunwayGuard.ReasonToWait` must find the runway clear. The delay is 5–20 s, an FNV-1a draw on the callsign salted `simulated-tower-cto:` (replay-safe).
+
+  A departure the student never transferred holds, unless it refused a takeoff clearance it had: `AircraftGroundOps.RefusedTakeoff` (its `AtSeconds`) then stands in for the transfer (the earlier of the two when it has both) until a `TAXI`, `RTAXI` or `TAXIAUTO` ends it. It is then due at any bar of its departure runway, even one its route only crosses or it was told to hold short of.
+
+  The tower's next clearance repeats the refused one's heading, circuit, exit and altitude; a refused clearance for another runway is not repeated, and the tower gives a plain one.
+
+  A departure held for release is not cleared, and a released one is due by its release instead of a transfer ([hold-for-release.md](hold-for-release.md)).
+
+  Released and transferred departures are judged in one pass, earlier release or transfer first, then callsign, so a clearance just given holds the next one.
 - **The transfer** is `AircraftGroundOps.LeftStudentFrequencyAtSeconds`, stamped by `ContactCommandHandler` on the first `CT` or `MON` to a tower-type position, or `FCA`, given to an aircraft on the ground (scenario-scripted commands and a `CT` or `MON` to a ground position do not stamp it; a later transfer keeps the first stamp).
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 
-  Another aircraft lining up at either end of the runway also holds it, as does one that has just taken, or is about to react to, a line-up or takeoff clearance for either end. A clearance merely stored on a hold the aircraft cannot leave yet does not count.
+  Another aircraft lining up at either end of the runway also holds it, as does one that has just taken, or is about to react to, a line-up or takeoff clearance for either end. A line-up clearance merely stored on a hold the aircraft cannot leave yet does not count.
 
-  It also waits while traffic on a runway crossing it has not passed the intersection, or an arrival to that runway is inside the final gate (3-9-8). It is checked every second and the reason is logged at debug level once per change.
+  An aircraft standing at or behind a lined-up departure that waits for its clearance (the one being judged or another) holds no departure from that runway, cleared or not: lining up, lined up, holding in position, or in its takeoff and not yet moving. It holds nobody on a crossing or parallel runway either, unless it also stands on the departure's own pavement, as at the crossing itself. It holds once it rolls.
+
+  "Behind" also covers one lining up from the same end without room to get ahead: the room is half of both wingspans, `GroundOutlineSweep.WingtipBufferFt` and the line-up turn radius (`RollStart.LineUpAdvanceFt`).
+
+  So of two lined up from one end, the one ahead goes first; nose to nose, each is ahead of the other and both wait. Tail to tail, one taking off or cleared for takeoff from the other end holds, and one not cleared does not.
+
+  An aircraft taxiing or crossing with a takeoff clearance stored for either end holds it once within 90 s of taxi of its departure bar (`StoredTakeoffReachSeconds`). When it would owe a wake interval behind the departure on the departure's own runway, the reach is that interval plus the time to the departure's liftoff (its line-up, if still to do, and its roll) plus 30 s, if that is more.
+
+  One that cannot use the clearance does not count: held for release, with no route to a departure bar, short of a runway bar it is not cleared past, or behind a departure that waits for its own clearance. Behind here means bound for the same departure bar, bound for a start without room ahead of the lined-up one, giving way to it, or standing still for it, directly or through others. One still rolling along behind another is not stuck behind it.
+
+  It also waits on a runway crossing it ahead of the departure's start (3-9-8): while traffic departing, landing or on it has not passed the intersection, while anyone is cleared for takeoff there (from the clearance on) or is on the way there with a stored takeoff clearance within the 90 s reach, or while an arrival to it is inside the final gate.
+
+  An aircraft lining up or lined up there without a takeoff clearance does not count, nor does a takeoff whose roll starts beyond the intersection. A departure that starts beyond the intersection waits for nothing on that runway.
+
+  It waits as well for an aircraft the pilot at the bar would refuse the clearance for (`DepartureBarRefusal.InTheWay`, below), giving the reason "{callsign} yet to leave runway {rwy} ahead".
+
+  It is checked every second and the reason is logged at debug level once per change.
 
   It waits too while a wake turbulence interval behind any earlier departure has not run, by the controller-AI takeoff gate's rules (`WakeOwed.Behind`, which applies `DepartureWake.BlockBehind` and `OppositeDirection.WakeBlockBy`; 7110.65 3-9-6, 3-9-7). That covers the same runway and parallels, in either direction.
 
-  A departure is judged by the takeoff clearance it is about to get (`IntendedDeparture`), so parallels 2,500 ft or more apart whose paths do not cross owe nothing. A leader cleared for takeoff from the other end of a close parallel, about to make it and not yet rolling, holds it with no time. For a leader still on its way to its runway, or holding short with nothing just taken or pending, the takeoff to come is left out; the wake of a departure it already made still counts. Of several intervals, the reason names the one that ends last.
+  A departure is judged by the takeoff clearance it is about to get (`IntendedDeparture`), so parallels 2,500 ft or more apart whose paths do not cross owe nothing. A leader cleared for takeoff from the other end of a close parallel, about to make it and not yet rolling, holds it with no time. For a leader still on its way to its runway, holding short with nothing just taken or pending, or standing behind a lined-up departure that waits for its clearance, the takeoff to come is left out; the wake of a departure it already made still counts. Of several intervals, the reason names the one that ends last.
 
   The times come from the leader's `AircraftState.LastRunwayUse`: its start of takeoff roll, or its liftoff where the rule says so (no takeoff roll, as in a touch-and-go or go-around; an intersection start; offset thresholds on a close parallel; the opposite end).
 
@@ -409,7 +433,7 @@ A beacon code (`SQ <code>`, `RANDSQ`, `SQVFR`) answers it through `PilotRequestT
 
 Under a student who does not work the tower at the runway's airport (`PilotContactRoster.StudentWorksTowerAt`: with a range, the tower is outside it or an online scenario TWR covers the airport; with no range, the student's `StudentPositionType` is `APP` or `CTR`), a `RunwayNoPreset` spawn does not make the lined-up call to a tower nobody staffs.
 
-In an RPO room nothing below departs on its own: a towered or VFR spawn holds lined up with no lined-up call and no "[Auto]" line, a spawn released through the spawn gate holds too (its release clock is never started in an RPO room), as does one released by `REL` (`ProcessReleasedGroundDepartures` clears its release clock), and each leaves on the RPO's `CTO` or its timed preset. In solo training:
+In an RPO room nothing below departs on its own: a towered or VFR spawn holds lined up with no lined-up call and no "[Auto]" line, a spawn released through the spawn gate holds too (its release clock is never started in an RPO room), as does one released by `REL` (`ProcessDueDepartures` clears its release clock), and each leaves on the RPO's `CTO` or its timed preset. In solo training:
 
 - **Towered field** (the loaded ARTCC config has a tower-cab facility — `Atct`, `AtctTracon` or `AtctRapcon` — for the runway's airport, `AiPositionResolver.IsTowered`, evaluated by the engine and passed in as `PhaseContext.IsRunwaySpawnFieldTowered`).
 
@@ -495,7 +519,7 @@ A call withheld under a mark that has cleared is made once no reaction-delayed i
 
 **Scenario-scripted clearances are not the student talking.**
 
-A `CTO` preset (`DispatchSinglePreset` / `ProcessTimedPresets`) and, in solo rooms only, the automated-tower auto-CTO flow through the same `DispatchCompound`. The auto-CTO is the one on a hold-for-release release, for a runway spawn under a student who does not work the tower there, or from the silent simulated tower (`AutoIssueTakeoffClearance`, from `ProcessReleasedGroundDepartures`, `ProcessRunwaySpawnAutoTakeoffs` and `ProcessSimulatedTowerDepartures`).
+A `CTO` preset (`DispatchSinglePreset` / `ProcessTimedPresets`) and, in solo rooms only, the automated-tower auto-CTO flow through the same `DispatchCompound`. The auto-CTO is the one on a hold-for-release release, for a runway spawn under a student who does not work the tower there, or from the silent simulated tower (`AutoIssueTakeoffClearance`, from `ProcessRunwaySpawnAutoTakeoffs` and `ProcessDueDepartures`).
 
 Both pass `DispatchContext.IsScenarioScripted = true`, so they do **not** set `HasMadeInitialContact`.
 
@@ -530,6 +554,20 @@ A refusal about YAAT's own command forms is never voiced: the RPO-only commands 
 
 `PatternEntry`-built definitions are explicitly `true` regardless of category (every pattern-entry verb is pilot-aviated). When adding a new command, accept the category default unless the command demonstrably is or isn't pilot-aviated.
 
+## Refused takeoff clearance at the departure bar
+
+`Phases/Tower/DepartureBarRefusal`: a pilot cleared for takeoff while another aircraft has yet to leave the runway ahead says only "unable, traffic on the runway" and gives the clearance back (`DepartureClearanceHandler.RevertDepartureClearance`). The queued readback of that clearance alone is dropped: a readback carries the number of the transmission that gave its clearance (`PilotTransmission.TakeoffClearanceTransmission`), which the aircraft notes for the clearance it holds (`AircraftGroundOps.TakeoffClearedInTransmission`).
+
+"Yet to leave" is lining up, lined up or in a takeoff not yet rolling on that pavement, or standing still over it, and not one the departure lines up ahead of (`LineUpRoom`). A line-up clearance is never refused, and the `AutoRejectTakeoffOnOccupiedRunway` setting has no part in it.
+
+A clearance given at the bar is judged there. One stored for the taxi is judged when the bar comes within stopping distance and the aircraft can still stop (`TaxiingPhase`, and `CrossingRunwayPhase` for a bar just past a crossing), or where the taxi would use it if the aircraft already stands at the bar.
+
+`AircraftGroundOps.RefusedTakeoff` records the refusal (`Phases/Tower/RefusedTakeoff`: its second, departure instruction and altitude). After a refusal at a crossing bar the aircraft departs from the runway it was taxiing to.
+
+Afterwards, where somebody answers for the tower, the `Takeoff` request is open again (`PilotRequestTracker.ReopenTakeoff`), so the ready call follows 120 s later; one refused while taxiing makes the ordinary ready call at the bar.
+
+In an RPO room `HoldingShortPhase` repeats "tower, holding short runway 28R, ready for departure." at its departure bar only, every 120 s from the refusal, until a `CTO`, `LUAW`, new taxi, `HOLD` or `CROSS` clears the record or somebody answers for the tower. The silent simulated tower clears it again in its turn.
+
 ## Pending-request reminders
 
 `AircraftState.PendingPilotRequest` (snapshot-serialized — schema v5) tracks one open pilot request per aircraft. `PilotRequestTracker`:
@@ -541,6 +579,7 @@ A refusal about YAAT's own command forms is never voiced: the RPO-only commands 
 An initial contact does not reopen, since the pilot has read an instruction back. A request an earlier delayed command has already answered stays closed when a later one is refused. A landing request closes without a word once the aircraft is on the ground, going around or cleared to land. A descent or approach request that had used its re-asks is voiced once more after reopening.
 
   It stays closed when something else has answered it since, when the part of the command applied ahead of the refusal answers it, when the pilot already holds the Class B clearance asked for, or when a newer request has replaced it.
+- `ReopenTakeoff(aircraft, nowSeconds, line, context)` — opens the takeoff request again after the pilot refused the clearance that answered it, recording one if the pilot had made none. Nothing is said then.
 - `SatisfyOpenRequest(aircraft, kind)` — answers the open request of one kind by an action that is not an aircraft command and so never passes `ApplyControllerResponse`: a release (`REL`, `HFROFF`, in `HeldReleaseService`) answers a `Release` request, a PDC sent by `TDLSS` (`TdlsCommandHandler.HandleSend`) a `Clearance` request. An open request of any other kind is left alone.
 - `TryQueueFollowUp(nowSeconds)` — called from `PilotProactive.TickPendingRequests` each tick. Re-queues both stored forms (`LastPilotLine` + `LastPilotLineTts`) via the `PilotSpeechText` overload after 120 s normally, 150 s after `STBY`/`ROGER` (`AcknowledgePilotContactCommand`). The longer STBY/ROGER delay reflects that the controller has said to wait.
 

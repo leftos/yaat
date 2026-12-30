@@ -1,4 +1,5 @@
 using Yaat.Sim.Commands;
+using Yaat.Sim.ControllerAi.Gates;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
@@ -317,11 +318,12 @@ public static class PhaseRunner
     /// <summary>
     /// The one message owed for a circuit the type cannot compress clear of another runway, voiced only while that circuit is
     /// still the one ahead: a crossing whose circuit was cleared or replaced before the tick that voices it is dropped, and its
-    /// runway and side stay unwarned, so the next circuit that crosses owes it again.
+    /// runway and side stay unwarned, so the next circuit that crosses owes it again. At the bar it waits until the pilot takes the takeoff
+    /// clearance, which it may refuse.
     /// </summary>
     private static void VoicePendingRunwayCrossing(AircraftState aircraft, PhaseContext ctx)
     {
-        if (aircraft.Pattern.PendingRunwayCrossing is not { } crossing)
+        if ((aircraft.Pattern.PendingRunwayCrossing is not { } crossing) || RunwayClearance.IsClearedAtTheBar(aircraft))
         {
             return;
         }

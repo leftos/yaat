@@ -21,7 +21,7 @@ internal readonly record struct RollStart(double AlongFt, bool InPosition, bool 
     private const double SameStartFt = 500;
 
     /// <summary>How far down the runway the roll begins after a 90 degree entry turns onto the centreline, a turn of 100 ft radius.</summary>
-    private const double LineUpAdvanceFt = 100;
+    internal const double LineUpAdvanceFt = 100;
 
     /// <summary>
     /// The roll start of <paramref name="departure"/>: from where it is when on the runway or with no route to it, else abeam the
@@ -99,7 +99,7 @@ internal readonly record struct RollStart(double AlongFt, bool InPosition, bool 
     public bool IsFromIntersection(RunwayInfo runway) => AreApart(runway, 0, runway, AlongFt);
 
     /// <summary>The bar of the runway in use the taxi route ends at; null when its departure bar is another runway's, or it has none.</summary>
-    private static GroundNode? DepartureBar(AircraftState departure, GateInputs inputs)
+    internal static GroundNode? DepartureBar(AircraftState departure, GateInputs inputs)
     {
         if (inputs.Layout is not { } layout)
         {

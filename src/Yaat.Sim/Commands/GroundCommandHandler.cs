@@ -8119,12 +8119,7 @@ public static partial class GroundCommandHandler
         }
         else
         {
-            aircraft.Procedure.DepartureRunway = runway.Designator;
-            // The intersection remembered for the takeoff readback is where the old runway is entered, not the new one.
-            if (!string.Equals(previousRunway?.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase))
-            {
-                aircraft.Phases.LineUpIntersectionTaxiway = null;
-            }
+            AssignDepartureRunway(aircraft, runway, previousRunway);
         }
 
         return CommandDispatcher.Ok($"Runway {RunwayIdentifier.ToDisplayDesignator(runway.Designator)}");

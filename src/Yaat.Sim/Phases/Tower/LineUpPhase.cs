@@ -48,7 +48,7 @@ namespace Yaat.Sim.Phases.Tower;
 /// feedback-saturation failure during off-axis entries.
 /// </para>
 /// </summary>
-public sealed class LineUpPhase : Phase
+public sealed partial class LineUpPhase : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("LineUpPhase");
 
@@ -304,12 +304,17 @@ public sealed class LineUpPhase : Phase
         // through to the synthetic pivot below when no departure-aligned onto-runway
         // arc route resolves (parallel-taxiway / shallow-angle poses, or a missing
         // junction arc).
-        if (TryStartGraphTaxi(ctx, rwy))
+        LineUpPathChoice choice = LineUpPath.Choose(
+            new LineUpPathInputs(ctx.GroundLayout!, ctx.Aircraft.Position, ctx.Aircraft.TrueHeading, rwy, ctx.Category, ctx.Aircraft.AircraftType)
+        );
+        LogPlanChosen(rwy, choice);
+        if (choice.Graph is { } graph)
         {
+            StartGraphTaxi(ctx, rwy, graph);
             return true;
         }
 
-        LineUpPathPlan plan = LineUpGeometry.Compute(rwy, ctx.Aircraft.Position, ctx.Aircraft.TrueHeading, ctx.Category, ctx.Aircraft.AircraftType);
+        LineUpPathPlan plan = choice.Synthetic!;
         PathPlan = plan;
 
         if (plan.Kind == LineUpPathKind.Fault)
@@ -366,25 +371,11 @@ public sealed class LineUpPhase : Phase
         Log.LineUpPivotPathPivotTurn1TurnStraight(ctx.Aircraft.Callsign, plan.TurnAngleDeg, plan.PivotStraightLengthFt);
 
     /// <summary>
-    /// Try to line up by following the real taxiway graph onto the runway. Resolves
-    /// a route (taxiway edges → junction fillet arc → centerline node) and, if one
-    /// exists, drives it through a <see cref="GroundNavigator"/> in
-    /// <see cref="State.GraphTaxi"/>. Returns false to fall through to the synthetic
-    /// pivot when no departure-aligned onto-runway arc route resolves.
+    /// Line up along <paramref name="plan"/>, the real taxiway onto the runway (taxiway edges → junction fillet arc → centerline node), driven
+    /// through a <see cref="GroundNavigator"/> in <see cref="State.GraphTaxi"/>.
     /// </summary>
-    private bool TryStartGraphTaxi(PhaseContext ctx, RunwayInfo rwy)
+    private void StartGraphTaxi(PhaseContext ctx, RunwayInfo rwy, LineUpArcFollowPlan plan)
     {
-        if (ctx.GroundLayout is null)
-        {
-            return false;
-        }
-
-        LineUpArcFollowPlan? plan = LineUpGraphRoute.TryPlan(ctx.GroundLayout, ctx.Aircraft.Position, ctx.Aircraft.TrueHeading, rwy, ctx.Category);
-        if (plan is null)
-        {
-            return false;
-        }
-
         double maxSpeed = ctx.Aircraft.Ground.IsExpeditingLineup ? plan.MaxSpeedKts * LineUpExpediteMultiplier(ctx) : plan.MaxSpeedKts;
         StartGraphRoute(ctx, plan, segmentIndex: 0, new GroundNavigator(), maxSpeed);
         ctx.Targets.TargetSpeed = maxSpeed;
@@ -400,7 +391,6 @@ public sealed class LineUpPhase : Phase
                 RollingMode
             );
         }
-        return true;
     }
 
     /// <summary>
@@ -626,34 +616,17 @@ public sealed class LineUpPhase : Phase
 
     private void EnterPivotTurn1(LineUpPathPlan plan)
     {
-        _arcState = ArcPlaybackFromSlowTurn(plan.PivotTurn1!);
+        _arcState = LineUpArcPlayback.Of(plan.PivotTurn1!);
         _arcTargetSpeedKts = plan.PivotTurn1!.MaxSpeedKts;
         CurrentState = State.PivotTurn1;
     }
 
     private void EnterPivotTurn2(LineUpPathPlan plan)
     {
-        _arcState = ArcPlaybackFromSlowTurn(plan.PivotTurn2!);
+        _arcState = LineUpArcPlayback.Of(plan.PivotTurn2!);
         _arcTargetSpeedKts = plan.PivotTurn2!.MaxSpeedKts;
         CurrentState = State.PivotTurn2;
     }
-
-    /// <summary>
-    /// Bridge <see cref="PathPrimitiveSlowTurn"/> geometry into a
-    /// <see cref="LineUpArcPlayback"/> so the arc-playback tick can reuse
-    /// the same closed-form integrator for aligned fillets and pivot slow
-    /// turns.
-    /// </summary>
-    private static LineUpArcPlayback ArcPlaybackFromSlowTurn(PathPrimitiveSlowTurn turn) =>
-        new()
-        {
-            CenterLat = turn.CenterLat,
-            CenterLon = turn.CenterLon,
-            RadiusFt = turn.RadiusFt,
-            CurrentBearingFromCenterDeg = turn.StartBearingFromCenterDeg,
-            RemainingSweepDeg = turn.SweepDeg,
-            RightTurn = turn.RightTurn,
-        };
 
     /// <summary>
     /// Fly one straight segment of the synthetic plan at <paramref name="targetSpeedKts"/>. When
@@ -997,7 +970,7 @@ public sealed class LineUpPhase : Phase
 
     /// <summary>
     /// Drop the graph-taxi navigator's speed floor back to zero: the mirror of the raise in
-    /// <see cref="TryUpgradeToRolling"/> and <see cref="TryStartGraphTaxi"/>. Called when a takeoff clearance is
+    /// <see cref="TryUpgradeToRolling"/> and <see cref="StartGraphTaxi"/>. Called when a takeoff clearance is
     /// cancelled mid-line-up (CTOC) and <see cref="RollingMode"/> goes false. Left raised, a line-up then
     /// released by LUAW rather than a fresh CTO would flow the graph route at the rolling floor all the way to
     /// the end of the rollout and hard-snap to zero there, instead of braking onto the centerline.
@@ -1151,6 +1124,8 @@ public sealed class LineUpPhase : Phase
             return false;
         }
 
+        LogPlanChosen(rwy, new LineUpPathChoice(plan, null));
+
         if (
             (saved.Navigator is not { } navigator)
             || (saved.RouteSegmentIndex is not { } segmentIndex)
@@ -1172,6 +1147,7 @@ public sealed class LineUpPhase : Phase
     private bool TryResumeSyntheticPlan(PhaseContext ctx, RunwayInfo rwy, SavedManeuver saved, out string dropReason)
     {
         LineUpPathPlan plan = LineUpGeometry.Compute(rwy, saved.StartPosition, saved.StartHeading, ctx.Category, ctx.Aircraft.AircraftType);
+        LogPlanChosen(rwy, new LineUpPathChoice(null, plan));
         if (!PlanFitsState(plan, saved.State))
         {
             dropReason = $"the start pose now plans a {plan.Kind} maneuver";

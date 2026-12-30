@@ -12,6 +12,16 @@ public sealed class TugRowAnchorDto
     public required PushbackLegKind FirstKind { get; init; }
 }
 
+/// <summary>A <see cref="Phases.Tower.RefusedTakeoff"/>: the second of the refusal and what the refused clearance said.</summary>
+public sealed class RefusedTakeoffDto
+{
+    public required double AtSeconds { get; init; }
+    public required DepartureInstructionDto Departure { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AssignedAltitude { get; init; }
+}
+
 /// <summary>One aircraft a tow under way was planned against (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>).</summary>
 public sealed class TowJudgedNeighbourDto
 {
@@ -248,7 +258,19 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? LeftStudentFrequencyAtSeconds { get; init; }
 
-    /// <summary>Scenario-elapsed seconds the departure's clearance request was answered, or null. Optional — earlier snapshots restore null.</summary>
+    /// <summary>
+    /// The takeoff clearance the pilot last refused at its bar, or null. Optional: earlier snapshots restore null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RefusedTakeoffDto? RefusedTakeoff { get; init; }
+
+    /// <summary>The transmission the takeoff clearance in force was given in, or null. Optional: earlier snapshots restore null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TakeoffClearedInTransmission { get; init; }
+
+    /// <summary>
+    /// Scenario-elapsed seconds the departure's clearance request was answered, or null. Optional — earlier snapshots restore null.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ClearanceObtainedAtSeconds { get; init; }
 

@@ -3,7 +3,7 @@ using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Pilot;
 
-public sealed class FrequencyState
+public sealed partial class FrequencyState
 {
     private const double MinimumAirtimeSeconds = 1.0;
     private const double SecondsPerWord = 0.25;

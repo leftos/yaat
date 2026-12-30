@@ -1,3 +1,5 @@
+using Yaat.Sim.Phases.Ground;
+
 namespace Yaat.Sim.Phases.Tower;
 
 /// <summary>
@@ -52,6 +54,18 @@ public struct LineUpArcPlayback
     public double RemainingSweepDeg { get; set; }
 
     public bool RightTurn { get; init; }
+
+    /// <summary>The playback of a slow turn from its start, so aligned fillets and pivot turns share one integrator.</summary>
+    internal static LineUpArcPlayback Of(PathPrimitiveSlowTurn turn) =>
+        new()
+        {
+            CenterLat = turn.CenterLat,
+            CenterLon = turn.CenterLon,
+            RadiusFt = turn.RadiusFt,
+            CurrentBearingFromCenterDeg = turn.StartBearingFromCenterDeg,
+            RemainingSweepDeg = turn.SweepDeg,
+            RightTurn = turn.RightTurn,
+        };
 
     /// <summary>
     /// Radius of the circle expressed in nautical miles. Pre-computed for

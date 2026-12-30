@@ -48,6 +48,12 @@ public sealed record PilotTransmission(
     public bool IsRepeat { get; init; }
 
     /// <summary>
+    /// The transmission of the takeoff clearance this line reads back, so a refusal at the bar takes back this clearance's read-back and
+    /// no other. Null on every other line.
+    /// </summary>
+    public int? TakeoffClearanceTransmission { get; init; }
+
+    /// <summary>
     /// The instructor's form of <see cref="Text"/>, naming traffic by callsign where the pilot's form identifies it by
     /// position (<see cref="PilotSpeechText.RpoTerminal"/>). The server shows it to every viewer but the solo student, and
     /// only while it can tell the student's connections apart; otherwise every viewer gets <see cref="Text"/>. Null when it

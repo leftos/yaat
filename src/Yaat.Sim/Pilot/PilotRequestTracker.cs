@@ -237,6 +237,27 @@ public static class PilotRequestTracker
     }
 
     /// <summary>
+    /// Opens the aircraft's takeoff request again after its pilot refused the clearance that had answered it, the follow-up clock running from
+    /// <paramref name="nowSeconds"/>; nothing is said now. A pilot that had made no such request has one from here on, voiced as
+    /// <paramref name="line"/>.
+    /// </summary>
+    /// <param name="aircraft">The aircraft whose pilot refused.</param>
+    /// <param name="nowSeconds">The second of the refusal.</param>
+    /// <param name="line">The ready call its follow-ups repeat when it has made none.</param>
+    /// <param name="context">What that call was about.</param>
+    public static void ReopenTakeoff(AircraftState aircraft, double nowSeconds, PilotSpeechText line, PilotRequestContext context)
+    {
+        if (aircraft.PendingPilotRequest is not { Kind: PilotPendingRequestKind.Takeoff } request)
+        {
+            RecordRequest(aircraft, PilotPendingRequestKind.Takeoff, nowSeconds, line, context);
+            return;
+        }
+
+        request.ResponseState = PilotPendingRequestResponseState.None;
+        request.NextFollowUpDueSeconds = nowSeconds + FollowUpDelaySeconds(request.Kind);
+    }
+
+    /// <summary>
     /// Whether the closed <paramref name="request"/> stays closed through a refusal: an initial contact (the pilot has read an
     /// instruction back), an answer <paramref name="appliedHead"/> gave, a Class B clearance the pilot has, or a landing request
     /// that is moot (<see cref="IsLandingMoot"/>).

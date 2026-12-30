@@ -71,9 +71,8 @@ public sealed partial class SimulationEngine
         ProcessTimedPresets();
         ProcessReleaseQueue();
         ProcessTimers();
-        ProcessReleasedGroundDepartures();
         ProcessRunwaySpawnAutoTakeoffs();
-        ProcessSimulatedTowerDepartures();
+        ProcessDueDepartures();
 
         // Ensure ground layout is set
         if (scenario.PrimaryAirportId is not null && World.GroundLayout is null)

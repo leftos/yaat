@@ -702,6 +702,7 @@ public sealed partial class SimulationWorld
         var result = new List<PilotTransmission>();
         lock (_lock)
         {
+            WithdrawRefusedTakeoffReadbacks();
             EnqueuePendingPilotTransmissions();
             ReleaseRetunedAircraft();
             DropStrandedRecalls();
@@ -868,6 +869,7 @@ public sealed partial class SimulationWorld
             foreach (AircraftState ac in _aircraft)
             {
                 ac.PendingPilotTransmissions.Clear();
+                ac.WithdrawnTakeoffReadback = null;
                 ac.PendingRepeat = false;
                 ac.PendingRepeatCallsignOnly = false;
 

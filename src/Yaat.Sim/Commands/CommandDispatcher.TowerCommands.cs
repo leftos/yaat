@@ -28,6 +28,7 @@ public static partial class CommandDispatcher
         if ((result is { Success: true }) && !ReferenceEquals(result, PhaseShouldBeCleared))
         {
             TowerPlanWriter.Apply(aircraft, command);
+            EndTakeoffRefusal(aircraft, command, ctx);
         }
 
         // Any tower or ground instruction ends a CLANDF rollout's licence to backtrack on its own: from here the

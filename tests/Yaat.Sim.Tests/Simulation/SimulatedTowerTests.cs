@@ -270,6 +270,7 @@ public class SimulatedTowerTests
         RunwayInfo left = SfoRunway("28L");
         AircraftState heavy = HoldShortAt(engine, "UAL900", left, layout, 0);
         AircraftState narrow = HoldShortAt(engine, "SWA200", SfoRunway("28R"), layout, 0);
+        heavy.Ground.LeftStudentFrequencyAtSeconds -= 1;
         AircraftState lead = OnFinal(left, "UAL1", -3.0);
         lead.AircraftType = "B77W";
         lead.AirportId = left.AirportId;

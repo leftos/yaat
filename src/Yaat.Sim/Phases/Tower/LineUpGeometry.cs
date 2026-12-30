@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -101,7 +100,23 @@ public sealed record LineUpPathPlan
     public double RolloutLengthFt { get; init; }
 
     public string Provenance { get; init; } = "";
+
+    /// <summary>What the path was chosen by; null for a pose already aligned and for one with no path, where nothing was weighed.</summary>
+    internal LineUpPathMeasurements? Measured { get; init; }
 }
+
+/// <summary>The pose measurements and path tests <see cref="LineUpGeometry.Compute"/> chooses between its two paths by.</summary>
+internal readonly record struct LineUpPathMeasurements(
+    double CrossFt,
+    double DHdgDeg,
+    double TurnMagnitudeDeg,
+    double WasteStraightFt,
+    double RemainingRunwayFt,
+    bool AlignedTurnOk,
+    bool AlignedConverges,
+    bool MustPivotByRadius,
+    bool MustPivotByWaste
+);
 
 /// <summary>
 /// Pure geometry for lineup-onto-runway planning. Decides between a
@@ -118,8 +133,6 @@ public sealed record LineUpPathPlan
 /// </summary>
 public static class LineUpGeometry
 {
-    private static readonly ILogger Log = SimLog.CreateLogger("LineUpGeometry");
-
     /// <summary>Below this turn-angle magnitude (deg) the aircraft is already aligned.</summary>
     public const double AlignedMaxTurnDeg = 5.0;
 
@@ -253,7 +266,7 @@ public static class LineUpGeometry
         bool mustPivotByWaste = wasteStraightFt > WasteFractionThreshold * remainingRunwayFt;
         bool useAligned = alignedTurnOk && alignedConverges && !mustPivotByRadius && !mustPivotByWaste;
 
-        var trace = new LineUpChoiceTrace(
+        var choice = new LineUpPathMeasurements(
             CrossFt: crossFt,
             DHdgDeg: dHdgDeg,
             TurnMagnitudeDeg: turnMagnitudeDeg,
@@ -267,53 +280,16 @@ public static class LineUpGeometry
 
         if (!useAligned)
         {
-            LogPivotChosen(trace);
-            return BuildPivotPlan(runway, acLat, acLon, acHeading, category, dthetaDeg, arcSpeedKts, signedCrossNm, mainGearRadiusFt);
+            return BuildPivotPlan(runway, acLat, acLon, acHeading, category, dthetaDeg, arcSpeedKts, signedCrossNm, mainGearRadiusFt) with
+            {
+                Measured = choice,
+            };
         }
 
-        LogAlignedChosen(trace);
-        return BuildAlignedPlan(runway, acLat, acLon, acHeading, category, dthetaDeg, arcSpeedKts, signedCrossNm, lineUpRadiusFt);
-    }
-
-    /// <summary>The pose measurements and path tests <see cref="Compute"/> logs when it chooses a path.</summary>
-    private readonly record struct LineUpChoiceTrace(
-        double CrossFt,
-        double DHdgDeg,
-        double TurnMagnitudeDeg,
-        double WasteStraightFt,
-        double RemainingRunwayFt,
-        bool AlignedTurnOk,
-        bool AlignedConverges,
-        bool MustPivotByRadius,
-        bool MustPivotByWaste
-    );
-
-    /// <summary>Logs at Debug that the pivot path was chosen, with the tests that ruled the aligned path out.</summary>
-    private static void LogPivotChosen(LineUpChoiceTrace trace)
-    {
-        Log.LineUpGeometryPivotChosenCrossFtDHdg(
-            trace.CrossFt,
-            trace.DHdgDeg,
-            trace.TurnMagnitudeDeg,
-            trace.WasteStraightFt,
-            trace.RemainingRunwayFt,
-            trace.AlignedTurnOk,
-            trace.AlignedConverges,
-            trace.MustPivotByRadius,
-            trace.MustPivotByWaste
-        );
-    }
-
-    /// <summary>Logs at Debug that the aligned single-arc path was chosen.</summary>
-    private static void LogAlignedChosen(LineUpChoiceTrace trace)
-    {
-        Log.LineUpGeometryAlignedChosenCrossFtDHdg(
-            trace.CrossFt,
-            trace.DHdgDeg,
-            trace.TurnMagnitudeDeg,
-            trace.WasteStraightFt,
-            trace.RemainingRunwayFt
-        );
+        return BuildAlignedPlan(runway, acLat, acLon, acHeading, category, dthetaDeg, arcSpeedKts, signedCrossNm, lineUpRadiusFt) with
+        {
+            Measured = choice,
+        };
     }
 
     // ---- Pure math helpers (public for unit testing) ----
@@ -729,39 +705,4 @@ public static class LineUpGeometry
             ArcSpeedKts = arcSpeedKts,
             Provenance = "fault",
         };
-}
-
-internal static partial class LineUpGeometryLog
-{
-    [LoggerMessage(
-        Level = LogLevel.Debug,
-        Message = "[LineUpGeometry] pivot chosen: cross={Cross:F0}ft dHdg={DHdg:F1}° turn={Turn:F0}° wasteStraight={Waste:F0}ft "
-            + "remaining={Remain:F0}ft (turn-ok={TurnOk}, converging={Conv}, radius-fail={RadFail}, waste-fail={WasteFail})"
-    )]
-    internal static partial void LineUpGeometryPivotChosenCrossFtDHdg(
-        this ILogger logger,
-        double cross,
-        double dHdg,
-        double turn,
-        double waste,
-        double remain,
-        bool turnOk,
-        bool conv,
-        bool radFail,
-        bool wasteFail
-    );
-
-    [LoggerMessage(
-        Level = LogLevel.Debug,
-        Message = "[LineUpGeometry] aligned chosen: cross={Cross:F0}ft dHdg={DHdg:F1}° turn={Turn:F0}° wasteStraight={Waste:F0}ft "
-            + "remaining={Remain:F0}ft"
-    )]
-    internal static partial void LineUpGeometryAlignedChosenCrossFtDHdg(
-        this ILogger logger,
-        double cross,
-        double dHdg,
-        double turn,
-        double waste,
-        double remain
-    );
 }

@@ -74,149 +74,13 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Auto-issues a takeoff clearance to released hold-for-release ground departures once they are
-    /// holding short of their departure runway, after a short deterministic tower-readback jitter. Solo rooms only: in an
-    /// RPO room a released departure is released and nothing more, and leaves on the RPO's takeoff clearance or its preset.
+    /// Holding short of its departure runway, or lined up on it as a runway spawn that has its release (<see cref="HasItsRelease"/>): where the
+    /// automatic takeoff clearances are given. Any other departure lined up waits for its controller's clearance.
     /// </summary>
-    internal void ProcessReleasedGroundDepartures()
-    {
-        SimScenarioState scenario = Scenario!;
-        foreach (AircraftState ac in World.GetSnapshot())
-        {
-            if (!ac.Ground.ReleasedForDeparture)
-            {
-                continue;
-            }
-
-            if (!scenario.SoloTrainingMode)
-            {
-                ac.Ground.ReleasedForDeparture = false;
-                LogReleasedInRpoRoom(ac.Callsign);
-                continue;
-            }
-
-            // A takeoff clearance it already has (a held preset CTO that fired on the release) launched it: the release
-            // has nothing left to clear.
-            if ((ac.Phases?.DepartureClearance is not null) || !ac.IsOnGround)
-            {
-                ac.Ground.ReleasedForDeparture = false;
-                continue;
-            }
-
-            // Only once it has reached the hold-short line of its departure runway, or is lined up on it as a runway spawn
-            // that asked the radar student for its release. Any other released departure the controller lines up waits
-            // for the controller's own takeoff clearance.
-            if (!IsAtItsDepartureRunway(ac))
-            {
-                continue;
-            }
-
-            if (scenario.ElapsedSeconds - ac.Ground.ReleasedAtSeconds < ReleaseAutoCtoJitterSeconds(ac.Callsign))
-            {
-                continue;
-            }
-
-            ac.Ground.ReleasedForDeparture = false;
-            AutoIssueTakeoffClearance(ac, "[HFR] Released — cleared for takeoff");
-        }
-    }
-
-    /// <summary>Logs at Debug that <paramref name="callsign"/> was released in an RPO room, with no automatic takeoff clearance.</summary>
-    private void LogReleasedInRpoRoom(string callsign) => _logger.ReleasedInAnRPORoomNo(callsign);
-
-    /// <summary>Per aircraft, the last reason the simulated tower logged for keeping its departure waiting; logging only, never sim state.</summary>
-    private readonly Dictionary<string, string> _simulatedTowerWaitReasons = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The silent simulated tower's departures: in a solo room where the tower at the aircraft's airport is simulated
-    /// (<see cref="PilotContactRoster.TowerIsSimulatedAt"/>), a ground departure the student transferred
-    /// (<see cref="AircraftGroundOps.LeftStudentFrequencyAtSeconds"/>) is cleared for takeoff once it is at its departure
-    /// runway, <see cref="SimulatedTowerCtoDelaySeconds"/> after the transfer, and the runway is clear
-    /// (<see cref="SimulatedTowerRunwayGuard"/>); while it is not, the departure waits and is checked again next second. A
-    /// departure that was not transferred holds; one held for release or released is left to the hold-for-release path.
-    /// Reads only snapshotted state and the memoized roster, records nothing and draws no RNG, so every run kind re-derives
-    /// the clearance.
-    /// </summary>
-    private void ProcessSimulatedTowerDepartures()
-    {
-        SimScenarioState scenario = Scenario!;
-        if (!scenario.SoloTrainingMode)
-        {
-            return;
-        }
-
-        List<AircraftState> traffic = World.GetSnapshot();
-        foreach (AircraftState ac in traffic)
-        {
-            if (!IsDueForSimulatedTowerTakeoff(ac, scenario))
-            {
-                continue;
-            }
-
-            if (RunwaySpawnCall.RunwayOf(ac) is not { } runway)
-            {
-                LogSimulatedTowerWait(ac.Callsign, "no departure runway");
-                continue;
-            }
-
-            AirportGroundLayout? layout = ac.Ground.Layout ?? ResolveGroundLayout(ac);
-            if (
-                SimulatedTowerRunwayGuard.ReasonToWait(
-                    new TowerTakeoff(ac, runway, IntendedTakeoffOf(ac)),
-                    traffic,
-                    layout,
-                    scenario.ElapsedSeconds
-                ) is
-                { } reason
-            )
-            {
-                LogSimulatedTowerWait(ac.Callsign, reason);
-                continue;
-            }
-
-            _simulatedTowerWaitReasons.Remove(ac.Callsign);
-            AutoIssueTakeoffClearance(ac, $"[Sim tower] Cleared for takeoff, runway {runway.Designator}");
-        }
-    }
-
-    /// <summary>
-    /// A ground departure with no takeoff clearance, outside the hold-for-release path, transferred by the student at least
-    /// <see cref="SimulatedTowerCtoDelaySeconds"/> ago, at its departure runway, where the tower is simulated.
-    /// </summary>
-    private static bool IsDueForSimulatedTowerTakeoff(AircraftState ac, SimScenarioState scenario) =>
-        ac.IsOnGround
-        && !HasTakeoffClearance(ac)
-        && !ac.Ground.HeldForRelease
-        && !ac.Ground.ReleasedForDeparture
-        && (ac.Ground.LeftStudentFrequencyAtSeconds is { } stamp)
-        && (scenario.ElapsedSeconds >= stamp + SimulatedTowerCtoDelaySeconds(ac.Callsign))
-        && IsAtItsDepartureRunway(ac)
-        && scenario.PilotContacts.TowerIsSimulatedAt(PilotContactRoster.SurfaceAirportOf(ac));
-
-    /// <summary>
-    /// A takeoff clearance stored for the taxi, or one given at the bar or lined up that the phase has not acted on yet: a
-    /// clearance issued earlier this second (the hold-for-release path's, or the controller's between ticks) satisfies the
-    /// current phase's requirement, and the phase moves on only in the physics step.
-    /// </summary>
-    private static bool HasTakeoffClearance(AircraftState ac) =>
-        (ac.Phases?.DepartureClearance is not null) || (ac.Phases?.CurrentPhase?.Requirements.Any(r => r.IsSatisfied) ?? false);
-
-    /// <summary>Logs why the simulated tower keeps a departure waiting, once per aircraft each time the reason changes.</summary>
-    private void LogSimulatedTowerWait(string callsign, string reason)
-    {
-        if (_simulatedTowerWaitReasons.TryGetValue(callsign, out string? last) && (last == reason))
-        {
-            return;
-        }
-
-        _simulatedTowerWaitReasons[callsign] = reason;
-        _logger.SimTowerWaitsForItsTakeoff(callsign, reason);
-    }
-
-    private static bool IsAtItsDepartureRunway(AircraftState aircraft) =>
+    internal static bool IsAtItsDepartureRunway(AircraftState aircraft) =>
         aircraft.Phases?.CurrentPhase switch
         {
-            HoldingShortPhase hs => hs.HoldShort.Reason == HoldShortReason.DestinationRunway,
+            HoldingShortPhase hs => DepartureBarRefusal.IsItsDepartureBar(aircraft, hs.HoldShort),
             LinedUpAndWaitingPhase => HasItsRelease(aircraft),
             _ => false,
         };
@@ -241,7 +105,7 @@ public sealed partial class SimulationEngine
     /// untowered field it asks a radar student (APP or CTR) for its release, and under any other student it waits, lined
     /// up, for a takeoff clearance (<c>CTO</c>) from whoever works the overlying approach or center (the student, or the
     /// RPO in an RPO room). An IFR spawn at an untowered field released through the hold-for-release spawn gate needs no release
-    /// request: lined up in a solo room, it starts the released departure's clock (<see cref="ProcessReleasedGroundDepartures"/>)
+    /// request: lined up in a solo room, it starts the released departure's clock (<see cref="ProcessDueDepartures"/>)
     /// at once (<see cref="StartSpawnGateRelease"/>). Closes the call-up decision of every such spawn that has left its
     /// lined-up position or whose student works the tower there, so <see cref="IsRunwaySpawnFieldTowered"/> stops
     /// evaluating it.
@@ -388,13 +252,18 @@ public sealed partial class SimulationEngine
     internal static int SimulatedTowerCtoDelaySeconds(string callsign) =>
         MinSimulatedTowerCtoDelaySeconds + (int)(DeterministicHash.Fnv1a(SimulatedTowerCtoSalt, callsign) % SimulatedTowerCtoDelayRangeSeconds);
 
-    private static ParseResult<CompoundCommand> ParseAutoTakeoffClearance(AircraftState aircraft) =>
-        CommandParser.ParseCompound("CTO", aircraft.FlightPlan.Route, ctx: FixResolutionContext.From(aircraft.FlightPlan));
+    /// <summary>The takeoff clearance given automatically: what the one the pilot refused said, else a plain one.</summary>
+    private static ParseResult<CompoundCommand> AutomaticTakeoffClearance(AircraftState aircraft) =>
+        aircraft.Ground.RefusedTakeoff is { } refused
+            ? ParseResult<CompoundCommand>.Ok(
+                new CompoundCommand([new ParsedBlock(null, [new ClearedForTakeoffCommand(refused.Departure, refused.AssignedAltitude)])])
+            )
+            : CommandParser.ParseCompound("CTO", aircraft.FlightPlan.Route, ctx: FixResolutionContext.From(aircraft.FlightPlan));
 
     /// <summary>What <see cref="AutoIssueTakeoffClearance"/> would instruct <paramref name="aircraft"/>, with the route it resolves.</summary>
     private static IntendedDeparture? IntendedTakeoffOf(AircraftState aircraft)
     {
-        ClearedForTakeoffCommand? cto = ParseAutoTakeoffClearance(aircraft)
+        ClearedForTakeoffCommand? cto = AutomaticTakeoffClearance(aircraft)
             .Value?.Blocks.SelectMany(block => block.Commands)
             .OfType<ClearedForTakeoffCommand>()
             .FirstOrDefault();
@@ -405,7 +274,7 @@ public sealed partial class SimulationEngine
 
     private void AutoIssueTakeoffClearance(AircraftState aircraft, string systemNote)
     {
-        ParseResult<CompoundCommand> parsed = ParseAutoTakeoffClearance(aircraft);
+        ParseResult<CompoundCommand> parsed = AutomaticTakeoffClearance(aircraft);
         if (!parsed.IsSuccess)
         {
             _logger.AutoCTOParseFailedForReleased(aircraft.Callsign);

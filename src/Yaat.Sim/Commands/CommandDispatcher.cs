@@ -1241,6 +1241,7 @@ public static partial class CommandDispatcher
         if (result.Success)
         {
             TowerPlanWriter.Apply(aircraft, command);
+            EndTakeoffRefusal(aircraft, command, ctx);
         }
 
         if (result.Success && AssignsSpeed(command))
@@ -1250,19 +1251,6 @@ public static partial class CommandDispatcher
 
         EmitProcedureAdvisory(result, aircraft, ctx);
         return result;
-    }
-
-    /// <summary>
-    /// Surfaces an instructor-facing advisory (e.g. a procedure resolved from a retired AIRAC cycle) on the
-    /// terminal via <see cref="DispatchContext.TerminalEmitter"/>. A no-op during dry-run validation, whose
-    /// context nulls the emitter — so it never double-fires when a command is validated then applied.
-    /// </summary>
-    private static void EmitProcedureAdvisory(CommandResult? result, AircraftState aircraft, DispatchContext ctx)
-    {
-        if (result is { Advisory: { Length: > 0 } advisory })
-        {
-            ctx.TerminalEmitter?.Invoke(new TerminalEntry("Warning", aircraft.Callsign, advisory));
-        }
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Simulation;
@@ -19,8 +20,9 @@ namespace Yaat.Sim.Tests.Simulation;
 ///
 /// Root cause: GroundConflictDetector classified the actively-moving LineUpPhase
 /// aircraft as Stationary (phase-name list), putting the pair into the no-op
-/// Stationary/Stationary bucket — no speed limit was ever written. Expected after
-/// fix: DAL802 holds behind N630LT until it departs, then continues and departs.
+/// Stationary/Stationary bucket — no speed limit was ever written. The pilot of DAL802
+/// refuses the clearance at the bar for the one lined up ahead, holds there until N630LT
+/// has departed, and departs on a new clearance.
 /// </summary>
 [Collection("NavDbMutator")]
 public class Issue409LuawTakeoffPassthroughTests(ITestOutputHelper output)
@@ -81,10 +83,19 @@ public class Issue409LuawTakeoffPassthroughTests(ITestOutputHelper output)
         double minSeparationFt = double.MaxValue;
         int minSeparationAt = -1;
         int lastTick = -1;
-        for (int t = 876; t <= 1000; t++)
+        bool refused = false;
+        bool clearedAgain = false;
+        for (int t = 876; t <= 1100; t++)
         {
             engine.ReplayOneSecond();
             lastTick = t;
+            refused |= (dal.Phases?.CurrentPhase is HoldingShortPhase) && (dal.Ground.RefusedTakeoffAtSeconds is not null);
+            if (!luaw.IsOnGround && !clearedAgain)
+            {
+                clearedAgain = true;
+                Assert.True(engine.SendCommand("DAL802", "CTO").Success);
+            }
+
             if (dal.IsOnGround && luaw.IsOnGround)
             {
                 double sepFt = GeoMath.DistanceNm(dal.Position, luaw.Position) * 6076.12;
@@ -113,7 +124,8 @@ public class Issue409LuawTakeoffPassthroughTests(ITestOutputHelper output)
         );
 
         // The hold must resolve, not deadlock: N630LT departs on its t=910 CTO, and
-        // DAL802 continues its own takeoff once the runway is clear.
+        // DAL802, which refused its first clearance, departs on the second.
+        Assert.True(refused, "DAL802 never refused the clearance given behind N630LT");
         Assert.False(luaw.IsOnGround, $"N630LT should have departed (phase={luaw.Phases?.CurrentPhase?.Name})");
         Assert.False(dal.IsOnGround, $"DAL802 should have departed after N630LT cleared the runway (phase={dal.Phases?.CurrentPhase?.Name})");
     }

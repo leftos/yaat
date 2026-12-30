@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim;
@@ -571,6 +572,22 @@ public class AircraftGroundOps
     public double? LeftStudentFrequencyAtSeconds { get; set; }
 
     /// <summary>
+    /// The takeoff clearance the pilot last refused at its departure bar for traffic on the runway; null once it is cleared again, has a new taxi
+    /// clearance or has left the ground. Where the tower is simulated silently, it stands in for the transfer of a departure the student never
+    /// transferred, which nobody else would clear again, and the tower's next clearance says what this one said.
+    /// </summary>
+    public RefusedTakeoff? RefusedTakeoff { get; set; }
+
+    /// <summary>
+    /// The transmission the last takeoff clearance given before lining up came in, which its read-back names too; null when none was
+    /// given, or once it is given back. Lining up and the takeoff leave it as it is.
+    /// </summary>
+    public int? TakeoffClearedInTransmission { get; set; }
+
+    /// <summary>Scenario-elapsed seconds of <see cref="RefusedTakeoff"/>, or null.</summary>
+    public double? RefusedTakeoffAtSeconds => RefusedTakeoff?.AtSeconds;
+
+    /// <summary>
     /// Scenario-elapsed seconds at which this departure's clearance request was answered (a beacon code, or a PDC sent by data
     /// link); null until then. A student who works delivery and ground at the airport then gets the ordinary ground call, never
     /// a second clearance request, and no sooner than <see cref="Pilot.InitialCallupCall.TaxiCallAfterClearanceSeconds"/> after
@@ -653,6 +670,8 @@ public class AircraftGroundOps
             ReleasedAtSeconds = ReleasedAtSeconds,
             ReleasedAtSpawnGate = ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = LeftStudentFrequencyAtSeconds,
+            RefusedTakeoff = RefusedTakeoff?.ToSnapshot(),
+            TakeoffClearedInTransmission = TakeoffClearedInTransmission,
             ClearanceObtainedAtSeconds = ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = ReleaseWindowEndUtc,
@@ -716,6 +735,8 @@ public class AircraftGroundOps
             ReleasedAtSeconds = dto.ReleasedAtSeconds,
             ReleasedAtSpawnGate = dto.ReleasedAtSpawnGate,
             LeftStudentFrequencyAtSeconds = dto.LeftStudentFrequencyAtSeconds,
+            RefusedTakeoff = dto.RefusedTakeoff is { } refusedTakeoff ? RefusedTakeoff.FromSnapshot(refusedTakeoff) : null,
+            TakeoffClearedInTransmission = dto.TakeoffClearedInTransmission,
             ClearanceObtainedAtSeconds = dto.ClearanceObtainedAtSeconds,
             ReleaseWindowStartUtc = dto.ReleaseWindowStartUtc,
             ReleaseWindowEndUtc = dto.ReleaseWindowEndUtc,

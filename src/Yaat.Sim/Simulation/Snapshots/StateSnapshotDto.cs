@@ -134,6 +134,10 @@ public sealed record PilotTransmissionDto
     public bool IsInitialContact { get; init; }
     public bool IsRepeat { get; init; }
 
+    /// <summary>A takeoff read-back's clearance (<see cref="PilotTransmission.TakeoffClearanceTransmission"/>); left out while null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TakeoffClearanceTransmission { get; init; }
+
     /// <summary>A re-call's earliest key second (<see cref="PilotTransmission.EarliestKeySeconds"/>); left out while null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? EarliestKeySeconds { get; init; }
@@ -149,6 +153,7 @@ public sealed record PilotTransmissionDto
             CanonicalAirtimeSeconds = transmission.CanonicalAirtimeSeconds,
             IsInitialContact = transmission.IsInitialContact,
             IsRepeat = transmission.IsRepeat,
+            TakeoffClearanceTransmission = transmission.TakeoffClearanceTransmission,
             EarliestKeySeconds = transmission.EarliestKeySeconds,
         };
 
@@ -157,6 +162,7 @@ public sealed record PilotTransmissionDto
         {
             IsInitialContact = IsInitialContact,
             IsRepeat = IsRepeat,
+            TakeoffClearanceTransmission = TakeoffClearanceTransmission,
             EarliestKeySeconds = EarliestKeySeconds,
         };
 }

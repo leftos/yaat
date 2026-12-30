@@ -109,7 +109,7 @@ The server already "plays" unstaffed positions. An AI-staffed position must be t
 - `TickSoloPointoutApproval` (was the auto-ack): in solo mode it approves a point-out to a recipient no CRC client attends
   after the auto-accept delay; outside solo a point-out has no timeout. Not built: the same skip for an AI-staffed
   recipient, and AI acknowledging pointouts by rule.
-- Engine auto-CTO (`SimulationEngine.ProcessReleasedGroundDepartures`): solo rooms only. Not built: suppression at airports
+- Engine auto-CTO (`SimulationEngine.ProcessDueDepartures`): solo rooms only. Not built: suppression at airports
   whose Local position is AI-staffed, so that the AI Local issues the CTO itself with real sequencing.
 - `ProcessDeferredAutoTrack` / `ProcessFlightPlanCreatorAutoTrack`: **unchanged** — auto-track *to*
   an AI position is exactly right (it is NAS behavior, and both already respect "don't overwrite an

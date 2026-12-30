@@ -77,7 +77,8 @@ internal static class GroundWaitChain
             .OfType<string>()
             .Concat(aircraft.Ground.WaitBlockersLastPass ?? []);
 
-    private static bool StandsStill(AircraftState aircraft) => aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts;
+    /// <summary>Slower than any taxi: held, by itself or for another.</summary>
+    internal static bool StandsStill(AircraftState aircraft) => aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts;
 
     /// <summary>
     /// The aircraft holds short at the bar its taxi route ends at (<see cref="HoldShortReason.DestinationRunway"/>), and that bar's

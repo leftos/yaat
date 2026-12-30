@@ -2512,7 +2512,7 @@ public static partial class GroundConflictDetector
             return TugMoveLimit(mover, tugMove, obstacle, distFt, diagnosticLog);
         }
 
-        var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt);
+        var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt, RouteDriven: false);
         if (!IsClosing(pair, diagnosticLog))
         {
             return null;
@@ -2529,8 +2529,8 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The pair the closing check judges: the mover, where it is judged (where it stands now, or a point of the path ahead of it,
-    /// <see cref="WouldStopForParked"/>), the direction it moves in there, the obstacle, how the obstacle moves, and how far
-    /// apart the two are (ft).
+    /// <see cref="WouldStopForParked"/>), the direction it moves in there, the obstacle, how the obstacle moves, how far
+    /// apart the two are (ft), and whether the mover is judged with its taxi route behind it, as one lining up is.
     /// </summary>
     private readonly record struct ClosingPair(
         AircraftState Mover,
@@ -2538,7 +2538,8 @@ public static partial class GroundConflictDetector
         double MoveDir,
         AircraftState Obstacle,
         MovementState ObstacleState,
-        double DistFt
+        double DistFt,
+        bool RouteDriven
     );
 
     /// <summary>
@@ -2561,20 +2562,6 @@ public static partial class GroundConflictDetector
         }
 
         return (ClosingSeparation(pair, diagnosticLog: null) is { } separation) && (pair.DistFt <= separation.TrailFt);
-    }
-
-    /// <summary>
-    /// Whether the closing check (<see cref="ComputeClosingLimit"/>) would stop <paramref name="mover"/> for
-    /// <paramref name="parked"/>, an aircraft at rest at its stand, once the mover is at <paramref name="position"/> heading
-    /// <paramref name="headingDeg"/> on its assigned route.
-    /// </summary>
-    internal static bool WouldStopForParked(AircraftState mover, LatLon position, double headingDeg, AircraftState parked)
-    {
-        double distFt = GeoMath.DistanceNm(position, parked.Position) * FtPerNm;
-        var pair = new ClosingPair(mover, position, headingDeg, parked, MovementState.Stationary, distFt);
-        return IsClosing(pair, diagnosticLog: null)
-            && (ClosingSeparation(pair, diagnosticLog: null) is { } separation)
-            && (TrailBandLimit(pair, separation, diagnosticLog: null) is { Limit: <= 0.0 });
     }
 
     /// <summary>Whether the mover is moving toward the obstacle: the obstacle lies less than 90° off its direction of travel.</summary>
@@ -2677,7 +2664,7 @@ public static partial class GroundConflictDetector
     private static bool PassesAlongRoute(ClosingPair pair, double requiredLateralFt, Action<string>? diagnosticLog)
     {
         bool staysPut = Rests(pair.Obstacle) || (pair.Obstacle.IsShadow && (pair.ObstacleState == MovementState.Stationary));
-        if (!staysPut || (RouteLateralClearanceFt(pair) is not { } routeLateralFt) || (routeLateralFt <= requiredLateralFt))
+        if (!staysPut || pair.RouteDriven || (RouteLateralClearanceFt(pair) is not { } routeLateralFt) || (routeLateralFt <= requiredLateralFt))
         {
             return false;
         }
@@ -3444,8 +3431,13 @@ public static partial class GroundConflictDetector
         bool conflict =
             (
                 (priority.Dir is { } priorityDir)
-                && IsClosingConflict(new ClosingPair(priority.Ac, priority.Ac.Position, priorityDir, yielder.Ac, yielder.State, distFt))
-            ) || IsClosingConflict(new ClosingPair(yielder.Ac, yielder.Ac.Position, yielderDir, priority.Ac, priority.State, distFt));
+                && IsClosingConflict(
+                    new ClosingPair(priority.Ac, priority.Ac.Position, priorityDir, yielder.Ac, yielder.State, distFt, RouteDriven: false)
+                )
+            )
+            || IsClosingConflict(
+                new ClosingPair(yielder.Ac, yielder.Ac.Position, yielderDir, priority.Ac, priority.State, distFt, RouteDriven: false)
+            );
         if (conflict)
         {
             bool onRunway = priority.Rank == RunwayRank.RunwayUser;

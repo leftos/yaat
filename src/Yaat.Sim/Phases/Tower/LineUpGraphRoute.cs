@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
 
@@ -45,6 +44,15 @@ public sealed record LineUpArcFollowPlan
 
     /// <summary>The runway-centerline node the fillet arc ends on, aligned with the departure heading.</summary>
     public required GroundNode CenterlineNode { get; init; }
+
+    /// <summary>The taxiway node the route starts from, and how far ahead of the aircraft's nose it lies (ft).</summary>
+    internal int StartNodeId { get; init; }
+
+    /// <inheritdoc cref="StartNodeId"/>
+    internal double StartAheadFt { get; init; }
+
+    /// <summary>The node the fillet arc onto the runway leaves from.</summary>
+    internal int JunctionNodeId { get; init; }
 }
 
 /// <summary>
@@ -67,8 +75,6 @@ public sealed record LineUpArcFollowPlan
 /// </summary>
 public static class LineUpGraphRoute
 {
-    private static readonly ILogger Log = SimLog.CreateLogger("LineUpGraphRoute");
-
     /// <summary>Maximum taxiway hops from the nearest node to the junction fillet arc before giving up.</summary>
     private const int MaxHops = 8;
 
@@ -163,11 +169,6 @@ public static class LineUpGraphRoute
         double maxSpeed = CategoryPerformance.TaxiSpeed(category);
         double flowSpeed = CategoryPerformance.TaxiCornerSpeed(category);
         double startAlongFt = AlongNoseFt(acPos, acHeading, start, GeoMath.DistanceNm(acPos, start.Position) * GeoMath.FeetPerNm);
-        if (Log.IsEnabled(LogLevel.Debug))
-        {
-            Log.LineUpGraphRouteOntoStartNodeFtAhead(runway.Designator, start.Id, startAlongFt, junction.Id, centerlineNode.Id, route.Segments.Count);
-        }
-
         return new LineUpArcFollowPlan
         {
             Route = route,
@@ -175,6 +176,9 @@ public static class LineUpGraphRoute
             MaxSpeedKts = maxSpeed,
             FlowSpeedKts = flowSpeed,
             CenterlineNode = centerlineNode,
+            StartNodeId = start.Id,
+            StartAheadFt = startAlongFt,
+            JunctionNodeId = junction.Id,
         };
     }
 
@@ -450,21 +454,4 @@ public static class LineUpGraphRoute
 
         return null;
     }
-}
-
-internal static partial class LineUpGraphRouteLog
-{
-    [LoggerMessage(
-        Level = LogLevel.Debug,
-        Message = "[LineUpGraphRoute] onto {Rwy}: start node {Start} ({Along:F1}ft ahead), junction {Junction}, centerline {Center}, {Segs} segments"
-    )]
-    internal static partial void LineUpGraphRouteOntoStartNodeFtAhead(
-        this ILogger logger,
-        string rwy,
-        int start,
-        double along,
-        int junction,
-        int center,
-        int segs
-    );
 }

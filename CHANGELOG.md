@@ -37,7 +37,8 @@
 - In vStrips, a palm already resting on the racks when a pen stroke starts, or landing on the scrollbar during one, no longer scrolls them.
 - After a 360 on a pattern exit's upwind or crosswind the aircraft keeps its departure climb, extension and offset instead of levelling at pattern altitude.
 - After a 360 or S-turns on a pattern exit's final leg the aircraft resumes its exit heading and climb; an assigned speed survives the exit leg.
-- In solo sessions, the tower's own takeoffs wait for the wake of every earlier departure, close parallels included, and never start two from one runway together.
+- A pilot at the hold line answers a takeoff clearance with "unable, traffic on the runway" while another aircraft has yet to leave the runway ahead.
+- In solo sessions, the tower's own takeoffs, released departures included, wait for earlier wakes and for aircraft cleared on the same or a crossing runway.
 
 ## v0.22.2-beta [2026/12/26]
 

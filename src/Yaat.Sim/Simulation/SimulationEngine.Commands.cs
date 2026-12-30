@@ -777,7 +777,7 @@ public sealed partial class SimulationEngine
             canonical = PilotResponder.WithBravoAdvisory(aircraft, canonical, requestClearance, canonicalContext);
         }
 
-        PilotResponder.QueueSoloPilotTransmission(aircraft, readback, canonical, PilotTransmissionKind.Readback, initialContact: false);
+        QueueSoloReadback(aircraft, readback, canonical, compound);
     }
 
     /// <summary>

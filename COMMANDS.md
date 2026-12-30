@@ -1335,7 +1335,17 @@ The advisory is suppressed at airports whose vNAS ARTCC config carries an ASDE-X
 
 A second `LUAW` on a runway that already has an aircraft holding in position (either end) warns everywhere: 7110.65 3-9-4.h forbids simultaneous line-up-and-wait on the same runway between sunrise and sunset unless the local assist/local monitor position is staffed.
 
-`CTO` issued while another aircraft is **holding in position on that runway without its own takeoff clearance** also warns everywhere (7110.65 3-9-6 same-runway separation): the cleared aircraft additionally will not taxi through the traffic — it stops behind the occupant and continues once the runway is clear.
+`CTO` issued while another aircraft is **holding in position on that runway without its own takeoff clearance** also warns everywhere (7110.65 3-9-6 same-runway separation): an aircraft already lining up additionally will not taxi through the traffic — it stops behind the occupant and continues once the runway is clear.
+
+**Refused takeoff clearance.** A pilot cleared for takeoff before it has left its departure bar, while another aircraft has yet to leave the runway ahead (lining up or lined up and not yet rolling, or standing still on it, and not one it can line up ahead of), says only "unable, traffic on the runway", with no readback of the clearance, and holds short without one; give `CTO` again once the traffic has gone.
+
+A `CTO` stored during the taxi is refused as the aircraft nears the bar, and it stops there. This does not depend on the automatic rejected takeoff setting. `LUAW` is never refused.
+
+Where you work Tower the pilot's takeoff request opens again, with a ready call 120 seconds later (one refused while taxiing makes the ordinary ready call at the bar). In an RPO room it repeats "tower, holding short runway 28R, ready for departure." at its departure bar every 120 seconds until `CTO`, `LUAW`, a new taxi, `HOLD`, `CROSS`, or somebody answering for Tower.
+
+The simulated tower clears it again in its turn, with the refused clearance's heading, circuit, exit and altitude unless that clearance was for another runway.
+
+After a refusal at a crossing bar the aircraft departs from the runway it was taxiing to.
 
 **Rolling clearance while still taxiing.**
 

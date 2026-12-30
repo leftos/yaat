@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// Engine-level coverage that scenario-scripted takeoff clearances do NOT establish student contact,
 /// so the departure still makes its post-takeoff check-in. Complements the dispatcher-gate unit tests
 /// by exercising the real production wiring: the preset dispatcher (<see cref="SimulationEngine.DispatchPresetCommands"/>)
-/// and the hold-for-release auto-CTO (<see cref="SimulationEngine.ProcessReleasedGroundDepartures"/>).
+/// and the hold-for-release auto-CTO (<see cref="SimulationEngine.ProcessDueDepartures"/>).
 /// Each case pairs the scripted dispatch with a live-controller control on an identical aircraft: the
 /// control MUST establish contact, which proves the CTO actually succeeds (so the scripted assertion is
 /// not vacuous) and that the only difference is the scripted origin.
@@ -164,7 +164,7 @@ public class ScriptedDepartureCheckInTests
         AircraftState scripted = HeldThenReleasedDeparture(Oak28R());
         engine.World.AddAircraft(scripted);
 
-        engine.ProcessReleasedGroundDepartures();
+        engine.ProcessDueDepartures();
 
         Assert.False(scripted.Ground.ReleasedForDeparture, "The release loop must have processed this aircraft.");
         Assert.False(
