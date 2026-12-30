@@ -2307,7 +2307,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private async System.Threading.Tasks.Task OnSaveCurrentLayoutAsync(MainViewModel vm)
     {
         IEnumerable<string> existing = vm.Preferences.Layouts.Select(p => p.Name);
-        var dlg = new SaveLayoutDialog(existing, null);
+        var dlg = new SaveLayoutDialog(existing, null, false);
         await DialogPresenter.ShowModalAsync(dlg, this);
 
         if (string.IsNullOrWhiteSpace(dlg.LayoutName))
@@ -3407,7 +3407,7 @@ public sealed partial class MainWindow : Window, IDisposable
             }
             if (scopeImport.Failures.Count > 0)
             {
-                vm.StatusText = "Scope import: " + string.Join("; ", scopeImport.Failures);
+                vm.StatusText = "Radar import: " + string.Join("; ", scopeImport.Failures);
             }
             if (settingsVm.LastApplyChangedSttEngineOrMode)
             {

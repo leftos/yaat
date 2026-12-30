@@ -190,7 +190,7 @@ public sealed class SttBenchRunnerTests : IDisposable
         SttBenchResult result = await RunAsync(Job(SttMode.Fast, SttDevice.Cpu), new FakeSource(engine, _clock), new ScriptedGpu(-1));
 
         Assert.False(result.Succeeded);
-        Assert.Equal("transcribe failed on clip-03: decoder exploded", result.Failure);
+        Assert.Equal("clip-03: decoder exploded", result.Failure);
         Assert.Null(result.Timing);
     }
 
@@ -202,7 +202,7 @@ public sealed class SttBenchRunnerTests : IDisposable
         SttBenchResult result = await RunAsync(Job(SttMode.Fast, SttDevice.Cpu), new FakeSource(engine, _clock), new ScriptedGpu(-1));
 
         Assert.False(result.Succeeded);
-        Assert.Equal("transcribe failed on clip-01: decoder exploded", result.Failure);
+        Assert.Equal("clip-01: decoder exploded", result.Failure);
         Assert.Equal(1, engine.Calls);
     }
 
@@ -214,7 +214,7 @@ public sealed class SttBenchRunnerTests : IDisposable
         SttBenchResult result = await RunAsync(Job(SttMode.Fast, SttDevice.Cpu), new FakeSource(engine, _clock), new ScriptedGpu(-1));
 
         Assert.False(result.Succeeded);
-        Assert.Equal("load failed: model file missing", result.Failure);
+        Assert.Equal("model file missing", result.Failure);
         Assert.True(engine.Disposed);
     }
 
@@ -229,7 +229,7 @@ public sealed class SttBenchRunnerTests : IDisposable
         SttBenchResult result = await RunAsync(Job(SttMode.Fast, SttDevice.Cpu), source, new ScriptedGpu(-1));
 
         Assert.False(result.Succeeded);
-        Assert.Equal("load failed: no model in unused-model-dir", result.Failure);
+        Assert.Equal("no model in unused-model-dir", result.Failure);
         Assert.Null(result.LoadedMode);
     }
 

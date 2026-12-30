@@ -30,12 +30,12 @@ public static class ActiveRunwaysEditor
             List<string> tokens = prefill.GetValueOrDefault(airport) ?? [];
             if (!tokens.Any(token => !HasUsePrefix(token, 'A')))
             {
-                notes.Add($"No departure end implied at {airport}");
+                notes.Add($"{airport}: no departure runway suggested; add one if you need it");
             }
 
             if (!tokens.Any(token => !HasUsePrefix(token, 'D')))
             {
-                notes.Add($"No arrival end implied at {airport}");
+                notes.Add($"{airport}: no arrival runway suggested; add one if you need it");
             }
         }
 

@@ -21,7 +21,7 @@
 
     <TabControl x:Name="SourceTabs">
       <!-- ARTCC Weather tab -->
-      <TabItem Header="ARTCC Weather" x:Name="ArtccTab">
+      <TabItem Header="ARTCC weather" x:Name="ArtccTab">
         <DockPanel Margin="0,8,0,0">
           <TextBlock DockPanel.Dock="Top" x:Name="ArtccStatusText" Margin="0,0,0,8" Foreground="{DynamicResource SubtleTextBrush}" />
 
@@ -44,7 +44,7 @@
       </TabItem>
 
       <!-- Local Files tab -->
-      <TabItem Header="Local Files" x:Name="LocalTab">
+      <TabItem Header="Local files" x:Name="LocalTab">
         <DockPanel Margin="0,8,0,0">
           <Grid DockPanel.Dock="Top" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto">

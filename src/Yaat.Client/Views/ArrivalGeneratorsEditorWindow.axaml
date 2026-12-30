@@ -2,17 +2,21 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:views="using:Yaat.Client.Views"
   x:Class="Yaat.Client.Views.ArrivalGeneratorsEditorWindow"
   x:DataType="vm:ArrivalGeneratorsEditorViewModel"
   Icon="avares://Yaat.Client/Resources/icon.png"
-  Title="Edit Aircraft Generators (Live Session)"
+  Title="Edit Aircraft Generators"
   MinWidth="760"
   MinHeight="560"
   CanResize="True"
 >
   <Window.Resources>
+    <DataTemplate x:Key="WeightName" x:DataType="x:String">
+      <TextBlock Text="{Binding Converter={x:Static views:ArrivalGeneratorsEditorWindow.WeightNameConverter}}" />
+    </DataTemplate>
     <x:String x:Key="ActiveTooltip">
-      Checked: always spawning. Unchecked: never spawning. Indeterminate: follow the start offset / max time window below.
+      Checked: always spawning. Unchecked: never spawning. Filled square: spawning only between the start offset and the max time below.
     </x:String>
   </Window.Resources>
 
@@ -22,15 +26,15 @@
       <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <Button Content="Revert" Command="{Binding RevertCommand}" />
-        <Button Content="Apply to Sim" x:Name="ApplyButton" />
-        <Button Content="Save As..." x:Name="SaveAsButton" />
+        <Button Content="Apply to sim" x:Name="ApplyButton" />
+        <Button Content="Save as…" x:Name="SaveAsButton" />
         <Button Content="Close" x:Name="CloseButton" />
       </StackPanel>
     </Grid>
 
     <TabControl>
       <!-- ============================ IFR arrivals ============================ -->
-      <TabItem Header="IFR Arrivals">
+      <TabItem Header="IFR arrivals">
         <Grid ColumnDefinitions="220,12,*" Margin="0,8,0,0">
           <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
@@ -94,7 +98,14 @@
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Engine" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding EngineOptions}" SelectedItem="{Binding EngineType}" Margin="0,2" />
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Weight" VerticalAlignment="Center" Margin="0,2,8,2" />
-                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WeightOptions}" SelectedItem="{Binding WeightCategory}" Margin="0,2" />
+                <ComboBox
+                  Grid.Row="1"
+                  Grid.Column="1"
+                  ItemsSource="{Binding WeightOptions}"
+                  SelectedItem="{Binding WeightCategory}"
+                  ItemTemplate="{StaticResource WeightName}"
+                  Margin="0,2"
+                />
               </Grid>
               <CheckBox
                 Content="Randomize weight category (varies around the weight selected above)"
@@ -128,7 +139,7 @@
       </TabItem>
 
       <!-- ============================ VFR arrivals ============================ -->
-      <TabItem Header="VFR Arrivals">
+      <TabItem Header="VFR arrivals">
         <Grid ColumnDefinitions="220,12,*" Margin="0,8,0,0">
           <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
@@ -152,7 +163,7 @@
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Id}" Margin="0,2" />
               </Grid>
 
-              <TextBlock Text="Where they appear" FontWeight="Bold" />
+              <TextBlock Text="Spawn position" FontWeight="Bold" />
               <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="8,0,0,0">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Bearing from (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BearingFrom}" Margin="0,2" />
@@ -170,7 +181,7 @@
                 <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding DirectTo}" PlaceholderText="the field — or a fix / FRD" Margin="0,2" />
               </Grid>
               <TextBlock
-                Text="Spawns are re-rolled until clear of Class B/C and standard separation from existing traffic."
+                Text="YAAT picks another spot until the aircraft is outside Class B and C airspace and has standard separation from other traffic."
                 TextWrapping="Wrap"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 Margin="8,0,0,0"
@@ -213,7 +224,14 @@
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Engine" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding EngineOptions}" SelectedItem="{Binding EngineType}" Margin="0,2" />
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Weight" VerticalAlignment="Center" Margin="0,2,8,2" />
-                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WeightOptions}" SelectedItem="{Binding WeightCategory}" Margin="0,2" />
+                <ComboBox
+                  Grid.Row="1"
+                  Grid.Column="1"
+                  ItemsSource="{Binding WeightOptions}"
+                  SelectedItem="{Binding WeightCategory}"
+                  ItemTemplate="{StaticResource WeightName}"
+                  Margin="0,2"
+                />
               </Grid>
 
               <TextBlock Text="AutoTrack (optional)" FontWeight="Bold" />
@@ -266,15 +284,15 @@
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Id}" Margin="0,2" />
               </Grid>
 
-              <TextBlock Text="Transit geometry" FontWeight="Bold" />
+              <TextBlock Text="Flight path" FontWeight="Bold" />
               <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="8,0,0,0">
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Coming from (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Entry from (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding FromBearingFrom}" Margin="0,2" />
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="…through (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Entry to (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding FromBearingTo}" Margin="0,2" />
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Going to (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Exit from (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ToBearingFrom}" Margin="0,2" />
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="…through (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Exit to (°M)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ToBearingTo}" Margin="0,2" />
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="Min dist (nm)" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding InitialDistance}" Margin="0,2" />
@@ -288,7 +306,7 @@
                 <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding AltitudeMax}" Margin="0,2" />
               </Grid>
               <TextBlock
-                Text="Transits are deleted once they pass the exit distance, unless a controller owns the track."
+                Text="Overflights are deleted once they pass the exit distance, unless a controller owns the track."
                 TextWrapping="Wrap"
                 Foreground="{DynamicResource SubtleTextBrush}"
                 Margin="8,0,0,0"
@@ -324,7 +342,14 @@
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Engine" VerticalAlignment="Center" Margin="0,2,8,2" />
                 <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding EngineOptions}" SelectedItem="{Binding EngineType}" Margin="0,2" />
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Weight" VerticalAlignment="Center" Margin="0,2,8,2" />
-                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WeightOptions}" SelectedItem="{Binding WeightCategory}" Margin="0,2" />
+                <ComboBox
+                  Grid.Row="1"
+                  Grid.Column="1"
+                  ItemsSource="{Binding WeightOptions}"
+                  SelectedItem="{Binding WeightCategory}"
+                  ItemTemplate="{StaticResource WeightName}"
+                  Margin="0,2"
+                />
               </Grid>
             </StackPanel>
           </ScrollViewer>

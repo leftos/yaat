@@ -580,17 +580,17 @@ public class FavoritesSetsFlyoutTests
         {
             vm.Preferences.SetShowGlobalFavoriteSet(false);
             Dispatcher.UIThread.RunJobs();
-            ClickBarButton(view, "Batch");
+            ClickBarButton(view, "Several blanks");
             Assert.Equal(["FSF-BatchPick"], CheckedLabels(OpenFlyoutContent(view)));
             Assert.Single(view.OpenEditorFlyouts).Hide();
             Dispatcher.UIThread.RunJobs();
 
             vm.SetShowGlobalFavoriteSet(true);
             Dispatcher.UIThread.RunJobs();
-            ClickBarButton(view, "Batch");
+            ClickBarButton(view, "Several blanks");
             Control content = OpenFlyoutContent(view);
             Assert.Empty(CheckedLabels(content));
-            Assert.False(FlyoutButton(content, "Add Blanks").IsEnabled);
+            Assert.False(FlyoutButton(content, "Add blanks").IsEnabled);
         }
         finally
         {
@@ -664,7 +664,7 @@ public class FavoritesSetsFlyoutTests
             Assert.Single(view.OpenEditorFlyouts).Hide();
             Dispatcher.UIThread.RunJobs();
 
-            ClickBarButton(view, "Batch");
+            ClickBarButton(view, "Several blanks");
             Assert.Equal(["Global"], CheckedLabels(OpenFlyoutContent(view)));
         }
         finally

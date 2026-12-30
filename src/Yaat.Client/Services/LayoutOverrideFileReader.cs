@@ -127,7 +127,7 @@ public static class LayoutOverrideFileReader
         }
         catch (ArgumentException)
         {
-            return $"Layout override {Path.GetFileName(path)} could not be read: it holds text a message to the server cannot carry.";
+            return $"Could not send the layout override {Path.GetFileName(path)}: it holds characters the server does not accept.";
         }
 
         return bytes <= LocalLayoutOverrides.MaxUploadEncodedBytes

@@ -6,7 +6,7 @@ namespace Yaat.Client.Tests;
 /// <summary>Whether Accurate mode can run, read from the stock-native marker beside the sherpa-onnx C API library.</summary>
 public sealed class SherpaNbestAvailabilityTests : IDisposable
 {
-    private const string NbestReason = "Accurate needs the n-best native; running Fast";
+    private const string NbestReason = SherpaNativeLoader.NbestReason;
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaat-sherpa-nbest-tests", Guid.NewGuid().ToString("N"));
 

@@ -136,7 +136,13 @@ public class MainViewModelActiveRunwaysPromptTests
 
         List<string> notes = ActiveRunwaysEditor.Notes(["OAK", "SFO", "SQL", "HWD"], prefill);
 
-        Assert.Equal(["No arrival end implied at SQL", "No departure end implied at HWD", "No arrival end implied at HWD"], notes);
+        Assert.Collection(notes, n => AssertNote(n, "SQL", "arrival"), n => AssertNote(n, "HWD", "departure"), n => AssertNote(n, "HWD", "arrival"));
+    }
+
+    private static void AssertNote(string note, string airport, string end)
+    {
+        Assert.StartsWith($"{airport}: ", note, StringComparison.Ordinal);
+        Assert.Contains(end, note, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -157,7 +163,7 @@ public class MainViewModelActiveRunwaysPromptTests
                     + "Arrivals from the scenario's generators land on 30.",
                 "SFO: no aircraft placed by this scenario has a runway yet; all of them are offered these.",
                 "SQL: 1 departure in this scenario already has a runway and keeps it; the rest are offered these.",
-                "No arrival end implied at SQL",
+                ActiveRunwaysEditor.Notes(["SQL"], Runways(("SQL", ["D30"])))[0],
             ],
             vm.ActiveRunwaysPromptNotes
         );

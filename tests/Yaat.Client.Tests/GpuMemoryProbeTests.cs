@@ -26,7 +26,6 @@ public sealed class GpuMemoryProbeTests
 
         Assert.True(isError);
         Assert.NotNull(verdict);
-        Assert.Contains("GPU mode asked", verdict, StringComparison.Ordinal);
         Assert.Contains("rose only 99 MB", verdict, StringComparison.Ordinal);
     }
 

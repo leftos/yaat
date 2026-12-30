@@ -274,7 +274,7 @@ public static class Program
 
         if (!SherpaCudaInstaller.IsInstalledOnDisk(SherpaCudaInstaller.InstallRootDefault, downloads))
         {
-            SherpaNativeLoader.RecordCpuFallback("The GPU runtime is not installed; install it in Settings > Speech.");
+            SherpaNativeLoader.RecordCpuFallback("The GPU runtime is not installed; install it in Settings › Speech.");
             SherpaNativeLoader.LogCpuSet();
             return;
         }

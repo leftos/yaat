@@ -11,11 +11,11 @@
   <Grid Margin="16" RowDefinitions="*,Auto" ColumnDefinitions="220,Auto,*,Auto">
     <ListBox Grid.Row="0" Grid.Column="0" x:Name="ContainersList" Margin="0,0,12,0" />
     <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Vertical" Spacing="6" Margin="0,0,12,0">
-      <Button x:Name="NewSetButton" Content="New..." Width="120" HorizontalContentAlignment="Center" />
-      <Button x:Name="RenameSetButton" Content="Rename..." Width="120" HorizontalContentAlignment="Center" />
+      <Button x:Name="NewSetButton" Content="New…" Width="120" HorizontalContentAlignment="Center" />
+      <Button x:Name="RenameSetButton" Content="Rename…" Width="120" HorizontalContentAlignment="Center" />
       <Button
         x:Name="DuplicateSetButton"
-        Content="Duplicate set..."
+        Content="Duplicate set…"
         Width="120"
         HorizontalContentAlignment="Center"
         ToolTip.Tip="Copy this set and every favorite in it into a new named set (not loaded)"
@@ -24,25 +24,25 @@
     </StackPanel>
     <ListBox Grid.Row="0" Grid.Column="2" x:Name="FavoritesList" SelectionMode="Multiple" Margin="0,0,12,0" />
     <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Vertical" Spacing="6">
-      <Button x:Name="MoveUpButton" Content="Move Up" Width="120" HorizontalContentAlignment="Center" />
-      <Button x:Name="MoveDownButton" Content="Move Down" Width="120" HorizontalContentAlignment="Center" />
+      <Button x:Name="MoveUpButton" Content="Move up" Width="120" HorizontalContentAlignment="Center" />
+      <Button x:Name="MoveDownButton" Content="Move down" Width="120" HorizontalContentAlignment="Center" />
       <Button
         x:Name="LinkToButton"
-        Content="Link to..."
+        Content="Link to…"
         Width="120"
         HorizontalContentAlignment="Center"
         ToolTip.Tip="Show the selection in another set as well (the same favorite in both: an edit changes both)"
       />
       <Button
         x:Name="DuplicateToButton"
-        Content="Duplicate to..."
+        Content="Duplicate to…"
         Width="120"
         HorizontalContentAlignment="Center"
         ToolTip.Tip="Copy the selection into another set as new favorites (an edit changes only that copy)"
       />
       <Button
         x:Name="MoveToButton"
-        Content="Move to..."
+        Content="Move to…"
         Width="120"
         HorizontalContentAlignment="Center"
         ToolTip.Tip="Move the selection to another set (removed from this one)"

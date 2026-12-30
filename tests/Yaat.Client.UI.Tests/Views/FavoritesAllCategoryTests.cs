@@ -217,7 +217,7 @@ public class FavoritesAllCategoryTests
             window.MouseUp(centre, MouseButton.Right);
             Dispatcher.UIThread.RunJobs();
 
-            Click(OpenEditorContent(view).GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Move Left"));
+            Click(OpenEditorContent(view).GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Move left"));
             Dispatcher.UIThread.RunJobs();
 
             List<string> order = [.. vm.DisplayFavorites.Select(f => f.Favorite.Id)];
@@ -248,7 +248,7 @@ public class FavoritesAllCategoryTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(view.IsEditorFlyoutOpen);
 
-            FavoriteCommand blank = ClickInsertBlank(vm, view, added, "Blank After");
+            FavoriteCommand blank = ClickInsertBlank(vm, view, added, "Blank after");
             Assert.Equal(FavoriteCommandCategory.Vehicle, blank.Category);
         }
         finally
@@ -282,7 +282,7 @@ public class FavoritesAllCategoryTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(view.IsEditorFlyoutOpen);
 
-            Click(OpenEditorContent(view).GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Move Right"));
+            Click(OpenEditorContent(view).GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Move right"));
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(view.IsEditorFlyoutOpen);
@@ -306,7 +306,7 @@ public class FavoritesAllCategoryTests
             SelectTab(window, tabs, "Ground");
             OpenEditFlyout(window, FavoriteButton(tabs, "Ground", all.Id));
 
-            FavoriteCommand blank = ClickInsertBlank(vm, view, added, "Blank After");
+            FavoriteCommand blank = ClickInsertBlank(vm, view, added, "Blank after");
 
             Assert.Equal(FavoriteCommandCategory.Ground, blank.Category);
             Assert.Contains(blank.Id, TabFavoriteIds(tabs, "Ground"));

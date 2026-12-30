@@ -99,7 +99,8 @@ public sealed partial class SpeechDebugWindow : Window, IDisposable
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    SetPlaybackStatus(args.Exception is null ? string.Empty : $"Playback error: {args.Exception.Message}");
+                    string? cause = args.Exception?.Message.TrimEnd('.');
+                    SetPlaybackStatus(cause is null ? string.Empty : $"Could not play the recording: {cause}.");
                     DisposePlayback();
                 });
             };
@@ -109,7 +110,7 @@ public sealed partial class SpeechDebugWindow : Window, IDisposable
         catch (Exception ex)
         {
             Log.FailedToPlaySpeechSample(ex, path);
-            SetPlaybackStatus("Playback failed (see log)");
+            SetPlaybackStatus("Could not play the recording: yaat-client.log has the reason.");
             DisposePlayback();
         }
     }
@@ -165,7 +166,7 @@ public sealed partial class SpeechDebugWindow : Window, IDisposable
             .Create(this)
             .SaveFileAsync(
                 new SaveFileOptions(
-                    Title: "Save speech sample bundle",
+                    Title: "Export Speech Recordings",
                     SuggestedFileName: suggestedName,
                     Filters: [new FilePickerFilter("YAAT speech sample", ["*.yaat-speech-sample.zip", "*.zip"])],
                     DefaultExtension: "zip"

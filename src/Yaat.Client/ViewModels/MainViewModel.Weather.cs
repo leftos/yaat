@@ -100,13 +100,13 @@ public static class WindsAloftSource
         {
             null => null,
             SavedWeatherGrid.NotInSavedFile when !hasFdLayers => new WindsAloftReport(
-                $"{MetarOnlyLine} · GFS grid not in the saved file",
-                $"Weather loaded: {name} · no winds aloft, METAR surface winds only (GFS grid not in the saved file)",
+                $"{MetarOnlyLine} · {SavedWeatherGrid.NotInSavedFile}",
+                $"Weather loaded: {name} · no winds aloft, METAR surface winds only ({SavedWeatherGrid.NotInSavedFile})",
                 null
             ),
             SavedWeatherGrid.NotInSavedFile => new WindsAloftReport(
-                $"{FdLine} · GFS grid not in the saved file",
-                $"Weather loaded: {name} · winds aloft: FAA FD (GFS grid not in the saved file)",
+                $"{FdLine} · {SavedWeatherGrid.NotInSavedFile}",
+                $"Weather loaded: {name} · winds aloft: FAA FD ({SavedWeatherGrid.NotInSavedFile})",
                 null
             ),
             { } reason when !hasFdLayers => new WindsAloftReport(

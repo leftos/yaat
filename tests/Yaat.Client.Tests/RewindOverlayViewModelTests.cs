@@ -213,7 +213,7 @@ public class RewindOverlayViewModelTests
         RewindOutcome outcome = await vm.RequestAsync(100, "TS", send.Send);
 
         Assert.False(outcome.Rewound);
-        Assert.Equal("Rewind unavailable while JD's jump runs", outcome.Status);
+        Assert.Equal(RewindOverlayViewModel.RefusalFor("JD"), outcome.Status);
         Assert.Empty(send.Targets);
         Assert.True(vm.IsJumpInFlight);
     }

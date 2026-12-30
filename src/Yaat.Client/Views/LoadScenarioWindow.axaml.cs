@@ -536,7 +536,7 @@ public sealed partial class LoadScenarioWindow : Window, IDisposable
         _allLocalItems = items;
 
         RebuildLocalFilters();
-        _localStatusText.Text = _allLocalItems.Count > 0 ? $"{_allLocalItems.Count} scenarios" : "No scenarios found.";
+        _localStatusText.Text = _allLocalItems.Count > 0 ? CountText.Of(_allLocalItems.Count, "scenario", "scenarios") : "No scenarios found.";
         ApplyLocalFilter();
     }
 
@@ -868,7 +868,7 @@ public sealed partial class LoadScenarioWindow : Window, IDisposable
         }
         else
         {
-            statusText.Text = allItems.Count > 0 ? $"{allItems.Count} scenarios" : "No scenarios found.";
+            statusText.Text = allItems.Count > 0 ? CountText.Of(allItems.Count, "scenario", "scenarios") : "No scenarios found.";
         }
     }
 

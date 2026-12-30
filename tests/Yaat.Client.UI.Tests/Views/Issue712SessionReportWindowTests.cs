@@ -26,6 +26,45 @@ public class Issue712SessionReportWindowTests
         );
 
     [AvaloniaFact]
+    public async Task Summary_CountsOneFindingInTheSingular()
+    {
+        List<string> callsigns = [];
+        var finding = new SoloTrainingEventDto(
+            "1",
+            "Separation",
+            "Safety",
+            "t",
+            "d",
+            "r",
+            1,
+            2,
+            1,
+            true,
+            callsigns,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
+        SessionReportDto report = MinimalReport() with { ActiveEvents = [finding] };
+        var window = new SessionReportWindow(() => Task.FromResult<SessionReportDto?>(report), showOnTimeline: null);
+        try
+        {
+            await window.StartAsync();
+
+            Assert.Matches(@"\b1 safety issue\b", window.SummaryText.Text);
+            Assert.DoesNotContain("(s)", window.SummaryText.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task StartAsync_FillsScoreBucketsAndCoachingNotes()
     {
         var window = new SessionReportWindow(() => Task.FromResult<SessionReportDto?>(MinimalReport()), showOnTimeline: null);

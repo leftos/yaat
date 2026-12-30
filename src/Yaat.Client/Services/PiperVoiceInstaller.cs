@@ -79,7 +79,7 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
             StatusMessage = "Preparing...";
             await RunInstallAsync(ct).ConfigureAwait(false);
             IsInstalled = IsInstalledOnDisk();
-            StatusMessage = IsInstalled ? "Ready" : "Install failed - voice pack is incomplete.";
+            StatusMessage = IsInstalled ? "Ready" : "Could not install the voice pack: it is incomplete. Download it again.";
         }
         catch (OperationCanceledException)
         {
@@ -90,7 +90,7 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
         catch (Exception ex)
         {
             Log.PiperVoicePackInstallFailed(ex);
-            StatusMessage = $"Failed: {ex.Message}";
+            StatusMessage = $"Could not install the voice pack: {ex.Message.TrimEnd('.')}.";
             SafeDeletePartial();
             throw;
         }
@@ -136,10 +136,10 @@ public sealed partial class PiperVoiceInstaller : ObservableObject
         string archivePath = Path.Combine(partialRoot, ArchiveFileName);
         Directory.CreateDirectory(partialRoot);
 
-        StatusMessage = "Downloading Piper voice pack...";
+        StatusMessage = "Downloading Piper voice pack…";
         await DownloadArchiveAsync(archivePath, ct).ConfigureAwait(false);
 
-        StatusMessage = "Extracting Piper voice pack...";
+        StatusMessage = "Extracting Piper voice pack…";
         SetProgress(0.82);
         await Task.Run(() => ExtractArchive(archivePath, partialRoot, ct), ct).ConfigureAwait(false);
         SetProgress(0.95);

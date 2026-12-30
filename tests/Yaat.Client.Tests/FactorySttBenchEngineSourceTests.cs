@@ -29,7 +29,7 @@ public sealed class FactorySttBenchEngineSourceTests : IDisposable
         SttBenchResult result = await SttBenchRunner.RunAsync(job, source, NullMeters(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Equal("load failed: Whisper is not benchmarked", result.Failure);
+        Assert.Equal("Whisper is not benchmarked", result.Failure);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class FactorySttBenchEngineSourceTests : IDisposable
 
         SttBenchResult result = await SttBenchRunner.RunAsync(Job(Rasr, SttMode.Fast, relative), source, NullMeters(), CancellationToken.None);
 
-        Assert.Equal($"load failed: the model folder {relative} is not an absolute path", result.Failure);
+        Assert.Equal($"the model folder {relative} is not an absolute path", result.Failure);
     }
 
     [Fact]

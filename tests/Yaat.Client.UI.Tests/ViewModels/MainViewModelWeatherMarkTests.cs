@@ -116,7 +116,7 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
             [new StationWinds("SFO", [new WindAtLevel(6_000, 290, 25, IsLightVariable: false)])]
         );
 
-        await vm.SendLiveWeatherAsync(profile, new WindGridOutcome(null, "NOMADS request failed"));
+        await vm.SendLiveWeatherAsync(profile, new WindGridOutcome(null, GfsGridFetcher.RequestFailed));
 
         WeatherProfile sent = WeatherTimelineParser.Parse(Assert.Single(_sent)).Profile!;
         Assert.Equal([180.0, 290.0], sent.WindLayers.Select(l => l.Direction));

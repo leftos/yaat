@@ -100,6 +100,8 @@ public static class GpuUseCheck
     /// <summary>How many bytes a model load must add before it counts as having reached the GPU: 100 MB.</summary>
     public const long MinRiseBytes = 100L * 1024 * 1024;
 
+    private static readonly ILogger Log = AppLog.CreateLogger("GpuUseCheck");
+
     private const string UnreadableMessage = "GPU mode asked, but the GPU memory counter could not be read, so GPU use cannot be verified";
 
     /// <summary>
@@ -128,6 +130,10 @@ public static class GpuUseCheck
         if (device == "gpu")
         {
             isError = rise < MinRiseBytes;
+            if (isError)
+            {
+                Log.GPURunStayedOnTheCPU(Megabytes(rise));
+            }
             return isError ? GpuFallbackMessage(rise, AppLog.LogPath) : null;
         }
 
@@ -162,8 +168,7 @@ public static class GpuUseCheck
     /// <param name="riseBytes">How much the process's GPU memory rose through the load.</param>
     /// <param name="logPath">The process's log file, as <see cref="AppLog.LogPath"/> gives it; empty before the log opens.</param>
     public static string GpuFallbackMessage(long riseBytes, string logPath) =>
-        $"GPU mode asked, but the process's GPU memory rose only {Megabytes(riseBytes)} MB through model load: "
-        + $"the native library is CPU-only or the provider fell back to the CPU (see {(string.IsNullOrEmpty(logPath) ? "the client log" : logPath)})";
+        $"ran on the CPU; GPU memory rose only {Megabytes(riseBytes)} MB (see {(string.IsNullOrEmpty(logPath) ? "the client log" : logPath)})";
 
     private static string Megabytes(long bytes) => ((double)bytes / 1048576).ToString("0", CultureInfo.InvariantCulture);
 }
@@ -172,4 +177,10 @@ internal static partial class GpuMemoryProbeLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "the {Category} counters are unavailable, so GPU memory reads as -1")]
     internal static partial void TheCountersAreUnavailableSoGPU(this ILogger logger, Exception ex, string category);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "GPU memory rose only {RiseMegabytes} MB through model load: the native library is CPU-only, or the provider fell back to the CPU"
+    )]
+    internal static partial void GPURunStayedOnTheCPU(this ILogger logger, string riseMegabytes);
 }

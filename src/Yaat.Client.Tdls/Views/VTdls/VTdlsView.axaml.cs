@@ -540,7 +540,7 @@ public partial class VTdlsView : UserControl
 
         if (flyout.Items.Count == 0)
         {
-            flyout.Items.Add(new MenuItem { Header = "(no TDLS facilities accessible)", IsEnabled = false });
+            flyout.Items.Add(new MenuItem { Header = "(no TDLS facility to show)", IsEnabled = false });
         }
 
         // Upstream's Facility Menu hangs the Dark Mode toggle below the

@@ -93,7 +93,10 @@ public partial class SessionReportWindow : Window
         int activeWarning = report.ActiveEvents.Count(e => e.Severity.Equals("Warning", StringComparison.OrdinalIgnoreCase));
         int approaches = report.ApproachReport.Approaches.Count;
         int landed = report.ApproachReport.Approaches.Count(a => a.LandedAtSeconds.HasValue);
-        SetText("SummaryText", $"{activeSafety} safety issue(s), {activeWarning} warning(s), {approaches} approach(es), {landed} landing(s).");
+        string safety = CountText.Of(activeSafety, "safety issue", "safety issues");
+        string warnings = CountText.Of(activeWarning, "warning", "warnings");
+        string flown = CountText.Of(approaches, "approach", "approaches");
+        SetText("SummaryText", $"{safety}, {warnings}, {flown}, {CountText.Of(landed, "landing", "landings")}.");
 
         SetItems("ScoreBucketsItems", report.ScoreBuckets.Select(ScoreBucketRow.FromDto).ToList());
         SetItems("CoachingNotesList", report.CoachingNotes);
@@ -106,8 +109,8 @@ public partial class SessionReportWindow : Window
         TextBlock? hint = this.FindControl<TextBlock>("AircraftSelectionHint");
         hint?.Text =
             report.AircraftDebriefs.Count == 0
-                ? "No aircraft yet — debrief rows appear as aircraft enter the world."
-                : $"{report.AircraftDebriefs.Count} aircraft tracked this session.";
+                ? "No aircraft yet. Each one gets a row when it spawns."
+                : $"{report.AircraftDebriefs.Count} aircraft tracked. Select one to show it on the timeline.";
     }
 
     // The window is live: the grade and the bars come back once the student's first command counts.

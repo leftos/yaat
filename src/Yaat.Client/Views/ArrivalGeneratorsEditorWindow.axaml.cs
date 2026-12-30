@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
 using Yaat.Client.Services;
@@ -9,6 +10,10 @@ namespace Yaat.Client.Views;
 public partial class ArrivalGeneratorsEditorWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger<ArrivalGeneratorsEditorWindow>();
+
+    /// <summary>A weight category as the lists show it; the stored value stays the scenario file's.</summary>
+    public static FuncValueConverter<string?, string> WeightNameConverter { get; } =
+        new(weight => (weight == "SmallPlus") ? "Small+" : (weight ?? ""));
 
     private readonly Func<string, Task<CommandResultDto>>? _applyCallback;
     private readonly ArrivalGeneratorsSaveAsContext? _saveAs;
@@ -51,13 +56,13 @@ public partial class ArrivalGeneratorsEditorWindow : Window
             CommandResultDto result = await _applyCallback(json);
             int total = vm.Generators.Count + vm.VfrArrivalGenerators.Count + vm.OverflightGenerators.Count;
             vm.StatusMessage = result.Success
-                ? $"Applied {total} generator(s)" + (result.Message is not null ? $" — {result.Message}" : "")
-                : $"Apply failed: {result.Message}";
+                ? $"Applied {CountText.Of(total, "generator", "generators")}" + (result.Message is not null ? $" — {result.Message}" : "")
+                : $"Could not apply the generators: {result.Message?.TrimEnd('.')}.";
         }
         catch (Exception ex)
         {
             Log.ApplyArrivalGeneratorsError(ex);
-            vm.StatusMessage = $"Apply error: {ex.Message}";
+            vm.StatusMessage = $"Could not apply the generators: {ex.Message.TrimEnd('.')}.";
         }
     }
 
@@ -101,7 +106,7 @@ public partial class ArrivalGeneratorsEditorWindow : Window
         catch (Exception ex)
         {
             Log.SaveAsFailed(ex);
-            vm.StatusMessage = $"Save error: {ex.Message}";
+            vm.StatusMessage = $"Could not save the scenario: {ex.Message.TrimEnd('.')}.";
         }
     }
 }

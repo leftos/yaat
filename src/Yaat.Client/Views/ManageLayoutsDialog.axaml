@@ -12,8 +12,8 @@
     <ListBox Grid.Row="0" Grid.Column="0" x:Name="LayoutsList" Margin="0,0,12,0" />
     <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Vertical" Spacing="6">
       <Button x:Name="ApplyButton" Content="Apply" Width="160" HorizontalContentAlignment="Center" />
-      <Button x:Name="UpdateButton" Content="Update from Current" Width="160" HorizontalContentAlignment="Center" />
-      <Button x:Name="RenameButton" Content="Rename..." Width="160" HorizontalContentAlignment="Center" />
+      <Button x:Name="UpdateButton" Content="Update from current" Width="160" HorizontalContentAlignment="Center" />
+      <Button x:Name="RenameButton" Content="Rename…" Width="160" HorizontalContentAlignment="Center" />
       <Button x:Name="DeleteButton" Content="Delete" Width="160" HorizontalContentAlignment="Center" />
     </StackPanel>
     <TextBlock

@@ -32,7 +32,7 @@
         ToolTip.Tip="Insert [sim time callsign] at the cursor (Ctrl+Shift+N)"
       />
       <Button x:Name="CopyAllButton" Content="Copy all" Focusable="False" />
-      <Button x:Name="SaveAsButton" Content="Save as..." Focusable="False" ToolTip.Tip="Write the notes to a file you choose" />
+      <Button x:Name="SaveAsButton" Content="Save as…" Focusable="False" ToolTip.Tip="Write the notes to a file you choose" />
       <Button x:Name="PrintButton" Content="Print" Focusable="False" ToolTip.Tip="Print the notes" />
       <Button x:Name="ClearButton" Content="Clear" Focusable="False" />
     </StackPanel>

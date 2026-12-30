@@ -60,7 +60,7 @@ public partial class RewindOverlayViewModel : ObservableObject
     public string? RemoteJumpBy => _remoteJumps.Count > 0 ? _remoteJumps[0].ByName : null;
 
     /// <summary>The refusal of a jump asked for while <paramref name="who"/>'s runs.</summary>
-    public static string RefusalFor(string who) => $"Rewind unavailable while {who}'s jump runs";
+    public static string RefusalFor(string who) => $"Rewind unavailable: {who}'s rewind is still running";
 
     /// <summary>
     /// Runs this client's jump to <paramref name="targetSeconds"/> through <paramref name="send"/>. While one is already in

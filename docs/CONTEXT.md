@@ -1544,7 +1544,7 @@ One of the short committed synthetic clips (16 kHz mono PCM16, with the words it
 One model in one mode on one device, measured over the bench clips: load time, latency percentiles and memory, or the one line saying why it has none (`SttBenchJob` in, `SttBenchResult` out, docs/speech-recognition-pipeline.md).
 
 **Benchmark run**:
-One whole sweep of benchmark rows: each downloaded model in each mode on each device, run one child process at a time and shown in the Speech benchmark window (`SttBenchService.RunAsync`; its result is the last run, docs/speech-recognition-pipeline.md). Not a **Benchmark row**, which is one measurement of the sweep.
+One whole sweep of benchmark rows: each downloaded model in each mode on each device, run one child process at a time and shown in the Speech Benchmark window (`SttBenchService.RunAsync`; its result is the last run, docs/speech-recognition-pipeline.md). Not a **Benchmark row**, which is one measurement of the sweep.
 
 **Class key**:
 What groups the scenario sweep's findings across scenarios: the finding's source (load failure, refused preset, log error and so on) plus what one defect shares, such as its kind or its message with the scenario's names masked (`SweepFinding.ClassKey`, yaat-server).

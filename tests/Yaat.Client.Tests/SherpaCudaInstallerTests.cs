@@ -18,7 +18,6 @@ public sealed class SherpaCudaInstallerTests : IDisposable
     private const string MirrorUrl = "https://mirror.example/win-x64-cuda.zip";
     private const string WheelUrl = "https://pypi.example/nvidia_cudnn.whl";
 
-    private const string InUseMessage = "The GPU runtime is in use. Switch Speech > Device to CPU, restart YAAT, then try again.";
     private const string BusyMessage = "Another YAAT is installing or removing the GPU runtime.";
 
     /// <summary>A backstop for a hung install; a passing run never waits it out.</summary>
@@ -160,9 +159,9 @@ public sealed class SherpaCudaInstallerTests : IDisposable
         try
         {
             InvalidOperationException uninstall = Assert.Throws<InvalidOperationException>(installer.Uninstall);
-            Assert.Equal(InUseMessage, uninstall.Message);
+            Assert.Equal(SherpaCudaInstaller.InUseMessage, uninstall.Message);
             InvalidOperationException install = await Assert.ThrowsAsync<InvalidOperationException>(() => installer.InstallAsync(ct));
-            Assert.Equal(InUseMessage, install.Message);
+            Assert.Equal(SherpaCudaInstaller.InUseMessage, install.Message);
             Assert.Equal([ZipUrl], handler.Requests);
             Assert.Equal(before, SetSnapshot());
         }
@@ -230,7 +229,7 @@ public sealed class SherpaCudaInstallerTests : IDisposable
             Assert.True(ex is IOException or UnauthorizedAccessException, ex.ToString());
             Assert.False(File.Exists(Path.Combine(_root, ".installed")));
             Assert.False(installer.IsInstalled);
-            Assert.StartsWith("Failed: ", installer.StatusMessage, StringComparison.Ordinal);
+            Assert.Contains("GPU runtime", installer.StatusMessage, StringComparison.Ordinal);
         }
         finally
         {
@@ -250,7 +249,7 @@ public sealed class SherpaCudaInstallerTests : IDisposable
         try
         {
             Assert.Throws<UnauthorizedAccessException>(installer.Uninstall);
-            Assert.StartsWith("Failed: ", installer.StatusMessage, StringComparison.Ordinal);
+            Assert.Contains("GPU runtime", installer.StatusMessage, StringComparison.Ordinal);
         }
         finally
         {

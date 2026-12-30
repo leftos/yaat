@@ -209,7 +209,9 @@ public partial class LiveSessionWindow : Window
         DateTimeOffset? startAt = ParseStartAt(_startAtBox.Text, DateTimeOffset.UtcNow, out string? error);
         _startAtHint.Text = error ?? (startAt is { } t ? $"= {t:yyyy-MM-dd HH:mm}Z" : "");
         bool filterOk = _filterEditor.TryGetFilterText(out _, out _);
-        _startButton.IsEnabled = (_positionList.SelectedItem is PositionEntry) && (_airportBox.SelectedItem is string) && (error is null) && filterOk;
+        bool picked = (_positionList.SelectedItem is PositionEntry) && (_airportBox.SelectedItem is string);
+        _startButton.IsEnabled = picked && (error is null) && filterOk;
+        ToolTip.SetTip(_startButton, picked ? null : "Pick a position and a primary airport first.");
     }
 
     /// <summary>

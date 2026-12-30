@@ -179,7 +179,8 @@ public sealed class SttBenchProcess(ISttBenchLauncher launcher, TimeProvider tim
     private static SttBenchResult FailedRow(ISttBenchChildProcess child)
     {
         string? firstLine = child.StderrLines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line));
-        string failure = (firstLine is null) ? $"failed: exit {child.ExitCode}" : $"failed: exit {child.ExitCode}: {firstLine}";
+        string ended = $"the benchmark process ended with code {child.ExitCode}";
+        string failure = (firstLine is null) ? ended : $"{ended}: {firstLine}";
         LogStderr(child, failure);
         return SttBenchResult.Failed(failure, 0, null);
     }

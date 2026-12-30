@@ -55,10 +55,10 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
     public const double BoxMarginDeg = 1.5;
 
     public const string NoCyclePosted = "no GFS cycle posted";
-    public const string RequestFailed = "NOMADS request failed";
+    public const string RequestFailed = "NOAA did not send the forecast";
     public const string BoxTooLarge = "ARTCC box too large";
     public const string NoBoundary = "no ARTCC boundary";
-    public const string OverUploadLimit = "grid over the upload limit";
+    public const string OverUploadLimit = "the forecast file is too large to send";
 
     private const string FilterUrl = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl";
     private const double GridStepDeg = 0.25;
@@ -90,7 +90,7 @@ public sealed class GfsGridFetcher(HttpMessageHandler handler, TimeSpan requestT
         string.Create(CultureInfo.InvariantCulture, $"NOAA GFS {cycleUtc:HH}Z {cycleUtc:d MMM}, +{forecastHours} h forecast");
 
     /// <summary>The status line while the grid downloads.</summary>
-    public static string FetchingStatus(DateTime cycleUtc, int forecastHour) => $"Fetching GFS winds aloft ({cycleUtc:HH}Z f{forecastHour:D3})...";
+    public static string FetchingStatus(DateTime cycleUtc, int forecastHour) => $"Downloading GFS winds aloft ({cycleUtc:HH}Z, +{forecastHour} h)…";
 
     /// <summary>
     /// The server's refusal text from a client-side HubException message: the text after the last "HubException: " SignalR puts

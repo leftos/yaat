@@ -18,7 +18,7 @@ using Yaat.Client.Views;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// The Notes window's Clear button asks before it empties notes that hold text: Yes clears and saves as before, No keeps the
+/// The Notes window's Clear button asks before it empties notes that hold text: "Clear notes" clears and saves, "Cancel" keeps the
 /// notes and the file, and empty notes clear with no box at all.
 /// </summary>
 public sealed class NotesClearConfirmTests : IDisposable
@@ -34,7 +34,7 @@ public sealed class NotesClearConfirmTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void ClearWithText_AnsweredNo_KeepsTheTextAndTheSavedNotes()
+    public void ClearWithText_Cancelled_KeepsTheTextAndTheSavedNotes()
     {
         AutomationMode.IsEnabled = true;
         File.WriteAllText(FilePath, "abc");
@@ -46,7 +46,7 @@ public sealed class NotesClearConfirmTests : IDisposable
             MsBoxWindow box = OpenBox(window);
             Assert.Equal("Clear notes?", box.Title);
 
-            Click(box, "No");
+            Click(box, "Cancel");
 
             Assert.Equal("abc", notes.Text);
             Assert.Equal("abc", File.ReadAllText(FilePath));
@@ -58,7 +58,7 @@ public sealed class NotesClearConfirmTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void ClearWithText_AnsweredYes_EmptiesTheNotesAndSavesThem()
+    public void ClearWithText_Confirmed_EmptiesTheNotesAndSavesThem()
     {
         AutomationMode.IsEnabled = true;
         File.WriteAllText(FilePath, "abc");
@@ -69,7 +69,7 @@ public sealed class NotesClearConfirmTests : IDisposable
             ClickClear(window);
             MsBoxWindow box = OpenBox(window);
 
-            Click(box, "Yes");
+            Click(box, "Clear notes");
 
             Assert.Equal("", notes.Text);
             Assert.Equal("", File.ReadAllText(FilePath));

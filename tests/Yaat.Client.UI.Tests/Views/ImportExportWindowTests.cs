@@ -178,7 +178,7 @@ public sealed class ImportExportWindowTests : IDisposable
             Dispatcher.UIThread.RunJobs();
 
             Assert.Empty(vm.ImportResults);
-            Assert.StartsWith("Import failed: ", vm.ImportError, StringComparison.Ordinal);
+            Assert.Contains("read-only", vm.ImportError, StringComparison.Ordinal);
             TextBlock backupLine = window.FindControl<TextBlock>("BackupResultText")!;
             Assert.True(backupLine.IsEffectivelyVisible);
             Assert.StartsWith("Backed up all settings to settings-backup-", backupLine.Text, StringComparison.Ordinal);

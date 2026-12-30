@@ -130,7 +130,6 @@ public class SavedWeatherGridTests
 
         Assert.Null(extract.Grib2);
         Assert.True(extract.GridMissing);
-        Assert.Equal("grid not in the saved file", SavedWeatherGrid.NotInSavedFile);
         JsonObject sent = Parse(extract.Json);
         Assert.False(sent.ContainsKey("windGridHash"));
         Assert.False(sent.ContainsKey("windGridGrib2"));

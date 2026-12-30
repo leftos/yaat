@@ -110,7 +110,7 @@ public partial class ActiveRunwaysWindowViewModel : ObservableObject
                 }
                 else
                 {
-                    row.Error = result.Message ?? $"ARWY {row.Airport} was refused";
+                    row.Error = result.Message ?? $"Could not set the runways for {row.Airport}: the server gave no reason.";
                 }
             }
         }

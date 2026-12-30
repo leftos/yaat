@@ -14,7 +14,14 @@
 >
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-      <Button Content="Start" x:Name="StartButton" Width="80" IsEnabled="False" />
+      <Button
+        Content="Start"
+        x:Name="StartButton"
+        Width="80"
+        IsEnabled="False"
+        ToolTip.Tip="Pick a position and a primary airport first."
+        ToolTip.ShowOnDisabled="True"
+      />
       <Button Content="Cancel" x:Name="CancelButton" Width="80" />
     </StackPanel>
 
@@ -23,7 +30,7 @@
         <DockPanel Margin="0,8,0,0">
           <TextBlock
             DockPanel.Dock="Top"
-            Text="Pick the position to work. Real traffic from the SWIM feed fills the room; there is no authored scenario. Aircraft on the FAA LADD block list never appear."
+            Text="Pick the position to work. Real traffic from the FAA's SWIM feed fills the room; no scenario is loaded. Aircraft on the FAA's LADD block list never appear."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             Margin="0,0,0,8"
@@ -35,7 +42,7 @@
               x:Name="StartAtBox"
               Width="80"
               PlaceholderText="now"
-              ToolTip.Tip="Open the session at a past time inside the server's feed log (up to 24 h back): the room replays real traffic from there, behind real time, until you Go Live."
+              ToolTip.Tip="Start in the past, if the server has a feed log. The room replays real traffic from that time until you press Go live."
             />
             <TextBlock x:Name="StartAtHint" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
           </StackPanel>
@@ -47,7 +54,7 @@
               x:Name="AirportBox"
               MinWidth="120"
               HorizontalAlignment="Left"
-              ToolTip.Tip="The room's primary airport: the ground view, surface (ASDE-X) traffic, flight strips and the radar centre follow it."
+              ToolTip.Tip="The room's primary airport: the ground view, surface (ASDE-X) traffic, flight strips and the radar center follow it."
             />
           </Grid>
 
@@ -63,7 +70,7 @@
       <TabItem Header="Filters">
         <StackPanel Margin="0,8,0,0" Spacing="10">
           <TextBlock
-            Text="Which real aircraft the room shadows. Everything can be changed later from the session settings."
+            Text="Which real aircraft the room shows. You can change all of this later in Session settings."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
           />

@@ -236,7 +236,7 @@ public class GfsGridFetcherTests
         GfsGridFetchResult result = await fetcher.FetchAsync("ZOA", Now, CancellationToken.None);
 
         Assert.Null(result.Grib2);
-        Assert.Equal("NOMADS request failed", result.FailureReason);
+        Assert.Equal(GfsGridFetcher.RequestFailed, result.FailureReason);
         Assert.Single(nomads.RequestedUrls);
     }
 
@@ -251,7 +251,7 @@ public class GfsGridFetcherTests
         GfsGridFetchResult result = await fetcher.FetchAsync("ZOA", Now, CancellationToken.None);
 
         Assert.Null(result.Grib2);
-        Assert.Equal("grid over the upload limit", result.FailureReason);
+        Assert.Equal(GfsGridFetcher.OverUploadLimit, result.FailureReason);
         Assert.Single(nomads.RequestedUrls);
     }
 
@@ -299,7 +299,7 @@ public class GfsGridFetcherTests
             .WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.Null(result.Grib2);
-        Assert.Equal("NOMADS request failed", result.FailureReason);
+        Assert.Equal(GfsGridFetcher.RequestFailed, result.FailureReason);
         Assert.Single(nomads.RequestedUrls);
     }
 
@@ -319,7 +319,7 @@ public class GfsGridFetcherTests
         GfsGridFetchResult result = await fetcher.FetchAsync("ZOA", Now, CancellationToken.None);
 
         Assert.Null(result.Grib2);
-        Assert.Equal("NOMADS request failed", result.FailureReason);
+        Assert.Equal(GfsGridFetcher.RequestFailed, result.FailureReason);
         Assert.Single(nomads.RequestedUrls);
     }
 
@@ -357,7 +357,7 @@ public class GfsGridFetcherTests
         GfsGridFetchResult result = await fetcher.FetchAsync("ZOA", Now, CancellationToken.None);
 
         Assert.Null(result.Grib2);
-        Assert.Equal("NOMADS request failed", result.FailureReason);
+        Assert.Equal(GfsGridFetcher.RequestFailed, result.FailureReason);
     }
 
     [Theory]

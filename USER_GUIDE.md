@@ -686,7 +686,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 
 Click an aircraft row to select it, or type a callsign in the command input and press the aircraft select key. The selected row is highlighted and expands to show a details pane beneath it; the highlight stays visible even after focus moves to the command input. Press **Esc** to deselect. Click a column header to sort; click again to reverse.
 
-Drag column headers to rearrange. **Right-click any column header** to open the Column Chooser, where you can show/hide columns and reorder them. The Column Chooser also has an **alternating-row shading** toggle if you prefer striped rows. Click **Reset to Defaults** to restore the original layout.
+Drag column headers to rearrange. **Right-click any column header** to open the Column Chooser, where you can show/hide columns and reorder them. The Column Chooser also has an **alternating-row shading** toggle if you prefer striped rows. Click **Reset to defaults** to restore the original layout.
 
 **Show only active aircraft:** Use the checkbox in the Column Chooser to hide delayed aircraft. Column order, widths, visibility, sort state, and the active-only filter are remembered across sessions. An aircraft due to start lined up on a runway stays delayed while another aircraft is departing, landing, on, crossing or fouling that runway (either end) or on short final to it, and spawns on the first second the runway is clear; two starts on one runway spawn one at a time.
 
@@ -2065,7 +2065,7 @@ The **Strips** tab is a YAAT-side reimplementation of CRC's vStrips. It renders 
 
 Strip state is owned by the server and broadcast to every client in the room — including any real CRC + vStrips clients connected to the same room. Mutations from CRC and the embedded tab all converge on the same authoritative state.
 
-The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup. You rarely need them: after a dropped connection the page rejoins your room by itself and keeps your strips on screen meanwhile, and it remembers the bay you had selected for each facility, so a reload returns to it. If the page was open so long that your sign-in ended, the status line reads "Session expired — reload this page and sign in"; reload the page to sign in again.
+The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup. You rarely need them: after a dropped connection the page rejoins your room by itself and keeps your strips on screen meanwhile, and it remembers the bay you had selected for each facility, so a reload returns to it. If the page was open so long that your sign-in ended, the status line reads "Sign-in expired — reload this page and sign in"; reload the page to sign in again.
 
 On a touch tablet such as an iPad, the browser strips and vTDLS apps work by touch. **Press and hold** (about half a second) on a strip or an empty rack to open the right-click menu; lifting your finger after the menu opens picks nothing. A **tap** selects a strip, and a **drag** starts after about 10 px of movement, so a small wobble does nothing.
 
@@ -2283,7 +2283,7 @@ The **vTDLS** tab is YAAT's emulation of vNAS's [Tower Data Link Services](https
 
 vTDLS state lives on the server and broadcasts over SignalR — there is no CRC topic counterpart, so trainees do not see a vTDLS view in their CRC. The same display is also available in any browser at `/vtdls/` on the server (no install), backed by the WASM `Yaat.VTdls.Web` bundle. On a touch tablet it works by touch as the browser strips app does (see Flight Strips).
 
-The browser page survives a dropped connection: after the automatic reconnect (or, when that gives up, its own reconnect every few seconds; a signed-in session that has ended reads "Session expired — reload this page and sign in") it rejoins the last room (even when the drop came during the first join), keeps its facility page when it is still accessible, and lists the items again; the status line reads "Reconnected — rejoining room <id>...". When a scenario is loaded or unloaded it refreshes the accessible facilities and loads a page, even if it joined before any scenario was loaded, or empties the page when none is accessible ("Scenario loaded — TDLS facility <name>", "Scenario unloaded — TDLS facility <name>", or "… — no TDLS facility accessible"). In the desktop client, choosing the facility already shown asks the server for the full vTDLS state again.
+The browser page survives a dropped connection: after the automatic reconnect (or, when that gives up, its own reconnect every few seconds; a signed-in session that has ended reads "Sign-in expired — reload this page and sign in") it rejoins the last room (even when the drop came during the first join), keeps its facility page when it is still accessible, and lists the items again; the status line reads "Reconnected — rejoining room <id>…". When a scenario is loaded or unloaded it refreshes the accessible facilities and loads a page, even if it joined before any scenario was loaded, or empties the page when none is accessible ("Scenario loaded — TDLS facility <name>", "Scenario unloaded — TDLS facility <name>", or "… — no TDLS facility to show"). In the desktop client, choosing the facility already shown asks the server for the full vTDLS state again.
 
 While connected, **Tools → Open vTDLS in browser** opens that page in your default browser with your initials/ARTCC/room pre-filled — the vTDLS counterpart to **Open vStrips in browser**. The browser page signs in with VATSIM itself (so your CID is verified there too).
 
@@ -2344,7 +2344,7 @@ The **Maintain** box is never greyed out. Picking a real **Maintain** value clea
 
 While the client is disconnected from the server, Send and Dump are disabled and F4 and F12 do nothing.
 
-When something goes wrong the footer shows the reason in the warning colour in place of the status line: **TDLS configuration for <facility> not found** (the item's facility has no TDLS configuration; the row is released, so a second click retries), **Error opening <callsign>: <message>** (the editor could not open, also when a sent PDC carries no clearance), and **Error sending PDC: <message>** or **Error dumping flight plan: <message>** with the server's message (**no response from server** when none came). The error clears on your next selection, a successful send or dump, leaving the room, or a facility page loading.
+When something goes wrong the footer shows the reason in the warning colour in place of the status line: **TDLS configuration for <facility> not found** (the item's facility has no TDLS configuration; the row is released, so a second click retries), **Could not open <callsign>: <message>.** (the editor could not open, also when a sent PDC carries no clearance), and **Could not send the PDC: <message>** or **Could not dump the PDC: <message>** with the server's message (**the server did not answer** when none came). The error clears on your next selection, a successful send or dump, leaving the room, or a facility page loading.
 
 An item that arrives before the facility page has loaded is not listed; it appears once the page loads.
 
@@ -2393,11 +2393,11 @@ See [Session Report](SOLO_TRAINING.md#session-report) in the Solo Training guide
 
 ![The View menu open on its Layout submenu, listing a saved layout named Tower cab, then Save layout "Tower cab" above Save current as layout…, From this scenario's views… (greyed out with no scenario loaded), Manage layouts… and Reset aircraft list columns](docs/user-guide/img/menu-view-layouts.png)
 
-Use **View > Layout > From this scenario's views…** to open the **Apply Layout** dialog, which copies settings into the current scenario from one of two sources: **Scenario views** (another scenario's saved Ground view settings, including selected video maps, range, brightness, labels, and filters; only scenarios with saved Ground settings are listed) or a **Saved layout** (window geometry, every pop-out window, extra Radar/Ground windows, favorites, open Strips/vTDLS tabs, and the Aircraft list column layout). The **Rundowns window** row, under **Tool windows**, reads open, closed or not saved.
+Use **View > Layout > From this scenario's views…** to open the **Copy Settings From** dialog, which copies settings into the current scenario from one of two sources: **Scenario views** (another scenario's saved Ground view settings, including selected video maps, range, brightness, labels, and filters; only scenarios with saved Ground settings are listed) or a **Saved layout** (window geometry, every pop-out window, extra Radar/Ground windows, favorites, open Strips/vTDLS tabs, and the Aircraft list column layout). The **Rundowns window** row, under **Tool windows**, reads open, closed or not saved.
 
 The **Terminal** row reads **docked · size 25%** (the terminal's share of the height) or **popped out**, and just **docked** for a layout saved before it recorded the size. Applying a docked layout restores the size; a layout with no saved size leaves the current one.
 
-The dialog shows your current value next to the source value for each setting, grouped into sections, and highlights the ones that differ. Tick the sections you want (**All** / **None** tick every section) and choose **Apply Selected** — matching sections start unticked, so you only copy real changes. For a saved layout the **Radar view** row shows popped out, docked or not saved (unavailable when the layout has no Radar state), the **Extra Radar windows** row lists the open ones (#2, #3), none, or not saved, and the window rows read **Radar window** and **Radar window #2**. When the source scenario's Ground view is at a different airport, the map-position rows are flagged, since copying them moves your view to that airport.
+The dialog shows your current value next to the source value for each setting, grouped into sections, and highlights the ones that differ. Tick the sections you want (**All** / **None** tick every section) and choose **Apply selected** — matching sections start unticked, so you only copy real changes. For a saved layout the **Radar view** row shows popped out, docked or not saved (unavailable when the layout has no Radar state), the **Extra Radar windows** row lists the open ones (#2, #3), none, or not saved, and the window rows read **Radar window** and **Radar window #2**. When the source scenario's Ground view is at a different airport, the map-position rows are flagged, since copying them moves your view to that airport.
 
 ---
 
@@ -2409,10 +2409,10 @@ The dialog shows your current value next to the source value for each setting, g
 
 **Scenario > Load scenario…** opens a dialog with two tabs:
 
-- **ARTCC Scenarios** (default) — lists training scenarios from the [vNAS](#glossary) data API for the room's ARTCC: normally your home ARTCC, or the one you picked when creating the room if you've been granted another ARTCC's scenarios (see [Visiting another ARTCC](#visiting-another-artcc)). Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
+- **ARTCC scenarios** (default) — lists training scenarios from the [vNAS](#glossary) data API for the room's ARTCC: normally your home ARTCC, or the one you picked when creating the room if you've been granted another ARTCC's scenarios (see [Visiting another ARTCC](#visiting-another-artcc)). Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
 
   Without a connection, or when the server's list cannot be read, the tab lists the scenarios you downloaded earlier instead and says so (**Offline: 12 downloaded scenarios**, or **Offline: no downloaded scenarios for ZOA**); picking one loads it from disk. A downloaded file that cannot be read is named under the list. The rating gate applies only to the server's list. **Download for offline use** fetches every scenario of the ARTCC (**Downloading 3/12…**, then **11 downloaded, 1 updated, 0 failed**), naming each one that failed and why; **Download failed: …** or **Download cancelled.** report the other outcomes, and what had already arrived stays. Downloaded scenarios are kept in `%LOCALAPPDATA%/yaat/scenarios/`.
-- **Local Files** — **Load File…** opens a file picker for a single scenario JSON and loads it at once, leaving the browsed folder unchanged.
+- **Local files** — **Load file…** opens a file picker for a single scenario JSON and loads it at once, leaving the browsed folder unchanged.
 
   Below it, the **Recent** list shows the same local-file scenarios as **Scenario > Load recent scenario**; a file that has been moved or deleted shows "(missing)", dimmed, and cannot be loaded, and **Remove** drops the selected entry from the list. Under that, browse a local folder for ATCTrainer-format JSON scenario files, with Facility and Rating filters.
 
@@ -2422,7 +2422,7 @@ Select a scenario and click **Load** (or double-click). Aircraft spawn at their 
 
 A layout override is a local airport map file (GeoJSON) that a load uses in place of the airport's vNAS map, for trying a map change before it is published. In the **Load scenario** window, the **Layout overrides** section sits between the tabs and the buttons. **Add...** picks one or more `.geojson` or `.json` files, **Clear** removes every row and a row's **Remove** drops one.
 
-Each row shows the file name (hover for the full path) and an airport box. The box is filled from the file name when the map's centre is within 10 nm of that airport; otherwise type the airport the map is of. A row with a problem says why underneath: no airport, a second override for the same airport, a missing or unreadable file, or a file over 900,000 bytes as sent. While any row has a problem, **Load** and **Load File…** are disabled and double-click does nothing.
+Each row shows the file name (hover for the full path) and an airport box. The box is filled from the file name when the map's centre is within 10 nm of that airport; otherwise type the airport the map is of. A row with a problem says why underneath: no airport, a second override for the same airport, a missing or unreadable file, or a file over 900,000 bytes as sent. While any row has a problem, **Load** and **Load file…** are disabled and double-click does nothing.
 
 Overrides apply to the load you start from this window, from either tab. **Load recent scenario**, the `--scenario` launch option, **Test in Room** and live traffic never apply them. The window remembers the files and airports you last loaded with, an empty list included, and fills them in next time; **Cancel** changes nothing. Settings export leaves them out.
 
@@ -2553,8 +2553,8 @@ Timers count in **sim time** — they pause when the sim is paused and run faste
 
 **Scenario > Load weather…** opens a dialog with two tabs:
 
-- **ARTCC Weather** (default) — lists weather profiles from the vNAS data API. Each entry shows the name and wind layer count.
-- **Local Files** — browse a local folder for ATCTrainer-format weather JSON files.
+- **ARTCC weather** (default) — lists weather profiles from the vNAS data API. Each entry shows the name and wind layer count.
+- **Local files** — browse a local folder for ATCTrainer-format weather JSON files.
 
 Select a profile and click **Load** (or double-click). Weather is room-level and persists across scenario loads/unloads; leaving the room drops it from your client, and joining a room shows that room's weather. Both API and local weather profiles appear in **Scenario > Load recent weather**.
 
@@ -2573,9 +2573,9 @@ The text is selectable so you can copy it; pop the tab out via **View > Windows 
 The header shows the weather's name and, under it, a **Winds aloft:** line saying where the winds above the surface come from:
 
 - `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast` — a GFS grid: the forecast run (UTC) and the forecast hour the grid was fetched for. The hour does not advance as the session runs.
-- `Winds aloft: FAA FD forecast` — the FD winds aloft layers. For the client that loaded the weather, a failed grid adds the reason: `Winds aloft: FAA FD forecast · GFS unavailable (NOMADS request failed)`.
+- `Winds aloft: FAA FD forecast` — the FD winds aloft layers. For the client that loaded the weather, a failed grid adds the reason: `Winds aloft: FAA FD forecast · GFS unavailable (NOAA did not send the forecast)`.
 - `Winds aloft: none · METAR surface winds only` — live weather where the FD winds could not be fetched either.
-- `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast · saved file` — weather loaded from a saved file that carried its grid; `Winds aloft: FAA FD forecast · GFS grid not in the saved file` when the file names a grid it does not carry, or `Winds aloft: FAA FD forecast · GFS unavailable (<reason>)` when the server could not take the grid it carries. A saved weather with no FD winds aloft shows `Winds aloft: none · METAR surface winds only` followed by the same note.
+- `Winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast · saved file` — weather loaded from a saved file that carried its grid; `Winds aloft: FAA FD forecast · the saved file has no GFS wind data` when the file names a grid it does not carry, or `Winds aloft: FAA FD forecast · GFS unavailable (<reason>)` when the server could not take the grid it carries. A saved weather with no FD winds aloft shows `Winds aloft: none · METAR surface winds only` followed by the same note.
 - `Winds aloft: scenario weather` — winds authored in the scenario or a weather file.
 - `... · recorded` — a replay of a recording, flying the grid the recording carries.
 
@@ -2615,7 +2615,7 @@ If the FD winds aloft cannot be fetched either, the weather loads with METAR sur
 
 If the server cannot supply the grid at save time, the file is saved without it and the status bar and terminal say `Saved without its GFS grid: <reason>`; that file loads on FD winds aloft like any file without a grid.
 
-A file whose grid is not in the file (`grid not in the saved file`), or whose grid the server could not take, loads on its FD winds aloft with the same warning; a file with no FD winds aloft loads on METAR surface winds only, and the warning says so. Loading a saved file that carries a grid reports `Weather loaded: <name> · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast (saved file)` in the status bar.
+A file whose grid is not in the file (`the saved file has no GFS wind data`), or whose grid the server could not take, loads on its FD winds aloft with the same warning; a file with no FD winds aloft loads on METAR surface winds only, and the warning says so. Loading a saved file that carries a grid reports `Weather loaded: <name> · winds aloft: NOAA GFS 12Z 16 Oct, +4 h forecast (saved file)` in the status bar.
 
 A live weather file saved with magnetic directions flies as it did when it was saved; the aircraft list, runway selection and re-issued METARs read its numbers as true. Use **Load live weather** for current true directions.
 
@@ -2693,7 +2693,7 @@ YAAT supports a **v2 weather JSON format** that defines time-based weather evolu
 - Wind layers interpolate linearly over the transition window, handling the 360°/0° boundary correctly.
 - If `transitionMinutes` is 0, all weather changes instantly.
 
-**Loading:** Load v2 weather files using **Scenario > Load weather… > Local Files** — files with a `periods` array are detected automatically. The v1 format continues to work.
+**Loading:** Load v2 weather files using **Scenario > Load weather… > Local files** — files with a `periods` array are detected automatically. The v1 format continues to work.
 
 **Rewind:** Weather timelines are fully compatible with the rewind system. Rewinding past a transition boundary restores the correct interpolated weather.
 
@@ -2701,7 +2701,7 @@ YAAT supports a **v2 weather JSON format** that defines time-based weather evolu
 
 ![Aircraft Generators Editor](docs/user-guide/img/arrival-generators-editor.png)
 
-**Scenario > Edit aircraft generators…** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save As...** (mentors and instructors only) to persist a tuned variant to a new JSON file for later reuse.
+**Scenario > Edit aircraft generators…** opens an editor for the live generator list of the currently loaded scenario. Edits take effect immediately on the running sim — no scenario reload needed. The original scenario file on disk is untouched; use **Save as…** (mentors and instructors only) to persist a tuned variant to a new JSON file for later reuse.
 
 The editor has three tabs, one per generator kind. Each tab is a list of generators with **+ Add** / **- Remove** buttons on the left and the selected generator's details on the right.
 
@@ -2733,11 +2733,11 @@ VFR traffic transiting the airspace without landing. You set the arc they come *
 
 **Spawn placement:** VFR arrival and overflight spawn points are re-rolled until they are clear of Class B and Class C airspace and no closer than standard radar separation (3 NM *and* 1000 ft) to any existing aircraft — no aircraft is ever born inside controlled airspace on a VFR code or already in conflict. If a generator's ranges can't produce a clear point, it logs a warning and retries rather than spawning.
 
-**Cadence on Apply:** When you click **Apply to Sim**, a generator that keeps its id keeps its spawn cadence, so toggling one generator doesn't re-phase the others. A newly added generator starts one interval from now. Aircraft already spawned keep flying; only future spawns are affected.
+**Cadence on Apply:** When you click **Apply to sim**, a generator that keeps its id keeps its spawn cadence, so toggling one generator doesn't re-phase the others. A newly added generator starts one interval from now. Aircraft already spawned keep flying; only future spawns are affected.
 
-- **Apply to Sim** sends the new generator lists to the server and applies them immediately.
+- **Apply to sim** sends the new generator lists to the server and applies them immediately.
 - **Revert** restores the editor to the state it had when the window was opened (does not undo edits already applied to the sim).
-- **Save As...** fetches the room's loaded scenario JSON from the server and writes it with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file. It is disabled unless you are a mentor or instructor, and it refuses before the file picker when the room's scenario changed since the editor opened (reopen the editor). A refusal reads `Save As failed: <reason>` in the editor's status line, for example when the scenario belongs to an ARTCC you may not work.
+- **Save as…** fetches the room's loaded scenario JSON from the server and writes it with the edited `aircraftGenerators`, `vfrArrivalGenerators`, and `overflightGenerators` arrays to a new file. It is disabled unless you are a mentor or instructor, and it refuses before the file picker when the room's scenario changed since the editor opened (reopen the editor). A refusal reads `Could not save the scenario: <reason>.` in the editor's status line, for example when the scenario belongs to an ARTCC you may not work.
 - **Close** closes the editor.
 
 **Recording / replay:** Edits are recorded as a `RecordedArrivalGeneratorsChange` action and replay deterministically.
@@ -4023,7 +4023,7 @@ The favorites bar sits below the command input and provides quick-access buttons
 - Click **Panel** or use **View > Bars > Favorites panel…** for a larger pop-out panel with **Air**, **Ground**, **Vehicle**, and **Airport** tabs. The panel follows your selection: picking an aircraft on the ground opens the **Ground** tab and an airborne one the **Air** tab (**Vehicle** and **Airport** are only ever chosen by hand, and a tab you click stays until the next selection).
 
   Buttons fill the grid edge to edge from the top-left, and the tallest favorite's height sets the row height for its tab. The panel's status bar shows which aircraft a favorite will act on (your current selection) and the result of your last click. Because favorites act on the selected aircraft, select one in the main window first; the panel floats freely, so you can bring the main window forward to change your selection.
-- In the pop-out panel, set **Cols** for a fixed grid, click **Batch** to add a screenful of blank slots to the active tab, then right-click each slot to fill in its label and command. Click **Blank** for a single extra slot: with one set visible it goes to that set; with several visible, an **Add Blank** flyout asks which set or sets (tick one or more in its **In** list, then **Add**; **Add** stays disabled until one is ticked, **Cancel** closes it); with none visible it goes to Global, and Global is shown. Visible airport and scenario sets count. **Batch** and **+** pre-check the sole visible set in their **In** list, nothing when several are visible (the add stays disabled until you tick one), and Global when none is.
+- In the pop-out panel, set **Columns** for a fixed grid, click **Several blanks** to add a screenful of blank slots to the active tab, then right-click each slot to fill in its label and command. Click **Blank** for a single extra slot: with one set visible it goes to that set; with several visible, an **Add Blank** flyout asks which set or sets (tick one or more in its **Sets** list, then **Add**; **Add** stays disabled until one is ticked, **Cancel** closes it); with none visible it goes to Global, and Global is shown. Visible airport and scenario sets count. **Several blanks** and **+** pre-check the sole visible set in their **Sets** list, nothing when several are visible (the add stays disabled until you tick one), and Global when none is.
 
   Blank slots reserve button-sized space so you can line up commands in predictable positions; click-hold-drag favorites or blank slots to rearrange them, or right-click to move left/right, insert blanks before/after, change category/sets/height, or delete.
 
@@ -4031,9 +4031,9 @@ The favorites bar sits below the command input and provides quick-access buttons
 
   **Cut** then **Paste** moves the button itself rather than copying it: the same button lands on the target slot, takes that slot's tab and height (the button is shared, so that shows in every set linking it), and leaves a blank slot of its old size where it was cut from. Other sets that hold the button keep it. Pasting into a set that already holds the button does nothing. A new **Copy** replaces a pending cut, and a cut is cleared after one paste.
 
-  **Delete settings** (on its own row above **Delete** and **Save**; tooltip "Empty this button in this set, keeping its place and size") turns the slot into a blank of the same tab and height in this set only. The button stays in its other sets, or shows under **Not in any set** in the Favorites Editor if this was its only set. A blank slot's menu has neither **Cut** nor **Delete settings**.
+  **Empty this button** (on its own row above **Delete** and **Save**; tooltip "Leaves a blank slot of the same size in this set only.") turns the slot into a blank of the same tab and height in this set only. The button stays in its other sets, or shows under **Not in any set** in the Favorites Editor if this was its only set. A blank slot's menu has neither **Cut** nor **Empty this button**.
 
-  A blank slot can be set to **All** too. For an **All** favorite, **Move Left/Right** and **Blank Before/After** act on the tab that was showing when you opened its menu. The same drag and move controls are available from the main favorites bar.
+  A blank slot can be set to **All** too. For an **All** favorite, **Move left/right** and **Blank before/after** act on the tab that was showing when you opened its menu. The same drag and move controls are available from the main favorites bar.
 - **Right-click the command input** with text present to choose **Save as favorite…** — the add dialog opens with the command pre-filled, so you only need to type a label.
 
 ![Favorites panel](docs/user-guide/img/favorites-panel.png)
@@ -4065,13 +4065,13 @@ Each row has a check, the label and **▲**/**▼** buttons that move the set ea
 
 The airport and scenario rows are slots: they keep their place when the active airport or scenario changes, and a slot with no set is hidden but keeps its place. A set that is new, duplicated or imported starts last. Until you move anything, the bar shows Global, the active airport, the active scenario, then loaded named sets in the order you loaded them.
 
-A favorite can be in **several sets at once**, and it's the *same* favorite everywhere — edit its label or command from any button and every appearance updates. The add, edit, and batch-add dialogs have an **In** checkbox list of all sets; check as many as you want (at least one to save). When editing, the checkboxes show where the favorite currently lives — moving it is unchecking one place and checking another. **Delete** in the edit dialog removes the favorite from *every* set.
+A favorite can be in **several sets at once**, and it's the *same* favorite everywhere — edit its label or command from any button and every appearance updates. The add, edit, and batch-add dialogs have a **Sets** checkbox list of all sets; check as many as you want (at least one to save). When editing, the checkboxes show where the favorite currently lives — moving it is unchecking one place and checking another. **Delete** in the edit dialog removes the favorite from *every* set.
 
 Airport sets are useful for airport- or position-specific presets that don't apply elsewhere. For example, while running a FLL departure scenario you can save `T T3 B` as a favorite labeled "T3 B" checked into **Airport (FLL)** — that button appears for other FLL scenarios too, while staying hidden at other airports.
 
 - The **Favorites Editor** lists every set on the left (named sets have a **Loaded** checkbox) plus **Not in any set**, which holds favorites you removed from their last set — nothing is lost until you explicitly delete it.
 
-  The right pane lists the selected set's favorites with multi-select: **Move Up/Down** reorders within the set, **Link to…** shows the selection in another set as well (the same favorite in both, so an edit changes both), **Duplicate to…** copies it into another set as new favorites (an edit changes only that copy), **Move to…** transfers it, **Remove** takes it out of the current set only, and **Delete** destroys it everywhere.
+  The right pane lists the selected set's favorites with multi-select: **Move up/down** reorders within the set, **Link to…** shows the selection in another set as well (the same favorite in both, so an edit changes both), **Duplicate to…** copies it into another set as new favorites (an edit changes only that copy), **Move to…** transfers it, **Remove** takes it out of the current set only, and **Delete** destroys it everywhere.
 
   Link, Duplicate and Move each open a list of every other set plus **New set…**.
 
@@ -4144,23 +4144,23 @@ While the window is open, the aircraft list, terminal and interface font sizes, 
 
 ![The Import / Export window on its Export tab with nothing ticked, listing the items, what each holds and the file type each exports as](docs/user-guide/img/import-export-hub.png)
 
-The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers seven items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns**, **Layouts** and **Scope pref sets and state**. The last is listed on the Export tab only while the Radar has a saved file, and an older YAAT version skips it.
+The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers seven items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns**, **Layouts** and **Radar pref sets and state**. The last is listed on the Export tab only while the Radar has a saved file, and an older YAAT version skips it.
 
 Open it from **Tools > Import / export…** or **Settings › General › Import / Export...**, which open it on the Export tab with nothing ticked, or from a feature's own buttons, which tick that item: **Import…** / **Export…** in Settings › Command verbs, **Import…** / **Export…** / **Export Selected…** in Settings › Macros, **Import** / **Export** in the Favorites Panel header, and **Import...** / **Export...** in the aircraft list's Column Chooser.
 
 - **Export:** tick the items and press **Export…**. Two or more go into one `.yaat-settings.zip`. Exported alone, macros (`.yaat-macros.json`), command verbs (`.yaat-verbs.json`), favorites (`.yaat-favlibrary.zip`) and the column layout (`.yaat-grid-layout.json`) keep their own file type, so older YAAT versions can import them; preferences and layouts always go in a `.yaat-settings.zip`.
 
   Favorites offer **All sets** (the whole library) or one set by name, which exports as a `.yaat-favset.zip`. **Export Selected…** in Settings › Macros exports only the macro rows you selected.
-- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites, layouts and the Scope pref sets and state can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
+- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites, layouts and the Radar pref sets and state can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
 
   A line under each item says what the import will do to yours, for example *Adds the file's 6 macros to yours; 2 names clash, listed below.*, *Deletes your 14 macros, then adds the file's 6.*, *Changes only the 3 commands the file lists; every other command keeps its verbs.* or *Sets the 40 settings the file carries; every other setting stays as it is.*
 
   Under Merge, an entry that clashes with one of yours (a macro or layout of the same name, a favorite set of the same name or id) is listed with **Skip**, **Overwrite** or **Rename**. A command-verbs file changes the verbs of each command it lists and skips any command this version doesn't know. Nothing changes until you press **Import**, and a summary then says what each item did.
 
-  The Scope item carries the Radar's pref sets and its saved views, per student position and per scenario. Under Merge, pref sets join yours per facility by name, a clash listed with Skip, Overwrite or Rename, and a saved view replaces your file for that position or scenario; under Replace each file in the bundle replaces your own and the others stay. The summary reads *Scope pref sets and state: 2 added, 1 overwritten, 0 renamed, 0 skipped* (or *replaced with 3*). A file the Radar cannot keep is skipped with its reason, for example *it is not a JSON object* or *it was written by a newer YAAT (version 2)*. If a file cannot be written the import stops there, naming it (*; stopped: '…' could not be written: …*), and the files before it stay imported. After an import an open Radar reloads its own saved view at once; the others only refresh their pref-set list. Opened from inside Settings, it waits for **Apply**, and a refused write then shows *Scope import: …* on the status bar.
+  The **Radar pref sets and state** item carries the Radar's pref sets and its saved views, per student position and per scenario. Under Merge, pref sets join yours per facility by name, a clash listed with Skip, Overwrite or Rename, and a saved view replaces your file for that position or scenario; under Replace each file in the bundle replaces your own and the others stay. The summary reads *Radar pref sets and state: 2 added, 1 overwritten, 0 renamed, 0 skipped* (or *replaced with 3*). A file the Radar cannot keep is skipped with its reason, for example *it is not a JSON object* or *it was written by a newer YAAT (version 2)*. If a file cannot be written the import stops there, naming it (*; stopped: '…' could not be written: …*), and the files before it stay imported. After an import an open Radar reloads its own saved view at once; the others only refresh their pref-set list. Opened from inside Settings, it waits for **Apply**, and a refused write then shows *Radar import: …* on the status bar.
 - **Back up all settings first:** this checkbox beside **Import** is ticked by default and YAAT remembers your choice. While it is ticked, every import, Merge or Replace, first saves every item (the Scope's files too) as they stand to `backups/settings-backup-<date>-<time>.yaat-settings.zip` in the YAAT data folder (`%LOCALAPPDATA%\yaat`), with `-2`, `-3` added when two backups land in the same second; opened from inside Settings, the backup holds what Settings shows, unapplied edits included.
 
-  There is no file picker. If the backup cannot be made or written, nothing is imported and the window says why. Afterwards the window shows **Backed up all settings to** *file name* with an **Open Folder** button that opens the backups folder.
+  There is no file picker. If the backup cannot be made or written, nothing is imported and the window says why. Afterwards the window shows **Backed up all settings to** *file name* with an **Open folder** button that opens the backups folder.
 
 Where an import lands depends on where you opened the window. Opened from inside Settings, the import is a pending change like any other: **Apply** or **OK** saves it and **Cancel** drops it, and an export there saves what Settings shows, unapplied edits included. Opened from the Tools menu or the Favorites Panel, an import applies at once. Opened from the Column Chooser, an imported column layout shows in the chooser (OK applies it, Cancel drops it) and any other item applies at once.
 
@@ -4489,7 +4489,7 @@ The first time you unpause such a session (Pause button, typed `UNPAUSE` or the 
 Before signing you in, YAAT asks the server which client versions it accepts. Two things can happen:
 
 - **Your build is too old for that server** — the connection stops before the VATSIM browser opens, and the status line tells you which version the server needs and which you're running. Update and reconnect; nothing else you do in YAAT will get you in.
-- **Your build works but is behind** — you connect normally and get a dismissible banner naming the version the server recommends. **Check for Update** starts the usual update flow; **Dismiss** hides it for the session.
+- **Your build works but is behind** — you connect normally and get a dismissible banner naming the version the server recommends. **Check for updates** starts the usual update flow; **Dismiss** hides it for the session.
 
 If the server can't be reached or is older than this check, YAAT connects as it always did — the check never blocks you on its own uncertainty.
 
@@ -4519,7 +4519,7 @@ advanced, or instructor material) are gated by **your verified VATSIM rating**. 
 at or below your rating; higher-rated scenarios are hidden in the picker, with an inline note showing how
 many are filtered. There are no training keys to enter anymore — access follows your real rating.
 
-The **Local Files** tab is not gated. Trainer authors and developers can load any scenario JSON they have on disk.
+The **Local files** tab is not gated. Trainer authors and developers can load any scenario JSON they have on disk.
 
 #### Simulation Shortcuts
 
@@ -4615,7 +4615,7 @@ Recordings made while you're offline or connected to another server are sent the
 
 **Export a bundle for the devs.** Tick the rows you want to share (only rows with saved audio are checkable), then click **Export selected…** to save a `.yaat-speech-sample.zip` bundle. The bundle includes the WAV recordings, per-stage transcripts, and active scenario context (callsigns, fixes, runways) — no other YAAT state is included. Attach the bundle to a GitHub issue and we'll feed it back into the pipeline.
 
-Use **Export this sample…** on a single session if you only want to share one.
+Use **Export this recording…** on a single transmission if you only want to share one.
 
 ### Window State
 
@@ -4623,7 +4623,7 @@ YAAT remembers window size and position for the main window and all pop-out wind
 
 ### Updating YAAT
 
-Installed builds check for a new release shortly after startup and show a banner across the bottom of the window when one is available — **Update Now** downloads and installs it, then restarts YAAT; **Later** hides the banner until the next launch.
+Installed builds check for a new release shortly after startup and show a banner across the bottom of the window when one is available — **Update now** downloads and installs it, then restarts YAAT; **Later** hides the banner until the next launch.
 
 **Help → Check for updates…** runs the same check on demand and always tells you the result:
 

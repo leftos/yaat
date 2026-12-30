@@ -34,7 +34,7 @@ public class ApplyLayoutDialogScenarioRowsTests
             List<string?> headers = [.. rows.Children.OfType<TextBlock>().Where(t => t.FontWeight == FontWeight.SemiBold).Select(t => t.Text)];
             List<object?> labels = [.. rows.Children.OfType<Grid>().Select(g => g.Children.OfType<CheckBox>().Single().Content)];
 
-            Assert.Equal(["Ground view"], headers);
+            Assert.Equal("ground view", Assert.Single(headers), ignoreCase: true);
             Assert.Equal(ViewSettingsCopyCatalog.GroundGroups.Select(g => (object?)g.Label), labels);
         }
         finally

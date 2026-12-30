@@ -181,10 +181,10 @@ public partial class ApplyLayoutDialog : Window
         string? sourceAirport = prefs.GetScenarioAirport(sourceScenarioId);
         bool mismatch = ComputeAirportMismatch(sourceAirport, srcGround);
 
-        AddGroupHeader("Ground view");
+        AddGroupHeader("Ground View");
         if (srcGround is null)
         {
-            AddInfo("    (source scenario has no saved ground settings)");
+            AddInfo("    (that scenario has no saved Ground View settings)");
         }
         else
         {
@@ -236,11 +236,11 @@ public partial class ApplyLayoutDialog : Window
 
         SavedLayout current = context.CurrentLayout;
 
-        AddGroupHeader("Window geometry");
+        AddGroupHeader("Window sizes and positions");
         var keys = layout.WindowGeometries.Keys.OrderBy(FriendlyWindowName, StringComparer.OrdinalIgnoreCase).ToList();
         if (keys.Count == 0)
         {
-            AddInfo("    (layout captured no window geometry)");
+            AddInfo("    (this layout has no saved window positions)");
         }
 
         foreach (string? key in keys)

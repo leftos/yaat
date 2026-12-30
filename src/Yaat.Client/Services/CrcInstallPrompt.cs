@@ -42,20 +42,20 @@ public static class CrcInstallPrompt
 
         var yesButton = new Button
         {
-            Content = "Yes",
-            Width = 80,
+            Content = "Add to CRC",
+            MinWidth = 80,
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         var noButton = new Button
         {
-            Content = "No",
-            Width = 80,
+            Content = "Don't add",
+            MinWidth = 80,
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
 
         var window = new Window
         {
-            Title = "YAAT — CRC Configuration",
+            Title = "Add YAAT to CRC",
             Width = 420,
             Height = 180,
             CanResize = false,
@@ -68,7 +68,7 @@ public static class CrcInstallPrompt
                 {
                     new TextBlock
                     {
-                        Text = "CRC is installed on this computer.\nWould you like to add YAAT server environments to CRC?",
+                        Text = "CRC is installed on this computer.\nAdd the YAAT servers to CRC's list of environments?",
                         TextWrapping = TextWrapping.Wrap,
                         FontSize = 14,
                     },

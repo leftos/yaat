@@ -23,10 +23,10 @@ public static class WeatherSaveGrid
     public const string NotConnected = "not connected to the server";
 
     /// <summary>The strip reason when the fetched bytes hash to something other than the hash the weather names.</summary>
-    public const string HashMismatch = "the server's grid did not match its hash";
+    public const string HashMismatch = "the server sent the wrong wind data";
 
     /// <summary>The strip reason when the fetched bytes are not decodable GRIB2.</summary>
-    public const string Undecodable = "the server's grid could not be decoded";
+    public const string Undecodable = "the server's wind data could not be read";
 
     /// <summary>
     /// Builds the file contents for <paramref name="json"/>: unchanged when it names no grid; with <paramref name="held"/>'s bytes

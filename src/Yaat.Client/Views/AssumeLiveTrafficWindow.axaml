@@ -19,7 +19,7 @@
 
     <TextBlock
       DockPanel.Dock="Top"
-      Text="Hand real aircraft to the room as simulated aircraft, each with its own ASSUME. Aircraft on the ground and stale targets are skipped."
+      Text="Turn real aircraft into simulated ones, as if you typed ASSUME for each. Aircraft on the ground and stale targets are skipped."
       TextWrapping="Wrap"
       Foreground="{DynamicResource SubtleTextBrush}"
       Margin="0,0,0,8"

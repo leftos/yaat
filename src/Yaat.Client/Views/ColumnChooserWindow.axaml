@@ -31,14 +31,14 @@
       <Button x:Name="MoveTopButton" Content="Top" Padding="8,4" />
       <Button x:Name="MoveUpButton" Content="Up" Padding="8,4" />
       <Button x:Name="MoveDownButton" Content="Down" Padding="8,4" />
-      <Button x:Name="MoveLastButton" Content="Last" Padding="8,4" />
-      <Button x:Name="ToggleButton" Content="Toggle" Padding="8,4" />
+      <Button x:Name="MoveLastButton" Content="Bottom" Padding="8,4" />
+      <Button x:Name="ToggleButton" Content="Show/hide" Padding="8,4" />
     </StackPanel>
 
     <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-      <Button x:Name="ExportButton" Content="Export..." Padding="8,4" />
-      <Button x:Name="ImportButton" Content="Import..." Padding="8,4" />
-      <Button x:Name="ResetButton" Content="Reset to Defaults" Padding="8,4" />
+      <Button x:Name="ExportButton" Content="Export…" Padding="8,4" />
+      <Button x:Name="ImportButton" Content="Import…" Padding="8,4" />
+      <Button x:Name="ResetButton" Content="Reset to defaults" Padding="8,4" />
     </StackPanel>
 
     <CheckBox x:Name="ShowOnlyActiveCheckBox" Content="Show only active aircraft" Foreground="{DynamicResource YaatTextBrush}" Margin="0,4,0,0" />

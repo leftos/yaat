@@ -76,7 +76,7 @@ public partial class LoadWeatherWindow : Window
         }
         else
         {
-            _artccStatusText.Text = "Set ARTCC ID in Settings first.";
+            _artccStatusText.Text = "ARTCC not set — create or join a room first.";
         }
 
         string? lastFolder = preferences.LastWeatherFolder;
@@ -103,7 +103,7 @@ public partial class LoadWeatherWindow : Window
         ];
 
         _artccWeatherList.ItemsSource = _allArtccItems;
-        _artccStatusText.Text = $"{_allArtccItems.Count} weather profiles";
+        _artccStatusText.Text = CountText.Of(_allArtccItems.Count, "weather profile", "weather profiles");
     }
 
     // --- Local tab ---
@@ -159,7 +159,8 @@ public partial class LoadWeatherWindow : Window
         _localWeatherList.SelectedItem = null;
         UpdateLoadButton();
 
-        _localStatusText.Text = _allLocalItems.Count > 0 ? $"{_allLocalItems.Count} weather profiles" : "No weather profiles found.";
+        _localStatusText.Text =
+            _allLocalItems.Count > 0 ? CountText.Of(_allLocalItems.Count, "weather profile", "weather profiles") : "No weather profiles found.";
     }
 
     // --- Selection / load ---

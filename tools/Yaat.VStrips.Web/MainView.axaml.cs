@@ -155,7 +155,7 @@ public partial class MainView : UserControl
 
         if (HasIdentity())
         {
-            SetStatus("Initializing...");
+            SetStatus("Initializing…");
             _ = ConnectAndAutoJoinAsync(vm);
         }
         else
@@ -163,7 +163,7 @@ public partial class MainView : UserControl
             // The static sign-in page in wwwroot/index.html authenticates with VATSIM and fills in the
             // initials/ARTCC params before loading the WASM, so this branch should never run via the
             // normal flow. Show a recovery hint for the URL-mangled case.
-            SetStatus("Missing initials/ARTCC — reload /vstrips/ to sign in and set them.");
+            SetStatus("No initials or ARTCC in the page address. Open /vstrips/ again to sign in and set them.");
         }
     }
 
@@ -305,7 +305,7 @@ public partial class MainView : UserControl
     {
         _sessionExpired = true;
         _sessionRetryTimer.Stop();
-        SetStatus("Session expired — reload this page and sign in");
+        SetStatus("Sign-in expired — reload this page and sign in");
     }
 
     /// <summary>
@@ -405,7 +405,7 @@ public partial class MainView : UserControl
         _sessionRetryTimer.Stop();
         while (!_sessionExpired)
         {
-            SetStatus("Connection lost — reconnecting...");
+            SetStatus("Connection lost — reconnecting…");
             await RefreshSessionWhileDownAsync("closed");
             if (_sessionExpired)
             {
@@ -553,22 +553,22 @@ public partial class MainView : UserControl
 
         try
         {
-            string what = string.IsNullOrEmpty(serverUrl) ? "(same-origin)" : serverUrl;
+            string what = string.IsNullOrEmpty(serverUrl) ? "the YAAT server" : serverUrl;
             LogConnecting(what);
-            SetStatus($"Connecting to {what}...");
+            SetStatus($"Connecting to {what}…");
             await _connection.ConnectAsync(serverUrl);
-            SetStatus($"Connected to {what} — looking up room...");
+            SetStatus($"Connected to {what} — looking for your room…");
         }
         catch (Exception ex)
         {
             Log.ConnectFailed(ex);
-            SetStatus($"Connect failed: {ex.Message}");
+            SetStatus($"Could not connect: {ex.Message.TrimEnd('.')}. Reload this page to try again.");
             return;
         }
 
         if (!string.IsNullOrEmpty(explicitRoomId))
         {
-            SetStatus($"Joining room {explicitRoomId}...");
+            SetStatus($"Joining room {explicitRoomId}…");
             await JoinRoomAsync(vm, explicitRoomId, initials, artcc);
             return;
         }
@@ -589,17 +589,17 @@ public partial class MainView : UserControl
             if (room is null)
             {
                 Log.NoActiveRoomFoundYetWill();
-                SetStatus("Connected — no active room yet. Waiting for one to become available...");
+                SetStatus("Connected — waiting for a room to open…");
                 WaitForRoom(vm, initials, artcc);
                 return;
             }
-            SetStatus($"Connected, found room {room.RoomId} ({room.CreatorInitials}) — joining...");
+            SetStatus($"Connected — joining room {room.RoomId} ({room.CreatorInitials})…");
             await JoinRoomAsync(vm, room.RoomId, initials, artcc);
         }
         catch (Exception ex)
         {
             Log.AutoJoinLookupFailed(ex);
-            SetStatus($"Auto-join lookup failed: {ex.Message}");
+            SetStatus($"Could not look for your room: {ex.Message.TrimEnd('.')}. Reload this page to try again.");
         }
     }
 
@@ -617,7 +617,7 @@ public partial class MainView : UserControl
             {
                 _lastJoin = null;
                 Log.JoinRoomReturnedNullState(roomId);
-                SetStatus($"JoinRoom {roomId} returned null — room may have ended");
+                SetStatus($"Could not join room {roomId}: it may have ended.");
                 return (JoinOutcome.AnsweredNull, null);
             }
             StopWaitingForRoom();
@@ -640,15 +640,20 @@ public partial class MainView : UserControl
         catch (Exception ex)
         {
             Log.JoinRoomFailed(ex, roomId);
-            SetStatus($"JoinRoom {roomId} failed: {ex.Message}");
+            SetStatus($"Could not join room {roomId}: {ex.Message.TrimEnd('.')}.");
             return (JoinOutcome.Failed, null);
         }
     }
 
     private static string JoinedStatus(string roomId, BrowserJoinRoomResultDto state, int bayCount) =>
         state.FlightStripsConfig is null
-            ? $"Joined {roomId} ({state.ScenarioName ?? "no scenario"}) — server returned no flight-strips config (no scenario loaded?)"
-            : $"Joined {roomId} ({state.ScenarioName ?? "no scenario"}) — facility {state.FlightStripsConfig.FacilityName}, {bayCount} bay(s)";
+            ? $"Joined {roomId} ({state.ScenarioName ?? "no scenario"}) — {NoStripsText(NoStrips.ReasonFor(state.ScenarioName))}"
+            : $"Joined {roomId} ({state.ScenarioName ?? "no scenario"}) — facility {state.FlightStripsConfig.FacilityName}, {Bays(bayCount)}";
+
+    private static string NoStripsText(NoStripsReason reason) =>
+        (reason == NoStripsReason.NoScenario) ? "no flight strips; load a scenario to get them" : "this position has no flight strips";
+
+    private static string Bays(int count) => (count == 1) ? "1 bay" : $"{count} bays";
 
     /// <summary>The automatic reconnect succeeded: the session retry stops and the room is rejoined, or looked up when none was joined.</summary>
     private void OnReconnected(VStripsViewModel vm)
@@ -695,7 +700,7 @@ public partial class MainView : UserControl
             return;
         }
         Log.ReconnectedRejoining(last.RoomId);
-        SetStatus($"Reconnected — rejoining room {last.RoomId}...");
+        SetStatus($"Reconnected — rejoining room {last.RoomId}…");
         _ = RejoinAsync(vm, last.RoomId, last.Initials, last.Artcc);
     }
 

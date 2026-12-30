@@ -94,7 +94,7 @@
         <TextBox x:Name="AltBox" Classes="field" MaxLength="7" Width="68" />
       </StackPanel>
       <StackPanel Grid.Column="10" VerticalAlignment="Bottom" Margin="8,0,0,0">
-        <Button x:Name="SubmitButton" Content="Amend" MinWidth="64" />
+        <Button x:Name="SubmitButton" Content="Amend" MinWidth="64" ToolTip.Tip="Nothing changed yet." ToolTip.ShowOnDisabled="True" />
       </StackPanel>
     </Grid>
 

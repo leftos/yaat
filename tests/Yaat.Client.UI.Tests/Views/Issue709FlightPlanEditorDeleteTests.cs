@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Xunit;
@@ -123,6 +124,56 @@ public class Issue709FlightPlanEditorDeleteTests
             editor.RteBox.Text = "X";
             Dispatcher.UIThread.RunJobs();
             Assert.False(editor.SubmitButton.IsEnabled);
+        }
+        finally
+        {
+            FlightPlanEditorManager.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DeletedWhileUnedited_TheGrayedAmendSaysNothing()
+    {
+        MainViewModel vm = HostScenario();
+        try
+        {
+            AircraftModel shown = vm.Aircraft.First(a => a.Callsign == "UAL1");
+            FlightPlanEditorWindow editor = FlightPlanEditorManager.Open(shown, vm);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(editor.SubmitButton) as string));
+
+            vm.OnAircraftDeleted("UAL1");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(ToolTip.GetTip(editor.SubmitButton));
+        }
+        finally
+        {
+            FlightPlanEditorManager.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DeletedWithAnEditPending_ThenAnotherAircraft_SaysWhyAmendIsGrayed()
+    {
+        MainViewModel vm = HostScenario();
+        try
+        {
+            AircraftModel edited = vm.Aircraft.First(a => a.Callsign == "UAL1");
+            FlightPlanEditorWindow editor = FlightPlanEditorManager.Open(edited, vm);
+            editor.RteBox.Text = "OAK6 SNS V25 LAX";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(ToolTip.GetTip(editor.SubmitButton));
+
+            vm.OnAircraftDeleted("UAL1");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(ToolTip.GetTip(editor.SubmitButton));
+
+            FlightPlanEditorManager.Open(vm.Aircraft.First(a => a.Callsign == "DAL2"), vm);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(editor.SubmitButton.IsEnabled);
+            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(editor.SubmitButton) as string));
         }
         finally
         {

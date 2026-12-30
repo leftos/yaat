@@ -244,7 +244,7 @@ public sealed class CrcAliasStoreTests : IDisposable
         CrcAliasStore store = LoadStore(artccId: null);
 
         Assert.False(store.TryExpand(".LOOP", out _, out string? error));
-        Assert.Contains("recursion", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("calls itself", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

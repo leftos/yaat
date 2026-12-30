@@ -101,7 +101,7 @@ the same — the file can never widen or break home access. A grant widens ARTCC
 still comes from the VATUSA training staff roles / the rating. Deliberately outside the gate: **joining** — `JoinRoom`/`PullRpo`
 never look at ARTCCs, so a visiting mentor/instructor joins any facility's room and a visiting non-mentor is pulled
 into one exactly as at home (the joiner's member ARTCC is display-only; a joiner without a grant simply can't *load*
-that ARTCC's catalog scenarios — the host does); the Local Files tab (`LoadScenario` raw JSON — custom scenarios for
+that ARTCC's catalog scenarios — the host does); the Local files tab (`LoadScenario` raw JSON — custom scenarios for
 any ARTCC still load); and rooms restored from a checkpoint (validated when they were created).
 
 ## Tokens

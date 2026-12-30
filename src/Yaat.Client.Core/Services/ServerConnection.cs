@@ -653,7 +653,7 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     }
 
     /// <summary>What a send answers when the user declines the playback take-control prompt.</summary>
-    public const string TakeControlCancelledMessage = "Cancelled — the room is still playing back the tape";
+    public const string TakeControlCancelledMessage = "Cancelled — the room is still in playback";
 
     /// <summary>
     /// What a Scope ERAM or STARS entry answers when the server has no <c>SendScopeEramEntry</c> or <c>SendScopeStarsEntry</c> method.

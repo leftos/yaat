@@ -679,7 +679,7 @@
               FontFamily="{StaticResource MonoFont}"
               FontSize="11"
               Padding="12,3"
-              ToolTip.Tip="Dump (F4) — remove this PDC and lock the aircraft out for the session"
+              ToolTip.Tip="Dump (F4) — remove this PDC; the aircraft gets no other this session, so clear it by voice"
             />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
               <Button
@@ -688,7 +688,8 @@
                 FontFamily="{StaticResource MonoFont}"
                 FontSize="11"
                 Padding="12,3"
-                ToolTip.Tip="Edit — parity placeholder; review a sent PDC by selecting it in the PDC list"
+                ToolTip.Tip="Edit — not available; to review a sent PDC, select it in the PDC list"
+                ToolTip.ShowOnDisabled="True"
               />
               <Button
                 Content="Cancel"

@@ -17,7 +17,7 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 /// </summary>
 public sealed class SettingsViewModelSttTests : IDisposable
 {
-    private const string NbestReason = "Accurate needs the n-best native; running Fast";
+    private const string NbestReason = SherpaNativeLoader.NbestReason;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "yaat-settings-stt-tests", Guid.NewGuid().ToString("N"));
     private readonly List<SttDownloads> _downloads = [];

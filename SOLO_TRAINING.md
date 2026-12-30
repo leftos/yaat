@@ -324,7 +324,7 @@ These safeguards are training aids. They make missed clearances and airspace gat
 
 **Scenario > Session report** updates live in Solo training mode: score and grade, active safety or separation issues, coaching notes, event timeline, approach outcomes, runway statistics, and an **Aircraft** tab with one debrief row (operation, route, times, status, findings, a coaching note) per aircraft that has passed through your airspace.
 
-**Show on Timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
+**Show on timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
 
 With traffic of your own and no command all session, the report reads **Not graded**, with no number; **No commands issued, so nothing was scored.** replaces the score bars. The grade returns once you issue an accepted command to a pilot or make a STARS or ERAM track or handoff entry.
 

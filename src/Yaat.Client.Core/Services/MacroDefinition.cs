@@ -116,7 +116,7 @@ public sealed partial class MacroDefinition
             string pattern = $"&{param}";
             if (!Expansion.Contains(pattern, StringComparison.OrdinalIgnoreCase))
             {
-                return $"Parameter &{param} declared in name but not found in expansion";
+                return $"&{param} is in the macro's name but not in its expansion";
             }
         }
 

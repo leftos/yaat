@@ -1290,13 +1290,12 @@ public class ScopeEntryTests
         using (scope)
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
-            scope.StarsEntrySender = _ =>
-                Task.FromResult(new ScopeStarsEntryResultDto(false, "Cancelled — the room is still playing back the tape", null));
+            scope.StarsEntrySender = _ => Task.FromResult(new ScopeStarsEntryResultDto(false, ServerConnection.TakeControlCancelledMessage, null));
 
             await scope.RunStarsServerText("VP N123AB OAK C172 045", VfrPlanFunction);
 
             Assert.Equal(ScopeResponseKind.Error, scope.EntryResponse?.Kind);
-            Assert.Equal("Cancelled — the room is still playing back the tape", scope.EntryResponse?.Message);
+            Assert.Equal(ServerConnection.TakeControlCancelledMessage, scope.EntryResponse?.Message);
         }
     }
 

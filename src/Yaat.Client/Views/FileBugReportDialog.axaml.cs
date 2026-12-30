@@ -57,7 +57,11 @@ public partial class FileBugReportDialog : Window
         Button? okButton = this.FindControl<Button>("OkButton");
 
         bool ready = !string.IsNullOrWhiteSpace(titleBox?.Text) && !string.IsNullOrWhiteSpace(happenedBox?.Text);
-        okButton?.IsEnabled = ready;
+        if (okButton is not null)
+        {
+            okButton.IsEnabled = ready;
+            ToolTip.SetTip(okButton, ready ? null : "Fill in the title and what happened first.");
+        }
     }
 
     private void OnOkClick(object? sender, RoutedEventArgs e)

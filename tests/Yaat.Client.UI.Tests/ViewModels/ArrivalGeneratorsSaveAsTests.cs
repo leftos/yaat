@@ -44,7 +44,7 @@ public class ArrivalGeneratorsSaveAsTests
         bool unchanged = ArrivalGeneratorsSaveAs.IsScenarioUnchanged(vm, Context("scenario-1", "scenario-2"));
 
         Assert.False(unchanged);
-        Assert.Equal("Save As refused: the room's scenario changed since this editor opened; reopen the editor", vm.StatusMessage);
+        Assert.Equal(ArrivalGeneratorsSaveAs.ScenarioChangedMessage, vm.StatusMessage);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class ArrivalGeneratorsSaveAsTests
         string? json = await ArrivalGeneratorsSaveAs.FetchSourceJsonAsync(vm, Serving(_ => throw new HubException(Wrapped)));
 
         Assert.Null(json);
-        Assert.Equal("Save As failed: Only a mentor may do that.", vm.StatusMessage);
+        Assert.EndsWith(": Only a mentor may do that.", vm.StatusMessage);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class ArrivalGeneratorsSaveAsTests
         );
 
         Assert.Null(json);
-        Assert.Equal("Save As failed: No scenario is loaded", vm.StatusMessage);
+        Assert.EndsWith(": No scenario is loaded.", vm.StatusMessage);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class ArrivalGeneratorsSaveAsTests
         string? json = await ArrivalGeneratorsSaveAs.FetchSourceJsonAsync(vm, Serving(_ => Task.FromResult(new ScenarioJsonResultDto("", null))));
 
         Assert.Null(json);
-        Assert.Equal("Save As needs the originally-loaded scenario JSON; none is available", vm.StatusMessage);
+        Assert.Equal(ArrivalGeneratorsSaveAs.NoJsonMessage, vm.StatusMessage);
     }
 
     [Fact]

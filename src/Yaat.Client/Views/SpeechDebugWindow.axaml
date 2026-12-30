@@ -7,7 +7,7 @@
   x:DataType="vm:SpeechDebugViewModel"
   x:Name="SpeechDebugRoot"
   Icon="avares://Yaat.Client/Resources/icon.png"
-  Title="Speech Recognition Debug"
+  Title="Speech Debug"
   Width="1120"
   Height="720"
   MinWidth="820"
@@ -102,7 +102,7 @@
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto">
           <StackPanel Grid.Column="0" Spacing="2">
-            <TextBlock Text="Speech recognition debugger" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="Speech Debug" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="CaptureStatusText" Text="{Binding CaptureStatus}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
             <TextBlock
               Text="{Binding RunningEngineText}"
@@ -122,18 +122,19 @@
             x:Name="SettingsButton"
             Content="Settings…"
             Margin="0,0,8,0"
-            ToolTip.Tip="Open the Speech section in Settings to toggle capture and adjust the MB cap."
+            ToolTip.Tip="Open Settings › Speech to turn audio saving on or off and set how many MB it may use."
           />
           <Button Grid.Column="2" Content="Clear history" Command="{Binding ClearHistoryCommand}" />
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Select all" Command="{Binding SelectAllForExportCommand}" ToolTip.Tip="Tick every row that has a saved audio sample." />
+          <Button Content="Select all" Command="{Binding SelectAllForExportCommand}" ToolTip.Tip="Tick every recording with saved audio." />
           <Button Content="Unselect all" Command="{Binding UnselectAllForExportCommand}" />
           <Button
             x:Name="ExportSelectedButton"
             Content="{Binding ExportSelectedButtonLabel}"
             IsEnabled="{Binding HasSelectedForExport}"
-            ToolTip.Tip="Save the checked recordings as one .yaat-speech-sample.zip you can attach to a GitHub issue."
+            ToolTip.Tip="{Binding ExportSelectedTooltip}"
+            ToolTip.ShowOnDisabled="True"
           />
         </StackPanel>
       </StackPanel>
@@ -149,7 +150,7 @@
       <!-- Master: session list -->
       <Border Grid.Column="0" Classes="card" Padding="0">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Recent sessions" Classes="label" Margin="12,10,12,6" />
+          <TextBlock DockPanel.Dock="Top" Text="Recent transmissions" Classes="label" Margin="12,10,12,6" />
           <ListBox
             x:Name="SessionsListBox"
             ItemsSource="{Binding Rows}"
@@ -169,7 +170,7 @@
                       IsEnabled="{Binding HasSavedAudio}"
                       VerticalAlignment="Center"
                       Margin="0,0,4,0"
-                      ToolTip.Tip="Include this recording in the export bundle."
+                      ToolTip.Tip="Include this recording in the export."
                     />
                     <TextBlock
                       Grid.Column="1"
@@ -195,7 +196,7 @@
                       Text="🎵"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       IsVisible="{Binding HasSavedAudio}"
-                      ToolTip.Tip="Audio + pipeline trace saved to disk"
+                      ToolTip.Tip="The audio and each recognition step are saved on this computer."
                       VerticalAlignment="Center"
                     />
 
@@ -223,7 +224,7 @@
       <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled">
         <Panel>
           <TextBlock
-            Text="Select a session on the left to see its full pipeline trace."
+            Text="Select a transmission on the left to see each recognition step."
             Foreground="{DynamicResource SubtleTextBrush}"
             Margin="20"
             FontSize="13"
@@ -310,7 +311,7 @@
                           />
                         </StackPanel>
                         <TextBlock
-                          Text="No audio saved for this session. Enable 'Help improve speech recognition' in Settings to start capturing samples."
+                          Text="No audio saved for this transmission. To save it from now on, tick 'Save my push-to-talk samples locally for review' in Settings › Speech."
                           Foreground="{DynamicResource SubtleTextBrush}"
                           FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"
@@ -501,7 +502,7 @@
                             <TextBlock Grid.Column="1" Text="LLM fallback" Classes="stage-title" />
                             <TextBlock
                               Grid.Column="2"
-                              Text="{Binding Session.Trace.Llm.NormalizedOutput, FallbackValue='no canonical'}"
+                              Text="{Binding Session.Trace.Llm.NormalizedOutput, FallbackValue='no command'}"
                               Classes="stage-status"
                             />
                           </Grid>
@@ -564,7 +565,7 @@
                       <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
-                          <TextBlock Grid.Column="1" Text="Final canonical command" Classes="stage-title" />
+                          <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" />
                           <TextBlock Grid.Column="2" Text="{Binding Session.TotalElapsedMs, StringFormat='{}{0} ms total'}" Classes="stage-status" />
                         </Grid>
                         <TextBlock
@@ -582,18 +583,13 @@
                     >
                       <Grid ColumnDefinitions="Auto,*,Auto">
                         <TextBlock Grid.Column="0" Text="⑥" Classes="stage-number" />
-                        <TextBlock
-                          Grid.Column="1"
-                          Text="Final canonical command"
-                          Classes="stage-title"
-                          Foreground="{DynamicResource SubtleTextBrush}"
-                        />
+                        <TextBlock Grid.Column="1" Text="Final command" Classes="stage-title" Foreground="{DynamicResource SubtleTextBrush}" />
                         <TextBlock Grid.Column="2" Text="no command produced" Classes="stage-status" />
                       </Grid>
                     </Border>
 
                     <TextBlock
-                      Text="No pipeline trace was captured (the pipeline failed before transcription)."
+                      Text="Nothing to show: recognition failed before the transcript."
                       Foreground="{DynamicResource SubtleTextBrush}"
                       FontSize="{DynamicResource UiFontSizeSmall}"
                       TextWrapping="Wrap"
@@ -645,13 +641,13 @@
                   <!-- Actions footer -->
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                     <Button
-                      Content="Export this sample…"
+                      Content="Export this recording…"
                       IsEnabled="{Binding HasSavedAudio}"
                       Click="OnExportSingleClick"
                       ToolTip.Tip="Save a .yaat-speech-sample.zip containing just this recording. Use the header buttons to bundle several at once."
                     />
                     <Button
-                      Content="Delete saved sample"
+                      Content="Delete this recording"
                       IsEnabled="{Binding HasSavedAudio}"
                       Command="{Binding #SpeechDebugRoot.DataContext.DeleteSelectedCommand}"
                     />

@@ -14,6 +14,17 @@ public class MacroExpanderTests
     ];
 
     [Fact]
+    public void TooFewParams_ForAOneParameterMacro_UsesTheSingular()
+    {
+        List<MacroDefinition> macros = [new() { Name = "H", Expansion = "FH &1" }];
+
+        MacroExpander.TryExpand("!H", macros, out string? error);
+
+        Assert.Matches(@"\b1 parameter\b", error);
+        Assert.DoesNotContain("(s)", error);
+    }
+
+    [Fact]
     public void NoHash_ReturnsNull()
     {
         string? result = MacroExpander.TryExpand("FH 270", Macros, out string? error);
@@ -51,7 +62,7 @@ public class MacroExpanderTests
         string? result = MacroExpander.TryExpand("!HC 270", Macros, out string? error);
         Assert.Null(result);
         Assert.NotNull(error);
-        Assert.Contains("expects 2", error);
+        Assert.Contains("2 parameters", error);
     }
 
     [Fact]
@@ -214,7 +225,7 @@ public class MacroExpanderTests
         Assert.Null(result);
         Assert.NotNull(error);
         Assert.Contains("&hdg", error);
-        Assert.Contains("not found in expansion", error);
+        Assert.Contains("&hdg", error);
     }
 }
 

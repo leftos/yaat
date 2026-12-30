@@ -17,7 +17,7 @@ namespace Yaat.Client.Tests;
 [Collection(CpuFallbackReasonCollection.Name)]
 public class SpeechDebugViewModelEngineLineTests
 {
-    private const string NbestReason = "Accurate needs the n-best native; running Fast";
+    private const string NbestReason = SherpaNativeLoader.NbestReason;
 
     private static readonly (bool Available, string? Reason) NbestAvailable = (true, null);
     private static readonly (bool Available, string? Reason) NbestUnavailable = (false, NbestReason);
@@ -90,6 +90,8 @@ public class SpeechDebugViewModelEngineLineTests
                 () => true
             );
             var vm = new SpeechDebugViewModel(service, new SpeechSampleStore(preferences, root, a => a()), preferences);
+            Assert.False(vm.HasSelectedForExport);
+            Assert.False(string.IsNullOrWhiteSpace(vm.ExportSelectedTooltip));
             try
             {
                 Assert.Null(vm.CpuFallbackText);

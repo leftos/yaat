@@ -96,7 +96,7 @@ public static class MacroExpander
                     if (pos >= commandText.Length || commandText[pos] is ';' or ',')
                     {
                         string hint = paramNames.Count > 0 ? $" ({string.Join(", ", paramNames.Select(n => $"&{n}"))})" : "";
-                        error = $"Macro \"!{macro.BaseName}\" expects {paramNames.Count} parameter(s), got {p}{hint}";
+                        error = $"Macro \"!{macro.BaseName}\" needs {CountText.Of(paramNames.Count, "parameter", "parameters")}, you gave {p}{hint}";
                         return null;
                     }
 
