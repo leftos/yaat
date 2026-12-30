@@ -82,6 +82,7 @@ public partial class SessionReportWindow : Window
     {
         SetText("GradeText", report.Grade);
         SetText("ScoreText", $"{report.Score}/100");
+        ShowGraded(!report.NotGraded);
 
         var elapsed = TimeSpan.FromSeconds(report.ScenarioElapsedSeconds);
         SetText("ElapsedText", $"Elapsed {elapsed:h\\:mm\\:ss}");
@@ -107,6 +108,22 @@ public partial class SessionReportWindow : Window
             report.AircraftDebriefs.Count == 0
                 ? "No aircraft yet — debrief rows appear as aircraft enter the world."
                 : $"{report.AircraftDebriefs.Count} aircraft tracked this session.";
+    }
+
+    // The window is live: the grade and the bars come back once the student's first command counts.
+    private void ShowGraded(bool graded)
+    {
+        SetVisible("GradeText", graded);
+        SetVisible("ScoreText", graded);
+        SetVisible("ScoreBucketsItems", graded);
+        SetVisible("NotGradedText", !graded);
+        SetVisible("NotScoredText", !graded);
+    }
+
+    private void SetVisible(string controlName, bool visible)
+    {
+        Control? control = this.FindControl<Control>(controlName);
+        control?.IsVisible = visible;
     }
 
     private void SetText(string controlName, string value)

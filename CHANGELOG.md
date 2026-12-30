@@ -16,6 +16,7 @@
 
 - TAXI is refused, naming the missing taxiway, when its first taxiway can only be reached by turning back over one the clearance leaves out.
 - After landing, TAXI never clears a later crossing of that runway, even over the same hold line; in solo, TAXI from a hold short crosses nothing.
+- In solo sessions, the session report says "Not graded", not an A, when you had traffic but gave no command and made no scope entry.
 
 ### Fixed
 

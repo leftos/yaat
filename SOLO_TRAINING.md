@@ -322,23 +322,17 @@ These safeguards are training aids. They make missed clearances and airspace gat
 
 ## Session Report
 
-Open **Scenario > Session Report** during a room session. In Solo Training Mode, it updates live with:
+**Scenario > Session Report** updates live in Solo Training Mode: score and grade, active safety or separation issues, coaching notes, event timeline, approach outcomes, runway statistics, and an **Aircraft** tab with one debrief row (operation, route, times, status, findings, a coaching note) per aircraft that has passed through your airspace.
 
-- score and grade,
-- active safety or separation issues,
-- coaching notes,
-- event timeline,
-- approach outcomes,
-- runway statistics,
-- per-aircraft debrief on the **Aircraft** tab — one row per aircraft that has passed through your airspace, with operation, filed route, spawn/completion times, status, finding counts by severity, and a one-line coaching note. Click **Show on Timeline** to filter the main timeline marker rail to that callsign and rewind to its spawn time.
+**Show on Timeline** there filters the rewind bar's markers to that callsign and rewinds to its spawn. The bar marks findings (red Safety, amber Warning, blue Coach) and commands (grey); click one to rewind to it.
 
-The main window's rewind timeline bar also shows color-coded markers for findings (red Safety, amber Warning, blue Coach) and grey ticks for each dispatched command. Click a marker to rewind to that moment; hover for details.
+With traffic of your own and no command all session, the report reads **Not graded**, with no number; **No commands issued, so nothing was scored.** replaces the score bars. The grade returns once you issue an accepted command to a pilot or make a STARS or ERAM track or handoff entry.
 
 **You are scored on your own traffic.** Separation, runway, rejected-takeoff and approach findings count only for an aircraft whose track a position you work owns, or one that has checked in and is tuned to such a position. You work your own position and those in **Positions you work** that no AI controller staffs.
 
 A separation or runway finding counts when any aircraft it names is yours. An approach is judged when the aircraft is first established on it: one that is not yours then costs no points, though it is still listed with the approach outcomes.
 
-The Session Report is not the same as CRC conflict alerts. CRC alerts remain controller-facing alerts. Session Report rows are coaching and debrief material generated from YAAT's scoring model.
+Session Report rows are coaching and debrief material from YAAT's scoring model, not CRC conflict alerts.
 
 Current scoring covers IFR radar separation, Class B/C VFR-related separation where applicable, Class C outer-area IFR/VFR advisory service using YAAT's 20 NM training approximation, same-runway, reciprocal, intersecting-runway, converging-runway, and wake events, runway-not-clear findings (an aircraft on, crossing or past the hold line of the runway when another takes off or crosses the landing threshold; a line-up or hold in position behind the threshold counts only at airports without full safety logic, and a crossing beyond a LAHSO arrival's hold-short point does not count), structured traffic-advisory proof, safety-alert proof, wake-advisory proof, field-in-sight proof, visual-follow states, and related runway/approach outcomes.
 

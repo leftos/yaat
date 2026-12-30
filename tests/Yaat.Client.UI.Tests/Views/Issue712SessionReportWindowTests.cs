@@ -42,4 +42,51 @@ public class Issue712SessionReportWindowTests
             window.Close();
         }
     }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartAsync_ShowsTheGradeAndBars_OrThatTheSessionIsNotGraded(bool notGraded)
+    {
+        SessionReportDto report = MinimalReport() with { SoloTrainingMode = true, NotGraded = notGraded };
+        var window = new SessionReportWindow(() => Task.FromResult<SessionReportDto?>(report), showOnTimeline: null);
+        try
+        {
+            await window.StartAsync();
+
+            Assert.Equal(!notGraded, window.GradeText.IsVisible);
+            Assert.Equal(!notGraded, window.ScoreText.IsVisible);
+            Assert.Equal(!notGraded, window.ScoreBucketsItems.IsVisible);
+            Assert.Equal(notGraded, window.NotGradedText.IsVisible);
+            Assert.Equal(notGraded, window.NotScoredText.IsVisible);
+            Assert.True(window.CoachingNotesList.IsVisible);
+            Assert.True(window.ActiveEventsGrid.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Refresh_AfterTheFirstCommand_BringsTheGradeAndBarsBack()
+    {
+        SessionReportDto report = MinimalReport() with { NotGraded = true };
+        var window = new SessionReportWindow(() => Task.FromResult<SessionReportDto?>(report), showOnTimeline: null);
+        try
+        {
+            await window.StartAsync();
+            report = report with { NotGraded = false };
+            await window.StartAsync();
+
+            Assert.True(window.GradeText.IsVisible);
+            Assert.True(window.ScoreBucketsItems.IsVisible);
+            Assert.False(window.NotGradedText.IsVisible);
+            Assert.False(window.NotScoredText.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

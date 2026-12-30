@@ -919,7 +919,7 @@ The verdict is null when the room cannot tell (no CRC session at the student pos
 The frequency the solo student talks on: the empty default frequency key (`SimulationWorld.DefaultFrequencyKey`), which a pilot with no tuned position, or one tuned to the student's position by `CT` or `MON`, speaks on.
 
 **Student's traffic**:
-In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SoloTrainingEvaluator.IsStudentTraffic`; docs/solo-training-evaluation.md).
+In solo scoring, an aircraft whose track a position the student works owns, or one that has made initial contact and is tuned to such a position (`SessionGradability.IsStudentTraffic`; docs/solo-training-evaluation.md).
 
 **Told to leave**:
 A pilot marked `TrackOwner.Elsewhere` whose `CT`, `MON` or `FCA` still waits out its reaction delay (`AircraftState.IsToldToLeave`, read from the flag on the pending deferral that marked it, `DeferredDispatch.MarkedToldToLeave`, which is snapshotted). It makes no call-up or check-in of its own meanwhile (AIM 4-2-3).

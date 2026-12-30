@@ -64,7 +64,8 @@ public sealed record SoloTrainingReportData(
     List<SoloTrainingEvent> Timeline,
     List<string> CoachingNotes,
     ApproachReportData ApproachReport,
-    IReadOnlyList<AircraftDebriefData> AircraftDebriefs
+    IReadOnlyList<AircraftDebriefData> AircraftDebriefs,
+    bool NotGraded
 );
 
 /// <param name="TowerIsSimulatedAt">
@@ -127,6 +128,9 @@ public sealed class SoloTrainingEvaluator
     private readonly IfrSeparationMinima _ifrMinima = new();
     private readonly HashSet<string> _judgedApproaches = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _studentApproaches = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the session can be graded: whether the student had traffic, and whether they issued a command.</summary>
+    public SessionGradability Gradability { get; } = new();
 
     /// <summary>
     /// Opt-in diagnostic timing for <see cref="Evaluate"/>'s phases; <c>null</c> in production (zero overhead). Scoped to this
@@ -303,6 +307,7 @@ public sealed class SoloTrainingEvaluator
         var pass = new EvaluationPass(scenarioElapsedSeconds, serviceContext, aircraft);
         var eligible = aircraft.Where(IsEligibleAirborneTarget).ToList();
         _ifrMinima.ObserveOwners(aircraft);
+        Gradability.ObserveTraffic(aircraft, serviceContext);
 
         Dictionary<string, (int Count, double Ms)>? timings = DiagnosticPhaseTimings;
         Stopwatch? sw = timings is null ? null : Stopwatch.StartNew();
@@ -426,50 +431,9 @@ public sealed class SoloTrainingEvaluator
     private static string ApproachKey(ApproachScore score) =>
         FormattableString.Invariant($"{NormalizeCallsign(score.Callsign)}|{score.ApproachId}|{score.EstablishedAtSeconds:R}");
 
-    /// <summary>
-    /// Whether <paramref name="aircraft"/> is the student's traffic now: its track is owned by a position the student works, or,
-    /// after its first contact, it is tuned to one (a null <see cref="AircraftState.TunedPosition"/> is the student's own
-    /// frequency). Every scored separation, runway, rejected-takeoff and approach finding counts only for the student's traffic.
-    /// </summary>
-    private static bool IsStudentTraffic(AircraftState aircraft, SoloTrainingServiceContext serviceContext)
-    {
-        if ((aircraft.Track.Owner is { } owner) && (IsWorkedByStudent(owner, serviceContext)))
-        {
-            return true;
-        }
-
-        if (!aircraft.HasMadeInitialContact)
-        {
-            return false;
-        }
-
-        return (aircraft.TunedPosition is not { } tuned) || (IsWorkedByStudent(tuned, serviceContext));
-    }
-
-    /// <summary>
-    /// Whether the student works <paramref name="position"/>: it is the student's own, or its level is in the "Positions you work"
-    /// range at its airport (<see cref="StudentWorkedRange.Works"/>, the airport read from the callsign's prefix) and no AI
-    /// position staffs it. With no range set, only the student's own position.
-    /// </summary>
-    private static bool IsWorkedByStudent(TrackOwner position, SoloTrainingServiceContext serviceContext)
-    {
-        if ((serviceContext.StudentPosition is { } student) && (position.IsSamePositionByCallsign(student)))
-        {
-            return true;
-        }
-
-        PilotContactRoster roster = serviceContext.PilotContacts;
-        return (roster.StudentRange is { } range)
-            && (AtcPositionLevels.LevelOf(position.Callsign) is { } level)
-            && (range.Works(level, AirportPrefixOf(position.Callsign)))
-            && (!roster.Positions.Any(p => (p.Agent == PilotAnsweringAgent.ControllerAi) && (p.Owner?.IsSamePositionByCallsign(position) == true)));
-    }
-
-    private static string? AirportPrefixOf(string callsign)
-    {
-        int underscore = callsign.IndexOf('_');
-        return underscore > 0 ? callsign[..underscore] : null;
-    }
+    /// <inheritdoc cref="SessionGradability.IsStudentTraffic"/>
+    private static bool IsStudentTraffic(AircraftState aircraft, SoloTrainingServiceContext serviceContext) =>
+        SessionGradability.IsStudentTraffic(aircraft, serviceContext);
 
     /// <summary>
     /// One <see cref="Evaluate"/> call's progress: the notices to return, the finding ids observed this tick, and the aircraft
@@ -536,18 +500,20 @@ public sealed class SoloTrainingEvaluator
         int score = Math.Clamp(100 - pointsLost, 0, 100);
 
         IReadOnlyList<AircraftDebriefData> debriefs = BuildAircraftDebriefs(timeline, debriefContext);
+        bool notGraded = soloTrainingMode && Gradability.StudentIssuedNothing;
 
         return new SoloTrainingReportData(
             soloTrainingMode,
             scenarioElapsedSeconds,
             score,
-            GradeFor(score),
+            notGraded ? "N/A" : GradeFor(score),
             buckets,
             active,
             timeline,
             BuildCoachingNotes(timeline, approachReport),
             approachReport,
-            debriefs
+            debriefs,
+            notGraded
         );
     }
 
@@ -918,6 +884,7 @@ public sealed class SoloTrainingEvaluator
         _impreciseAdvisories.Clear();
         _sameRunwayTracker.Reset();
         _ifrMinima.Reset();
+        Gradability.Reset();
         _judgedApproaches.Clear();
         _studentApproaches.Clear();
         _lastDebriefs = null;

@@ -3,9 +3,7 @@
 > Read this before touching `src/Yaat.Sim/Training/SoloTrainingEvaluator.cs`, `IfrSeparationMinima.cs`, `AircraftCompletion.cs`, `AircraftDebriefCoachingTemplates.cs`, the callers `SimulationEngine.TickSoloTrainingEvaluation` / `TrainingHub.GetSessionReport`, or anything that emits a scoring finding.
 > This is the rule-to-code map for the solo-training scorer: it turns "7110.65 §X-Y-Z" or "the report shows a finding I don't recognize" into the exact helper that produced it.
 
-Solo-training scoring grades a student controller's session against FAA separation, advisory, runway, wake, and approach rules. The subsystem is the Yaat.Sim class `SoloTrainingEvaluator`, with the IFR radar minima in `IfrSeparationMinima`, its data records in `AircraftCompletion.cs` and the coaching-note templates in `AircraftDebriefCoachingTemplates.cs`.
-The two callers that drive it are the engine's per-second spine step (Yaat.Sim) and the report hub method (yaat-server).
-
+Solo-training scoring grades a student controller's session against FAA separation, advisory, runway, wake, and approach rules. The subsystem is the Yaat.Sim class `SoloTrainingEvaluator`, with the IFR radar minima in `IfrSeparationMinima`, its data records in `AircraftCompletion.cs`, coaching-note templates in `AircraftDebriefCoachingTemplates.cs`, and `SessionGradability`.
 This doc owns the evaluator's rule catalog, event lifecycle, scoring math, and the same-runway / wake tracker. For
 the **upstream `ApproachScore`** that feeds the Approaches bucket, see
 [approach-and-pattern-geometry.md](approach-and-pattern-geometry.md). For the **pilot TTS side** (pilot
@@ -23,10 +21,7 @@ state-mutators:
 | `Evaluate(aircraft, elapsed, airspace, serviceContext)` | `SimulationEngine.TickSoloTrainingEvaluation` (spine step `StepId.SoloTrainingEvaluation`, `Spine/SpineOrder.cs`) | every sim-second, on every run kind | Samples every airborne pair + runway op, upserts findings, deactivates stale ones, returns newly-raised notices. |
 | `BuildReport(soloMode, elapsed, approachReport, debriefContext)` | `TrainingHub.GetSessionReport` | on demand (poll) | Tallies the five score buckets, grades, builds coaching notes and per-aircraft debriefs. |
 | `RecordControllerCommand(aircraft, command, elapsed, knownAircraft)` | `SimulationEngine.RecordStudentCommand` (after a successful dispatch) | per accepted command not judged someone else's than the student's | Captures **proofs** (RTIS / SAFAL / CWT / field-in-sight) that clear findings. |
-| `Reset()` | `SimulationEngine.LoadScenario` and `RestoreFromSnapshot`; yaat-server `RecordingManager`, `ScenarioLifecycleService` | scenario load / rewind / restore | Clears all events, proofs, the tracker, the handed-over memory, and the debrief cache. |
-
-`Evaluate` and `RecordControllerCommand` write to the evaluator's mutable state (`_events`, the proof collections,
-the runway tracker); `BuildReport` is a read of that state plus the externally-supplied `ApproachReportData`.
+| `Reset()` | see [Reset semantics](#reset-semantics) | scenario load / rewind / restore | Clears the evaluator's state. |
 
 ### Per-tick `Evaluate`
 
@@ -62,12 +57,16 @@ primary airport, then calls `SoloTrainingEvaluator.BuildReport`. That method:
 
 - materializes the timeline (every `TrackedEvent.ToEvent()`), and the active subset sorted by severity then exposure;
 - computes the five bucket losses (`ComputeEventLoss` / `ComputeApproachLoss` / `ComputeRecoveryLoss`);
-- clamps `score = 100 − Σ bucketLost` to `[0, 100]` and grades it (`GradeFor`);
+- clamps `score = 100 − Σ bucketLost` to `[0, 100]` and grades it (`GradeFor`); a solo session that is [not graded](#not-graded) gets `NotGraded` and grade "N/A";
 - builds the top-4 coaching notes (`BuildCoachingNotes`) and the per-aircraft debriefs.
+
+### Not graded
+
+`SessionGradability` latches whether the student had traffic and whether they issued an accepted pilot command (not say-again alone) or track action, in any mode. Traffic with no command is not graded. An action with no issuer verdict (CRC, ERAM) counts when it acts as the student's position.
 
 ### Whose traffic is scored
 
-`IsStudentTraffic`: the aircraft's track is owned by a position the student works, or it has made initial contact and is tuned to one (a null `TunedPosition` is the student's own frequency).
+`SessionGradability.IsStudentTraffic`: the aircraft's track is owned by a position the student works, or it has made initial contact and is tuned to one (a null `TunedPosition` is the student's own frequency).
 
 `IsWorkedByStudent`: the student's own position, or a position whose level is in the "Positions you work" range at its airport (`PilotContactRoster.StudentRange`, the airport read from the callsign prefix) and that no AI position staffs. With no range set, only the student's own.
 
@@ -108,8 +107,6 @@ TrainingHub.GetSessionReport (poll)                                  │   ← R
 The registry is `SimulationWorld.GetCompletedAircraft`, a FIFO list of `CompletedAircraftRecord` capped at `CompletedAircraftCapacity = 500`: when an aircraft is removed, its callsign, type, filed endpoints, spawn/completion times, and completion reason/detail are preserved so a landed/handed-off/dropped aircraft still appears on the debrief.
 
 Only a stamped aircraft is recorded (`CompletionReason != Active`): landings stamp `Landed` (`LandingPhase`), `CT`/`FCA` stamp `HandedOff` (`ContactCommandHandler`), corridor exits stamp `Transited` (`TickAutoDelete`), a departure removed past the session's departure auto-delete distance stamps `Departed` (`TickAutoDelete`; debrief note "Departed the area.", status "Departed"), and `DEL` stamps `Dropped` through `SimulationEngine.DeleteAircraft`.
-
-That is the router's `DEL` arm on every run kind, so a deleted aircraft never vanishes without a row.
 
 Scenario unload (`World.Clear()`) still records nothing.
 

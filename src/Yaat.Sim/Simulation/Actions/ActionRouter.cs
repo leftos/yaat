@@ -239,6 +239,20 @@ public sealed class ActionRouter
             return ActionRefusals.AircraftNotFound(entry.Callsign);
         }
 
+        EramEntryContext context = EramContextOf(entry);
+        CommandResult result = EramEntryEngine.Apply(aircraft, entry.Entry, context);
+        if (result.Success)
+        {
+            // Only the entries that act as a position (a track started, coasted or handed off) carry an identity.
+            _engine.SoloTrainingEvaluator.Gradability.RecordTrackAction(_engine.Scenario?.StudentPosition, issuedByStudent: null, context.Identity);
+        }
+
+        return result;
+    }
+
+    /// <summary>The position an ERAM entry acts as, the room it acts in, and the swept pose it was recorded with.</summary>
+    private EramEntryContext EramContextOf(RecordedEramEntry entry)
+    {
         SimScenarioState? scenario = _engine.Scenario;
         TrackOwner? identity =
             (entry.IdentityCode is null) || (scenario is null)
@@ -251,7 +265,7 @@ public sealed class ActionRouter
             ((entry.SweptLat is { } lat) && (entry.SweptLon is { } lon) && (entry.SweptTrackDeg is { } track) && (entry.SweptSimSeconds is { } at))
                 ? new SweptPose(new LatLon(lat, lon), track, at)
                 : null;
-        return EramEntryEngine.Apply(aircraft, entry.Entry, new EramEntryContext(identity, scenario, redirect, _engine.EramConflicts, swept));
+        return new EramEntryContext(identity, scenario, redirect, _engine.EramConflicts, swept);
     }
 
     private static readonly CommandResult Applied = new(true);
@@ -440,8 +454,32 @@ public sealed class ActionRouter
             Identity = _engine.Scenario is null ? null : _engine.ResolveIdentity(input.ConnectionId, asOverrideTcp),
         };
 
-        return Finish(routing, arm.Run(ctx), trace, arm.Recording, ctx);
+        CommandResult result = arm.Run(ctx);
+        RecordStudentTrackAction(ctx, arm.Kind, result);
+        return Finish(routing, result, trace, arm.Recording, ctx);
     }
+
+    /// <summary>
+    /// Tells solo scoring of an accepted track or handoff action, which never reaches the evaluator as an instruction to a
+    /// pilot does.
+    /// </summary>
+    private void RecordStudentTrackAction(ArmContext ctx, RecordedCommandKind kind, CommandResult result)
+    {
+        if ((result.Success) && (IsTrackAction(kind)) && (!DropsUnsupportedBlock(ctx)) && (ctx.Origin != DispatchOrigin.ControllerAi))
+        {
+            _engine.SoloTrainingEvaluator.Gradability.RecordTrackAction(_engine.Scenario?.StudentPosition, ctx.IssuedByStudent, ctx.Identity);
+        }
+    }
+
+    private static bool IsTrackAction(RecordedCommandKind kind) =>
+        kind
+            is RecordedCommandKind.TrackOwnership
+                or RecordedCommandKind.AcceptAllHandoffs
+                or RecordedCommandKind.InitiateHandoffAll
+                or RecordedCommandKind.Reposition;
+
+    /// <summary>The drop of an unsupported data block, which the host sends itself to undo a refused flight plan.</summary>
+    private static bool DropsUnsupportedBlock(ArmContext ctx) => (ctx.Parsed is DropTrackCommand) && (ctx.Aircraft is { Ghost.IsUnsupported: true });
 
     /// <summary>
     /// Routes the units of a scoped-special compound in order — each is recorded on its own, so replay stays

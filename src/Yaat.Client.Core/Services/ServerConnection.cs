@@ -2806,19 +2806,6 @@ public record SoloTrainingEventDto(
     string? ActualText
 );
 
-public record SessionReportDto(
-    bool SoloTrainingMode,
-    double ScenarioElapsedSeconds,
-    int Score,
-    string Grade,
-    List<SoloTrainingScoreBucketDto> ScoreBuckets,
-    List<SoloTrainingEventDto> ActiveEvents,
-    List<SoloTrainingEventDto> Timeline,
-    List<string> CoachingNotes,
-    ApproachReportDto ApproachReport,
-    List<AircraftDebriefDto> AircraftDebriefs
-);
-
 public record AircraftDebriefDto(
     string Callsign,
     string AircraftType,
