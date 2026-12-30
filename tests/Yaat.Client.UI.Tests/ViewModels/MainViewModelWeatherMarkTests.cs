@@ -37,8 +37,10 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
 
     public void Dispose() => File.Delete(_filePath);
 
-    private MainViewModel ViewModel(CommandResultDto answer) =>
-        new(new FakeFilePickerService())
+    // The startup navigation-data load writes StatusText when it finishes, so no test may act before it has.
+    private async Task<MainViewModel> ViewModelAsync(CommandResultDto answer)
+    {
+        var vm = new MainViewModel(new FakeFilePickerService())
         {
             LoadWeatherSender = (json, _) =>
             {
@@ -46,11 +48,14 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
                 return Task.FromResult(answer);
             },
         };
+        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        return vm;
+    }
 
     private async Task<MainViewModel> LoadFileAsync(string json, CommandResultDto answer)
     {
         await File.WriteAllTextAsync(_filePath, json, TestContext.Current.CancellationToken);
-        MainViewModel vm = ViewModel(answer);
+        MainViewModel vm = await ViewModelAsync(answer);
         await vm.LoadWeatherCommand.ExecuteAsync(_filePath);
         return vm;
     }
@@ -93,7 +98,7 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
     [InlineData(OtherCasingJson)]
     public async Task ApiLoad_SendsMarkedWeather(string json)
     {
-        MainViewModel vm = ViewModel(Accepted);
+        MainViewModel vm = await ViewModelAsync(Accepted);
 
         await vm.LoadWeatherFromJsonAsync(json, "From the API");
 
@@ -104,7 +109,7 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
     [AvaloniaFact]
     public async Task LiveLoad_SendsMarkedWeatherWithTheReportedDirections_AndKnowsItsEcho()
     {
-        MainViewModel vm = ViewModel(Accepted);
+        MainViewModel vm = await ViewModelAsync(Accepted);
         WeatherProfile profile = LiveWeatherService.BuildProfile(
             "ZOA",
             [new LiveWeatherService.MetarJson { RawOb = Metar }],
@@ -159,7 +164,7 @@ public sealed class MainViewModelWeatherMarkTests : IDisposable
         var refusal = new CommandResultDto(false, "Invalid JSON: refused by the server");
 
         MainViewModel fromFile = await LoadFileAsync(text, refusal);
-        MainViewModel fromApi = ViewModel(refusal);
+        MainViewModel fromApi = await ViewModelAsync(refusal);
         await fromApi.LoadWeatherFromJsonAsync(text, "From the API");
 
         Assert.Equal([text, text], _sent);
