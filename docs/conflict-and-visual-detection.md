@@ -99,7 +99,7 @@ A track must pass all four gates to be considered (`IsEligible`):
   identical payload per tick. `TrainingHub`'s `RoomStateDto` seeds the same list so a client joining mid-conflict sees it
   immediately. `TrainingRoom.LastBroadcastConflictSignature` starts at `""` (not null) so a conflict-free room doesn't
   push a pointless empty payload on its first tick. Client-side rendering: see
-  [radar-rendering.md](radar-rendering.md) § Conflict alerts. The Radar's LA/CA/MCI list reads the same pair
+  [radar-datablock-layout.md](radar-datablock-layout.md) § Conflict alerts. The Radar's LA/CA/MCI list reads the same pair
   list from `MainViewModel.ConflictAlerts` (a row reads CA, MCI, ERAM or ERAM MCI; no LA exists on the client).
 - **ERAM STCA reaches only the Radar, as a flash.** `EramConflictDetector`'s separate set (`ESTCA_` ids, 4-minute
   lookahead, 5 nm minima) rides `ConflictAlertsChanged` with `Kind` `Eram` (`TrainingBroadcastService.BuildConflictAlerts`
@@ -458,7 +458,7 @@ separation behind the aircraft ahead in the same approach volume. `AtpaProcessor
 returns a `Dictionary<callsign, AtpaResult>` cached per wall-tick on `TrainingRoom.AtpaResults` by the server's
 `AtpaEvaluator`, consumed by `CrcBroadcastService` (STARS datablock cone, `StarsTrackDto` keys 30–34) and by the
 training hub's `AtpaResultsChanged` broadcast (YAAT's own Radar view cone + in-trail line, see
-[radar-rendering.md](radar-rendering.md#atpa-cones)). `AtpaResult.LeadCallsign` strips the CRC `CALLSIGN` prefix
+[radar-tools.md](radar-tools.md#atpa-cones)). `AtpaResult.LeadCallsign` strips the CRC `CALLSIGN` prefix
 (`AtpaProcessor.TrackIdPrefix`) from `TargetTrackId` for the training-hub side.
 
 ### Exclusive single-volume association

@@ -1397,7 +1397,7 @@ The synthetic `room:<roomId>` session `GetSessions` offers a Tower Cab 3D connec
 The live list of departures held at each armed field (`HeldDeparturesChanged`, the Rundowns window's Hold for release section), in docs/hold-for-release.md. Not an RD list.
 
 **RUNDOWN list**:
-The Radar view's overlay that merges the room's RD lists (every channel, unfiltered by position) into one screen-space list with a channel column, the user can drag (`ScopeRundownList`, docs/radar-rendering.md). Not the hold-for-release rundown.
+The Radar view's overlay that merges the room's RD lists (every channel, unfiltered by position) into one screen-space list with a channel column, the user can drag (`ScopeRundownList`, docs/radar-profiles.md). Not the hold-for-release rundown.
 
 **Rundowns window**:
 The View › Bars › Rundowns… window: one section per STARS RD list that has items, each row a coordination line with a right-click menu like the RUNDOWN list's, then the hold-for-release rundown's Release next and Release buttons while a field is armed (`RundownsWindow`, docs/client-file-map.md). Not the Radar view's RUNDOWN list.

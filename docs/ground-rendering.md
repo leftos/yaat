@@ -49,7 +49,7 @@ For taxi-route *resolution and following* (the pathfinder and navigator), see [`
 
    Only lines tagged `RblView.Ground` are resolved into the snapshot — Radar measurements (`RblView.Scope`) never render here. When a line's far endpoint is off-screen, `RblLabelPlacement` anchors the readout where the line exits the viewport and clamps it fully inside.
 
-   The readout's spot, and any **nudge** it gives an auto-placed data block, come from the shared `RblReadoutPlacement`, exactly as on the radar ([radar-rendering.md](radar-rendering.md), step 11 and "Readout nudges"); `GroundCanvas.ResolvedDataBlockOffset` folds the nudge in for both the draw and the hit-test (`DataBlockRect`).
+   The readout's spot, and any **nudge** it gives an auto-placed data block, come from the shared `RblReadoutPlacement`, exactly as on the radar ([radar-rendering.md](radar-rendering.md), step 11, and "Readout nudges" in [radar-datablock-layout.md](radar-datablock-layout.md#datablock-deconfliction)); `GroundCanvas.ResolvedDataBlockOffset` folds the nudge in for both the draw and the hit-test (`DataBlockRect`).
 
 The route overlays sit **between infrastructure and aircraft** so routes never occlude the aircraft symbols. `DrawHoverRoute` is drawn **last of the overlays** so the transient hover highlight paints on top of any persistent shown route.
 
@@ -186,7 +186,7 @@ Three ways an aircraft's remaining taxi route gets drawn on the ground view, all
 offset teleported the block to the default slot on the first drag move; the seed must be wherever the block is drawn
 (radar's `ComputeDataBlockPlacement` has the same contract). The shared `DatablockDeconfliction` engine's free-form rules
 (hop over/under an obstacle instead of sliding along an anchor's line of travel, leader-length cap) are described in
-[radar-rendering.md](radar-rendering.md#datablock-deconfliction).
+[radar-datablock-layout.md](radar-datablock-layout.md#datablock-deconfliction).
 
 ### State and effective visibility
 
