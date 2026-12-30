@@ -6,14 +6,13 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests;
 
-public class CommandInputSuggestionTests
+public sealed class CommandInputSuggestionTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
 
-    public CommandInputSuggestionTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+
+    public void Dispose() => _navData.Dispose();
 
     private static AircraftModel Ac(string callsign) => new() { Callsign = callsign };
 

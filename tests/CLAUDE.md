@@ -19,7 +19,7 @@ Read [`docs/test-harness.md`](../docs/test-harness.md) before writing or debuggi
 
   **Fix**: call `TestVnasData.EnsureInitialized()` in the racing test class's constructor so the lookup is pinned to a stable state before any test method body runs. Never assume singletons are empty — another test class is always one tick away from populating them.
 
-  `NavigationDatabase` is the exception in `Yaat.Sim.Tests` and `Yaat.Client.UI.Tests`: their `ModuleInit` registers `NavigationDatabase.SetTestDefaultLoader`, so the first read loads the real database and a class needs no setup for it. A test that needs a different database installs it with `NavigationDatabase.ScopedOverride`, disposed. `Yaat.Client.Tests` has no loader, so its racing classes keep the constructor call.
+  `NavigationDatabase` is the exception in all three projects: their `ModuleInit` registers a default loader, so the first read loads the real database and a class needs no setup for it. A test that needs a different database installs it with `NavigationDatabase.ScopedOverride`, disposed. A bare `NavigationDatabase.SetInstance` of a synthetic database stays installed for every class that runs later, whatever the loader; in `Yaat.Client.Tests`, `NavigationDatabaseIsolationTests` fails on any such call.
 
   A flaky failure reported from another worktree or branch: diff the test file against that branch's merge-base before debugging, since the fix may already be on `main`.
 - **WindGridRegistry**: A test class that touches WindGridRegistry state opens WindGridRegistry.IsolateForTests() in its constructor and disposes it; ResetForTests throws outside a scope, and the process-wide store is never reset.

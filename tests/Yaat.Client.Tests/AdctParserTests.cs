@@ -4,14 +4,13 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests;
 
-public class AdctParserTests
+public sealed class AdctParserTests : IDisposable
 {
     private static readonly CommandScheme Scheme = CommandScheme.Default();
 
-    public AdctParserTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+
+    public void Dispose() => _navData.Dispose();
 
     [Fact]
     public void Parse_AdctWithFix_ReturnsAppendDirectTo()

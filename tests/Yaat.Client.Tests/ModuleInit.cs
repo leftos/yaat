@@ -42,7 +42,7 @@ internal static class ModuleInit
 
     /// <summary>The yaat checkout above this assembly's output, the first folder holding <c>yaat.slnx</c>.</summary>
     /// <exception cref="InvalidOperationException">No folder above the output holds a yaat checkout.</exception>
-    private static string FindYaatCheckout()
+    internal static string FindYaatCheckout()
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

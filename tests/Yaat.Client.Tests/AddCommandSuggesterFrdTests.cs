@@ -14,14 +14,13 @@ namespace Yaat.Client.Tests;
 /// and a radial-range error for an impossible azimuth. Once a full FRD token is complete, the next
 /// slot reminds that an altitude is required. Parking-name suggestions are unaffected.
 /// </summary>
-public class AddCommandSuggesterFrdTests
+public sealed class AddCommandSuggesterFrdTests : IDisposable
 {
-    public AddCommandSuggesterFrdTests()
-    {
-        NavigationDatabase.SetInstance(
-            NavigationDatabase.ForTesting(fixes: new Dictionary<string, (double Lat, double Lon)> { ["AAAME"] = (37.72, -122.22) })
-        );
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(
+        NavigationDatabase.ForTesting(fixes: new Dictionary<string, (double Lat, double Lon)> { ["AAAME"] = (37.72, -122.22) })
+    );
+
+    public void Dispose() => _navData.Dispose();
 
     private static ObservableCollection<SuggestionItem> Suggest(string text, IReadOnlyCollection<string> parkingNames)
     {

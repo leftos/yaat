@@ -109,7 +109,7 @@ public class GroundViewModelApproachLegOverlayTests
     private static TaxiRoute ServerRoute(AirportGroundLayout layout, LatLon position, TrueHeading heading)
     {
         // The dispatch looks the field elevation up in the navigation database; the taxi route never reads it.
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
+        using IDisposable navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
         var aircraft = new AircraftState
         {
             Callsign = "SKW5590",

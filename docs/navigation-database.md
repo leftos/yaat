@@ -93,7 +93,7 @@ CIFP column-offset details belong to the CIFP-reference section of `CLAUDE.md` a
 |---|---|
 | `Initialize(navData, cifpFilePath, artccsBaseDir?, supplementaryCifpFilePaths?)` | Constructs the instance and stores it as the **process-wide default** (`DefaultSlot`). |
 | `SetInstance(db)` | Replaces the process-wide default directly (used by tests and re-init). |
-| `SetTestDefaultLoader(loader)` | Registers a test assembly's loader, run at most once (`Lazy`, `ExecutionAndPublication`) on the first read that finds no override, no filled holder and no installed default; its result becomes the default, so a later `SetInstance` still replaces it. Only Yaat.Sim.Tests registers one (`ModuleInit`, the real navdata). |
+| `SetTestDefaultLoader(loader)` | Registers a test assembly's loader, run at most once (`Lazy`, `ExecutionAndPublication`) on the first read that finds no override, no filled holder and no installed default; its result becomes the default, so a later `SetInstance` still replaces it. Each yaat test project registers one (`ModuleInit`, the real navdata). |
 | `ScopedOverride(db)` → `IDisposable` | Sets a **thread-local (`AsyncLocal`) override** visible only to the current async context; disposing restores the override it replaced (so scopes nest), falling back to the default when there was none. |
 | `OpenTestHolder()` → `IDisposable` | Opens an empty **per-test holder** (`AsyncLocal` reference) in the current async context; a test framework hook calls it before each test. |
 | `SetTestInstance(db)` | Places `db` in the open per-test holder. **Throws** `InvalidOperationException` when no holder is open in this execution context. |

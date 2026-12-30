@@ -7,12 +7,11 @@ using Yaat.Sim.Data;
 
 namespace Yaat.Client.Tests;
 
-public class FixSuggesterTests
+public sealed class FixSuggesterTests : IDisposable
 {
-    public FixSuggesterTests()
-    {
-        NavigationDatabase.SetInstance(NavigationDatabase.ForTesting());
-    }
+    private readonly IDisposable _navData = NavigationDatabase.ScopedOverride(NavigationDatabase.ForTesting());
+
+    public void Dispose() => _navData.Dispose();
 
     // -------------------------------------------------------------------------
     // GetTextBeforeLastWord
