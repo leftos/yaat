@@ -25,6 +25,21 @@ public sealed record AirportMapIssue(string Code, string Message, int? FeatureIn
     /// first ten of a large subgraph).
     /// </summary>
     public IReadOnlyList<int> NodeIds { get; init; } = [];
+
+    /// <inheritdoc cref="ValidationWarning.TaxiwayName"/>
+    public string? TaxiwayName { get; init; }
+
+    /// <inheritdoc cref="ValidationWarning.AngleDeg"/>
+    public int? AngleDeg { get; init; }
+
+    /// <inheritdoc cref="ValidationWarning.RadiusFt"/>
+    public int? RadiusFt { get; init; }
+
+    /// <inheritdoc cref="ValidationWarning.TaxiwayNames"/>
+    public IReadOnlyList<string>? TaxiwayNames { get; init; }
+
+    /// <inheritdoc cref="ValidationWarning.NodeCount"/>
+    public int? NodeCount { get; init; }
 }
 
 /// <summary>
@@ -109,11 +124,17 @@ public static partial class AirportMapValidation
         foreach (ValidationWarning warning in warnings)
         {
             (IReadOnlyList<int> nodeIds, LatLon? position) = LocateNodes(warning.Message, layout);
+            Log.ValidatorWarned(airportId, warning.Code, warning.Message);
             issues.Add(
                 new AirportMapIssue(warning.Code, warning.Message, ResolveFeature(warning.Message, featuresByNode))
                 {
                     NodeIds = nodeIds,
                     Position = position,
+                    TaxiwayName = warning.TaxiwayName,
+                    AngleDeg = warning.AngleDeg,
+                    RadiusFt = warning.RadiusFt,
+                    TaxiwayNames = warning.TaxiwayNames,
+                    NodeCount = warning.NodeCount,
                 }
             );
         }
@@ -253,6 +274,9 @@ internal static partial class AirportMapValidationLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Validating {Airport}: the map did not parse")]
     internal static partial void ValidatingTheMapDidNotParse(this ILogger logger, Exception ex, string airport);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Validating {Airport}: {Code}: {Message}")]
+    internal static partial void ValidatorWarned(this ILogger logger, string airport, string code, string message);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Validated {Airport}: {FeatureCount} features, {IssueCount} issues")]
     internal static partial void ValidatedFeaturesIssues(this ILogger logger, string airport, int featureCount, int issueCount);

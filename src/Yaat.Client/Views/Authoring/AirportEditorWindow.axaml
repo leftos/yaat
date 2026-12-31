@@ -89,7 +89,7 @@
         <Button x:Name="FileMenuButton" Content="File">
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedLeft">
-              <MenuItem x:Name="OpenFromCacheButton" Header="Open from vNAS cache…" Command="{Binding OpenFromCacheCommand}" />
+              <MenuItem x:Name="OpenFromCacheButton" Header="Open from vNAS…" Command="{Binding OpenFromCacheCommand}" />
               <MenuItem x:Name="OpenFileButton" Header="Open file…" Command="{Binding OpenFileCommand}" />
               <MenuItem x:Name="OpenFolderButton" Header="Open folder…" Command="{Binding OpenFolderCommand}" />
               <MenuItem
@@ -112,13 +112,13 @@
           x:Name="ImageryToggle"
           Content="Imagery"
           IsChecked="{Binding ShowImagery}"
-          ToolTip.Tip="Show the airport's vNAS tower-cab image under the map"
+          ToolTip.Tip="Show an aerial image under the map: the vNAS tower-cab image, or USGS imagery where vNAS has none"
         />
         <ToggleButton
           x:Name="GraphToggle"
           Content="Graph"
           IsChecked="{Binding ShowGraph}"
-          ToolTip.Tip="Draw the ground graph the map builds over it, with its issues listed beside the map"
+          ToolTip.Tip="Draw the taxi graph YAAT builds from this map, and list its issues"
         />
         <Border Classes="vsep" />
         <Button x:Name="UndoButton" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoDescription}">
@@ -181,13 +181,13 @@
         <ToggleButton
           x:Name="ProbeModeButton"
           Content="Probe"
-          ToolTip.Tip="Probe the taxi route between two nodes: click one, then another (Esc clears)"
+          ToolTip.Tip="Show the route an aircraft would taxi between two nodes: click one, then another (Esc clears)"
           IsEnabled="{Binding HasMap}"
         />
         <ToggleButton
           x:Name="FilletModeButton"
           Content="Fillet"
-          ToolTip.Tip="Inspect the fillet corners the map builds: click a corner (F; Esc clears)"
+          ToolTip.Tip="See how YAAT rounds a taxiway corner, and change it: click a corner (F; Esc clears)"
           IsEnabled="{Binding HasMap}"
         />
       </StackPanel>
@@ -218,7 +218,7 @@
             BorderBrush="{DynamicResource YaatDangerBrush}"
             IsVisible="{Binding ParseFailed}"
           >
-            <TextBlock Text="Parse failed" Foreground="{DynamicResource YaatDangerBrush}" />
+            <TextBlock Text="Map can't be read" Foreground="{DynamicResource YaatDangerBrush}" />
           </Border>
           <TextBlock x:Name="IssueCountText" Classes="status issueCount" Classes.amber="{Binding HasIssues}" Text="{Binding IssueCountText}" />
         </StackPanel>
@@ -499,7 +499,7 @@
                 FontSize="{DynamicResource UiFontSizeSmall}"
                 Padding="2"
                 MinHeight="0"
-                ToolTip.Tip="The radius this corner's fillet asks for; blank for the generator's own"
+                ToolTip.Tip="Radius for this corner; blank for YAAT's own"
               />
             </Grid>
             <TextBlock
@@ -571,7 +571,7 @@
                 x:Name="CornerResetButton"
                 Content="Reset corner"
                 Command="{Binding ResetCornerCommand}"
-                ToolTip.Tip="Remove every override edit of this corner"
+                ToolTip.Tip="Undo every change to this corner: removal, radius, force and pins"
               />
             </StackPanel>
           </StackPanel>
@@ -605,10 +605,10 @@
                     />
                     <Button
                       x:Name="OrphanCentreButton"
-                      Content="Centre on"
+                      Content="Show on map"
                       Command="{Binding $parent[ItemsControl].((vm:AirportEditorViewModel)DataContext).CenterOnOrphanCommand}"
                       CommandParameter="{Binding}"
-                      ToolTip.Tip="Centre the map on the override's saved apex"
+                      ToolTip.Tip="Center the map on the override's saved corner point"
                       Margin="0,4,0,0"
                     />
                   </StackPanel>
@@ -1089,7 +1089,7 @@
           <ItemsControl x:Name="IssueRows" ItemsSource="{Binding Issues}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:AirportEditorIssueRow">
-                <Button x:Name="IssueRowButton" Classes="issueRow" Click="OnIssueRowClick" ToolTip.Tip="Centre the map on the issue">
+                <Button x:Name="IssueRowButton" Classes="issueRow" Click="OnIssueRowClick" ToolTip.Tip="Center the map on the issue">
                   <Grid ColumnDefinitions="Auto,*">
                     <Path
                       Classes="severity"

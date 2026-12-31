@@ -32,13 +32,13 @@ public sealed partial class AirportEditorRenderer
     [
         "Built (no mark)",
         "Chord: too tight",
-        "Overridden (R F P)",
+        "Overridden (R radius, F force, P pins)",
         "Fillet removed (S)",
         "Skipped, can force",
         "Skipped, can't force",
         "Override rejected",
-        "Orphaned override",
-        "Ambiguous override",
+        "Override with no corner",
+        "Override matching several corners",
     ];
 
     /// <summary>An overridden corner's arc and badge: mint.</summary>

@@ -30,7 +30,7 @@ The map has five feature types, each a GeoJSON Feature with a `properties.type`:
 
 ## Window and toolbar
 
-`AirportEditorWindow` hosts the canvas, a toolbar, a status bar and a right-hand Properties panel; `MainWindow` keeps one instance. The toolbar runs: a File dropdown (Open from vNAS cache, Open file, Open folder, Export GeoJSON with Ctrl+S, Write sidecar), the Imagery and Graph toggles, Undo, Redo and Delete, then the mode toggles. With no map open the mode buttons and their keys are off. The toolbar's buttons never take keyboard focus, so the key shortcuts keep working after a click.
+`AirportEditorWindow` hosts the canvas, a toolbar, a status bar and a right-hand Properties panel; `MainWindow` keeps one instance. The toolbar runs: a File dropdown (Open from vNAS, Open file, Open folder, Export GeoJSON with Ctrl+S, Write sidecar), the Imagery and Graph toggles, Undo, Redo and Delete, then the mode toggles. With no map open the mode buttons and their keys are off. The toolbar's buttons never take keyboard focus, so the key shortcuts keep working after a click.
 
 The canvas subclasses `MapCanvasBase` and overrides `PanButton` to the middle button, because the right button is kept for context menus. Left-drag with Space held also pans, the wheel pans, and Ctrl+wheel zooms; each open fits the map to the window.
 
@@ -49,7 +49,7 @@ The canvas subclasses `MapCanvasBase` and overrides `PanButton` to the middle bu
 
 Esc steps back one level: it clears the probe picks or the selected corner, then drops a drag, else a drawing, else returns to Select, else clears the selection. A finished drawing is one undo step (`AirportEditorViewModel.AddFeature`), named with the lowest unused number (TWYn, RWYn, PARKn, SPOTn, HELIn), selected, and the mode stays.
 
-Right-click opens a context menu (on a feature: zoom, copy coordinates, fit, then, for what the click is on, Insert Vertex Here or Delete Vertex, and on a taxiway Split Taxiway Here; on empty space: Add Parking, Spot or Helipad Here); the canvas never uses the right button for anything else.
+Right-click opens a context menu (on a feature: zoom, copy coordinates, fit, then, for what the click is on, Insert vertex here or Delete vertex, and on a taxiway Split taxiway here; on empty space: Add parking, spot or helipad here); the canvas never uses the right button for anything else.
 
 ## Selection and hit-testing
 
@@ -71,7 +71,7 @@ The airport's vNAS tower-cab image (the ground view's image and cache) draws und
 
 Every edit starts a debounced validation run (`AirportMapValidation`): the document is serialised and parsed through `GeoJsonParser.ParseWithDiagnostics` and `LayoutValidator`, producing the `Validation` result (layout, issues, fillet report) the rest of the editor reads.
 
-The Graph toggle draws that layout (`AirportEditorGraphOverlay`, `AirportEditorRenderer.DrawGraphOverlay`) and opens the Issues panel; a row's click centres the map on the issue. The status bar always shows the issue count and a Validating or Parse failed chip.
+The Graph toggle draws that layout (`AirportEditorGraphOverlay`, `AirportEditorRenderer.DrawGraphOverlay`) and opens the Issues panel; a row's click centers the map on the issue. The status bar always shows the issue count and a Validating or "Map can't be read" chip.
 
 ## Taxi probe
 
@@ -81,7 +81,7 @@ Probe mode picks two nodes of the published layout (`AirportEditorNodePick.Neare
 
 Fillet mode draws every corner of the fillet pass's report (`AirportEditorFilletOverlay`, `AirportEditorRenderer.Fillet.cs`) and selects one (`AirportEditorCornerKey`: apex, taxiways, arm bearings, found again in each new report).
 
-The corner panel edits a draft of `cornerFillets` overrides: Remove fillet, Radius, Force (gated by an off-thread force probe), tangent pins by dragging handles along the arm's path, Reset pins and Reset corner. Overrides that match no single corner are listed with Centre on. The draft lives in the editor, never in the map file; a fillet edit never makes `IsDirty` true and shows through `HasUnwrittenSidecarChanges`.
+The corner panel edits a draft of `cornerFillets` overrides: Remove fillet, Radius, Force (gated by an off-thread force probe), tangent pins by dragging handles along the arm's path, Reset pins and Reset corner. Overrides that match no single corner are listed with Show on map. The draft lives in the editor, never in the map file; a fillet edit never makes `IsDirty` true and shows through `HasUnwrittenSidecarChanges`.
 
 ## Helipad flags
 

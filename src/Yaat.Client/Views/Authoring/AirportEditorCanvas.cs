@@ -981,8 +981,8 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         return item;
     }
 
-    // After a separator, the edits for what the click is on, in this order: Insert Vertex Here, Delete Vertex, Split
-    // Taxiway Here (each only where it applies), then Delete. None without an edit target.
+    // After a separator, the edits for what the click is on, in this order: Insert vertex here, Delete vertex, Split
+    // taxiway here (each only where it applies), then Delete feature. None without an edit target.
     private void AddEditItems(ContextMenu menu, AirportEditorHit hit, Point at)
     {
         int shapeIndex = ShapeIndexOf(hit.FeatureIndex);
@@ -998,21 +998,21 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
             AddLineItems(menu, target, shape, hit, at);
         }
 
-        menu.Items.Add(EditItem("Delete", true, () => target.DeleteFeature(hit.FeatureIndex)));
+        menu.Items.Add(EditItem("Delete feature", true, () => target.DeleteFeature(hit.FeatureIndex)));
     }
 
-    // On a vertex: Delete Vertex, and on a taxiway Split Taxiway Here there. On a segment: Insert Vertex Here, and on a
-    // taxiway Split Taxiway Here, both at the click projected onto the segment.
+    // On a vertex: Delete vertex, and on a taxiway Split taxiway here there. On a segment: Insert vertex here, and on a
+    // taxiway Split taxiway here, both at the click projected onto the segment.
     private void AddLineItems(ContextMenu menu, IAirportEditorEditTarget target, AirportEditorShape shape, AirportEditorHit hit, Point at)
     {
         bool taxiway = shape.Kind == AirportEditorFeatureKind.Taxiway;
         int feature = hit.FeatureIndex;
         if ((hit.VertexIndex ?? VertexOfLineAt(feature, at)) is int vertex)
         {
-            menu.Items.Add(EditItem("Delete Vertex", target.CanDeleteVertex(feature, vertex), () => target.DeleteVertex(feature, vertex)));
+            menu.Items.Add(EditItem("Delete vertex", target.CanDeleteVertex(feature, vertex), () => target.DeleteVertex(feature, vertex)));
             if (taxiway)
             {
-                menu.Items.Add(EditItem("Split Taxiway Here", target.CanSplitTaxiway(feature, vertex), () => target.SplitTaxiway(feature, vertex)));
+                menu.Items.Add(EditItem("Split taxiway here", target.CanSplitTaxiway(feature, vertex), () => target.SplitTaxiway(feature, vertex)));
             }
 
             return;
@@ -1027,13 +1027,13 @@ public sealed partial class AirportEditorCanvas : MapCanvasBase, IDisposable
         var onSegment = new MapPosition(lon, lat);
         int index = segment.SegmentIndex;
         menu.Items.Add(
-            EditItem("Insert Vertex Here", target.CanInsertVertex(feature, index, onSegment), () => target.InsertVertex(feature, index, onSegment))
+            EditItem("Insert vertex here", target.CanInsertVertex(feature, index, onSegment), () => target.InsertVertex(feature, index, onSegment))
         );
         if (taxiway)
         {
             menu.Items.Add(
                 EditItem(
-                    "Split Taxiway Here",
+                    "Split taxiway here",
                     target.CanSplitTaxiwayAt(feature, index, onSegment),
                     () => target.SplitTaxiwayAt(feature, index, onSegment)
                 )

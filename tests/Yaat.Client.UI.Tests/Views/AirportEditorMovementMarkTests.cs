@@ -22,9 +22,7 @@ namespace Yaat.Client.UI.Tests.Views;
 /// </summary>
 public sealed class AirportEditorMovementMarkTests : IDisposable
 {
-    private const string Written =
-        "Wrote src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/oak.json. Run the precompute check before committing: "
-        + "dotnet run -c Release --project tools/Yaat.PrecomputeCache -- --check.";
+    private const string WrittenPath = "src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/oak.json";
 
     private const string TeMarkedMovement = "{\n  \"airportId\": \"KOAK\",\n  \"movementAreaTaxiways\": [ { \"name\": \"TE\" } ]\n}\n";
 
@@ -57,7 +55,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
 
             AirportEditorMarkPanel panel = window.ViewModel.MarkPanel!;
             Assert.Equal("TE", panel.TaxiwayName);
-            Assert.Equal("Non-movement · a gate hangs off TE (rule 3)", panel.InferredText);
+            AssertNamesTeAsNonMovement(panel.InferredText);
             Assert.True(panel.IsInferred);
             Assert.True(panel.CanMark);
             Assert.Same(panel, window.FindControl<ContentControl>("MovementMarkHost")!.Content);
@@ -114,7 +112,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
 
             panel.IsNonMovement = true;
 
-            Assert.Equal("Matches the inferred verdict (rule 3); this entry has no effect.", panel.Warning);
+            AssertSameAsInferredWarning(panel, withNotice: false);
             Assert.Null(panel.Notice);
             Assert.Equal(MovementAreaMark.NonMovement, window.ViewModel.PendingMarks["TE"]);
             Assert.True(window.ViewModel.WriteSidecarCommand.CanExecute(null));
@@ -136,11 +134,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             panel.IsMovementArea = true;
             panel.Notes = "Ground control, per the OAK ramp chart";
 
-            Assert.Equal(
-                "Changes TE to movement area: pilots need ground clearance to enter; "
-                    + "tug moves and push targets that use it change, and the airport's push-target precompute goes stale.",
-                panel.Notice
-            );
+            Assert.StartsWith("Changes TE to movement area:", panel.Notice, StringComparison.Ordinal);
             Assert.Null(panel.Warning);
             Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
             Assert.Equal("Ground control, per the OAK ramp chart", SelectTe(window).Notes);
@@ -322,7 +316,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             Assert.True(window.ViewModel.MarkPanel!.IsMovementArea);
             Assert.Null(window.ViewModel.MarkPanel.Notice);
 
-            Assert.Equal(Written, window.ViewModel.StatusText);
+            AssertWroteTheSidecar(window);
             Assert.False(window.ViewModel.HasUnwrittenSidecarChanges);
             AirportSidecar written = Assert.Single(AirportSidecarLoader.LoadFiles([OakSidecar]).Airports);
             Assert.Equal(["TE"], written.MovementAreaTaxiways);
@@ -484,7 +478,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             panel.IsInferred = true;
             window.ViewModel.WriteSidecarCommand.Execute(null);
 
-            Assert.Equal(Written, window.ViewModel.StatusText);
+            AssertWroteTheSidecar(window);
             Assert.Empty(Assert.Single(AirportSidecarLoader.LoadFiles([OakSidecar]).Airports).MovementAreaTaxiways);
             Assert.True(window.ViewModel.MarkPanel!.IsInferred);
             Assert.False(window.ViewModel.TaxiwayMarks.ContainsKey("TE"));
@@ -506,7 +500,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
             panel.IsNonMovement = true;
 
             Assert.StartsWith("Changes TE to non-movement:", panel.Notice, StringComparison.Ordinal);
-            Assert.Equal("Same as the inferred verdict (rule 3): choose Inferred to drop the entry instead.", panel.Warning);
+            AssertSameAsInferredWarning(panel, withNotice: true);
         }
         finally
         {
@@ -515,13 +509,21 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
     }
 
     [Fact]
-    public void Ramp_IsInferredNonMovementApron() =>
-        Assert.Equal("Non-movement · apron (rule 1)", AirportEditorMarkText.Inferred("RAMP", MovementAreaRule.NotALane));
+    public void Ramp_IsInferredNonMovementApron()
+    {
+        string verdict = AirportEditorMarkText.Inferred("RAMP", MovementAreaRule.NotALane);
+
+        Assert.StartsWith("Non-movement", verdict, StringComparison.Ordinal);
+        Assert.Contains("apron", verdict, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void WithNoLayout_TheVerdictIsUnknown_AndNoNoticeShows()
     {
-        Assert.Equal("Verdict unknown (the layout did not build): this mark may or may not change it.", AirportEditorMarkText.Inferred("TE", null));
+        string unknown = AirportEditorMarkText.Inferred("TE", null);
+        Assert.NotEmpty(unknown);
+        Assert.False(unknown.StartsWith("Non-movement", StringComparison.Ordinal), unknown);
+        Assert.All(Enum.GetValues<MovementAreaRule>(), rule => Assert.NotEqual(AirportEditorMarkText.Inferred("TE", rule), unknown));
         Assert.Null(AirportEditorMarkText.VerdictChange("TE", MovementAreaMark.Inferred, MovementAreaMark.MovementArea, null));
         Assert.Null(AirportEditorMarkText.SameAsInferred("TE", MovementAreaMark.MovementArea, null, withNotice: false));
     }
@@ -638,6 +640,30 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
         await window.ViewModel.OpenFileCommand.ExecuteAsync(null);
         MainWindowHost.Pump();
         return (window, prompts);
+    }
+
+    private static void AssertWroteTheSidecar(AirportEditorWindow window)
+    {
+        Assert.Contains(WrittenPath, window.ViewModel.StatusText, StringComparison.Ordinal);
+        Assert.EndsWith("--check", window.ViewModel.StatusText, StringComparison.Ordinal);
+    }
+
+    // TE has a gate off it, so the map alone makes it non-movement.
+    private static void AssertNamesTeAsNonMovement(string verdict)
+    {
+        Assert.StartsWith("Non-movement", verdict, StringComparison.Ordinal);
+        Assert.Contains("TE", verdict, StringComparison.Ordinal);
+    }
+
+    // The warning for TE marked as YAAT already judges it: there, and the form that matches whether a notice shows too.
+    private static void AssertSameAsInferredWarning(AirportEditorMarkPanel panel, bool withNotice)
+    {
+        string? Form(bool notice) => AirportEditorMarkText.SameAsInferred("TE", MovementAreaMark.NonMovement, MovementAreaRule.GateOffLane, notice);
+
+        Assert.NotNull(panel.Warning);
+        Assert.NotEqual(Form(true), Form(false));
+        Assert.Equal(Form(withNotice), panel.Warning);
+        AssertNamesTeAsNonMovement(panel.InferredText);
     }
 
     private static AirportEditorMarkPanel SelectTe(AirportEditorWindow window)

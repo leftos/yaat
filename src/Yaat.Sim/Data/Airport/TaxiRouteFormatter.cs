@@ -228,7 +228,13 @@ public static class TaxiRouteFormatter
         && !namedRunways.Any(lead.Segment.Edge.Edge.MatchesRunway);
 
     /// <summary>The runway designators of a runway centreline name without its "RWY" prefix (<c>"RWY10L/28R"</c> → <c>"10L/28R"</c>).</summary>
-    internal static string RunwayDesignators(string name) => IsRunwayName(name) ? RunwayCenterlineName(name)[3..] : name;
+    public static string RunwayDesignators(string name) => IsRunwayName(name) ? RunwayCenterlineName(name)[3..] : name;
+
+    /// <summary>The single names in an edge's name, which a junction writes joined (<c>"W - W6"</c> → <c>W</c>, <c>W6</c>).</summary>
+    /// <param name="name">The edge's name.</param>
+    /// <returns>The names in the order written; none for an empty name.</returns>
+    public static IReadOnlyList<string> NameMembers(string name) =>
+        name.Split(" - ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>True for the internal combined runway-centerline name (<c>"RWY28R/10L"</c>).</summary>
     internal static bool IsRunwayName(string name) => name.StartsWith("RWY", StringComparison.OrdinalIgnoreCase);

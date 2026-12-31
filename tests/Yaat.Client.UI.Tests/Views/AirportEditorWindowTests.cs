@@ -315,7 +315,7 @@ public partial class AirportEditorWindowTests
             Press(window, canvas, at, MouseButton.Right);
 
             Assert.Equal(target.FeatureIndex, window.ViewModel.SelectedFeatureIndex);
-            Assert.Equal(["Zoom to feature", "Copy coordinates", "-", "Fit to airport", "-", "Delete"], Labels(canvas.ActiveContextMenu!));
+            Assert.Equal(["Zoom to feature", "Copy coordinates", "-", "Fit to airport", "-", "Delete feature"], Labels(canvas.ActiveContextMenu!));
             canvas.ActiveContextMenu!.Close();
             MainWindowHost.Pump();
 
@@ -323,7 +323,7 @@ public partial class AirportEditorWindowTests
 
             Assert.Null(window.ViewModel.SelectedFeatureIndex);
             Assert.Equal(
-                ["Copy coordinates", "-", "Fit to airport", "-", "Add Parking Here", "Add Spot Here", "Add Helipad Here"],
+                ["Copy coordinates", "-", "Fit to airport", "-", "Add parking here", "Add spot here", "Add helipad here"],
                 Labels(canvas.ActiveContextMenu!)
             );
             canvas.ActiveContextMenu!.Close();
@@ -819,12 +819,12 @@ public partial class AirportEditorWindowTests
                 "-",
                 "Fit to airport",
                 "-",
-                "Insert Vertex Here",
-                "Split Taxiway Here",
-                "Delete",
+                "Insert vertex here",
+                "Split taxiway here",
+                "Delete feature",
             ];
             Assert.Equal(expected, Labels(canvas.ActiveContextMenu!));
-            ClickItem(canvas.ActiveContextMenu!, "Insert Vertex Here");
+            ClickItem(canvas.ActiveContextMenu!, "Insert vertex here");
 
             MapFeature inserted = window.ViewModel.Document!.Features[feature];
             Assert.Equal(taxiway.Coordinates.Length + 1, inserted.Coordinates.Length);
@@ -836,7 +836,7 @@ public partial class AirportEditorWindowTests
             Assert.Same(opened, window.ViewModel.Document);
 
             Press(window, canvas, at, MouseButton.Right);
-            ClickItem(canvas.ActiveContextMenu!, "Split Taxiway Here");
+            ClickItem(canvas.ActiveContextMenu!, "Split taxiway here");
 
             Assert.Equal(opened.Features.Count + 1, window.ViewModel.Document!.Features.Count);
             Assert.Equal(feature, window.ViewModel.SelectedFeatureIndex);
@@ -877,14 +877,14 @@ public partial class AirportEditorWindowTests
                 "-",
                 "Fit to airport",
                 "-",
-                "Delete Vertex",
-                "Split Taxiway Here",
-                "Delete",
+                "Delete vertex",
+                "Split taxiway here",
+                "Delete feature",
             ];
             Assert.Equal(expected, Labels(canvas.ActiveContextMenu!));
-            Assert.True(Item(canvas.ActiveContextMenu!, "Delete Vertex").IsEnabled);
-            Assert.True(Item(canvas.ActiveContextMenu!, "Split Taxiway Here").IsEnabled);
-            ClickItem(canvas.ActiveContextMenu!, "Split Taxiway Here");
+            Assert.True(Item(canvas.ActiveContextMenu!, "Delete vertex").IsEnabled);
+            Assert.True(Item(canvas.ActiveContextMenu!, "Split taxiway here").IsEnabled);
+            ClickItem(canvas.ActiveContextMenu!, "Split taxiway here");
 
             Assert.Equal(opened.Features.Count + 1, window.ViewModel.Document!.Features.Count);
             Assert.Equal(vertex.FeatureIndex, window.ViewModel.SelectedFeatureIndex);
@@ -896,7 +896,7 @@ public partial class AirportEditorWindowTests
             Press(window, canvas, at, MouseButton.Left);
             Press(window, canvas, at, MouseButton.Left);
             Press(window, canvas, at, MouseButton.Right);
-            ClickItem(canvas.ActiveContextMenu!, "Delete Vertex");
+            ClickItem(canvas.ActiveContextMenu!, "Delete vertex");
 
             Assert.Equal(count - 1, window.ViewModel.Document!.Features[vertex.FeatureIndex].Coordinates.Length);
             Assert.Equal("Undo Delete vertex", window.ViewModel.UndoDescription);
@@ -911,8 +911,8 @@ public partial class AirportEditorWindowTests
             Press(window, canvas, endAt, MouseButton.Right);
 
             Assert.Equal(end, canvas.Selection);
-            Assert.False(Item(canvas.ActiveContextMenu!, "Split Taxiway Here").IsEnabled);
-            ClickItem(canvas.ActiveContextMenu!, "Delete");
+            Assert.False(Item(canvas.ActiveContextMenu!, "Split taxiway here").IsEnabled);
+            ClickItem(canvas.ActiveContextMenu!, "Delete feature");
 
             Assert.Equal(opened.Features.Count - 1, window.ViewModel.Document!.Features.Count);
             Assert.Equal("Undo Delete feature", window.ViewModel.UndoDescription);
@@ -1163,12 +1163,12 @@ public partial class AirportEditorWindowTests
                 "-",
                 "Fit to airport",
                 "-",
-                "Delete Vertex",
-                "Split Taxiway Here",
-                "Delete",
+                "Delete vertex",
+                "Split taxiway here",
+                "Delete feature",
             ];
             Assert.Equal(expected, Labels(canvas.ActiveContextMenu!));
-            Assert.False(Item(canvas.ActiveContextMenu!, "Split Taxiway Here").IsEnabled);
+            Assert.False(Item(canvas.ActiveContextMenu!, "Split taxiway here").IsEnabled);
             canvas.ActiveContextMenu!.Close();
             MainWindowHost.Pump();
         }
@@ -1192,7 +1192,7 @@ public partial class AirportEditorWindowTests
             Press(window, canvas, at, MouseButton.Right);
 
             Assert.Equal(
-                ["Zoom to feature", "Copy coordinates", "-", "Fit to airport", "-", "Insert Vertex Here", "Delete"],
+                ["Zoom to feature", "Copy coordinates", "-", "Fit to airport", "-", "Insert vertex here", "Delete feature"],
                 Labels(canvas.ActiveContextMenu!)
             );
             canvas.ActiveContextMenu!.Close();
@@ -1225,7 +1225,7 @@ public partial class AirportEditorWindowTests
             Press(window, canvas, at, MouseButton.Right);
 
             Assert.Equal(first, canvas.Selection);
-            Assert.False(Item(canvas.ActiveContextMenu!, "Delete Vertex").IsEnabled);
+            Assert.False(Item(canvas.ActiveContextMenu!, "Delete vertex").IsEnabled);
             canvas.ActiveContextMenu!.Close();
             MainWindowHost.Pump();
         }

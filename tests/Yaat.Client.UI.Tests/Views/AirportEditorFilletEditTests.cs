@@ -98,13 +98,37 @@ public class AirportEditorFilletEditTests
             Assert.True(await window.ViewModel.WriteSidecarNowAsync());
 
             Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("\"RAMP\"", StringComparison.Ordinal));
-            Assert.EndsWith(" Left out 1 rejected fillet override(s): RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
+            Assert.EndsWith(" 1 rejected fillet override: RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
         }
         finally
         {
             window.Close();
             Directory.Delete(checkout, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(1, "override", "A/B")]
+    [InlineData(2, "overrides", "A/B, A/B")]
+    public void LeftOutText_CountsTheRejectedOverrides(int count, string noun, string pairs)
+    {
+        var rejected = new CornerFilletOverride(
+            37.72,
+            -122.22,
+            "A",
+            "B",
+            0.0,
+            90.0,
+            Suppress: true,
+            RadiusFt: null,
+            Force: false,
+            TangentAFt: null,
+            TangentBFt: null
+        );
+
+        string text = AirportEditorViewModel.LeftOutText([.. Enumerable.Repeat(rejected, count)]);
+
+        Assert.EndsWith($" {count} rejected fillet {noun}: {pairs}.", text, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -122,7 +146,7 @@ public class AirportEditorFilletEditTests
             Assert.True(await window.ViewModel.WriteSidecarNowAsync());
 
             Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("\"RAMP\"", StringComparison.Ordinal));
-            Assert.EndsWith(" Left out 1 rejected fillet override(s): RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
+            Assert.EndsWith(" 1 rejected fillet override: RAMP/RAMP.", window.ViewModel.StatusText, StringComparison.Ordinal);
         }
         finally
         {
@@ -164,11 +188,7 @@ public class AirportEditorFilletEditTests
             Assert.True(await window.ViewModel.WriteSidecarNowAsync());
 
             Assert.False(File.Exists(sidecar) && File.ReadAllText(sidecar).Contains("cornerFillets", StringComparison.Ordinal));
-            Assert.EndsWith(
-                " Fillet overrides not written: the last check of the map failed.",
-                window.ViewModel.StatusText,
-                StringComparison.Ordinal
-            );
+            Assert.EndsWith(AirportEditorViewModel.FilletsNotWrittenText, window.ViewModel.StatusText, StringComparison.Ordinal);
         }
         finally
         {

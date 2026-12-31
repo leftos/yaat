@@ -31,7 +31,7 @@ public abstract record AirportMapOpenOutcome
 
     /// <summary>The map opened.</summary>
     /// <param name="Document">The map read.</param>
-    /// <param name="SourceLabel">Where it came from: <c>{FAA} (vNAS cache)</c>, or the file's path.</param>
+    /// <param name="SourceLabel">Where it came from: <c>{FAA} (vNAS)</c>, or the file's path.</param>
     /// <param name="CachedCopy">Why the map is the cache's copy, or <see cref="CachedCopyReason.None"/>.</param>
     /// <param name="FaaCode">The airport's FAA code for a map from the vNAS cache; null for a file.</param>
     /// <param name="SkippedCommentLines">How many comment lines the map's text held, which the read skipped and an export does not keep.</param>
@@ -51,7 +51,7 @@ public abstract record AirportMapOpenOutcome
         private string OpenedText() =>
             CachedCopy switch
             {
-                CachedCopyReason.Offline => "vNAS not reachable; showing the cached copy.",
+                CachedCopyReason.Offline => "Could not reach vNAS; showing the cached copy.",
                 CachedCopyReason.NoLongerListed => $"vNAS no longer lists {FaaCode}; showing the cached copy.",
                 _ => $"Opened {SourceLabel}: {Document.Features.Count} features.",
             };
@@ -92,7 +92,7 @@ public abstract record AirportMapOpenOutcome
     public sealed record Unreachable(string FaaCode) : Failed
     {
         /// <inheritdoc />
-        public override string Message => $"Couldn't reach vNAS for {FaaCode}, and no copy is cached.";
+        public override string Message => $"Could not reach vNAS for {FaaCode}, and no copy is cached.";
     }
 
     /// <summary>The file does not exist.</summary>
@@ -117,7 +117,7 @@ public abstract record AirportMapOpenOutcome
     public sealed record Unreadable(string Path, string ReaderMessage) : Failed
     {
         /// <inheritdoc />
-        public override string Message => $"Couldn't read {Path}: {ReaderMessage}";
+        public override string Message => $"Could not read {Path}: {ReaderMessage}";
     }
 
     /// <summary>The folder holds no <c>.geojson</c> file.</summary>
@@ -227,7 +227,7 @@ public sealed class AirportMapSourceLoader(AirportLayoutDownloader downloader)
     private async Task<AirportMapOpenOutcome> FetchAsync(string faaCode, CancellationToken cancellationToken)
     {
         string cachePath = _downloader.GetCachePath(faaCode);
-        string label = $"{faaCode} (vNAS cache)";
+        string label = $"{faaCode} (vNAS)";
         HttpCacheResult result;
         try
         {

@@ -138,7 +138,7 @@ public sealed partial class AirportEditorViewModel
         return wasSet;
     }
 
-    // An orphan row's Centre on button centres the map on the override's saved apex.
+    // An orphan row's Show on map button centers the map on the override's saved apex.
     [RelayCommand]
     private void CenterOnOrphan(AirportEditorOrphanRow? row)
     {
@@ -167,7 +167,7 @@ public sealed partial class AirportEditorViewModel
     private IReadOnlyList<CornerFilletEdit> FilletEdits() => CornerFilletEdit.Between(_filletBaseline.Entries, _filletDraft.Entries);
 
     /// <summary>What the status line adds after a write that left every fillet override out for a failed check.</summary>
-    public const string FilletsNotWrittenText = " Fillet overrides not written: the last check of the map failed.";
+    public const string FilletsNotWrittenText = " Fillet overrides were not written: YAAT could not check the map. Fix its errors, then write again.";
 
     // The edits Write sidecar writes and what the status line adds about the ones it left out. Only a check of the current
     // map and draft that did not fail can judge them: then every edit whose override that report rejected is left out (the
@@ -198,10 +198,10 @@ public sealed partial class AirportEditorViewModel
         (!_filletRunFailed) && (_filletRun is { } run) && ReferenceEquals(run.Document, Document) && ReferenceEquals(run.CornerFillets, _filletDraft);
 
     // What the status line adds after a write that left rejected overrides out, or "" when it left none.
-    private static string LeftOutText(List<CornerFilletOverride> leftOut) =>
-        leftOut.Count == 0
-            ? ""
-            : $" Left out {leftOut.Count} rejected fillet override(s): {string.Join(", ", leftOut.Select(o => $"{o.TaxiwayA}/{o.TaxiwayB}"))}.";
+    internal static string LeftOutText(List<CornerFilletOverride> leftOut) =>
+        leftOut.Count == 0 ? "" : $" Left out {leftOut.Count} rejected fillet {(leftOut.Count == 1 ? "override" : "overrides")}: {Pairs(leftOut)}.";
+
+    private static string Pairs(List<CornerFilletOverride> overrides) => string.Join(", ", overrides.Select(o => $"{o.TaxiwayA}/{o.TaxiwayB}"));
 
     /// <summary>
     /// Gets the force probes of the latest report, by corner: why forcing the corner would be refused, or null when it would
@@ -552,7 +552,7 @@ public sealed partial class AirportEditorViewModel
 
     /// <summary>Forces a fillet at the selected corner, or stops forcing it, as one undo step.</summary>
     /// <param name="force">True to force the fillet.</param>
-    public void SetCornerForce(bool force) => EditSelectedCorner(force ? "Force fillet" : "Unforce fillet", e => e with { Force = force });
+    public void SetCornerForce(bool force) => EditSelectedCorner(force ? "Force fillet" : "Stop forcing fillet", e => e with { Force = force });
 
     /// <summary>
     /// Pins both of the selected corner's tangent points, or clears both pins, as one undo step. The sidecar keeps the pins

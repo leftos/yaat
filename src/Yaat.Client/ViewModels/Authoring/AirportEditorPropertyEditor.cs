@@ -62,8 +62,8 @@ public static class AirportEditorPropertyValues
     private const string Name = "name";
     private const string Heading = "heading";
     private const string Circular = "circular";
-    private const string ThresholdError = "threshold is two distances in feet, end 1 - end 2 (e.g. 0 - 957)";
-    private const string NoTurnoffError = "noTurnoff is two lists of taxiway names ([[\"A\"], [\"B\"]])";
+    private const string ThresholdError = "threshold must be two distances in feet, end 1 - end 2 (e.g. 0 - 957)";
+    private const string NoTurnoffError = "noTurnoff must be two lists of taxiway names, such as [[\"A\"], [\"B\"]]";
 
     private static readonly HashSet<string> RunwayKeys = new(
         ["threshold", "turnoff", "noTurnoff", "holdShortDistance", "patternSize", "patternAltitude"],
@@ -77,11 +77,11 @@ public static class AirportEditorPropertyValues
     private static readonly Dictionary<string, Func<string, string, Parsed>> Parsers = new(StringComparer.OrdinalIgnoreCase)
     {
         [Name] = (_, text) => (text.Length > 0) ? new(JsonValue.Create(text), null) : Refused("A name cannot be empty"),
-        [Heading] = (_, text) => HeadingNode(text) is { } heading ? new(heading, null) : Refused("heading is a whole number from 0 to 360"),
+        [Heading] = (_, text) => HeadingNode(text) is { } heading ? new(heading, null) : Refused("heading must be a whole number from 0 to 360"),
         [Circular] = (_, text) =>
-            bool.TryParse(text, out bool circular) ? new(JsonValue.Create(circular), null) : Refused("circular is true or false"),
+            bool.TryParse(text, out bool circular) ? new(JsonValue.Create(circular), null) : Refused("circular must be true or false"),
         ["threshold"] = (_, text) => ThresholdText(text) is { } threshold ? new(JsonValue.Create(threshold), null) : Refused(ThresholdError),
-        ["turnoff"] = (_, text) => TurnoffNode(text) is { } side ? new(side, null) : Refused("turnoff is left or right"),
+        ["turnoff"] = (_, text) => TurnoffNode(text) is { } side ? new(side, null) : Refused("turnoff must be left or right"),
         ["noTurnoff"] = (_, text) => NoTurnoffNode(text) is { } lists ? new(lists, null) : Refused(NoTurnoffError),
         ["holdShortDistance"] = ParseNumber,
         ["patternSize"] = ParseNumber,
