@@ -47,6 +47,7 @@ public sealed class GroundPhaseConvention
             "RouteCrossings.cs",
             "RunwayTailClearance.cs",
             "StationaryHolds.cs",
+            "TailWalk.cs",
             "TaxiPathTraffic.cs",
             "TurnAboutFit.cs",
         };

@@ -43,7 +43,7 @@ Paths are under `src/Yaat.Sim/` unless given in full. Short names:
 **Segments:** `lead (aircraft → E)` + `out (E → n1 … → V)` + `back (V → … n1 → E)` + `onward (from E)`.
 
 - **lead**: the ordinary resolution of a synthetic path `#E` from the aircraft's pose. It reuses start picking, the approach leg and resuming mid-curve (GCH:1204-1216). It is empty once the centre is past E.
-- **out**: the crossing's tail walk. `WalkAhead`, `AppendWalkedPath`, `CutStraight` and `AppendShapedCut` (CRP:1683-1929) already build whole edges plus one cut leg to a `VirtualNode`, clamped short of another runway's bar (CRP:1650-1676). They are private, so brief 1 extracts them.
+- **out**: the crossing's tail walk. `WalkAhead`, `AppendWalkedPath`, `CutStraight` and `AppendShapedCut` (`Phases/Ground/TailWalk.cs`) already build whole edges plus one cut leg to a `VirtualNode`, clamped short of another runway's bar (`TailWalk.Append`).
 - **back**: the same nodes reversed. Its first leg, V → last real node, is made with `VirtualNode.CreateSegment` and carries the taxiway's name.
 - **onward**: the TAXI resolved for a stand-in aircraft at V, already turned about and in `HoldingInPositionPhase`. This gives what the sim would answer there, so bars, HS, destinations and pair refusals need no second set of rules.
 

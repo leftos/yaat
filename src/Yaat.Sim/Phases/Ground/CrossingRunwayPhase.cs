@@ -33,9 +33,6 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
     private const double LogIntervalSeconds = 3.0;
 
-    /// <summary>The largest turn (degrees) the layout tail-clearance walk takes from the segment it came along.</summary>
-    private const double MaxTailWalkTurnDeg = 45.0;
-
     private readonly int _approachNodeId = approachNodeId;
     private readonly int _targetNodeId = targetNodeId;
     private readonly string? _runwayId = runwayId;
@@ -1119,7 +1116,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// Slice the source route (own path, else <see cref="AircraftGroundState.AssignedTaxiRoute"/>) between the entry- and
     /// exit-side hold-short nodes, extend it past the exit for tail clearance, and hand the result to a new
     /// <see cref="GroundNavigator"/>. The extension runs ½ aircraft length along the route's own onward segments when it has
-    /// any, else a straight-ahead walk on the layout (<see cref="AppendLayoutTailClearance"/>) for ½ length plus
+    /// any, else a straight-ahead walk on the layout (<see cref="TailWalk.Append"/>) for ½ length plus
     /// <see cref="RunwayTailClearance.MarginFt"/>. Idempotent — only builds the navigator once per phase instance, until a re-plan
     /// (<paramref name="replan"/>, <see cref="EndAtRest"/>) tears it down; a re-plan's navigator drops a playback the re-planned slice
     /// no longer has the segment for quietly (<see cref="GroundNavigator.ForReplan"/>).
@@ -1417,7 +1414,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// <summary>
     /// The tail-clearance extension ½ an aircraft length past the exit node so the tail clears the runway, along the
     /// route's own onward segments when it has any, else a straight-ahead walk on the layout
-    /// (<see cref="AppendLayoutTailClearance"/>). The route's own segments come first because the graph's straightest
+    /// (<see cref="TailWalk.Append"/>). The route's own segments come first because the graph's straightest
     /// continuation leaves the painted line wherever the route turns right after the crossing (SFO G → B across 01L/19R: a
     /// 121 ft straight extension along G ran ~55 ft wide of the fillet the aircraft was about to fly). A straight segment the
     /// ½-length boundary falls inside is cut at the exact distance with a virtual node; an arc (or a straight carrying shape
@@ -1520,7 +1517,8 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// The stop (route ft) a crossing that ends at rest (<see cref="EndAtRest"/>) never drives its tail clearance past: the nearer of
     /// the first binding stop past the exit (<see cref="FindOnwardStop"/>) and the point where the nose, ½ the aircraft's
     /// <paramref name="lengthFt"/> ahead, is <see cref="GroundNavigator.SetBackStopMarginFt"/> short of the first hold-short bar from
-    /// the exit node on of a runway other than <paramref name="crossed"/> (<see cref="IsOtherRunwaysBar"/>), cleared or not. The reach past the exit
+    /// the exit node on of a runway other than <paramref name="crossed"/> (<see cref="TailWalk.IsOtherRunwaysBar"/>), cleared or not.
+    /// The reach past the exit
     /// (<see cref="TailReachFt"/>) bounds it too. The crossing makes its best effort to clear the crossed runway, but its nose never
     /// passes another runway's hold bar: a type that fits between the bars ends clear of both, and one too long rests with its
     /// nose short of the next runway's bar and its tail over the crossed runway (owner ruling). Returns the stop and the other
@@ -1532,13 +1530,13 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         GroundNode? onwardBar =
             (onward.Bar is not null)
             && (route.Segments[onward.BarSegmentIndex].Edge.ToNode is { Type: GroundNodeType.RunwayHoldShort } onwardNode)
-            && ((crossed is not { } onwardCrossed) || IsOtherRunwaysBar(onwardNode, onwardCrossed))
+            && ((crossed is not { } onwardCrossed) || TailWalk.IsOtherRunwaysBar(onwardNode, onwardCrossed))
                 ? onwardNode
                 : null;
         var stop = new EndingStop(onward.StopRouteFt, onwardBar);
         if (crossed is { } crossedRunway)
         {
-            int barIndex = route.Segments.FindIndex(exitIdx, s => IsOtherRunwaysBar(s.Edge.ToNode, crossedRunway));
+            int barIndex = route.Segments.FindIndex(exitIdx, s => TailWalk.IsOtherRunwaysBar(s.Edge.ToNode, crossedRunway));
             double barStopFt =
                 (barIndex >= 0)
                     ? route.PrefixDistanceFt(barIndex + 1) - (lengthFt / 2.0) - GroundNavigator.SetBackStopMarginFt
@@ -1562,7 +1560,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// <summary>
     /// The tail-clearance segments <paramref name="tail"/> describes: its whole onward segments, then its straight cut, or,
     /// when every whole segment fit inside the ½ length and the route ran out past the crossed runway's far bar, the layout
-    /// walk for what is left (<see cref="AppendLayoutTailClearance"/>). The walk is a pure function of the route and the
+    /// walk for what is left (<see cref="TailWalk.Append"/>). The walk is a pure function of the route and the
     /// layout, so it is built again rather than stored. Returns the segments and the other runway's bar the walk cut its end short of,
     /// null when it cut at none.
     /// </summary>
@@ -1594,7 +1592,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         if (tail.CutFt > 0.0)
         {
             TaxiRouteSegment cut = route.Segments[nextIdx];
-            segments.Add(CutStraight(cut.Edge, tail.CutFt / GeoMath.FeetPerNm, cut.TaxiwayName));
+            segments.Add(TailWalk.CutStraight(cut.Edge, tail.CutFt / GeoMath.FeetPerNm, cut.TaxiwayName));
             return (segments, null);
         }
 
@@ -1609,7 +1607,18 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         {
             // A crossing that ends at rest has the margin in its reach already (TailReachFt).
             double walkNm = spec.EndsAtRest ? remainingNm : remainingNm + (RunwayTailClearance.MarginFt / GeoMath.FeetPerNm);
-            return (segments, AppendLayoutTailClearance(ctx, route.Segments[^1].Edge, walkNm, spec.CrossedRunway ?? crossed, segments));
+            var walk = new TailWalkInput(
+                layout,
+                route.Segments[^1].Edge,
+                walkNm,
+                AircraftLength.ResolveFt(ctx.Aircraft.AircraftType),
+                spec.CrossedRunway ?? crossed,
+                ctx.Aircraft.Phases?.RequestedExit?.Taxiway,
+                ctx.Aircraft.Phases?.AssignedRunway?.Designator,
+                ctx.Aircraft.Callsign,
+                Log
+            );
+            return (segments, TailWalk.Append(walk, segments));
         }
 
         return (segments, null);
@@ -1630,309 +1639,6 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         )
             ? crossed
             : null;
-
-    /// <summary>
-    /// Extend <paramref name="slice"/> from the end of <paramref name="arrivedOn"/> along the layout straight ahead for
-    /// <paramref name="remainingNm"/>, so the tail ends <see cref="RunwayTailClearance.MarginFt"/> past the far bar
-    /// (the YAAT-905 bare-crossing end's distance). Each step takes the edge whose whole heading change (to its start and
-    /// to its end bearing) from the one arrived along is least, up to <see cref="MaxTailWalkTurnDeg"/>, never a runway edge
-    /// except, for a crossing along the runway an exit put the aircraft onto, that runway's centreline
-    /// (<see cref="ExitRunwayCentrelineWalked"/>).
-    /// A straight the remaining distance falls inside is cut at it: a plain straight at the exact distance, a straight
-    /// with shape points along its shape points (measured along them); an arc is taken whole. The walk stops short, leaving
-    /// the aircraft where it is, rather than drive to a runway centerline node, or where no edge qualifies. It never ends with
-    /// the nose, ½ the aircraft's length on along the walked path, past another runway's hold-short bar: it is cut that far and
-    /// <see cref="GroundNavigator.SetBackStopMarginFt"/> more short of the bar, to nothing when that falls before its start, and an
-    /// arc that would carry the nose past that point is not
-    /// taken. The extra segments live only in the crossing's slice, never in the aircraft's route, so the slice is still
-    /// recomputable from route, layout and length. Returns the other runway's bar the end was cut short of, null when none was.
-    /// </summary>
-    private static GroundNode? AppendLayoutTailClearance(
-        PhaseContext ctx,
-        DirectionalEdge arrivedOn,
-        double remainingNm,
-        RunwayIdentifier crossed,
-        List<TaxiRouteSegment> slice
-    )
-    {
-        double halfLengthNm = (AircraftLength.ResolveFt(ctx.Aircraft.AircraftType) / 2.0) / GeoMath.FeetPerNm;
-        TailWalk walk = WalkAhead(ctx, arrivedOn, remainingNm, halfLengthNm, crossed);
-        double endNm = walk.EndNm;
-        double noseLimitNm = double.PositiveInfinity;
-        GroundNode? cutAtBar = null;
-        if ((walk.Bar is { } bar) && (walk.BarNm is { } barNm))
-        {
-            noseLimitNm = barNm - halfLengthNm - (GroundNavigator.SetBackStopMarginFt / GeoMath.FeetPerNm);
-            if (noseLimitNm < endNm)
-            {
-                LogTailWalkBarStop(ctx, bar, remainingNm - Math.Max(0.0, noseLimitNm));
-                endNm = noseLimitNm;
-                cutAtBar = bar;
-            }
-        }
-
-        AppendWalkedPath(walk.Path, endNm, noseLimitNm, slice);
-        return cutAtBar;
-    }
-
-    /// <summary>
-    /// A layout walk past the far bar (<see cref="WalkAhead"/>): the edges walked, how far along them the walk ends (its reach,
-    /// or a stop node short of it), and the first hold-short bar of another runway it met, if any, with its distance along them
-    /// (null when it met none).
-    /// </summary>
-    private sealed record TailWalk(List<DirectionalEdge> Path, double EndNm, GroundNode? Bar, double? BarNm);
-
-    /// <summary>
-    /// Walks the layout straight ahead from the end of <paramref name="arrivedOn"/> (<see cref="StraightestContinuation"/>) as far
-    /// as the walk's reach, <paramref name="remainingNm"/>, and the nose <paramref name="halfLengthNm"/> beyond it, stopping at the
-    /// first hold-short bar of a runway other than <paramref name="crossed"/> (<see cref="IsOtherRunwaysBar"/>), before an edge to a
-    /// runway centerline node, and where no edge qualifies. A stop short of the reach ends the walk there, with a warning.
-    /// </summary>
-    private static TailWalk WalkAhead(PhaseContext ctx, DirectionalEdge arrivedOn, double remainingNm, double halfLengthNm, RunwayIdentifier crossed)
-    {
-        List<DirectionalEdge> path = [];
-        double alongNm = 0.0;
-        string? exitRunway = ExitRunwayCentrelineWalked(ctx, arrivedOn);
-        while (alongNm < (remainingNm + halfLengthNm))
-        {
-            GroundNode node = arrivedOn.ToNode;
-            DirectionalEdge? next = StraightestContinuation(node, arrivedOn, exitRunway);
-            if ((next is null) || StopsAtRunwayCentreline(next, exitRunway))
-            {
-                if (alongNm < remainingNm)
-                {
-                    LogTailWalkStop(ctx, node, remainingNm - alongNm, WalkStopReason(node, next));
-                }
-
-                return new TailWalk(path, Math.Min(alongNm, remainingNm), null, null);
-            }
-
-            path.Add(next);
-            alongNm += WalkLengthNm(next);
-            if (IsOtherRunwaysBar(next.ToNode, crossed))
-            {
-                return new TailWalk(path, remainingNm, next.ToNode, alongNm);
-            }
-
-            arrivedOn = next;
-        }
-
-        return new TailWalk(path, remainingNm, null, null);
-    }
-
-    /// <summary>
-    /// Why the layout walk stops at <paramref name="node"/>: no edge qualifies there, or <paramref name="next"/> leads onto a runway.
-    /// </summary>
-    private static string WalkStopReason(GroundNode node, DirectionalEdge? next) =>
-        next is not null ? $"the next node #{next.ToNodeId} is on a runway centerline"
-        : VirtualNode.IsVirtualNode(node) ? "the route ends off the graph"
-        : $"no edge within {MaxTailWalkTurnDeg:F0}° of straight ahead";
-
-    /// <summary>
-    /// Appends <paramref name="path"/> to <paramref name="slice"/> up to <paramref name="endNm"/> along it, cutting the edge the end
-    /// falls inside (<see cref="AppendWalkCut"/>), except an arc, taken whole, whose end lies past <paramref name="noseLimitNm"/>.
-    /// Appends nothing when <paramref name="endNm"/> is not past the start.
-    /// </summary>
-    private static void AppendWalkedPath(List<DirectionalEdge> path, double endNm, double noseLimitNm, List<TaxiRouteSegment> slice)
-    {
-        double doneNm = 0.0;
-        foreach (DirectionalEdge edge in path)
-        {
-            if (doneNm >= endNm)
-            {
-                return;
-            }
-
-            double lengthNm = WalkLengthNm(edge);
-            if (lengthNm > (endNm - doneNm))
-            {
-                if ((edge.Edge is GroundEdge) || ((doneNm + lengthNm) <= noseLimitNm))
-                {
-                    AppendWalkCut(edge, endNm - doneNm, slice);
-                }
-
-                return;
-            }
-
-            slice.Add(new TaxiRouteSegment { TaxiwayName = edge.TaxiwayName, Edge = edge });
-            doneNm += lengthNm;
-        }
-    }
-
-    /// <summary>
-    /// The edge out of <paramref name="node"/> whose whole heading change from <paramref name="arrivedOn"/>'s arrival bearing is
-    /// least, if that change is at most <see cref="MaxTailWalkTurnDeg"/>; never the edge arrived along, never a runway edge
-    /// except <paramref name="exitRunway"/>'s centreline (<see cref="ExitRunwayCentrelineWalked"/>). An
-    /// edge's change is the larger of the turns to its departure and to its arrival bearing: a fillet starts tangent to its
-    /// taxiway, so its initial bearing alone ties it with the straight edge it leaves and hides the turn it ends in. An exact
-    /// tie goes to the edge whose far node has the lower id, so the choice never depends on edge order between different end
-    /// nodes.
-    /// </summary>
-    private static DirectionalEdge? StraightestContinuation(GroundNode node, DirectionalEdge arrivedOn, string? exitRunway)
-    {
-        DirectionalEdge? best = null;
-        double bestTurnDeg = MaxTailWalkTurnDeg;
-        foreach (IGroundEdge edge in node.Edges)
-        {
-            if (ReferenceEquals(edge, arrivedOn.Edge) || !MayFollow(edge, exitRunway))
-            {
-                continue;
-            }
-
-            DirectionalEdge candidate = edge.Directed(node, edge.OtherNode(node));
-            double turnDeg = Math.Max(
-                GeoMath.AbsBearingDifference(arrivedOn.ArrivalBearing, candidate.DepartureBearing),
-                GeoMath.AbsBearingDifference(arrivedOn.ArrivalBearing, candidate.ArrivalBearing)
-            );
-            bool better = (best is null) || (turnDeg < bestTurnDeg) || ((turnDeg == bestTurnDeg) && (candidate.ToNodeId < best.ToNodeId));
-            if ((turnDeg <= MaxTailWalkTurnDeg) && better)
-            {
-                best = candidate;
-                bestTurnDeg = turnDeg;
-            }
-        }
-
-        return best;
-    }
-
-    /// <summary>
-    /// The centreline of the runway an exit put the aircraft onto (<c>EXIT 1L</c>: <c>RWY01L/19R</c>, from
-    /// <see cref="PhaseList.RequestedExit"/>), when the crossing reached its far bar along that centreline: a crossing from a hold
-    /// on that runway after the exit, whose tail walk goes on along it. Null for every other crossing, whose tail walk never takes
-    /// a runway edge.
-    /// </summary>
-    private static string? ExitRunwayCentrelineWalked(PhaseContext ctx, DirectionalEdge arrivedOn) =>
-        (arrivedOn.Edge is GroundEdge { IsRunwayCenterline: true } arrived)
-        && (ctx.GroundLayout is { } layout)
-        && layout.TryGetExitRunwayCenterline(
-            ctx.Aircraft.Phases?.RequestedExit?.Taxiway,
-            ctx.Aircraft.Phases?.AssignedRunway?.Designator,
-            out string? centreline
-        )
-        && arrived.MatchesTaxiway(centreline)
-            ? centreline
-            : null;
-
-    /// <summary>
-    /// Whether the tail walk may take <paramref name="edge"/>: any non-runway edge, and a centreline edge of
-    /// <paramref name="exitRunway"/> (<see cref="ExitRunwayCentrelineWalked"/>).
-    /// </summary>
-    private static bool MayFollow(IGroundEdge edge, string? exitRunway) => !IsRunwayEdge(edge) || OnCentrelineOf(edge, exitRunway);
-
-    /// <summary>
-    /// Whether the walk stops at <paramref name="next"/>: a node on a runway centreline, unless it walks along
-    /// <paramref name="exitRunway"/>.
-    /// </summary>
-    private static bool StopsAtRunwayCentreline(DirectionalEdge next, string? exitRunway) =>
-        IsOnRunwayCenterline(next.ToNode) && !OnCentrelineOf(next.Edge, exitRunway);
-
-    /// <summary>Whether <paramref name="edge"/> is a centreline edge of <paramref name="centreline"/>; false with none.</summary>
-    private static bool OnCentrelineOf(IGroundEdge edge, string? centreline) =>
-        (centreline is not null) && (edge is GroundEdge { IsRunwayCenterline: true } runwayEdge) && runwayEdge.MatchesTaxiway(centreline);
-
-    /// <summary>An edge on a runway: a centerline segment, a <c>RWY…:link</c> crossing connector, or an arc onto either.</summary>
-    private static bool IsRunwayEdge(IGroundEdge edge) =>
-        edge switch
-        {
-            GroundArc arc => arc.TaxiwayNames.Any(static n => n.StartsWith("RWY", StringComparison.OrdinalIgnoreCase)),
-            _ => edge.TaxiwayName.StartsWith("RWY", StringComparison.OrdinalIgnoreCase),
-        };
-
-    /// <summary>Whether <paramref name="node"/> is a hold-short bar of a runway other than <paramref name="crossed"/>.</summary>
-    private static bool IsOtherRunwaysBar(GroundNode node, RunwayIdentifier crossed) =>
-        (node.Type == GroundNodeType.RunwayHoldShort) && !((node.RunwayId is { } runway) && runway.Equals(crossed));
-
-    /// <summary>Whether <paramref name="node"/> lies on a runway centerline, so the layout walk must never drive to it.</summary>
-    private static bool IsOnRunwayCenterline(GroundNode node) => node.Edges.Exists(static e => e.IsRunwayCenterline);
-
-    /// <summary>
-    /// How far the layout walk travels along <paramref name="edge"/>: a straight with shape points along its polyline, which is
-    /// longer than its node-to-node <see cref="DirectionalEdge.DistanceNm"/>; any other edge its <c>DistanceNm</c>.
-    /// </summary>
-    private static double WalkLengthNm(DirectionalEdge edge) =>
-        edge.Edge is GroundEdge { IntermediatePoints.Count: > 0 } shaped
-            ? PolylineNm(EdgeGeometry.PointsFrom(shaped, edge.FromNode))
-            : edge.DistanceNm;
-
-    private static double PolylineNm(List<LatLon> points)
-    {
-        double totalNm = 0;
-        for (int i = 1; i < points.Count; i++)
-        {
-            totalNm += GeoMath.DistanceNm(points[i - 1], points[i]);
-        }
-
-        return totalNm;
-    }
-
-    /// <summary>
-    /// Append the part of <paramref name="edge"/> the remaining distance covers: a plain straight cut at it, a straight with
-    /// shape points cut along its shape points, an arc whole.
-    /// </summary>
-    private static void AppendWalkCut(DirectionalEdge edge, double remainingNm, List<TaxiRouteSegment> slice)
-    {
-        switch (edge.Edge)
-        {
-            case GroundEdge { IntermediatePoints.Count: 0 }:
-                slice.Add(CutStraight(edge, remainingNm, edge.TaxiwayName));
-                return;
-            case GroundEdge shaped:
-                AppendShapedCut(shaped, edge, remainingNm, slice);
-                return;
-            default:
-                slice.Add(new TaxiRouteSegment { TaxiwayName = edge.TaxiwayName, Edge = edge });
-                return;
-        }
-    }
-
-    /// <summary>
-    /// Append <paramref name="edge"/> (a straight with shape points) cut <paramref name="remainingNm"/> along its shape points:
-    /// one virtual segment per shape-point leg up to the leg the distance ends in, then a virtual segment to the cut point on
-    /// that leg. The caller cuts only an edge whose polyline (<see cref="WalkLengthNm"/>) is longer than the distance, so the
-    /// last leg always holds the cut; a zero-length leg (a duplicated shape point) is skipped.
-    /// </summary>
-    private static void AppendShapedCut(GroundEdge shaped, DirectionalEdge edge, double remainingNm, List<TaxiRouteSegment> slice)
-    {
-        List<LatLon> points = EdgeGeometry.PointsFrom(shaped, edge.FromNode);
-        GroundNode from = edge.FromNode;
-        double leftNm = remainingNm;
-        for (int i = 1; i < points.Count; i++)
-        {
-            LatLon a = points[i - 1];
-            LatLon b = points[i];
-            double legNm = GeoMath.DistanceNm(a, b);
-            if (legNm <= 0)
-            {
-                continue;
-            }
-
-            if ((legNm >= leftNm) || (i == points.Count - 1))
-            {
-                (double lat, double lon) = GeoMath.ProjectPointRaw(a.Lat, a.Lon, GeoMath.BearingTo(a, b), Math.Min(leftNm, legNm));
-                slice.Add(VirtualNode.CreateSegment(from, VirtualNode.Create(lat, lon), edge.TaxiwayName));
-                return;
-            }
-
-            GroundNode shapePoint = VirtualNode.Create(b.Lat, b.Lon);
-            slice.Add(VirtualNode.CreateSegment(from, shapePoint, edge.TaxiwayName));
-            from = shapePoint;
-            leftNm -= legNm;
-        }
-    }
-
-    /// <summary>A virtual segment along the plain straight <paramref name="edge"/> from its start, <paramref name="remainingNm"/> long.</summary>
-    private static TaxiRouteSegment CutStraight(DirectionalEdge edge, double remainingNm, string taxiwayName)
-    {
-        GroundNode from = edge.FromNode;
-        (double lat, double lon) = GeoMath.ProjectPointRaw(from.Position.Lat, from.Position.Lon, edge.DepartureBearing, remainingNm);
-        return VirtualNode.CreateSegment(from, VirtualNode.Create(lat, lon), taxiwayName);
-    }
-
-    private static void LogTailWalkStop(PhaseContext ctx, GroundNode node, double remainingNm, string reason) =>
-        Log.CrossingTailClearanceWalkPastThe(ctx.Aircraft.Callsign, remainingNm * GeoMath.FeetPerNm, node.Id, reason);
-
-    private static void LogTailWalkBarStop(PhaseContext ctx, GroundNode bar, double remainingNm) =>
-        Log.CrossingTailClearanceWalkPastThe2(ctx.Aircraft.Callsign, remainingNm * GeoMath.FeetPerNm, bar.Id);
 
     /// <summary>
     /// Whether the ½-length tail-clearance extension must be suppressed, so the crossing ends at the exit
@@ -2271,16 +1977,4 @@ internal static partial class CrossingRunwayPhaseLog
             + "deciding it again"
     )]
     internal static partial void CrossingTheRestoredTailClearanceWhole(this ILogger logger, string callsign, int full, double cut);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short at node #{Node}: {Reason}"
-    )]
-    internal static partial void CrossingTailClearanceWalkPastThe(this ILogger logger, string callsign, double @short, int node, string reason);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "[Crossing] {Callsign}: tail-clearance walk past the far bar stopped {Short:F0} ft short of another runway's bar #{BarId}"
-    )]
-    internal static partial void CrossingTailClearanceWalkPastThe2(this ILogger logger, string callsign, double @short, int barId);
 }

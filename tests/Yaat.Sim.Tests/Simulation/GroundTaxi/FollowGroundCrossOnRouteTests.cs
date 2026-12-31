@@ -1107,7 +1107,7 @@ public class FollowGroundCrossOnRouteTests(ITestOutputHelper output) : FollowGro
     /// <summary>
     /// A <see cref="LongFollowerType"/> following on <see cref="LeaderAcrossF"/> with no taxi route of its own, held at 1L's bar on the
     /// trail and cleared across 1L alone, crosses over its own path, which ends at 1L's far bar, so its tail clearance walks the layout
-    /// on past that bar (<c>AppendLayoutTailClearance</c>). Held by a HOLD once the crossing is under way and released, it comes to
+    /// on past that bar (<c>TailWalk.Append</c>). Held by a HOLD once the crossing is under way and released, it comes to
     /// rest with its nose short of 1R's near bar and its tail inside 1L's holding position marking, so it holds as an occupant of 1L
     /// that reports holding short of 1R, not clear of 1L, and still refuses RES. A guard of the owner's ruling: "Never encroach —
     /// best effort to clear the crossed runway, but the nose never passes another runway's hold bar, cleared or not." Measured red
