@@ -77,13 +77,14 @@ equirectangular projection — valid because at TRACON scale (<120 nm) the disto
   through their prefs-apply. The Scope toolbar's discrete spinners (range/PTL/history/
   brightness) and the range-ring-size step gate through `ScrollStepAccumulator` instead, so a Mac trackpad's
   burst of small-delta events doesn't race them (#275).
-- `RotationDeg` — **set to the local magnetic declination** (east-positive) so the display is magnetic-north-up.
-  `ScopeCanvas` sets it from `MagneticDeclination.GetDeclination(centerLat, centerLon)` whenever
-  the center changes.
+- `RotationDeg` — which north is up: the local magnetic declination (east-positive) for magnetic north, 0 for true north.
+  `ScopeCanvas.RotationAt` (`ScopeCanvas.North.cs`) decides it for the Radar: 0 under the ERAM profile, whose CRC display is
+  never rotated, else `MagneticDeclination.GetDeclination` at the centre, under STARS and Mixed. It is applied whenever the
+  centre or the profile changes; a profile change turns the view about the same centre at the same zoom.
 
-Because the display is magnetic-north-up, any UI bearing (a fly-heading vector, a PTL) is in **magnetic** degrees and must
-round-trip through `MagneticDeclination.MagneticToTrue` / `TrueToMagnetic` before projecting, so the drawn angle matches
-the published bearing regardless of local declination. See `ScopeIntentPaths`' vector tail and the heading vector's `MagneticHeading`
+UI bearings (a fly-heading vector, a PTL, a measurement's label) are in **magnetic** degrees whichever north is up, so
+they are computed from positions and round-trip through `MagneticDeclination.MagneticToTrue` / `TrueToMagnetic` before
+projecting. A screen angle is never read as a heading, nor a heading drawn as a screen angle. See `ScopeIntentPaths`' vector tail and the heading vector's `MagneticHeading`
 (`ScopeHeadingVector.cs`).
 
 ### `DefaultPixelsPerDeg = 5000` is duplicated twice
@@ -202,8 +203,9 @@ An overlay can stay `IsUnsupported` while airborne below the floor until it auto
   exist to break the bidirectional feedback loop between the RANGE spinner, the bound center, and the live viewport.
   Mis-setting a guard causes an infinite pan/zoom oscillation. Initial fit is deferred until the canvas has pixel
   dimensions because the Radar tab can be laid out at 0×0 before it's shown.
-- **`RotationDeg` is magnetic declination; UI bearings are magnetic.** Round-trip every fly-heading vector / PTL through
-  `MagneticToTrue` / `TrueToMagnetic` before projecting, or vectors draw at the wrong angle in high-declination areas.
+- **`RotationDeg` depends on the profile; UI bearings are always magnetic.** Screen up is true north under ERAM and magnetic
+  north otherwise, so compute a heading from positions, and round-trip every fly-heading vector / PTL through
+  `MagneticToTrue` / `TrueToMagnetic` before projecting, or it is wrong by the declination.
 - **`FilterAircraft` is the one place visibility lives.** `ScopeCanvas.BuildFrame` calls it once and the hit tests read that frame. Change what's visible
   there, but preserve the draw-equals-hit-test symmetry (especially the #169 ground-bubble exception).
 - **The pointer ladder is order-sensitive.** Every rung of `ScopeCanvas.RunPressLadder` can end the press. Insert a new interactive mode at the

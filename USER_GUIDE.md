@@ -1308,7 +1308,7 @@ When weather is loaded, wind direction/speed and altimeter setting are displayed
 
 ![The Radar under the Mixed profile with the classic navy bar of tiles, video maps and range rings](docs/user-guide/img/radar-view.png)
 
-The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM or Mixed, with the datablock setting able to swap every datablock for EuroScope tags.
+The Radar shows video maps, target symbols, leader lines and datablocks in the look its profile picks: STARS, ERAM or Mixed, with the datablock setting able to swap every datablock for EuroScope tags. True north is up under the ERAM profile, and magnetic north under STARS and Mixed.
 
 The bar across the top of the Radar follows the room's Radar profile: under STARS it is the STARS DCB, under ERAM the ERAM Master Toolbar, and under Mixed the classic navy bar of tiles described further down. Picking a profile (PROFILE on any of the three bars, or `.scope profile <stars|eram|mixed>`) swaps the bar at once, and every Radar window follows the room's profile. The datablock setting (DATABLOCK on any of the three bars, or `.scope datablock <default|euroscope>`) changes the datablock and leaves the bar alone.
 

@@ -51,6 +51,7 @@
 - A TAXI repeated while an aircraft crosses a runway keeps that crossing, and names it, until its tail is past the far hold line.
 - Speech input takes "one zero thousand" as 10,000 feet, not 1,000, even when it is heard as "one zero zero zero".
 - Speech input understands phrases it used to miss, such as "squawk V F R", "clear for the approach" and "push back face southeast".
+- The ERAM Radar is drawn with true north up, as in CRC, instead of magnetic north; headings and bearings still read magnetic.
 
 ## v0.22.2-beta [2026/12/26]
 

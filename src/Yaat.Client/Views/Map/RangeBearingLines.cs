@@ -525,7 +525,7 @@ public static class RangeBearingLineResolver
         double distanceNm = GeoMath.DistanceNm(a.Position, b.Position);
         double trueBearing = GeoMath.BearingTo(a.Position, b.Position);
 
-        // Both views are magnetic-north-up, so the bearing is read as magnetic. Declination is taken at
+        // A bearing reads as magnetic whichever north the view has at the top. Declination is taken at
         // the origin end, which is where a controller would be reading the bearing from.
         double magnetic = MagneticDeclination.TrueToMagnetic(trueBearing, a.Position);
         int? minutes = RangeBearingLineFormatter.MinutesToGo(a.Track, b.Track, distanceNm);
