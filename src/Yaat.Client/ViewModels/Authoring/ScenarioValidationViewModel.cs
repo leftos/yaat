@@ -30,7 +30,7 @@ public sealed record ScenarioFieldIssue(ScenarioEditIssueSeverity Severity, stri
     public static ScenarioFieldIssue? Of(IEnumerable<ScenarioEditIssue> issues)
     {
         ScenarioEditIssue[] all = [.. issues];
-        return (all.Length == 0) ? null : new ScenarioFieldIssue(all.Min(i => i.Severity), string.Join("; ", all.Select(i => i.Message)));
+        return (all.Length == 0) ? null : new ScenarioFieldIssue(all.Min(i => i.Severity), string.Join("\n", all.Select(i => i.Message)));
     }
 }
 

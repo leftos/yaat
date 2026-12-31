@@ -171,7 +171,7 @@ public class CskoRouteSourceTests
             fail = true;
             RouteSourceResult result = await source.FindAsync(query, CancellationToken.None);
 
-            Assert.Equal("csko did not answer the route search; showing its last cached reply", result.FailureMessage);
+            Assert.Equal(CskoRouteSource.NoAnswerStaleText, result.FailureMessage);
             Assert.Equal(3, result.Routes.Count);
             Assert.Equal(SstikIrnmn, result.Routes[0].RouteText);
         }
@@ -199,7 +199,7 @@ public class CskoRouteSourceTests
             notFound = true;
             RouteSourceResult result = await source.FindAsync(query, CancellationToken.None);
 
-            Assert.Equal("csko answered HTTP 404; showing its last cached reply", result.FailureMessage);
+            Assert.Equal(CskoRouteSource.NotFoundStaleText, result.FailureMessage);
             Assert.Equal(3, result.Routes.Count);
         }
         finally
@@ -218,7 +218,7 @@ public class CskoRouteSourceTests
 
             RouteSourceResult result = await source.FindAsync(new RouteQuery("KSFO", "KLAX", [], [], null), CancellationToken.None);
 
-            Assert.Equal("csko answered HTTP 404 for the route search", result.FailureMessage);
+            Assert.Equal(CskoRouteSource.NotFoundReplyText, result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally
@@ -238,7 +238,7 @@ public class CskoRouteSourceTests
 
             RouteSourceResult result = await source.FindAsync(query, CancellationToken.None);
 
-            Assert.Equal("csko returned an unreadable reply", result.FailureMessage);
+            Assert.Equal(CskoRouteSource.UnreadableReplyText, result.FailureMessage);
             Assert.Empty(result.Routes);
             Assert.Empty(Directory.GetFiles(dir));
             await source.FindAsync(query, CancellationToken.None);
@@ -260,7 +260,7 @@ public class CskoRouteSourceTests
 
             RouteSourceResult result = await source.FindAsync(new RouteQuery("KSFO", "KLAX", [], [], null), CancellationToken.None);
 
-            Assert.Equal("csko did not answer the route search", result.FailureMessage);
+            Assert.Equal(CskoRouteSource.NoAnswerText, result.FailureMessage);
             Assert.Empty(result.Routes);
         }
         finally

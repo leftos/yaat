@@ -119,37 +119,42 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
 
     private void OnDocumentReplaced(object? sender, EventArgs e) => Refresh();
 
-    // The cards are kept by title and their lines updated in place, so a Categories dialog opened before an edit still
+    // The cards are kept by key and their lines updated in place, so a Categories dialog opened before an edit still
     // toggles the live card.
     private void Rebuild()
     {
-        var existing = Cards.ToDictionary(card => card.Title, StringComparer.Ordinal);
+        var existing = Cards.ToDictionary(card => card.Key, StringComparer.Ordinal);
         List<MetricCardViewModel> cards = [];
         foreach (MetricCountCard card in Result.CountCards)
         {
-            AddCard(cards, existing, card.Title, [.. card.Entries.Select(entry => $"{entry.Label}: {entry.Count}")]);
+            AddCard(cards, existing, (card.Key, card.Title), [.. card.Entries.Select(entry => $"{entry.Label}: {entry.Count}")]);
         }
 
-        AddCard(cards, existing, RatePerIntervalTitle, IntervalLines());
-        AddCard(cards, existing, HourlyRateTitle, HourlyLines());
+        AddCard(cards, existing, (RatePerIntervalTitle, RatePerIntervalTitle), IntervalLines());
+        AddCard(cards, existing, (HourlyRateTitle, HourlyRateTitle), HourlyLines());
         Cards = cards;
     }
 
-    private void AddCard(List<MetricCardViewModel> cards, Dictionary<string, MetricCardViewModel> existing, string title, List<string> lines)
+    private void AddCard(
+        List<MetricCardViewModel> cards,
+        Dictionary<string, MetricCardViewModel> existing,
+        (string Key, string Title) name,
+        List<string> lines
+    )
     {
-        if (existing.TryGetValue(title, out MetricCardViewModel? card))
+        if (existing.TryGetValue(name.Key, out MetricCardViewModel? card))
         {
             card.Lines = lines;
             cards.Add(card);
             return;
         }
 
-        var created = new MetricCardViewModel(title, lines, IsStoredHidden(title) is false);
+        var created = new MetricCardViewModel(name, lines, IsStoredHidden(name.Key) is false);
         created.PropertyChanged += OnCardPropertyChanged;
         cards.Add(created);
     }
 
-    private bool IsStoredHidden(string title) => _preferences.ScenarioMetricsHiddenCards.Contains(title, StringComparer.Ordinal);
+    private bool IsStoredHidden(string key) => _preferences.ScenarioMetricsHiddenCards.Contains(key, StringComparer.Ordinal);
 
     private void OnCardPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -162,14 +167,14 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
         HashSet<string> hidden = [.. _preferences.ScenarioMetricsHiddenCards];
         if (card.IsShown)
         {
-            hidden.Remove(card.Title);
+            hidden.Remove(card.Key);
         }
         else
         {
-            hidden.Add(card.Title);
+            hidden.Add(card.Key);
         }
 
-        _preferences.SetScenarioMetricsHiddenCards([.. hidden.OrderBy(title => title, StringComparer.Ordinal)]);
+        _preferences.SetScenarioMetricsHiddenCards([.. hidden.OrderBy(key => key, StringComparer.Ordinal)]);
         OnPropertyChanged(nameof(VisibleCards));
     }
 
@@ -200,13 +205,16 @@ public sealed partial class ScenarioMetricsViewModel : ObservableObject, IDispos
 }
 
 /// <summary>One card of the Scenario Metrics window: its title, the lines it shows and whether the window shows it.</summary>
-/// <param name="title">The card's title, which is also its key among the hidden cards.</param>
+/// <param name="name">The card's key among the hidden cards, and the title it shows.</param>
 /// <param name="lines">The lines the card shows.</param>
 /// <param name="isShown">Whether the window shows it.</param>
-public sealed partial class MetricCardViewModel(string title, IReadOnlyList<string> lines, bool isShown) : ObservableObject
+public sealed partial class MetricCardViewModel((string Key, string Title) name, IReadOnlyList<string> lines, bool isShown) : ObservableObject
 {
+    /// <summary>Gets the card's key among the saved hidden cards.</summary>
+    public string Key { get; } = name.Key;
+
     /// <summary>Gets the card's title.</summary>
-    public string Title { get; } = title;
+    public string Title { get; } = name.Title;
 
     /// <summary>Gets or sets the lines the card shows.</summary>
     [ObservableProperty]

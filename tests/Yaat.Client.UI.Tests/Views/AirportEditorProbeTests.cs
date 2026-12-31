@@ -407,7 +407,7 @@ public class AirportEditorProbeTests
             Assert.Null(viewModel.ProbeRoute);
             TextBlock notFound = window.FindControl<TextBlock>("ProbeNotFoundText")!;
             Assert.True(notFound.IsVisible);
-            Assert.Equal("No route from Stand GA1 to Stand A: no taxiway reaches it with the shipped config", notFound.Text);
+            Assert.Equal(AirportMapTaxiProbeReadout.NotFoundText("Stand GA1", "Stand A"), notFound.Text);
             AirportEditorProbeOverlay overlay = Assert.IsType<AirportEditorProbeOverlay>(canvas.SnapshotForTesting()!.ProbeOverlay);
             Assert.True(overlay.NotFound);
             Assert.Empty(overlay.Route);

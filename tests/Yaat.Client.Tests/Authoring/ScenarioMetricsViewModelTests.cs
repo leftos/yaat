@@ -21,13 +21,13 @@ public class ScenarioMetricsViewModelTests
         var viewModel = new ScenarioMetricsViewModel(session, preferences);
         try
         {
-            Assert.Equal(2, CountOf(viewModel, "Aircraft Type", "B738"));
+            Assert.Equal(2, CountOf(viewModel, "Aircraft type", "B738"));
 
             Assert.True(session.Edit("Retype an aircraft", scenario => scenario.Aircraft[0].AircraftType = "C172"));
             viewModel.Refresh();
 
-            Assert.Equal(1, CountOf(viewModel, "Aircraft Type", "B738"));
-            Assert.Equal(1, CountOf(viewModel, "Aircraft Type", "C172"));
+            Assert.Equal(1, CountOf(viewModel, "Aircraft type", "B738"));
+            Assert.Equal(1, CountOf(viewModel, "Aircraft type", "C172"));
             Assert.Equal(2, viewModel.Result.Summary.Total);
         }
         finally
@@ -46,12 +46,12 @@ public class ScenarioMetricsViewModelTests
         {
             Assert.True(session.Edit("Retype an aircraft", scenario => scenario.Aircraft[0].AircraftType = "C172"));
             viewModel.Refresh();
-            Assert.Equal(1, CountOf(viewModel, "Aircraft Type", "B738"));
+            Assert.Equal(1, CountOf(viewModel, "Aircraft type", "B738"));
 
             Assert.True(session.Undo());
 
-            Assert.Equal(2, CountOf(viewModel, "Aircraft Type", "B738"));
-            Assert.Equal(0, CountOf(viewModel, "Aircraft Type", "C172"));
+            Assert.Equal(2, CountOf(viewModel, "Aircraft type", "B738"));
+            Assert.Equal(0, CountOf(viewModel, "Aircraft type", "C172"));
         }
         finally
         {
@@ -101,17 +101,17 @@ public class ScenarioMetricsViewModelTests
         var viewModel = new ScenarioMetricsViewModel(session, preferences);
         try
         {
-            MetricCardViewModel card = viewModel.Cards.Single(c => c.Title == "Aircraft Type");
+            MetricCardViewModel card = viewModel.Cards.Single(c => c.Title == "Aircraft type");
             card.IsShown = false;
 
             Assert.Contains("Aircraft Type", preferences.ScenarioMetricsHiddenCards);
-            Assert.DoesNotContain(viewModel.VisibleCards, visible => visible.Title == "Aircraft Type");
+            Assert.DoesNotContain(viewModel.VisibleCards, visible => visible.Title == "Aircraft type");
 
             var reloaded = new ScenarioMetricsViewModel(session, preferences);
             try
             {
-                Assert.False(reloaded.Cards.Single(c => c.Title == "Aircraft Type").IsShown);
-                Assert.DoesNotContain(reloaded.VisibleCards, visible => visible.Title == "Aircraft Type");
+                Assert.False(reloaded.Cards.Single(c => c.Title == "Aircraft type").IsShown);
+                Assert.DoesNotContain(reloaded.VisibleCards, visible => visible.Title == "Aircraft type");
             }
             finally
             {
@@ -138,7 +138,7 @@ public class ScenarioMetricsViewModelTests
         var viewModel = new ScenarioMetricsViewModel(session, preferences);
         try
         {
-            Assert.False(viewModel.Cards.Single(c => c.Title == "Aircraft Type").IsShown);
+            Assert.False(viewModel.Cards.Single(c => c.Title == "Aircraft type").IsShown);
 
             // The Settings window's Reset clears the stored list while this window is open.
             preferences.SetScenarioMetricsHiddenCards([]);

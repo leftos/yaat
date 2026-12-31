@@ -278,7 +278,7 @@ public class ScenarioMergeEntryTests
             Assert.Equal("Merged with problems", box.Title);
             string text = Assert.IsType<MsBoxStandardViewModel>(box.DataContext).ContentMessage;
             Assert.Contains("N123AB", text, StringComparison.Ordinal);
-            Assert.Contains("does not parse", text, StringComparison.Ordinal);
+            Assert.Contains(ScenarioEditChecks.UnreadableCommandLead, text, StringComparison.Ordinal);
 
             ClickOk(box);
             await run.WaitAsync(Wait, TestContext.Current.CancellationToken);
@@ -372,7 +372,7 @@ public class ScenarioMergeEntryTests
             MsBoxWindow box = await OwnedAsync<MsBoxWindow>(merge);
             Assert.Equal("Merged with problems", box.Title);
             string text = Assert.IsType<MsBoxStandardViewModel>(box.DataContext).ContentMessage;
-            Assert.Contains("YAAT doesn't recognise minimum rating \"Q9\".", text, StringComparison.Ordinal);
+            Assert.Contains("\"Q9\"", text, StringComparison.Ordinal);
             Assert.DoesNotContain("No ARWY initialization trigger", text, StringComparison.Ordinal);
 
             ClickOk(box);
@@ -401,7 +401,7 @@ public class ScenarioMergeEntryTests
             ClickApply(merge);
             MsBoxWindow box = await OwnedAsync<MsBoxWindow>(merge);
             string text = Assert.IsType<MsBoxStandardViewModel>(box.DataContext).ContentMessage;
-            Assert.Contains($"{unknown} is not in the ARTCC's config or its neighbours'", text, StringComparison.Ordinal);
+            Assert.Contains(ScenarioEditChecks.NotInConfig(unknown), text, StringComparison.Ordinal);
 
             ClickOk(box);
             Assert.NotNull(await pending.WaitAsync(Wait, TestContext.Current.CancellationToken));

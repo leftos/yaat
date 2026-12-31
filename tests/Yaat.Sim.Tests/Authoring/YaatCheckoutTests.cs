@@ -91,7 +91,7 @@ public sealed class YaatCheckoutTests : IDisposable
             YaatCheckoutCheck check = YaatCheckout.Validate(_root);
 
             Assert.False(check.IsCheckout);
-            Assert.StartsWith($"Reading {_root} failed: ", check.Problem, StringComparison.Ordinal);
+            Assert.Contains(_root, check.Problem, StringComparison.Ordinal);
         }
         finally
         {

@@ -18,7 +18,7 @@ public static partial class ProcedureFixup
     private static readonly ILogger Log = SimLog.CreateLogger("ProcedureFixup");
 
     /// <summary>The refusal of an analysis with no navigation data.</summary>
-    public const string NoNavigationData = "Navigation data is not loaded, so no procedure can be checked.";
+    public const string NoNavigationData = "Navdata is not loaded, so no procedure can be checked.";
 
     /// <summary>Lists every out-of-date SID and STAR the scenario's aircraft name, with what to do about each.</summary>
     /// <param name="scenario">The scenario to read; not changed.</param>
@@ -129,7 +129,8 @@ public static partial class ProcedureFixup
         string[] ids = Sorted(versions.Select(p => p.Id));
         string reason =
             versions.Length == 1
-                ? $"{Label(template.Kind)} {template.Old}: {ids[0]} at {template.Airport} comes only from an ARTCC fragment; choose by hand"
+                ? $"{Label(template.Kind)} {template.Old}: {ids[0]} at {template.Airport} "
+                    + "comes only from an ARTCC's own procedure file; choose by hand"
                 : $"{Label(template.Kind)} {template.Old}: {template.Airport} publishes {string.Join(", ", ids)}; choose by hand";
         return template with { Reason = reason, Candidates = ids };
     }
@@ -156,7 +157,7 @@ public static partial class ProcedureFixup
             return [];
         }
 
-        string reason = $"{Label(set.Kind)} {name} not published at {set.Airport}";
+        string reason = $"{Label(set.Kind)} {name} is not published at {set.Airport}";
         return [Base(scan, index, name, set.Kind, set.Airport) with { Action = ProcedureFixupAction.Refuse, Reason = reason }];
     }
 
@@ -174,7 +175,7 @@ public static partial class ProcedureFixup
             return NotPublished(scan, index, name, set, nav);
         }
 
-        string reason = $"{Label(set.Kind)} {name} is not in the current data at {set.Airport} under any version; choose a procedure by hand";
+        string reason = $"{set.Airport} publishes no version of {Label(set.Kind)} {name} now; choose a procedure by hand";
         return [Base(scan, index, name, set.Kind, set.Airport) with { Reason = reason, Candidates = RetiredCandidates(scan, index, set) }];
     }
 
@@ -267,7 +268,7 @@ public static partial class ProcedureFixup
 
         string listReason =
             current.Enroute.Count == 0
-                ? $"{fix} is not on {current.Id}, which has no en route transitions; re-author the route"
+                ? $"{fix} is not on {current.Id}, which has no en route transitions; rewrite the route by hand"
                 : $"{fix} is not on {current.Id}; choose one of its transitions by hand";
         return row with { Reason = listReason, Candidates = [.. current.Enroute.Keys.Order(StringComparer.Ordinal)] };
     }

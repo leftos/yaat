@@ -483,7 +483,7 @@ Parking areas a flight-plan remark may name instead of a stand (`/V/ PARKING SIG
 |-------|------|----------|-------------|
 | `parkingAreas[].area` | string | Yes | The area as remarks name it; case and spaces are ignored. `{n}` stands for a number the remark gives (`Plot {n}` matches `PLOT 9`) |
 | `parkingAreas[].stands` | string[] | Yes | Layout stand names the area covers: exact names, or a prefix ending in `*`. `{n}` carries the remark's number into the pattern |
-| `parkingAreas[].maxAdg` | string | No | The largest Airplane Design Group the area's stands take, `"I"` to `"VI"`. Replaces YAAT's estimate from the layout's stand spacing for those stands, above or below it. The Airport Editor's Gate area section sets it (`Estimate (no maxAdg)` writes no key) |
+| `parkingAreas[].maxAdg` | string | No | The largest Airplane Design Group the area's stands take, `"I"` to `"VI"`. Replaces YAAT's estimate from the layout's stand spacing for those stands, above or below it. The Airport Editor's Gate area section sets it (`Not set: YAAT estimates it from the stand spacing` writes no key) |
 | `parkingAreas[].airlines` | string[] | No | Three-letter ICAO operator codes that park in the area, trimmed, upper-cased and de-duplicated, in file order. The scenario editor's gate ranking (`GateRanking.Rank`) prefers the area for these airlines and leaves it out for others; a regional carrier flying for a mainline airline (SKW, ENY, RPA) needs its own code in the list, since the match is on the callsign's own operator. An untagged area takes any airline. The Airport Editor's Gate area section edits the list, checking each code (three ASCII letters; IATA codes refused; an unknown code warned about) |
 | `parkingAreas[].notes` | string | No | Informational only |
 

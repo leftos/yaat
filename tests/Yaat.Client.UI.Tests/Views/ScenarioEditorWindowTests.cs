@@ -2728,7 +2728,7 @@ public class ScenarioEditorWindowTests
 
             TextBlock issue = view.FindControl<TextBlock>("CallsignIssueText")!;
             Assert.True(issue.IsEffectivelyVisible);
-            Assert.Equal("2 aircraft have the callsign AAL1", issue.Text);
+            Assert.Matches("^2 .*AAL1", issue.Text!);
             Assert.False(view.FindControl<TextBlock>("ParkingIssueText")!.IsVisible);
         }
         finally

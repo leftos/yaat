@@ -97,10 +97,16 @@ public sealed partial class ScenarioBrowserViewModel
             return true;
         }
 
-        ExportFailure first = failures[0];
-        await OnUiAsync(() => StatusText = $"Could not export {first.Name}: {first.Reason}").ConfigureAwait(false);
+        string status = StatusOf(failures[0]);
+        await OnUiAsync(() => StatusText = status).ConfigureAwait(false);
         return false;
     }
+
+    // A failure to record says itself that the file was written, so it is shown as it is.
+    private static string StatusOf(ExportFailure failure) =>
+        failure.Reason.StartsWith(LocalScenarioStore.ExportUnmarkedText, StringComparison.Ordinal)
+            ? failure.Reason
+            : $"Could not export {failure.Name}: {failure.Reason}";
 
     // Picks the folder, asks each copy's guard, exports every job's copy into it, then re-reads the shown ARTCC's rows.
     // Null when the pick was cancelled or a guard refused (nothing written); else the copies that were not written.

@@ -55,6 +55,20 @@ public static class StartingConditionKinds
     /// <summary>Gets the kinds, in the order the editor lists them.</summary>
     public static IReadOnlyList<string> Kinds { get; } = [.. Table.Select(row => row.Kind)];
 
+    /// <summary>The name the Aircraft tab shows for a kind; an unknown kind is shown as itself.</summary>
+    /// <param name="kind">The <c>startingConditions.type</c> value.</param>
+    /// <returns>The label.</returns>
+    public static string LabelOf(string kind) =>
+        kind switch
+        {
+            Parking => "Parking",
+            OnRunway => "On runway",
+            Coordinates => "Coordinates",
+            FixOrFrd => "Fix or FRD",
+            OnFinal => "On final",
+            _ => kind,
+        };
+
     /// <summary>The members the loader reads for <paramref name="kind"/>, by JSON name, <c>type</c> included.</summary>
     /// <param name="kind">One of <see cref="Kinds"/>, matched exactly as the loader matches it.</param>
     /// <returns>The member names, in the model's declaration order.</returns>

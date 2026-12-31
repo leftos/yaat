@@ -14,7 +14,7 @@ namespace Yaat.Sim.Authoring;
 public static partial class ScenarioSearch
 {
     /// <summary>The route check's refusal when navigation data is not loaded.</summary>
-    public const string NavigationNotLoadedText = "Navigation data is not loaded; route checks cannot run.";
+    public const string NavigationNotLoadedText = "Navdata is not loaded, so routes can't be checked.";
 
     /// <summary>The plan error of a replacement aimed at the scenario name.</summary>
     public const string ScenarioNameNotReplacedText = "The scenario name can be searched but not replaced.";
@@ -95,7 +95,7 @@ public static partial class ScenarioSearch
         {
             return new ScenarioReplacePlan(
                 [],
-                $"The find pattern \"{spec.Find}\" took longer than {MatchTimeout.TotalSeconds:0} s; nothing was planned."
+                $"The find pattern \"{spec.Find}\" took longer than {MatchTimeout.TotalSeconds:0} s, so the search stopped. Try a simpler pattern."
             );
         }
 
@@ -369,7 +369,11 @@ public static partial class ScenarioSearch
             }
             catch (ArgumentException ex)
             {
-                return (null, $"Condition {i + 1} ({condition.Field}): \"{condition.Value}\" is not a valid regular expression: {ex.Message}");
+                return (
+                    null,
+                    $"Condition {i + 1} ({ScenarioSearchFields.LabelOf(condition.Field)}): "
+                        + $"\"{condition.Value}\" is not a valid regular expression: {ex.Message}"
+                );
             }
         }
 
@@ -390,7 +394,7 @@ public static partial class ScenarioSearch
     private static string TimeoutText(List<CompiledCondition> conditions, RegexMatchTimeoutException ex, ScenarioAircraft aircraft, Scenario scenario)
     {
         CompiledCondition? slow = conditions.FirstOrDefault(c => string.Equals(c.Regex?.ToString(), ex.Pattern, StringComparison.Ordinal));
-        string which = (slow is null) ? "A condition" : $"Condition {slow.Number} ({slow.Condition.Field})";
+        string which = (slow is null) ? "A condition" : $"Condition {slow.Number} ({ScenarioSearchFields.LabelOf(slow.Condition.Field)})";
         string value = slow?.Condition.Value ?? ex.Pattern;
         string limit = $"took longer than {MatchTimeout.TotalSeconds:0} s on {aircraft.AircraftId} in {scenario.Name}";
         return $"{which}: the pattern \"{value}\" {limit}; the search stopped.";

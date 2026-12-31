@@ -79,30 +79,30 @@ internal static class ScenarioFieldLabels
         [General] = GeneralFields(),
         ["Aircraft"] = AircraftFields(),
         ["ATC positions"] = Map(
-            ("artccId", "Position"),
-            ("facilityId", "Position"),
+            ("artccId", "Position's ARTCC"),
+            ("facilityId", "Position's facility"),
             ("positionId", "Position"),
             ("autoConnect", "Auto-connect"),
             ("autoTrackAirportIds", "Auto-track airports")
         ),
         ["Initialization triggers"] = Map(("timeOffset", "Time"), ("command", "Command")),
-        ["Generators"] = GeneratorFields(("intervalDistance", "Spacing nm"), ("randomizeWeightCategory", "Randomize weight")),
+        ["Generators"] = GeneratorFields(("intervalDistance", "Spacing (nm)"), ("randomizeWeightCategory", "Randomize weight")),
         ["VFR arrival generators"] = GeneratorFields(
-            ("bearingFrom", "VFR arrival bearings"),
-            ("bearingTo", "VFR arrival bearings"),
+            ("bearingFrom", "Bearing from (°M)"),
+            ("bearingTo", "Bearing to (°M)"),
             ("directTo", "Direct to"),
-            ("initialVsFpm", "Initial VS fpm"),
-            ("descendToAltitude", "Descend to")
+            ("initialVsFpm", "Initial VS (fpm)"),
+            ("descendToAltitude", "Descend to (ft)")
         ),
         ["Overflight generators"] = GeneratorFields(
-            ("fromBearingFrom", "Entry bearings"),
-            ("fromBearingTo", "Entry bearings"),
-            ("toBearingFrom", "Exit bearings"),
-            ("toBearingTo", "Exit bearings"),
+            ("fromBearingFrom", "Entry bearing from (°M)"),
+            ("fromBearingTo", "Entry bearing to (°M)"),
+            ("toBearingFrom", "Exit bearing from (°M)"),
+            ("toBearingTo", "Exit bearing to (°M)"),
             ("snapHemisphericAltitude", "Snap to hemispheric altitude"),
-            ("exitDistance", "Exit distance nm")
+            ("exitDistance", "Exit distance (nm)")
         ),
-        ["Strip bays"] = Map(("facilityId", "Bay"), ("bayId", "Bay"), ("rack", "Rack"), ("aircraftIds", "Aircraft")),
+        ["Strip bays"] = Map(("facilityId", "Facility"), ("bayId", "Bay"), ("rack", "Rack"), ("aircraftIds", "Aircraft")),
     };
 
     /// <summary>The tab or General-tab section a top-level key's value sits on.</summary>
@@ -161,7 +161,7 @@ internal static class ScenarioFieldLabels
             ("onAltitudeProfile", "On altitude profile"),
             (WorkingCopyExporter.AircraftRpoNoteKey, "RPO note"),
             ("startingConditions", "Starting conditions"),
-            ("startingConditions/type", "Kind"),
+            ("startingConditions/type", "Start kind"),
             ("startingConditions/parking", "Parking"),
             ("startingConditions/runway", "Runway"),
             ("startingConditions/fix", "Fix or FRD"),
@@ -174,7 +174,7 @@ internal static class ScenarioFieldLabels
             ("startingConditions/navigationPath", "Navigation path"),
             ("startingConditions/distanceFromRunway", "Distance from runway (nm)"),
             ("flightplan", "Flight plan"),
-            ("flightplan/rules", "Rules"),
+            ("flightplan/rules", "Flight rules"),
             ("flightplan/departure", "Departure"),
             ("flightplan/destination", "Destination"),
             ("flightplan/cruiseAltitude", "Cruise altitude (ft)"),
@@ -202,21 +202,21 @@ internal static class ScenarioFieldLabels
             ("runway", "Runway"),
             ("engineType", "Engine"),
             ("weightCategory", "Weight"),
-            ("initialDistance", "Distance nm"),
-            ("maxDistance", "Distance nm"),
-            ("altitudeMin", "Altitude"),
-            ("altitudeMax", "Altitude"),
+            ("initialDistance", "Initial distance (nm)"),
+            ("maxDistance", "Max distance (nm)"),
+            ("altitudeMin", "Min altitude (ft)"),
+            ("altitudeMax", "Max altitude (ft)"),
             ("startTimeOffset", "Start"),
             ("intervalTime", "Every"),
-            ("randomizeInterval", "Rnd"),
+            ("randomizeInterval", "Randomize interval"),
             ("maxTime", "Stop"),
             ("enabled", "Enabled"),
             ("autoTrackConfiguration", "Auto-track"),
-            ("autoTrackConfiguration/positionId", "Auto-track"),
-            ("autoTrackConfiguration/handoffDelay", "Auto-track"),
-            ("autoTrackConfiguration/scratchPad", "Auto-track"),
-            ("autoTrackConfiguration/interimAltitude", "Auto-track"),
-            ("autoTrackConfiguration/clearedAltitude", "Auto-track"),
+            ("autoTrackConfiguration/positionId", "Auto-track position"),
+            ("autoTrackConfiguration/handoffDelay", "Auto-track handoff delay (seconds)"),
+            ("autoTrackConfiguration/scratchPad", "Auto-track scratchpad"),
+            ("autoTrackConfiguration/interimAltitude", "Auto-track interim altitude"),
+            ("autoTrackConfiguration/clearedAltitude", "Auto-track cleared altitude"),
         ];
         return Map([.. shared, .. own]);
     }

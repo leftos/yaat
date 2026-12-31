@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.
 - TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.
 - An arriving pilot no longer asks for a gate no taxi route reaches, or for one another arrival has already asked for.

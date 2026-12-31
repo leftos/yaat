@@ -17,7 +17,7 @@ public class GateAreaRulesTests
         AirlineCodeCheck check = GateAreaRules.CheckAirline(" ua ", [], "OAK");
 
         Assert.False(check.Accepted);
-        Assert.Equal("'UA' looks like an IATA two-letter code. Use the ICAO three-letter code (for example UAL).", check.Refusal);
+        Assert.Equal(GateAreaRules.IataRefusal("UA"), check.Refusal);
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public class GateAreaRulesTests
         AirlineCodeCheck check = GateAreaRules.CheckAirline("UA1", [], "OAK");
 
         Assert.False(check.Accepted);
-        Assert.Equal("'UA1' is not a three-letter ICAO airline code.", check.Refusal);
+        Assert.Equal(GateAreaRules.BadFormatRefusal("UA1"), check.Refusal);
     }
 
     [Theory]
@@ -42,8 +42,8 @@ public class GateAreaRulesTests
     {
         string? expected = kind switch
         {
-            "iata" => $"'{code}' looks like an IATA two-letter code. Use the ICAO three-letter code (for example UAL).",
-            "format" => $"'{code}' is not a three-letter ICAO airline code.",
+            "iata" => GateAreaRules.IataRefusal(code),
+            "format" => GateAreaRules.BadFormatRefusal(code),
             _ => null,
         };
 
@@ -80,7 +80,7 @@ public class GateAreaRulesTests
         AirlineCodeCheck check = GateAreaRules.CheckAirline("qzx", ["SWA"], "OAK");
 
         Assert.Equal("QZX", check.Code);
-        Assert.Equal(["'QZX' is not a known ICAO airline code. It will still match callsigns starting with QZX."], check.Notes);
+        Assert.Equal([GateAreaRules.UnknownCodeWarning("QZX")], check.Notes);
     }
 
     [Fact]
@@ -209,12 +209,10 @@ public class GateAreaRulesTests
 
         int sig = Parking(layout).Count(n => n.Name is "SIG1" or "SIG2");
         int a = Parking(layout).Count(n => n.Name!.StartsWith('A'));
-        const string Tail = "this area's airlines and size will not apply to them.";
         Assert.Equal(
             [
-                $"{sig} of these stands are already in area 'Signature' in src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/a.json, "
-                    + $"which is matched first; {Tail}",
-                $"{a} of these stands are already in area 'Terminal A', which comes first in the file; {Tail}",
+                GateAreaRules.OverlapWarning(sig, "Signature", "src/Yaat.Sim/Data/ARTCCs/ZOA/Airports/a.json"),
+                GateAreaRules.OverlapWarning(a, "Terminal A", null),
             ],
             warnings
         );
@@ -232,14 +230,7 @@ public class GateAreaRulesTests
 
         int sig = Parking(layout).Count(n => n.Name is "SIG1" or "SIG2");
         int a = Parking(layout).Count(n => n.Name!.StartsWith('A'));
-        const string Tail = "this area's airlines and size will not apply to them.";
-        Assert.Equal(
-            [
-                $"{sig} of these stands are already in area 'Signature', which is matched first; {Tail}",
-                $"{a} of these stands are already in area 'Terminal A', which is matched first; {Tail}",
-            ],
-            warnings
-        );
+        Assert.Equal([GateAreaRules.OverlapWarning(sig, "Signature"), GateAreaRules.OverlapWarning(a, "Terminal A")], warnings);
     }
 
     [Fact]
@@ -247,7 +238,7 @@ public class GateAreaRulesTests
     {
         var area = new ParkingAreaState("North", ["ZZQ*", "MTN*", "S7"], [], null);
 
-        Assert.Equal(["'ZZQ*' matches no stand in this layout."], GateAreaRules.NoMatchWarnings(Oak(), area));
+        Assert.Equal([GateAreaRules.NoMatchWarning("ZZQ*")], GateAreaRules.NoMatchWarnings(Oak(), area));
     }
 
     [Fact]
@@ -261,7 +252,7 @@ public class GateAreaRulesTests
         StandEditCheck add = GateAreaRules.CheckStandEdit(layout, signature, sig1, add: true);
 
         Assert.Equal(StandEditOutcome.Refused, takeOut.Outcome);
-        Assert.Equal("SIG1 is covered by the pattern 'SIG*'; edit it in the sidecar file.", takeOut.Message);
+        Assert.Equal(GateAreaRules.PatternRefusal("SIG1", "SIG*"), takeOut.Message);
         Assert.Equal(StandEditOutcome.NoOp, add.Outcome);
     }
 
@@ -274,7 +265,7 @@ public class GateAreaRulesTests
         StandEditCheck check = GateAreaRules.CheckStandEdit(layout, new ParkingAreaState("Plot {n}", ["{n}-*"], [], null), stand, add: true);
 
         Assert.Equal(StandEditOutcome.Refused, check.Outcome);
-        Assert.Equal("Stands of 'Plot {n}' follow its {n} pattern; edit them in the sidecar file.", check.Message);
+        Assert.Equal(GateAreaRules.NumberAreaRefusal("Plot {n}"), check.Message);
     }
 
     [Fact]
@@ -283,14 +274,8 @@ public class GateAreaRulesTests
         var invalid = new SidecarParkingArea("Bad", [], [], null, OakFile);
         var valid = new SidecarParkingArea("Terminal 1", ["S7"], [], null, OakFile) { Alias = new ParkingAreaAlias("TERMINAL1", ["S7"], null) };
 
-        Assert.Equal(
-            OakFile + " already has an invalid entry named 'Bad'; fix it by hand first.",
-            GateAreaRules.CheckAreaName(" b a d ", null, [invalid, valid])
-        );
-        Assert.Equal(
-            "An area named 'Terminal 1' already exists in " + OakFile + ".",
-            GateAreaRules.CheckAreaName("terminal 1", null, [invalid, valid])
-        );
+        Assert.Equal(GateAreaRules.InvalidEntryRefusal(OakFile, "Bad"), GateAreaRules.CheckAreaName(" b a d ", null, [invalid, valid]));
+        Assert.Equal(GateAreaRules.AreaExistsRefusal("Terminal 1", OakFile), GateAreaRules.CheckAreaName("terminal 1", null, [invalid, valid]));
         Assert.Null(GateAreaRules.CheckAreaName("TERMINAL 1", valid, [invalid, valid]));
         Assert.Equal("An area needs a name.", GateAreaRules.CheckAreaName("  ", null, [valid]));
     }

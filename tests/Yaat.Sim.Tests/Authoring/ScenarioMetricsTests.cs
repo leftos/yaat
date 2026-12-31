@@ -169,7 +169,10 @@ public class ScenarioMetricsTests
 
         ScenarioMetricsResult result = ScenarioMetrics.Compute(scenario, 5);
 
-        Assert.Equal(["Overall", "Departures", "OAK", "sfo", "Arr / Overflights", "OAK", "SFO"], [.. result.HourlyRates.Select(row => row.Label)]);
+        Assert.Equal(
+            ["Overall", "Departures", "OAK", "sfo", ScenarioMetrics.OthersRowLabel, "OAK", "SFO"],
+            [.. result.HourlyRates.Select(row => row.Label)]
+        );
         Assert.Equal([4, 2, 1, 1, 2, 1, 1], [.. result.HourlyRates.Select(row => row.AircraftCount)]);
         Assert.Equal(
             [
@@ -195,7 +198,7 @@ public class ScenarioMetricsTests
 
         ScenarioMetricsResult result = ScenarioMetrics.Compute(scenario, 5);
 
-        Assert.Equal(["Overall", "Arr / Overflights", "SFO"], [.. result.HourlyRates.Select(row => row.Label)]);
+        Assert.Equal(["Overall", ScenarioMetrics.OthersRowLabel, "SFO"], [.. result.HourlyRates.Select(row => row.Label)]);
     }
 
     [Fact]
@@ -252,22 +255,12 @@ public class ScenarioMetricsTests
         ScenarioMetricsResult result = ScenarioMetrics.Compute(scenario, 5);
 
         Assert.Equal(
-            [
-                "Start Type",
-                "Difficulty",
-                "Aircraft Type",
-                "Transponder",
-                "Flight Rules",
-                "Departure Airport",
-                "Arrival Airport",
-                "Primary Airport",
-                "Expected Approach",
-            ],
+            ["Start kind", "Difficulty", "Aircraft type", "Transponder", "Flight rules", "Departure", "Destination", "Airport", "Approach"],
             [.. result.CountCards.Select(card => card.Title)]
         );
         MetricCountCard startType = result.CountCards[0];
         Assert.Equal(
-            ["Parking", "Coordinates", "Fix or FRD", "Mystery", "On Final", "On Runway"],
+            ["Parking", "Coordinates", "Fix or FRD", "Mystery", "On final", "On runway"],
             [.. startType.Entries.Select(entry => entry.Label)]
         );
         Assert.Equal([2, 1, 1, 1, 1, 1], [.. startType.Entries.Select(entry => entry.Count)]);
@@ -287,7 +280,7 @@ public class ScenarioMetricsTests
         ScenarioMetricsResult result = ScenarioMetrics.Compute(scenario, 5);
 
         MetricCountCard primaryAirport = result.CountCards[7];
-        Assert.Equal("Primary Airport", primaryAirport.Title);
+        Assert.Equal("Airport", primaryAirport.Title);
         Assert.Equal(["OAK", "SFO"], [.. primaryAirport.Entries.Select(entry => entry.Label)]);
         Assert.Equal([2, 1], [.. primaryAirport.Entries.Select(entry => entry.Count)]);
     }

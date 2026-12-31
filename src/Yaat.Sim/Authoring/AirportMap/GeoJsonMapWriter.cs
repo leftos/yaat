@@ -59,10 +59,7 @@ public static class GeoJsonMapWriter
         string fullPath = Path.GetFullPath(path);
         if (IsInVnasCache(fullPath))
         {
-            string cacheDir = VnasCacheFolder.FullPath("airports");
-            throw new InvalidOperationException(
-                $"Refusing to write the airport map to {path}: it is inside the vNAS airport cache ({cacheDir}), which only the downloader writes."
-            );
+            throw new InvalidOperationException("that folder is YAAT's vNAS cache, where only downloads are written. Choose another folder.");
         }
 
         StoreFiles.WriteAtomically(fullPath, Write(document));

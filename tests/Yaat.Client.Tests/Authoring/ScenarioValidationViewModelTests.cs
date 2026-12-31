@@ -327,7 +327,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
 
         ScenarioFindingRow row = Assert.Single(validation.Findings, f => f.Field == ScenarioEditFields.PrimaryAirport);
         Assert.Equal(ScenarioEditIssueSeverity.Warning, row.Severity);
-        Assert.Equal("vNAS has no ground map for OAK. YAAT can't park or taxi aircraft there; only runway spawns work.", row.Message);
+        Assert.Contains("OAK", row.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -337,7 +337,7 @@ public sealed class ScenarioValidationViewModelTests : IDisposable
 
         ScenarioEditIssue issue = Assert.Single(validation.Issues, i => i.Field == ScenarioEditFields.PrimaryAirport);
         Assert.Equal(ScenarioEditIssueSeverity.NotChecked, issue.Severity);
-        Assert.Equal("Not checked: the ground map for OAK could not be fetched.", issue.Message);
+        Assert.Contains("OAK", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1286,7 +1286,7 @@ public sealed class ScenarioBrowserViewModelTests : IDisposable
         Assert.Contains(ScenarioBadge.Corrupt, local.Badges);
         Assert.False(string.IsNullOrEmpty(server.Problem));
         Assert.False(string.IsNullOrEmpty(local.Problem));
-        Assert.Contains(vm.Notices, n => n.StartsWith("server/M1.json: ", StringComparison.Ordinal));
+        Assert.Contains(vm.Notices, n => n.StartsWith($"{server.Name}: ", StringComparison.Ordinal));
         Assert.Contains(vm.Notices, n => n.StartsWith("local/L1.json: ", StringComparison.Ordinal));
 
         Select(vm, server);

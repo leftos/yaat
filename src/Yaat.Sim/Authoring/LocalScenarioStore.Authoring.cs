@@ -371,7 +371,7 @@ public sealed partial class LocalScenarioStore
             ImportIdChoice.NewId => ImportWithNewId(dir, scenario!, newId(), mismatch, text),
             ImportIdChoice.KeepId => StoreFiles.IsValidId(fileId)
                 ? ImportKeepingId(dir, fileId, scenario!, text, mismatch)
-                : ImportResult.Rejected($"its id {fileId} cannot name a file (letters, digits, '_' and '-' only)"),
+                : ImportResult.Rejected($"{UnusableId(fileId)}; import it as a new copy"),
             _ => throw new ArgumentOutOfRangeException(nameof(choice), choice, "Not an import id choice."),
         };
     }
@@ -406,12 +406,15 @@ public sealed partial class LocalScenarioStore
 
         if (!StoreFiles.IsValidId(fileId))
         {
-            return ImportResult.Rejected($"its id {fileId} cannot name a file (letters, digits, '_' and '-' only)");
+            return ImportResult.Rejected(UnusableId(fileId));
         }
 
         ImportText text = TextToStore(scenario!, json, null) with { CopyMustBeAbsent = true };
         return ImportKeepingId(dir, fileId, scenario!, text, mismatch);
     }
+
+    private static string UnusableId(string fileId) =>
+        $"its id \"{fileId}\" can't be used as a file name (only letters, digits, \"_\" and \"-\" can)";
 
     // The text an import stores: the file's text, or the file with the empty numbers it holds as null repaired, and how
     // many values that fixed. Text JsonObject refuses (a repeated key) is stored as it is, as it always was.
@@ -456,7 +459,10 @@ public sealed partial class LocalScenarioStore
             {
                 if (text.CopyMustBeAbsent)
                 {
-                    return ImportResult.Rejected($"working copy {copyId} was written meanwhile") with { ChangedOnDisk = true };
+                    return ImportResult.Rejected("a working copy with this id was saved in the meantime; import the file again") with
+                    {
+                        ChangedOnDisk = true,
+                    };
                 }
 
                 BackUpWorkingCopy(dir, copyId, kept, force: false);
@@ -522,7 +528,7 @@ public sealed partial class LocalScenarioStore
     {
         if (!TryReadMirror(MirrorPath(dir, mirrorId), mirrorId, out string? mirrorText, out JsonObject? mirror, out string? reason))
         {
-            return ImportResult.Rejected($"the server copy {ServerFolder}/{mirrorId}.json can't be used ({reason}); import the file with a new id");
+            return ImportResult.Rejected($"the downloaded server version is damaged ({reason}); import the file as a new copy");
         }
 
         WriteSidecar(dir, mirrorId, new WorkingCopySidecar(mirrorId, ComputeVersion(mirrorText), ComputeContentHash(mirror), null, null));

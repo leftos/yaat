@@ -291,10 +291,7 @@ public sealed class AirportEditorMovementMarkTests : IDisposable
 
             window.ViewModel.WriteSidecarCommand.Execute(null);
 
-            Assert.Equal(
-                "Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.",
-                window.ViewModel.StatusText
-            );
+            Assert.Equal(AirportSidecarWriter.NotACheckoutMessage, window.ViewModel.StatusText);
             Assert.True(window.ViewModel.HasUnwrittenSidecarChanges);
         }
         finally

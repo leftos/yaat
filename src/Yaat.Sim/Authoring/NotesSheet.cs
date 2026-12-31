@@ -173,7 +173,7 @@ public static class NotesSheet
         int length = AircraftState.FlattenNote(note).Length;
         if (length > AircraftState.MaxNoteLength)
         {
-            output.Issues.Add($"{name}: note is {length} characters; the live note is cut to {AircraftState.MaxNoteLength}");
+            output.Issues.Add($"{name}: note is {length} characters; a session shows the first {AircraftState.MaxNoteLength}");
         }
 
         if (matches.Length > 1)

@@ -298,7 +298,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.AddMoveCommand.Execute(null);
 
-        Assert.Equal("Move needs a facility, a bay, a rack of 1 or more and an optional slot of 1 or more", strips.MoveError);
+        Assert.Equal(StripCommandText.BayErrorText, strips.MoveError);
         Assert.False(editor.Session!.IsDirty);
         Assert.Equal("In OAK / Ground 1, rack 1", strips.LocationText);
 
@@ -477,7 +477,7 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
 
         strips.CommitHalfLines([Target, "OAK/X", "", "", "", ""]);
 
-        Assert.Equal("the first line's first word 'OAK/X' would read as a bay or a half-strip id", strips.HalfError);
+        Assert.Contains("\"OAK/X\"", strips.HalfError, StringComparison.Ordinal);
         Assert.Equal("RWY 30", strips.HalfStrip.HalfCell1);
         Assert.DoesNotContain(Presets(editor), p => p.Command.StartsWith("HSA", StringComparison.Ordinal));
     }

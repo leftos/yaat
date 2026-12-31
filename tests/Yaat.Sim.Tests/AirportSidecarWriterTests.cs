@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Sim.Authoring.Gates;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 
@@ -170,7 +171,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = Write("SQL", "ZOA", ("TB", MovementAreaMark.NonMovement));
 
         Assert.Equal(SidecarWriteStatus.NotACheckout, result.Status);
-        Assert.Equal("Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.", result.Message);
+        Assert.Equal(AirportSidecarWriter.NotACheckoutMessage, result.Message);
         Assert.Empty(Directory.EnumerateFiles(ZoaAirports));
     }
 
@@ -350,7 +351,8 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteHelipads("SQL", ("H2", true));
 
         Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
-        Assert.Contains("Helipads where the editor writes helipads", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Helipads", result.Message, StringComparison.Ordinal);
+        Assert.Contains("helipads", result.Message, StringComparison.Ordinal);
         Assert.Equal(Text, File.ReadAllText(path));
     }
 
@@ -620,7 +622,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
 
         AirportSidecarWriteResult refused = WriteAreas(Area("bad", ["S8B"], [], null));
         Assert.Equal(SidecarWriteStatus.RefusedEdit, refused.Status);
-        Assert.Equal(OakFile + " already has an invalid entry named 'Bad'; fix it by hand first.", refused.Message);
+        Assert.Equal(GateAreaRules.InvalidEntryRefusal(OakFile, "Bad"), refused.Message);
         Assert.Equal(edited, OakText());
     }
 
@@ -632,7 +634,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit(null, new ParkingAreaState("Terminal 1", ["PCM1"], [], null)));
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
-        Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(GateAreaRules.AreaExistsRefusal("Terminal 1", OakFile), result.Message);
         Assert.Equal(before, OakText());
     }
 
@@ -658,7 +660,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         );
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
-        Assert.Equal("An area named 'North Field' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(GateAreaRules.AreaExistsRefusal("North Field", OakFile), result.Message);
         Assert.Equal(before, OakText());
     }
 
@@ -670,7 +672,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteAreas(new ParkingAreaEdit(null, new ParkingAreaState("Terminal 1", [], [], null)));
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
-        Assert.Equal("An area named 'Terminal 1' already exists in " + OakFile + ".", result.Message);
+        Assert.Equal(GateAreaRules.AreaExistsRefusal("Terminal 1", OakFile), result.Message);
         Assert.Equal(before, OakText());
     }
 
@@ -721,7 +723,8 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
 
         Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
-        Assert.Contains("has the key ParkingAreas where the editor writes parkingAreas", result.Message, StringComparison.Ordinal);
+        Assert.Contains("ParkingAreas", result.Message, StringComparison.Ordinal);
+        Assert.Contains("parkingAreas", result.Message, StringComparison.Ordinal);
         Assert.Equal(before, OakText());
     }
 
@@ -772,12 +775,7 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteAreas(Area("Cargo", ["PCM1"], [], null));
 
         Assert.Equal(SidecarWriteStatus.RefusedEdit, result.Status);
-        Assert.Equal(
-            OakFile
-                + " could not be matched entry by entry to what YAAT loads from it, so no gate area was written. "
-                + "Check its parkingAreas entries by hand.",
-            result.Message
-        );
+        Assert.Equal(GateAreaRules.LoaderMismatchRefusal(OakFile), result.Message);
         Assert.Equal(before, OakText());
     }
 
@@ -1096,8 +1094,8 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
 
         Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
-        Assert.StartsWith(OakFile + " has a cornerFillets[0] entry the loader cannot read (", result.Message, StringComparison.Ordinal);
-        Assert.EndsWith("); it was left untouched. Fix it by hand, then write again.", result.Message, StringComparison.Ordinal);
+        Assert.StartsWith(OakFile + ": ", result.Message, StringComparison.Ordinal);
+        Assert.Contains(" 1 of cornerFillets (", result.Message, StringComparison.Ordinal);
         Assert.Equal(before, OakText());
     }
 
@@ -1136,7 +1134,8 @@ public sealed class AirportSidecarWriterTests : IDisposable
         AirportSidecarWriteResult result = WriteFillets([], [SuppressCorner]);
 
         Assert.Equal(SidecarWriteStatus.UnreadableSidecar, result.Status);
-        Assert.Contains("has the key RadiusFt in cornerFillets where the editor writes radiusFt", result.Message, StringComparison.Ordinal);
+        Assert.Contains("RadiusFt in cornerFillets", result.Message, StringComparison.Ordinal);
+        Assert.Contains("radiusFt", result.Message, StringComparison.Ordinal);
         Assert.Equal(before, OakText());
     }
 

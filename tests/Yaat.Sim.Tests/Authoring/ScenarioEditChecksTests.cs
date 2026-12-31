@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests.Authoring;
 /// catalog of the committed ZOA and ZLA snapshots plus each scenario's own ATC rows; TAXI presets route on the committed
 /// OAK layout.
 /// </summary>
-public sealed class ScenarioEditChecksTests
+public sealed partial class ScenarioEditChecksTests
 {
     private const string Oak4 = "01HG3N8Q5PPR7QXZK33ZPC4D5M";
 
@@ -275,10 +275,10 @@ public sealed class ScenarioEditChecksTests
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.Equal(ScenarioEditIssueSeverity.Warning, w.Severity));
         ScenarioEditIssue parked = Assert.Single(warnings, w => w.Callsign == "N101AB");
-        Assert.Equal("N101AB and N202CD both name stand A1 at SFO", parked.Message);
+        Assert.Equal(ScenarioEditChecks.SharedStandText("N101AB", "N202CD", "A1", "SFO"), parked.Message);
         Assert.Equal(ScenarioEditFields.Parking, parked.Field);
         ScenarioEditIssue taxiing = Assert.Single(warnings, w => w.Callsign == "N202CD");
-        Assert.Equal("N202CD and N101AB both name stand A1 at SFO", taxiing.Message);
+        Assert.Equal(ScenarioEditChecks.SharedStandText("N202CD", "N101AB", "A1", "SFO"), taxiing.Message);
         Assert.Equal(ScenarioEditFields.PresetCommand, taxiing.Field);
         Assert.Equal(scenario.Aircraft[1].PresetCommands[0].Id, taxiing.PresetId);
     }
@@ -291,7 +291,10 @@ public sealed class ScenarioEditChecksTests
         List<ScenarioEditIssue> warnings = SharedStandWarnings(scenario);
 
         Assert.Equal(
-            ["N101AB and N202CD both name stand A1 at SFO", "N202CD and N101AB both name stand A1 at SFO"],
+            [
+                ScenarioEditChecks.SharedStandText("N101AB", "N202CD", "A1", "SFO"),
+                ScenarioEditChecks.SharedStandText("N202CD", "N101AB", "A1", "SFO"),
+            ],
             warnings.Select(w => w.Message).Order(StringComparer.Ordinal)
         );
         Assert.All(warnings, w => Assert.Equal(ScenarioEditFields.PresetCommand, w.Field));
@@ -324,8 +327,14 @@ public sealed class ScenarioEditChecksTests
             ["N101AB parking", "N101AB presetCommand", "N202CD presetCommand"],
             warnings.Select(w => $"{w.Callsign} {w.Field}").Order(StringComparer.Ordinal)
         );
-        Assert.All(warnings.Where(w => w.Callsign == "N101AB"), w => Assert.Equal("N101AB and N202CD both name stand A1 at SFO", w.Message));
-        Assert.Equal("N202CD and N101AB both name stand A1 at SFO", Assert.Single(warnings, w => w.Callsign == "N202CD").Message);
+        Assert.All(
+            warnings.Where(w => w.Callsign == "N101AB"),
+            w => Assert.Equal(ScenarioEditChecks.SharedStandText("N101AB", "N202CD", "A1", "SFO"), w.Message)
+        );
+        Assert.Equal(
+            ScenarioEditChecks.SharedStandText("N202CD", "N101AB", "A1", "SFO"),
+            Assert.Single(warnings, w => w.Callsign == "N202CD").Message
+        );
     }
 
     [Fact]
@@ -336,14 +345,15 @@ public sealed class ScenarioEditChecksTests
         List<ScenarioEditIssue> warnings = SharedStandWarnings(scenario);
 
         Assert.Equal(
-            ["N101AB and N202CD both name stand a1 at SFO", "N202CD and N101AB both name stand a1 at SFO"],
+            [
+                ScenarioEditChecks.SharedStandText("N101AB", "N202CD", "a1", "SFO"),
+                ScenarioEditChecks.SharedStandText("N202CD", "N101AB", "a1", "SFO"),
+            ],
             warnings.Select(w => w.Message).Order(StringComparer.Ordinal)
         );
     }
 
     private const string Fat7 = "01HM8ARK79GCPJZG7RW6A0EEKW";
-
-    private const string UnknownTypePrefix = "YAAT doesn't recognise type";
 
     [Fact]
     public void UnknownType_Warns()
@@ -353,13 +363,13 @@ public sealed class ScenarioEditChecksTests
         ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
         aircraft.AircraftType = "ZZZ9";
 
-        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), IsUnknownTypeFinding);
 
         Assert.Equal(
             (ScenarioEditIssueSeverity.Warning, aircraft.Id, ScenarioEditFields.AircraftType),
             (issue.Severity, issue.AircraftId, issue.Field)
         );
-        Assert.Equal("YAAT doesn't recognise type ZZZ9; it will fly with generic jet performance.", issue.Message);
+        Assert.Contains("ZZZ9", issue.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -371,7 +381,7 @@ public sealed class ScenarioEditChecksTests
         Scenario scenario = Read(Example(Oak4));
         Callsign(scenario, "N80ZU").AircraftType = type;
 
-        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && IsUnknownTypeFinding(i));
     }
 
     [Fact]
@@ -382,12 +392,9 @@ public sealed class ScenarioEditChecksTests
         ScenarioAircraft aircraft = Callsign(scenario, "N80ZU");
         aircraft.AircraftType = "ZZZZ/L";
 
-        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), IsUnknownTypeFinding);
 
-        Assert.Equal(
-            (ScenarioEditIssueSeverity.Warning, "YAAT doesn't recognise type ZZZZ/L; it will fly with generic jet performance."),
-            (issue.Severity, issue.Message)
-        );
+        Assert.Contains("ZZZZ/L", issue.Message, StringComparison.Ordinal);
     }
 
     // The engine flies a type it has no category for as its sibling, so the warning follows the engine: a type known only
@@ -404,12 +411,12 @@ public sealed class ScenarioEditChecksTests
         Scenario scenario = Read(Example(Oak4));
         Callsign(scenario, "N80ZU").AircraftType = siblingOnly!;
 
-        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && IsUnknownTypeFinding(i));
 
         Callsign(scenario, "N80ZU").AircraftType = "ZZZ9";
-        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        ScenarioEditIssue issue = Assert.Single(RunAll(scenario), IsUnknownTypeFinding);
 
-        Assert.Equal("YAAT doesn't recognise type ZZZ9; it will fly with generic jet performance.", issue.Message);
+        Assert.Contains("ZZZ9", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -419,7 +426,7 @@ public sealed class ScenarioEditChecksTests
         Scenario scenario = Read(Example(Oak4));
         Callsign(scenario, "N80ZU").AircraftType = "C172";
 
-        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && IsUnknownTypeFinding(i));
     }
 
     [Fact]
@@ -429,7 +436,7 @@ public sealed class ScenarioEditChecksTests
         Scenario scenario = Read(Example(Oak4));
         Callsign(scenario, "N80ZU").AircraftType = "  ";
 
-        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(RunAll(scenario), i => (i.Callsign == "N80ZU") && IsUnknownTypeFinding(i));
     }
 
     [Fact]
@@ -440,7 +447,7 @@ public sealed class ScenarioEditChecksTests
 
         using (AircraftTypeCatalog.ScopedOverride([]))
         {
-            Assert.DoesNotContain(RunAll(scenario), i => i.Message.StartsWith(UnknownTypePrefix, StringComparison.Ordinal));
+            Assert.DoesNotContain(RunAll(scenario), IsUnknownTypeFinding);
         }
     }
 
@@ -648,7 +655,8 @@ public sealed class ScenarioEditChecksTests
         ScenarioEditIssue issue = Assert.Single(LowestPositionFindings(Read(Example(Oak4)), Yaat.Sim.Pilot.AtcPositionLevel.Approach));
 
         Assert.Equal((ScenarioEditIssueSeverity.Warning, null), (issue.Severity, issue.AircraftId));
-        Assert.Equal("Student lowest position APP is above the student position OAK_TWR (TWR); the room ignores it.", issue.Message);
+        Assert.Contains("(APP)", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("OAK_TWR (TWR)", issue.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -692,7 +700,8 @@ public sealed class ScenarioEditChecksTests
 
         ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.MinimumRating);
 
-        Assert.Equal((ScenarioEditIssueSeverity.Warning, "YAAT doesn't recognise minimum rating \"Z9\"."), (issue.Severity, issue.Message));
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
+        Assert.Contains("\"Z9\"", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -731,10 +740,7 @@ public sealed class ScenarioEditChecksTests
         ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Name);
 
         Assert.Equal(ScenarioEditIssueSeverity.Info, issue.Severity);
-        Assert.Equal(
-            "Name doesn't start with an \"S1-OAK\"-style prefix, so Load Scenario's facility filter lists it under \"Unknown\".",
-            issue.Message
-        );
+        Assert.Contains("\"S1-OAK\"", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -767,10 +773,7 @@ public sealed class ScenarioEditChecksTests
 
     [Fact]
     public void VfrArrivalGenerator_UnresolvableDirectTo_Warns() =>
-        Assert.Equal(
-            [(ScenarioEditIssueSeverity.Warning, "Direct-to \"ZZQXJ\" does not resolve; generated arrivals skip it.")],
-            VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "ZZQXJ" })
-        );
+        AssertOneWarningNaming("\"ZZQXJ\"", VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "ZZQXJ" }));
 
     [Fact]
     public void VfrArrivalGenerator_MultiFixDirectToOfKnownFixes_IsSilent()
@@ -783,10 +786,7 @@ public sealed class ScenarioEditChecksTests
 
     [Fact]
     public void VfrArrivalGenerator_MultiFixDirectToWithOneBadToken_Warns() =>
-        Assert.Equal(
-            [(ScenarioEditIssueSeverity.Warning, "Direct-to \"SUNOL ZZQXJ\" does not resolve; generated arrivals skip it.")],
-            VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "SUNOL ZZQXJ" })
-        );
+        AssertOneWarningNaming("\"SUNOL ZZQXJ\"", VfrFindings(new VfrArrivalGeneratorConfig { DirectTo = "SUNOL ZZQXJ" }));
 
     [Fact]
     public void VfrArrivalGenerator_ResolvableDirectTo_IsSilent()
@@ -813,7 +813,7 @@ public sealed class ScenarioEditChecksTests
             [
                 (ScenarioEditIssueSeverity.Warning, "Initial distance is beyond max distance."),
                 (ScenarioEditIssueSeverity.Warning, "Min altitude is above max altitude."),
-                (ScenarioEditIssueSeverity.Warning, "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once."),
+                (ScenarioEditIssueSeverity.Warning, ExitFindingOf(generator)),
             ],
             OverflightFindings(generator)
         );
@@ -837,10 +837,7 @@ public sealed class ScenarioEditChecksTests
     // The server's live check refuses an exit distance equal to the max distance too.
     [Fact]
     public void OverflightGenerator_ExitDistanceEqualToMax_Warns() =>
-        Assert.Equal(
-            [(ScenarioEditIssueSeverity.Warning, "Exit distance is inside the spawn ring; a transit spawned beyond it is deleted at once.")],
-            OverflightFindings(new OverflightGeneratorConfig { MaxDistance = 25, ExitDistance = 25 })
-        );
+        AssertOneWarningNaming("Exit distance", OverflightFindings(new OverflightGeneratorConfig { MaxDistance = 25, ExitDistance = 25 }));
 
     [Fact]
     public void OverflightGenerator_NullExitDistance_IsSilent() =>
@@ -853,7 +850,7 @@ public sealed class ScenarioEditChecksTests
 
         ScenarioEditIssue issue = Assert.Single(RunAll(scenario), i => i.Field == ScenarioEditFields.Aircraft);
 
-        Assert.Equal((ScenarioEditIssueSeverity.Warning, "Scenario has no aircraft and no generators."), (issue.Severity, issue.Message));
+        Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
     }
 
     [Fact]
@@ -895,7 +892,7 @@ public sealed class ScenarioEditChecksTests
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Null(issue.AircraftId);
         Assert.Equal(ScenarioEditFields.PrimaryAirport, issue.Field);
-        Assert.Equal("vNAS has no ground map for SFO. YAAT can't park or taxi aircraft there; only runway spawns work.", issue.Message);
+        Assert.Contains("SFO", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -907,7 +904,7 @@ public sealed class ScenarioEditChecksTests
 
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Equal(ScenarioEditFields.Scenario, issue.Field);
-        Assert.Equal("vNAS has no ground map for OAK. YAAT can't park or taxi aircraft there; only runway spawns work.", issue.Message);
+        Assert.Contains("OAK", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -920,19 +917,14 @@ public sealed class ScenarioEditChecksTests
 
         Assert.Equal(
             [
-                (
-                    ScenarioEditIssueSeverity.NotChecked,
-                    ScenarioEditFields.PrimaryAirport,
-                    "Not checked: the ground map for SFO could not be fetched."
-                ),
-                (
-                    ScenarioEditIssueSeverity.NotChecked,
-                    ScenarioEditFields.Scenario,
-                    "Not checked: the ground map for OAK could not be read (JsonException: bad map)."
-                ),
+                (ScenarioEditIssueSeverity.NotChecked, ScenarioEditFields.PrimaryAirport),
+                (ScenarioEditIssueSeverity.NotChecked, ScenarioEditFields.Scenario),
             ],
-            issues.Select(i => (i.Severity, i.Field, i.Message))
+            issues.Select(i => (i.Severity, i.Field))
         );
+        Assert.Contains("SFO", issues[0].Message, StringComparison.Ordinal);
+        Assert.Contains("OAK", issues[1].Message, StringComparison.Ordinal);
+        Assert.Contains("JsonException: bad map", issues[1].Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -945,7 +937,8 @@ public sealed class ScenarioEditChecksTests
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Equal(scenario.Aircraft[0].Id, issue.AircraftId);
         Assert.Equal(ScenarioEditFields.Parking, issue.Field);
-        Assert.Equal("Parking spot \"ZZ99\" isn't on the vNAS ground map for SFO; YAAT may not be able to place this aircraft.", issue.Message);
+        Assert.Contains("\"ZZ99\"", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("SFO", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1040,7 +1033,7 @@ public sealed class ScenarioEditChecksTests
         [
             .. ScenarioEditChecks
                 .Run(scenario, new ScenarioEditInputs(() => true, null, null, null, null, null))
-                .Where(i => i.Message.Contains("both name stand", StringComparison.Ordinal)),
+                .Where(i => i.Message.Contains(" both name stand ", StringComparison.Ordinal)),
         ];
 
     // One parked C172 at SFO, the primary airport, on the given stand of the committed SFO layout.

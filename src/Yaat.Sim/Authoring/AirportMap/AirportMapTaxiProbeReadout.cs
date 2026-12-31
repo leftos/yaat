@@ -80,7 +80,8 @@ public static class AirportMapTaxiProbeReadout
     /// <param name="from">The from node's label.</param>
     /// <param name="to">The to node's label.</param>
     /// <returns>The not-found message.</returns>
-    public static string NotFoundText(string from, string to) => $"No route from {from} to {to}: no taxiway reaches it with the shipped config";
+    public static string NotFoundText(string from, string to) =>
+        $"No taxi route from {from} to {to} (as shipped with YAAT; your unwritten sidecar edits are not used)";
 
     /// <summary>Formats a probe route's taxiways as the panel shows them: one space-separated line.</summary>
     /// <param name="route">The probe route.</param>

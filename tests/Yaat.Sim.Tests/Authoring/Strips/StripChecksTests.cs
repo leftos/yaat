@@ -15,7 +15,7 @@ namespace Yaat.Sim.Tests.Authoring.Strips;
 /// a ZOA center sector), one test per finding, with the exact texts the aviation rulings settled. The printer checks are
 /// pinned against the bare engine's own handler: the check fails a step exactly when the handler refuses it.
 /// </summary>
-public class StripChecksTests
+public partial class StripChecksTests
 {
     private const string Departure = "SWA1234";
     private const string Arrival = "ASA451";
@@ -177,8 +177,7 @@ public class StripChecksTests
 
         IReadOnlyList<ScenarioEditIssue> issues = Check(scenario, aircraft, "FAT_F_APP", "APP");
 
-        string text =
-            "the strip appears in the FRIANT bay when the aircraft starts its takeoff roll. A step before then fails unless a spawn bay is set.";
+        string text = StripChecks.TakeoffRollText("FRIANT");
         Assert.Equal(
             [(ScenarioEditIssueSeverity.Error, aircraft.PresetCommands[0].Id), (ScenarioEditIssueSeverity.Warning, aircraft.PresetCommands[1].Id)],
             issues.Select(i => (i.Severity, i.PresetId))
@@ -216,7 +215,8 @@ public class StripChecksTests
         ScenarioEditIssue issue = Assert.Single(issues);
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Equal(aircraft.PresetCommands[0].Id, issue.PresetId);
-        Assert.Equal("prints when airborne and less than 20 minutes from arrival (facility must enable arrival strips)", issue.Message);
+        Assert.Equal(StripChecks.ArrivalPrintText, issue.Message);
+        Assert.Contains("20 minutes", issue.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class StripChecksTests
         ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"), i => i.Field == ScenarioEditFields.FlightStrip);
 
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
-        Assert.Equal("no arrival strip will print automatically", issue.Message);
+        Assert.Equal(StripChecks.ArrivalStripsOffText, issue.Message);
     }
 
     [Fact]
@@ -260,24 +260,7 @@ public class StripChecksTests
 
         Assert.Equal(ScenarioEditIssueSeverity.Warning, issue.Severity);
         Assert.Equal(ScenarioEditFields.StripSpawnBay, issue.Field);
-        Assert.Equal("spawn bay is not used for arrival strips; they print to the arrival printer", issue.Message);
-    }
-
-    [Fact]
-    public void Departure_StaleSpawnBay_WarnsThatItIsUnavailable()
-    {
-        if (_zoa is null)
-        {
-            return;
-        }
-
-        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("OAK"));
-        StoreStaleBay(scenario, aircraft);
-
-        ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
-
-        Assert.Equal((ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay), (issue.Severity, issue.Field));
-        Assert.Equal($"spawn bay {StaleBayId} is not available to OAK_TWR; YAAT default applies", issue.Message);
+        Assert.Equal(StripChecks.ArrivalPlacementText, issue.Message);
     }
 
     [Fact]
@@ -398,7 +381,7 @@ public class StripChecksTests
         ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
 
         Assert.Equal((ScenarioEditIssueSeverity.Warning, ScenarioEditFields.StripSpawnBay), (issue.Severity, issue.Field));
-        Assert.Equal($"spawn bay {StaleBayId} is not available to OAK_TWR; YAAT default applies", issue.Message);
+        Assert.Equal(StripChecks.SpawnBayUnavailableText(null, "OAK_TWR"), issue.Message);
     }
 
     // An arrival whose own bay the student position does not hold has no target, and still gets the arrangement note.
@@ -461,10 +444,10 @@ public class StripChecksTests
         ScenarioEditIssue noStudent = Assert.Single(StripChecks.Check(scenario, aircraft, new StripCheckInputs(_zoa, "", null, "OAK")));
 
         Assert.Equal(
-            (ScenarioEditIssueSeverity.NotChecked, ScenarioEditFields.FlightStrip, "Not checked: no ARTCC config"),
+            (ScenarioEditIssueSeverity.NotChecked, ScenarioEditFields.FlightStrip, StripChecks.NoConfigText),
             (noConfig.Severity, noConfig.Field, noConfig.Message)
         );
-        Assert.Equal((ScenarioEditIssueSeverity.NotChecked, "Not checked: no student position"), (noStudent.Severity, noStudent.Message));
+        Assert.Equal((ScenarioEditIssueSeverity.NotChecked, StripChecks.NoStudentText), (noStudent.Severity, noStudent.Message));
     }
 
     [Fact]
@@ -577,7 +560,7 @@ public class StripChecksTests
         ScenarioEditIssue issue = Assert.Single(Check(scenario, aircraft, "OAK_TWR", "TWR"));
 
         Assert.Equal(
-            (ScenarioEditIssueSeverity.NotChecked, aircraft.PresetCommands[0].Id, "Not checked: pattern traffic also gets an arrival strip"),
+            (ScenarioEditIssueSeverity.NotChecked, aircraft.PresetCommands[0].Id, StripChecks.PatternArrivalStripText),
             (issue.Severity, issue.PresetId, issue.Message)
         );
     }
@@ -696,7 +679,9 @@ public class StripChecksTests
             issues.Select(i => (i.Severity, i.PresetId))
         );
         Assert.Equal(StripChecks.SecondHalfStripText, issues[0].Message);
-        Assert.StartsWith($"Multiple half-strips match '{Departure}'", issues[1].Message, StringComparison.Ordinal);
+        Assert.StartsWith($"{Departure}{HalfStripState.SeveralMatchText}", issues[1].Message, StringComparison.Ordinal);
+        Assert.Contains("Ground 1/1", issues[1].Message, StringComparison.Ordinal);
+        Assert.Contains("Local 1/1", issues[1].Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -972,8 +957,11 @@ public class StripChecksTests
         Assert.Equal(
             (
                 ScenarioEditIssueSeverity.Warning,
-                $"Flight strip for {Departure} is still in the printer — move it to a bay first"
-                    + " (may differ: AT SUNOL STRIP OAK/Local 1/1 at or after T+0:00 may have changed the strip first)"
+                StripChecks.MayDifferText(
+                    $"Flight strip for {Departure} is still in the printer — move it to a bay first",
+                    "AT SUNOL STRIP OAK/Local 1/1",
+                    0
+                )
             ),
             (owned.Severity, owned.Message)
         );
@@ -1073,8 +1061,7 @@ public class StripChecksTests
         Assert.Equal(
             (
                 ScenarioEditIssueSeverity.Warning,
-                $"No half-strip matching '{Departure}'"
-                    + " (may differ: AT SUNOL HSC OAK/Local 1/1 RWY 30 at or after T+0:00 may have changed the strip first)"
+                StripChecks.MayDifferText($"No half-strip matching '{Departure}'", "AT SUNOL HSC OAK/Local 1/1 RWY 30", 0)
             ),
             (owned.Severity, owned.Message)
         );
@@ -1094,11 +1081,7 @@ public class StripChecksTests
         ScenarioEditIssue owned = Assert.Single(Check(scenario, aircraft, "FAT_F_APP", "APP"), i => i.PresetId == aircraft.PresetCommands[0].Id);
 
         Assert.Equal(
-            (
-                ScenarioEditIssueSeverity.Warning,
-                "the strip appears in the FRIANT bay when the aircraft starts its takeoff roll. A step before then fails unless a spawn bay is set."
-                    + " (may differ: AT SUNOL STRIP OAK/Local 1/1 at or after T+0:00 may have changed the strip first)"
-            ),
+            (ScenarioEditIssueSeverity.Warning, StripChecks.MayDifferText(StripChecks.TakeoffRollText("FRIANT"), "AT SUNOL STRIP OAK/Local 1/1", 0)),
             (owned.Severity, owned.Message)
         );
     }
@@ -1143,13 +1126,15 @@ public class StripChecksTests
         );
 
     // A stored spawn placement naming a bay the ZOA snapshot does not hold; the facility id is not read against it.
-    private void StoreStaleBay(Scenario scenario, ScenarioAircraft aircraft) =>
+    private void StoreStaleBay(Scenario scenario, ScenarioAircraft aircraft) => StoreBay(scenario, aircraft, "OAK", StaleBayId);
+
+    private void StoreBay(Scenario scenario, ScenarioAircraft aircraft, string facilityId, string bayId) =>
         scenario.FlightStripConfigurations.Add(
             new FlightStripConfiguration
             {
                 Id = NextId(),
-                FacilityId = "OAK",
-                BayId = StaleBayId,
+                FacilityId = facilityId,
+                BayId = bayId,
                 Rack = 0,
                 AircraftIds = [aircraft.Id],
             }

@@ -223,7 +223,9 @@ public sealed class RouteComposerViewModelTests : IDisposable
 
         Assert.True(vm.AddAt(terminal, "ADDMM"));
 
-        Assert.StartsWith("Point 1: The sim reads ADDMM as another fix of that name, 30.0 NM away", vm.MessageText);
+        Assert.StartsWith("Point 1: ", vm.MessageText);
+        Assert.Contains("ADDMM", vm.MessageText, StringComparison.Ordinal);
+        Assert.Contains("30.0 nm", vm.MessageText, StringComparison.Ordinal);
     }
 
     [Fact]

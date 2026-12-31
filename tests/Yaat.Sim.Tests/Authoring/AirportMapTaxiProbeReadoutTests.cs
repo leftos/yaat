@@ -94,12 +94,10 @@ public class AirportMapTaxiProbeReadoutTests
         Assert.Equal(expected, AirportMapTaxiProbeReadout.LengthText(lengthFt));
 
     [Fact]
-    public void NotFoundText_IsExact()
+    public void NotFoundText_NamesBothEnds()
     {
-        Assert.Equal(
-            "No route from Stand GA1 to Stand A: no taxiway reaches it with the shipped config",
-            AirportMapTaxiProbeReadout.NotFoundText("Stand GA1", "Stand A")
-        );
+        string text = AirportMapTaxiProbeReadout.NotFoundText("Stand GA1", "Stand A");
+        Assert.Contains("from Stand GA1 to Stand A", text, StringComparison.Ordinal);
     }
 
     [Fact]

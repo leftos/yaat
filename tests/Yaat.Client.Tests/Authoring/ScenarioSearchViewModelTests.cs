@@ -416,10 +416,7 @@ public sealed class ScenarioSearchViewModelTests : IDisposable
         await Preview(vm);
 
         Assert.Equal(2, vm.Rows.Count);
-        Assert.All(
-            vm.Rows,
-            r => Assert.StartsWith("Not changed: Nowhereing is not a starting-condition kind", r.RouteText, StringComparison.Ordinal)
-        );
+        Assert.All(vm.Rows, r => Assert.Contains("\"Nowhereing\"", r.RouteText, StringComparison.Ordinal));
         Assert.All(vm.Rows, r => Assert.False(r.CanInclude));
         Assert.All(vm.Rows, r => Assert.False(r.IsIncluded));
     }

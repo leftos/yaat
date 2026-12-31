@@ -71,7 +71,10 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         JsonObject exported = JsonNode.Parse(File.ReadAllText(target))!.AsObject();
         Assert.Single(exported["vfrArrivalGenerators"]!.AsArray());
-        Assert.Contains("Victor: Kept YAAT-only parts: VFR arrival generator VFR-NORTH.", browser.Notices);
+        Assert.Contains(
+            browser.Notices,
+            n => n.StartsWith($"Victor: {WorkingCopyExporter.KeptLead}: ", StringComparison.Ordinal) && n.Contains(" 1.", StringComparison.Ordinal)
+        );
         Assert.False(Marked(browser, "V1"));
     }
 
@@ -89,9 +92,9 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         Assert.False(exported.ContainsKey("vfrArrivalGenerators"));
         Assert.False(exported.ContainsKey("liveSession"));
         string notice = Assert.Single(browser.Notices);
-        Assert.StartsWith("Victor: Dropped YAAT-only parts: ", notice, StringComparison.Ordinal);
-        Assert.Contains("VFR arrival generator VFR-NORTH", notice, StringComparison.Ordinal);
-        Assert.Contains("live session flag", notice, StringComparison.Ordinal);
+        Assert.StartsWith($"Victor: {WorkingCopyExporter.LeftOutLead}: ", notice, StringComparison.Ordinal);
+        Assert.Contains("generator 1", notice, StringComparison.Ordinal);
+        Assert.Contains("live session", notice, StringComparison.Ordinal);
         Assert.False(Marked(browser, "V1"));
     }
 
@@ -431,9 +434,18 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         IReadOnlyList<string> json = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
         IReadOnlyList<string> zip = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: true);
 
-        Assert.Contains(json, n => n.EndsWith(" Its YAAT-only settings in the sidecar are not in the exported file.", StringComparison.Ordinal));
-        Assert.Contains(zip, n => n.StartsWith("Lima: Kept YAAT-only parts: ", StringComparison.Ordinal));
-        Assert.DoesNotContain(zip, n => n.Contains("not in the exported file", StringComparison.Ordinal));
+        Assert.Contains(json, n => n.Contains(WorkingCopyExporter.NotInFileLead, StringComparison.Ordinal));
+        Assert.Contains(zip, n => n.StartsWith($"Lima: {WorkingCopyExporter.KeptLead}: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(zip, n => n.Contains(WorkingCopyExporter.NotInFileLead, StringComparison.Ordinal));
+    }
+
+    // The one notice of the sidecar-only settings: the list it opens, then the airport and the position the settings name.
+    private static void AssertSettingsNotice(string lead, IReadOnlyList<string> notices)
+    {
+        string notice = Assert.Single(notices);
+        Assert.StartsWith($"Lima: {lead}: ", notice, StringComparison.Ordinal);
+        Assert.Contains("OAK", notice, StringComparison.Ordinal);
+        Assert.Contains("TWR", notice, StringComparison.Ordinal);
     }
 
     private const string SidecarOnlySettings = """{"activeRunways": {"OAK": ["28R"]}, "studentLowestPosition": "TWR"}""";
@@ -448,7 +460,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         await _fx.Ui.Run(browser.ExportCleanJsonCommand.ExecuteAsync(null));
 
-        Assert.Equal(["Lima: Dropped YAAT-only parts: active runways for OAK, student lowest position TWR."], browser.Notices);
+        AssertSettingsNotice(WorkingCopyExporter.LeftOutLead, browser.Notices);
     }
 
     [Fact]
@@ -463,7 +475,7 @@ public sealed class ScenarioExportViewModelTests : IDisposable
 
         IReadOnlyList<string> notices = ScenarioExportViewModel.WarningNotices("Lima", ExportKind.Full, result, sidecarIncluded: false);
 
-        Assert.Equal(["Lima: Dropped YAAT-only parts: active runways for OAK, student lowest position TWR."], notices);
+        AssertSettingsNotice(WorkingCopyExporter.NotInFileLead, notices);
     }
 
     [Fact]
@@ -531,8 +543,8 @@ public sealed class ScenarioExportViewModelTests : IDisposable
         }
 
         Assert.False(Marked(browser, "L1"));
-        Assert.Contains(browser.Notices, n => n.StartsWith("Lima: Kept YAAT-only parts: ", StringComparison.Ordinal));
-        Assert.DoesNotContain(browser.Notices, n => n.Contains("not in the exported file", StringComparison.Ordinal));
+        Assert.Contains(browser.Notices, n => n.StartsWith($"Lima: {WorkingCopyExporter.KeptLead}: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(browser.Notices, n => n.Contains(WorkingCopyExporter.NotInFileLead, StringComparison.Ordinal));
     }
 
     [Fact]

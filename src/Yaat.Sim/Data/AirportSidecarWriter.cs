@@ -298,7 +298,7 @@ public static partial class AirportSidecarWriter
 
     /// <summary>The refusal for a folder that is not a YAAT source checkout.</summary>
     public const string NotACheckoutMessage =
-        "Write sidecar needs a YAAT source checkout. Choose one under Settings > Ground > Sidecar checkout folder.";
+        "Write sidecar needs a YAAT source checkout. Choose one under Settings › Ground › Sidecar checkout folder.";
 
     private const string NameKey = "name";
 
@@ -584,7 +584,8 @@ public static partial class AirportSidecarWriter
 
         if (string.IsNullOrWhiteSpace(airportId))
         {
-            const string NoAirport = "Write sidecar needs the map's airport: open the map from the vNAS cache, or from a file named for its airport.";
+            const string NoAirport =
+                "Write sidecar needs to know the airport: open the map with Open from vNAS…, or from a file named for its airport.";
             return (null, new AirportSidecarWriteResult(SidecarWriteStatus.UnknownAirport, null, NoAirport));
         }
 
@@ -673,13 +674,12 @@ public static partial class AirportSidecarWriter
     {
         if (edits.CornerFillets.Count > 0)
         {
-            return $"Nothing to write: {faaId} has no sidecar, every mark is Inferred, no gate area has a stand "
-                + "and no corner fillet override has an edit.";
+            return $"Nothing to write: {faaId} has no sidecar yet, and you marked no taxiway, put no stand in a gate area and changed no corner.";
         }
 
         return edits.AreaEdits.Count == 0
-            ? $"No marks to write: {faaId} has no sidecar and every mark is Inferred."
-            : $"Nothing to write: {faaId} has no sidecar, every mark is Inferred and no gate area has a stand.";
+            ? $"Nothing to write: {faaId} has no sidecar yet, and you marked no taxiway."
+            : $"Nothing to write: {faaId} has no sidecar yet, and you marked no taxiway and put no stand in a gate area.";
     }
 
     private static void AppendValue(StringBuilder text, string key, string? value)
@@ -864,7 +864,7 @@ public static partial class AirportSidecarWriter
             };
             if (reason is not null)
             {
-                return $"{file} has a {CornerFilletsKey}[{i}] entry the loader cannot read ({reason}); it was left untouched. "
+                return $"{file}: YAAT can't read entry {i + 1} of {CornerFilletsKey} ({reason}); the file was left untouched. "
                     + "Fix it by hand, then write again.";
             }
         }
@@ -1179,7 +1179,7 @@ public static partial class AirportSidecarWriter
     {
         Log.WritingTheSidecarFailed(ex, path);
 
-        return new AirportSidecarWriteResult(SidecarWriteStatus.Failed, path, $"Writing {path} failed: {ex.Message}");
+        return new AirportSidecarWriteResult(SidecarWriteStatus.Failed, path, $"Could not write {path}: {ex.Message}");
     }
 
     /// <summary>
@@ -1643,7 +1643,7 @@ public static partial class AirportSidecarWriter
                 string? entryKey = Entries(key).OfType<JsonObject>().SelectMany(e => e.Select(p => p.Key)).FirstOrDefault(IsMisspelledName);
                 if (entryKey is not null)
                 {
-                    return $"{entryKey} in {key} where the editor writes {NameKey}";
+                    return $"{entryKey} in {key}, which must be spelled {NameKey}";
                 }
             }
 
@@ -1683,7 +1683,7 @@ public static partial class AirportSidecarWriter
             {
                 if (Misspelling(topKeys, key) is { } expected)
                 {
-                    return $"{key} where the editor writes {expected}";
+                    return $"{key}, which must be spelled {expected}";
                 }
             }
 
@@ -1706,7 +1706,7 @@ public static partial class AirportSidecarWriter
                 {
                     if (Misspelling(entryKeys, key) is { } expected)
                     {
-                        return $"{key} in {listKey} where the editor writes {expected}";
+                        return $"{key} in {listKey}, which must be spelled {expected}";
                     }
                 }
             }

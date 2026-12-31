@@ -182,7 +182,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             panel.AreaName = "terminal 2";
             panel.RenameCommand.Execute(null);
 
-            Assert.Equal($"An area named 'Terminal 2' already exists in {OakFile}.", panel.NameError);
+            Assert.Equal(GateAreaRules.AreaExistsRefusal("Terminal 2", OakFile), panel.NameError);
             Assert.Equal("Terminal 1", panel.AreaName);
             Assert.Empty(window.ViewModel.PendingAreaEdits);
         }
@@ -476,7 +476,7 @@ public sealed class AirportEditorGateAreaTests : IDisposable
             second.AreaName = "Terminal 1";
             second.RenameCommand.Execute(null);
 
-            Assert.Equal($"An area named 'Terminal 1' already exists in {OakFile}.", second.NameError);
+            Assert.Equal(GateAreaRules.AreaExistsRefusal("Terminal 1", OakFile), second.NameError);
             Assert.Equal("Terminal 2", second.AreaName);
             Assert.Equal("Terminal 1", Assert.Single(window.ViewModel.PendingAreaEdits).Area);
 

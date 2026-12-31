@@ -56,7 +56,7 @@ The checks that need no network, each with its severity and field:
 | An airline-style callsign whose airline the fleet data (`ScenarioFleetRealism`, over `AirlineFleets`) records as not flying the base type; an unknown airline or type is silent | Info | `type` |
 | A delayed IFR runway start with a flight-plan departure that an armed hold-for-release holds until released (REL), presets included | Info | start type |
 | No initialization trigger runs ARWY, so the mentor is asked for the active runways at load | Info | `initializationTriggers` |
-| A minimum rating YAAT does not recognise | Warning | `minimumRating` |
+| A minimum rating YAAT does not recognize | Warning | `minimumRating` |
 | A name without an `S1-OAK`-style prefix, which Load Scenario files under "Unknown" | Info | `name` |
 | A generator whose initial distance is beyond its max or whose min altitude is above its max | Warning | `vfrArrivalGenerators[i]`, `overflightGenerators[i]` |
 | A VFR arrival generator's direct-to that does not resolve (generated arrivals skip it) | Warning | `vfrArrivalGenerators[i]` |

@@ -518,7 +518,7 @@ public sealed class ScenarioAircraftDetailTests : IDisposable
             ? v.GetString()
             : null;
 
-    private static string UnknownTypeText(string type) => $"YAAT doesn't recognise type {type}; it will fly with generic jet performance.";
+    private static string UnknownTypeText(string type) => $"{ScenarioEditChecks.UnknownTypeLead}{type};";
 
     // The type field's finding text once the live checks run on the working copy as it stands and are pushed to the panel,
     // as ScenarioValidationViewModel pushes them; empty for none.

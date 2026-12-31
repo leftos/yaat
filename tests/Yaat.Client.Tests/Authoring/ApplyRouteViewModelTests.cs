@@ -534,7 +534,7 @@ public sealed class ApplyRouteViewModelTests : IDisposable
         vm.Preview();
 
         Assert.StartsWith("Error:", vm.Warnings[0], StringComparison.Ordinal);
-        Assert.Contains("Pool aircraft types has a blank entry; skipped", vm.Warnings);
+        Assert.Contains(vm.Warnings, warning => warning.Contains("aircraft types", StringComparison.Ordinal));
         Assert.True(vm.ApplyCommand.CanExecute(null));
         vm.ApplyCommand.Execute(null);
         Assert.Equal("Apply Route", session.UndoDescription);

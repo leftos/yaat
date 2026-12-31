@@ -57,7 +57,7 @@ public static class YaatCheckout
         {
             Log.ReadingTheCheckoutFolderFailed(ex, root);
 
-            return NotACheckout($"Reading {root} failed: {ex.Message}");
+            return NotACheckout($"Could not read {root}: {ex.Message}");
         }
 
         return new YaatCheckoutCheck(true, artccs, null);

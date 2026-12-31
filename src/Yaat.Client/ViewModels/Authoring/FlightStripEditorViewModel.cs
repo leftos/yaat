@@ -629,8 +629,8 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         : null;
 
     private string NoBaysNote() =>
-        (_inputs.Config is null) ? $"{StripChecks.NoConfigText}. {StudentHintText}"
-        : string.IsNullOrEmpty(_inputs.StudentCallsign) ? $"{StripChecks.NoStudentText}. {StudentHintText}"
+        (_inputs.Config is null) ? $"{StripChecks.NoConfigText} {StudentHintText}"
+        : string.IsNullOrEmpty(_inputs.StudentCallsign) ? $"{StripChecks.NoStudentText} {StudentHintText}"
         : NoBaysText;
 
     // A placement in a bay the student position cannot target, named as the configuration names the bay.
