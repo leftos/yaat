@@ -542,7 +542,7 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
             HeldPlaybackSeconds,
             _ => watch.Sample(FormattableString.Invariant($"t={++sub / (double)SimulationEngine.PhysicsSubTickRate:F2}"))
         );
-        output.WriteLine($"{Third}: {watch.HeldArcPasses} held passes on a slow turn");
+        Assert.True(watch.HeldArcPasses > 0, $"test setup: {Third} was never held on its slow turn");
     }
 
     /// <summary>

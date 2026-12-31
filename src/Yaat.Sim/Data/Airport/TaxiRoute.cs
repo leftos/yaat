@@ -954,7 +954,7 @@ public enum HoldShortReason
     RouteIncomplete,
 }
 
-public sealed class HoldShortPoint
+public sealed partial class HoldShortPoint
 {
     public required int NodeId { get; init; }
     public required HoldShortReason Reason { get; set; }

@@ -16,7 +16,23 @@ internal readonly record struct FirstTurnStart(
     string AircraftType,
     AircraftCategory Category,
     AirportGroundLayout Layout
-);
+)
+{
+    /// <summary>
+    /// How the aircraft turns. The pieces <see cref="GroundNavigator.FirstTurnFrom"/> reads are laid alike under either model, so
+    /// a start from rest leaves it out.
+    /// </summary>
+    public TurnModel TurnModel { get; init; }
+
+    /// <summary>The yaw rate it carries, signed degrees per second (<see cref="AircraftState.AppliedTurnRateDegPerSec"/>).</summary>
+    public double? YawRateDegPerSec { get; init; }
+
+    /// <summary>
+    /// What it steers and drives at now, read and never written; null at rest. The navigator publishes neither on the sub-tick it
+    /// arrives at a node, so until the next one the aircraft goes on toward these.
+    /// </summary>
+    public ControlTargets? Targets { get; init; }
+}
 
 /// <summary>The first turn the navigator lays for a route from rest, as <see cref="GroundNavigator.FirstTurnFrom"/> reads it.</summary>
 /// <param name="Brake">The brake leg before a turn about, or null.</param>
@@ -105,7 +121,18 @@ public sealed partial class GroundNavigator
             TrueHeading = new TrueHeading(start.HeadingTrueDeg),
             IndicatedAirspeed = 0,
             IsOnGround = true,
+            TurnModel = start.TurnModel,
+            AppliedTurnRateDegPerSec = start.YawRateDegPerSec,
         };
+        if (start.Targets is { } live)
+        {
+            aircraft.Targets.TargetTrueHeading = live.TargetTrueHeading;
+            aircraft.Targets.TargetSpeed = live.TargetSpeed;
+            aircraft.Targets.DesiredAccelRate = live.DesiredAccelRate;
+            aircraft.Targets.DesiredDecelRate = live.DesiredDecelRate;
+            aircraft.Targets.TurnRateOverride = live.TurnRateOverride;
+        }
+
         var ctx = new PhaseContext
         {
             Aircraft = aircraft,
@@ -115,12 +142,36 @@ public sealed partial class GroundNavigator
             GroundLayout = start.Layout,
             ActiveRunways = ActiveRunways.Empty,
             Logger = NullLogger.Instance,
+            TurnModel = start.TurnModel,
         };
         return ctx;
     }
 
+    /// <summary>The engine's own physics update of a dry run's throwaway aircraft, under the turn model its live aircraft flies.</summary>
+    private static void MoveThrowaway(PhaseContext ctx) =>
+        FlightPhysics.Update(
+            ctx.Aircraft,
+            ctx.DeltaSeconds,
+            aircraftLookup: null,
+            weather: null,
+            simTimeSeconds: 0,
+            PhysicsTickOptions.Default with
+            {
+                TurnModel = ctx.TurnModel,
+            }
+        );
+
     /// <summary>How close (deg) to a straight's bearing the pursuit head's nose must come before the head ends.</summary>
     internal const double PursuitHeadAlignedDeg = 1.0;
+
+    /// <summary>A sub-tick that rolls the pursuit head less than this, feet, leaves it standing.</summary>
+    private const double PursuitHeadStillFt = 0.001;
+
+    /// <summary>
+    /// How many sub-ticks running the pursuit head may stand before it ends there: 2 s, longer than an aircraft setting off from
+    /// rest stands, so what ends is one stopped at a hold short it is not cleared past.
+    /// </summary>
+    private const int PursuitHeadStillSubTicks = 2 * SimulationEngine.PhysicsSubTickRate;
 
     /// <summary>
     /// The path this navigator flies along <paramref name="route"/> from <paramref name="start"/>, out to <paramref name="maxFt"/>:
@@ -130,11 +181,13 @@ public sealed partial class GroundNavigator
     /// cref="SimulationEngine.PhysicsSubTickRate"/>) at a time, the navigator's
     /// steering (pure pursuit on a straight, the curve or slow turn it plays) moved by the engine's own physics update
     /// (<see cref="FlightPhysics.Update(AircraftState, double, Func{string, AircraftState?}?, WeatherProfile?, double, PhysicsTickOptions)"/>
-    /// at <see cref="PhysicsTickOptions.Default"/>), at <paramref name="groundSpeedKts"/> held constant and no slower than
-    /// <see cref="ReacquireSpeedKts"/>. Each arrival advances a copy of the route, so the route itself does not move. The head
+    /// under the live aircraft's turn model, from the yaw rate it carries), its speed left to that update from
+    /// <paramref name="groundSpeedKts"/>: it accelerates or brakes to the speed the navigator publishes, and no detector limit is
+    /// part of it. Each arrival advances a copy of the route, so the route itself does not move. The head
     /// ends once it has turned through a route node (a node whose segments meet more than <see cref="NearCollinearAngleDeg"/>
     /// off straight) and its nose is within <see cref="PursuitHeadAlignedDeg"/> of the straight it then flies, when the route
-    /// runs out, or at <paramref name="maxFt"/>. The thread is in a dry run meanwhile (<see cref="InDryRun"/>).
+    /// runs out, once it stands at a hold short, or at <paramref name="maxFt"/>. The thread is in a dry run meanwhile
+    /// (<see cref="InDryRun"/>).
     /// </summary>
     /// <param name="route">The route the aircraft taxies.</param>
     /// <param name="start">Where it stands now.</param>
@@ -148,7 +201,7 @@ public sealed partial class GroundNavigator
         {
             GroundNavigator throwaway = FromSnapshot(ToSnapshot());
             throwaway._isDryRun = true;
-            return DryRunPursuit(throwaway, DryRunCopyOf(route), start, (Math.Max(groundSpeedKts, ReacquireSpeedKts), maxFt));
+            return DryRunPursuit(throwaway, DryRunCopyOf(route), start, (groundSpeedKts, maxFt));
         }
         finally
         {
@@ -206,7 +259,7 @@ public sealed partial class GroundNavigator
             LatLon before = ctx.Aircraft.Position;
             bool isLastSegment = route.CurrentSegmentIndex + 1 >= route.Segments.Count;
             NavigatorResult result = navigator.Tick(ctx, isLastSegment, HoldShortClearedOn(route));
-            FlightPhysics.Update(ctx.Aircraft, ctx.DeltaSeconds, aircraftLookup: null, weather: null, simTimeSeconds: 0, PhysicsTickOptions.Default);
+            MoveThrowaway(ctx);
             alongFt += GeoMath.DistanceNm(before, ctx.Aircraft.Position) * GeoMath.FeetPerNm;
             poses.Add(new PursuitPose(ctx.Aircraft.Position, ctx.Aircraft.TrueHeading.Degrees, alongFt));
             if (result == NavigatorResult.ArrivedAtNode)
@@ -226,14 +279,14 @@ public sealed partial class GroundNavigator
 
     /// <summary>
     /// A copy of <paramref name="route"/> a dry run may advance and set up on: its own segment list (the segments themselves are
-    /// immutable), its own hold-short points copied field by field, and its own lists, so nothing the throwaway does reaches the
+    /// immutable), its own copies of the hold-short points, and its own lists, so nothing the throwaway does reaches the
     /// live route.
     /// </summary>
     private static TaxiRoute DryRunCopyOf(TaxiRoute route) =>
         new()
         {
             Segments = [.. route.Segments],
-            HoldShortPoints = [.. route.HoldShortPoints.Select(DryRunCopyOf)],
+            HoldShortPoints = [.. route.HoldShortPoints.Select(static hold => hold.Copy())],
             Warnings = [.. route.Warnings],
             ImpliedLanes = [.. route.ImpliedLanes],
             ClearanceTaxiways = route.ClearanceTaxiways is null ? null : [.. route.ClearanceTaxiways],
@@ -248,26 +301,6 @@ public sealed partial class GroundNavigator
             CurrentSegmentIndex = route.CurrentSegmentIndex,
         };
 
-    /// <summary>A field-by-field copy of <paramref name="holdShort"/>.</summary>
-    private static HoldShortPoint DryRunCopyOf(HoldShortPoint holdShort) =>
-        new()
-        {
-            NodeId = holdShort.NodeId,
-            Reason = holdShort.Reason,
-            TargetName = holdShort.TargetName,
-            IsCleared = holdShort.IsCleared,
-            ClearedByAutoCross = holdShort.ClearedByAutoCross,
-            RecrossesLandingRunway = holdShort.RecrossesLandingRunway,
-            IsExpedited = holdShort.IsExpedited,
-            Latitude = holdShort.Latitude,
-            Longitude = holdShort.Longitude,
-            Unable = holdShort.Unable,
-            StopMoved = holdShort.StopMoved,
-            WindowJudged = holdShort.WindowJudged,
-            TailOverRunwayNodeId = holdShort.TailOverRunwayNodeId,
-            EndsNoDestinationRoute = holdShort.EndsNoDestinationRoute,
-        };
-
     /// <summary>What one sub-tick of a pursuit head did.</summary>
     private enum PursuitStep
     {
@@ -277,54 +310,62 @@ public sealed partial class GroundNavigator
         /// <summary>It arrived at a node the route turns through and rolled on onto the next segment.</summary>
         TurnedThrough,
 
-        /// <summary>It arrived at the route's last node: the head ends.</summary>
+        /// <summary>It arrived at the route's last node, or at a hold short it is not cleared past: the head ends.</summary>
         Ended,
     }
 
     /// <summary>The ticking <see cref="PursuitHeadFrom"/> runs inside its dry run.</summary>
     private static PursuitHead DryRunPursuit(GroundNavigator navigator, TaxiRoute route, FirstTurnStart start, (double SpeedKts, double MaxFt) run)
     {
-        (double speedKts, double maxFt) = run;
-        TaxiRoute copy = route;
         PhaseContext ctx = ThrowawayContext(start, 1.0 / SimulationEngine.PhysicsSubTickRate);
-        ctx.Aircraft.IndicatedAirspeed = speedKts;
-        navigator.SetupSegment(copy, ctx, HoldShortClearedOn(copy));
+        ctx.Aircraft.IndicatedAirspeed = run.SpeedKts;
+        navigator.SetupSegment(route, ctx, HoldShortClearedOn(route));
         var poses = new List<PursuitPose>();
         double alongFt = 0.0;
         bool turnedThrough = false;
-        while (alongFt < maxFt)
+        int stillSubTicks = 0;
+        while ((alongFt < run.MaxFt) && (stillSubTicks < PursuitHeadStillSubTicks))
         {
             LatLon before = ctx.Aircraft.Position;
-            PursuitStep step = StepPursuit(navigator, copy, ctx, speedKts);
+            PursuitStep step = StepPursuit(navigator, route, ctx);
             if (step == PursuitStep.Ended)
             {
-                return new PursuitHead(poses, copy.Segments.Count);
+                return new PursuitHead(poses, route.CurrentSegmentIndex);
             }
 
             turnedThrough |= step == PursuitStep.TurnedThrough;
-            alongFt += GeoMath.DistanceNm(before, ctx.Aircraft.Position) * GeoMath.FeetPerNm;
+            double rolledFt = GeoMath.DistanceNm(before, ctx.Aircraft.Position) * GeoMath.FeetPerNm;
+            if (rolledFt < PursuitHeadStillFt)
+            {
+                stillSubTicks++;
+                continue;
+            }
+
+            stillSubTicks = 0;
+            alongFt += rolledFt;
             poses.Add(new PursuitPose(ctx.Aircraft.Position, ctx.Aircraft.TrueHeading.Degrees, alongFt));
-            if (turnedThrough && navigator.IsAlignedOnStraight(ctx.Aircraft) && RunsStraightThroughNextNode(copy))
+            if (turnedThrough && navigator.IsAlignedOnStraight(ctx.Aircraft) && RunsStraightThroughNextNode(route))
             {
                 break;
             }
         }
 
-        return new PursuitHead(poses, copy.CurrentSegmentIndex);
+        return new PursuitHead(poses, route.CurrentSegmentIndex);
     }
 
     /// <summary>
     /// One sub-tick of a pursuit head: the navigator ticks (an arrival short of the route's end advances the route's copy and sets
-    /// up its next segment), then the engine's physics update moves the throwaway at <paramref name="speedKts"/>.
+    /// up its next segment), then the engine's physics update moves the throwaway toward the speed the navigator published.
     /// </summary>
-    private static PursuitStep StepPursuit(GroundNavigator navigator, TaxiRoute route, PhaseContext ctx, double speedKts)
+    private static PursuitStep StepPursuit(GroundNavigator navigator, TaxiRoute route, PhaseContext ctx)
     {
         bool isLastSegment = route.CurrentSegmentIndex + 1 >= route.Segments.Count;
         PursuitStep step = PursuitStep.Rolled;
         if (navigator.Tick(ctx, isLastSegment, HoldShortClearedOn(route)) == NavigatorResult.ArrivedAtNode)
         {
-            if (isLastSegment)
+            if (isLastSegment || !HoldShortClearedOn(route)(navigator.TargetNodeId))
             {
+                route.CurrentSegmentIndex++;
                 return PursuitStep.Ended;
             }
 
@@ -335,9 +376,7 @@ public sealed partial class GroundNavigator
             step = (turnDeg > NearCollinearAngleDeg) ? PursuitStep.TurnedThrough : PursuitStep.Rolled;
         }
 
-        ctx.Targets.TargetSpeed = speedKts;
-        ctx.Aircraft.IndicatedAirspeed = speedKts;
-        FlightPhysics.Update(ctx.Aircraft, ctx.DeltaSeconds, aircraftLookup: null, weather: null, simTimeSeconds: 0, PhysicsTickOptions.Default);
+        MoveThrowaway(ctx);
         return step;
     }
 

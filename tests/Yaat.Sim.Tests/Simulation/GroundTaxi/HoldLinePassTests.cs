@@ -15,7 +15,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// Which pass of a runway hold line a taxi route holds at, on real KOAK: a C172 leaving 28R at G and sent back over 28R on G meets
 /// G's line twice, first leaving the runway and then coming back to cross it.
 /// </summary>
-public sealed class HoldLinePassTests(ITestOutputHelper output)
+public sealed partial class HoldLinePassTests(ITestOutputHelper output)
 {
     private const string Callsign = "ARR1";
     private const string Type = "C172";

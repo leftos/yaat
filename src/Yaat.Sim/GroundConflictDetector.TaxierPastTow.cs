@@ -229,6 +229,14 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
+    /// The hold of <paramref name="taxier"/> for <paramref name="tow"/> (<see cref="HoldShortOfTow"/>); none for one that is never
+    /// held for a tow (<see cref="NeverHeldForATow"/>): an aircraft vacating a runway clears it before it stops (AIM 4-3-20,
+    /// 4-3-21), so the tow holds for it instead.
+    /// </summary>
+    private static TaxierHold? ComputeTaxierHold(AircraftState taxier, AircraftState tow, Action<string>? diagnosticLog) =>
+        NeverHeldForATow(taxier) ? null : HoldShortOfTow(taxier, tow, diagnosticLog);
+
+    /// <summary>
     /// The hold of <paramref name="taxier"/>, taxiing on a route, for <paramref name="tow"/>, a tug move or an aircraft resting
     /// where its tow ended: null when the taxier's swept outline keeps the floor from every pose of the tow's whole remaining path
     /// (<see cref="WholeRemainingTow"/>), when it is rolling
@@ -236,7 +244,7 @@ public static partial class GroundConflictDetector
     /// point clears the tow's path). Otherwise a limit that stops it at the last clear sample, or before its turn when that comes
     /// first; a taxier at rest already holding for this tow stays held while its own pose still fouls it.
     /// </summary>
-    private static TaxierHold? ComputeTaxierHold(AircraftState taxier, AircraftState tow, Action<string>? diagnosticLog)
+    private static TaxierHold? HoldShortOfTow(AircraftState taxier, AircraftState tow, Action<string>? diagnosticLog)
     {
         if ((TaxierRouteOf(taxier) is not { } taxi) || (TowSweep(tow) is not { } towSweep) || IsOutOfTaxierReach(taxier, tow, towSweep))
         {

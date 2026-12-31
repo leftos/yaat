@@ -370,8 +370,13 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>Where a dry run of <paramref name="taxier"/>'s navigator starts: its pose, its type and the airport.</summary>
-    private static FirstTurnStart FirstTurnStartOf(AircraftState taxier, AirportGroundLayout layout) =>
-        new(taxier.Position, taxier.TrueHeading.Degrees, taxier.AircraftType, AircraftCategorization.Categorize(taxier.AircraftType), layout);
+    internal static FirstTurnStart FirstTurnStartOf(AircraftState taxier, AirportGroundLayout layout) =>
+        new(taxier.Position, taxier.TrueHeading.Degrees, taxier.AircraftType, AircraftCategorization.Categorize(taxier.AircraftType), layout)
+        {
+            TurnModel = taxier.TurnModel,
+            YawRateDegPerSec = taxier.AppliedTurnRateDegPerSec,
+            Targets = taxier.Targets,
+        };
 
     /// <summary>
     /// Appends <paramref name="route"/>'s segments from <paramref name="fromIndex"/> on while the path is short of

@@ -14,7 +14,7 @@ using Yaat.Sim.Training;
 
 namespace Yaat.Sim;
 
-public class AircraftState
+public partial class AircraftState
 {
     private static readonly ILogger Log = SimLog.CreateLogger("AircraftState");
 

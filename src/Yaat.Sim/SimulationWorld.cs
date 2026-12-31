@@ -12,7 +12,7 @@ using Yaat.Sim.Training;
 
 namespace Yaat.Sim;
 
-public sealed class SimulationWorld
+public sealed partial class SimulationWorld
 {
     private static readonly ILogger Log = SimLog.CreateLogger("SimulationWorld");
 
@@ -354,7 +354,7 @@ public sealed class SimulationWorld
             Stopwatch? sw = timingCallback is not null ? new Stopwatch() : null;
 
             sw?.Restart();
-            GroundConflictDetector.ApplySpeedLimits(_aircraft, GroundLayout, deltaSeconds);
+            ApplyGroundSpeedLimits(deltaSeconds);
             if (sw is not null)
             {
                 sw.Stop();

@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundConflict;
 /// traces of a push waiting on its stand, and the poses of the turn a taxi waiting on its stand starts with. A pass with no
 /// consumer of a tow's path never moves its snapshotted path anchors.
 /// </summary>
-public class RemainingSweepTests(ITestOutputHelper output)
+public partial class RemainingSweepTests(ITestOutputHelper output)
 {
     private const string Tow = "UAL462";
     private const string Taxier = "UAL300";
