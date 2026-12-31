@@ -1509,7 +1509,7 @@ The AI Local's plan: per runway, the arrival order and the departure, crossing a
 ## Tooling
 
 **Accurate mode**:
-The `SttMode` that weighs several hypotheses (beam search over the n-best, 4 paths) against the room's callsigns, fixes and taxiways; a callsign it is not sure of is never staged ("Say again"). The default; Whisper and a native without n-best support run Fast (`SttMode`, docs/speech-recognition-pipeline.md).
+The `SttMode` that weighs several hypotheses (beam search over the n-best, 4 paths) against the room's callsigns, fixes and taxiways; a callsign it is not sure of is never staged ("Say again"). The default; a native without n-best support runs Fast (`SttMode`, docs/speech-recognition-pipeline.md).
 
 **Airport list**:
 `src/Yaat.Sim/Data/PrecomputeCache/airports.txt`, the airports the precompute cache covers: those a training scenario names as `primaryAirportId` or on an aircraft's `airportId` that have a vNAS ground map. The maintainer tool computes and checks them, and `--refresh-airports` rebuilds the list.

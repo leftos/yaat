@@ -135,11 +135,7 @@ public static class CorpusSttEngines
     /// </summary>
     public static SttChoice Default => new(SttKind.Sherpa, DefaultModelDir, SttDevice.Cpu, SttEngineFactory.AccurateDecoding);
 
-    private static string DefaultModelDir =>
-        SttModelInstaller.ModelDir(
-            SttModelInstaller.InstallRootDefault,
-            DefaultModel.ManifestModelId() ?? throw new InvalidOperationException($"{DefaultModel} has no manifest entry")
-        );
+    private static string DefaultModelDir => SttModelInstaller.ModelDir(SttModelInstaller.InstallRootDefault, DefaultModel.ManifestModelId());
 
     /// <summary>
     /// Why <paramref name="engine"/>, built from <paramref name="choice"/>, cannot transcribe, or null when it can. The

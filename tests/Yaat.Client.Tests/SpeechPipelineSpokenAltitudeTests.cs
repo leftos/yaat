@@ -84,5 +84,5 @@ public sealed class SpeechPipelineSpokenAltitudeTests
         Assert.Equal(expected, mapped.Result.Canonical);
     }
 
-    private static SpeechContext Speech(string[] activeCallsigns) => new(activeCallsigns, ["SUNOL"], string.Empty);
+    private static SpeechContext Speech(string[] activeCallsigns) => new(activeCallsigns, ["SUNOL"]);
 }

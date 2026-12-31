@@ -112,11 +112,6 @@ public sealed partial class SettingsWindow : Window, IDisposable
         DataContext = vm;
         _importTarget = new SettingsViewModelImportTarget(vm, favorites);
 
-        // Fire-and-forget by design: the model pickers and GPU panel fill in a moment later so the
-        // window opens immediately. LoadModelCatalogsAsync handles its own failures and never throws,
-        // so there is no unobserved exception to chase here.
-        _ = vm.LoadModelCatalogsAsync();
-
         new WindowGeometryHelper(this, preferences, "Settings", 1040, 720).Restore();
 
         _sections = CreateSections(vm);

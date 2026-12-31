@@ -560,8 +560,8 @@ first. See [speech-recognition-pipeline.md](speech-recognition-pipeline.md) for 
 `Data/ARTCCs/{ARTCC}/FixPronunciations/*.json` under `src/Yaat.Sim/` (loaded by `FixPronunciationLoader` → `LoadFixPronunciations`) carries two **distinct**
 concepts per `FixPronunciationDefinition` entry:
 
-- `pronunciations` — phonetic spelling hints for the speech engine. Used to seed Whisper's `initial_prompt` and to collapse spoken
-  transcripts back to the fix identifier. These can be deliberately mis-spelled for the decoder (e.g. `SYRAH` → "see rah",
+- `pronunciations` — phonetic spelling hints for how the fix is said. Used by the speech-to-text context layer, by solo pilot speech (the first entry)
+  and to collapse spoken transcripts back to the fix identifier. These can be deliberately mis-spelled to match the sound (e.g. `SYRAH` → "see rah",
   `VPCOL` → "Oakland Colliseum").
 - `displayName` (optional) — a genuine human-readable name shown in operator-facing terminal text. **Only entries that supply a
   `displayName` surface in the display** — so phonetic-only hints like "see rah" never leak into a command response. Populated into
@@ -571,7 +571,7 @@ Three accessors expose these, with different fallback chains:
 
 | Method | Returns | Fallback chain | Used by |
 |--------|---------|----------------|---------|
-| `GetFixPronunciations(fix)` (`:878`) | phonetic list | — (empty if none) | speech pipeline (Whisper hints) |
+| `GetFixPronunciations(fix)` | phonetic list | — (empty if none) | speech-to-text context layer, solo pilot speech |
 | `GetFixFriendlyName(fix)` (`:913`) | spoken label | `pronunciations[0]` → custom-fix `name` → raw id | spoken traffic advisories |
 | `GetFixDisplayName(fix)` (`:932`) | **display** name or `null` | `displayName` → custom-fix `name` → `null` (never phonetic, never navaid/airport) | command responses, pilot readbacks, `AT <fix>` conditions, SPOS/SHDG |
 

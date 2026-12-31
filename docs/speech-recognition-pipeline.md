@@ -3,7 +3,6 @@
 Reference for how push-to-talk (PTT) speech recognition works in YAAT today —
 the controller-side STT input pipeline. Read this before changing anything under
 `src/Yaat.Sim/Speech/`, `src/Yaat.Client/Services/Speech/` (the `ISttEngine` seam and its engines),
-`src/Yaat.Client/Services/WhisperSttEngine.cs`,
 `src/Yaat.Client/Services/SpeechRecognitionService.cs`, or
 `tools/Yaat.SpeechSandbox/`.
 
@@ -12,15 +11,13 @@ For the solo-training pilot TTS output pipeline, see
 share nothing beyond the radio metaphor.
 
 The historical implementation plan (LLamaSharp+Whisper.net era) was removed
-with the other outdated plans; the LM-Kit swap rationale lives in the git
-history of `1234ca45` ("swap speech engine to LM-Kit.NET"). This document
-describes the **current** pipeline.
+with the other outdated plans. This document describes the **current**
+pipeline.
 
 ## Overview
 
 User holds the PTT key. Audio is captured as 16 kHz mono float32, the
-preferred STT engine (a rasr model on sherpa-onnx by default, or Whisper via
-LM-Kit with a statically-built biasing prompt, the legacy engine; see STT Stage) transcribes it,
+preferred STT engine (a rasr model on sherpa-onnx; see STT Stage) transcribes it,
 spoken numbers are normalized to digits, and a rule-based phraseology mapper
 maps them. The canonical command string (or, on a miss, the raw text; see "When No Rule Matches") is placed in the command input box — the user
 reviews it and presses Enter to dispatch. Nothing auto-sends.
@@ -29,11 +26,7 @@ reviews it and presses Enter to dispatch. Nothing auto-sends.
 PTT key down
   └─ AudioCaptureService (16 kHz mono float32)
       └─ ISttEngine.TranscribeAsync (SwappableSttEngine → the engine SttEngineFactory built)
-          ├─ rasr model: sherpa-onnx, greedy (Fast) or beam search (Accurate)
-          └─ Whisper: LMKit.Speech.SpeechToText + LM.LoadFromModelID(...)
-              └─ Prompt = WhisperBiasingPrompt.Default
-                          + SpeechContext.WhisperInitialPrompt
-                            (scenario callsigns + programmed fixes)
+          └─ rasr model: sherpa-onnx, greedy (Fast) or beam search (Accurate)
       └─ raw transcript
           └─ AtcNumberParser.NormalizeDigits
               (spoken → digit form + zero-pad single-digit runways
@@ -50,7 +43,7 @@ PTT key down
 
 All NLU logic lives in **Yaat.Sim** (no UI deps, fully testable).
 Audio capture and the STT engines live in **Yaat.Client** because they
-depend on LM-Kit and PortAudio native libraries.
+depend on sherpa-onnx and PortAudio native libraries.
 
 ## Audio Capture & PTT
 
@@ -73,16 +66,15 @@ depend on LM-Kit and PortAudio native libraries.
   unless a user PTT raced it to another state. It first runs the caller's
   `prepareEngine` (a failure is logged and the engine in place warms up),
   and skips the STT warm-up when the chosen model is not downloaded. The boot prewarm runs only when `SpeechEnabled` is on.
-- **Warm after Settings Apply:** changing the Whisper size while Whisper is the engine warms the model after Apply with no engine swap (`SettingsViewModel.LastApplyChangedSpeechModels`, `MainViewModel.WarmSpeechModelsAsync`). It goes through a second `SttEngineSwapScheduler` whose swap does nothing, so it waits for the mic to rest and runs under `Warming`; with speech off or a benchmark running it loads nothing.
 - **Warm-up entry points:** the warm-up itself is `SpeechRecognitionService.WarmAsync`, entered with the status already `Warming`. `PrewarmAsync` sets `Warming` and calls it; `TryBeginWarming` is the other way in, moving the status to `Warming` only from `Idle`, `ModelMissing` or `Error`, atomically with the check, and returning false while the mic is busy. `SttEngineSwapScheduler.RequestAsync` always runs on the thread pool, since a warm can block for a whole native load. A swap queued while the mic is busy that finds speech off when it runs does an unloaded swap (`SttEngineSwapScheduler.ChooseBySpeechSetting`).
 
 ## STT Stage
 
 Speech-to-text sits behind `ISttEngine` (`src/Yaat.Client/Services/Speech/ISttEngine.cs`): `WarmUpAsync` loads the model, `TranscribeAsync` turns 16 kHz mono samples into `SttHypotheses` (best first), and `Mode` says the mode the loaded engine runs in. `SpeechRecognitionService` transcribes through whichever engine `SwappableSttEngine` currently holds.
 
-The default is rasr-parakeet through sherpa-onnx (`SherpaClientSttEngine` over `SherpaSttEngine`). Whisper on LM-Kit (`WhisperClientSttEngine` over `WhisperSttEngine`) is the legacy engine, described under "Legacy Whisper engine" below.
+The recognizer is rasr-parakeet through sherpa-onnx (`SherpaClientSttEngine` over `SherpaSttEngine`), and there is no other engine.
 
-- **Which engine the live client builds:** `src/Yaat.Client/Services/Speech/SttEngineFactory.cs` makes the `ISttEngine` from `UserPreferences.SttEngine` (default the rasr v2 fp32 model on sherpa-onnx; `Whisper` keeps the LM-Kit engine, see "Legacy Whisper engine") and `SttMode` (default `Accurate`). `Create` makes no native call: a rasr model decodes greedily in `Fast` and with beam search (4 paths, hotword score 1.5) in `Accurate`. `CreateCheckedAsync` probes an accurate rasr model by decoding on the beam engine it built, and falls back to a greedy engine when this native cannot run the beam; a model that fails to load throws. `IsModelReady` says whether the chosen model's files are on disk (Whisper is always ready).
+- **Which engine the live client builds:** `src/Yaat.Client/Services/Speech/SttEngineFactory.cs` makes the `ISttEngine` from `UserPreferences.SttEngine` (default the rasr v2 fp32 model; a stored value that names no model, such as `Whisper`, reads as the default) and `SttMode` (default `Accurate`). `Create` makes no native call: a rasr model decodes greedily in `Fast` and with beam search (4 paths, hotword score 1.5) in `Accurate`. `CreateCheckedAsync` probes an accurate rasr model by decoding on the beam engine it built, and falls back to a greedy engine when this native cannot run the beam; a model that fails to load throws. `IsModelReady` says whether the chosen model's files are on disk.
 - **The swap:** `MainViewModel` wraps the engine in `SwappableSttEngine`, so a model or mode change takes effect without a restart (`MainViewModel.ApplySttEngineAsync`). One gate serializes warm-up, transcribe and swap; a PTT mid-swap waits and then runs on the new engine. The new engine is warmed before it replaces the old one, so a rasr model that fails to load fails the swap and the old engine stays. When requests overlap the latest wins, and the replaced engine is disposed off the caller's thread.
 - **A swap never interrupts a push-to-talk:** `SttEngineSwapScheduler` (`MainViewModel.SwapSttEngineAsync`) runs a swap under `Warming` only while the mic rests (`Idle`, `ModelMissing` or `Error`) and enters `Warming` through `SpeechRecognitionService.TryBeginWarming`. A swap requested while the mic records, transcribes or maps waits for the next resting status, and requests made meanwhile share one pending swap that reads the latest preferences when it runs. A model that finishes downloading swaps in at once when it is the saved engine's.
 - **Startup in Accurate mode:** with the model downloaded, the startup engine decodes greedily and the first prewarm runs the beam probe and swap under `Warming` (the `prepareEngine` argument of `PrewarmAsync`), so startup stays free of native calls.
@@ -99,91 +91,8 @@ The default is rasr-parakeet through sherpa-onnx (`SherpaClientSttEngine` over `
   Sherpa's `Failed to enable CUDA: {reason}. ... Fallback to cpu` line prints as two stderr lines (ORT's message ends in a newline) and arrives while the provider is set up, seconds before the recognizer is returned. Detection is per load and for the `cuda` provider only: `EnsureLoaded` reads `INativeFallbackSource.Latest` before and after `CreateRecognizer`, and a newer line is the fallback, with the reason parsed from it; otherwise, on Windows, this process's GPU memory (`GpuMemoryProbe`) rising less than `GpuUseCheck.MinRiseBytes` is a fallback with the reason `SherpaSttEngine.NoGpuMemoryRiseReason`.
 
   A fallback sets `SherpaNativeLoader.CpuFallbackReason` and logs the Warning "Speech recognition runs on the CPU: {reason}"; a later GPU load clears it (`RecordGpuLoad`, logging "Speech recognition runs on the GPU again"). `CpuFallbackReasonChanged` lets the Settings > Speech Device row and the Speech Debug header show the reason live.
-- **Accurate availability:** `SherpaNativeLoader.NbestAvailability()` says whether the loaded native can run Accurate (n-best) mode without loading a model: false, with the reason "This install has no Accurate mode; running Fast", when the C API folder (`CApiDirectory`, the CUDA set's folder once loaded) is missing or holds the `sherpa-native-FALLBACK.txt` marker the build copies when it kept NuGet's stock native. The CUDA set is always our own build. `WhisperAccurateReason` is the matching text for the Whisper card. `SttModelCardViewModel.AccurateUnavailableReason(engine, nbest)` is the one rule for "Accurate cannot run" (Whisper, else the n-best check), and `EffectiveMode(saved, reason)` is the mode that runs: Settings disables the Accurate radio on the reason, and Speech Debug names the effective mode with it.
+- **Accurate availability:** `SherpaNativeLoader.NbestAvailability()` says whether the loaded native can run Accurate (n-best) mode without loading a model: false, with the reason "This install has no Accurate mode; running Fast", when the C API folder (`CApiDirectory`, the CUDA set's folder once loaded) is missing or holds the `sherpa-native-FALLBACK.txt` marker the build copies when it kept NuGet's stock native. The CUDA set is always our own build. `SttModelCardViewModel.AccurateUnavailableReason(nbest)` is the one rule for "Accurate cannot run" (the n-best check), and `EffectiveMode(saved, reason)` is the mode that runs: Settings disables the Accurate radio on the reason, and Speech Debug names the effective mode with it.
 - **UI-thread mirror and size text:** the installers raise `PropertyChanged` on their worker thread, so Settings binds to a `UiThreadMirror` (`UiThreadMirror.Of(installer, post)` for `SttModelInstaller` or `SherpaCudaInstaller`) instead: each change only posts a callback that re-reads the installer into the mirror's `IsInstalled`, `IsBusy`, `Progress` and `StatusMessage`, so the view's values change only on the UI thread; a disposed mirror writes nothing. `SttSizeText` formats sizes for the same page in decimal gigabytes with the invariant culture: `Total` (`2.55 GB`), `Progress` (`1.1 of 2.55 GB`, never showing the total before the download is done) and `Ready` (`Ready (2.55 GB on disk)`).
-
-### Legacy Whisper engine
-
-Selecting `Whisper` in `UserPreferences.SttEngine` keeps the LM-Kit engine. It is the only engine that takes the biasing prompt (see "Biasing Prompt (Whisper, legacy)"), always reads as ready (`IsModelReady`) and never runs Accurate.
-
-- `src/Yaat.Client/Services/WhisperSttEngine.cs` wraps
-  `LMKit.Speech.SpeechToText`. The Whisper `LM` is lazy-loaded on the
-  first `TranscribeAsync` call using the model ID from
-  `UserPreferences.WhisperModelSize` (e.g. `whisper-base`,
-  `whisper-medium`). Subsequent calls reuse the cached `LM` and
-  `SpeechToText`; only `SpeechToText.Prompt` is rewritten per-call.
-- Samples are wrapped in an in-memory WAV container via
-  `WavHeader.WritePcm16` before being handed to
-  `new LMKit.Media.Audio.WaveFile(byte[])`.
-- `EnableVoiceActivityDetection = false` — PTT is explicitly
-  single-shot; the engine transcribes exactly the captured buffer.
-- A `SemaphoreSlim(1,1)` serializes transcribe calls so a rapid second
-  PTT press can't race the cached engine state.
-- Returns `null` on: empty input, missing model ID, LM-Kit load failure,
-  empty transcript, or noise-marker output. The orchestrator treats
-  `null` as `SpeechSessionOutcome.EmptyTranscript`.
-- **Model selection:** `whisper-base` is adequate for quick dev loops.
-  The Whisper default is **jacktol's ATC-domain Whisper-medium
-  fine-tune** (ggml conversion by borisdiakur, MIT; loaded via the HF
-  resolve URL in `LmKitModelCatalog.RecommendedWhisperId` — the engine's
-  URI path downloads it into LM-Kit's cache on first use, ~1.5 GB).
-  Chosen over `whisper-large-turbo3` by the `--eval` corpus A/B:
-  mean WER 8.3% vs 18.1% on real mic captures (29/30 vs
-  15/30 on the synthetic controller corpus), warm STT ~230 ms vs
-  ~370 ms on an RTX 4090, and it natively resolves ATC-cadence mishears
-  ("descendant maintain", "to 7-0") the generic model needed the
-  deterministic recovery passes for. `whisper-large-turbo3` is
-  **delisted from the picker** (the old default would invite
-  regressions); a saved preference that still names it keeps loading
-  through the curated-ID path, it just shows as a custom source.
-- **Licensing:** every process funnels through
-  `src/Yaat.Client/Services/LmKitLicense.Initialize()` exactly once
-  before touching LM-Kit. Lookup order: `LMKIT_LICENSE_KEY` env var →
-  `.env` line walked up from `AppContext.BaseDirectory` →
-  `[assembly: AssemblyMetadata("LmKitLicenseKey", ...)]` baked into
-  `Yaat.Client.dll` by MSBuild → empty (Community). Release builds
-  inject the key via the `LmKitLicenseKey` MSBuild property in
-  `release.yml`.
-
-## Biasing Prompt (Whisper, legacy)
-
-Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
-
-- `src/Yaat.Sim/Speech/WhisperBiasingPrompt.cs` — **static** prompt
-  built once and cached, in truncation-aware block order:
-  1. Every distinct literal pattern token from `PhraseologyRules.All`
-     (alphabetized) — so every word the rule engine knows how to map is
-     primed into Whisper.
-  2. Phonetic numbers + ATC variants (`tree`, `fife`, `niner`), magnitude
-     words (`hundred`, `thousand`, `flight`, `level`, …), and digit-form
-     bias examples (`090`, `270`, `FL350`, …).
-  3. Full NATO phonetic alphabet (`alpha` … `zulu`) in scrambled order.
-- **The prompt exceeds whisper.cpp's 224-token initial-prompt cap**
-  (~284 GPT-2-BPE tokens as of 2026-07). whisper.cpp keeps the LAST
-  ~224 tokens, so block order is load-bearing: the rule-literal head is
-  sacrificial (common English Whisper knows unbiased); the number/digit
-  and NATO blocks sit at the end where they survive. A test pins the
-  ordering (`Default_NumberVocabularyComesAfterRuleLiterals`).
-- **Re-validated against the ATC-fine-tune default**: with the prompt, 30/30 synthetic + 2/2 real
-  canonical-exact; without it, 29/30 — the miss hallucinated an extra
-  `DCT LAS` clause, the dangerous failure mode. Keep the prompt. Noted
-  for later: on the (tiny) real corpus the prompt-free transcripts had
-  lower WER (4.2% vs 8.3%) with canonicals unaffected.
-- The prompt is deliberately **static**. Per-PTT dynamic additions were
-  probed and abandoned under the previous default, which recognized
-  N-number tail numbers cleanly without per-callsign biasing. **That
-  finding has not been re-validated against the ATC fine-tune**, which
-  mangles spoken NATO suffix letters often enough to need
-  `CallsignParser`'s unique-extension snap (see below). Per-callsign
-  biasing is therefore worth re-probing — but measure it, don't assume
-  it: the 224-token tail-keeping behavior means anything appended
-  displaces the number/NATO blocks that currently survive the cap.
-  `MainViewModel.BuildSpeechContext` sets
-  `SpeechContext.WhisperInitialPrompt` to `WhisperBiasingPrompt.Default`
-  verbatim — no scenario vocabulary is appended. If scenario-derived
-  vocab ever becomes necessary, deliver it via `SpeechContext` (and mind
-  the 224-token tail-keeping behavior), **not** by rebuilding
-  `WhisperBiasingPrompt` per PTT.
 
 ## Digit Normalization & Filler Strip
 
@@ -198,8 +107,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
     `PhraseologyMapper.CollapseRunwayDesignators` so the rule engine,
     and the text a miss surfaces, carry the canonical `"28R"` form.
   - `FlightNumberToWords` / `AltitudeToWords` are the reverse direction,
-    used to seed the Whisper `initial_prompt` in natural-English forms
-    pilots actually speak.
+    in natural-English forms pilots actually speak.
 - **"One zero zero zero" as an altitude is 10,000.** A controller says 1,000 ft as "one thousand" (7110.65 2-4-17), and the speech models write "one zero thousand" as the four digit words. An altitude slot (`{alt}`, `{floor}`, `{ceiling}`, "when level at") reads exactly those four words as 10000. "One thousand", "1000" and "1,000" stay 1000, and so does a squawk, a speed or a callsign said "one zero zero zero".
 
   `SpokenTenThousand` marks the words during digit normalization, and the slot that takes the number decides its value. The client hands the mapper a command text that is already digits, so it passes the transcript beside it in `MapContext.SpokenText`, and the mapper takes the marks from there. A caller whose text is the transcript itself passes null.
@@ -209,7 +117,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
     `["1", "right"]` → `"01R"`. Real-world designators are always two
     digits and the airport's runway list uses the padded form, so the
     `{rwy}` capture has to match it.
-  - **Phonetic suffix matching for Whisper mishears.**
+  - **Phonetic suffix matching for recognizer mishears.**
     `MatchRunwaySuffixWord` does an `EndsWith` check on the post-digit
     token: anything ending in `"ight"` (right/tight/light/sight/might/
     bright) or `"ite"` (kite/bite/rite/mite/site/white) → `R`; anything
@@ -290,7 +198,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   `ISpeechCommandMapper` adapter, the interface the speech pipeline takes,
   so a test can stand in for the rules.
 - `src/Yaat.Sim/Speech/PhoneticFixMatcher.cs` — post-processes any
-  `{fix}` / `{current}` captures. Whisper tends to mangle fix names
+  `{fix}` / `{current}` captures. Recognizers tend to mangle fix names
   into English words (e.g. `CEPIN` → `"sea pin"`), and the matcher
   recovers them against the per-aircraft programmed-fix list in
   `MapContext.ProgrammedFixes`. `FixLikeCaptureNames` in
@@ -301,7 +209,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
   isn't in `MapContext.AvailableRunways`, `TryRecoverRunway` attempts
   deterministic snap-back before failing the rule:
   - 3-digit `NNX` → `NN` + suffix from the trailing digit. Trailing
-    `8` → `R` is the load-bearing case (Whisper transcribes `"two eight
+    `8` → `R` is the load-bearing case (a recognizer transcribes `"two eight
     right"` as `"two eight eight"` → `"288"` because *right* and *eight*
     share the `/aɪt/` ~ `/eɪt/` rime). Trailing `0` → `L` is a weaker
     fallback used only when an L-suffixed runway exists at that base.
@@ -337,7 +245,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
 - **Unique-extension snap** (`FuzzyResolve`): an exact active match wins
   outright; otherwise, when exactly one active callsign extends the
   parsed candidate by 1-2 trailing **letters**, that callsign is
-  returned. This recovers GA tails whose NATO suffix Whisper mangled
+  returned. This recovers GA tails whose NATO suffix the recognizer mangled
   past `NatoNearMissResolver`'s distance-1 envelope — "november 9225
   lima" heard as "november 9225 lien" parses to `N9225`, and the unique
   active `N9225L` is what the controller meant. Letter-only extensions
@@ -400,7 +308,7 @@ Spoken forms come from the pilot-speech spelling plus the per-ARTCC pronunciatio
   pushes `CommandReady.Canonical` into `CommandText` via
   `Dispatcher.UIThread.Post`. **The command is never auto-sent** — the
   user always reviews and presses Enter.
-- `src/Yaat.Client/Views/SpeechDebugWindow.axaml.cs` — post-mortem UI listing recent PTT sessions with transcript, canonical command, elapsed times, and outcome. Updated via `SessionRecorded`. Its header carries `SpeechDebugViewModel.RunningEngineText` (built by `RunningEngineTextFor`: model title, effective mode, CPU or GPU from the loaded sherpa native set; Whisper always CPU), computed once when the window opens, and, when startup or a model load fell back from the GPU, `CpuFallbackText` ("GPU unavailable: {reason}", from `SherpaNativeLoader.CpuFallbackReason`), which updates live through `CpuFallbackReasonChanged`. Stage ② is titled "Transcription", engine-neutral.
+- `src/Yaat.Client/Views/SpeechDebugWindow.axaml.cs` — post-mortem UI listing recent PTT sessions with transcript, canonical command, elapsed times, and outcome. Updated via `SessionRecorded`. Its header carries `SpeechDebugViewModel.RunningEngineText` (built by `RunningEngineTextFor`: model title, effective mode, CPU or GPU from the loaded sherpa native set), computed once when the window opens, and, when startup or a model load fell back from the GPU, `CpuFallbackText` ("GPU unavailable: {reason}", from `SherpaNativeLoader.CpuFallbackReason`), which updates live through `CpuFallbackReasonChanged`. Stage ② is titled "Transcription", engine-neutral.
 - Each session row (`SpeechDebugSessionRow`) also projects its `SpeechSessionTrace`: `ModeText` (`Fast`, `Accurate` or `unknown`, from the trace, never the header), `DecodeTimeText` (`Decode 12 ms`, whole milliseconds, only when a context decode ran), `NBestLines` (one `#1 text  (score)` line per accurate-mode hypothesis, score omitted when the engine reported none), `DecodeStateText` (`Resolved`, `Say again`, `No callsign`, `not run`, or `Fell back to fast: <message>` when the accurate decode failed) and `BestGuessText` (`Best guess: <callsign>`, say-again only). The mode and decode time sit in the detail banner; the n-best list and the context-decode block sit on the Transcription card. A session with no trace shows none of them.
 
 ### Speech telemetry (opt-in upload)
@@ -437,7 +345,7 @@ Sample capture (`SpeechSampleStore`, `%LOCALAPPDATA%/yaat/speech-samples/<id>/au
    - `TelemetryTranscriptRegressionTests` then fails until the rule mapper handles the transcript, so the fix goes through `test-fix`.
 5. `reviewed --all-shown` marks everything `summary` just showed, so the next session starts from the new samples.
 
-Promotion exercises normalisation and the rule mapper, not Whisper. A miss caused by the audio (a wrong transcript) is fixed through the biasing prompt or the model choice, and checked with `eval` on the local case.
+Promotion exercises normalisation and the rule mapper, not the recognizer. A miss caused by the audio (a wrong transcript) is fixed through the model choice or the decoder, and checked with `eval` on the local case.
 
 ## Speech Sandbox Tool
 
@@ -473,17 +381,17 @@ Keep the seed fixed when comparing against the baseline: a new seed draws differ
 
 ### Measuring recognition on real speech
 
-`--corpus-wer` measures the STT stage alone on real radio audio, so a model, prompt or decoder change can be judged by its word error rate.
+`--corpus-wer` measures the STT stage alone on real radio audio, so a model or decoder change can be judged by its word error rate.
 
 - **Feature work runs on the strongest models available.** Reference transcripts, tuning and evaluation use the best STT model we can run or buy, so the pipeline is tuned to what was said, not to what a weaker model guessed. What a user's machine runs is a separate, per-machine choice. `--corpus-wer` without `--stt` runs the default engine, the one a committed baseline tracks.
 
-  The strongest model found so far is Gemini 4 Argon (`gemini-4-argon`, cloud), with about a third of the shipped Whisper model's word errors on hand-checked US speech ([bake-off](research/2026-10-30-stt-model-bakeoff.md)). It drafts new reference transcripts and is the **golden baseline** for word error rate, the accuracy every local model and fine-tune aims at. Run it with `--stt gemini:gemini-4-argon`.
+  The strongest model found so far is Gemini 4 Argon (`gemini-4-argon`, cloud), with about a third of the word errors of the Whisper ATC fine-tune it was compared with, on hand-checked US speech ([bake-off](research/2026-10-30-stt-model-bakeoff.md)). It drafts new reference transcripts and is the **golden baseline** for word error rate, the accuracy every local model and fine-tune aims at. Run it with `--stt gemini:gemini-4-argon`.
 
   It is too slow to ship (p50 3.0 s per clip against the push-to-talk budget of under 1 s). So local engines are ranked on latency and RAM as well as WER, and the in-app benchmark shows those figures so each user picks the model that suits their machine.
 
   The best local model measured is rasr-parakeet in fp32. Its owner-checked WER and callsign recall, and those of the int8 export, in both modes on the CI natives, are in `src/Yaat.Client/Speech/stt-reference.json` and in the context-layer note's section "Reference figures on the CI natives (YAAT-1605)", with the latencies and memory per device.
 
-  The bake-off measured it at 31.3% on 1.13.8 against the shipped Whisper's 50.5%, at p50 100 ms on GPU and 324 ms on CPU. int8 exports of the Parakeet family lose 13-25 points of WER ([timed bake-off](research/2026-10-30-stt-model-bakeoff.md#local-models-timed-on-cpu-and-gpu-yaat-1564)). The shipped model's own figure on `liveatc-us` is the committed baseline, `Corpus/liveatc-us-wer-baseline.json`.
+  The bake-off measured it at 31.3% on 1.13.8 against the Whisper ATC fine-tune's 50.5%, at p50 100 ms on GPU and 324 ms on CPU. int8 exports of the Parakeet family lose 13-25 points of WER ([timed bake-off](research/2026-10-30-stt-model-bakeoff.md#local-models-timed-on-cpu-and-gpu-yaat-1564)). The shipped model's own figure on `liveatc-us` is the committed baseline, `Corpus/liveatc-us-wer-baseline.json`.
 - **The reference set is US speech kept outside git.** The committed baseline is measured on a folder of LiveATC clips the owner saved by hand and transcribed (`liveatc-us`, read from `speech-corpora/liveatc-us` in the YAAT data folder; the master copy and its README of transcription rules are in the owner's private config folder). LiveATC's terms allow personal, non-commercial use and forbid automated download, so only the aggregates are committed.
 - **A folder corpus reports WER by provenance and by feed.** An optional `decisions.json` beside the clips maps each clip id to who settled its reference (`owner`, `agreed` or `claude`); with it, every arm adds an `owner` and an `owner+agreed` row, the owner-only row being the unbiased figure. Ids shaped `<feed>_seg<n>` (`koak-app_seg0004`) add one row per feed. A clip missing from `decisions.json`, or a value other than the three, stops the run.
 - **`--slots` scores the context decoder on entity slots.** It needs `rooms.json` and `slots.json` beside the clips. `slots.json` gives each clip's gold slots: kind (callsign, fix, runway, taxiway, gate, landmark or procedure), canonical value and the spoken form. `rooms.json` gives per feed the airport, facility (`gnd`, `twr` or `app`) and a seed, plus telephony and aircraft-type overrides.
@@ -500,7 +408,7 @@ Keep the seed fixed when comparing against the baseline: a new seed draws differ
 
   Every room reports per-kind recall and false insertions per provenance and feed (`CorpusSlotScorer`). It also reports wrong addressees, say-agains and no-callsigns on clips with a gold callsign, how much gold the generated forms reach and match, and how many clips the log-prob gate covered. Sherpa marks a word start with a leading space, which the sandbox maps to the decoder's `▁`. Slot results never enter a committed baseline.
 - **The spoken-form lexicon is generated, then owner-reviewed.** `--lexicon-inputs <ICAO> <out.json>` dumps an airport's fixes (within 40 nm and on its procedures), SIDs/STARs (fragment ones included), lettered gates and spots, named places and landmarks, with their existing forms. `tools/generate-speech-lexicon.py generate` asks `claude-opus-5-5` which need a spoken form and proposes them. `review` serves a local page where the owner accepts, edits or rejects each one, and `apply` writes only the accepted ones into the ZOA `FixPronunciations`, `ProcedurePronunciations`, `GatePronunciations` and `CustomFixes` files ([ARTCCs README](../src/Yaat.Sim/Data/ARTCCs/README.md)). The key comes from the environment only: `uv run --env-file <main checkout>/.env tools/generate-speech-lexicon.py generate ...`.
-- **UWB-ATCC is not a fair test of the default model.** The default (`RecommendedWhisperId`) is a ggml conversion of jacktol's ATC fine-tune, trained on `jacktol/ATC-ASR-Dataset`, which is built from UWB-ATCC and the ATCO2 1 h set, so its UWB-ATCC score flatters it. Use `uwb-atcc` to compare models that never trained on it. UWB-ATCC is European (Prague) speech under CC BY-NC-SA 4.0: it is downloaded at run time and never committed; cite "Air traffic control communication (ATCC) speech corpora and their use for ASR and TTS development" (https://link.springer.com/article/10.1007/s10579-019-09449-5) when publishing its numbers.
+- **UWB-ATCC is not a fair test of a model trained on it.** jacktol's ATC Whisper fine-tune is trained on `jacktol/ATC-ASR-Dataset`, which is built from UWB-ATCC and the ATCO2 1 h set, so its UWB-ATCC score flatters it. Use `uwb-atcc` to compare models that never trained on it. UWB-ATCC is European (Prague) speech under CC BY-NC-SA 4.0: it is downloaded at run time and never committed; cite "Air traffic control communication (ATCC) speech corpora and their use for ASR and TTS development" (https://link.springer.com/article/10.1007/s10579-019-09449-5) when publishing its numbers.
 - **The normalizer, not the reference, decides what counts as the same word.** `WerTextNormalizer` lowercases, drops punctuation, spells every digit string digit by digit (`118.1` → `one one eight decimal one`, `FL350` → `flight level three five zero`), maps spelling variants (`alpha`/`alfa`, `juliet`/`juliett`, `x-ray`/`xray`, `niner`/`nine`), folds accents, joins split compounds (`stand by`, `push back`, `take off`, `taxi lane`, `station air`) and runs of single letters (`i l s` → `ils`), reads `oh` between digit words as `zero`, and drops fillers (`uh`, `um`, `ah`, `er`, `erm`, `hmm`). It is separate from `AtcNumberParser.NormalizeDigits`, which collapses words to digits for the mapper.
 - **Clips are squelch-to-squelch spans**, so a clip can hold two transmissions or clip a word; references follow what is audible, which leaves a floor of errors no model can remove.
 
@@ -514,7 +422,7 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 - **`Yaat.Client --stt-bench-one <job.json>` measures one row in its own process** (`SttBenchChild`). It runs only when the arguments are exactly that flag and one path (`TryParseArgs`), checked in `Program.Main` right after `YaatPaths.Initialize` and before the app's log, so it never starts the UI. It logs to `%LOCALAPPDATA%/yaat/yaat-stt-bench.log`, not `yaat-client.log`, and installs `NativeStderrCapture` before any sherpa native loads.
 - **The child picks the native set from the job's `Device`, not the saved preference.** `Program.ConfigureSherpaNatives(log, device)` is the one place a set is chosen (the app's startup path calls it with the saved device), and a process loads one set, so a CPU row and a GPU row are two children. A GPU job whose process ends on the CPU set is not run: it fails with `GPU not used: {CpuFallbackReason}`, or `GPU not used: the GPU runtime is not installed` when no reason was recorded. `FactorySttBenchEngineSource` builds the engine through `SttEngineFactory.CreateForBench`, which returns the greedy engine with the native problem when Accurate cannot run its beam, so the runner fails that row instead of timing Fast as Accurate. The model folder's parent is the install root and its name must be the engine's manifest id.
 - **A parent reads the result file, then the exit code only for what is missing.** The child reads the `SttBenchJob` JSON, measures, and writes the `SttBenchResult` JSON to the job's `ResultPath` through a `<resultPath>.tmp` sibling that then replaces it, so a reader never sees half a file. Exit 0: a result was written, passed or failed. Exit 2: the job could not be read, no result. Exit 3: the result could not be written. Once the job is read, any throw becomes a failed result carrying the exception's message, so a readable job always gets a file. The app path of `Program.Main` returns 0.
-- **A failed row carries one line instead of figures** in `SttBenchResult.Failure`: `no clips found in {dir}`, what kept the model from loading (such as `Whisper is not benchmarked` or `the model folder {dir} is not named {id}`), `accurate mode unavailable: the model loaded in Fast mode`, `GPU not used: …`, the message of any other exception, or `{clipId}: {cause}` for a clip that could not be transcribed. The GPU-fallback sentence points at the current log file (`AppLog.LogPath`), not the sandbox's.
+- **A failed row carries one line instead of figures** in `SttBenchResult.Failure`: `no clips found in {dir}`, what kept the model from loading (such as `the model folder {dir} is not named {id}`), `accurate mode unavailable: the model loaded in Fast mode`, `GPU not used: …`, the message of any other exception, or `{clipId}: {cause}` for a clip that could not be transcribed. The GPU-fallback sentence points at the current log file (`AppLog.LogPath`), not the sandbox's.
 - **The bench clips are synthetic and committed** in `src/Yaat.Client/Speech/BenchClips/`: `clips.json` lists each clip's `id` and `expected` words, beside one 16 kHz mono PCM16 WAV per id (`BenchClips.Load`, `WavReader`). They are controller phrases the sandbox synthesizes, so every row transcribes the same audio. Regenerate them with `dotnet run --project tools/Yaat.SpeechSandbox -c Release -- --synth-corpus .tmp/benchclips --cases 12 --seed 1604`, then copy the WAVs and a `clips.json` whose `expected` is each case's `transcript` into the folder.
 - **`src/Yaat.Client/Speech/stt-reference.json` holds the figures a row is shown beside.** Its shape is `{ "schema": 1, "corpus", "sttNative", "entries": [ { "engine", "mode", "ownerWer", "callsignRecall" } ] }`; `SttReference.Load` refuses any other schema, skips an entry naming an engine this build does not know with a warning, and `Find(engine, mode)` returns a row's entry. The entries come from `--corpus-wer` runs on the CI natives (each CPU run's owner WER, the rewritten figure for Accurate, and the padded room's callsign recall), with `corpus` and `sttNative` naming the corpus and the native commit; the research note holds the full table.
 
@@ -523,13 +431,13 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 ### The parent side
 
 - **`MainViewModel.SttBench` (`SttBenchService`) is the app-lifetime owner of a run.** `State` (`Idle`, `Unloading`, `Running` or `Reloading`), `Progress`, `Rows` (each row with its outcome so far), `LastRun` and `Changed` (raised on whichever thread the run is on, so a view marshals it; each listener runs in turn and a throwing one is logged as `A speech benchmark listener failed`, never skipping the reload or a row); `RunAsync` and `Cancel` start and stop it. A run outlives any window that shows it, a second `RunAsync` throws, and closing the main window calls `Cancel`.
-- **The rows come from `SttBenchPlan`.** `FromDownloadsAsync` reads the downloaded rasr models, the n-best check and the GPU check; each model gets its CPU rows then its GPU rows, Accurate then Fast on each, in manifest order. A row that cannot run stays in the list with its reason (`needs the GPU runtime (not installed)`, or the Accurate-unavailable reason) and is not run or counted in `Progress.Total`. Whisper gets no row.
+- **The rows come from `SttBenchPlan`.** `FromDownloadsAsync` reads the downloaded rasr models, the n-best check and the GPU check; each model gets its CPU rows then its GPU rows, Accurate then Fast on each, in manifest order. A row that cannot run stays in the list with its reason (`needs the GPU runtime (not installed)`, or the Accurate-unavailable reason) and is not run or counted in `Progress.Total`.
 - **Rows run one child at a time through `SttBenchProcess`.** It writes `job.json` into a per-row folder `%LOCALAPPDATA%/yaat/stt-bench/<id>/`, starts the app's own exe with `--stt-bench-one`, and reads `result.json`; the folder exists only while the row runs and is deleted after. A child past 120 s (`SttBenchService.RowDeadline`) or a cancel has its whole process tree killed: the kill is registered on both tokens, fires once, and the row never waits on it, so a kill that blocks cannot hold the row. A child still alive after the kill wait is logged with its stderr, on a cancel as on a deadline. `SttBenchChildLauncher` is the real launcher; `ISttBenchLauncher` is the test seam.
 - **A row that left no result becomes a failed row**: `the benchmark process ended with code {code}` plus `: {first stderr line}` when the child wrote any, or `timed out after 120 s`. The client log gets `Benchmark row {failure}; the child's stderr:` and then every stderr line.
 - **A row running at Cancel shows `cancelled`** during the reload (`SpeechBenchmarkViewModel`), not `Measuring`; rows that never started stay `Waiting`.
-- **Every speech model is unloaded for the run, and the wait is visible.** `SttBenchService.State` goes `Idle`, `Unloading`, `Running`, `Reloading`, `Idle`, with `StatusMessage` naming the two wait phases so the window can show progress and disable itself. Both waits are awaited off the UI thread: no row starts until the sherpa engine, Whisper are unloaded (`WhisperSttEngine.UnloadAsync`), and `RunAsync` ends only once what the suspend took out is back (Whisper reloads only when the suspend asked to unload it). Closing the app skips the reload.
+- **Every speech model is unloaded for the run, and the wait is visible.** `SttBenchService.State` goes `Idle`, `Unloading`, `Running`, `Reloading`, `Idle`, with `StatusMessage` naming the two wait phases so the window can show progress and disable itself. Both waits are awaited off the UI thread: no row starts until the sherpa engine is unloaded, and `RunAsync` ends only once what the suspend took out is back. Closing the app skips the reload.
 
-**The app's own engine is unloaded for the run.** `SttEngineSuspender` swaps a stand-in (`SttBenchStandInEngine`, no model, every transcription refused with a faulted task) into the `SwappableSttEngine`, then waits for every engine build in flight (`SwappableSttEngine.WhenSwapsSettledAsync`, a superseded build still loading its model included) before it unloads Whisper. `SttEngineFactory.CreateCheckedAsync` in `ApplySttEngineAsync` goes through `StandInWhileSuspended`, so a settings change during the run keeps the stand-in. At the end, on every way out (done, failed or cancelled), `ResumeAsync` waits for the swaps in flight and rebuilds the engine the preferences name only when the suspend swapped it out or a stand-in is still in place. A push-to-talk press during a run shows `Push-to-talk is off while the speech benchmark runs` in the status bar (`MainViewModel.ShowSpeechErrorDuringBenchmark`), and the mic line reads `mic: Error` until the run ends.
+**The app's own engine is unloaded for the run.** `SttEngineSuspender` swaps a stand-in (`SttBenchStandInEngine`, no model, every transcription refused with a faulted task) into the `SwappableSttEngine`, then waits for every engine build in flight (`SwappableSttEngine.WhenSwapsSettledAsync`, a superseded build still loading its model included) before the run starts. `SttEngineFactory.CreateCheckedAsync` in `ApplySttEngineAsync` goes through `StandInWhileSuspended`, so a settings change during the run keeps the stand-in. At the end, on every way out (done, failed or cancelled), `ResumeAsync` waits for the swaps in flight and rebuilds the engine the preferences name only when the suspend swapped it out or a stand-in is still in place. A push-to-talk press during a run shows `Push-to-talk is off while the speech benchmark runs` in the status bar (`MainViewModel.ShowSpeechErrorDuringBenchmark`), and the mic line reads `mic: Error` until the run ends.
 - **The last finished run is `%LOCALAPPDATA%/yaat/stt-benchmark.json`** (`SttBenchLastRun`, `SttBenchLastRunStore`): the figures are this machine's, so they are not in the preferences or the settings bundle. A cancelled run leaves the file alone; an unreadable file loads as no run, with a warning in the log.
 
 ### The Speech Benchmark window
@@ -617,22 +525,12 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
   sees it. Single-letter + bare-letter-combinations only.
 - Destinations like "the ramp" — no canonical; a spoken gate, parking or
   spot name maps to `@<name>` only when the scenario's layout supplies it
-  (NATO letters collapse first, Whisper's ICAO "alfa" included).
+  (NATO letters collapse first, the ICAO spelling "alfa" included).
 - `face left` / `face right` — no canonical without parking geometry.
 - Compound clauses the rule engine can't express.
 
 ## Gotchas & Non-Obvious Behaviour
 
-- **Whisper (legacy): the prompt is static and already over the 224-token cap.**
-  whisper.cpp keeps the LAST ~224 tokens of the initial prompt, so
-  `WhisperBiasingPrompt.Build` orders blocks tail-first by value
-  (rule literals → number/digit vocab → NATO). Anything appended after
-  NATO pushes NATO into the survival window at the expense of the
-  number vocab — don't append; if you must add vocab, grow the
-  sacrificial head or prune rule literals instead.
-- **LM-Kit load failures return `null`** from the legacy Whisper engine's `TranscribeAsync`. Never assume non-null. The pipeline is designed to
-  fall through cleanly (`SpeechSessionOutcome.EmptyTranscript` /
-  `NoMappingFound`) when the model isn't loadable.
 - **Events fire on thread-pool.** `StatusChanged`, `CommandReady`, and
   `SessionRecorded` all need `Dispatcher.UIThread.Post()` marshalling
   before touching Avalonia state.
@@ -688,8 +586,11 @@ No flag → the Avalonia window, which holds the speech synthesis view only (`Tt
 
 ## Bumping LM-Kit.NET
 
-The package is referenced in `src/Yaat.Client/Yaat.Client.csproj`. A version bump has three
-non-obvious touchpoints beyond that line:
+The package is referenced in `src/Yaat.Client/Yaat.Client.csproj`, and the client initializes its licence at startup; speech recognition does not run through it.
+
+**Licensing:** every process funnels through `src/Yaat.Client/Services/LmKitLicense.Initialize()` exactly once before touching LM-Kit. Lookup order: `LMKIT_LICENSE_KEY` env var → `.env` line walked up from `AppContext.BaseDirectory` → `[assembly: AssemblyMetadata("LmKitLicenseKey", ...)]` baked into `Yaat.Client.dll` by MSBuild → empty (Community). Release builds inject the key via the `LmKitLicenseKey` MSBuild property in `release.yml`.
+
+A version bump has three non-obvious touchpoints beyond the package line:
 
 - **`CudaBackendInstaller.BackendVersion` is a hardcoded constant** baked into
   the nuget.org download URL for `LM-Kit.NET.Backend.Cuda13.Windows`. It must
@@ -697,8 +598,7 @@ non-obvious touchpoints beyond that line:
   independent — the `Cuda13.Deps.Windows.Part0/Part1` packages have their own
   release cadence, so leave it unless a newer deps release exists; both being
   CUDA 13 keeps them compatible. Bumping `BackendVersion` changes
-  `ExpectedSentinelContent`, which invalidates any on-disk CUDA install and
-  re-prompts the download — no extra code needed.
+  `ExpectedSentinelContent`, which invalidates any on-disk CUDA install.
 - **The `SQLitePCLRaw.lib.e_sqlite3` pin is independent of the LM-Kit version
   and almost always stays.** LM-Kit → `Microsoft.Data.Sqlite` (metapackage) →
   `SQLitePCLRaw.bundle_e_sqlite3` → `lib.e_sqlite3`; a `Microsoft.Data.Sqlite`
@@ -712,8 +612,8 @@ non-obvious touchpoints beyond that line:
   fallback.
 
 Verify with `dotnet build -p:TreatWarningsAsErrors=true` (the NU1902 audit and
-the closed-source API-compatibility gate) and a client run that loads a
-Whisper model (native load + STT API on a cached model).
+the closed-source API-compatibility gate) and a client run that initializes
+the licence at startup.
 
 ## Extension Points
 
@@ -722,9 +622,7 @@ Whisper model (native load + STT API on a cached model).
 - **New phraseology for an existing verb** → add a `PhraseologyRule`
   row; add a unit test in the category's test file.
 - **New scenario-derived vocab** → extend `SpeechContext` + the
-  `Func<SpeechContext>` provider. Do not touch `WhisperBiasingPrompt`.
-- **New Whisper model** → add it to the filter list in
-  `LmKitModelCatalog`.
+  `Func<SpeechContext>` provider.
 
 ## Related Docs
 
@@ -745,9 +643,8 @@ Services/
   SpeechSampleStore.cs          # Push-to-talk sample store: writes each capture (audio + session.json) locally; a sample taken while telemetry is on gets an empty `upload-pending` marker (Add's queueForUpload). PendingUploadIds/MarkUploaded/ClearPendingUploads manage the markers; WriteBundle zips chosen samples to a stream.
   SpeechTelemetryUploader.cs    # Uploads pending speech samples, oldest first, one single-sample zip per POST to {server}/telemetry/speech with the session bearer token, only while SpeechTelemetryEnabled; a permanent rejection (400/413) drops the marker, a transient failure stops the pass and leaves the rest pending.
   Speech/                       # The STT engine seam SpeechRecognitionService transcribes through, and the sherpa-onnx engine
-    ISttEngine.cs               # WarmUpAsync + TranscribeAsync(samples, prompt, ct) → SttHypotheses; prompt is the biasing prompt for an engine that takes one (Whisper)
-    WhisperClientSttEngine.cs   # ISttEngine over WhisperSttEngine (one transcript as a single hypothesis); does not dispose the engine, MainViewModel owns it
-    SherpaClientSttEngine.cs    # ISttEngine over SherpaSttEngine: no hotwords, prompt ignored, decode latency from a Stopwatch; warm-up decodes 0.5 s of silence
+    ISttEngine.cs               # WarmUpAsync + TranscribeAsync(samples, ct) → SttHypotheses
+    SherpaClientSttEngine.cs    # ISttEngine over SherpaSttEngine: no hotwords, decode latency from a Stopwatch; warm-up decodes 0.5 s of silence
     SherpaSttEngine.cs          # sherpa-onnx recognizer over ISherpaOfflineApi (NeMo transducer, e.g. Parakeet-TDT): greedy or modified_beam_search, per-stream hotword text and n-best, every result read as JSON; NativeProblem refuses beam on a native without the n-best. Thread-safe: load, decode and Dispose share one lock, and no native call follows Dispose
     ISherpaOfflineApi.cs        # The native seam SherpaSttEngine calls (recognizer create/destroy; stream create, option, waveform, decode, result JSON, destroy); tests pass a fake
     SherpaOfflineNativeApi.cs   # ISherpaOfflineApi by P/Invoke into sherpa-onnx-c-api (in Yaat.Client, so SherpaNativeLoader's CUDA resolver covers it); Instance is the only one
@@ -759,8 +656,8 @@ Services/
     VerifiedFileDownloader.cs   # Internal: one file pinned by size and SHA-256 (VerifiedFile) downloaded from the first of its URLs that serves the pinned bytes (an HTTP error, a header or 60 s body-idle timeout, a wrong length or a hash mismatch falls through to the next); shared by SherpaCudaInstaller and SttModelInstaller
     SttModelInstaller.cs        # Installs one STT model of stt-downloads.json's models[] (SttModelDownload of SttModelFile; ReadModels/ReadModel parse it) into %LOCALAPPDATA%/yaat/models/stt/<id>/: files built flat in <id>.staging-<random>/ with the .installed sentinel (one "name sha256" line per file) written last, then swapped in while the old folder stays until the new one is complete; one writer per root via models/stt.lock (TryLockRoot), a refused start reads "Another model is downloading; try again when it finishes." (IsRefusal); DeleteAsync also removes staging and .old-* leftovers, and construction restores an orphaned <id>.old-* folder
     SttDownloads.cs             # The app-lifetime owner of the speech-recognition downloads Settings shows (MainViewModel.SttDownloads): one SttModelInstaller per manifest model (ModelInstaller(id)), the SherpaCudaInstaller (Gpu), the GPU check (GpuSupport) and the n-best check (NbestAvailability), both started once at construction, and IsEngineLoading (TrackEngineLoadAsync); a download keeps running after Settings closes and a reopened Settings shows its progress; ModelInstalled is raised on the installer's thread; Dispose cancels running downloads
-    SttEngineSwapScheduler.cs   # Runs an engine swap under the pipeline's warm-up only while the mic rests (Idle, ModelMissing or Error): a swap requested mid-transmission waits for the next resting status and shares one pending swap, then enters Warming atomically through SpeechRecognitionService.TryBeginWarming and runs WarmAsync; with speech off it swaps in an engine that has not loaded its model (MainViewModel.SwapSttEngineAsync; ChooseBySpeechSetting decides at run time, and a second instance with a no-op swap warms models after Settings Apply). RequestAsync runs on the thread pool
-    SttEngineFactory.cs         # The live client's engine from the preferences' SttEngine and SttMode: Create (no native call; Whisper, or a rasr model greedy in Fast and beam 4 / hotword 1.5 in Accurate), CreateCheckedAsync (probes the beam by decoding on the engine it built, falls back to greedy), IsModelReady (the model's files are on disk)
+    SttEngineSwapScheduler.cs   # Runs an engine swap under the pipeline's warm-up only while the mic rests (Idle, ModelMissing or Error): a swap requested mid-transmission waits for the next resting status and shares one pending swap, then enters Warming atomically through SpeechRecognitionService.TryBeginWarming and runs WarmAsync; with speech off it swaps in an engine that has not loaded its model (MainViewModel.SwapSttEngineAsync; ChooseBySpeechSetting decides at run time). RequestAsync runs on the thread pool
+    SttEngineFactory.cs         # The live client's engine from the preferences' SttEngine and SttMode: Create (no native call; a rasr model greedy in Fast and beam 4 / hotword 1.5 in Accurate), CreateCheckedAsync (probes the beam by decoding on the engine it built, falls back to greedy), IsModelReady (the model's files are on disk)
     SwappableSttEngine.cs       # ISttEngine whose engine is replaced while the app runs: one gate serializes warm-up, transcribe and swap; SwapAsync warms the new engine first (a failed warm-up keeps the old one), SwapToLatestAsync lets the latest request win, SwapToLatestUnwarmedAsync is the same without the warm-up (the model stays unloaded), WhenSwapsSettledAsync waits for every SwapToLatestAsync in progress, the old engine is disposed off-thread
     SherpaNativeLoader.cs       # One native set per process: ChooseAtStartup(SttDevice, manifest, root) picks CPU or CUDA with the reason a GPU pick fell back (CpuFallbackReason, for Settings and Speech Debug: also set by a cuda model load that falls back, RecordGpuLoad clears it, CpuFallbackReasonChanged announces it; a CPU pick reads no file); UseCudaSet checks the CUDA provider's file (ONNX Runtime loads the provider itself: its DllMain needs ORT's provider host), registers the DllImport resolvers for Yaat.Client and sherpa-onnx (Piper) through IDllImportResolverRegistrar before loading, preloads the rest of the set by absolute path in dependency order, and publishes the C API handle only after every load succeeded, so a failed load leaves the CPU set; called from Program.ConfigureSherpaNatives under the install root's lock; NbestAvailability says without a model whether the loaded native can run Accurate (false when the C API folder holds sherpa-native-FALLBACK.txt, NuGet's stock native)
     NativeStderrCapture.cs      # Install (first in Program, before any sherpa native loads) redirects native stderr into the client log as the NativeStderr logger and copies it back to the original stderr (Linux; Windows with a stderr handle; not macOS); parses sherpa's "Failed to enable CUDA: {reason}" line (two stderr lines) into NativeFallbackLine; INativeFallbackSource.Latest and SherpaGpuFallbackProbes are what SherpaSttEngine reads around a cuda recognizer create
@@ -772,22 +669,23 @@ Services/
       SttBenchJob.cs            # One row to measure: SttEngine, SttMode, SttDevice, model folder, clips folder, result path
       SttBenchResult.cs         # SttBenchResult (Succeeded, one-line Failure, CorpusWerTiming, clip count, the mode the engine loaded) and SttBenchJsonContext, the source-generated JSON for the job, result, clip list and reference file
       SttBenchRunner.cs         # RunAsync(job, ISttBenchEngineSource, SttBenchMeters, ct): load the engine, check the mode and device it reached, one untimed clip, then every clip timed; CorpusWerLatency.Summarize makes the timing; a failed row carries its reason instead of figures
-      FactorySttBenchEngineSource.cs # The real ISttBenchEngineSource: a rasr model built through SttEngineFactory.CreateForBench from the job's model folder (parent = install root, name = manifest id); Whisper is refused
+      FactorySttBenchEngineSource.cs # The real ISttBenchEngineSource: a rasr model built through SttEngineFactory.CreateForBench from the job's model folder (parent = install root, name = manifest id)
       SttBenchChild.cs          # The --stt-bench-one child: TryParseArgs, Run (own log, native stderr capture, the job's native set) and RunJobAsync (read job, measure, write the result atomically; exit 0, 2 or 3)
       BenchClips.cs             # Load(dir): clips.json (id, expected) plus one <id>.wav each, as BenchClip with 16 kHz mono samples
       WavReader.cs              # ReadMono16k: 16 kHz mono 16-bit PCM WAV to Float32 samples; anything else is an InvalidDataException
       SttReference.cs           # SttReference.Load(stt-reference.json): schema-1 reference WER and callsign recall per engine and mode; Find(engine, mode)
       SttBenchPlan.cs           # SttBenchPlanRow and SttBenchPlan: the rows of a run (each downloaded rasr model, CPU then GPU and on each device Accurate then Fast); a row that cannot run keeps its SkipReason (the public NoGpuRuntimeReason for a GPU row without the runtime); FromDownloadsAsync reads the downloads, the n-best check and the GPU check
       SttBenchProcess.cs        # SttBenchProcess (ISttBenchRowRunner): one row in a child of this exe under a per-row folder in %LOCALAPPDATA%/yaat/stt-bench/, killed with its tree at a deadline or cancel (one kill, never awaited by the row), a missing result turned into a failed row; SttBenchRowOutcome; SttBenchChildLauncher (the real ISttBenchLauncher)
-      SttBenchService.cs        # SttBenchService (MainViewModel.SttBench): State, Progress, Rows, LastRun, Changed, RunAsync, Cancel; SttBenchFolders; SttEngineSuspender swaps a SttBenchStandInEngine in for the run, waits for engine builds in flight, and after rebuilds the engine and reloads Whisper only as far as the suspend took them out
+      SttBenchService.cs        # SttBenchService (MainViewModel.SttBench): State, Progress, Rows, LastRun, Changed, RunAsync, Cancel; SttBenchFolders; SttEngineSuspender swaps a SttBenchStandInEngine in for the run, waits for engine builds in flight, and after rebuilds the engine only when the suspend took it out
       SttBenchText.cs           # SttBenchText: the benchmark's figures and lines in invariant culture (load, ms, GB, WER, recall, device, RunCounts, LastRunLine, RunningLine, SettingsSummary for the Settings > Speech line as an SttBenchSummaryLine from an SttBenchSnapshot, CardMeasured for a model card's Measured row); a figure not measured shows a dash
       SttBenchLastRun.cs        # SttBenchLastRun and SttBenchLastRunStore: the last finished run in %LOCALAPPDATA%/yaat/stt-benchmark.json, outside the preferences and the settings bundle
     SttMeasurement.cs           # What a --corpus-wer arm records about speed and memory: CorpusWerTiming (load, p50/p90/max latency, working set, GPU bytes, device warning), CorpusWerMemory, CorpusWerLatency (nearest-rank percentiles, Summarize)
+  WavHeader.cs                  # 16 kHz mono PCM16 WAV writing (WritePcm16) and reading (ReadPcm16, ReadPcm16WithRate), used by the sample store and the sandbox
 
 ViewModels/
   SpeechBenchmarkViewModel.cs   # The Speech Benchmark window's VM: mirrors MainViewModel.SttBench (Changed marshalled to the UI thread), run count, status and progress, the rows, Run / Cancel / Apply of a picked row, RefreshCurrent moves the `current` badge after a Settings OK; RequestClose returns a CloseDecision (Close, Refuse while models unload or reload, Ask to cancel the run)
   SpeechBenchmarkRowViewModel.cs # One table row: model, mode, device, load, p50/p90 latency, RAM and VRAM from the run beside the reference WER and callsign recall, or the one line saying why there are no figures; SpeechBenchmarkRowKey
-  SttModelCardViewModel.cs      # One card of the Settings > Speech model picker (SettingsViewModel.SttModelCards): a manifest model with its UiThreadMirror state, size text and download, cancel, delete and licence commands, a MeasuredText line Settings sets from the last benchmark run (`Not measured: run the benchmark` without a row), and a note on the Whisper and int8 cards; the legacy Whisper card downloads nowhere here; Dispose stops mirroring the installer
+  SttModelCardViewModel.cs      # One card of the Settings > Speech model picker (SettingsViewModel.SttModelCards): a manifest model with its UiThreadMirror state, size text and download, cancel, delete and licence commands, a MeasuredText line Settings sets from the last benchmark run (`Not measured: run the benchmark` without a row), and a note on the int8 card; Dispose stops mirroring the installer
 
 Views/
   SpeechBenchmarkWindow.axaml(.cs) # Speech Benchmark (geometry key SpeechBenchmark, 900x520): intro, Run / Cancel, progress, the rows table, Apply; closing mid-run asks "Cancel the run?" inline; the owner or app shutdown closes it
@@ -813,18 +711,17 @@ Speech/ISpeechCommandMapper.cs # Interface + MapContext record (active callsigns
 Speech/AtcNumberParser.cs      # Bidirectional spoken-numbers ↔ digit conversion (NormalizeDigits, FlightNumberToWords, AltitudeToWords)
 Speech/SpokenTenThousand.cs    # "one zero zero zero": 10000 in an altitude slot, 1000 elsewhere; Restore marks a command text already in digits from MapContext.SpokenText
 Speech/SpokenPhraseRepair.cs   # Table of misheard and split phrases rewritten into the rules' words, each bound to its place; runs after condition extraction and before the NATO collapse
-Speech/CallsignParser.cs       # Spoken callsign ↔ ICAO callsign (TryParseLeading/Trailing for transcripts; IcaoToSpoken for prompt seeding; ShortenedNNumberSpoken = "november" + the last three characters of an N-number)
+Speech/CallsignParser.cs       # Spoken callsign ↔ ICAO callsign (TryParseLeading/Trailing for transcripts; IcaoToSpoken is the spoken form pilot speech uses; ShortenedNNumberSpoken = "november" + the last three characters of an N-number)
 Speech/AirlineDirectory.cs     # The airlines of airlines.tsv by ICAO code with their names, for the Airport Editor's airline suggestions in a gate area (the same file AirlineTelephony reads; first row of a code wins)
 Speech/AirlineTelephony.cs     # Static bidirectional airline ICAO ↔ telephony map; data from OpenFlights airlines.dat (ODbL 1.0)
 Speech/AircraftTypeNames.cs    # Static ICAO type designator → spoken manufacturer/family name (e.g. C25C → "Citation"); preprocessed from vNAS AircraftSpecs
-Speech/ScenarioCallsignExtractor.cs # Pulls custom telephony designators from scenario flight-plan remarks for whisper initial_prompt seeding
+Speech/ScenarioCallsignExtractor.cs # Pulls custom telephony designators from scenario flight-plan remarks
 # The NATO letter ↔ word map these classes read is NatoPhoneticAlphabet in src/Yaat.Phraseology/ (docs/pilot-phraseology.md, File map)
 Speech/NatoLetterNormalizer.cs # Collapses runs of NATO words ("tango uniform whiskey") into single taxiway tokens; topology-aware via the airport taxiway set
 Speech/TrafficCallsignNormalizer.cs # Collapses a spoken traffic callsign after "follow" / "behind" / "give way to" into one ICAO token (kept only when on frequency), before the NATO collapse; IsPrecededByCue keeps CallsignParser's trailing parse off that tail
-Speech/NatoNearMissResolver.cs # Levenshtein-1 rewrite of Whisper NATO mishears; runs after custom-fix collapse and before callsign extraction
-Speech/PhoneticFixMatcher.cs   # Fuzzy-match transcribed tokens against known fix names (Whisper transcribes fixes phonetically — this restores the canonical id)
+Speech/NatoNearMissResolver.cs # Levenshtein-1 rewrite of recognizer NATO mishears; runs after custom-fix collapse and before callsign extraction
+Speech/PhoneticFixMatcher.cs   # Fuzzy-match transcribed tokens against known fix names (recognizers write fixes phonetically — this restores the canonical id)
 Speech/CustomFixSpeechPattern.cs # Multi-token spoken pattern → custom-fix canonical alias (e.g. "runway 30 numbers" → OAK30NUM); built at NavigationDatabase load
-Speech/WhisperBiasingPrompt.cs # Static initial_prompt assembled from ATC numbers, all PhraseologyRules literals, and the SCRAMBLED NATO alphabet (avoids the alphabetical-extrapolation prior)
 Speech/Context/                # Context-layer decoder (design: docs/speech-context-decoder.md): resolves a transcript's callsign and entities against one transmission's closed set
 Speech/Context/ContextTypes.cs # TransmissionContext (room aircraft + airport entities), ContextEntity with SpokenForms, DecoderInput/Hypothesis (text, token log-probs, acoustic score), DecodeResult; InputSource (Spoken/Typed), MatchMode (Fuzzy/ExactOnly)
 Speech/Context/DecoderSettings.cs # Every decoder threshold and prior in one record; Default holds the design's starting values

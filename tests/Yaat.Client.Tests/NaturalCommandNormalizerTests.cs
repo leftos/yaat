@@ -12,7 +12,7 @@ public sealed class NaturalCommandNormalizerTests
     [Fact]
     public async Task TryNormalizeAsync_RuleMappedSoloPhrase_ReturnsDispatchableCanonical()
     {
-        var context = new SpeechContext(["SWA123"], [], string.Empty);
+        var context = new SpeechContext(["SWA123"], []);
 
         NaturalCommandNormalization? result = await NaturalCommandNormalizer.TryNormalizeAsync(
             "southwest one two three descend and maintain five thousand",
@@ -31,7 +31,7 @@ public sealed class NaturalCommandNormalizerTests
     [Fact]
     public async Task TryNormalizeAsync_UnmappedPhraseWithoutCallsign_ReturnsNull()
     {
-        var context = new SpeechContext(["SWA123"], [], string.Empty);
+        var context = new SpeechContext(["SWA123"], []);
 
         NaturalCommandNormalization? result = await NaturalCommandNormalizer.TryNormalizeAsync(
             "hello there",
@@ -48,7 +48,7 @@ public sealed class NaturalCommandNormalizerTests
     {
         NaturalCommandNormalization? result = await NaturalCommandNormalizer.TryNormalizeAsync(
             "southwest one two three turn left hitting bravo",
-            new SpeechContext(["SWA123"], [], string.Empty),
+            new SpeechContext(["SWA123"], []),
             _ruleMapper,
             CancellationToken.None
         );

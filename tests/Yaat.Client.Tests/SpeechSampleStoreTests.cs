@@ -40,7 +40,6 @@ public sealed class SpeechSampleStoreTests : IDisposable
     private static SpeechSession MakeSession(DateTime ts, string transcript = "test transcript", string? canonical = "FH 270")
     {
         var trace = new SpeechSessionTrace(
-            WhisperBiasingPrompt: "callsigns: N123AB",
             RawTranscript: transcript,
             CallsignStrippedTranscript: transcript,
             CallsignExtracted: null,
@@ -100,6 +99,23 @@ public sealed class SpeechSampleStoreTests : IDisposable
         Assert.Equal(id, entry.Id);
         Assert.Equal(id, entry.Session.SampleId);
         Assert.True(entry.TotalBytes > 0);
+    }
+
+    [Fact]
+    public void Stored_Session_With_A_Retired_Trace_Key_Loads_And_A_New_Session_Has_No_Such_Key()
+    {
+        var store = new SpeechSampleStore(MakePrefs(50), _root, a => a());
+        string id = store.Add(MakeSession(DateTime.UtcNow), MakeAudio(0.2), queueForUpload: false)!;
+        string sessionPath = Path.Combine(_root, id, "session.json");
+        JsonNode session = JsonNode.Parse(File.ReadAllText(sessionPath))!;
+        JsonObject trace = session["trace"]!.AsObject();
+        Assert.False(trace.ContainsKey("whisperBiasingPrompt"), "a session written now must not carry the retired key");
+
+        trace["whisperBiasingPrompt"] = "callsigns: N123AB";
+        File.WriteAllText(sessionPath, session.ToJsonString());
+        var rescanned = new SpeechSampleStore(MakePrefs(50), _root, a => a());
+
+        Assert.Equal("test transcript", Assert.Single(rescanned.Entries).Session.Trace!.RawTranscript);
     }
 
     [Fact]
@@ -319,7 +335,6 @@ public sealed class SpeechSampleStoreTests : IDisposable
         Assert.Equal(id, sessionRoundTrip!.SampleId);
         Assert.Equal("FH 270", sessionRoundTrip.CanonicalCommand);
         Assert.NotNull(sessionRoundTrip.Trace);
-        Assert.Equal("callsigns: N123AB", sessionRoundTrip.Trace!.WhisperBiasingPrompt);
     }
 
     [Fact]

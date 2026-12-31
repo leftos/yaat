@@ -55,7 +55,7 @@ public class MainViewModelSayAgainEnterTests
         const string Transcript = "aircraft calling say again";
         TranscriptMapResult mapped = await SpeechRecognitionService.MapTranscriptAsync(
             Transcript,
-            new SpeechContext([], [], string.Empty),
+            new SpeechContext([], []),
             new PhraseologyCommandMapper(),
             TestContext.Current.CancellationToken
         );

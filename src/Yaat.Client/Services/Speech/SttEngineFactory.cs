@@ -24,17 +24,10 @@ public static class SttEngineFactory
     /// greedily in the fast mode and with <see cref="AccurateDecoding"/> in the accurate mode.
     /// </summary>
     /// <param name="engine">The model the preferences name.</param>
-    /// <param name="mode">The mode the preferences name; Whisper ignores it.</param>
+    /// <param name="mode">The mode the preferences name.</param>
     /// <param name="installRoot">The STT model install root; production passes <see cref="SttModelInstaller.InstallRootDefault"/>.</param>
-    /// <param name="whisper">The Whisper engine, which its creator keeps owning.</param>
-    public static ISttEngine Create(SttEngine engine, SttMode mode, string installRoot, Func<WhisperSttEngine> whisper)
-    {
-        if (engine == SttEngine.Whisper)
-        {
-            return new WhisperClientSttEngine(whisper());
-        }
-        return new SherpaClientSttEngine(BuildSherpa(engine, installRoot, (mode == SttMode.Accurate) ? AccurateDecoding : SherpaDecoding.Greedy));
-    }
+    public static ISttEngine Create(SttEngine engine, SttMode mode, string installRoot) =>
+        new SherpaClientSttEngine(BuildSherpa(engine, installRoot, (mode == SttMode.Accurate) ? AccurateDecoding : SherpaDecoding.Greedy));
 
     /// <summary>
     /// <see cref="Create"/>, then, for an accurate-mode rasr model whose files are on disk, asks
@@ -43,9 +36,8 @@ public static class SttEngineFactory
     /// and the reason is logged. Runs on the thread pool.
     /// </summary>
     /// <param name="engine">The model the preferences name.</param>
-    /// <param name="mode">The mode the preferences name; Whisper ignores it.</param>
+    /// <param name="mode">The mode the preferences name.</param>
     /// <param name="installRoot">The STT model install root; production passes <see cref="SttModelInstaller.InstallRootDefault"/>.</param>
-    /// <param name="whisper">The Whisper engine, which its creator keeps owning.</param>
     /// <param name="nativeProblem">
     /// Why the engine cannot run its beam search, or null; production passes <see cref="SherpaSttEngine.NativeProblem"/>.
     /// </param>
@@ -54,13 +46,12 @@ public static class SttEngineFactory
         SttEngine engine,
         SttMode mode,
         string installRoot,
-        Func<WhisperSttEngine> whisper,
         Func<SherpaSttEngine, string?> nativeProblem
     )
     {
-        if ((engine == SttEngine.Whisper) || (mode != SttMode.Accurate))
+        if (mode != SttMode.Accurate)
         {
-            return Task.FromResult(Create(engine, mode, installRoot, whisper));
+            return Task.FromResult(Create(engine, mode, installRoot));
         }
         return Task.Run(() => BuildCheckedBeam(engine, installRoot, nativeProblem).Engine);
     }
@@ -77,7 +68,6 @@ public static class SttEngineFactory
     /// <param name="nativeProblem">
     /// Why the engine cannot run its beam search, or null; production passes <see cref="SherpaSttEngine.NativeProblem"/>.
     /// </param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="engine"/> is Whisper.</exception>
     /// <exception cref="InvalidOperationException">The model failed to load during the probe.</exception>
     internal static (ISttEngine Engine, string? AccurateUnavailableReason) CreateForBench(
         SttEngine engine,
@@ -94,7 +84,7 @@ public static class SttEngineFactory
     }
 
     /// <summary>
-    /// True for Whisper; for a rasr model, true when its folder under <paramref name="installRoot"/> holds it complete.
+    /// Whether the model's folder under <paramref name="installRoot"/> holds it complete.
     /// The model's manifest entry is read once per manifest and engine; a manifest that cannot be read is logged once and
     /// makes the model count as not ready.
     /// </summary>
@@ -103,11 +93,7 @@ public static class SttEngineFactory
     /// <param name="manifestPath">The <c>stt-downloads.json</c> that pins the models.</param>
     public static bool IsModelReady(SttEngine engine, string installRoot, string manifestPath)
     {
-        string? id = engine.ManifestModelId();
-        if (id is null)
-        {
-            return true;
-        }
+        string id = engine.ManifestModelId();
         SttModelDownload? model = ManifestEntries.GetOrAdd((manifestPath, engine), key => ReadManifestEntry(key.ManifestPath, id));
         return (model is not null) && SttModelInstaller.IsInstalledOnDisk(installRoot, model);
     }
@@ -165,8 +151,7 @@ public static class SttEngineFactory
 
     private static SherpaSttEngine BuildSherpa(SttEngine engine, string installRoot, SherpaDecoding decoding)
     {
-        string id =
-            engine.ManifestModelId() ?? throw new ArgumentOutOfRangeException(nameof(engine), engine, "Only a rasr engine is built on sherpa-onnx");
+        string id = engine.ManifestModelId();
         string provider = (SherpaNativeLoader.LoadedSet == SherpaNativeSet.Cuda) ? "cuda" : "cpu";
         var probes = new SherpaGpuFallbackProbes(GpuProbe.Sample, NativeStderrCapture.Current);
         return new SherpaSttEngine(SttModelInstaller.ModelDir(installRoot, id), provider, decoding, SherpaOfflineNativeApi.Instance, probes);

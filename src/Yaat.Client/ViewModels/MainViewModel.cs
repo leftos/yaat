@@ -64,7 +64,6 @@ public partial class MainViewModel : ObservableObject
     // (PortAudio, speech model weights) when SpeechEnabled is true AND the user holds the
     // PTT key. When disabled, these sit dormant with zero cost.
     private readonly AudioCaptureService _audioCapture;
-    private readonly WhisperSttEngine _whisperStt;
     private readonly SwappableSttEngine _sttEngine;
 
     // 1 while an engine built without loading its model decodes greedily in place of the accurate-mode beam the preferences
@@ -1796,7 +1795,6 @@ public partial class MainViewModel : ObservableObject
                                 _preferences.SttEngine,
                                 _preferences.SttMode,
                                 SttModelInstaller.InstallRootDefault,
-                                () => _whisperStt,
                                 engine => engine.NativeProblem()
                             )
                         ),
@@ -1815,14 +1813,6 @@ public partial class MainViewModel : ObservableObject
     /// runs does the same; turning speech on loads it.
     /// </summary>
     public Task SwapSttEngineAsync() => _preferences.SpeechEnabled ? _sttSwapScheduler.RequestAsync() : SwapInUnloadedSttEngineAsync();
-
-    /// <summary>
-    /// Warms the live engine for the current preferences, with no engine swap, after a Settings change of a model the
-    /// engine in place reads when it warms. It waits for the mic to rest and runs under <see cref="SpeechStatus.Warming"/>
-    /// (<see cref="SttEngineSwapScheduler"/>). With speech off it loads nothing. During a benchmark run it loads nothing either:
-    /// the stand-in engine has no model.
-    /// </summary>
-    public Task WarmSpeechModelsAsync() => _preferences.SpeechEnabled ? _speechModelWarmScheduler.RequestAsync() : Task.CompletedTask;
 
     private async Task SwapInUnloadedSttEngineAsync()
     {
@@ -1859,15 +1849,13 @@ public partial class MainViewModel : ObservableObject
     {
         bool probeBeamOnPrewarm =
             (_preferences.SttMode == SttMode.Accurate)
-            && (_preferences.SttEngine.ManifestModelId() is not null)
             && SttEngineFactory.IsModelReady(_preferences.SttEngine, SttModelInstaller.InstallRootDefault, SttDownloads.DefaultManifestPath);
         Interlocked.Exchange(ref _sttBeamProbePending, probeBeamOnPrewarm ? 1 : 0);
         SttMode mode = probeBeamOnPrewarm ? SttMode.Fast : _preferences.SttMode;
-        return SttEngineFactory.Create(_preferences.SttEngine, mode, SttModelInstaller.InstallRootDefault, () => _whisperStt);
+        return SttEngineFactory.Create(_preferences.SttEngine, mode, SttModelInstaller.InstallRootDefault);
     }
 
     private readonly SttEngineSwapScheduler _sttSwapScheduler;
-    private readonly SttEngineSwapScheduler _speechModelWarmScheduler;
     private readonly SttEngineSuspender _sttSuspender;
 
     /// <summary>The app-lifetime speech-recognition downloads Settings shows; a download keeps running after Settings closes.</summary>
@@ -1947,7 +1935,6 @@ public partial class MainViewModel : ObservableObject
 
         // Speech pipeline wiring. The order here matters: SpeechRecognitionService needs the services before it.
         _audioCapture = new AudioCaptureService(_preferences);
-        _whisperStt = new WhisperSttEngine(new PreferencesWhisperRuntimeConfig(_preferences));
         _speechSampleStore = new SpeechSampleStore(_preferences, a => Dispatcher.UIThread.Post(a));
         _speechTelemetryUploader = new SpeechTelemetryUploader(
             new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
@@ -1972,12 +1959,10 @@ public partial class MainViewModel : ObservableObject
             _speechService,
             SttEngineSwapScheduler.ChooseBySpeechSetting(() => _preferences.SpeechEnabled, ApplySttEngineAsync, SwapInUnloadedSttEngineAsync)
         );
-        _speechModelWarmScheduler = new SttEngineSwapScheduler(_speechService, () => Task.CompletedTask);
         _sttSuspender = new SttEngineSuspender(
             _sttEngine,
             SwapSttEngineAsync,
-            () => SttEngineFactory.Create(_preferences.SttEngine, SttMode.Fast, SttModelInstaller.InstallRootDefault, () => _whisperStt),
-            new SttBenchSuspendedModels(_whisperStt.UnloadAsync, _whisperStt.ReloadAsync),
+            () => SttEngineFactory.Create(_preferences.SttEngine, SttMode.Fast, SttModelInstaller.InstallRootDefault),
             () => AppLifetime.IsShuttingDown
         );
         SttBench = new SttBenchService(
@@ -2410,10 +2395,8 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Builds the snapshot of scenario state passed to <see cref="SpeechRecognitionService"/> at
-    /// PTT press: active callsigns (for <see cref="PhraseologyMapper"/> disambiguation), programmed
-    /// fixes for the selected aircraft (for the <see cref="PhoneticFixMatcher"/> post-pass), and a
-    /// free-text Whisper <c>initial_prompt</c> that biases recognition toward the ICAO + spoken
-    /// forms of every active callsign plus the selected aircraft's fix names.
+    /// PTT press: active callsigns (for <see cref="PhraseologyMapper"/> disambiguation) and programmed
+    /// fixes for the selected aircraft (for the <see cref="PhoneticFixMatcher"/> post-pass).
     /// </summary>
     /// <param name="includeRoom">
     /// Whether to capture the <see cref="SpeechContext.Room"/> snapshot: true for push-to-talk, false for a typed natural command.
@@ -2455,15 +2438,6 @@ public partial class MainViewModel : ObservableObject
             );
             programmedFixes = [.. fixSet];
         }
-
-        // Whisper biasing prompt is the static ATC vocabulary set (NATO alphabet + phonetic
-        // numbers + every literal token from PhraseologyRules.All). Built once per process by
-        // WhisperBiasingPrompt and reused across PTT presses — no per-PTT construction overhead,
-        // no 224-token budget concern, no prompt truncation risk. The probe data showed
-        // whisper-large-turbo3 recognizing arbitrary tail numbers cleanly when the NATO alphabet
-        // is in the prompt, so we no longer need to inject scenario-specific callsigns or
-        // programmed fix names — the static vocabulary covers them.
-        string whisperInitialPrompt = WhisperBiasingPrompt.Default;
 
         // Pull custom-fix speech patterns from the NavigationDatabase. These let the rule engine
         // collapse multi-word natural-language references (e.g. "the runway 30 numbers") into
@@ -2558,7 +2532,7 @@ public partial class MainViewModel : ObservableObject
         HashSet<string> taxiwayNames = CollectLoadedTaxiwayNames();
         HashSet<string> destinationNames = CollectLoadedDestinationNames();
 
-        return new SpeechContext(callsigns, programmedFixes, whisperInitialPrompt)
+        return new SpeechContext(callsigns, programmedFixes)
         {
             CustomFixPatterns = customFixPatterns,
             AvailableRunways = availableRunways,
@@ -2747,7 +2721,7 @@ public partial class MainViewModel : ObservableObject
             else if (!string.IsNullOrWhiteSpace(result.Transcript))
             {
                 // The rules produced no canonical command — surface the raw transcript so the
-                // user sees what Whisper heard and can correct manually. Better than silently
+                // user sees what the recognizer heard and can correct manually. Better than silently
                 // dropping the input.
                 CommandText = result.Transcript;
                 populatedCommandText = true;

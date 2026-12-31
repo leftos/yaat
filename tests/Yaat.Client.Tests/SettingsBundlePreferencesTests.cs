@@ -347,13 +347,12 @@ public class SettingsBundlePreferencesTests
         var preferences = new UserPreferences();
         bool atpaBefore = preferences.ShowAtpa;
         string passwordBefore = preferences.AdminPassword;
-        string whisperBefore = preferences.WhisperModelSize;
         var incoming = new JsonObject
         {
             ["showAtpa"] = !atpaBefore,
             ["adminPassword"] = "imported-secret",
             ["llmModelPath"] = "gemma4:e4b",
-            ["whisperModelSize"] = "C:\\models\\local.bin",
+            ["whisperModelSize"] = "whisper-medium",
             ["euroScopeMode"] = "not a boolean",
             ["noSuchPreference"] = 1,
         };
@@ -364,7 +363,6 @@ public class SettingsBundlePreferencesTests
         Assert.Equal(["adminPassword", "llmModelPath", "whisperModelSize", "euroScopeMode", "noSuchPreference"], result.IgnoredKeys);
         Assert.Equal(!atpaBefore, preferences.ShowAtpa);
         Assert.Equal(passwordBefore, preferences.AdminPassword);
-        Assert.Equal(whisperBefore, preferences.WhisperModelSize);
         preferences.SetShowAtpa(atpaBefore);
     }
 

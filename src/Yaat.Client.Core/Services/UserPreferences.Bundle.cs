@@ -172,10 +172,8 @@ public sealed partial class UserPreferences
         ("openSettingsKey", KeyName),
         ("quickBookmarkKey", KeyName),
         ("pttKey", KeyName),
-        // Speech; a model source is exported only without a local path, user part or query, and imported only as a
-        // curated id or a huggingface.co address (BundledPreferenceRule.ModelSource)
+        // Speech
         ("speechEnabled", Flag),
-        ("whisperModelSize", ModelSource),
         ("autoFocusInputAfterSpeech", Flag),
         ("speechSampleCacheMaxMb", IntRange(10, 500)),
     ];
@@ -192,8 +190,6 @@ public sealed partial class UserPreferences
         ["starsDcbScalePercent", "eramToolbarScalePercent", "scopeBarScalePercent"],
         StringComparer.Ordinal
     );
-
-    private static readonly HashSet<string> ModelSourceKeys = new(["whisperModelSize"], StringComparer.Ordinal);
 
     // Every preference key that does not travel in a bundle, with the reason. A key added to the preferences file
     // must be placed here or in BundledRules: SettingsBundlePreferencesTests fails until it is.
@@ -341,7 +337,7 @@ public sealed partial class UserPreferences
         var bundled = new JsonObject();
         foreach (string key in BundledKeys)
         {
-            if (all.TryGetPropertyValue(key, out JsonNode? value) && IsExportable(key, value))
+            if (all.TryGetPropertyValue(key, out JsonNode? value))
             {
                 bundled[key] = value?.DeepClone();
             }
@@ -573,10 +569,6 @@ public sealed partial class UserPreferences
 
         Log.IgnoredImportedCommandRunDelayMinimum(min, max);
     }
-
-    /// <summary>Whether a bundled preference's value goes into an export: a model source that names a local file does not.</summary>
-    internal static bool IsExportable(string key, JsonNode? value) =>
-        !ModelSourceKeys.Contains(key) || ((value is JsonValue json) && json.TryGetValue(out string? source) && IsExportableModelSource(source));
 }
 
 internal static partial class UserPreferencesBundleLog

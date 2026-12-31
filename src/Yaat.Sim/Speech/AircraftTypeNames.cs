@@ -54,7 +54,6 @@ public static class AircraftTypeNames
     /// <summary>
     /// Return all distinct spoken names for an ICAO type — the family, then the manufacturer, then
     /// each hand-kept alias in file order — in preference order. Empty list if the type is unknown.
-    /// The caller uses this to seed Whisper's <c>initial_prompt</c> with every form pilots might use.
     /// </summary>
     public static IReadOnlyList<string> GetSpokenNames(string? icaoType)
     {

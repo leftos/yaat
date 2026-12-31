@@ -752,21 +752,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _speechEnabled;
 
-    // Overwritten from UserPreferences at load; the initializer only covers the window between
-    // construction and load, so point it at the same recommendation the preferences default to.
-    [ObservableProperty]
-    private string _whisperModelSize = LmKitModelCatalog.RecommendedWhisperId;
-
-    /// <summary>
-    /// Selected LM-Kit Whisper model. Bound to the ItemsSource <see cref="WhisperLmKitModels"/>.
-    /// On change, the entry's <see cref="LmKitModelEntry.ModelId"/> is written to
-    /// <see cref="WhisperModelSize"/> (which is what <see cref="WhisperSttEngine"/> actually
-    /// reads at PTT time). Initialized from the current preference via <see cref="LmKitModelCatalog.FindById"/>;
-    /// stays null when the user has configured a custom path / URI not in the catalog.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitModelEntry? _selectedWhisperLmKitModel;
-
     [ObservableProperty]
     private bool _autoFocusInputAfterSpeech = true;
 
@@ -827,45 +812,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private KeybindRow? _captureRow;
 
     /// <summary>
-    /// LM-Kit Whisper model catalog, built at runtime from <see cref="LMKit.Model.ModelCard.GetPredefinedModelCards"/>.
-    /// Each entry is an <see cref="LmKitModelEntry"/> with observable download state so the
-    /// per-row Download button + status text stays in sync without extra change-notification plumbing.
-    /// </summary>
-    /// <remarks>
-    /// Starts empty and is filled by <see cref="LoadModelCatalogsAsync"/> — never at construction.
-    /// Building the catalog resolves the recommended entry's size from its remote URI, which LM-Kit
-    /// does sync-over-async; doing that on the UI thread deadlocks the app permanently.
-    /// </remarks>
-    public ObservableCollection<LmKitModelEntry> WhisperLmKitModels { get; } = [];
-
-    /// <summary>
-    /// Snapshot of GPUs LM-Kit can see at the time the Settings window opened. Used by the
-    /// Acceleration panel to tell the user whether the large Whisper models
-    /// will actually accelerate. Resolved by <see cref="LoadModelCatalogsAsync"/> rather than
-    /// at construction: <see cref="LmKitGpuDetector.Detect"/> initializes the CUDA / Vulkan loader on
-    /// first call, which is unbounded work that must stay off the UI thread.
-    /// </summary>
-    [ObservableProperty]
-    private LmKitGpuSnapshot _lmKitGpuSnapshot = LmKitGpuSnapshot.Pending;
-
-    /// <summary>
-    /// Runtime-installer for the LM-Kit CUDA 13 backend. The backend is no longer bundled into
-    /// the Windows installer (it weighed ~700 MB) so users who want NVIDIA GPU acceleration opt
-    /// in from the Acceleration panel here. Observable state drives the button label, progress
-    /// bar, and status text. Null on non-Windows platforms — the Acceleration panel binds a
-    /// separate <c>IsVisible</c> flag so the section hides entirely elsewhere.
-    /// </summary>
-    public CudaBackendInstaller? CudaBackend { get; } = CudaBackendInstaller.IsPlatformSupported ? new CudaBackendInstaller() : null;
-
-    /// <summary>True when the CUDA download path is available on this host (Windows x64 only).
-    /// Bound by the Acceleration panel to hide the whole section on Linux/macOS where LM-Kit
-    /// uses Vulkan/Metal automatically.</summary>
-    public bool IsCudaBackendSupported => CudaBackend is not null;
-
-    /// <summary>
-    /// Runtime installer for the Piper voice pack used by solo-training pilot TTS. Unlike the
-    /// CUDA backend, this is cross-platform and always visible because sherpa-onnx consumes the
-    /// same archive layout on every desktop OS.
+    /// Runtime installer for the Piper voice pack used by solo-training pilot TTS. Cross-platform and
+    /// always visible, because sherpa-onnx consumes the same archive layout on every desktop OS.
     /// </summary>
     public PiperVoiceInstaller PiperVoice { get; } = new();
 
@@ -1077,7 +1025,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         };
         RecomputeKeybindClashes();
         _speechEnabled = _preferences.SpeechEnabled;
-        _whisperModelSize = _preferences.WhisperModelSize;
         _autoFocusInputAfterSpeech = _preferences.AutoFocusInputAfterSpeech;
         _speechSampleCaptureEnabled = _preferences.SpeechSampleCaptureEnabled;
         _speechSampleCacheMaxMb = _preferences.SpeechSampleCacheMaxMb;
@@ -1187,47 +1134,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _sidecarCheckoutFolderHint = SidecarCheckoutHintFor(_sidecarCheckoutFolder);
         LoadMacros();
         LoadQuickCommandLists();
-    }
-
-    /// <summary>
-    /// Populates the Whisper model picker and the GPU acceleration panel. Started by the Settings
-    /// window right after construction and awaited directly by tests.
-    ///
-    /// Every LM-Kit call here runs inside <see cref="Task.Run(Action)"/>, and that placement is the
-    /// whole point rather than an optimization: building the Whisper catalog resolves the recommended
-    /// entry's file size from its HuggingFace URI, and LM-Kit performs that resolve sync-over-async.
-    /// Called on the UI thread it captures the <c>AvaloniaSynchronizationContext</c>, then blocks that
-    /// same thread waiting for a continuation only that thread can run — a permanent freeze of the
-    /// whole app the moment Settings opens. On a thread pool thread there is no captured context, so
-    /// the continuation runs freely.
-    ///
-    /// Never throws: a catalog that fails to build leaves the picker empty rather than taking the
-    /// window down, which matters because the window fires this without awaiting it.
-    /// </summary>
-    public async Task LoadModelCatalogsAsync()
-    {
-        try
-        {
-            ObservableCollection<LmKitModelEntry> whisper = await Task.Run(LmKitModelCatalog.BuildWhisperCatalog).ConfigureAwait(true);
-            LmKitGpuSnapshot gpus = await Task.Run(LmKitGpuDetector.Detect).ConfigureAwait(true);
-
-            foreach (LmKitModelEntry? entry in whisper)
-            {
-                WhisperLmKitModels.Add(entry);
-            }
-            LmKitGpuSnapshot = gpus;
-
-            // Resolve the catalog selection from the saved preference. FindById returns null when the
-            // user has typed a custom file path or URI not in the catalog — the selection handler
-            // ignores null, so the dropdown stays unselected rather than silently overriding their
-            // choice. Selecting by id means the handler writes back the id we just matched on, which
-            // at most normalizes its casing to the catalog's.
-            SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
-        }
-        catch (Exception ex)
-        {
-            Log.FailedToLoadTheLMKit(ex);
-        }
     }
 
     partial void OnUserInitialsChanged(string value)
@@ -1375,8 +1281,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // A manifest that could not be read leaves no rasr card to select; the saved engine then stays as it is.
         SttEngine sttEngine = SelectedSttModelCard?.Engine ?? _preferences.SttEngine;
         LastApplyChangedSttEngineOrMode = (sttEngine != _preferences.SttEngine) || (SelectedSttMode != _preferences.SttMode);
-        LastApplyChangedSpeechModels = (sttEngine == SttEngine.Whisper) && (WhisperModelSize != _preferences.WhisperModelSize);
-        _preferences.SetSpeechSettings(SpeechEnabled, WhisperModelSize, AutoFocusInputAfterSpeech, sttEngine, SelectedSttMode, SelectedSttDevice);
+        _preferences.SetSpeechSettings(SpeechEnabled, AutoFocusInputAfterSpeech, sttEngine, SelectedSttMode, SelectedSttDevice);
         // The benchmark line's own figures follow the saved setting.
         RefreshBenchmark();
         // Before the sample settings: enabling telemetry there forces capture on, and writing capture
@@ -2182,42 +2087,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public static bool ParseKeybind(string combo, out Key key, out KeyModifiers modifiers) =>
         KeybindHelper.ParseKeybind(combo, out key, out modifiers);
 
-    // ---------- LM-Kit catalog selection ----------
-
-    partial void OnSelectedWhisperLmKitModelChanged(LmKitModelEntry? value)
-    {
-        // Push the entry's ModelId into WhisperModelSize so WhisperSttEngine.EnsureLoaded picks
-        // it up via the existing UserPreferences read path on next load.
-        if (value is not null)
-        {
-            WhisperModelSize = value.ModelId;
-        }
-    }
-
-    /// <summary>
-    /// Pre-downloads the currently selected Whisper model into LM-Kit's cache so the first real
-    /// PTT press doesn't stall while the file streams off the network. Idempotent — if the model
-    /// is already cached, <see cref="LmKitModelEntry.DownloadAsync"/> returns immediately.
-    /// </summary>
-    [RelayCommand]
-    private async Task DownloadSelectedWhisperModel()
-    {
-        if (SelectedWhisperLmKitModel is null)
-        {
-            return;
-        }
-        await SelectedWhisperLmKitModel.DownloadAsync(CancellationToken.None);
-    }
-
-    /// <summary>
-    /// Deletes the currently selected Whisper model from LM-Kit's cache to free disk space.
-    /// If the model is currently loaded by the live <see cref="WhisperSttEngine"/> in another
-    /// process (or the main app), the delete may fail with a sharing violation — the entry's
-    /// <see cref="LmKitModelEntry.StatusMessage"/> surfaces that to the user.
-    /// </summary>
-    [RelayCommand]
-    private void DeleteSelectedWhisperModel() => SelectedWhisperLmKitModel?.Delete();
-
     /// <summary>
     /// Stages clearing the cards the Scenario Metrics window hides, so Apply shows every card again; Cancel discards it
     /// (Scenario Editor section).
@@ -2488,14 +2357,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         RecomputeKeybindClashes();
     }
 
-    // Settings only: downloaded models, the CUDA backend, the Piper voice pack and saved samples stay as they are.
+    // Settings only: downloaded models, the GPU runtime, the Piper voice pack and saved samples stay as they are.
     private void ResetSpeech(UserPreferences defaults)
     {
         CancelKeyCapture();
         SpeechEnabled = defaults.SpeechEnabled;
         AutoFocusInputAfterSpeech = defaults.AutoFocusInputAfterSpeech;
-        WhisperModelSize = defaults.WhisperModelSize;
-        SelectedWhisperLmKitModel = LmKitModelCatalog.FindById(WhisperLmKitModels, WhisperModelSize);
         SelectedSttModelCard = SttModelCards.FirstOrDefault(c => c.Engine == defaults.SttEngine);
         SelectedSttMode = defaults.SttMode;
         SelectedSttDevice = defaults.SttDevice;
@@ -2688,42 +2555,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnSyncStudentLeaderDirectionChanged(bool value) => VisualSettingsChanged?.Invoke();
 
-    // ---------- CUDA backend install ----------
-
-    // Cancellation for an in-flight install. Recreated each click so a cancelled task doesn't
-    // leak its token into the next run. Null when nothing is downloading.
-    private CancellationTokenSource? _cudaInstallCts;
-
-    [RelayCommand]
-    private async Task InstallCudaBackendAsync()
-    {
-        if (CudaBackend is null || CudaBackend.IsBusy)
-        {
-            return;
-        }
-        _cudaInstallCts?.Dispose();
-        _cudaInstallCts = new CancellationTokenSource();
-        try
-        {
-            await CudaBackend.InstallAsync(_cudaInstallCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // StatusMessage was already set by InstallAsync; no re-surface needed.
-        }
-        catch (Exception)
-        {
-            // InstallAsync logs + sets StatusMessage. Swallow here so the command doesn't crash
-            // the VM when the user clicks Download while offline.
-        }
-    }
-
-    [RelayCommand]
-    private void CancelCudaBackendInstall() => _cudaInstallCts?.Cancel();
-
-    [RelayCommand]
-    private void UninstallCudaBackend() => CudaBackend?.Uninstall();
-
     // ---------- Piper voice install ----------
 
     private CancellationTokenSource? _piperVoiceInstallCts;
@@ -2760,13 +2591,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void UninstallPiperVoicePack() => PiperVoice.Uninstall();
 
     /// <summary>
-    /// Releases the STT downloads and disposes the install cancellation sources without cancelling them: an install the
+    /// Releases the STT downloads and disposes the voice pack's cancellation source without cancelling it: an install the
     /// window started keeps running after it closes. Harmless when called again.
     /// </summary>
     public void Dispose()
     {
         ReleaseSttDownloads();
-        _cudaInstallCts?.Dispose();
         _piperVoiceInstallCts?.Dispose();
     }
 
@@ -2819,7 +2649,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The app-lifetime downloads this view model shows.</summary>
     public SttDownloads SttDownloads => _sttDownloads;
 
-    /// <summary>The model picker's cards: one per manifest model in manifest order, then the legacy Whisper card.</summary>
+    /// <summary>The model picker's cards: one per manifest model, in manifest order.</summary>
     public IReadOnlyList<SttModelCardViewModel> SttModelCards { get; }
 
     /// <summary>The selected model card; null only when the saved engine's model is missing from an unreadable manifest.</summary>
@@ -2849,15 +2679,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool LastApplyChangedSttEngineOrMode { get; private set; }
 
     /// <summary>
-    /// Whether the last Apply changed a model the speech pipeline has to load with no engine swap: the Whisper size while
-    /// Whisper is the engine. The window warms it.
-    /// </summary>
-    public bool LastApplyChangedSpeechModels { get; private set; }
-
-    /// <summary>Whether the Whisper size picker shows: only while the Whisper card is selected.</summary>
-    public bool IsWhisperSizePickerVisible => SelectedSttModelCard?.IsWhisper == true;
-
-    /// <summary>
     /// Whether the Accurate radio is enabled: exactly when nothing rules it out, so the radio and the reason beside it
     /// can never disagree.
     /// </summary>
@@ -2865,14 +2686,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Why Accurate is disabled, shown beside it; null while it is available. The rule itself lives in
-    /// <see cref="SttModelCardViewModel.AccurateUnavailableReason"/> so Speech Debug names the same mode. With no card (an
-    /// unreadable manifest) no engine is Whisper, so the n-best check alone decides it.
+    /// <see cref="SttModelCardViewModel.AccurateUnavailableReason"/> so Speech Debug names the same mode.
     /// </summary>
-    public string? AccurateUnavailableReason =>
-        SttModelCardViewModel.AccurateUnavailableReason(
-            SelectedSttModelCard?.Engine ?? SttEngine.RasrV2Fp32,
-            _sttNbest ?? (Available: true, Reason: null)
-        );
+    public string? AccurateUnavailableReason => SttModelCardViewModel.AccurateUnavailableReason(_sttNbest ?? (Available: true, Reason: null));
 
     /// <summary>Whether the GPU check is still running; the GPU radio is disabled meanwhile.</summary>
     public bool IsGpuChecking => _gpuSupport is null;
@@ -3028,7 +2844,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 )
             );
         }
-        cards.Add(SttModelCardViewModel.ForWhisper());
         return cards;
     }
 
@@ -3124,13 +2939,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedSttModelCardChanged(SttModelCardViewModel? value)
-    {
-        OnPropertyChanged(nameof(IsWhisperSizePickerVisible));
-        OnPropertyChanged(nameof(IsAccurateAvailable));
-        OnPropertyChanged(nameof(AccurateUnavailableReason));
-        UpdateSttCardLoading();
-    }
+    partial void OnSelectedSttModelCardChanged(SttModelCardViewModel? value) => UpdateSttCardLoading();
 
     partial void OnSelectedSttDeviceChanged(SttDevice value)
     {
@@ -3199,9 +3008,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
 internal static partial class SettingsViewModelLog
 {
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load the LM-Kit model catalog for the Settings window")]
-    internal static partial void FailedToLoadTheLMKit(this ILogger logger, Exception ex);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to open speech-samples folder {Path}")]
     internal static partial void FailedToOpenSpeechSamplesFolder(this ILogger logger, Exception ex, string path);
 

@@ -18,7 +18,7 @@ public static class SttBenchPlan
 
     /// <summary>
     /// Every downloaded rasr model, in the order given, by CPU then GPU, and on each device by Accurate then Fast. A row that
-    /// cannot run stays in the list with its reason. Whisper is never benchmarked, so it gets no row.
+    /// cannot run stays in the list with its reason.
     /// </summary>
     /// <param name="models">The downloaded models, in manifest order.</param>
     /// <param name="accurateUnavailableReason">Why Accurate mode cannot run; null when it can.</param>
@@ -30,7 +30,7 @@ public static class SttBenchPlan
     )
     {
         var rows = new List<SttBenchPlanRow>();
-        foreach (SttEngine engine in models.Where(model => model.ManifestModelId() is not null))
+        foreach (SttEngine engine in models)
         {
             foreach (SttDevice device in (SttDevice[])[SttDevice.Cpu, SttDevice.Gpu])
             {

@@ -1355,7 +1355,6 @@
     "Yaat.Sim.Tests.Speech.ScenarioCallsignExtractorTests": 0,
     "Yaat.Sim.Tests.Speech.SidStarNameNormalizerTests": 0,
     "Yaat.Sim.Tests.Speech.VfrTrafficAdvisorySttTests": 0,
-    "Yaat.Sim.Tests.Speech.WhisperBiasingPromptTests": 0,
     "Yaat.Sim.Tests.SpeedAssignmentSurvivesAltitudeClearanceTests": 0,
     "Yaat.Sim.Tests.SpeedCommandTests": 0,
     "Yaat.Sim.Tests.SpeedEnvelopeDataCorrectionTests": 0,

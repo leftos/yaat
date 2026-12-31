@@ -158,15 +158,7 @@ public sealed class SpeechPipelineTranscriptIntegrationTests
         string[] activeCallsigns,
         IReadOnlyDictionary<string, IReadOnlyList<string>> availableRunways,
         IReadOnlyDictionary<string, string> aircraftDestinations
-    )
-    {
-        // Empty programmed fixes + empty initial prompt — callers above don't exercise fix-based
-        // rules. The Whisper initial_prompt field is unused by MapTranscriptAsync (it's only
-        // consumed by the transcribe stage), so any value works; empty keeps the test minimal.
-        return new SpeechContext(activeCallsigns, [], string.Empty)
-        {
-            AvailableRunways = availableRunways,
-            AircraftDestinations = aircraftDestinations,
-        };
-    }
+    ) =>
+        // Empty programmed fixes: callers above don't exercise fix-based rules, so empty keeps the test minimal.
+        new(activeCallsigns, []) { AvailableRunways = availableRunways, AircraftDestinations = aircraftDestinations };
 }

@@ -16,8 +16,7 @@ namespace Yaat.Sim.Speech;
 ///   <item>
 ///     <description>
 ///       <see cref="FlightNumberToWords"/> / <see cref="AltitudeToWords"/>: digit → spoken form,
-///       consumed by the Whisper <c>initial_prompt</c> seeder so transcription is primed for the
-///       natural-English form pilots actually speak.
+///       the natural-English form pilots actually speak.
 ///     </description>
 ///   </item>
 /// </list>
@@ -309,7 +308,6 @@ public static class AtcNumberParser
     /// E.g. 123 → "one two three", 4500 → "four five zero zero".
     /// This is the unambiguous alternate form. For the natural pilot-speak form
     /// (pair-wise English cardinals), see <see cref="FlightNumberToPairedWords"/>.
-    /// Used alongside the paired form to seed Whisper's <c>initial_prompt</c>.
     /// </summary>
     public static string FlightNumberToWords(int flightNumber) => NumberWords.FlightNumberDigits(flightNumber);
 

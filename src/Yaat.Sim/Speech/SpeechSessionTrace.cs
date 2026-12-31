@@ -24,8 +24,7 @@ public sealed record SpeechTraceHypothesis(string Text, double? Score);
 /// that reached the transcription stage — cost is microseconds of string assembly — and surfaces
 /// in the UI only when the user has opted in to sample capture.
 /// </summary>
-/// <param name="WhisperBiasingPrompt">The free-text prompt fed to Whisper (active callsigns + vocabulary).</param>
-/// <param name="RawTranscript">Whisper's verbatim output before any normalization.</param>
+/// <param name="RawTranscript">The recognizer's verbatim output before any normalization.</param>
 /// <param name="CallsignStrippedTranscript">
 /// Transcript after digit normalization and callsign extraction — the exact string handed to the rule mapper.
 /// </param>
@@ -43,7 +42,6 @@ public sealed record SpeechTraceHypothesis(string Text, double? Score);
 /// <param name="DecodeMs">Wall-clock milliseconds the context decode took, or null when it did not run.</param>
 /// <param name="DecodeError">The exception message when the decode failed and the press fell back to the fast path, or null.</param>
 public sealed record SpeechSessionTrace(
-    string WhisperBiasingPrompt,
     string RawTranscript,
     string CallsignStrippedTranscript,
     string? CallsignExtracted,

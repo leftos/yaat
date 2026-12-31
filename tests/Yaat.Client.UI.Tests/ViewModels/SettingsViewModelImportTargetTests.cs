@@ -224,9 +224,8 @@ public sealed class SettingsViewModelImportTargetTests : IDisposable
         foreach ((string key, JsonNode? defaultValue) in defaults)
         {
             BundledPreferenceRule rule = UserPreferences.BundledPreferenceRules[key];
-            IEnumerable<JsonNode?> candidates =
-                ReferenceEquals(rule, BundledPreferenceRule.KeyName) ? [JsonValue.Create($"Ctrl+Alt+{(char)('A' + keybind++)}")]
-                : ReferenceEquals(rule, BundledPreferenceRule.ModelSource) ? [JsonValue.Create("fhi-model-" + key)]
+            IEnumerable<JsonNode?> candidates = ReferenceEquals(rule, BundledPreferenceRule.KeyName)
+                ? [JsonValue.Create($"Ctrl+Alt+{(char)('A' + keybind++)}")]
                 : Candidates(defaultValue);
             JsonNode? value = candidates.FirstOrDefault(c =>
                 !JsonNode.DeepEquals(c, defaultValue) && UserPreferences.TryReadBundledPreference(key, c, out _)

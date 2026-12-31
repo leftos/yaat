@@ -201,7 +201,7 @@ public sealed class SpeechPipelineAccurateModeTests
         );
 
     private static SpeechContext Context(RoomSnapshot? room) =>
-        new(room is null ? ["SWA2495"] : [.. room.Aircraft.Select(aircraft => aircraft.Callsign)], [], string.Empty) { Room = room };
+        new(room is null ? ["SWA2495"] : [.. room.Aircraft.Select(aircraft => aircraft.Callsign)], []) { Room = room };
 
     private static Task<TranscriptMapResult> FastMappingAsync(string transcript) =>
         SpeechRecognitionService.MapTranscriptAsync(transcript, Context(null), new PhraseologyCommandMapper(), CancellationToken.None);
@@ -253,7 +253,7 @@ public sealed class SpeechPipelineAccurateModeTests
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) => Task.FromResult(hypotheses);
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) => Task.FromResult(hypotheses);
 
         public void Dispose() { }
     }

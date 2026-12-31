@@ -323,7 +323,7 @@
 
                     <!-- Stages 2–5 (require a trace) -->
                     <StackPanel Spacing="0" IsVisible="{Binding Session.Trace, Converter={x:Static ObjectConverters.IsNotNull}}">
-                      <!-- ② Whisper STT -->
+                      <!-- ② Transcription -->
                       <Border Classes="stage">
                         <StackPanel Spacing="6">
                           <Grid ColumnDefinitions="Auto,*,Auto">
@@ -331,9 +331,6 @@
                             <TextBlock Grid.Column="1" Text="Transcription" Classes="stage-title" />
                             <TextBlock Grid.Column="2" Text="{Binding Session.TranscribeElapsedMs, StringFormat='{}{0} ms'}" Classes="stage-status" />
                           </Grid>
-                          <Expander Header="Biasing prompt (static ATC vocabulary)">
-                            <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.WhisperBiasingPrompt, Mode=OneWay}" MaxHeight="200" />
-                          </Expander>
                           <StackPanel Spacing="2">
                             <TextBlock Text="Raw transcript" Classes="label" />
                             <TextBox Classes="mono-readonly" Text="{Binding Session.Trace.RawTranscript, Mode=OneWay}" />

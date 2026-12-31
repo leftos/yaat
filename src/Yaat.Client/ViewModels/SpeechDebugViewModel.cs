@@ -233,15 +233,11 @@ public sealed partial class SpeechDebugViewModel : ObservableObject, IDisposable
         SherpaNativeSet loadedSet
     )
     {
-        SttMode mode = SttModelCardViewModel.EffectiveMode(savedMode, SttModelCardViewModel.AccurateUnavailableReason(engine, nbest));
+        SttMode mode = SttModelCardViewModel.EffectiveMode(savedMode, SttModelCardViewModel.AccurateUnavailableReason(nbest));
         string modeText = (mode == SttMode.Accurate) ? "Accurate" : "Fast";
-        return $"Running: {SttModelCardViewModel.TitleOf(engine)} · {modeText} · {DeviceTextOf(engine, loadedSet)}";
+        string deviceText = (loadedSet == SherpaNativeSet.Cuda) ? "GPU" : "CPU";
+        return $"Running: {SttModelCardViewModel.TitleOf(engine)} · {modeText} · {deviceText}";
     }
-
-    // Whisper transcribes through LM-Kit, not the sherpa-onnx native set this process loads, so the set says nothing about
-    // where it runs.
-    private static string DeviceTextOf(SttEngine engine, SherpaNativeSet loadedSet) =>
-        ((engine != SttEngine.Whisper) && (loadedSet == SherpaNativeSet.Cuda)) ? "GPU" : "CPU";
 
     private void OnSampleStoreChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

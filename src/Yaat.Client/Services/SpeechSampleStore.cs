@@ -21,7 +21,7 @@ namespace Yaat.Client.Services;
 /// Layout under <c>%LOCALAPPDATA%/yaat/speech-samples/</c>:
 /// <code>
 ///   {yyyyMMdd-HHmmss}-{shortGuid}/
-///     audio.wav        — 16 kHz mono 16-bit PCM (matches what Whisper consumes)
+///     audio.wav        — 16 kHz mono 16-bit PCM (matches what the recognizer consumes)
 ///     session.json     — serialized SpeechSession including its full SpeechSessionTrace
 ///     upload-pending   — empty marker; present while the sample awaits telemetry upload
 /// </code>

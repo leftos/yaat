@@ -65,8 +65,4 @@ public sealed class SherpaNbestAvailabilityTests : IDisposable
         Assert.StartsWith(AppContext.BaseDirectory, dir, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(dir, library)), $"{dir} has no {library}");
     }
-
-    [Fact]
-    public void Whisper_Reason_Is_Its_Own_Constant() =>
-        Assert.Equal("Whisper gives one hypothesis only; running Fast", SherpaNativeLoader.WhisperAccurateReason);
 }

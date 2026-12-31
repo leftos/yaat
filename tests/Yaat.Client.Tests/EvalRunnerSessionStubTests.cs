@@ -31,7 +31,6 @@ public sealed class EvalRunnerSessionStubTests : IDisposable
         var store = new SpeechSampleStore(prefs, _root, a => a());
         const string rawTranscript = "united two thirty four fly heading two seven zero";
         var trace = new SpeechSessionTrace(
-            WhisperBiasingPrompt: "callsigns: UAL234",
             RawTranscript: rawTranscript,
             CallsignStrippedTranscript: "fly heading 270",
             CallsignExtracted: "UAL234",

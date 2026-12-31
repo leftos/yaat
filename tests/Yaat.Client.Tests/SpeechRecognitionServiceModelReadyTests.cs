@@ -88,7 +88,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
             new StartingAudio(),
             engine,
             new PhraseologyCommandMapper(),
-            () => new SpeechContext([], [], string.Empty),
+            () => new SpeechContext([], []),
             null,
             isModelReady
         );
@@ -114,7 +114,7 @@ public sealed class SpeechRecognitionServiceModelReadyTests
             return Task.CompletedTask;
         }
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single(null, null, false));
 
         public void Dispose() { }

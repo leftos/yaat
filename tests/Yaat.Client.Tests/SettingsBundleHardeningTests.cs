@@ -116,33 +116,6 @@ public sealed class SettingsBundleHardeningTests : IDisposable
         Assert.Equal(["commandRunDelayMinSeconds", "commandRunDelayMaxSeconds"], result.IgnoredKeys);
     }
 
-    [Theory]
-    [InlineData("gemma4:e4b", true)]
-    [InlineData("https://huggingface.co/org/model/resolve/main/m.bin", true)]
-    [InlineData("https://cdn-lfs.huggingface.co/org/m.bin", true)]
-    [InlineData("http://huggingface.co/org/m.bin", false)]
-    [InlineData("https://huggingface.co.evil.example/m.bin", false)]
-    [InlineData("https://example.com/m.bin", false)]
-    [InlineData("https://user:secret@huggingface.co/m.bin", false)]
-    [InlineData("https://huggingface.co/m.bin?token=abc", false)]
-    [InlineData(@"C:\models\m.gguf", false)]
-    [InlineData("models/m.gguf", false)]
-    [InlineData("C:model.gguf", false)]
-    [InlineData("whisper-medium", true)]
-    public void ModelSource_ImportAcceptsOnlyCuratedIdsAndHuggingFace(string source, bool accepted) =>
-        Assert.Equal(accepted, BundledPreferenceRule.IsImportableModelSource(source));
-
-    [Theory]
-    [InlineData("gemma4:e4b", true)]
-    [InlineData("https://example.com/m.bin", true)]
-    [InlineData("https://user@example.com/m.bin", false)]
-    [InlineData("https://example.com/m.bin?sig=abc", false)]
-    [InlineData(@"C:\models\m.gguf", false)]
-    [InlineData("C:model.gguf", false)]
-    [InlineData("d:m.bin", false)]
-    public void ModelSource_ExportLeavesOutPathsUserPartsAndQueries(string source, bool exported) =>
-        Assert.Equal(exported, BundledPreferenceRule.IsExportableModelSource(source));
-
     [Fact]
     public void OversizedEntry_FailsNamingTheFileAndEntry()
     {

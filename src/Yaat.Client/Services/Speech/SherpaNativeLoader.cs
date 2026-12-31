@@ -104,9 +104,6 @@ public static class SherpaNativeLoader
     /// <summary>Raised on the thread that changed <see cref="CpuFallbackReason"/>; a UI reader marshals to its own thread.</summary>
     public static event EventHandler? CpuFallbackReasonChanged;
 
-    /// <summary>Why Accurate mode is off while the Whisper card is selected: Whisper gives one hypothesis only.</summary>
-    public const string WhisperAccurateReason = "Whisper gives one hypothesis only; running Fast";
-
     internal const string NbestReason = "This install has no Accurate mode; running Fast";
     private const string FallbackMarkerName = "sherpa-native-FALLBACK.txt";
 

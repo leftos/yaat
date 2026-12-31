@@ -39,10 +39,10 @@ public enum SpeechSessionOutcome
     /// <summary>The pipeline completed and produced a canonical command.</summary>
     CommandAccepted,
 
-    /// <summary>Whisper returned a transcript but the rules produced no canonical command.</summary>
+    /// <summary>The recognizer returned a transcript but the rules produced no canonical command.</summary>
     NoMappingFound,
 
-    /// <summary>Whisper produced nothing useful (silence / unrecognized speech).</summary>
+    /// <summary>The recognizer produced nothing useful (silence / unrecognized speech).</summary>
     EmptyTranscript,
 
     /// <summary>An exception was thrown in one of the pipeline stages.</summary>
@@ -90,8 +90,7 @@ public sealed record SpeechSession(
 /// <summary>Snapshot of simulation state passed to the recognition pipeline at PTT press.</summary>
 /// <param name="ActiveCallsigns">Callsigns currently in the scenario (ICAO form).</param>
 /// <param name="ProgrammedFixes">Fix names known to the relevant aircraft.</param>
-/// <param name="WhisperInitialPrompt">Free-text prompt seed for Whisper — active callsigns + fixes merged into a single string.</param>
-public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadOnlyList<string> ProgrammedFixes, string WhisperInitialPrompt)
+public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadOnlyList<string> ProgrammedFixes)
 {
     /// <summary>
     /// Speech-recognition patterns for custom fixes (from <c>NavigationDatabase.CustomFixSpeechPatterns</c>).
@@ -227,8 +226,7 @@ public sealed record RoomSnapshot(
 /// Orchestrates the full push-to-talk pipeline:
 /// <list type="number">
 ///   <item><description><see cref="AudioCaptureService"/> records 16 kHz mono Float32 samples while PTT is held.</description></item>
-///   <item><description>The configured <see cref="ISttEngine"/> transcribes the captured samples, with a seeded
-///     biasing prompt (active callsigns + programmed fixes) for an engine that takes one.</description></item>
+///   <item><description>The configured <see cref="ISttEngine"/> transcribes the captured samples.</description></item>
 ///   <item><description><see cref="PhraseologyCommandMapper"/> maps the transcript to a canonical
 ///     YAAT command via the rule-based engine.</description></item>
 ///   <item><description>If the rule engine returns null, the extracted callsign and the raw command text are
@@ -470,7 +468,7 @@ public sealed class SpeechRecognitionService(
         CancellationToken ct = _pendingCts.Token;
 
         // Fire-and-forget — the rest of the pipeline is async and we don't want to block the
-        // key-up handler on Whisper inference. Errors are logged and surfaced via the Error status.
+        // key-up handler on the recognizer. Errors are logged and surfaced via the Error status.
         _ = Task.Run(async () => await ProcessPipelineAsync(samples, ct).ConfigureAwait(false), ct);
     }
 
@@ -510,7 +508,7 @@ public sealed class SpeechRecognitionService(
             SpeechContext ctx = _contextProvider();
 
             var transcribeSw = Stopwatch.StartNew();
-            SttHypotheses hyps = await _stt.TranscribeAsync(samples, ctx.WhisperInitialPrompt, ct).ConfigureAwait(false);
+            SttHypotheses hyps = await _stt.TranscribeAsync(samples, ct).ConfigureAwait(false);
             string? raw = hyps.Text;
             transcribeSw.Stop();
             transcribeMs = transcribeSw.ElapsedMilliseconds;
@@ -521,7 +519,7 @@ public sealed class SpeechRecognitionService(
                 // debug window still shows empty-transcript sessions. Previously this early-
                 // returned and the session disappeared without a trace — indistinguishable from
                 // a successful recording with no audio.
-                Log.WhisperReturnedEmptyTranscript();
+                Log.TheRecognizerReturnedAnEmptyTranscript();
                 outcome = SpeechSessionOutcome.EmptyTranscript;
                 trace = BuildTrace(
                     ctx,
@@ -613,7 +611,6 @@ public sealed class SpeechRecognitionService(
     )
     {
         return new SpeechSessionTrace(
-            WhisperBiasingPrompt: ctx.WhisperInitialPrompt,
             RawTranscript: rawTranscript,
             CallsignStrippedTranscript: callsignStripped,
             CallsignExtracted: callsign,
@@ -724,7 +721,7 @@ public sealed class SpeechRecognitionService(
     /// path; the accurate path also withholds it when it accepts no callsign.
     ///
     /// Exposed as an internal static method so integration tests can drive the mapping pipeline
-    /// end-to-end from a literal transcript (e.g. a real Whisper output captured in a debug log)
+    /// end-to-end from a literal transcript (e.g. a real recognizer output captured in a debug log)
     /// without having to construct the whole <see cref="SpeechRecognitionService"/>.
     /// </summary>
     internal static async Task<TranscriptMapResult> MapTranscriptAsync(
@@ -1201,7 +1198,7 @@ internal sealed record PressDecodeTrace(
 }
 
 /// <summary>Result bundle passed to <see cref="SpeechRecognitionService.CommandReady"/>.</summary>
-/// <param name="Transcript">Raw Whisper transcript (may be empty on failure).</param>
+/// <param name="Transcript">Raw recognizer transcript (may be empty on failure).</param>
 /// <param name="CanonicalCommand">
 /// Canonical YAAT command, or null when the rules produced no result and on an accurate press that accepted no callsign.
 /// </param>
@@ -1240,8 +1237,8 @@ internal static partial class SpeechRecognitionServiceLog
     [LoggerMessage(Level = LogLevel.Information, Message = "PTT ended with zero samples; resetting to idle")]
     internal static partial void PTTEndedWithZeroSamplesResetting(this ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Whisper returned empty transcript")]
-    internal static partial void WhisperReturnedEmptyTranscript(this ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "The recognizer returned an empty transcript")]
+    internal static partial void TheRecognizerReturnedAnEmptyTranscript(this ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "PTT transcript: {Transcript}")]
     internal static partial void PTTTranscript(this ILogger logger, string transcript);

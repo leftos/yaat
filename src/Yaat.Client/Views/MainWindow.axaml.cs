@@ -3420,17 +3420,6 @@ public sealed partial class MainWindow : Window, IDisposable
                         TaskScheduler.Default
                     );
             }
-            else if (settingsVm.LastApplyChangedSpeechModels)
-            {
-                // Fire-and-forget: the warm loads a model for seconds while the mic shows Warming.
-                _ = vm.WarmSpeechModelsAsync()
-                    .ContinueWith(
-                        t => Log.WarmingTheSpeechModelsSettingsApplied(t.Exception),
-                        CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted,
-                        TaskScheduler.Default
-                    );
-            }
 
             _speechBenchmarkWindow?.ViewModel.RefreshCurrent();
             snapshot = SettingsPreviewSnapshot.Take(vm);
@@ -3747,7 +3736,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var benchmark = new SpeechBenchmarkViewModel(
             vm.SttBench,
             () => SttBenchPlan.FromDownloadsAsync(vm.SttDownloads),
-            e => (e.ManifestModelId() is { } id) && (vm.SttDownloads.ModelInstaller(id)?.IsInstalled == true),
+            e => vm.SttDownloads.ModelInstaller(e.ManifestModelId())?.IsInstalled == true,
             LoadSttReference(),
             () => (vm.Preferences.SttEngine, vm.Preferences.SttMode, vm.Preferences.SttDevice),
             (engine, mode, device) => ApplyBenchmarkRow(vm, engine, mode, device),
@@ -3779,7 +3768,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         UserPreferences p = vm.Preferences;
         bool engineOrModeChanged = (engine != p.SttEngine) || (mode != p.SttMode);
-        p.SetSpeechSettings(p.SpeechEnabled, p.WhisperModelSize, p.AutoFocusInputAfterSpeech, engine, mode, device);
+        p.SetSpeechSettings(p.SpeechEnabled, p.AutoFocusInputAfterSpeech, engine, mode, device);
         _settingsDialog?.ViewModel.ShowSavedSttChoice(engine, mode, device);
         if (engineOrModeChanged)
         {
@@ -4398,9 +4387,6 @@ internal static partial class MainWindowLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Swapping in the speech-recognition engine Settings applied failed")]
     internal static partial void SwappingInTheSpeechRecognitionEngine(this ILogger logger, Exception? ex);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Warming the speech models Settings applied failed")]
-    internal static partial void WarmingTheSpeechModelsSettingsApplied(this ILogger logger, Exception? ex);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Reading the speech benchmark reference {Path} failed; the window shows no reference figures")]
     internal static partial void ReadingTheSpeechBenchmarkReferenceFailed(this ILogger logger, Exception ex, string path);

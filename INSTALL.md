@@ -57,8 +57,6 @@ Speech recognition is optional and needs a one-time download, and an NVIDIA GPU 
 
 **GPU for the speech model.** With an NVIDIA card, **Settings › Speech › Device** offers **Download GPU runtime** (~1.1 GB). It needs NVIDIA driver 580 or newer on Windows or Linux x64; until it is installed, the GPU option reads "Needs the GPU runtime below". Restart YAAT after choosing GPU. **Remove GPU runtime** from the same screen reclaims the disk space.
 
-**CUDA 13 for Whisper.** **Settings › Speech › Acceleration** has **Download CUDA 13 runtime** (~534 MB). It speeds up only the optional Whisper engine, not the default speech model. YAAT fetches the libraries into `%LOCALAPPDATA%\yaat\backends\cuda13\` and activates them on the next launch; uninstall them from the same screen to reclaim the disk space. This is Windows-only here and opt-in because the CUDA runtime would have added ~1.5 GB to the base installer.
-
 ### Linux prerequisites
 
 SkiaSharp needs system fonts to render text. Install these packages before launching YAAT:

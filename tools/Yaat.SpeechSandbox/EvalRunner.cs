@@ -69,7 +69,7 @@ public sealed record EvalExpectation(
         {
             runways[airport] = designators;
         }
-        return new SpeechContext(ActiveCallsigns ?? [], ProgrammedFixes ?? [], string.Empty)
+        return new SpeechContext(ActiveCallsigns ?? [], ProgrammedFixes ?? [])
         {
             AvailableRunways = runways,
             TaxiwayNames = new HashSet<string>(TaxiwayNames ?? [], StringComparer.OrdinalIgnoreCase),

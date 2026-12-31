@@ -192,7 +192,7 @@ public sealed class SttAccurateModeTests
         SpeechRecognitionService.MapHypothesesWithTraceAsync(
             hypotheses,
             new AccurateDecodeInput(room, DecoderSettings.Default),
-            new SpeechContext(activeCallsigns, [], string.Empty),
+            new SpeechContext(activeCallsigns, []),
             new PhraseologyCommandMapper(),
             CancellationToken.None
         );

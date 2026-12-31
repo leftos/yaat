@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
@@ -8,6 +9,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Services.Speech;
 using Yaat.Client.Services.Speech.Bench;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Settings;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -48,20 +50,44 @@ public sealed class SettingsViewModelSttTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60_000)]
-    public void WhisperSelected_DisablesAccurateWithTheWhisperReason_KeepsAccurate_AndShowsTheSizePicker()
+    public void EveryCard_RunsAnEngineTheDownloadManifestLists()
     {
-        SaveStt(SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
         SettingsViewModel vm = NewViewModel(nbestAvailable: true);
 
-        vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.IsWhisper);
-
-        Assert.False(vm.IsAccurateAvailable);
-        Assert.Equal(SherpaNativeLoader.WhisperAccurateReason, vm.AccurateUnavailableReason);
-        Assert.Equal(SttMode.Accurate, vm.SelectedSttMode);
-        Assert.True(vm.IsWhisperSizePickerVisible);
-        vm.SelectedSttModelCard = vm.SttModelCards.First(c => !c.IsWhisper);
-        Assert.False(vm.IsWhisperSizePickerVisible);
+        Assert.NotEmpty(vm.SttModelCards);
+        Assert.All(vm.SttModelCards, card => Assert.Contains(vm.SttDownloads.Models, model => model.Id == card.Engine.ManifestModelId()));
     }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void LicenceRow_WithNoModelCard_IsHidden()
+    {
+        SettingsViewModel vm = NewViewModel(NewDownloads(Path.Combine(_root, "no-such-manifest.json"), new HttpClient(), nbestAvailable: true));
+
+        Assert.Null(vm.SelectedSttModelCard);
+        Assert.False(LicenceRow(vm).IsVisible);
+    }
+
+    [AvaloniaFact(Timeout = 60_000)]
+    public void LicenceRow_WithAModelCard_IsShown()
+    {
+        SettingsViewModel vm = NewViewModel(nbestAvailable: true);
+
+        Assert.NotNull(vm.SelectedSttModelCard);
+        Assert.True(LicenceRow(vm).IsVisible);
+    }
+
+    private static Panel LicenceRow(SettingsViewModel vm)
+    {
+        var section = new SpeechSection { DataContext = vm };
+        Dispatcher.UIThread.RunJobs();
+        return section.FindControl<Panel>("SttLicenceRow")!;
+    }
+
+    [Theory]
+    [InlineData("Whisper")]
+    [InlineData("CUDA 13")]
+    public void SearchingForARemovedSpeechSetting_FindsNothing(string query) =>
+        Assert.Empty(SettingsSearch.Run(query, SettingsSearchCatalog.Entries).Matches);
 
     [AvaloniaFact(Timeout = 60_000)]
     public async Task NbestUnavailable_DisablesAccurateWithTheReason_AndKeepsAccurateSelected()
@@ -73,7 +99,6 @@ public sealed class SettingsViewModelSttTests : IDisposable
 
         Assert.Equal(NbestReason, vm.AccurateUnavailableReason);
         Assert.Equal(SttMode.Accurate, vm.SelectedSttMode);
-        Assert.False(vm.SelectedSttModelCard!.IsWhisper);
     }
 
     [AvaloniaFact(Timeout = 60_000)]
@@ -154,9 +179,9 @@ public sealed class SettingsViewModelSttTests : IDisposable
     [AvaloniaFact(Timeout = 60_000)]
     public void ResetSpeech_RestoresTheDefaultEngineModeAndDevice()
     {
-        SaveStt(SttEngine.Whisper, SttMode.Fast, SttDevice.Gpu);
+        SaveStt(SttEngine.RasrV2Int8, SttMode.Fast, SttDevice.Gpu);
         SettingsViewModel vm = NewViewModel(nbestAvailable: true);
-        Assert.True(vm.SelectedSttModelCard!.IsWhisper);
+        Assert.Equal(SttEngine.RasrV2Int8, vm.SelectedSttModelCard!.Engine);
 
         vm.SelectedSection = SettingsSectionId.Speech;
         vm.ResetSectionCommand.Execute(null);
@@ -198,7 +223,7 @@ public sealed class SettingsViewModelSttTests : IDisposable
 
         SettingsViewModel reopened = NewViewModel(downloads);
         SttModelCardViewModel card = reopened.SttModelCards.Single(c => c.Engine == SttEngine.RasrV2Fp32);
-        Assert.True(card.Install!.IsBusy);
+        Assert.True(card.Install.IsBusy);
         Assert.EndsWith(" of 0.00 GB", card.StateText, StringComparison.Ordinal);
         Assert.True(card.CancelDownloadCommand.CanExecute(null));
 
@@ -445,17 +470,8 @@ public sealed class SettingsViewModelSttTests : IDisposable
 
     private static void SaveStt(SttEngine engine, SttMode mode, SttDevice device) => SaveStt(new UserPreferences(), engine, mode, device);
 
-    private static void SaveStt(UserPreferences preferences, SttEngine engine, SttMode mode, SttDevice device)
-    {
-        preferences.SetSpeechSettings(
-            preferences.SpeechEnabled,
-            preferences.WhisperModelSize,
-            preferences.AutoFocusInputAfterSpeech,
-            engine,
-            mode,
-            device
-        );
-    }
+    private static void SaveStt(UserPreferences preferences, SttEngine engine, SttMode mode, SttDevice device) =>
+        preferences.SetSpeechSettings(preferences.SpeechEnabled, preferences.AutoFocusInputAfterSpeech, engine, mode, device);
 
     /// <summary>Completes once <paramref name="done"/> holds, checked now and on each property change of <paramref name="vm"/>.</summary>
     private static async Task UntilAsync(INotifyPropertyChanged vm, Func<bool> done)

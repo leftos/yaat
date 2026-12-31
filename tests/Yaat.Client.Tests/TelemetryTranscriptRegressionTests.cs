@@ -157,7 +157,7 @@ public sealed class TelemetryTranscriptRegressionTests
     {
         // Production builds SpeechContext from live simulation state (MainViewModel.BuildSpeechContext);
         // the promoted entry carries the same state, so every field it has goes back in.
-        var context = new SpeechContext(entry.ActiveCallsigns ?? [], entry.ProgrammedFixes ?? [], WhisperBiasingPrompt.Default)
+        var context = new SpeechContext(entry.ActiveCallsigns ?? [], entry.ProgrammedFixes ?? [])
         {
             AvailableRunways = ToRunways(entry.AvailableRunwaysByAirport),
             AircraftDestinations = new Dictionary<string, string>(entry.AircraftDestinations ?? NoDestinations, StringComparer.OrdinalIgnoreCase),

@@ -173,7 +173,6 @@ public class SpeechDebugSessionRowTests
     )
     {
         return new SpeechSessionTrace(
-            WhisperBiasingPrompt: "callsigns: SWA2495",
             RawTranscript: "southwest twenty four ninety five cleared to land",
             CallsignStrippedTranscript: "cleared to land",
             CallsignExtracted: "SWA2495",

@@ -217,7 +217,7 @@ public static class SttBenchRunner
         long started = row.Meters.Time.GetTimestamp();
         try
         {
-            await row.Engine.TranscribeAsync(clip.Samples, null, ct).ConfigureAwait(false);
+            await row.Engine.TranscribeAsync(clip.Samples, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

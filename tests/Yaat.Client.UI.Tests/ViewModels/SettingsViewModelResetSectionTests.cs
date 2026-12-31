@@ -248,7 +248,7 @@ public class SettingsViewModelResetSectionTests
             {
                 vm.PilotVoiceVolume = 30;
                 vm.AutoFocusInputAfterSpeech = false;
-                vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.IsWhisper);
+                vm.SelectedSttModelCard = vm.SttModelCards.Single(c => c.Engine == SttEngine.RasrV2Int8);
                 vm.SelectedSttMode = SttMode.Fast;
                 vm.SelectedSttDevice = SttDevice.Gpu;
             },

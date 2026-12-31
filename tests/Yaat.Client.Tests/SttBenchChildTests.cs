@@ -253,7 +253,7 @@ public sealed class SttBenchChildTests : IDisposable
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single("november five one four romeo mike", null, false));
 
         public void Dispose() { }

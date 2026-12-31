@@ -119,7 +119,7 @@ public partial class SpeechBenchmarkWindow : Window
 
         public Task SuspendAsync(CancellationToken ct) => throw new InvalidOperationException(NoBenchmark);
 
-        public Task ResumeAsync(CancellationToken ct) => Task.CompletedTask;
+        public Task ResumeAsync() => Task.CompletedTask;
     }
 }
 

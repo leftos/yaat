@@ -343,7 +343,7 @@ public sealed class SttBenchRunnerTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct)
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct)
         {
             Calls++;
             clock.Advance(TimeSpan.FromMilliseconds(LatencyMs));

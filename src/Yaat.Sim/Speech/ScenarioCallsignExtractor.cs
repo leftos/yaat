@@ -5,8 +5,7 @@ namespace Yaat.Sim.Speech;
 /// <summary>
 /// Extracts custom telephony designators embedded in scenario flight-plan remarks fields.
 /// Some scenarios use ad-hoc callsigns (charter ops, cargo feeders, corporate shuttle) that
-/// don't live in <see cref="AirlineTelephony"/>. The speech pipeline feeds these extracted
-/// telephonies into Whisper's <c>initial_prompt</c> so the custom callsign is recognized
+/// don't live in <see cref="AirlineTelephony"/>, so a custom callsign can be told apart
 /// without polluting the global airline database.
 /// </summary>
 /// <remarks>

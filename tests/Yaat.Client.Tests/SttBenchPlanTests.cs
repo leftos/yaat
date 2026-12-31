@@ -69,7 +69,4 @@ public sealed class SttBenchPlanTests
 
     [Fact]
     public void No_Models_Give_No_Rows() => Assert.Empty(SttBenchPlan.Build([], null, null));
-
-    [Fact]
-    public void Whisper_Never_Gets_A_Row() => Assert.Empty(SttBenchPlan.Build([SttEngine.Whisper], null, null));
 }

@@ -218,7 +218,7 @@ public sealed class SttEngineSwapSchedulerTests
             audio,
             engine,
             new PhraseologyCommandMapper(),
-            () => new SpeechContext([], [], string.Empty),
+            () => new SpeechContext([], []),
             null,
             () => true
         );
@@ -247,7 +247,7 @@ public sealed class SttEngineSwapSchedulerTests
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromException<SttHypotheses>(new InvalidOperationException("transcription failed"));
 
         public void Dispose() { }
@@ -274,7 +274,7 @@ public sealed class SttEngineSwapSchedulerTests
             return Task.CompletedTask;
         }
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single(null, null, false));
 
         public void Dispose() => _released.Dispose();
@@ -293,7 +293,7 @@ public sealed class SttEngineSwapSchedulerTests
             return Task.CompletedTask;
         }
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single(null, null, false));
 
         public void Dispose() { }
@@ -305,7 +305,7 @@ public sealed class SttEngineSwapSchedulerTests
 
         public Task WarmUpAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, string? prompt, CancellationToken ct) =>
+        public Task<SttHypotheses> TranscribeAsync(float[] samples16k, CancellationToken ct) =>
             Task.FromResult(SttHypotheses.Single(null, null, false));
 
         public void Dispose() { }

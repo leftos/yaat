@@ -4,7 +4,7 @@ namespace Yaat.Client.Services.Speech.Bench;
 
 /// <summary>
 /// The benchmark's real engine source: builds the job's rasr model through <see cref="SttEngineFactory"/> from the job's
-/// model folder, whose parent is the install root and whose name is the model's manifest id. Whisper is not benchmarked.
+/// model folder, whose parent is the install root and whose name is the model's manifest id.
 /// </summary>
 /// <param name="nativeProblem">
 /// Why an accurate-mode engine cannot run its beam search, or null; production passes <see cref="SherpaSttEngine.NativeProblem"/>.
@@ -13,12 +13,11 @@ public sealed class FactorySttBenchEngineSource(Func<SherpaSttEngine, string?> n
 {
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">
-    /// The job is a Whisper one, its model folder is not named for its engine, or the model failed to load during the
-    /// accurate mode's probe.
+    /// The job's model folder is not named for its engine, or the model failed to load during the accurate mode's probe.
     /// </exception>
     public Task<SttBenchEngine> CreateAsync(SttBenchJob job, CancellationToken ct)
     {
-        string id = job.Engine.ManifestModelId() ?? throw new InvalidOperationException($"{job.Engine} is not benchmarked");
+        string id = job.Engine.ManifestModelId();
         if (!Path.IsPathFullyQualified(job.ModelDirectory))
         {
             throw new InvalidOperationException($"the model folder {job.ModelDirectory} is not an absolute path");

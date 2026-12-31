@@ -34,18 +34,13 @@ public class SpeechTelemetryPromptTests
         }
     }
 
-    /// <summary>
-    /// Puts the speech preferences into the state one test starts from.
-    /// The Whisper model source is blanked while the guard is alive so the speech-enabled toggle's background
-    /// prewarm finds nothing configured instead of fetching a model over the network.
-    /// </summary>
+    /// <summary>Puts the speech preferences into the state one test starts from, and restores them afterwards.</summary>
     private sealed class SpeechPrefsGuard : IDisposable
     {
         private readonly bool _speechEnabled;
         private readonly bool _telemetryEnabled;
         private readonly bool _promptShown;
         private readonly bool _captureEnabled;
-        private readonly string _whisperModelSource;
         private readonly bool _autoFocusInputAfterSpeech;
 
         public SpeechPrefsGuard()
@@ -55,7 +50,6 @@ public class SpeechTelemetryPromptTests
             _telemetryEnabled = prefs.SpeechTelemetryEnabled;
             _promptShown = prefs.SpeechTelemetryPromptShown;
             _captureEnabled = prefs.SpeechSampleCaptureEnabled;
-            _whisperModelSource = prefs.WhisperModelSize;
             _autoFocusInputAfterSpeech = prefs.AutoFocusInputAfterSpeech;
         }
 
@@ -65,7 +59,7 @@ public class SpeechTelemetryPromptTests
             prefs.SetSpeechTelemetryEnabled(false);
             prefs.SetSpeechSampleSettings(enabled: false, maxMb: prefs.SpeechSampleCacheMaxMb);
             prefs.SetSpeechTelemetryPromptShown(promptShown);
-            prefs.SetSpeechSettings(speechEnabled, "", _autoFocusInputAfterSpeech, SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
+            prefs.SetSpeechSettings(speechEnabled, _autoFocusInputAfterSpeech, SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
         }
 
         public void Dispose()
@@ -74,14 +68,7 @@ public class SpeechTelemetryPromptTests
             prefs.SetSpeechTelemetryEnabled(_telemetryEnabled);
             prefs.SetSpeechSampleSettings(_captureEnabled, prefs.SpeechSampleCacheMaxMb);
             prefs.SetSpeechTelemetryPromptShown(_promptShown);
-            prefs.SetSpeechSettings(
-                _speechEnabled,
-                _whisperModelSource,
-                _autoFocusInputAfterSpeech,
-                SttEngine.RasrV2Fp32,
-                SttMode.Accurate,
-                SttDevice.Cpu
-            );
+            prefs.SetSpeechSettings(_speechEnabled, _autoFocusInputAfterSpeech, SttEngine.RasrV2Fp32, SttMode.Accurate, SttDevice.Cpu);
         }
     }
 

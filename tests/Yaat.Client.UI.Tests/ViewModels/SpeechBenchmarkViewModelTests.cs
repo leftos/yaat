@@ -706,12 +706,12 @@ internal sealed class BenchFakes
             }
         }
 
-        public async Task ResumeAsync(CancellationToken ct)
+        public async Task ResumeAsync()
         {
             ResumeStarted.TrySetResult();
             if (HoldResume is not null)
             {
-                await HoldResume.Task.WaitAsync(ct);
+                await HoldResume.Task;
             }
         }
     }

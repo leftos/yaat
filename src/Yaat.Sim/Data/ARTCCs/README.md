@@ -120,11 +120,11 @@ When matched, the spoken phrase is replaced with the canonical alias as a single
 
 ## FixPronunciations
 
-Phonetic pronunciation hints for fixes whose spelling invites mispronunciation. With the Whisper engine, at PTT time any hint whose fix name matches a programmed fix on the selected aircraft is injected into Whisper's `initial_prompt` alongside the canonical spelling, giving the decoder bias tokens for both forms. `PhoneticFixMatcher` already normalizes either spelling back to the canonical fix, so downstream code sees the same `MapResult` regardless of which form Whisper produced.
+Phonetic pronunciation hints for fixes whose spelling invites mispronunciation. A hint's forms are heard as the fix: a transcript that holds one collapses to the fix name, which `PhoneticFixMatcher` also normalizes, so downstream code sees the same `MapResult`.
 
-The same forms feed the default speech model's context layer, which hears a fix by every pronunciation, and solo pilot speech, which says a fix by its first pronunciation (`PhraseologyVerbalizer.SpellFix`).
+The same forms feed the speech-to-text context layer, which hears a fix by every pronunciation, and solo pilot speech, which says a fix by its first pronunciation (`PhraseologyVerbalizer.SpellFix`).
 
-Each file is a JSON array of pronunciation entries. Use lowercase space-separated phonetic spellings — Whisper's decoder biases on sub-word tokens, so "see rah" is more effective than "SEE-RAH" or "seerah".
+Each file is a JSON array of pronunciation entries. Use lowercase space-separated phonetic spellings: "see rah", not "SEE-RAH" or "seerah".
 
 ```json
 [
@@ -146,13 +146,13 @@ Each file is a JSON array of pronunciation entries. Use lowercase space-separate
 
 ### When to add a hint
 
-Add a hint only when the recognizer (the default speech model's context layer, or Whisper) is likely to misrecognize the fix name:
+Add a hint only when the recognizer is likely to misrecognize the fix name:
 
 - The spelling is non-obvious (`SYRAH` → "sigh-rah" vs "see-rah").
 - The canonical spelling looks like an unrelated common word (`NIKLZ` → "nickels").
-- The fix is made-up letters that Whisper tokenizes character-by-character.
+- The fix is made-up letters with no natural reading.
 
-Don't add hints for fixes whose spelling already decodes naturally — with Whisper, unnecessary prompt tokens dilute its bias.
+Don't add hints for fixes whose spelling already decodes naturally.
 
 ---
 

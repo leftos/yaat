@@ -105,15 +105,15 @@
                         <TextBlock Classes="card-term" Text="Download" />
                         <TextBlock Text="{Binding SizeText}" TextWrapping="Wrap" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="Best on" />
                         <TextBlock Text="{Binding BestOnText}" TextWrapping="Wrap" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="Measured" />
                         <TextBlock Text="{Binding MeasuredText}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding !IsWhisper}">
+                      <DockPanel>
                         <TextBlock Classes="card-term" Text="State" />
                         <TextBlock
                           Text="{Binding StateText}"
@@ -130,7 +130,11 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}">
+            <StackPanel
+              Orientation="Horizontal"
+              Spacing="8"
+              IsVisible="{Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}"
+            >
               <Button
                 Classes="accent"
                 Command="{Binding SelectedSttModelCard.DownloadCommand}"
@@ -173,7 +177,11 @@
               Height="8"
               HorizontalAlignment="Left"
             />
-            <WrapPanel Orientation="Horizontal" IsVisible="{Binding SelectedSttModelCard.UsesLlama, FallbackValue=False}">
+            <WrapPanel
+              x:Name="SttLicenceRow"
+              Orientation="Horizontal"
+              IsVisible="{Binding SelectedSttModelCard, Converter={x:Static ObjectConverters.IsNotNull}}"
+            >
               <TextBlock
                 Text="Built with Llama. Model from twangodev/rasr-parakeet-v2 under the Llama 3.2 Community License."
                 FontSize="{DynamicResource UiFontSizeSmall}"
@@ -331,115 +339,6 @@
                 Foreground="{DynamicResource SubtleTextBrush}"
                 IsVisible="{Binding IsGpuRuntimeRemovalScheduled}"
               />
-              <TextBlock
-                Text="Takes effect at once; Cancel doesn't undo it."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-            </StackPanel>
-          </StackPanel>
-
-          <StackPanel Spacing="12" IsVisible="{Binding IsWhisperSizePickerVisible}">
-            <TextBlock Text="Whisper Model (speech-to-text)" FontWeight="SemiBold" />
-            <StackPanel Spacing="4">
-              <ComboBox ItemsSource="{Binding WhisperLmKitModels}" SelectedItem="{Binding SelectedWhisperLmKitModel}" Width="420">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding DisplayName}" />
-                      <TextBlock Text="{Binding ApproxSizeMb, StringFormat='({0} MB)'}" Foreground="{DynamicResource SubtleTextBrush}" />
-                      <TextBlock
-                        Text="✓ cached"
-                        FontSize="{DynamicResource UiFontSizeSmall}"
-                        Foreground="{DynamicResource YaatSuccessBrush}"
-                        IsVisible="{Binding IsLocallyAvailable}"
-                      />
-                    </StackPanel>
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-              <TextBlock
-                Text="{Binding SelectedWhisperLmKitModel.Description}"
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                  Content="Download now"
-                  Command="{Binding DownloadSelectedWhisperModelCommand}"
-                  IsEnabled="{Binding SelectedWhisperLmKitModel.CanDownload, FallbackValue=False}"
-                />
-                <Button
-                  Content="Delete cached"
-                  Command="{Binding DeleteSelectedWhisperModelCommand}"
-                  IsEnabled="{Binding SelectedWhisperLmKitModel.CanDelete, FallbackValue=False}"
-                />
-                <TextBlock
-                  Text="{Binding SelectedWhisperLmKitModel.StatusMessage}"
-                  Foreground="{DynamicResource SubtleTextBrush}"
-                  FontSize="{DynamicResource UiFontSizeSmall}"
-                  VerticalAlignment="Center"
-                />
-              </StackPanel>
-              <ProgressBar
-                Minimum="0"
-                Maximum="1"
-                Value="{Binding SelectedWhisperLmKitModel.DownloadProgress}"
-                IsVisible="{Binding SelectedWhisperLmKitModel.IsDownloading}"
-                Height="8"
-              />
-              <TextBlock
-                Text="Takes effect at once; Cancel doesn't undo it."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-              <TextBlock
-                Text="Pre-downloading here avoids the multi-second stall on your first PTT press. LM-Kit caches models under %LOCALAPPDATA%/LM-Kit/Models/ and reuses them across runs."
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-              />
-            </StackPanel>
-          </StackPanel>
-
-          <TextBlock Text="Acceleration" FontWeight="SemiBold" />
-          <StackPanel Spacing="4">
-            <TextBlock Text="{Binding LmKitGpuSnapshot.Summary}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" />
-            <TextBlock
-              Text="Vulkan and CPU backends ship with the application. NVIDIA CUDA 13 is a separate download (~534 MB compressed, ~700 MB on disk) because bundling it into the installer doubled its size."
-              TextWrapping="Wrap"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              IsVisible="{Binding IsCudaBackendSupported}"
-            />
-
-            <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding IsCudaBackendSupported}">
-              <TextBlock
-                Text="{Binding CudaBackend.StatusMessage}"
-                TextWrapping="Wrap"
-                FontSize="{DynamicResource UiFontSizeSmall}"
-                Foreground="{DynamicResource SubtleTextBrush}"
-                IsVisible="{Binding CudaBackend.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-              />
-              <ProgressBar Minimum="0" Maximum="1" Value="{Binding CudaBackend.Progress}" IsVisible="{Binding CudaBackend.IsBusy}" Height="8" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                  Content="Download CUDA 13 runtime"
-                  Command="{Binding InstallCudaBackendCommand}"
-                  IsVisible="{Binding !CudaBackend.IsInstalled}"
-                  IsEnabled="{Binding !CudaBackend.IsBusy}"
-                />
-                <Button Content="Cancel" Command="{Binding CancelCudaBackendInstallCommand}" IsVisible="{Binding CudaBackend.IsBusy}" />
-                <Button
-                  Content="Uninstall CUDA"
-                  Command="{Binding UninstallCudaBackendCommand}"
-                  IsVisible="{Binding CudaBackend.IsInstalled}"
-                  IsEnabled="{Binding !CudaBackend.IsBusy}"
-                />
-              </StackPanel>
               <TextBlock
                 Text="Takes effect at once; Cancel doesn't undo it."
                 TextWrapping="Wrap"
@@ -611,13 +510,6 @@
       </Expander>
 
       <Separator Margin="0,12,0,0" />
-
-      <TextBlock
-        TextWrapping="Wrap"
-        Foreground="{DynamicResource SubtleTextBrush}"
-        FontSize="{DynamicResource UiFontSizeSmall}"
-        Text="Whisper speech recognition powered by LM-Kit.NET (Community Edition, https://lm-kit.com/products/lm-kit-net/)."
-      />
 
       <TextBlock
         TextWrapping="Wrap"

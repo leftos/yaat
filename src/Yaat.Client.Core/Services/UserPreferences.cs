@@ -1375,7 +1375,6 @@ public sealed partial class UserPreferences
     /// <summary>When true, the Rundowns window was open at last shutdown and is reopened on the next launch.</summary>
     public bool IsRundownsWindowOpen => _data.IsRundownsWindowOpen;
     public bool SpeechEnabled => _data.SpeechEnabled;
-    public string WhisperModelSize => _data.WhisperModelSize;
     public string PttKey => _data.PttKey;
     public string AudioInputDevice => _data.AudioInputDevice;
     public string AudioOutputDevice => _data.AudioOutputDevice;
@@ -2258,17 +2257,9 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    public void SetSpeechSettings(
-        bool enabled,
-        string whisperModelSize,
-        bool autoFocusInputAfterSpeech,
-        SttEngine sttEngine,
-        SttMode sttMode,
-        SttDevice sttDevice
-    )
+    public void SetSpeechSettings(bool enabled, bool autoFocusInputAfterSpeech, SttEngine sttEngine, SttMode sttMode, SttDevice sttDevice)
     {
         _data.SpeechEnabled = enabled;
-        _data.WhisperModelSize = whisperModelSize;
         _data.AutoFocusInputAfterSpeech = autoFocusInputAfterSpeech;
         _data.SttEngine = sttEngine.ToString();
         _data.SttMode = sttMode.ToString();
@@ -4059,7 +4050,7 @@ public sealed partial class UserPreferences
         // Where speech recognition runs: "Cpu" or "Gpu". Stored as a string so enum reordering can't misassign it.
         public string SttDevice { get; set; } = nameof(Models.SttDevice.Cpu);
 
-        // Which speech-recognition model transcribes: "RasrV2Fp32", "RasrV2Int8" or "Whisper" (string for the same reason).
+        // Which speech-recognition model transcribes: "RasrV2Fp32" or "RasrV2Int8" (string for the same reason).
         public string SttEngine { get; set; } = nameof(Models.SttEngine.RasrV2Fp32);
 
         // How speech recognition trades accuracy against latency: "Accurate" or "Fast" (string for the same reason).
@@ -4093,18 +4084,7 @@ public sealed partial class UserPreferences
         // Discarded for commands typed while no scenario is active.
         public Dictionary<string, List<CommandHistoryEntry>> ScenarioCommandHistory { get; set; } = [];
 
-        // Speech recognition. WhisperModelSize holds an LM-Kit model source: a curated ID (e.g.
-        // "whisper-medium"), an absolute file path, or an http(s) URI. An older value like "base.en"
-        // still resolves through the same dispatch in WhisperSttEngine.EnsureLoaded.
-        //
-        // The default must stay equal to LmKitModelCatalog.RecommendedWhisperId (a literal here
-        // because Yaat.Client.Core cannot reference the catalog; SpeechModelDefaultsTests enforces
-        // the equality). It is jacktol's ATC-domain medium fine-tune (ggml conversion, loaded via the
-        // engine's URI path), which beat whisper-large-turbo3 on both accuracy and warm latency in
-        // the real-mic eval corpus.
         public bool SpeechEnabled { get; set; }
-        public string WhisperModelSize { get; set; } =
-            "https://huggingface.co/borisdiakur/whisper-finetuned-for-ATC-ggml/resolve/main/whisper-medium-v3-finetuned-for-ATC-ggml.bin";
 
         // Opt-in speech-sample capture. When true, every push-to-talk session is persisted as
         // {audio.wav + session.json} under %LOCALAPPDATA%/yaat/speech-samples/, FIFO-evicted to

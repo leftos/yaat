@@ -11,8 +11,8 @@ Writes:
     src/Yaat.Sim/Speech/Data/aircraft-types.tsv         (designator<TAB>manufacturer<TAB>family)
     src/Yaat.Sim/Speech/Data/aircraft-types-source.meta (provenance)
 
-The TSV drives alternate spoken-form seeding of Whisper's initial_prompt so speech recognition
-is primed for both callsign styles pilots use:
+The TSV supplies the alternate spoken forms of a callsign, so speech recognition
+knows both callsign styles pilots use:
   - "cessna three four five" (manufacturer)
   - "skyhawk three four five" (model family)
 in addition to the generic "november three four five" from `CallsignParser`.
