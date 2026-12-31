@@ -108,8 +108,10 @@ public static class ContactCommandHandler
         [NotNullWhen(false)] out CommandResult? refusal
     )
     {
-        CommandResult? why;
-        to = (target is { Length: > 0 }) ? ResolveNamedTransfer(target, aircraft, ctx, out why) : ResolveHandoffTransfer(aircraft, ctx, out why);
+        to =
+            (target is { Length: > 0 })
+                ? ResolveNamedTransfer(target, aircraft, ctx, out CommandResult? why)
+                : ResolveHandoffTransfer(aircraft, ctx, out why);
         if (to is null)
         {
             refusal = why ?? throw new InvalidOperationException("transfer resolution gave neither a target nor a refusal");
