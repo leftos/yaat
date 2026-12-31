@@ -10,7 +10,7 @@ namespace Yaat.Sim.Commands;
 /// approved). All three are pilot-speech commands whose only state is the comms bookkeeping (the position the pilot is tuned to,
 /// <see cref="AircraftState.TunedPosition"/>, and the handoff completion stamp, both student-origin only, except that a
 /// scripted or AI contact to the student's position puts the pilot on the student's frequency).
-/// Distinct from HOO/ACCEPT/DROP which are radar-side coordination actions invisible to the pilot (FAA 7110.65 §7-6-11).
+/// Distinct from HOO/ACCEPT/DROP which are radar-side coordination actions invisible to the pilot (FAA 7110.65 §7-6-13).
 ///
 /// <para>CT supports three argument forms for disambiguation:</para>
 /// <list type="bullet">

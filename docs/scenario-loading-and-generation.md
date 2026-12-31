@@ -528,7 +528,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
     leg or a downwind moving away, gets the proportional term alone, because its time to the threshold is not
     `distance / speed`). The leader's ground speed enters as its along-course component, `GS × max(0, cos θ)` for a
     track θ off the final course, because `IsOnFinal` accepts a track up to 45° off and the bound needs the closure along
-    the course. 7110.65 §5-5-4.h measures the wake minima when the leader is over the landing threshold, so a follower far
+    the course. 7110.65 §5-5-4.i measures the wake minima when the leader is over the landing threshold, so a follower far
     back may close faster. The leader's slowest remaining ground speed is
     `vMin = min(leaderGS, leaderVref × min(1, leaderGS/leaderIAS))`, so the follower may fly
     `vMin × (followerDist − target) / max(leaderDist, 0.1)` in ground speed, converted to IAS with its own IAS/GS ratio. With
@@ -609,7 +609,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
   figures (turbojet 210/170, recip+turboprop 200/150, helicopter 60), **not** at Vref, while the simulated *approach* controller
   owns the aircraft — Vref asserts a configuration the aircraft does not have that far out. Two extensions (from
   the S1-SFO-2 bundle: WJA1508 delivered 67 s behind an E75L that needed 80 s):
-  - **The radar floor stays at 3 NM.** `SameRunwayArrivalProtection.TerminalRadarFloorNm` is 3.0, not the 7110.65 §5-5-4.j 2.5 NM reduced in-trail separation on final: that relief needs a documented average runway occupancy of 50 s or less and CTRDs or turnoffs visible from the tower, none of which YAAT models.
+  - **The radar floor stays at 3 NM.** `SameRunwayArrivalProtection.TerminalRadarFloorNm` is 3.0, not the 7110.65 §5-5-4.k 2.5 NM reduced in-trail separation on final: that relief needs a documented average runway occupancy of 50 s or less and CTRDs or turnoffs visible from the tower, none of which YAAT models.
   - **Pre-clearance engagement.** Stream membership resolves the runway from `Phases.AssignedRunway`, else from
     `Approach.Expected` / `Procedure.DestinationRunway` via `ApproachCommandHandler.ResolveApproach` (`ResolveArrivalRunway`,
     memoized per airport+hint). An airborne aircraft with no phase of its own, established on that runway's final course

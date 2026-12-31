@@ -1710,7 +1710,7 @@ public sealed class RunwayExitPhase : Phase
         if (_turnStarted || IsInsideTurnLead(aircraft))
         {
             // Names the exit the aircraft will actually take: the controller's next crossing decision
-            // depends on knowing where this arrival turns off (7110.65 §3-7-2.a.7.b.2).
+            // depends on knowing where this arrival turns off (7110.65 §3-7-2.g.2(c)).
             return new ExitInstructionVerdict(false, $"Unable, already turning off at {_exitTaxiway}");
         }
 

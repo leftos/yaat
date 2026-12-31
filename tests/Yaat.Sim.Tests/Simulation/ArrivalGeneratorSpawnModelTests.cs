@@ -536,7 +536,7 @@ public class ArrivalGeneratorSpawnModelTests(ITestOutputHelper output)
 
     /// <summary>
     /// The corridor measures along-final distance from the <em>landing</em> threshold, not the pavement threshold.
-    /// 7110.65 §5-5-4.h applies the wake minima the spawn gap is built from when the leader is over the landing
+    /// 7110.65 §5-5-4.i applies the wake minima the spawn gap is built from when the leader is over the landing
     /// threshold, and SFO 28R's is displaced 300 ft: read from the pavement, an arrival 6.000 nm from the landing
     /// threshold reports ~5.956 nm and every spawn placed behind it inherits a datum short by the displacement.
     /// </summary>

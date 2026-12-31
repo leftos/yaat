@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests.Pilot;
 ///
 /// <para>An airborne <c>FOLLOW</c> — and its RPO-only <c>FOLLOWF</c>, which parses to the same command — reads
 /// back the same "follow the traffic", built directly beside the ground forms in
-/// <c>PilotResponder.VerbalizeForReadback</c> (7110.65 §7-6-7.a "FOLLOW (description)"; also §3-8-1, tower
+/// <c>PilotResponder.VerbalizeForReadback</c> (7110.65 §7-6-9.a "FOLLOW (description)"; also §3-8-1, tower
 /// sequencing).</para>
 ///
 /// "FOLLOW (traffic) (restrictions as necessary)" and "BEHIND (traffic)" are §3-7-2.a taxi elements.

@@ -57,7 +57,7 @@ public static class ArrivalSpacingManager
     /// Speed ceiling (kts) for a generator-stream follower behind a leader on final: the proportional
     /// <see cref="SpacingCeilingKts"/> ceiling, raised to a time-based allowance while the pair is farther apart than
     /// the target, so a follower far behind a leader on short final may close faster than the leader's speed plus the
-    /// proportional correction. The target binds throughout, not only at the threshold: 7110.65 §5-5-4.h is only the
+    /// proportional correction. The target binds throughout, not only at the threshold: 7110.65 §5-5-4.i is only the
     /// TBL 5-5-2 wake minima, applied when the leader is over the landing threshold, while the 3 NM radar floor and the
     /// author's <c>IntervalDistance</c> apply continuously. Both hold because the leader's Vref, as the lower bound on its
     /// speed, keeps gap ≥ target for the whole of its remaining run.

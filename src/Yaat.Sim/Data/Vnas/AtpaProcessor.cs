@@ -309,7 +309,7 @@ public sealed partial class AtpaProcessor
         // FAA CWT mile-based wake separation (7110.65 TBL 5-5-2), floored at the applicable terminal radar
         // minimum. Reduced 2.5 NM final separation (7110.65 5-5-4) applies only when the volume enables it AND
         // the trailing aircraft is within the configured distance of the threshold; outside that the floor is
-        // 3.0 NM. Wake still binds under reduced separation (5-5-4 para 10).
+        // 3.0 NM. Wake still binds under reduced separation (5-5-4.k.1).
         bool reducedApplies = volume.TwoPointFiveApproachEnabled && (followerDistanceFromThresholdNm <= volume.TwoPointFiveApproachDistance);
         double radarFloor = reducedApplies ? 2.5 : 3.0;
         double wake = WakeTurbulenceData.OnApproachWakeSeparationNm(

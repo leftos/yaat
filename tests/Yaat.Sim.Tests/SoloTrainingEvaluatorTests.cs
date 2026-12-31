@@ -2177,7 +2177,7 @@ public sealed class SoloTrainingEvaluatorTests
             e => e.Category == SoloTrainingEventCategory.RunwayWake
         );
         Assert.Equal(SoloTrainingEventCategory.RunwayWake, notice.Category);
-        Assert.Contains("7110.65 §5-5-4(h)", notice.RuleReference);
+        Assert.Contains("7110.65 §5-5-4(i)", notice.RuleReference);
         Assert.Contains("7 NM", notice.RequiredText);
         Assert.Contains("6.0 NM", notice.ActualText);
     }
@@ -2212,7 +2212,7 @@ public sealed class SoloTrainingEvaluatorTests
     [Fact]
     public void Evaluate_ApproachWakeDirectiveAdvisory_DedupesAcrossRepeatedTicks()
     {
-        // Spacing is satisfied (8 NM >= the 7 NM §5-5-4(h) requirement), so there is no runway/wake
+        // Spacing is satisfied (8 NM >= the 7 NM §5-5-4(i) requirement), so there is no runway/wake
         // violation. A facility directive requires the wake advisory anyway, so the only finding is the
         // directive-required "Wake turbulence advisory missing" note. That note must be one stable finding
         // for the encounter, not a fresh one every tick.

@@ -1034,7 +1034,7 @@ has passed and the spacing will work out — the pilot-side mirror of §3-10-6 *
    the two projection gates below;
 2. projecting both aircraft along `RemainingPatternPathNm` at their present speeds, the follower crosses the threshold
    at least `RunwayClearanceSeconds(leadCategory)` (runway occupancy, threshold to clear: 60 s jet / 45 turboprop /
-   40 piston-heli — simulation allowances anchored to §5-5-4.j.2's 50 s average, not a published per-category figure)
+   40 piston-heli — simulation allowances anchored to §5-5-4.k.2's 50 s average, not a published per-category figure)
    after the lead crosses it, so the runway is clear when the follower arrives (§3-10-3; when either aircraft is
    Category III only "clear of the runway" qualifies, §3-10-3.a.1);
 3. if the lead would still be airborne on final when the follower rolls out, the follower rolls out at least the
@@ -1112,7 +1112,7 @@ retarget once the sequence refusal below has passed.
   An IFR follower (`HasFlightPlan` and not VFR) is refused anywhere on the approach; a VFR follower, or one with no flight plan, only when established on final (along-final ≥ 0, within `AirborneFollowHelper.OnFinalMaxCrossTrackNm` of the centreline) inside `ApproachGateDatabase.InsideFafLimitNm` — the published FAF distance to the landing threshold or 5 NM, whichever is closer (§5-7-1.b.4); otherwise it falls through to the re-sequence onto the lead's runway.
 
   A follower or lead with no assigned runway is not refused.
-- A departing lead (airborne in takeoff, initial climb or a departure procedure, not a closed-traffic climb) is refused from any follower: "Unable, {T} is departing, request vectors". FOLLOW is arrival sequencing (7110.65 §3-8-1, §7-6-7.a).
+- A departing lead (airborne in takeoff, initial climb or a departure procedure, not a closed-traffic climb) is refused from any follower: "Unable, {T} is departing, request vectors". FOLLOW is arrival sequencing (7110.65 §3-8-1, §7-6-9.a).
 - A follower on upwind, crosswind, downwind, base, final or an instrument approach refuses a same-runway lead that is behind in the sequence order above, or that has no sequence leg (a missed approach, a hold): "Unable, on {upwind|crosswind|downwind|base|final|approach} for runway {rwy}, {T} is not ahead of us, request vectors" (AIM §5-5-12.a.2). An approach follower that passes every refusal keeps its approach (below).
 - A lead still on a pattern entry is accepted from upwind or crosswind (it may join downwind ahead, and controllers issue exactly this).
 
@@ -1231,7 +1231,7 @@ The reasons behind the behaviour above, with the alternatives that were tried or
 - **`FOLLOWF` is `FOLLOW` with the traffic-in-sight report folded in, nothing else.** The phase gate reads `FollowForce` as `Follow` (`CommandDispatcher.PhaseGateType`), so `FOLLOWF` keeps the pattern leg, the final and the landing clearance, and meets every refusal `FOLLOW` does. Rejected: a separate canonical type that no phase listed, which cleared the chain and its landing clearance and bypassed every refusal.
 - **The ±60° cone is for runwayless leads only.** A same-runway lead is judged by sequence order, never by bearing: from a 3 NM final a lead on downwind abeam the threshold bears about 14° off the follower's track, so the cone would call it ahead.
 - **The downwind box, not a cone on the downwind heading**, for upwind and crosswind followers. The track cone alone refused traffic on the downwind line the follower joins behind by flying its own circuit; a cone on the downwind heading accepted a lead directly astern, since upwind and downwind are antiparallel. The box's three limits are judgement figures.
-- **No command-time ahead gate for a follower outside the pattern with a runway-bearing lead.** It is expected to maneuver into the sequence (7110.65 §7-6-7.a; AIM §5-5-12.a.1), and falling in behind is the pattern entry's job.
+- **No command-time ahead gate for a follower outside the pattern with a runway-bearing lead.** It is expected to maneuver into the sequence (7110.65 §7-6-9.a; AIM §5-5-12.a.1), and falling in behind is the pattern entry's job.
 - **A pattern-entry lead is measured, not refused, from an instrument approach**: an approach follower 8–10 NM out can fall in trail behind a 45° entrant (AIM §5-5-12.a.1; 7110.65 §3-8-1). The entry path's straight lines with no corner-cut credit are a judgement figure, as is the crossing-runway climb's straight line to its midfield target.
 - **"Inside the FAF"** is along-final distance at or below the published FAF distance or 5 NM, whichever is closer to the runway, 5 NM with no FAF: a judgement figure reading 7110.65 §5-7-1.b.4. An `InterceptCoursePhase` follower not yet on the final is outside.
 - **An IFR follower is one with a flight plan that is not VFR**; no flight plan counts as VFR (14 CFR §91.173; 7110.65 §4-8-11.d).

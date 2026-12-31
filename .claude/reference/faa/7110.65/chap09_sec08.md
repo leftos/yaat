@@ -1,6 +1,6 @@
 # 7110.65 - Chapter 9: Special Flights
 
-## Section 8. UAP Reports
+## Section 8. Unidentified Anomalous Phenomena (UAP) Reports
 
 ## Section 8. Unidentified Anomalous Phenomena (UAP) Reports
 

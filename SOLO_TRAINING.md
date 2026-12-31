@@ -367,6 +367,6 @@ Solo Training behavior is grounded in the local FAA references bundled with the 
 - AIM 4-4-7 and 7110.65 2-4-3 for clearance acknowledgement and readback expectations.
 - 7110.65 2-1-6 for safety alerts.
 - 7110.65 2-1-21, 7-8-2, and 7-9-5 for traffic advisory context.
-- 7110.65 7-6-7 for VFR sequencing/follow behavior.
+- 7110.65 7-6-9 for VFR sequencing/follow behavior.
 - 7110.65 7-8-4 for Class C two-way communications.
 - 7110.65 7-9-2 for VFR operations in Class B airspace.

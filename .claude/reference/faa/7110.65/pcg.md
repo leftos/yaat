@@ -45,6 +45,14 @@ To terminate a preplanned aircraft maneuver; e.g., an aborted takeoff.
 
 *See ICAO term AREA CONTROL CENTER*
 
+#### ACCELERATE-STOP DISTANCE AVAILABLE
+
+The runway plus stopway length declared available and suitable for the acceleration and deceleration of an airplane aborting a takeoff.
+
+#### ACCELERATE-STOP DISTANCE AVAILABLE [ICAO]
+
+The length of the take-off run available plus the length of the stopway if provided.
+
 #### ACDO
 
 *See AIR CARRIER DISTRICT OFFICE*
@@ -85,6 +93,10 @@ Maneuvers intentionally performed by an aircraft involving an abrupt change in i
 
 Departure and/or arrival routes that are adapted in ARTCC ERAM computers to accomplish inter/intrafacility controller coordination and to ensure that flight data is posted at the proper control positions. Adapted routes are automatically applied to flight plans where appropriate. When the workload or traffic situation permits, controllers may provide radar vectors or assign requested routes to minimize circuitous routing. Adapted routes are usually confined to one ARTCC's area and are referred to by the following names or abbreviations:
 
+- a. Adapted Arrival Route (AAR). A specific arrival route from an appropriate en route point to an airport or terminal area. A Standard Terminal Arrival (STAR) and/or a partial Preferred IFR Route may be included in an AAR.
+- b. Adapted Departure Route (ADR). A specific departure route from an airport or terminal area to an en route point where there is no further need for flow control. An Instrument Departure Procedure (DP) and/or a partial Preferred IFR Route may be included in an ADR.
+- c. Adapted Departure and Arrival Route (ADAR). A route between two terminals which are within or immediately adjacent to one ARTCC's area. ADARs are similar to Preferred IFR Routes and may share components, but they are not synonymous.
+
 *See PREFFERED IFR ROUTES*
 
 #### ADAR
@@ -94,6 +106,15 @@ Departure and/or arrival routes that are adapted in ARTCC ERAM computers to acco
 #### ADDITIONAL SERVICES
 
 Advisory information provided by ATC which includes but is not limited to the following:
+
+- a. Traffic advisories.
+- b. Vectors, when requested by the pilot, to assist aircraft receiving traffic advisories to avoid observed traffic.
+- c. Altitude deviation information of 300 feet or more from an assigned altitude as observed on a verified (reading correctly) automatic altitude readout (Mode C).
+- d. Advisories that traffic is no longer a factor.
+- e. Weather and chaff information.
+- f. Weather assistance.
+- g. Bird activity information.
+- h. Holding pattern surveillance. Additional services are provided to the extent possible contingent only upon the controller's capability to fit them into the performance of higher priority duties and on the basis of limitations of the radar, volume of traffic, frequency congestion, and controller workload. The controller has complete discretion for determining if he/she is able to provide or continue to provide a service in a particular case. The controller's reason not to provide or continue to provide a service in a particular case is not subject to question by the pilot and need not be made known to him/her.
 
 *See TRAFFIC ADVISORIES*
 
@@ -225,6 +246,15 @@ A visual NAVAID displaying flashes of white and/or colored light to indicate the
 
 A map used in air navigation containing all or part of the following: topographic features, hazards and obstructions, navigation aids, navigation routes, designated airspace, and airports. Commonly used aeronautical charts are:
 
+- a. Sectional Aeronautical Charts (1:500,000)– Designed for visual navigation of slow or medium speed aircraft. Topographic information on these charts features the portrayal of relief and a judicious selection of visual check points for VFR flight. Aeronautical information includes visual and radio aids to navigation, airports, controlled airspace, permanent special use airspace (SUA), obstructions, and related data.
+- b. VFR Terminal Area Charts (1:250,000)– Depict Class B airspace which provides for the control or segregation of all the aircraft within Class B airspace. The chart depicts topographic information and aeronautical information which includes visual and radio aids to navigation, airports, controlled airspace, permanent SUA, obstructions, and related data.
+- c. En Route Low Altitude Charts– Provide aeronautical information for en route instrument navigation (IFR) in the low altitude stratum. Information includes the portrayal of airways, limits of controlled airspace, position identification and frequencies of radio aids, selected airports, minimum en route and minimum obstruction clearance altitudes, airway distances, reporting points, permanent SUA, and related data. Area charts, which are a part of this series, furnish terminal data at a larger scale in congested areas.
+- d. En Route High Altitude Charts– Provide aeronautical information for en route instrument navigation (IFR) in the high altitude stratum. Information includes the portrayal of jet routes, identification and frequencies of radio aids, selected airports, distances, time zones, special use airspace, and related information.
+- e. Instrument Approach Procedure (IAP) Charts– Portray the aeronautical data which is required to execute an instrument approach to an airport. These charts depict the procedures, including all related data, and the airport diagram. Each procedure is designated for use with a specific type of electronic navigation system including NDB, TACAN, VOR, ILS RNAV and GLS. These charts are identified by the type of navigational aid(s)/equipment required to provide final approach guidance.
+- f. Instrument Departure Procedure (DP) Charts– Designed to expedite clearance delivery and to facilitate transition between takeoff and en route operations. Each DP is presented as a separate chart and may serve a single airport or more than one airport in a given geographical location.
+- g. Standard Terminal Arrival (STAR) Charts– Designed to expedite air traffic control arrival procedures and to facilitate transition between en route and instrument approach operations. Each STAR procedure is presented as a separate chart and may serve a single airport or more than one airport in a given geographical location.
+- h. Airport Taxi Charts– Designed to expedite the efficient and safe flow of ground traffic at an airport. These charts are identified by the official airport name; e.g., Ronald Reagan Washington National Airport.
+
 *See ICAO term AERONAUTICAL CHART*
 
 #### AERONAUTICAL CHART [ICAO]
@@ -243,7 +273,7 @@ A publication issued by or with the authority of a State and containing aeronaut
 
 #### AERONAUTICAL INFORMATION SERVICES (AIS)
 
-A facility in Silver Spring, MD, established by FAA to operate a central aeronautical information service for the collection, validation, and dissemination of aeronautical data in support of the activities of government, industry, and the aviation community. The information is published in the National Flight Data Digest.
+A facility established by the FAA to operate a central aeronautical information service for the collection, validation, and dissemination of aeronautical data in support of the activities of government, industry, and the aviation community. The information is published in the National Flight Data Digest.
 
 *See NATIONAL FLIGHT DATA DIGEST*
 
@@ -253,7 +283,7 @@ Yes.
 
 #### AFIS
 
-*See AUTOMATIC FLIGHT INFORMATION SERVICE - ALASKA FSSs ONLY*
+*See AUTOMATIC FLIGHT INFORMATION SERVICE – ALASKA FSSs ONLY*
 
 #### AFP
 
@@ -284,6 +314,8 @@ A military emergency condition declared by a designated authority. This conditio
 #### AIR DEFENSE IDENTIFICATION ZONE (ADIZ)
 
 An area of airspace over land or water in which the ready identification, location, and control of all aircraft (except for Department of Defense and law enforcement aircraft) is required in the interest of national security.
+
+Note: ADIZ locations and operating and flight plan requirements for civil aircraft operations are specified in 14 CFR part 99.
 
 *Refer to AIM*
 
@@ -325,7 +357,7 @@ All aircraft in flight or operating on the maneuvering area of an aerodrome.
 
 #### AIR TRAFFIC CLEARANCE
 
-An authorization by air traffic control for the purpose of preventing collision between known aircraft, for an aircraft to proceed under specified traffic conditions within controlled airspace. The pilot-in-command of an aircraft may not deviate from the provisions of a visual flight rules (VFR) or instrument flight rules (IFR) air traffic clearance except in an emergency or unless an amended clearance has been obtained. Additionally, the pilot may request a different clearance from that which has been issued by air traffic control (ATC) if information available to the pilot makes another course of action more practicable or if aircraft equipment limitations or company procedures forbid compliance with the clearance issued. Pilots may also request clarification or amendment, as appropriate, any time a clearance is not fully understood, or considered unacceptable because of safety of flight. Controllers should, in such instances and to the extent of operational practicality and safety, honor the pilot's request. 14 CFR part 91.3(a) states: “The pilot in command of an aircraft is directly responsible for, and is the final authority as to, the operation of that aircraft.” THE PILOT IS RESPONSIBLE TO REQUEST AN AMENDED CLEARANCE if ATC issues a clearance that would cause a pilot to deviate from a rule or regulation, or in the pilot's opinion, would place the aircraft in jeopardy.
+An authorization by air traffic control for the purpose of preventing collision between known aircraft, for an aircraft to proceed under specified traffic conditions within controlled airspace. The pilot-in-command of an aircraft may not deviate from the provisions of a visual flight rules (VFR) or instrument flight rules (IFR) air traffic clearance except in an emergency or unless an amended clearance has been obtained. Additionally, the pilot may request a different clearance from that which has been issued by air traffic control (ATC) if information available to the pilot makes another course of action more practicable or if aircraft equipment limitations or company procedures forbid compliance with the clearance issued. Pilots may also request clarification or amendment, as appropriate, any time a clearance is not fully understood, or considered unacceptable because of safety of flight. Controllers should, in such instances and to the extent of operational practicality and safety, honor the pilot's request. 14 CFR part 91.3(a) states: “The pilot in command of an aircraft is directly responsible for, and is the final authority as to, the operation of that aircraft.” THE PILOT IS RESPONSIBLE TO REQUEST AN AMENDED CLEARANCE if ATC issues a clearance that would cause a pilot to deviate from a rule or regulation, or in the pilot's opinion, would place the aircraft in jeopardy.
 
 *See ATC INSTRUCTIONS*
 
@@ -341,6 +373,10 @@ A service operated by appropriate authority to promote the safe, orderly and exp
 
 Authorization for an aircraft to proceed under conditions specified by an air traffic control unit.
 
+Note 1: For convenience, the term air traffic control clearance is frequently abbreviated to clearance when used in appropriate contexts.
+
+Note 2: The abbreviated term clearance may be prefixed by the words taxi, takeoff, departure, en route, approach or landing to indicate the particular portion of flight to which the air traffic control clearance relates.
+
 #### AIR TRAFFIC CONTROL SERVICE
 
 *See AIR TRAFFIC CONTROL*
@@ -348,6 +384,11 @@ Authorization for an aircraft to proceed under conditions specified by an air tr
 #### AIR TRAFFIC CONTROL SERVICE [ICAO]
 
 A service provided for the purpose of:
+
+- a. Preventing collisions:
+  - 1. Between aircraft; and
+  - 2. On the maneuvering area between aircraft and obstructions.
+- b. Expediting and maintaining an orderly flow of air traffic.
 
 #### AIR TRAFFIC CONTROL SPECIALIST
 
@@ -363,17 +404,39 @@ A person authorized to provide air traffic control service.
 
 An Air Traffic Tactical Operations facility responsible for monitoring and managing the flow of air traffic throughout the NAS, producing a safe, orderly, and expeditious flow of traffic while minimizing delays. The following functions are located at the ATCSCC:
 
-*See ALTITUDE RESERVATION*
+- a. Central Altitude Reservation Function (CARF). Responsible for coordinating, planning, and approving special user requirements under the Altitude Reservation (ALTRV) concept.
 
-*Refer to 14 CFR part 93*
+  *See ALTITUDE RESERVATION*
+- b. Airport Reservation Office (ARO). Monitors the operation and allocation of reservations for unscheduled operations at airports designated by the Administrator as High Density Airports. These airports are generally known as slot controlled airports. The ARO allocates reservations on a first come, first served basis determined by the time the request is received at the ARO.
 
-*See CHART SUPPLEMENT*
+  *Refer to 14 CFR part 93*
 
-*See NOTICE TO AIRMEN*
+  *See CHART SUPPLEMENT*
+- c. U.S. Notice to Airmen (NOTAM) Office. Responsible for collecting, maintaining, and distributing NOTAMs for the U.S. civilian and military, as well as international aviation communities.
+
+  *See NOTICE TO AIRMEN*
+- d. Weather Unit. Monitor all aspects of weather for the U.S. that might affect aviation including cloud cover, visibility, winds, precipitation, thunderstorms, icing, turbulence, and more. Provide forecasts based on observations and on discussions with meteorologists from various National Weather Service offices, FAA facilities, airlines, and private weather services.
+- e. Air Traffic Organization (ATO) Space Operations and Unmanned Aircraft System (UAS); the Office of Primary Responsibility (OPR) for all space and upper class E tactical operations in the National Airspace System (NAS).
 
 #### AIR TRAFFIC SERVICE
 
 A generic term meaning:
+
+- a. Flight Information Service.
+- b. Alerting Service.
+- c. Air Traffic Advisory Service.
+- d. Air Traffic Control Service:
+  - 1. Area Control Service,
+  - 2. Approach Control Service, or
+  - 3. Airport Control Service.
+
+#### AIR TRAFFIC ORGANIZATION (ATO)
+
+The FAA line of business responsible for providing safe and efficient air navigation services in the national airspace system.
+
+#### AIR TRAFFIC SERVICE (ATS) ROUTES
+
+The term “ATS Route” is a generic term that includes “VOR Federal airways,” “colored Federal airways,” “jet routes,” and “RNAV routes.” The term “ATS route” does not replace these more familiar route names, but serves only as an overall title when listing the types of routes that comprise the United States route structure.
 
 #### AIRBORNE
 
@@ -399,13 +462,24 @@ Any machine that can derive support in the atmosphere from the reactions of the 
 
 #### AIRCRAFT APPROACH CATEGORY
 
-A grouping of aircraft based on a speed of 1.3 times the stall speed in the landing configuration at maximum gross landing weight. An aircraft must fit in only one category. If it is necessary to maneuver at speeds in excess of the upper limit of a speed range for a category, the minimums for the category for that speed must be used. For example, an aircraft which falls in Category A, but is circling to land at a speed in excess of 91 knots, must use the approach Category B minimums when circling to land. The categories are as follows:
+A grouping of aircraft based on a speed of 1.3 times the stall speed in the landing configuration at maximum gross landing weight. An aircraft must fit in only one category. If it is necessary to maneuver at speeds in excess of the upper limit of a speed range for a category, the minimums for the category for that speed must be used. For example, an aircraft which falls in Category A, but is circling to land at a speed in excess of 91 knots, must use the approach Category B minimums when circling to land. The categories are as follows:
+
+- a. Category A– Speed less than 91 knots.
+- b. Category B– Speed 91 knots or more but less than 121 knots.
+- c. Category C– Speed 121 knots or more but less than 141 knots.
+- d. Category D– Speed 141 knots or more but less than 166 knots.
+- e. Category E– Speed 166 knots or more.
 
 *Refer to 14 CFR part 97*
 
 #### AIRCRAFT CLASSES
 
 For the purposes of Wake Turbulence Separation Minima, ATC classifies aircraft as Super, Heavy, Large, and Small as follows:
+
+- a. Super– The Airbus A–380–800 (A388) is classified as a super aircraft. A super aircraft is a Category A for terminal wake turbulence separation purposes.
+- b. Heavy– Aircraft capable of takeoff weights of 300,000 pounds or more whether or not they are operating at this weight during a particular phase of flight. Heavy aircraft are Category B, C, or D for terminal wake turbulence separation purposes.
+- c. Large– Aircraft of more than 41,000 pounds, maximum certificated takeoff weight, up to but not including 300,000 pounds. Large aircraft are Category F and G for terminal wake turbulence separation purposes.
+- d. Small– Aircraft of 41,000 pounds or less maximum certificated takeoff weight. Small aircraft are Category H and I for terminal wake turbulence separation purposes.
 
 *Refer to AIM*
 
@@ -435,15 +509,32 @@ A view available with EDST that lists aircraft currently in or predicted to be i
 
 Procedures used at USAF bases to provide increased launch and recovery rates in instrument flight rules conditions. ASLAR is based on:
 
+- a. Reduced separation between aircraft which is based on time or distance. Standard arrival separation applies between participants including multiple flights until the DRAG point. The DRAG point is a published location on an ASLAR approach where aircraft landing second in a formation slows to a predetermined airspeed. The DRAG point is the reference point at which MARSA applies as expanding elements effect separation within a flight or between subsequent participating flights.
+- b. ASLAR procedures must be covered in a Letter of Agreement between the responsible USAF military ATC facility and the concerned Federal Aviation Administration facility. Initial Approach Fix spacing requirements are normally addressed as a minimum.
+
 #### AIRCRAFT WAKE CATEGORIES
 
 For the purposes of Terminal Wake Turbulence Separation Minima, ATC classifies aircraft as Category A through Category I as follows:
+
+- a. CATEGORY A. The Airbus A–380–800 (A388) is classified as a super aircraft.
+- b. CATEGORY B, C, and D. Aircraft capable of takeoff weights of 300,000 pounds or more whether or not they are operating at this weight during a particular phase of flight. These are categorized as heavy aircraft.
+- c. CATEGORY E. All B757 aircraft.
+- d. CATEGORY F, and G. Aircraft weighing 41,000 pounds or more maximum certificated takeoff weight, up to but not including 300,000 pounds.
+- e. CATEGORY H and I. Aircraft of less than 41,000 pounds maximum certificated takeoff weight.
 
 *Refer to AIM*
 
 #### AIRMEN'S METEOROLOGICAL INFORMATION (AIRMET)-
 
 A concise description of an occurrence or expected occurrence of specified en route weather phenomena that may affect the safety of aircraft operations, but at intensities lower than those that require the issuance of a SIGMET. An AIRMET may be issued when any of the following weather phenomena are occurring or expected to occur:
+
+- a. Moderate turbulence
+- b. Low-level windshear
+- c. Strong surface winds greater than 30 knots
+- d. Moderate icing
+- e. Freezing level
+- f. Mountain obscuration
+- g. IFR
 
 *See CONVECTIVE SIGMET*
 
@@ -493,13 +584,36 @@ The highest point of an airport's usable runways measured in feet from mean sea 
 
 Various lighting aids that may be installed on an airport. Types of airport lighting include:
 
-*Refer to FAA Order JO 6850.2, Visual Guidance Lighting Systems*
+- a. Approach Light System (ALS)– An airport lighting facility which provides visual guidance to landing aircraft by radiating light beams in a directional pattern by which the pilot aligns the aircraft with the extended centerline of the runway on his/her final approach for landing. Condenser-Discharge Sequential Flashing Lights/Sequenced Flashing Lights may be installed in conjunction with the ALS at some airports. Types of Approach Light Systems are:
+  - 1. ALSF-1– Approach Light System with Sequenced Flashing Lights in ILS Cat-I configuration.
+  - 2. ALSF-2– Approach Light System with Sequenced Flashing Lights in ILS Cat-II configuration. The ALSF-2 may operate as an SSALR when weather conditions permit.
+  - 3. SSALF– Simplified Short Approach Light System with Sequenced Flashing Lights.
+  - 4. SSALR– Simplified Short Approach Light System with Runway Alignment Indicator Lights.
+  - 5. MALSF– Medium Intensity Approach Light System with Sequenced Flashing Lights.
+  - 6. MALSR– Medium Intensity Approach Light System with Runway Alignment Indicator Lights.
+  - 7. RLLS– Runway Lead-in Light System Consists of one or more series of flashing lights installed at or near ground level that provides positive visual guidance along an approach path, either curving or straight, where special problems exist with hazardous terrain, obstructions, or noise abatement procedures.
+  - 8. RAIL– Runway Alignment Indicator Lights– Sequenced Flashing Lights which are installed only in combination with other light systems.
+  - 9. ODALS– Omnidirectional Approach Lighting System consists of seven omnidirectional flashing lights located in the approach area of a nonprecision runway. Five lights are located on the runway centerline extended with the first light located 300 feet from the threshold and extending at equal intervals up to 1,500 feet from the threshold. The other two lights are located, one on each side of the runway threshold, at a lateral distance of 40 feet from the runway edge, or 75 feet from the runway edge when installed on a runway equipped with a VASI.
+
+    *Refer to FAA Order JO 6850.2, Visual Guidance Lighting Systems*
+- b. Runway Lights/Runway Edge Lights– Lights having a prescribed angle of emission used to define the lateral limits of a runway. Runway lights are uniformly spaced at intervals of approximately 200 feet, and the intensity may be controlled or preset.
+- c. Touchdown Zone Lighting– Two rows of transverse light bars located symmetrically about the runway centerline normally at 100 foot intervals. The basic system extends 3,000 feet along the runway.
+- d. Runway Centerline Lighting– Flush centerline lights spaced at 50-foot intervals beginning 75 feet from the landing threshold and extending to within 75 feet of the opposite end of the runway.
+- e. Threshold Lights– Fixed green lights arranged symmetrically left and right of the runway centerline, identifying the runway threshold.
+- f. Runway End Identifier Lights (REIL)– Two synchronized flashing lights, one on each side of the runway threshold, which provide rapid and positive identification of the approach end of a particular runway.
+- g. Visual Approach Slope Indicator (VASI)– An airport lighting facility providing vertical visual approach slope guidance to aircraft during approach to landing by radiating a directional pattern of high intensity red and white focused light beams which indicate to the pilot that he/she is “on path” if he/she sees red/white, “above path” if white/white, and “below path” if red/red. Some airports serving large aircraft have three-bar VASIs which provide two visual glide paths to the same runway.
+- h. Precision Approach Path Indicator (PAPI)– An airport lighting facility, similar to VASI, providing vertical approach slope guidance to aircraft during approach to landing. PAPIs consist of a single row of either two or four lights, normally installed on the left side of the runway, and have an effective visual range of about 5 miles during the day and up to 20 miles at night. PAPIs radiate a directional pattern of high intensity red and white focused light beams which indicate that the pilot is “on path” if the pilot sees an equal number of white lights and red lights, with white to the left of the red; “above path” if the pilot sees more white than red lights; and “below path” if the pilot sees more red than white lights.
+- i. Boundary Lights– Lights defining the perimeter of an airport or landing area.
 
 *Refer to AIM*
 
 #### AIRPORT MARKING AIDS
 
 Markings used on runway and taxiway surfaces to identify a specific runway, a runway threshold, a centerline, a hold line, etc. A runway should be marked in accordance with its present usage such as:
+
+- a. Visual.
+- b. Nonprecision instrument.
+- c. Precision instrument.
 
 *Refer to AIM*
 
@@ -525,7 +639,10 @@ A visual NAVAID operated at many airports. At civil airports, alternating white 
 
 #### AIRPORT SURFACE DETECTION EQUIPMENT (ASDE)
 
-Surveillance equipment specifically designed to detect aircraft, vehicular traffic, and other objects, on the surface of an airport, and to present the image on a tower display. Used to augment visual observation by tower personnel of aircraft and/or vehicular movements on runways and taxiways. There are three ASDE systems deployed in the NAS:
+Surveillance equipment specifically designed to detect aircraft, vehicular traffic, and other objects, on the surface of an airport, and to present the image on a tower display. Used to augment visual observation by tower personnel of aircraft and/or vehicular movements on runways and taxiways. There are two ASDE systems deployed in the NAS:
+
+- a. ASDE-X– a system that uses an X-band Surface Movement Radar, multilateration, and ADS-B.
+- b. Airport Surface Surveillance Capability (ASSC)– A system that uses Surface Movement Radar, multilateration, and ADS-B.
 
 #### AIRPORT SURVEILLANCE RADAR
 
@@ -565,7 +682,10 @@ Within the airspace classes, there is a hierarchy and, in the event of an overla
 
 The speed of an aircraft relative to its surrounding air mass. The unqualified term “airspeed” means one of the following:
 
-*Refer to 14 CFR part 1*
+- a. Indicated Airspeed– The speed shown on the aircraft airspeed indicator. This is the speed used in pilot/controller communications under the general term “airspeed.”
+
+  *Refer to 14 CFR part 1*
+- b. True Airspeed– The airspeed of an aircraft relative to undisturbed air. Used primarily in flight planning and en route portion of flight. When used in pilot/controller communications, it is referred to as “true airspeed” and not shortened to “airspeed.”
 
 #### AIRSPACE RESERVATION
 
@@ -611,6 +731,10 @@ Used to mark airway segments in remote mountain areas. The light flashes Morse C
 
 *See AUTOMATED INFORMATION TRANSFER*
 
+#### ALERFA (Alert Phase) [ICAO]
+
+A situation wherein apprehension exists as to the safety of an aircraft and its occupants.
+
 #### ALERT
 
 A notification to a position that there is an aircraft-to-aircraft or aircraft-to-airspace conflict, as detected by Automated Problem Detection (APD).
@@ -643,6 +767,8 @@ Letters and numerals used to show identification, altitude, beacon code, and oth
 
 An aerodrome to which an aircraft may proceed when it becomes either impossible or inadvisable to proceed to or to land at the aerodrome of intended landing.
 
+Note: The aerodrome from which a flight departs may also be an en-route or a destination alternate aerodrome for the flight.
+
 #### ALTERNATE AIRPORT
 
 An airport at which an aircraft may land if a landing at the intended airport becomes inadvisable.
@@ -662,6 +788,10 @@ The barometric pressure reading used to adjust a pressure altimeter for variatio
 The height of a level, point, or object measured in feet Above Ground Level (AGL) or from Mean Sea Level (MSL).
 
 *See FLIGHT LEVEL*
+
+- a. MSL Altitude– Altitude expressed in feet measured from mean sea level.
+- b. AGL Altitude– Altitude expressed in feet measured above ground level.
+- c. Indicated Altitude– The altitude as shown by an altimeter. On a pressure or barometric altimeter it is altitude as shown uncorrected for instrument error and uncompensated for variation from standard atmospheric conditions.
 
 *See ICAO term ALTITUDE*
 
@@ -761,7 +891,7 @@ The locations on taxiways in the approach or departure areas of a runway designa
 
 #### APPROACH RUNWAY VERIFICATION
 
-A STARS functionality that provides audible and visual alerts to tower and/or TRACON controllers when an aircraft is on its final approach course but not aligned with its assigned landing runway, or if the runway is closed.
+A STARS functionality that provides audible and visual alerts to tower and/or TRACON controllers when an aircraft is on its final approach course but *not* aligned with its assigned landing runway, or if the runway is closed.
 
 #### APPROACH SEQUENCE
 
@@ -779,35 +909,42 @@ The order in which two or more aircraft are cleared to approach to land at the a
 
 The recommended speed contained in aircraft manuals used by pilots when making an approach to landing. This speed will vary for different segments of an approach as well as for aircraft weight and configuration.
 
+#### APPROACH WITH VERTICAL GUIDANCE (APV)
+
+A term used to describe RNAV approach procedures that provide lateral and vertical guidance but do not meet the requirements to be considered a precision approach.
+
 #### APPROPRIATE ATS AUTHORITY [ICAO]
 
 The relevant authority designated by the State responsible for providing air traffic services in the airspace concerned. In the United States, the “appropriate ATS authority” is the Program Director for Air Traffic Planning and Procedures, ATP-1.
 
 #### APPROPRIATE AUTHORITY
 
+- a. Regarding flight over the high seas: the relevant authority is the State of Registry.
+- b. Regarding flight over other than the high seas: the relevant authority is the State having sovereignty over the territory being overflown.
+
 #### APPROPRIATE OBSTACLE CLEARANCE MINIMUM ALTITUDE-
 
 Any of the following:
 
-*See MINIMUM EN ROUTE IFR ALTITUDE*
+*See Minimum En Route IFR Altitude*
 
-*See MINIMUM IFR ALTITUDE*
+*See Minimum IFR Altitude*
 
-*See MINIMUM OBSTRUCTION CLEARANCE ALTITUDE*
+*See Minimum Obstruction Clearance Altitude*
 
-*See MINIMUM VECTORING ALTITUDE*
+*See Minimum Vectoring Altitude*
 
 #### APPROPRIATE TERRAIN CLEARANCE MINIMUM ALTITUDE-
 
 Any of the following:
 
-*See MINIMUM EN ROUTE IFR ALTITUDE*
+*See Minimum En Route IFR Altitude*
 
-*See MINIMUM IFR ALTITUDE*
+*See Minimum IFR Altitude*
 
-*See MINIMUM OBSTRUCTION CLEARANCE ALTITUDE*
+*See Minimum Obstruction Clearance Altitude*
 
-*See MINIMUM VECTORING ALTITUDE*
+*See Minimum Vectoring Altitude*
 
 #### APRON
 
@@ -829,7 +966,25 @@ An air traffic control facility primarily responsible for ATC services being pro
 
 #### AREA NAVIGATION (RNAV)
 
-A method of navigation which permits aircraft operation on any desired flight path within the coverage of ground- or space-based navigation aids or within the limits of the capability of self-contained aids, or a combination of these.
+A method of navigation which permits aircraft operation on any desired flight path within the coverage of ground– or space-based navigation aids or within the limits of the capability of self-contained aids, or a combination of these.
+
+Note: Area navigation includes performance-based navigation as well as other operations that do not meet the definition of performance-based navigation.
+
+#### AREA NAVIGATION (RNAV) APPROACH CONFIGURATION
+
+:
+
+- a. STANDARD T– An RNAV approach whose design allows direct flight to any one of three initial approach fixes (IAF) and eliminates the need for procedure turns. The standard design is to align the procedure on the extended centerline with the missed approach point (MAP) at the runway threshold, the final approach fix (FAF), and the initial approach/intermediate fix (IAF/IF). The other two IAFs will be established perpendicular to the IF.
+- b. MODIFIED T– An RNAV approach design for single or multiple runways where terrain or operational constraints do not allow for the standard T. The “T” may be modified by increasing or decreasing the angle from the corner IAF(s) to the IF or by eliminating one or both corner IAFs.
+- c. STANDARD I– An RNAV approach design for a single runway with both corner IAFs eliminated. Course reversal or radar vectoring may be required at busy terminals with multiple runways.
+- d. TERMINAL ARRIVAL AREA (TAA)– The TAA is controlled airspace established in conjunction with the Standard or Modified T and I RNAV approach configurations. In the standard TAA, there are three areas: straight-in, left base, and right base. The arc boundaries of the three areas of the TAA are published portions of the approach and allow aircraft to transition from the en route structure direct to the nearest IAF. TAAs will also eliminate or reduce feeder routes, departure extensions, and procedure turns or course reversal.
+  - 1. STRAIGHT-IN AREA– A 30 NM arc centered on the IF bounded by a straight line extending through the IF perpendicular to the intermediate course.
+  - 2. LEFT BASE AREA– A 30 NM arc centered on the right corner IAF. The area shares a boundary with the straight-in area except that it extends out for 30 NM from the IAF and is bounded on the other side by a line extending from the IF through the FAF to the arc.
+  - 3. RIGHT BASE AREA– A 30 NM arc centered on the left corner IAF. The area shares a boundary with the straight-in area except that it extends out for 30 NM from the IAF and is bounded on the other side by a line extending from the IF through the FAF to the arc.
+
+#### AREA NAVIGATION (RNAV) GLOBAL POSITIONING SYSTEM (GPS) PRECISION RUNWAY MONITORING (PRM) APPROACH
+
+A GPS approach, which requires vertical guidance, used in lieu of another type of PRM approach to conduct approaches to parallel runways whose extended centerlines are separated by less than 4,300 feet and at least 3,000 feet, where simultaneous close parallel approaches are permitted. Also used in lieu of an ILS PRM and/or LDA PRM approach to conduct Simultaneous Offset Instrument Approach (SOIA) operations.
 
 #### ARMY AVIATION FLIGHT INFORMATION BULLETIN
 
@@ -859,6 +1014,10 @@ A parameter which specifies a period of time in which no aircraft will be metere
 
 A depiction presented on an air traffic control display, used by the controller to prevent possible conflicts between arrivals to, and departures from, a runway. The ADW identifies that point on the final approach course by which a departing aircraft must have begun takeoff.
 
+#### ARRIVAL SECTOR (En Route)
+
+An operational control sector containing one or more meter fixes on or near the TRACON boundary.
+
 #### ARRIVAL TIME
 
 The time an aircraft touches down on arrival.
@@ -877,7 +1036,7 @@ The time an aircraft touches down on arrival.
 
 #### ASDA [ICAO]
 
-*See ICAO Term ACCELERATE-STOP DISTANCE AVAILABLE*
+*See ICAO term ACCELERATE-STOP DISTANCE AVAILABLE*
 
 #### ASDE
 
@@ -959,6 +1118,18 @@ The position responsible for providing ATC security services as defined. This po
 
 The continuous tracking of aircraft movement by an ATC facility in support of the DHS, the DoD, or other security elements for national security using radar (i.e., radar tracking) or other means (e.g., manual tracking) without providing basic radar services (including traffic advisories) or other ATC services not defined in this section.
 
+#### ATS SURVEILLANCE SERVICE [ICAO]
+
+A term used to indicate a service provided directly by means of an ATS surveillance system.
+
+#### ATC SURVEILLANCE SOURCE
+
+Used by ATC for establishing identification, control and separation using a target depicted on an air traffic control facility's video display that has met the relevant safety standards for operational use and received from one, or a combination, of the following surveillance sources:
+
+- a. Radar (See RADAR.)
+- b. ADS-B (See AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST.)
+- c. WAM (See WIDE AREA MULTILATERATION.)
+
 *See INTERROGATOR*
 
 *See TRANSPONDER*
@@ -966,6 +1137,12 @@ The continuous tracking of aircraft movement by an ATC facility in support of th
 *See ICAO term RADAR*
 
 *Refer to AIM*
+
+#### ATS SURVEILLANCE SYSTEM [ICAO]
+
+A generic term meaning variously, ADS-B, PSR, SSR or any comparable ground-based system that enables the identification of aircraft.
+
+Note: A comparable ground-based system is one that has been demonstrated, by comparative assessment or other methodology, to have a level of safety and performance equal to or better than monopulse SSR.
 
 #### ATCAA
 
@@ -993,7 +1170,7 @@ The continuous tracking of aircraft movement by an ATC facility in support of th
 
 #### ATIS [ICAO]
 
-*See ICAO Term AUTOMATIC TERMINAL INFORMATION SERVICE*
+*See ICAO term AUTOMATIC TERMINAL INFORMATION SERVICE*
 
 #### ATO
 
@@ -1007,6 +1184,12 @@ The continuous tracking of aircraft movement by an ATC facility in support of th
 
 A specified route designed for channeling the flow of traffic as necessary for the provision of air traffic services.
 
+Note: The term “ATS Route” is used to mean variously, airway, advisory route, controlled or uncontrolled route, arrival or departure, etc.
+
+#### ATTENTION ALL USERS PAGE (AAUP)
+
+The AAUP provides the pilot with additional information relative to conducting a specific operation, for example, PRM approaches and RNAV departures.
+
 #### AUTOLAND APPROACH
 
 An autoland system aids by providing control of aircraft systems during a precision instrument approach to at least decision altitude and possibly all the way to touchdown, as well as in some cases, through the landing rollout. The autoland system is a sub-system of the autopilot system from which control surface management occurs. The aircraft autopilot sends instructions to the autoland system and monitors the autoland system performance and integrity during its execution.
@@ -1018,6 +1201,10 @@ An autoland system aids by providing control of aircraft systems during a precis
 #### AUTOMATED INFORMATION TRANSFER (AIT)
 
 A precoordinated process, specifically defined in facility directives, during which a transfer of altitude control and/or radar identification is accomplished without verbal coordination between controllers using information communicated in a full data block.
+
+#### AUTOMATED MUTUAL-ASSISTANCE VESSEL RESCUE SYSTEM
+
+A facility which can deliver, in a matter of minutes, a surface picture (SURPIC) of vessels in the area of a potential or actual search and rescue incident, including their predicted positions and their characteristics.
 
 *See FAA Order JO 7110.65, Para 10-6-4, INFLIGHT CONTINGENCIES*
 
@@ -1034,6 +1221,10 @@ The adapted distance beyond a facilities boundary defining the airspace within w
 #### AUTOMATED PROBLEM DETECTION INHIBITED AREA (APDIA)
 
 Airspace surrounding a terminal area within which APD is inhibited for all flights within that airspace.
+
+#### AUTOMATED SERVICES
+
+Services delivered via an automated system (that is, without human interaction). For example, flight plans, Notices to Airmen (NOTAMs), interactive maps, computer-generated text-to-speech messages, short message service, or email.
 
 #### AUTOMATED TERMINAL PROXIMITY ALERT (ATPA)
 
@@ -1063,9 +1254,9 @@ U.S. Navy final approach equipment consisting of precision tracking radar couple
 
 A surveillance technique in which aircraft automatically provide, via a data link, data derived from on-board navigation and position fixing systems, including aircraft identification, four dimensional position and additional data as appropriate.
 
-#### AUTOMATIC DEPENDENT SURVEILLANCE
+#### AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST (ADS-B)
 
-BROADCAST (ADS-B)- A surveillance system in which an aircraft or vehicle to be detected is fitted with cooperative equipment in the form of a data link transmitter. The aircraft or vehicle periodically broadcasts its GNSS-derived position and other required information such as identity and velocity, which is then received by a ground-based or space-based receiver for processing and display at an air traffic control facility, as well as by suitably equipped aircraft.
+A surveillance system in which an aircraft or vehicle to be detected is fitted with cooperative equipment in the form of a data link transmitter. The aircraft or vehicle periodically broadcasts its GNSS-derived position and other required information such as identity and velocity, which is then received by a ground-based or space-based receiver for processing and display at an air traffic control facility, as well as by suitably equipped aircraft.
 
 *See AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST IN*
 
@@ -1077,9 +1268,9 @@ BROADCAST (ADS-B)- A surveillance system in which an aircraft or vehicle to be d
 
 *See SPACE-BASED ADS-B*
 
-#### AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST IN (ADS
+#### AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST IN (ADS-B In)
 
-B In)- Aircraft avionics capable of receiving ADS-B Out transmissions directly from other aircraft, as well as traffic or weather information transmitted from ground stations.
+Aircraft avionics capable of receiving ADS-B Out transmissions directly from other aircraft, as well as traffic or weather information transmitted from ground stations.
 
 *See AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST OUT*
 
@@ -1089,9 +1280,9 @@ B In)- Aircraft avionics capable of receiving ADS-B Out transmissions directly f
 
 *See TRAFFIC INFORMATION SERVICE-BROADCAST*
 
-#### AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST OUT (ADS
+#### AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST OUT (ADS-B Out)
 
-B Out)- The transmitter onboard an aircraft or ground vehicle that periodically broadcasts its GNSS-derived position along with other required information, such as identity, altitude, and velocity.
+The transmitter onboard an aircraft or ground vehicle that periodically broadcasts its GNSS-derived position along with other required information, such as identity, altitude, and velocity.
 
 *See AUTOMATIC DEPENDENT SURVEILLANCE-BROADCAST*
 
@@ -1101,6 +1292,10 @@ B Out)- The transmitter onboard an aircraft or ground vehicle that periodically 
 
 A data link position reporting system, controlled by a ground station, that establishes contracts with an aircraft's avionics that occur automatically whenever specific events occur, or specific time intervals are reached.
 
+#### AUTOMATIC DEPENDENT SURVEILLANCE- REBROADCAST (ADS-R)
+
+A datalink translation function of the ADS-B ground system required to accommodate the two separate operating frequencies (978 MHz and 1090 MHz). The ADS-B system receives the ADS-B messages transmitted on one frequency and ADS-R translates and reformats the information for rebroadcast and use on the other frequency. This allows ADS-B In equipped aircraft to see nearby ADS-B Out traffic regardless of the operating link of the other aircraft. Aircraft operating on the same ADS-B frequency exchange information directly and do not require the ADS-R translation function.
+
 #### AUTOMATIC DIRECTION FINDER
 
 An aircraft radio navigation system which senses and indicates the direction to a L/MF nondirectional radio beacon (NDB) ground transmitter. Direction is indicated to the pilot as a magnetic bearing or as a relative bearing to the longitudinal axis of the aircraft depending on the type of indicator installed in the aircraft. In certain applications, such as military, ADF operations may be based on airborne and ground transmitters in the VHF/UHF frequency spectrum.
@@ -1108,6 +1303,10 @@ An aircraft radio navigation system which senses and indicates the direction to 
 *See BEARING*
 
 *See NONDIRECTIONAL BEACON*
+
+#### AUTOMATIC FLIGHT INFORMATION SERVICE (AFIS) - ALASKA FSSs ONLY
+
+The continuous broadcast of recorded non-control information at airports in Alaska where a FSS provides local airport advisory service. The AFIS broadcast automates the repetitive transmission of essential but routine information such as weather, wind, altimeter, favored runway, braking action, airport NOTAMs, and other applicable information. The information is continuously broadcast over a discrete VHF radio frequency (usually the ASOS/AWOS frequency).
 
 #### AUTOMATIC TERMINAL INFORMATION SERVICE
 
@@ -1124,6 +1323,10 @@ The provision of current, routine information to arriving and departing aircraft
 #### AUTOROTATION
 
 A rotorcraft flight condition in which the lifting rotor is driven entirely by action of the air when the rotorcraft is in motion.
+
+- a. Autorotative Landing/Touchdown Autorotation. Used by a pilot to indicate that the landing will be made without applying power to the rotor.
+- b. Low Level Autorotation. Commences at an altitude well below the traffic pattern, usually below 100 feet AGL and is used primarily for tactical military training.
+- c. 180 degrees Autorotation. Initiated from a downwind heading and is commenced well inside the normal traffic pattern. A go-around may not be possible during the latter part of this maneuver.
 
 #### AVAILABLE LANDING DISTANCE (ALD)
 
@@ -1219,11 +1422,15 @@ The radial velocity of a moving target such that the target is not seen on prima
 
 Phraseology used to indicate that a radio transmission has been distorted or interrupted due to multiple simultaneous radio transmissions.
 
+#### BOTTOM ALTITUDE
+
+In reference to published altitude restrictions on a STAR or STAR runway transition, the lowest altitude authorized.
+
 #### BOUNDARY LIGHTS
 
 *See AIRPORT LIGHTING*
 
-####
+#### BRAKING ACTION (GOOD, GOOD TO MEDIUM, MEDIUM, MEDIUM TO POOR, POOR, OR NIL)
 
 A report of conditions on the airport movement area providing a pilot with a degree/quality of braking to expect. Braking action is reported in terms of good, good to medium, medium, medium to poor, poor, or nil.
 
@@ -1235,7 +1442,7 @@ A report of conditions on the airport movement area providing a pilot with a deg
 
 #### BRAKING ACTION ADVISORIES
 
-When tower controllers receive runway braking action reports which include the terms “medium," “poor," or “nil," or whenever weather conditions are conducive to deteriorating or rapidly changing runway braking conditions, the tower will include on the ATIS broadcast the statement, “Braking Action Advisories are in Effect." During the time braking action advisories are in effect, ATC will issue the most current braking action report for the runway in use to each arriving and departing aircraft. Pilots should be prepared for deteriorating braking conditions and should request current runway condition information if not issued by controllers. Pilots should also be prepared to provide a descriptive runway condition report to controllers after landing.
+When tower controllers receive runway braking action reports which include the terms “medium," “poor," or “nil," or whenever weather conditions are conducive to deteriorating or rapidly changing runway braking conditions, the tower will include on the ATIS broadcast the statement, “Braking Action Advisories are in Effect." During the time braking action advisories are in effect, ATC will issue the most currentbraking action report for the runway in use to each arriving and departing aircraft. Pilots should be prepared for deteriorating braking conditions and should request current runway condition information if not issued by controllers. Pilots should also be prepared to provide a descriptive runway condition report to controllers after landing.
 
 #### BREAKOUT
 
@@ -1264,6 +1471,10 @@ As applied to an MVA or MIA chart, a depicted 3 NM or 5 NM radius MVA/MIA sector
 #### CALCULATED LANDING TIME
 
 A term that may be used in place of tentative or actual calculated landing time, whichever applies.
+
+#### CALIBRATED AIRSPEED (CAS)
+
+The indicated airspeed of an aircraft, corrected for position and instrument error. Calibrated airspeed is equal to true airspeed in standard atmosphere at sea level.
 
 #### CALL FOR RELEASE
 
@@ -1303,6 +1514,10 @@ A fix/waypoint that serves as a transition point from the high altitude waypoint
 
 *See COMMUNITY-BASED ORGANIZATION*
 
+#### CCF
+
+*See COMBINED CONTROL FACILITY*
+
 #### CEILING
 
 The heights above the earth's surface of the lowest layer of clouds or obscuring phenomena that is reported as “broken,” “overcast,” or “obscuration,” and not classified as “thin” or “partial.”
@@ -1316,6 +1531,10 @@ The height above the ground or water of the base of the lowest layer of cloud be
 #### CENTER
 
 *See AIR ROUTE TRAFFIC CONTROL CENTER*
+
+#### CENTER'S AREA
+
+The specified airspace within which an air route traffic control center (ARTCC) provides air traffic control and advisory service.
 
 *See AIR ROUTE TRAFFIC CONTROL CENTER*
 
@@ -1345,10 +1564,6 @@ An organized route system between the U.S. West Coast and Hawaii.
 
 *See CENTRAL EAST PACIFIC*
 
-#### CERAP
-
-*See COMBINED CENTER-RAPCON*
-
 #### CERTIFICATE OF WAIVER OR AUTHORIZATION (COA)
 
 An FAA grant of approval for a specific flight operation or airspace authorization or waiver.
@@ -1360,6 +1575,8 @@ An FAA radar display certified for use in the NAS.
 #### CFR
 
 *See CALL FOR RELEASE*
+
+#### CHA
 
 *See CONTINGENCY HAZARD AREA*
 
@@ -1378,6 +1595,10 @@ A flight information publication designed for use with appropriate IFR or VFR ch
 #### CHART SUPPLEMENT PACIFIC
 
 A flight information publication designed for use with appropriate IFR or VFR charts which contains data on all airports, seaplane bases, and heliports open to the public including communications data, navigational facilities, airport diagrams, certain special notices, and non-regulatory procedures. Also included in this publication are Instrument Approach Procedures (IAP), Departure Procedures (DP), and Standard Terminal Arrival (STAR) charts, along with selected entries needed to support the unique geographical operational conditions of the Pacific Oceanic region. This publication is issued in one volume for the Hawaiian Islands and other selected Pacific Islands.
+
+#### CHART SUPPLEMENT U.S.
+
+A flight information publication designed for use with appropriate IFR or VFR charts which contains data on all airports, seaplane bases, and heliports open to the public including communications data, navigational facilities, airport diagrams, certain special notices, and non-regulatory procedures. This publication is issued for the conterminous U.S., Puerto Rico, and the Virgin Islands in seven volumes according to geographical area.
 
 #### CHARTED VFR FLYWAYS
 
@@ -1399,7 +1620,14 @@ An aircraft flown in proximity to another aircraft normally to observe its perfo
 
 A form of turbulence.
 
+- a. Light Chop– Turbulence that causes slight, rapid and somewhat rhythmic bumpiness without appreciable changes in altitude or attitude.
+- b. Moderate Chop– Turbulence similar to Light Chop but of greater intensity. It causes rapid bumps or jolts without appreciable changes in aircraft altitude or attitude.
+
 *See TURBULENCE*
+
+#### CIRCLE-TO-LAND MANEUVER
+
+A maneuver initiated by the pilot to align the aircraft with a runway for landing when a straight-in landing from an instrument approach is not possible or is not desirable. At tower controlled airports, this maneuver is made only after ATC authorization has been obtained and the pilot has established required visual reference to the airport.
 
 *See CIRCLE TO RUNWAY*
 
@@ -1457,6 +1685,8 @@ Aircraft operations other than public use.
 
 Airspace that is not designated in 14 CFR part 71 as Class A, Class B, Class C, Class D, or Class E controlled airspace is Class G (uncontrolled) airspace.
 
+*See UNCONTROLLED AIRSPACE*
+
 #### CLEAR AIR TURBULENCE (CAT)
 
 Turbulence encountered in air where no clouds are present. This term is commonly applied to high-level turbulence associated with wind shear. CAT is often encountered in the vicinity of the jet stream.
@@ -1466,6 +1696,10 @@ Turbulence encountered in air where no clouds are present. This term is commonly
 *See JET STREAM*
 
 #### CLEAR OF THE RUNWAY
+
+- a. Taxiing aircraft, which is approaching a runway, is clear of the runway when all parts of the aircraft are held short of the applicable runway holding position marking.
+- b. A pilot or controller may consider an aircraft, which is exiting or crossing a runway, to be clear of the runway when all parts of the aircraft are beyond the runway edge and there are no restrictions to its continued movement beyond the applicable runway holding position marking.
+- c. Pilots and controllers must exercise good judgment to ensure that adequate separation exists between all aircraft on runways and taxiways at airports with inadequate runway edge lines or holding position markings.
 
 #### CLEARANCE-
 
@@ -1495,7 +1729,7 @@ A time specified by an air traffic control unit at which a clearance ceases to b
 
 ATC authorization for an aircraft to execute any standard or special instrument approach procedure for that airport. Normally, an aircraft will be cleared for a specific instrument approach procedure.
 
-*See CLEARED (Type of*
+*See CLEARED (Type of) APPROACH*
 
 *See INSTRUMENT APPROACH PROCEDURE*
 
@@ -1561,6 +1795,10 @@ ATC authorization for an aircraft to climb to VFR conditions within Class B, C, 
 
 That portion of flight operation between takeoff and the initial cruising altitude.
 
+#### CLIMB VIA
+
+An abbreviated ATC clearance that requires compliance with the procedure lateral path, associated speed restrictions, and altitude restrictions along the cleared route or procedure.
+
 #### CLOSE PARALLEL RUNWAYS
 
 Two parallel runways whose extended centerlines are separated by less than 4,300 feet and at least 3000 feet (750 feet for SOIA operations) for which ATC is authorized to conduct simultaneous independent approach operations. PRM and simultaneous close parallel appear in approach title. Dual communications, special pilot training, an Attention All Users Page (AAUP), NTZ monitoring by displays that have aural and visual alerting algorithms are required. A high update rate surveillance sensor is required for certain runway or approach course spacing.
@@ -1625,6 +1863,10 @@ A correction in feet, based on height above airport and temperature, that is add
 
 CTOP is a traffic management program administered by the Air Traffic Control System Command Center (ATCSCC) that manages demand through constrained airspace, while considering operator preference with regard to both route and delay as defined in a Trajectory Options Set (TOS).
 
+#### COMBINED CONTROL FACILITY (CCF)
+
+– An air traffic facility that combines the functions of an ARTCC and a radar approach control facility.
+
 *See AIR ROUTE TRAFFIC CONTROL CENTER*
 
 *See RADAR APPROACH CONTROL FACILITY*
@@ -1643,6 +1885,8 @@ A significant point over which two or more aircraft will report passing or have 
 
 That segment of a North American Route between the inland navigation facility and the coastal fix.
 
+OR
+
 #### COMMON ROUTE
 
 *See SEGMENTS OF A SID/STAR*
@@ -1651,19 +1895,22 @@ That segment of a North American Route between the inland navigation facility an
 
 A frequency designed for the purpose of carrying out airport advisory practices while operating to or from an airport without an operating control tower. The CTAF may be a UNICOM, Multicom, FSS, or tower frequency and is identified in appropriate aeronautical publications.
 
-*See DESIGNATED COMMON TRAFFIC ADVISORY FREQUENCY (CTAF*
+*See DESIGNATED COMMON TRAFFIC ADVISORY FREQUENCY (CTAF) AREA*
 
 *Refer to AC 90-66, Non-Towered Airport Flight Operations*
 
 #### COMMUNITY-BASED ORGANIZATION (CBO)
 
-A membership-based entity, described under Section 501(a,c), whose mission is the furtherance of model aviation. (see also, 49 United States Code (USC) §44809 (h) and Advisory Circular (AC) 91-57).
+A membership-based entity, described under Section 501(a,c), whose mission is the furtherance of model aviation. (see also, 49 United States Code (USC) §44809 (h) and Advisory Circular (AC) 91–57).
 
 #### COMPASS LOCATOR
 
 A low power, low or medium frequency (L/MF) radio beacon installed at the site of the outer or middle marker of an instrument landing system (ILS). It can be used for navigation at distances of approximately 15 miles or as authorized in the approach procedure.
 
-*See OUTER MARKER*
+- a. Outer Compass Locator (LOM)– A compass locator installed at the site of the outer marker of an instrument landing system.
+
+  *See OUTER MARKER*
+- b. Middle Compass Locator (LMM)– A compass locator installed at the site of the middle marker of an instrument landing system.
 
 *See MIDDLE MARKER*
 
@@ -1671,11 +1918,11 @@ A low power, low or medium frequency (L/MF) radio beacon installed at the site o
 
 #### COMPASS ROSE
 
-A circle, graduated in degrees, printed on some charts or marked on the ground at an airport. It is used as a reference to either true or magnetic direction.
+A circle, graduated in degrees, printed on some charts or marked on the ground at an airport. It is used as a reference to either true or magnetic direction*.*
 
-#### COMPLY WITH RESTRICTIONS
+#### COMPLY WITH RESTRICTIONS-
 
-An ATC instruction that requires an aircraft being vectored back onto an arrival or departure procedure to comply with all altitude and/or speed restrictions depicted on the procedure. This term may be used in lieu of repeating each remaining restriction that appears on the procedure.
+– An ATC instruction that requires an aircraft being vectored back onto an arrival or departure procedure to comply with all altitude and/or speed restrictions depicted on the procedure. This term may be used in lieu of repeating each remaining restriction that appears on the procedure.
 
 #### COMPOSITE FLIGHT PLAN
 
@@ -1691,6 +1938,8 @@ Reporting points which must be reported to ATC. They are designated on aeronauti
 
 A Computer Navigation Fix is a point defined by a latitude/longitude coordinate and is required to support Performance-Based Navigation (PBN) operations. A five-letter identifier denoting a CNF can be found next to an “x" on en route charts and on some approach charts. Eventually, all CNFs will be labeled and begin with the letters “CF" followed by three consonants (e.g., `CFWBG'). CNFs are not recognized by ATC, are not contained in ATC fix or automation databases, and are not used for ATC purposes. Pilots should not use CNFs for point-to-point navigation (e.g., proceed direct), filing a flight plan, or in aircraft/ATC communications. Use of CNFs has not been adopted or recognized by the International Civil Aviation Organization (ICAO).
 
+*Refer to AIM 1-1-17b5(i)(2), Global Positioning System (GPS)*
+
 #### CONDITIONS NOT MONITORED
 
 When an airport operator cannot monitor the condition of the movement area or airfield surface area, this information is issued as a NOTAM. Usually necessitated due to staffing, operating hours or other mitigating factors associated with airport operations.
@@ -1704,10 +1953,6 @@ A confidence maneuver consists of one or more turns, a climb or descent, or othe
 A function of certain air traffic control automated systems designed to alert radar controllers to existing or pending situations between tracked targets (known IFR or VFR aircraft) that require his/her immediate attention/action.
 
 *See MODE C INTRUDER ALERT*
-
-#### CONFLICT RESOLUTION
-
-The resolution of potential conflictions between aircraft that are radar identified and in communication with ATC by ensuring that radar targets do not touch. Pertinent traffic advisories must be issued when this procedure is applied.
 
 #### CONFORMANCE
 
@@ -1731,6 +1976,9 @@ Meter Reference Elements (MREs) that are actively scheduled by TBFM. Constraint 
 
 #### CONTACT
 
+- a. Establish communication with (followed by the name of the facility and, if appropriate, the frequency to be used).
+- b. A flight condition wherein the pilot ascertains the attitude of his/her aircraft and navigates by visual reference to the surface.
+
 *See CONTACT APPROACH*
 
 *See RADAR CONTACT*
@@ -1745,9 +1993,13 @@ An approach wherein an aircraft on an IFR flight plan, having an air traffic con
 
 A runway is considered contaminated whenever standing water, ice, snow, slush, frost in any form, heavy rubber, or other substances are present. A runway is contaminated with respect to rubber deposits or other friction-degrading substances when the average friction value for any 500-foot segment of the runway within the ALD fails below the recommended minimum friction level and the average friction value in the adjacent 500-foot segments falls below the maintenance planning friction level.
 
+#### CONTERMINOUS U.S.
+
+The 48 adjoining States and the District of Columbia.
+
 #### CONTINENTAL UNITED STATES
 
-The 49 States located on the continent of North America and the District of Columbia.
+The 49 States located on the continent of North America and the District of Columbia*.*
 
 #### CONTINGENCY HAZARD AREA (CHA)
 
@@ -1759,9 +2011,9 @@ Used by ATC. Areas of airspace that are defined and distributed in advance of a 
 
 *See TRANSITIONAL HAZARD AREA*
 
-#### CONTINUE
+#### CONTINUE-
 
-When used as a control instruction should be followed by another word or words clarifying what is expected of the pilot. Example: “continue taxi,” “continue descent,” “continue inbound,” etc.
+– When used as a control instruction should be followed by another word or words clarifying what is expected of the pilot. Example: “continue taxi,” “continue descent,” “continue inbound,” etc.
 
 #### CONTROL AREA [ICAO]
 
@@ -1781,11 +2033,20 @@ A radar beacon slash representing the actual position of the associated aircraft
 
 An airspace of defined dimensions within which air traffic control service is provided to IFR flights and to VFR flights in accordance with the airspace classification.
 
-*See OUTER AREA*
+- a. Controlled airspace is a generic term that covers Class A, Class B, Class C, Class D, and Class E airspace.
+- b. Controlled airspace is also that airspace within which all aircraft operators are subject to certain pilot qualifications, operating rules, and equipment requirements in 14 CFR part 91 (for specific operating requirements, please refer to 14 CFR part 91). For IFR operations in any class of controlled airspace, a pilot must file an IFR flight plan and receive an appropriate ATC clearance. Each Class B, Class C, and Class D airspace area designated for an airport contains at least one primary airport around which the airspace is designated (for specific designations and descriptions of the airspace classes, please refer to 14 CFR part 71).
+- c. Controlled airspace in the United States is designated as follows:
+  - 1. CLASS A– Generally, that airspace from 18,000 feet MSL up to and including FL 600, including the airspace overlying the waters within 12 nautical miles of the coast of the 48 contiguous States and Alaska. Unless otherwise authorized, all persons must operate their aircraft under IFR.
+  - 2. CLASS B– Generally, that airspace from the surface to 10,000 feet MSL surrounding the nation's busiest airports in terms of airport operations or passenger enplanements. The configuration of each Class B airspace area is individually tailored and consists of a surface area and two or more layers (some Class B airspace areas resemble upside-down wedding cakes), and is designed to contain all published instrument procedures once an aircraft enters the airspace. An ATC clearance is required for all aircraft to operate in the area, and all aircraft that are so cleared receive separation services within the airspace. The cloud clearance requirement for VFR operations is “clear of clouds.”
+  - 3. CLASS C– Generally, that airspace from the surface to 4,000 feet above the airport elevation (charted in MSL) surrounding those airports that have an operational control tower, are serviced by a radar approach control, and that have a certain number of IFR operations or passenger enplanements. Although the configuration of each Class C area is individually tailored, the airspace usually consists of a surface area with a 5 NM radius, a circle with a 10 NM radius that extends no lower than 1,200 feet up to 4,000 feet above the airport elevation, and an outer area that is not charted. Each person must establish two-way radio communications with the ATC facility providing air traffic services prior to entering the airspace and thereafter maintain those communications while within the airspace. VFR aircraft are only separated from IFR aircraft within the airspace.
+  - 4. CLASS D– Generally, that airspace from the surface to 2,500 feet above the airport elevation (charted in MSL) surrounding those airports that have an operational control tower. The configuration of each Class D airspace area is individually tailored and when instrument procedures are published, the airspace will normally be designed to contain the procedures. Arrival extensions for instrument approach procedures may be Class D or Class E airspace. Unless otherwise authorized, each person must establish two-way radio communications with the ATC facility providing air traffic services prior to entering the airspace and thereafter maintain those communications while in the airspace. No separation services are provided to VFR aircraft.
+  - 5. CLASS E– Generally, if the airspace is not Class A, Class B, Class C, or Class D, and it is controlled airspace, it is Class E airspace. Class E airspace extends upward from either the surface or a designated altitude to the overlying or adjacent controlled airspace. When designated as a surface area, the airspace will be configured to contain all instrument procedures. Also in this class are Federal airways, airspace beginning at either 700 or 1,200 feet AGL used to transition to/from the terminal or en route environment, en route domestic, and offshore airspace areas designated below 18,000 feet MSL. Unless designated at a lower altitude, Class E airspace begins at 14,500 MSL over the United States, including that airspace overlying the waters within 12 nautical miles of the coast of the 48 contiguous States and Alaska, up to, but not including 18,000 feet MSL, and the airspace above FL 600.
 
 #### CONTROLLED AIRSPACE [ICAO]
 
 An airspace of defined dimensions within which air traffic control service is provided to IFR flights and to VFR flights in accordance with the airspace classification.
+
+Note: Controlled airspace is a generic term which covers ATS airspace Classes A, B, C, D, and E.
 
 #### CONTROLLED TIME OF ARRIVAL
 
@@ -1805,7 +2066,7 @@ A two-way digital communications system that conveys textual air traffic control
 
 #### CONVECTIVE SIGMET-
 
-A weather advisory concerning convective weather significant to the safety of all aircraft. Convective SIGMETs are issued for tornadoes, lines of thunderstorms, embedded thunderstorms of any intensity level, areas of thunderstorms greater than or equal to VIP level 4 with an area coverage of 4/10 (40%) or more, and hail 3/4 inch or greater.
+A weather advisory concerning convective weather significant to the safety of all aircraft. Convective SIGMETs are issued for tornadoes, lines of thunderstorms, embedded thunderstorms of any intensity level, areas of thunderstorms greater than or equal to VIP level 4 with an area coverage of 4/10 (40%) or more, and hail 3/4 inch or greater.
 
 *See AIRMET*
 
@@ -1845,6 +2106,8 @@ The fix in relation to which facilities will handoff, transfer control of an air
 
 #### COPTER
 
+*See HELICOPTER*
+
 #### CORRECTION
 
 An error has been made in the transmission and the correct version follows.
@@ -1858,6 +2121,9 @@ An instrument approach performed by the aircraft autopilot, and/or visually depi
 Adds additional Constraint Satisfaction Points for metered aircraft along their route. This provides the ability to merge flows upstream from the meter fix and results in a more optimal distribution of delays over a greater distance from the airport, increased meter list accuracy, and more accurate delivery to the meter fix.
 
 #### COURSE
+
+- a. The intended direction of flight in the horizontal plane measured in degrees from north.
+- b. The ILS localizer signal pattern usually specified as the front course or the back course.
 
 *See BEARING*
 
@@ -1905,7 +2171,10 @@ Used by ATC when a maximum crossing altitude at a specific fix is required. It d
 
 #### CROSSWIND
 
-*See TRAFFIC PATTERN*
+- a. When used concerning the traffic pattern, the word means “crosswind leg.”
+
+  *See TRAFFIC PATTERN*
+- b. When used concerning wind conditions, the word means a wind not parallel to the runway or the path of an aircraft.
 
 *See CROSSWIND COMPONENT*
 
@@ -1916,6 +2185,9 @@ The wind component measured in knots at 90 degrees to the longitudinal axis of t
 #### CRUISE-
 
 Used in an ATC clearance to authorize a pilot to conduct flight at any altitude from the minimum IFR altitude up to and including the altitude specified in the clearance. The pilot may level off at any intermediate altitude within this block of airspace. Climb/descent within the block is to be made at the discretion of the pilot. However, once the pilot starts descent and verbally reports leaving an altitude in the block, he/she may not return to that altitude without additional ATC clearance. Further, it is approval for the pilot to proceed to and make an approach at destination airport and can be used in conjunction with:
+
+- a. An airport clearance limit at locations with a standard/special instrument approach procedure. The CFRs require that if an instrument letdown to an airport is necessary, the pilot must make the letdown in accordance with a standard/special instrument approach procedure for that airport, or
+- b. An airport clearance limit at locations that are within/below/outside controlled airspace and without a standard/special instrument approach procedure. Such a clearance is NOT AUTHORIZATION for the pilot to descend under IFR conditions below the applicable minimum IFR altitude nor does it imply that ATC is exercising control over aircraft in Class G airspace; however, it provides a means for the aircraft to proceed to destination airport, descend, and land in accordance with applicable CFRs governing VFR flight operations. Also, this provides search and rescue protection until such time as the IFR flight plan is closed.
 
 *See INSTRUMENT APPROACH PROCEDURE*
 
@@ -1989,11 +2261,11 @@ The flight plan, including changes, if any, brought about by subsequent clearanc
 
 #### D-ATIS [ICAO]
 
-*See ICAO Term DATA LINK AUTOMATIC TERMINAL INFORMATION SERVICE*
+*See ICAO term DATA LINK AUTOMATIC TERMINAL INFORMATION SERVICE*
 
 #### DA [ICAO]
 
-*See ICAO Term DECISION ALTITUDE/DECISION HEIGHT*
+*See ICAO term DECISION ALTITUDE/DECISION HEIGHT*
 
 #### DAIR
 
@@ -2002,6 +2274,8 @@ The flight plan, including changes, if any, brought about by subsequent clearanc
 #### DANGER AREA [ICAO]
 
 An airspace of defined dimensions within which activities dangerous to the flight of aircraft may exist at specified times.
+
+Note: The term “Danger Area” is not used in reference to areas within the United States or any of its possessions or territories.
 
 #### DAS
 
@@ -2014,6 +2288,8 @@ An airspace of defined dimensions within which activities dangerous to the fligh
 #### DATA LINK AUTOMATIC TERMINAL INFORMATION SERVICE (D-ATIS) [ICAO]
 
 The provision of ATIS via data link.
+
+#### DCL
 
 *See DEPARTURE CLEARANCE APPLICATION*
 
@@ -2028,6 +2304,13 @@ Dead reckoning, as applied to flying, is the navigation of an airplane solely by
 #### DEBRIS RESPONSE AREA (DRA)
 
 Used by ATC. Areas of airspace that may be activated in response to unplanned falling debris in the NAS.
+
+#### DECISION ALTITUDE/DECISION HEIGHT [ICAO Annex 6]
+
+A specified altitude or height (A/H) in the precision approach at which a missed approach must be initiated if the required visual reference to continue the approach has not been established.
+1. Decision altitude (DA) is referenced to mean sea level and decision height (DH) is referenced to the threshold elevation.
+2. Category II and III minima are expressed as a DH and not a DA. Minima is assessed by reference to a radio altimeter and not a barometric altimeter, which makes the minima a DH.
+3. The required visual reference means that section of the visual aids or of the approach area which should have been in view for sufficient time for the pilot to have made an assessment of the aircraft position and rate of change of position, in relation to the desired flight path.
 
 #### DECISION ALTITUDE (DA)
 
@@ -2047,9 +2330,13 @@ The device used to decipher signals received from ATCRBS transponders to effect 
 
 *See RADAR*
 
+#### DEFENSE AREA
+
+Anyairspace of the contiguous United States that is not an ADIZ in which the control of aircraft is required for reasons of national security.
+
 #### DEFENSE VISUAL FLIGHT RULES
 
-Rules applicable to flights within an ADIZ conducted under the visual flight rules in 14 CFR part 91.
+Rules applicable to flights within an ADIZ conducted under the visual flight rules in 14 CFR part 91.
 
 *See AIR DEFENSE IDENTIFICATION ZONE*
 
@@ -2059,21 +2346,25 @@ Rules applicable to flights within an ADIZ conducted under the visual flight rul
 
 #### DELAY ASSIGNMENT (DAS)
 
-Delays are distributed to aircraft based on the traffic management program parameters. The delay assignment is calculated in 15-minute increments and appears as a table in Traffic Flow Management System (TFMS).
+Delays are distributed to aircraft based on the traffic management program parameters. The delay assignment is calculated in 15–minute increments and appears as a table in Traffic Flow Management System (TFMS)*.*
 
 #### DELAY COUNTDOWN TIMER (DCT)
 
 The display of the delay that must be absorbed by a flight prior to crossing a Meter Reference Element (MRE) to meet the TBFM Scheduled Time of Arrival (STA). It is calculated by taking the difference between the frozen STA and the Estimated Time of Arrival (ETA).
 
-#### DELAY INDEFINITE (REASON IF KNOWN) EXPECT FURTHER CLEARANCE (TIME)
+#### DELAY INDEFINITE (REASON IF KNOWN) EXPECT FURTHER CLEARANCE (TIME)-
 
-Used by ATC to inform a pilot when an accurate estimate of the delay time and the reason for the delay cannot immediately be determined; e.g., a disabled aircraft on the runway, terminal or center area saturation, weather below landing minimums, etc.
+– Used by ATC to inform a pilot when an accurate estimate of the delay time and the reason for the delay cannot immediately be determined; e.g., a disabled aircraft on the runway, terminal or center area saturation, weather below landing minimums, etc.
 
-*See EXPECT FURTHER CLEARANCE (TIME.)*
+*See EXPECT FURTHER CLEARANCE (TIME)*
 
 #### DEPARTURE CENTER
 
 The ARTCC having jurisdiction for the airspace that generates a flight to the impacted airport.
+
+#### DEPARTURE CLEARANCE (DCL) APPLICATION
+
+The DCL application provides up to nine Selectable Fields for the tower controller to enter all other clearance information.
 
 #### DEPARTURE CONTROL
 
@@ -2095,6 +2386,10 @@ The time an aircraft becomes airborne.
 
 A capability within the Traffic Flow Management System (TFMS) that provides combined displays for monitoring departure by fixes and departure airports. Traffic management personnel can customize the displays by selecting the departure airports and fixes of interest. The information displayed is the demand for the resource (fix or departure airport) in time bins with the flight list and a flight history for one flight at a time. From the display, flights can be selected for route amendment, one or more at a time, and the Route Amendment Dialogue (RAD) screen automatically opens for easy route selection and execution. Reroute options are based on Coded Departure Route (CDR) database and Trajectory Options Set (TOS) (when available).
 
+#### DESCEND VIA
+
+An abbreviated ATC clearance that requires compliance with a publishedprocedure lateral path and associated speed restrictions and provides a pilot-discretion descent to comply with published altitude restrictions.
+
 #### DESCENT SPEED ADJUSTMENTS
 
 Speed deceleration calculations made to determine an accurate VTA. These calculations start at the transition point and use arrival speed segments to the vertex.
@@ -2104,6 +2399,9 @@ Speed deceleration calculations made to determine an accurate VTA. These calcula
 In Alaska, in addition to being designated for the purpose of carrying out airport advisory practices while operating to or from an airport without an operating airport traffic control tower, a CTAF may also be designated for the purpose of carrying out advisory practices for operations in and through areas with a high volume of VFR traffic.
 
 #### DESIRED COURSE
+
+- a. True– A predetermined desired course direction to be followed (measured in degrees from true north).
+- b. Magnetic– A predetermined desired course direction to be followed (measured in degrees from local magnetic north).
 
 #### DESIRED TRACK
 
@@ -2115,13 +2413,20 @@ The code word used to designate an emergency phase wherein there is reasonable c
 
 #### DEVIATION
 
+- a. A departure from a current clearance, such as an off course maneuver to avoid weather or turbulence.
+- b. Where specifically authorized in the CFRs and requested by the pilot, ATC may permit pilots to deviate from certain regulations.
+
 #### DH
 
 *See DECISION HEIGHT*
 
 #### DH [ICAO]
 
-*See ICAO Term DECISION ALTITUDE/ DECISION HEIGHT*
+*See ICAO term DECISION ALTITUDE/ DECISION HEIGHT*
+
+#### DIGITAL-AUTOMATIC TERMINAL INFORMATION SERVICE (D-ATIS)
+
+The service provides text messages to aircraft, airlines, and other users outside the standard reception range of conventional ATIS via landline and data link communications to the cockpit. Also, the service provides a computer-synthesized voice message that can be transmitted to all aircraft within range of existing transmitters. The Terminal Data Link System (TDLS) D-ATIS application uses weather inputs from local automated weather sources or manually entered meteorological data together with preprogrammed menus to provide standard information to users. Airports with D-ATIS capability are listed in the Chart Supplement U.S.
 
 #### DIGITAL TARGET
 
@@ -2211,6 +2516,10 @@ Spacing of aircraft in terms of distances (nautical miles) determined by referen
 
 *See DISTANCE MEASURING EQUIPMENT*
 
+#### DoD FLIP
+
+Department of Defense Flight Information Publications used for flight planning, en route, and terminal operations. FLIP is produced by the National Geospatial-Intelligence Agency (NGA) for world-wide use. United States Government Flight Information Publications (en route charts and instrument approach procedure charts) are incorporated in DoD FLIP for use in the National Airspace System (NAS).
+
 #### DOMESTIC AIRSPACE
 
 Airspace which overlies the continental land mass of the United States plus Hawaii and U.S. possessions. Domestic airspace extends to 12 miles offshore.
@@ -2222,6 +2531,10 @@ A special notice or notice containing graphics or plain language text pertaining
 #### DOWNBURST
 
 A strong downdraft which induces an outburst of damaging winds on or near the ground. Damaging winds, either straight or curved, are highly divergent. The sizes of downbursts vary from 1/2 mile or less to more than 10 miles. An intense downburst often causes widespread damage. Damaging winds, lasting 5 to 30 minutes, could reach speeds as high as 120 knots.
+
+#### DOWNLINK
+
+CPDLC message sent from the flight deck to ATC.
 
 #### DOWNWIND LEG
 
@@ -2289,6 +2602,8 @@ Those restrictions imposed by the local facility on an “as needed” basis to 
 
 ## E
 
+#### E-MSAW
+
 *See EN ROUTE MINIMUM SAFE ALTITUDE WARNING*
 
 #### EAS
@@ -2305,7 +2620,11 @@ Those restrictions imposed by the local facility on an “as needed” basis to 
 
 #### EFC
 
-*See EXPECT FURTHER CLEARANCE (TIME.)*
+*See EXPECT FURTHER CLEARANCE (TIME)*
+
+#### ELIGIBILITY
+
+Designates which sector is eligible to exchange CPDLC messages with a specific aircraft.
 
 #### ELT
 
@@ -2331,15 +2650,19 @@ This automated system senses conditions conducive to hypoxia (cabin depressuriza
 
 #### EMERGENCY LOCATOR TRANSMITTER (ELT)
 
-A radio transmitter attached to the aircraft structure which operates from its own power source on 121.5 MHz and 243.0 MHz. It aids in locating downed aircraft by radiating a downward sweeping audio tone, 2-4 times per second. It is designed to function without human action after an accident.
+A radio transmitter attached to the aircraft structure which operates from its own power source on 121.5 MHz and 243.0 MHz. It aids in locating downed aircraft by radiating a downward sweeping audio tone, 2-4 times per second. It is designed to function without human action after an accident.
 
 *Refer to 14 CFR part 91*
 
 *Refer to AIM*
 
-#### ENHANCED FLIGHT VISION SYSTEM (EFVS)
+#### Enhanced Flight Vision System (EFVS)
 
 An EFVS is an installed aircraft system which uses an electronic means to provide a display of the forward external scene topography (the natural or man-made features of a place or region especially in a way to show their relative positions and elevation) through the use of imaging sensors, including but not limited to forward-looking infrared, millimeter wave radiometry, millimeter wave radar, or low-light level image intensification. An EFVS includes the display element, sensors, computers and power supplies, indications, and controls. An operator's authorization to conduct an EFVS operation may have provisions which allow pilots to conduct IAPs when the reported weather is below minimums prescribed on the IAP to be flown.
+
+#### ENHANCED SPECIAL REPORTING SERVICE (eSRS)
+
+An automated service used to enhance search and rescue operations that provides flight service specialists in Alaska direct information from the aircraft's registered tracking device.
 
 #### EN ROUTE AIR TRAFFIC CONTROL SERVICES
 
@@ -2383,7 +2706,11 @@ A function of the EAS that aids the controller by providing an alert when a trac
 
 *See SEGMENTS OF A SID/STAR*
 
+#### EN ROUTE TRANSITION WAYPOINT
+
 *See SEGMENTS OF A SID/STAR*
+
+#### eSRS
 
 *See ENHANCED SPECIAL REPORTING SERVICE*
 
@@ -2395,6 +2722,10 @@ A function of the EAS that aids the controller by providing an alert when a trac
 
 To be stable or fixed at an altitude or on a course, route, route segment, heading, instrument approach or departure procedure, etc.
 
+#### ESTABLISHED ON RNP (EoR) CONCEPT
+
+A system of authorized instrument approaches, ATC procedures, surveillance, and communication requirements that allow aircraft operations to be safely conducted with approved reduced separation criteria once aircraft are established on a PBN segment of a published instrument flight procedure.
+
 #### ESTIMATED (EST)
 
 When used in NOTAMs “EST” is a contraction that is used by the issuing authority only when the condition is expected to return to service prior to the expiration time. Using “EST” lets the user know that this NOTAM has the possibility of returning to service earlier than the expiration time. Any NOTAM which includes an “EST” will be auto-expired at the designated expiration time.
@@ -2403,7 +2734,11 @@ When used in NOTAMs “EST” is a contraction that is used by the issuing autho
 
 The estimated time required to proceed from one significant point to another.
 
-*See ICAO Term TOTAL ESTIMATED ELAPSED TIME*
+*See ICAO term TOTAL ESTIMATED ELAPSED TIME*
+
+#### ESTIMATED OFF-BLOCK TIME [ICAO]
+
+The estimated time at which the aircraft will commence movement associated with departure.
 
 #### ESTIMATED POSITION ERROR (EPE)
 
@@ -2465,6 +2800,10 @@ A defined geographic area where persons can operate UAS without remote identific
 
 *See FINAL APPROACH FIX*
 
+#### FALLEN HERO
+
+Remains of fallen members of the United States military are often returned home by aircraft. These flights may be identified with the phrase “FALLEN HERO” added to the remarks section of the flight plan, or they may be transmitted via air/ground communications. If able, these flights will receive priority handling.
+
 #### FAST FILE
 
 An FSS system whereby a pilot files a flight plan via telephone that is recorded and later transcribed for transmission to the appropriate air traffic facility. (Alaska only.)
@@ -2495,6 +2834,10 @@ A route depicted on instrument approach procedure charts to designate routes for
 
 A flight for the purpose of:
 
+- a. Returning an aircraft to base.
+- b. Delivering an aircraft from one location to another.
+- c. Moving an aircraft to and from a maintenance base. Ferry flights, under certain conditions, may be conducted under terms of a special flight permit.
+
 #### FIELD ELEVATION
 
 *See AIRPORT ELEVATION*
@@ -2506,6 +2849,10 @@ Normally used in conjunction with flight plans, meaning a flight plan has been s
 #### FILED EN ROUTE DELAY
 
 Any of the following preplanned delays at points/areas along the route of flight which require special flight plan filing and handling techniques.
+
+- a. Terminal Area Delay. A delay within a terminal area for touch-and-go, low approach, or other terminal area activity.
+- b. Special Use Airspace Delay. A delay within a Military Operations Area, Restricted Area, Warning Area, or ATC Assigned Airspace.
+- c. Aerial Refueling Delay. A delay within an Aerial Refueling Track or Anchor.
 
 #### FILED FLIGHT PLAN
 
@@ -2525,6 +2872,11 @@ Commonly used to mean that an aircraft is on the final approach course or is ali
 
 That part of an instrument approach procedure which commences at the specified final approach fix or point, or where such a fix or point is not specified.
 
+- a. At the end of the last procedure turn, base turn or inbound turn of a racetrack procedure, if specified; or
+- b. At the point of interception of the last track specified in the approach procedure; and ends at a point in the vicinity of an aerodrome from which:
+  - 1. A landing can be made; or
+  - 2. A missed approach procedure is initiated.
+
 #### FINAL APPROACH COURSE
 
 A bearing/radial/track of an instrument approach leading to a runway or an extended runway centerline all without regard to distance.
@@ -2538,6 +2890,10 @@ The fix from which the final approach (IFR) to an airport is executed and which 
 *See GLIDESLOPE INTERCEPT ALTITUDE*
 
 *See SEGMENTS OF AN INSTRUMENT APPROACH PROCEDURE*
+
+#### FINAL APPROACH-IFR
+
+The flight path of an aircraft which is inbound to an airport on a final instrument approach course, beginning at the final approach fix or point and extending to the airport or the point where a circle-to-land maneuver or a missed approach is executed.
 
 *See FINAL APPROACH COURSE*
 
@@ -2571,7 +2927,7 @@ The controller providing information and final approach guidance during PAR and 
 
 *See RADAR APPROACH*
 
-#### FINAL GUARD SERVICE
+#### FINAL Guard Service
 
 A value added service provided in conjunction with LAA/RAA only during periods of significant and fast changing weather conditions that may affect landing and takeoff operations.
 
@@ -2613,6 +2969,9 @@ A process whereby aircraft are evenly distributed over several available arrival
 
 A warning device incorporated in certain airborne navigation and flight instruments indicating that:
 
+- a. Instruments are inoperative or otherwise not operating satisfactorily, or
+- b. Signal strength or quality of the received signal falls below acceptable values.
+
 #### FLAG ALARM
 
 *See FLAG*
@@ -2633,6 +2992,10 @@ A call sign prefix used by FAA aircraft engaged in flight inspection/certificati
 
 *Refer to AIM*
 
+#### FLIGHT DATA [FSS]
+
+The primary task of the FSS flight data position is information management. Flight data services include the development, translation, processing, and coordination of aeronautical, meteorological, and aviation information.
+
 #### FLIGHT FOLLOWING
 
 *See TRAFFIC ADVISORIES*
@@ -2640,6 +3003,9 @@ A call sign prefix used by FAA aircraft engaged in flight inspection/certificati
 #### FLIGHT INFORMATION REGION
 
 An airspace of defined dimensions within which Flight Information Service and Alerting Service are provided.
+
+- a. Flight Information Service. A service provided for the purpose of giving advice and information useful for the safe and efficient conduct of flights.
+- b. Alerting Service. A service provided to notify appropriate organizations regarding aircraft in need of search and rescue aid and to assist such organizations as required.
 
 #### FLIGHT INFORMATION SERVICE
 
@@ -2666,6 +3032,14 @@ A level of constant atmospheric pressure related to a reference datum of 29.92 i
 #### FLIGHT LEVEL [ICAO]
 
 A surface of constant atmospheric pressure which is related to a specific pressure datum, 1013.2 hPa (1013.2 mb), and is separated from other such surfaces by specific pressure intervals.
+
+Note 1: A pressure type altimeter calibrated in accordance with the standard atmosphere:
+**a.** When set to a QNH altimeter setting, will indicate altitude;
+**b.** When set to a QFE altimeter setting, will indicate height above the QFE reference datum; and
+**c.** When set to a pressure of 1013.2 hPa
+(1013.2 mb), may be used to indicate flight levels.
+
+Note 2: The terms `height' and `altitude,' used in Note 1 above, indicate altimetric rather than geometric heights and altitudes.
 
 #### FLIGHT LINE
 
@@ -2711,6 +3085,8 @@ A general term applied to any instrument or device that records information abou
 
 Any type of recorder installed in the aircraft for the purpose of complementing accident/incident investigation.
 
+Note: See Annex 6 Part I, for specifications relating to flight recorders.
+
 #### FLIGHT SERVICE STATION (FSS)
 
 An air traffic facility which provides pilot briefings, flight plan processing, en route flight advisories, search and rescue services, and assistance to lost aircraft and aircraft in emergency situations. FSS also relay ATC clearances, process Notices to Airmen, and broadcast aviation weather and aeronautical information. In Alaska, FSS provide Airport Advisory Services.
@@ -2731,6 +3107,9 @@ The intentional and deliberate process of terminating the flight of a UA in the 
 
 A flight for the purpose of:
 
+- a. Investigating the operation/flight characteristics of an aircraft or aircraft component.
+- b. Evaluating an applicant for a pilot certificate or rating.
+
 #### FLIGHT VISIBILITY
 
 *See VISIBILITY*
@@ -2739,9 +3118,17 @@ A flight for the purpose of:
 
 *See DoD FLIP*
 
+#### FLY-BY WAYPOINT
+
+A fly-by waypoint requires the use of turn anticipation to avoid overshoot of the next flight segment.
+
 #### FLY HEADING (DEGREES)
 
 Informs the pilot of the heading he/she should fly. The pilot may have to turn to, or continue on, a specific compass direction in order to comply with the instructions. The pilot is expected to turn in the shorter direction to the heading unless otherwise instructed by ATC.
+
+#### FLY-OVER WAYPOINT
+
+A fly-over waypoint precludes any turn until the waypoint is overflown and is followed by an intercept maneuver of the next flight segment.
 
 #### FLY VISUAL TO AIRPORT
 
@@ -2762,6 +3149,12 @@ When the pilot is unable to effect control of the aircraft and, as a result, the
 #### FORMATION FLIGHT
 
 More than one aircraft which, by prior arrangement between the pilots, operate as a single aircraft with regard to navigation and position reporting. Separation between aircraft within the formation is the responsibility of the flight leader and the pilots of the other aircraft in the flight. This includes transition periods when aircraft within the formation are maneuvering to attain separation from each other to effect individual control and during join-up and breakaway.
+
+- a. A standard formation is one in which a proximity of no more than 1 mile laterally or longitudinally and within 100 feet vertically from the flight leader is maintained by each wingman.
+- b. Nonstandard formations are those operating under any of the following conditions:
+  - 1. When the flight leader has requested and ATC has approved other than standard formation dimensions.
+  - 2. When operating within an authorized altitude reservation (ALTRV) or under the provisions of a letter of agreement.
+  - 3. When the operations are conducted in airspace specifically designed for a special activity.
 
 *See ALTITUDE RESERVATION*
 
@@ -2789,7 +3182,7 @@ A speed adapted for each aircraft to determine fast and slow aircraft. Fast airc
 
 #### FRICTION MEASUREMENT
 
-A measurement of the friction characteristics of the runway pavement surface using continuous self-watering friction measurement equipment in accordance with the specifications, procedures and schedules contained in AC 150/5320-12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces.
+A measurement of the friction characteristics of the runway pavement surface using continuous self-watering friction measurement equipment in accordance with the specifications, procedures and schedules contained in AC 150/5320–12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces.
 
 #### FSDO
 
@@ -2821,7 +3214,13 @@ Unintentional release of fuel caused by overflow, puncture, loose cap, etc.
 
 *See FUEL SIPHONING*
 
+#### FUSED TARGET
+
 *See DIGITAL TARGET*
+
+#### FUSION [STARS]
+
+the combination of all available surveillance sources (airport surveillance radar [ASR], air route surveillance radar [ARSR], ADS-B, etc.) into the display of a single tracked target for air traffic control separation services. FUSION is the equivalent of the current single-sensor radar display. FUSION performance is characteristic of a single-sensor radar display system. Terminal areas use mono-pulse secondary surveillance radar (ASR 9, Mode S or ASR 11, MSSR).
 
 ## G
 
@@ -2867,6 +3266,10 @@ A descent profile determined for vertical guidance during a final approach.
 
 Provides vertical guidance for aircraft during approach and landing. The glideslope/glidepath is based on the following:
 
+- a. Electronic components emitting signals which provide vertical guidance by reference to airborne instruments during instrument approaches such as ILS; or,
+- b. Visual ground aids, such as VASI, which provide vertical guidance for a VFR approach or for the visual portion of an instrument approach and landing.
+- c. PAR. Used by ATC to inform an aircraft making a PAR approach of its vertical position (elevation) relative to the descent profile.
+
 *See ICAO term GLIDEPATH*
 
 #### GLIDESLOPE INTERCEPT ALTITUDE
@@ -2885,7 +3288,7 @@ GNSS refers collectively to the worldwide positioning, navigation, and timing de
 
 *See SATELLITE-BASED AUGMENTATION SYSTEM*
 
-#### GLOBAL NAVIGATION SATELLITE SYSTEM MINIMUM EN ROUTE IFR ALTITUDE (GNSS MEA)
+#### GLOBAL NAVIGATION SATELLITE SYSTEM Minimum En Route IFR Altitude (GNSS MEA)
 
 The minimum en route IFR altitude on a published ATS route or route segment which assures acceptable Global Navigation Satellite System reception and meets obstacle clearance requirements.
 
@@ -2903,7 +3306,7 @@ GPS refers to the worldwide positioning, navigation and timing determination cap
 
 #### GNSS MEA
 
-*See GLOBAL NAVIGATION SATELLITE SYSTEM MINIMUM EN ROUTE IFR ALTITUDE*
+*See GLOBAL NAVIGATION SATELLITE SYSTEM Minimum En Route IFR Altitude*
 
 #### GO AHEAD-
 
@@ -2925,6 +3328,18 @@ Instructions for a pilot to abandon his/her approach to landing. Additional inst
 
 *See GLOBAL POSITIONING SYSTEM*
 
+#### GRAPHICAL AIRMEN'S METEOROLOGICAL INFORMATION
+
+A graphical depiction of weather that may be hazardous to aircraft, but are less severe than SIGMETs. G-AIRMETS are issued 3 hours apart for a period of up to 12 hours into the future for the lower 48 states and coastal waters. The weather hazards depicted can be:
+
+- a. Moderate turbulence
+- b. Low-level windshear
+- c. Strong surface winds greater than 30 knots
+- d. Moderate icing
+- e. Freezing level
+- f. Mountain obscuration
+- g. IFR
+
 *See AIRMET*
 
 *See CONVECTIVE SIGMET*
@@ -2943,9 +3358,21 @@ A view available with EDST that provides a graphic display of aircraft, traffic,
 
 *See EN ROUTE DECISION SUPPORT TOOL*
 
-#### GROUND-BASED INTERVAL MANAGEMENT-SPACING (GIM
+#### GROSS NAVIGATION ERROR (GNE)
 
-S), SPEED ADVISORY- A calculated speed that will allow aircraft to meet the TBFM schedule at en route and TRACON boundary meter fixes.
+A lateral deviation of 10 NM or more from the aircraft's cleared route.
+
+#### Ground Based Augmentation System (GBAS)
+
+A ground based GNSS station which provides local differential corrections, integrity parameters and approach data via VHF data broadcast to GNSS users to meet real-time performance requirements for CAT I precision approaches. The aircraft applies the broadcast data to improve the accuracy and integrity of its GNSS signals and computes the deviations to the selected approach.  A single ground station can serve multiple runway ends up to an approximate radius of 23 NM.
+
+#### Ground Based Augmentation System (GBAS) Landing System (GLS)
+
+A type of precision IAP based on local augmentation of GNSS data using a single GBAS station to transmit locally corrected GNSS data, integrity parameters and approach information. This improves the accuracy of aircraft GNSS receivers' signal in space, enabling the pilot to fly a precision approach with much greater flexibility, reliability and complexity. The GLS procedure is published on standard IAP charts, features the title GLS with the designated runway and minima as low as 200 feet DA. Future plans are expected to support Cat II and CAT III operations.
+
+#### GROUND-BASED INTERVAL MANAGEMENT-SPACING (GIM-S), SPEED ADVISORY
+
+A calculated speed that will allow aircraft to meet the TBFM schedule at en route and TRACON boundary meter fixes.
 
 #### GROUND CLUTTER
 
@@ -3075,13 +3502,13 @@ The standard radio equivalent of frequency in cycles per second of an electromag
 
 #### HIGH FREQUENCY
 
-The frequency band between 3 and 30 MHz.
+The frequency band between 3 and 30 MHz.
 
 *See HIGH FREQUENCY COMMUNICATIONS*
 
 #### HIGH FREQUENCY COMMUNICATIONS
 
-High radio frequencies (HF) between 3 and 30 MHz used for air-to-ground voice communication in overseas operations.
+High radio frequencies (HF) between 3 and 30 MHz used for air-to-ground voice communication in overseas operations.
 
 #### HIGH SPEED EXIT
 
@@ -3095,11 +3522,19 @@ A long radius taxiway designed and provided with lighting or marking to define t
 
 *See HIGH SPEED TAXIWAY*
 
+#### HIGH UPDATE RATE SURVEILLANCE
+
+A surveillance system that provides a sensor update rate of less than 4.8 seconds.
+
 #### HOLD FOR RELEASE
 
 Used by ATC to delay an aircraft for traffic management reasons; i.e., weather, traffic volume, etc. Hold for release instructions (including departure delay information) are used to inform a pilot or a controller (either directly or through an authorized relay) that an IFR departure clearance is not valid until a release time or additional instructions have been received.
 
 *See ICAO term HOLDING POINT*
+
+#### HOLD-IN-LIEU OF PROCEDURE TURN
+
+A hold-in-lieu of procedure turn must be established over a final or intermediate fix when an approach can be made from a properly aligned holding pattern. The hold-in-lieu of procedure turn permits the pilot to align with the final or intermediate segment of the approach and/or descend in the holding pattern to an altitude that will permit a normal descent to the final approach fix altitude. The hold-in-lieu of procedure turn is a required maneuver (the same as a procedure turn) unless the aircraft is being radar vectored to the final approach course, when “NoPT” is shown on the approach chart, or when the pilot requests or the controller advises the pilot to make a “straight-in” approach.
 
 #### HOLD PROCEDURE
 
@@ -3126,6 +3561,22 @@ A specified location, identified by visual or other means, in the vicinity of wh
 #### HOLDING PROCEDURE
 
 *See HOLD PROCEDURE*
+
+#### HOLD-SHORT POINT
+
+A point on the runway beyond which a landing aircraft with a LAHSO clearance is not authorized to proceed. This point may be located prior to an intersecting runway, taxiway, predetermined point, or approach/departure flight path.
+
+#### HOLD-SHORT POSITION LIGHTS
+
+Flashing in-pavement white lights located at specified hold-short points.
+
+#### HOLD-SHORT POSITION MARKING
+
+The painted runway marking located at the hold-short point on all LAHSO runways.
+
+#### HOLD-SHORT POSITION SIGNS
+
+Red and white holding position signs located alongside the hold-short point.
 
 #### HOMING-
 
@@ -3185,15 +3636,35 @@ Initial Approach Waypoint
 
 #### ICAO
 
-*See ICAO Term INTERNATIONAL CIVIL AVIATION ORGANIZATION*
+*See ICAO term INTERNATIONAL CIVIL AVIATION ORGANIZATION*
 
 #### ICAO 3LD
 
-*See ICAO Term ICAO Three-Letter Designator*
+*See ICAO term ICAO Three-Letter Designator*
+
+#### ICAO Three-Letter Designator (3LD)
+
+An ICAO 3LD is an exclusive designator that, when used together with a flight number, becomes the aircraft call sign and provides distinct aircraft identification to air traffic control (ATC). ICAO approves 3LDs to enhance the safety and security of the air traffic system. An ICAO 3LD may be assigned to a company, agency, or organization and is used instead of the aircraft registration number for ATC operational and security purposes. An ICAO 3LD is also used for aircraft identification in the flight plan and associated messages and can be used for domestic and international flights. A telephony associated with an ICAO 3LD is used for radio communication.
 
 #### ICING
 
 The accumulation of airframe ice.
+
+Types of icing are:
+
+- a. Rime Ice– Rough, milky, opaque ice formed by the instantaneous freezing of small supercooled water droplets.
+- b. Clear Ice– A glossy, clear, or translucent ice formed by the relatively slow freezing of large supercooled water droplets.
+- c. Mixed– A mixture of clear ice and rime ice.
+
+Intensity of icing:
+
+- a. Trace– Ice becomes noticeable. The rate of accumulation is slightly greater than the rate of sublimation. A representative accretion rate for reference purposes is less than ¼ inch (6 mm) per hour on the outer wing. The pilot should consider exiting the icing conditions before they become worse.
+- b. Light– The rate of ice accumulation requires occasional cycling of manual deicing systems to minimize ice accretions on the airframe. A representative accretion rate for reference purposes is ¼ inch to 1 inch (0.6 to 2.5 cm) per hour on the unprotected part of the outer wing. The pilot should consider exiting the icing condition.
+- c. Moderate– The rate of ice accumulation requires frequent cycling of manual deicing systems to minimize ice accretions on the airframe. A representative accretion rate for reference purposes is 1 to 3 inches (2.5 to 7.5 cm) per hour on the unprotected part of the outer wing. The pilot should consider exiting the icing condition as soon as possible.
+- d. Severe– The rate of ice accumulation is such that ice protection systems fail to remove the accumulation of ice and ice accumulates in locations not normally prone to icing, such as areas aft of protected surfaces and any other areas identified by the manufacturer. A representative accretion rate for reference purposes is more than 3 inches (7.5 cm) per hour on the unprotected part of the outer wing. By regulation, immediate exit is required.
+
+Note:
+Severe icing is aircraft dependent, as are the other categories of icing intensity. Severe icing may occur at any ice accumulation rate when the icing rate or ice accumulations exceed the tolerance of the aircraft.
 
 #### IDAC
 
@@ -3259,7 +3730,7 @@ Routes used by the Department of Defense and associated Reserve and Air Guard un
 
 #### IFR TAKEOFF MINIMUMS AND DEPARTURE PROCEDURES
 
-Title 14 Code of Federal Regulations, part 91, prescribes standard takeoff rules for certain civil users. At some airports, obstructions or other factors require the establishment of nonstandard takeoff minimums, departure procedures, or both to assist pilots in avoiding obstacles during climb to the minimum en route altitude. Those airports are listed in FAA/DoD Instrument Approach Procedures (IAPs) Charts under a section entitled “IFR Takeoff Minimums and Departure Procedures.” The FAA/DoD IAP chart legend illustrates the symbol used to alert the pilot to nonstandard takeoff minimums and departure procedures. When departing IFR from such airports or from any airports where there are no departure procedures, DPs, or ATC facilities available, pilots should advise ATC of any departure limitations. Controllers may query a pilot to determine acceptable departure directions, turns, or headings after takeoff. Pilots should be familiar with the departure procedures and must assure that their aircraft can meet or exceed any specified climb gradients.
+Title 14 Code of Federal Regulations, part 91, prescribes standard takeoff rules for certain civil users. At some airports, obstructions or other factors require the establishment of nonstandard takeoff minimums, departure procedures, or both to assist pilots in avoiding obstacles during climb to the minimum en route altitude. Those airports are listed in FAA/DoD Instrument Approach Procedures (IAPs) Charts under a section entitled “IFR Takeoff Minimums and Departure Procedures.” The FAA/DoD IAP chart legend illustrates the symbol used to alert the pilot to nonstandard takeoff minimums and departure procedures. When departing IFR from such airports or from any airports where there are no departure procedures, DPs, or ATC facilities available, pilots should advise ATC of any departure limitations. Controllers may query a pilot to determine acceptable departure directions, turns, or headings after takeoff. Pilots should be familiar with the departure procedures and must assure that their aircraft can meet or exceed any specified climb gradients.
 
 #### IF/IAWP
 
@@ -3275,7 +3746,11 @@ Intermediate Fix Waypoint
 
 #### ILS CATEGORIES
 
-1. Category I. An ILS approach procedure which provides for approach to a height above touchdown of not less than 200 feet and with runway visual range of not less than 1,800 feet.- 2. Special Authorization Category I. An ILS approach procedure which provides for approach to a height above touchdown of not less than 150 feet and with runway visual range of not less than 1,400 feet, HUD to DH. 3. Category II. An ILS approach procedure which provides for approach to a height above touchdown of not less than 100 feet and with runway visual range of not less than 1,200 feet (with autoland or HUD to touchdown and noted on authorization, RVR 1,000 feet).- 4. Special Authorization Category II with Reduced Lighting. An ILS approach procedure which provides for approach to a height above touchdown of not less than 100 feet and with runway visual range of not less than 1,200 feet with autoland or HUD to touchdown and noted on authorization (no touchdown zone and centerline lighting are required).- 5. Category III:
+1. Category I. An ILS approach procedure which provides for approach to a height above touchdown of not less than 200 feet and with runway visual range of not less than 1,800 feet.– 2. Special Authorization Category I. An ILS approach procedure which provides for approach to a height above touchdown of not less than 150 feet and with runway visual range of not less than 1,400 feet, HUD to DH. 3. Category II. An ILS approach procedure which provides for approach to a height above touchdown of not less than 100 feet and with runway visual range of not less than 1,200 feet (with autoland or HUD to touchdown and noted on authorization, RVR 1,000 feet).– 4. Special Authorization Category II with Reduced Lighting. An ILS approach procedure which provides for approach to a height above touchdown of not less than 100 feet and with runway visual range of not less than 1,200 feet with autoland or HUD to touchdown and noted on authorization (no touchdown zone and centerline lighting are required).– 5. Category III:
+
+- a. IIIA.–An ILS approach procedure which provides for approach without a decision height minimum and with runway visual range of not less than 700 feet.
+- b. IIIB.–An ILS approach procedure which provides for approach without a decision height minimum and with runway visual range of not less than 150 feet.
+- c. IIIC.–An ILS approach procedure which provides for approach without a decision height minimum and without runway visual range minimum.
 
 #### IM
 
@@ -3288,6 +3763,14 @@ Intermediate Fix Waypoint
 #### IMMEDIATELY-
 
 Used by ATC or pilots when such action compliance is required to avoid an imminent situation.
+
+#### INCERFA (Uncertainty Phase) [ICAO]
+
+A situation wherein uncertainty exists as to the safety of an aircraft and its occupants.
+
+#### INCREASED SEPARATION REQUIRED (ISR)
+
+Indicates the confidence level of the track requires 5 NM separation. 3 NM separation, 1 ½ NM separation, and target resolution cannot be used.
 
 #### INCREASE SPEED TO (SPEED)-
 
@@ -3302,6 +3785,10 @@ An RNAV system which is a form of self-contained navigation.
 #### INFLIGHT REFUELING
 
 *See AERIAL REFUELING*
+
+#### INFLIGHT SERVICES [FSS]
+
+Services provided to or affecting aircraft inflight or otherwise operating on the airport surface. This includes services to airborne aircraft, such as the delivery of ATC clearances, advisories or requests, issuance of military flight advisory messages, NOTAM delivery, search and rescue communications searches, flight plan handling, transcribed or live broadcasts, weather observations, PIREPs, and pilot briefings.
 
 #### INFLIGHT WEATHER ADVISORY
 
@@ -3359,6 +3846,13 @@ A marker beacon used with an ILS (CAT II) precision approach located between the
 
 An approach and landing using instruments for navigation guidance based on an instrument approach procedure. There are two methods for executing instrument approach operations:
 
+- a. A two-dimensional (2D) instrument approach operation, using lateral navigation guidance only; and
+- b. A three-dimensional (3D) instrument approach operation, using both lateral and vertical navigation guidance.
+
+Note: Lateral and vertical navigation guidance refers to the guidance provided either by:
+a) a ground-based radio navigation aid; or
+b) computer-generated navigation data from ground-based, space-based, self-contained navigation aids or a combination of these.
+
 *See ICAO term INSTRUMENT APPROACH PROCEDURE*
 
 #### INSTRUMENT APPROACH PROCEDURE
@@ -3370,6 +3864,10 @@ A series of predetermined maneuvers for the orderly transfer of an aircraft unde
 *Refer to 14 CFR part 91*
 
 *Refer to AIM*
+
+- a. U.S. civil standard instrument approach procedures are approved by the FAA as prescribed under 14 CFR part 97 and are available for public use.
+- b. U.S. military standard instrument approach procedures are approved and published by the Department of Defense.
+- c. Special instrument approach procedures are approved by the FAA for individual operators but are not published in 14 CFR part 97 for public use.
 
 *See ICAO term INSTRUMENT APPROACH PROCEDURE*
 
@@ -3421,13 +3919,19 @@ A set of rules governing the conduct of flight under instrument meteorological c
 
 A precision instrument approach system which normally consists of the following electronic components and visual aids:
 
-*See LOCALIZER*
+- a. Localizer.
 
-*See GLIDESLOPE*
+  *See LOCALIZER*
+- b. Glideslope.
 
-*See OUTER MARKER*
+  *See GLIDESLOPE*
+- c. Outer Marker.
 
-*See MIDDLE MARKER*
+  *See OUTER MARKER*
+- d. Middle Marker.
+
+  *See MIDDLE MARKER*
+- e. Approach Lights.
 
 *See AIRPORT LIGHTING*
 
@@ -3454,6 +3958,18 @@ A runway equipped with electronic and visual navigation aids for which a precisi
 #### INSTRUMENT RUNWAY [ICAO]
 
 One of the following types of runways intended for the operation of aircraft using instrument approach procedures:
+
+- a. Nonprecision Approach Runway– An instrument runway served by visual aids and a nonvisual aid providing at least directional guidance adequate for a straight-in approach.
+- b. Precision Approach Runway, Category I– An instrument runway served by ILS and visual aids intended for operations down to 60 m (200 feet) decision height and down to an RVR of the order of 800 m.
+- c. Precision Approach Runway, Category II– An instrument runway served by ILS and visual aids intended for operations down to 30 m (100 feet) decision height and down to an RVR of the order of 400 m.
+- d. Precision Approach Runway, Category III– An instrument runway served by ILS to and along the surface of the runway and:
+  - 1. Intended for operations down to an RVR of the order of 200 m (no decision height being applicable) using visual aids during the final phase of landing;
+  - 2. Intended for operations down to an RVR of the order of 50 m (no decision height being applicable) using visual aids for taxiing;
+  - 3. Intended for operations without reliance on visual reference for landing or taxiing.
+
+Note 1: See Annex 10 Volume I, Part I, Chapter 3, for related ILS specifications.
+
+Note 2: Visual aids need not necessarily be matched to the scale of nonvisual aids provided. The criterion for the selection of visual aids is the conditions in which operations are intended to be conducted.
 
 #### INTEGRATED DEPARTURE/ARRIVAL CAPABILITY (IDAC)
 
@@ -3485,9 +4001,13 @@ On the rare occasion that this option is requested, it should be approved. The d
 
 Relating to international flight, it means:
 
+- a. An airport of entry which has been designated by the Secretary of Treasury or Commissioner of Customs as an international airport for customs service.
+- b. A landing rights airport at which specific permission to land must be obtained from customs authorities in advance of contemplated use.
+- c. Airports designated under the Convention on International Civil Aviation as an airport for use by international commercial air transport and/or international general aviation.
+
 *See ICAO term INTERNATIONAL AIRPORT*
 
-*Refer to Chart Supplement U.S*
+*Refer to Chart Supplement U.S.*
 
 #### INTERNATIONAL AIRPORT [ICAO]
 
@@ -3517,6 +4037,9 @@ Two or more runways which cross or meet within their lengths.
 
 #### INTERSECTION
 
+- a. A point defined by any combination of courses, radials, or bearings of two or more navigational aids.
+- b. Used to describe the point where two runways, a runway and a taxiway, or two taxiways cross or meet.
+
 #### INTERSECTION DEPARTURE
 
 A departure from any runway intersection except the end of the runway.
@@ -3543,7 +4066,7 @@ A surface that is open for use but not per regulations.
 
 #### JAMMING
 
-Denotes emissions that do not mimic Global Navigation Satellite System (GNSS) signals (e.g., GPS and WAAS), but rather interfere with the civil receiver's ability to acquire and track GNSS signals. Jamming can result in denial of GNSS navigation, positioning, timing and aircraft dependent functions.
+Denotes emissions that do not mimic Global Navigation Satellite System (GNSS) signals (e.g., GPS and WAAS), but rather interfere with the civil receiver's ability to acquire and track GNSS signals.  Jamming can result in denial of GNSS navigation, positioning, timing and aircraft dependent functions.
 
 #### JET BLAST
 
@@ -3591,7 +4114,11 @@ With respect to ATC clearances, means aircraft whose altitude, position, and int
 
 #### LAANC
 
+*See LOW ALTITUDE AUTHORIZATION AND NOTIFICATION CAPABILITY*
+
 #### LAHSO
+
+*See LAND AND HOLD SHORT OPERATIONS*
 
 #### LAND AND HOLD SHORT OPERATIONS
 
@@ -3635,7 +4162,12 @@ The length of runway which is declared available and suitable for the ground run
 
 #### LANDING MINIMUMS
 
-The minimum visibility prescribed for landing a civil aircraft while using an instrument approach procedure. The minimum applies with other limitations set forth in 14 CFR part 91 with respect to the Minimum Descent Altitude (MDA) or Decision Height (DH) prescribed in the instrument approach procedures as follows:
+The minimum visibility prescribed for landing a civil aircraft while using an instrument approach procedure. The minimum applies with other limitations set forth in 14 CFR part 91 with respect to the Minimum Descent Altitude (MDA) or Decision Height (DH) prescribed in the instrument approach procedures as follows:
+
+- a. Straight-in landing minimums. A statement of MDA and visibility, or DH and visibility, required for a straight-in landing on a specified runway, or
+- b. Circling minimums. A statement of MDA and visibility required for the circle-to-land maneuver.
+
+Note: Descent below the MDA or DH must meet the conditions stated in 14 CFR section 91.175.
 
 *See CIRCLE-TO-LAND MANEUVER*
 
@@ -3669,6 +4201,10 @@ The last altitude/flight level assigned by ATC and acknowledged by the pilot.
 
 *Refer to 14 CFR part 91*
 
+#### LATERAL NAVIGATION (LNAV)
+
+A function of area navigation (RNAV) equipment which calculates, displays, and provides lateral guidance to a profile or path.
+
 #### LATERAL SEPARATION
 
 The lateral spacing of aircraft at the same altitude by requiring operation on different routes or in different geographical locations.
@@ -3681,7 +4217,7 @@ The lateral spacing of aircraft at the same altitude by requiring operation on d
 
 *See LANDING DISTANCE AVAILABLE*
 
-*See ICAO Term LANDING DISTANCE AVAILABLE*
+*See ICAO term LANDING DISTANCE AVAILABLE*
 
 #### LF
 
@@ -3700,6 +4236,10 @@ An airport where runway and obstruction lighting is available.
 A handheld directional light signaling device which emits a brilliant narrow beam of white, green, or red light as selected by the tower controller. The color and type of light transmitted can be used to approve or disapprove anticipated pilot actions where radio communication is not available. The light gun is used for controlling traffic operating in the vicinity of the airport and on the airport movement area.
 
 *Refer to AIM*
+
+#### LIGHT-SPORT AIRCRAFT (LSA)
+
+An FAA-registered aircraft, other than a helicopter or powered-lift, that meets certain weight and performance. Principally it is a single-engine aircraft with a maximum of two seats and weighing no more than 1,430 pounds if intended for operation on water, or 1,320 pounds if not. It must be of simple design (fixed landing gear (except if intended for operations on water or a glider), piston powered, nonpressurized, with a fixed or ground adjustable propeller). Performance is also limited to a maximum airspeed in level flight of not more than 120 knots calibrated airspeed (CAS), have a maximum never-exceed speed of not more than 120 knots CAS for a glider, and have a maximum stalling speed, without the use of lift-enhancing devices of not more than 45 knots CAS. It may be certificated as either Experimental LSA or as a Special LSA aircraft. A minimum of a sport pilot certificate is required to operate light-sport aircraft.
 
 *Refer to 14 CFR part 1, §1.1*
 
@@ -3749,7 +4289,7 @@ A localizer with an angular offset that exceeds 3° of the runway alignment, use
 
 An approach, which includes a glideslope, used in conjunction with an ILS PRM, RNAV PRM or GLS PRM approach to an adjacent runway to conduct Simultaneous Offset Instrument Approaches (SOIA) to parallel runways whose centerlines are separated by less than 3,000 feet and at least 750 feet. NTZ monitoring is required to conduct these approaches.
 
-*See SIMULTANEOUS OFFSET INSTRUMENT APPROACH (SOIA.)*
+*See SIMULTANEOUS OFFSET INSTRUMENT APPROACH (SOIA)*
 
 *Refer to AIM*
 
@@ -3762,6 +4302,8 @@ The maximum distance from the localizer transmitter at a specified altitude, as 
 #### LOCATOR [ICAO]
 
 An LM/MF NDB used as an aid to final approach.
+
+Note: A locator usually has an average radius of rated coverage of between 18.5 and 46.3 km (10 and 25 NM).
 
 #### LONG RANGE NAVIGATION
 
@@ -3783,7 +4325,7 @@ An electronic navigational system by which hyperbolic lines of position are dete
 
 #### LOST COMMUNICATIONS
 
-Loss of the ability to communicate by radio. Aircraft are sometimes referred to as NORDO (No Radio). Standard pilot procedures are specified in 14 CFR part 91. Radar controllers issue procedures for pilots to follow in the event of lost communications during a radar approach when weather reports indicate that an aircraft will likely encounter IFR weather conditions during the approach.
+Loss of the ability to communicate by radio. Aircraft are sometimes referred to as NORDO (No Radio). Standard pilot procedures are specified in 14 CFR part 91. Radar controllers issue procedures for pilots to follow in the event of lost communications during a radar approach when weather reports indicate that an aircraft will likely encounter IFR weather conditions during the approach.
 
 *Refer to 14 CFR part 91*
 
@@ -3792,6 +4334,9 @@ Loss of the ability to communicate by radio. Aircraft are sometimes referred to 
 #### LOST LINK (LL)
 
 An interruption or loss of the control link, or when the pilot is unable to effect control of the aircraft and, as a result, the UA will perform a predictable or planned maneuver. Loss of command and control link between the Control Station and the aircraft. There are two types of links:
+
+- a. An uplink which transmits command instructions to the aircraft, and
+- b. A downlink which transmits the status of the aircraft and provides situational awareness to the pilot.
 
 #### LOST LINK PROCEDURE
 
@@ -3821,7 +4366,7 @@ An approach over an airport or runway following an instrument approach or a VFR 
 
 #### LOW FREQUENCY (LF)
 
-The frequency band between 30 and 300 kHz.
+The frequency band between 30 and 300 kHz.
 
 *Refer to AIM*
 
@@ -3855,9 +4400,12 @@ Missed Approach Holding Waypoint
 
 #### MAINTAIN-
 
+- a. Concerning altitude/flight level, the term means to remain at the altitude/flight level specified. The phrase “climb and” or “descend and” normally precedes “maintain” and the altitude assignment; e.g., “descend and maintain 5,000.”
+- b. Concerning other ATC instructions, the term is used in its literal sense; e.g., maintain VFR.
+
 #### MAINTENANCE PLANNING FRICTION LEVEL
 
-The friction level specified in AC 150/5320-12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces, which represents the friction value below which the runway pavement surface remains acceptable for any category or class of aircraft operations but which is beginning to show signs of deterioration. This value will vary depending on the particular friction measurement equipment used.
+The friction level specified in AC 150/5320-12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces, which represents the friction value below which the runway pavement surface remains acceptable for any category or class of aircraft operations but which is beginning to show signs of deterioration. This value will vary depending on the particular friction measurement equipment used.
 
 #### MAKE SHORT APPROACH-
 
@@ -3883,7 +4431,7 @@ An altitude depicted on an instrument Approach Procedure Chart requiring the air
 
 #### MARKER BEACON
 
-An electronic navigation facility transmitting a 75 MHz vertical fan or boneshaped radiation pattern. Marker beacons are identified by their modulation frequency and keying code, and when received by compatible airborne equipment, indicate to the pilot, both aurally and visually, that he/she is passing over the facility.
+An electronic navigation facility transmitting a 75 MHz vertical fan or boneshaped radiation pattern. Marker beacons are identified by their modulation frequency and keying code, and when received by compatible airborne equipment, indicate to the pilot, both aurally and visually, that he/she is passing over the facility.
 
 *See INNER MARKER*
 
@@ -3903,7 +4451,7 @@ Missed Approach Waypoint
 
 #### MAXIMUM AUTHORIZED ALTITUDE
 
-A published altitude representing the maximum usable altitude or flight level for an airspace structure or route segment. It is the highest altitude on a Federal airway, jet route, area navigation low or high route, or other direct route for which an MEA is designated in 14 CFR part 95 at which adequate reception of navigation aid signals is assured.
+A published altitude representing the maximum usable altitude or flight level for an airspace structure or route segment. It is the highest altitude on a Federal airway, jet route, area navigation low or high route, or other direct route for which an MEA is designated in 14 CFR part 95 at which adequate reception of navigation aid signals is assured.
 
 #### MAXIMUM GROSS OPERATING WEIGHT (MGOW)
 
@@ -3979,6 +4527,10 @@ A small downburst with outbursts of damaging winds extending 2.5 miles or less. 
 
 *Refer to AIM*
 
+#### MICRO-EN ROUTE AUTOMATED RADAR TRACKING SYSTEM (MEARTS)
+
+An automated radar and radar beacon tracking system capable of employing both short-range (ASR) and long-range (ARSR) radars. This microcomputer driven system provides improved tracking, continuous data recording, and use of full digital radar displays.
+
 #### MID RVR
 
 *See VISIBILITY*
@@ -3989,13 +4541,17 @@ A small downburst with outbursts of damaging winds extending 2.5 miles or less. 
 
 #### MIDDLE MARKER
 
-A marker beacon that defines a point along the glideslope of an ILS normally located at or near the point of decision height (ILS Category I). It is keyed to transmit alternate dots and dashes, with the alternate dots and dashes keyed at the rate of 95 dot/dash combinations per minute on a 1300 Hz tone, which is received aurally and visually by compatible airborne equipment.
+A marker beacon that defines a point along the glideslope of an ILS normally located at or near the point of decision height (ILS Category I). It is keyed to transmit alternate dots and dashes, with the alternate dots and dashes keyed at the rate of 95 dot/dash combinations per minute on a 1300 Hz tone, which is received aurally and visually by compatible airborne equipment.
 
 *See INSTRUMENT LANDING SYSTEM*
 
 *See MARKER BEACON*
 
 *Refer to AIM*
+
+#### MILES-IN-TRAIL
+
+A specified distance between aircraft, normally, in the same stratum associated with the same destination or route of flight.
 
 #### MILITARY AUTHORITY ASSUMES RESPONSIBILITY FOR SEPARATION OF AIRCRAFT (MARSA)
 
@@ -4045,7 +4601,7 @@ The lowest published altitude between radio fixes which assures acceptable navig
 
 #### MINIMUM FRICTION LEVEL
 
-The friction level specified in AC 150/5320-12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces, that represents the minimum recommended wet pavement surface friction value for any turbojet aircraft engaged in LAHSO. This value will vary with the particular friction measurement equipment used.
+The friction level specified in AC 150/5320-12, Measurement, Construction, and Maintenance of Skid Resistant Airport Pavement Surfaces, that represents the minimum recommended wet pavement surface friction value for any turbojet aircraft engaged in LAHSO. This value will vary with the particular friction measurement equipment used.
 
 #### MINIMUM FUEL
 
@@ -4059,7 +4615,11 @@ The lowest altitude prescribed for a holding pattern which assures navigational 
 
 #### MINIMUM IFR ALTITUDES (MIA)
 
-Minimum altitudes for IFR operations as prescribed in 14 CFR part 91. These altitudes are published on aeronautical charts and prescribed in 14 CFR part 95 for airways and routes, and in 14 CFR part 97 for standard instrument approach procedures. If no applicable minimum altitude is prescribed in 14 CFR part 95 or 14 CFR part 97, the following minimum IFR altitude applies:
+Minimum altitudes for IFR operations as prescribed in 14 CFR part 91. These altitudes are published on aeronautical charts and prescribed in 14 CFR part 95 for airways and routes, and in 14 CFR part 97 for standard instrument approach procedures. If no applicable minimum altitude is prescribed in 14 CFR part 95 or 14 CFR part 97, the following minimum IFR altitude applies:
+
+- a. In designated mountainous areas, 2,000 feet above the highest obstacle within a horizontal distance of 4 nautical miles from the course to be flown; or
+- b. Other than mountainous areas, 1,000 feet above the highest obstacle within a horizontal distance of 4 nautical miles from the course to be flown; or
+- c. As otherwise authorized by the Administrator or assigned by ATC.
 
 *See MINIMUM CROSSING ALTITUDE*
 
@@ -4089,7 +4649,12 @@ The lowest altitude at which an intersection can be determined.
 
 #### MINIMUM SAFE ALTITUDE (MSA)
 
-*See ICAO term Minimum Sector Altitude*
+- a. The Minimum Safe Altitude (MSA) specified in 14 CFR part 91 for various aircraft operations.
+- b. Altitudes depicted on approach charts or departure procedure (DP) graphic charts which provide at least 1,000 feet of obstacle clearance for emergency use. These altitudes will be identified as Minimum Safe Altitudes or Emergency Safe Altitudes and are established as follows:
+  - 1. Minimum Safe Altitude (MSA). Altitudes depicted on approach charts or on a DP graphic chart which provide at least 1,000 feet of obstacle clearance within a 25–mile radius of the navigation facility, waypoint, or airport reference point upon which the MSA is predicated. MSAs are for emergency use only and do not necessarily assure acceptable navigational signal coverage.
+
+    *See ICAO term Minimum Sector Altitude*
+  - 2. Emergency Safe Altitude (ESA). Altitudes depicted on approach charts which provide at least 1,000 feet of obstacle clearance in nonmountainous areas and 2,000 feet of obstacle clearance in designated mountainous areas within a 100-mile radius of the navigation facility or waypoint used as the ESA center. These altitudes are normally used only in military procedures and are identified on published procedures as “Emergency Safe Altitudes.”
 
 #### MINIMUM SAFE ALTITUDE WARNING (MSAW)
 
@@ -4123,11 +4688,19 @@ The lowest MSL altitude at which an IFR aircraft will be vectored by a radar con
 
 *Refer to AIM*
 
+#### MINUTES-IN-TRAIL
+
+A specified interval between aircraft expressed in time. This method would more likely be utilized regardless of altitude.
+
 #### MIS
 
 *See METEOROLOGICAL IMPACT STATEMENT*
 
 #### MISSED APPROACH-
+
+- a. A maneuver conducted by a pilot when an instrument approach cannot be completed to a landing. The route of flight and altitude are shown on instrument approach procedure charts. A pilot executing a missed approach prior to the Missed Approach Point (MAP) must continue along the final approach to the MAP.
+- b. A term used by the pilot to inform ATC that he/she is executing the missed approach.
+- c. At locations where ATC radar service is provided, the pilot should conform to radar vectors when provided by ATC in lieu of the published missed approach procedure.
 
 *See MISSED APPROACH POINT*
 
@@ -4187,7 +4760,7 @@ A function of certain air traffic control automated systems designed to alert ra
 
 #### MODEL AIRCRAFT
 
-An unmanned aircraft that is: (1) capable of sustained flight in the atmosphere; (2) flown within visual line of sight of the person operating the aircraft; and (3) flown for hobby or recreational purposes.
+An unmanned aircraft that is: (1) capable of sustained flight in the atmosphere; (2) flown within visual line of sight of the person operating the aircraft; and (3) flown for hobby or recreational purposes*.*
 
 #### MONITOR-
 
@@ -4204,6 +4777,10 @@ The number designated for use in monitor alert processing by the TFMS. The MAP i
 #### MOSAIC/MULTI-SENSOR MODE
 
 Accepts positional data from multiple approved surveillance sources. Targets are displayed from a single source according to the hierarchy of the sources assigned in a given geographic area.
+
+#### MOUNTAIN WAVE
+
+Mountain waves occur when air is being blown over a mountain range or even the ridge of a sharp bluff area. As the air hits the upwind side of the range, it starts to climb, thus creating what is generally a smooth updraft which turns into a turbulent downdraft as the air passes the crest of the ridge. Mountain waves can cause significant fluctuations in airspeed and altitude with or without associated turbulence.
 
 *Refer to AIM*
 
@@ -4238,6 +4815,8 @@ An electronic device which will permit radar scope presentation only from target
 #### MRE
 
 *See METER REFERENCE ELEMENT*
+
+#### MRP
 
 *See METER REFERENCE POINT LIST*
 
@@ -4275,6 +4854,8 @@ The utilization of a dedicated arrival runway(s) for departures and a dedicated 
 
 *See NATIONAL AIRSPACE SYSTEM*
 
+#### NAT HLA
+
 *See NORTH ATLANTIC HIGH LEVEL AIRSPACE*
 
 #### NATIONAL AIRSPACE SYSTEM
@@ -4295,6 +4876,8 @@ A daily (except weekends and Federal holidays) publication of flight information
 
 An interagency agreement which provides for the effective utilization of all available facilities in all types of search and rescue missions.
 
+#### NATIONAL SECURITY AREA (NSA)
+
 *See SPECIAL USE AIRSPACE*
 
 #### NAVAID
@@ -4304,6 +4887,12 @@ An interagency agreement which provides for the effective utilization of all ava
 #### NAVAID CLASSES
 
 VOR, VORTAC, and TACAN aids are classed according to their operational use. The three classes of NAVAIDs are:
+
+- a. T– Terminal.
+- b. L– Low altitude.
+- c. H– High altitude.
+
+Note: The normal service range for T, L, and H class aids is found in the AIM. Certain operational requirements make it necessary to use some of these aids at greater service ranges than specified. Extended range is made possible through flight inspection determinations. Some aids also have lesser service range due to location, terrain, frequency protection, etc. Restrictions to service range are listed in the Chart Supplement.
 
 #### NAVIGABLE AIRSPACE
 
@@ -4319,11 +4908,20 @@ The NRS is a system of waypoints for use within the United States for flight pla
 
 A set of aircraft and flight crew requirements needed to support performance-based navigation operations within a defined airspace. There are two kinds of navigation specifications:
 
+- a. RNP specification. A navigation specification based on area navigation that includes the requirement for performance monitoring and alerting, designated by the prefix RNP; e.g., RNP 4, RNP APCH.
+- b. RNAV specification. A navigation specification based on area navigation that does not include the requirement for performance monitoring and alerting, designated by the prefix RNAV; e.g., RNAV 5, RNAV 1.
+
+Note: The Performance-based Navigation Manual (Doc 9613), Volume II contains detailed guidance on navigation specifications.
+
 #### NAVIGATIONAL AID
 
 Any visual or electronic device airborne or on the surface which provides point-to-point guidance information or position data to aircraft in flight.
 
 *See AIR NAVIGATION FACILITY*
+
+#### NAVSPEC
+
+*See ICAO term NAVIGATION SPECIFICATION*
 
 #### NBCAP AIRSPACE
 
@@ -4341,6 +4939,9 @@ Any visual or electronic device airborne or on the surface which provides point-
 
 Used by pilots to inform ATC that:
 
+- a. Previously issued traffic is not in sight. It may be followed by the pilot's request for the controller to provide assistance in avoiding the traffic.
+- b. They were unable to contact ATC on a particular frequency.
+
 #### NFDD
 
 *See NATIONAL FLIGHT DATA DIGEST*
@@ -4354,6 +4955,8 @@ The time between the end of evening civil twilight and the beginning of morning 
 #### NIGHT [ICAO]
 
 The hours between the end of evening civil twilight and the beginning of morning civil twilight or such other period between sunset and sunrise as may be specified by the appropriate authority.
+
+Note: Civil twilight ends in the evening when the center of the sun's disk is 6 degrees below the horizon and begins in the morning when the center of the sun's disk is 6 degrees below the horizon.
 
 #### NO GYRO APPROACH-
 
@@ -4409,23 +5012,29 @@ A standard instrument approach procedure in which no electronic glideslope is pr
 
 Precedes other terms and generally means without the use of radar, such as:
 
-*See FINAL APPROACH COURSE*
+- a. Nonradar Approach. Used to describe instrument approaches for which course guidance on final approach is not provided by ground-based precision or surveillance radar. Radar vectors to the final approach course may or may not be provided by ATC. Examples of nonradar approaches are VOR, NDB, TACAN, ILS, RNAV, and GLS approaches.
 
-*See FINAL APPROACH-IFR*
+  *See FINAL APPROACH COURSE*
 
-*See INSTRUMENT APPROACH PROCEDURE*
+  *See FINAL APPROACH-IFR*
 
-*See RADAR APPROACH*
+  *See INSTRUMENT APPROACH PROCEDURE*
 
-*See APPROACH CONTROL FACILITY*
+  *See RADAR APPROACH*
+- b. Nonradar Approach Control. An ATC facility providing approach control service without the use of radar.
 
-*See APPROACH CONTROL SERVICE*
+  *See APPROACH CONTROL FACILITY*
 
-*See RADAR ARRIVAL*
+  *See APPROACH CONTROL SERVICE*
+- c. Nonradar Arrival. An aircraft arriving at an airport without radar service or at an airport served by a radar facility and radar contact has not been established or has been terminated due to a lack of radar service to the airport.
 
-*See RADAR SERVICE*
+  *See RADAR ARRIVAL*
 
-*See RADAR ROUTE*
+  *See RADAR SERVICE*
+- d. Nonradar Route. A flight path or route over which the pilot is performing his/her own navigation. The pilot may be receiving radar separation, radar monitoring, or other ATC services while on a nonradar route.
+
+  *See RADAR ROUTE*
+- e. Nonradar Separation. The spacing of aircraft in accordance with established minima without the use of radar; e.g., vertical, lateral, or longitudinal separation.
 
 *See RADAR SEPARATION*
 
@@ -4437,6 +5046,10 @@ Portions of a proposed route of flight where a user can flight plan the most adv
 
 *See NORTH PACIFIC*
 
+#### NORDO (No Radio)
+
+Aircraft that cannot or do not communicate by radio when radio communication is required are referred to as “NORDO.”
+
 *See LOST COMMUNICATIONS*
 
 #### NORMAL OPERATING ZONE (NOZ)
@@ -4447,13 +5060,18 @@ The NOZ is the operating zone within which aircraft flight remains during normal
 
 A numerically coded route preplanned over existing airway and route systems to and from specific coastal fixes serving the North Atlantic. North American Routes consist of the following:
 
+- a. Common Route/Portion. That segment of a North American Route between the inland navigation facility and the coastal fix.
+- b. Noncommon Route/Portion. That segment of a North American Route between the inland navigation facility and a designated North American terminal.
+- c. Inland Navigation Facility. A navigation aid on a North American Route at which the common route and/or the noncommon route begins or ends.
+- d. Coastal Fix. A navigation aid or intersection where an aircraft transitions between the domestic route structure and the oceanic route structure.
+
 #### NORTH AMERICAN ROUTE PROGRAM (NRP)
 
 The NRP is a set of rules and procedures which are designed to increase the flexibility of user flight planning within published guidelines.
 
 #### NORTH ATLANTIC HIGH LEVEL AIRSPACE (NAT HLA)
 
-That volume of airspace (as defined in ICAO Document 7030) between FL 285 and FL 420 within the Oceanic Control Areas of Bodo Oceanic, Gander Oceanic, New York Oceanic East, Reykjavik, Santa Maria, and Shanwick, excluding the Shannon and Brest Ocean Transition Areas. ICAO Doc 007 North Atlantic Operations and Airspace Manual provides detailed information on related aircraft and operational requirements.
+That volume of airspace (as defined in ICAO Document 7030) between FL 285 and FL 420 within the Oceanic Control Areas of Bodo Oceanic, Gander Oceanic, New York Oceanic East, Reykjavik, Santa Maria, and Shanwick, excluding the Shannon and Brest Ocean Transition Areas. ICAO Doc 007 *North Atlantic Operations and Airspace Manual* provides detailed information on related aircraft and operational requirements.
 
 #### NORTH PACIFIC
 
@@ -4475,9 +5093,15 @@ Varying from what is expected or published. For use in NOTAMs only.
 
 A notice containing information concerning the establishment, condition or change in any aeronautical facility, service, procedure or hazard, the timely knowledge of which is essential to personnel concerned with flight operations.
 
+- a. I Distribution– Distribution by means of telecommunication.
+- b. II Distribution– Distribution by means other than telecommunications.
+
 #### NOTICE TO AIRMEN (NOTAM)
 
 A notice containing information (not known sufficiently in advance to publicize by other means) concerning the establishment, condition, or change in any component (facility, service, or procedure of, or hazard in the National Airspace System) the timely knowledge of which is essential to personnel concerned with flight operations.
+
+- a. NOTAM (D)– A NOTAM given (in addition to local dissemination) distant dissemination beyond the area of responsibility of the Flight Service Station. These NOTAMs will be stored and available until canceled.
+- b. FDC NOTAM– A NOTAM regulatory in nature, transmitted by USNOF and given system wide dissemination.
 
 *See ICAO term NOTAM*
 
@@ -4513,7 +5137,18 @@ A preplanned instrument flight rule (IFR) departure procedure printed for pilot 
 
 #### OBSTACLE FREE ZONE
 
-The OFZ is a three-dimensional volume of airspace which protects the transition of aircraft to and from the runway. The OFZ clearing standard precludes taxiing and parked airplanes and object penetrations, except for frangible NAVAID locations that are fixed by function. Additionally, vehicles, equipment, and personnel may be authorized by air traffic control to enter the area using the provisions of FAA Order JO 7110.65, paragraph 3-1-5, Vehicles/Equipment/Personnel Near/On Runways. The runway OFZ and when applicable, the inner-approach OFZ, and the inner-transitional OFZ, comprise the OFZ.
+The OFZ is a three-dimensional volume of airspace which protects the transition of aircraft to and from the runway. The OFZ clearing standard precludes taxiing and parked airplanes and object penetrations, except for frangible NAVAID locations that are fixed by function. Additionally, vehicles, equipment, and personnel may be authorized by air traffic control to enter the area using the provisions of FAA Order JO 7110.65, paragraph 3-1-5*,* Vehicles/Equipment/Personnel Near/On Runways. The runway OFZ and when applicable, the inner-approach OFZ, and the inner-transitional OFZ, comprise the OFZ.
+
+- a. Runway OFZ. The runway OFZ is a defined volume of airspace centered above the runway. The runway OFZ is the airspace above a surface whose elevation at any point is the same as the elevation of the nearest point on the runway centerline. The runway OFZ extends 200 feet beyond each end of the runway. The width is as follows:
+  - 1. For runways serving large airplanes, the greater of:
+    - (a) 400 feet, or
+    - (b) 180 feet, plus the wingspan of the most demanding airplane, plus 20 feet per 1,000 feet of airport elevation.
+  - 2. For runways serving only small airplanes:
+    - (a) 300 feet for precision instrument runways.
+    - (b) 250 feet for other runways serving small airplanes with approach speeds of 50 knots, or more.
+    - (c) 120 feet for other runways serving small airplanes with approach speeds of less than 50 knots.
+- b. Inner-approach OFZ. The inner-approach OFZ is a defined volume of airspace centered on the approach area. The inner-approach OFZ applies only to runways with an approach lighting system. The inner-approach OFZ begins 200 feet from the runway threshold at the same elevation as the runway threshold and extends 200 feet beyond the last light unit in the approach lighting system. The width of the inner-approach OFZ is the same as the runway OFZ and rises at a slope of 50 (horizontal) to 1 (vertical) from the beginning.
+- c. Inner-transitional OFZ. The inner transitional surface OFZ is a defined volume of airspace along the sides of the runway and inner-approach OFZ and applies only to precision instrument runways. The inner-transitional surface OFZ slopes 3 (horizontal) to 1 (vertical) out from the edges of the runway OFZ and inner-approach OFZ to a height of 150 feet above the established airport elevation.
 
 *Refer to AC 150/5300-13, Chapter 3*
 
@@ -4521,7 +5156,7 @@ The OFZ is a three-dimensional volume of airspace which protects the transition 
 
 #### OBSTRUCTION
 
-Any object/obstacle exceeding the obstruction standards specified by 14 CFR part 77, subpart C.
+Any object/obstacle exceeding the obstruction standards specified by 14 CFR part 77, subpart C.
 
 #### OBSTRUCTION LIGHT
 
@@ -4533,7 +5168,7 @@ Airspace over the oceans of the world, considered international airspace, where 
 
 #### OCEANIC ERROR REPORT
 
-A report filed when ATC observes an Oceanic Error as defined by FAA Order JO 7210.632, Air Traffic Organization Occurrence Reporting.
+A report filed when ATC observes an Oceanic Error as defined by FAA Order JO 7210.632, Air Traffic Organization Occurrence Reporting.
 
 #### OCEANIC PUBLISHED ROUTE
 
@@ -4545,7 +5180,7 @@ An ATS route established for the purpose of transitioning aircraft to/from an or
 
 #### ODP
 
-*See OBSTACLE DEPARTURE PROCEDURE.*
+*See OBSTACLE DEPARTURE PROCEDURE*
 
 #### OFF COURSE-
 
@@ -4554,6 +5189,10 @@ A term used to describe a situation where an aircraft has reported a position fi
 #### OFF-ROUTE OBSTRUCTION CLEARANCE ALTITUDE (OROCA)
 
 A published altitude which provides terrain and obstruction clearance with a 1,000 foot buffer in non-mountainous areas and a 2,000 foot buffer in designated mountainous areas within the United States, and a 3,000 foot buffer outside the US ADIZ. These altitudes are not assessed for NAVAID signal coverage, air traffic control surveillance, or communications coverage, and are published for general situational awareness, flight planning, and in-flight contingency use.
+
+#### OFF-ROUTE VECTOR
+
+A vector by ATC which takes an aircraft off a previously assigned route. Altitudes assigned by ATC during such vectors provide required obstacle clearance.
 
 #### OFFSET PARALLEL RUNWAYS
 
@@ -4573,7 +5212,18 @@ That portion of airspace between the U.S. 12 NM limit and the oceanic CTA/FIR bo
 
 #### ON COURSE-
 
+- a. Used to indicate that an aircraft is established on the route centerline.
+- b. Used by ATC to advise a pilot making a radar approach that his/her aircraft is lined up on the final approach course.
+
 *See ON-COURSE INDICATION*
+
+#### ON-COURSE INDICATION
+
+An indication on an instrument, which provides the pilot a visual means of determining that the aircraft is located on the centerline of a given navigational track, or an indication on a radar scope that an aircraft is on a given track.
+
+#### ONE-MINUTE WEATHER
+
+The most recent one minute updated weather broadcast received by a pilot from an uncontrolled airport ASOS/AWOS.
 
 #### ONER
 
@@ -4609,6 +5259,10 @@ The owner and/or remote pilot of a UAS.
 
 Aircraft are operating in opposite directions when:
 
+- a. They are following the same track in reciprocal directions; or
+- b. Their tracks are parallel and the aircraft are flying in reciprocal directions; or
+- c. Their tracks intersect at an angle of more than 135°.
+
 #### OPTION APPROACH
 
 An approach requested and conducted by a pilot which will result in either a touch-and-go, missed approach, low approach, stop-and-go, or full stop landing. Pilots should advise ATC if they decide to remain on the runway, of any delay in their stop and go, delay clearing the runway, or are unable to comply with the instruction(s).
@@ -4637,10 +5291,6 @@ The conversation is ended and no response is expected.
 
 When a piece of equipment, a NAVAID, a facility or a service is not operational, certified (if required) and immediately “available” for Air Traffic or public use.
 
-*See CONFLICT RESOLUTION*
-
-*See CONTROLLED AIRSPACE*
-
 #### OUTER COMPASS LOCATOR
 
 *See COMPASS LOCATOR*
@@ -4649,13 +5299,15 @@ When a piece of equipment, a NAVAID, a facility or a service is not operational,
 
 A general term used within ATC to describe fixes in the terminal area, other than the final approach fix. Aircraft are normally cleared to these fixes by an Air Route Traffic Control Center or an Approach Control Facility. Aircraft are normally cleared from these fixes to the final approach fix or final approach course.
 
+OR
+
 #### OUTER FIX
 
 An adapted fix along the converted route of flight, prior to the meter fix, for which crossing times are calculated and displayed in the metering position list.
 
 #### OUTER FIX ARC
 
-A semicircle, usually about a 50-70 mile radius from a meter fix, usually in high altitude, which is used by CTAS/ERAM to calculate outer fix times and determine appropriate sector meter list assignments for aircraft on an established arrival route that will traverse the arc.
+A semicircle, usually about a 50–70 mile radius from a meter fix, usually in high altitude, which is used by CTAS/ERAM to calculate outer fix times and determine appropriate sector meter list assignments for aircraft on an established arrival route that will traverse the arc.
 
 #### OUTER FIX TIME
 
@@ -4679,6 +5331,15 @@ My transmission is ended; I expect a response.
 
 A series of predetermined maneuvers prescribed for aircraft (often in formation) for entry into the visual flight rules (VFR) traffic pattern and to proceed to a landing. An overhead maneuver is not an instrument flight rules (IFR) approach procedure. An aircraft executing an overhead maneuver is considered VFR and the IFR flight plan is canceled when the aircraft reaches the “initial point” on the initial approach portion of the maneuver. The pattern usually specifies the following:
 
+- a. The radio contact required of the pilot.
+- b. The speed to be maintained.
+- c. An initial approach 3 to 5 miles in length.
+- d. An elliptical pattern consisting of two 180 degree turns.
+- e. A break point at which the first 180 degree turn is started.
+- f. The direction of turns.
+- g. Altitude (at least 500 feet above the conventional pattern).
+- h. A “Roll-out” on final approach not less than 1/4 mile from the landing threshold and not less than 300 feet above the ground.
+
 #### OVERLYING CENTER
 
 The ARTCC facility that is responsible for arrival/departure operations at a specific terminal.
@@ -4689,7 +5350,13 @@ The ARTCC facility that is responsible for arrival/departure operations at a spe
 
 *See PROPOSED DEPARTURE TIME*
 
+#### P-ACP
+
 *See PREARRANGED COORDINATION PROCEDURES*
+
+#### PAN-PAN
+
+The international radio-telephony urgency signal. When repeated three times, indicates uncertainty or alert followed by the nature of the urgency.
 
 *See MAYDAY*
 
@@ -4697,13 +5364,15 @@ The ARTCC facility that is responsible for arrival/departure operations at a spe
 
 #### PAO
 
+*See PUBLIC AIRCRAFT OPERATION*
+
 #### PAR
 
 *See PRECISION APPROACH RADAR*
 
 #### PAR [ICAO]
 
-*See ICAO Term PRECISION APPROACH RADAR*
+*See ICAO term PRECISION APPROACH RADAR*
 
 #### PARALLEL ILS APPROACHES
 
@@ -4729,7 +5398,7 @@ Two or more runways at the same airport whose centerlines are parallel. In addit
 
 #### PBN
 
-*See ICAO Term PERFORMANCE-BASED NAVIGATION*
+*See ICAO term PERFORMANCE-BASED NAVIGATION*
 
 #### PDC
 
@@ -4742,6 +5411,8 @@ Two or more runways at the same airport whose centerlines are parallel. In addit
 #### PERFORMANCE-BASED NAVIGATION (PBN) [ICAO]
 
 Area navigation based on performance requirements for aircraft operating along an ATS route, on an instrument approach procedure or in a designated airspace.
+
+Note: Performance requirements are expressed in navigation specifications (RNAV specification, RNP specification) in terms of accuracy, integrity, continuity, availability, and functionality needed for the proposed operation in the context of a particular airspace concept.
 
 #### PERMANENT ECHO
 
@@ -4758,6 +5429,10 @@ Radar signals reflected from fixed objects on the earth's surface; e.g., buildin
 #### PHOTO RECONNAISSANCE
 
 Military activity that requires locating individual photo targets and navigating to the targets at a preplanned angle and altitude. The activity normally requires a lateral route width of 16 NM and altitude range of 1,500 feet to 10,000 feet AGL.
+
+#### PILOT BRIEFING
+
+The gathering, translation, interpretation, and summarization of weather and aeronautical information into a form usable by the pilot or flight supervisory personnel to assist in flight planning and decision-making for the safe and efficient operation of aircraft. These briefings may include, but are not limited to, weather observations, forecasts, and aeronautical information (for example, NOTAMs, military activities, flow control information, and temporary flight restrictions [TFR]).
 
 *Refer to AIM*
 
@@ -4789,6 +5464,10 @@ When used in conjunction with altitude assignments, means that ATC has offered t
 
 A fix/waypoint that serves as a transition point from a departure procedure or the low altitude ground-based navigation structure into the high altitude waypoint system.
 
+#### PLAN, EXECUTE, REVIEW, TRAIN, IMPROVE (PERTI)
+
+A process that delivers a one-day detailed plan for NAS operations, and a two-day outlook, which sets NAS performance goals for high impact constraints. PLAN: Increase lead time for identifying aviation system constraint planning and goals while utilizing historical NAS performance data and constraints to derive successful and/or improved advance planning strategies. EXECUTE: Set goals and a strategy. The Air Traffic Control System Command Center (ATCSCC), FAA field facilities, and aviation stakeholders execute the strategy and work to achieve the desired/planned outcomes. REVIEW: Utilize post event analysis and lessons learned to define and implement future strategies and operational triggers based on past performance and outcomes, both positive and negative. TRAIN: Develop training that includes rapid and continuous feedback to operational personnel and provides increased data and weather knowledge and tools for analytical usage and planning. IMPROVE: Implement better information sharing processes, technologies, and procedures that improve the skills and technology needed to implement operational insights and improvements.
+
 #### PLANS DISPLAY
 
 A display available in EDST that provides detailed flight plan and predicted conflict information in textual format for requested Current Plans and all Trial Plans.
@@ -4807,6 +5486,10 @@ A TBFM display that provides a spatial display of individual aircraft track info
 
 *See RADAR POINT OUT*
 
+#### POINT-TO-POINT (PTP)
+
+A level of NRR service for aircraft that is based on traditional waypoints in their FMSs or RNAV equipage.
+
 #### POLAR TRACK STRUCTURE
 
 A system of organized routes between Iceland and Alaska which overlie Canadian MNPS Airspace.
@@ -4824,6 +5507,10 @@ A computer-generated indication shown on a radar display to indicate the mode of
 #### POSITIVE CONTROL
 
 The separation of all air traffic within designated airspace by air traffic control.
+
+#### POWERED-LIFT
+
+A heavier-than-air aircraft capable of vertical takeoff, vertical landing, and low-speed flight that depends principally on engine-driven lift devices during these flight regimes and on nonrotating airfoil(s) for lift during horizontal flight. Powered-lift aircraft can operate on routes or altitudes specifically prescribed for powered-lift by the FAA.
 
 #### PRACTICE INSTRUMENT APPROACH
 
@@ -4889,7 +5576,11 @@ Provides air traffic controllers monitoring the NTZ during simultaneous close pa
 
 #### PREDICTIVE WIND SHEAR ALERT SYSTEM (PWS)
 
-A self-contained system used on board some aircraft to alert the flight crew to the presence of a potential wind shear. PWS systems typically monitor 3 miles ahead and 25 degrees left and right of the aircraft's heading at or below 1200' AGL. Departing flights may receive a wind shear alert after they start the takeoff roll and may elect to abort the takeoff. Aircraft on approach receiving an alert may elect to go around or perform a wind shear escape maneuver.
+A self-contained system used on board some aircraft to alert the flight crew to the presence of a potential wind shear. PWS systems typically monitor 3 miles ahead and 25 degrees left and right of the aircraft’s heading at or below 1200’ AGL. Departing flights may receive a wind shear alert after they start the takeoff roll and may elect to abort the takeoff. Aircraft on approach receiving an alert may elect to go-around or perform a wind shear escape maneuver.
+
+#### PREFERRED IFR ROUTES
+
+Routes established between busier airports to increase system efficiency and capacity. They normally extend through one or more ARTCC areas and are designed to achieve balanced traffic flows among high density terminals. IFR clearances are issued on the basis of these routes except when severe weather avoidance procedures or other factors dictate otherwise. Preferred IFR Routes are listed in the Chart Supplement U.S., and are also available at https://www.fly.faa.gov/rmt/nfdc\_preferred\_routes\_database.jsp. If a flight is planned to or from an area having such routes but the departure or arrival point is not listed in the Chart Supplement U.S., pilots may use that part of a Preferred IFR Route which is appropriate for the departure or arrival point that is listed. Preferred IFR Routes may be defined by DPs, SIDs, or STARs; NAVAIDs, Waypoints, etc.; high or low altitude airways; or any combinations thereof. Because they often share elements with adapted routes, pilots' use of preferred IFR routes can minimize flight plan route amendments.
 
 *See ADAPTED ROUTES*
 
@@ -4901,7 +5592,9 @@ A self-contained system used on board some aircraft to alert the flight crew to 
 
 *See STANDARD TERMINAL ARRIVAL*
 
-*Refer to CHART SUPPLEMENT U.S*
+*Refer to Chart Supplement U.S.*
+
+#### PRE-FLIGHT PILOT BRIEFING
 
 *See PILOT BRIEFING*
 
@@ -4913,9 +5606,13 @@ A self-contained system used on board some aircraft to alert the flight crew to 
 
 An analog or digital target, exclusive of a secondary radar target, presented on a radar display.
 
+#### PRIOR PERMISSION REQUIRED (PPR)
+
+Prior Permission Required (PPR) means prior permission required to have full operational use of a runway, taxiway, apron, or airport facility/service. Means of communication to the airport can be telephone and/or radio. If PPR and another exception are used in same NOTAM, the PPR should come first.
+
 #### PRM
 
-*See AREA NAVIGATION (RNAV GLOBAL POSITIONING SYSTEM (GPS) PRECISION RUNWAY MONITORING (PRM) APPROACH.)*
+*See AREA NAVIGATION (RNAV) GLOBAL POSITIONING SYSTEM (GPS) PRECISION RUNWAY MONITORING (PRM) APPROACH*
 
 *See PRM APPROACH*
 
@@ -4923,7 +5620,17 @@ An analog or digital target, exclusive of a secondary radar target, presented on
 
 #### PRM APPROACH
 
-An instrument approach procedure titled ILS PRM, RNAV PRM, LDA PRM, or GLS PRM conducted to parallel runways separated by less than 4,300 feet and at least 3,000 feet where independent closely spaced approaches are permitted. Use of an enhanced display with alerting, a No Transgression Zone (NTZ), secondary monitor frequency, pilot PRM training, and publication of an Attention All Users Page are required for all PRM approaches. Depending on the runway spacing, the approach courses may be parallel or one approach course must be offset. PRM procedures are also used to conduct Simultaneous Offset Instrument Approach (SOIA) operations. In SOIA, one straight-in ILS PRM, RNAV PRM, GLS PRM, and one offset LDA PRM, RNAV PRM or GLS PRM approach are utilized. PRM procedures are terminated and a visual segment begins at the offset approach missed approach point where the minimum distance between the approach courses is 3000 feet. Runway spacing can be as close as 750 feet.
+An instrument approach procedure titled ILS PRM, RNAV PRM, LDA PRM, or GLS PRM conducted to parallel runways separated by less than 4,300 feet and at least 3,000 feet where independent closely spaced approaches are permitted.  Use of an enhanced display with alerting, a No Transgression Zone (NTZ), secondary monitor frequency, pilot PRM training, and publication of an Attention All Users Page are required for all PRM approaches.  Depending on the runway spacing, the approach courses may be parallel or one approach course must be offset. PRM procedures are also used to conduct Simultaneous Offset Instrument Approach (SOIA) operations.  In SOIA, one straight-in ILS PRM, RNAV PRM, GLS PRM, and one offset LDA PRM, RNAV PRM or GLS PRM approach are utilized.  PRM procedures are terminated and a visual segment begins at the offset approach missed approach point where the minimum distance between the approach courses is 3000 feet. Runway spacing can be as close as 750 feet.
+
+*Refer to AIM*
+
+#### PROCEDURAL CONTROL [ICAO]
+
+Term used to indicate that information derived from an ATS surveillance system is not required for the provision of air traffic control service.
+
+#### PROCEDURAL SEPARATION [ICAO]
+
+The separation used when providing procedural control.
 
 #### PROCEDURE TURN
 
@@ -4934,6 +5641,10 @@ The maneuver prescribed when it is necessary to reverse direction to establish a
 #### PROCEDURE TURN [ICAO]
 
 A maneuver in which a turn is made away from a designated track followed by a turn in the opposite direction to permit the aircraft to intercept and proceed along the reciprocal of the designated track.
+
+Note 1: Procedure turns are designated “left” or “right” according to the direction of the initial turn.
+
+Note 2: Procedure turns may be designated as being made either in level flight or while descending, according to the circumstances of each individual approach procedure.
 
 #### PROCEDURE TURN INBOUND
 
@@ -4967,6 +5678,14 @@ Precise taxi instructions given to a pilot unfamiliar with the airport or issued
 
 An airspace of defined dimensions, above the land areas or territorial waters of a State, within which the flight of aircraft is prohibited.
 
+#### PROMINENT OBSTACLE
+
+An obstacle that meets one or more of the following conditions:
+
+- a. An obstacle which stands out beyond the adjacent surface of surrounding terrain and immediately projects a noticeable hazard to aircraft in flight.
+- b. An obstacle, not characterized as low and close in, whose height is no less than 300 feet above the departure end of takeoff runway (DER) elevation, is within 10 NM from the DER, and that penetrates that airport/heliport's diverse departure obstacle clearance surface (OCS).
+- c. An obstacle beyond 10 NM from an airport/heliport that requires an obstacle departure procedure (ODP) to ensure obstacle avoidance.
+
 *See OBSTACLE*
 
 *See OBSTRUCTION*
@@ -4987,6 +5706,10 @@ The time that the aircraft expects to become airborne.
 
 The airspace on either side of an oceanic route/track that is equal to one-half the lateral separation minimum except where reduction of protected airspace has been authorized.
 
+#### Protected Segment
+
+The protected segment is a segment on the amended TFM route that is to be inhibited from automatic adapted route alteration by ERAM.
+
 #### PT
 
 *See PROCEDURE TURN*
@@ -5003,7 +5726,7 @@ The airspace on either side of an oceanic route/track that is equal to one-half 
 
 A UAS operation meeting the qualifications and conditions required for the operation of a public aircraft.
 
-*See AC-1.1*
+*See AC–1.1*
 
 *See AIM*
 
@@ -5059,6 +5782,9 @@ A feature of the EAS and STARS which provides the controller the capability to d
 
 A device that provides information on range, azimuth, and/or elevation of objects by measuring the time interval between transmission and reception of directional radio pulses and correlating the angular orientation of the radiated antenna beam or beams in azimuth and/or elevation.
 
+- a. Primary Radar– A radar system in which a minute portion of a radio pulse transmitted from a site is reflected by an object and then received back at that site for processing and display at an air traffic control facility.
+- b. Secondary Radar/Radar Beacon (ATCRBS)– A radar system in which the object to be detected is fitted with cooperative equipment in the form of a radio receiver/transmitter (transponder). Radar pulses transmitted from the searching transmitter/receiver (interrogator) site are received in the cooperative equipment and used to trigger a distinctive transmission from the transponder. This reply transmission, rather than a reflected signal, is then received back at the transmitter/receiver site for processing and display at an air traffic control facility.
+
 *See COOPERATIVE SURVEILLANCE*
 
 *See INTERROGATOR*
@@ -5074,6 +5800,9 @@ A device that provides information on range, azimuth, and/or elevation of object
 #### RADAR [ICAO]
 
 A radio detection device which provides information on range, azimuth and/or elevation of objects.
+
+- a. Primary Radar– Radar system which uses reflected radio signals.
+- b. Secondary Radar– Radar system wherein a radio signal transmitted from a radar station initiates the transmission of a radio signal from another station.
 
 #### RADAR ADVISORY
 
@@ -5111,6 +5840,15 @@ A terminal ATC facility that uses radar and nonradar capabilities to provide app
 
 *See APPROACH CONTROL SERVICE*
 
+- a. Provides radar ATC services to aircraft operating in the vicinity of one or more civil and/or military airports in a terminal area. The facility may provide services of a ground controlled approach (GCA); i.e., ASR and PAR approaches. A radar approach control facility may be operated by FAA, USAF, US Army, USN, USMC, or jointly by FAA and a military service. Specific facility nomenclatures are used for administrative purposes only and are related to the physical location of the facility and the operating service generally as follows:
+  - 1. Army Radar Approach Control (ARAC)
+    (US Army).
+  - 2. Radar Air Traffic Control Facility (RATCF) (USN/FAA and USMC/FAA).
+  - 3. Radar Approach Control (RAPCON)
+    (USAF/FAA, USN/FAA, and USMC/FAA).
+  - 4. Terminal Radar Approach Control (TRACON) (FAA).
+  - 5. Airport Traffic Control Tower (ATCT) (FAA). (Only those towers delegated approach control authority.)
+
 #### RADAR ARRIVAL
 
 An aircraft arriving at an airport served by a radar facility and in radar contact with the facility.
@@ -5127,17 +5865,20 @@ The visual indication on a radar display of unwanted signals.
 
 #### RADAR CONTACT-
 
-*See ATC SURVEILLANCE SOURCE*
+- a. Used by ATC to inform an aircraft that it is identified using an approved ATC surveillance source on an air traffic controller's display and that radar flight following will be provided until radar service is terminated. Radar service may also be provided within the limits of necessity and capability. When a pilot is informed of “radar contact,” he/she automatically discontinues reporting over compulsory reporting points.
 
-*See RADAR CONTACT LOST*
+  *See ATC SURVEILLANCE SOURCE*
 
-*See RADAR FLIGHT FOLLOWING*
+  *See RADAR CONTACT LOST*
 
-*See RADAR SERVICE*
+  *See RADAR FLIGHT FOLLOWING*
 
-*See RADAR SERVICE TERMINATED*
+  *See RADAR SERVICE*
 
-*Refer to AIM*
+  *See RADAR SERVICE TERMINATED*
+
+  *Refer to AIM*
+- b. The term used to inform the controller that the aircraft is identified and approval is granted for the aircraft to enter the receiving controllers airspace.
 
 *See ICAO term RADAR CONTACT*
 
@@ -5227,9 +5968,13 @@ A flight path or route over which an aircraft is vectored. Navigational guidance
 
 A term which encompasses one or more of the following services based on the use of radar which can be provided by a controller to a pilot of a radar identified aircraft.
 
-*See ADDITIONAL SERVICES*
+- a. Radar Monitoring– The radar flight-following of aircraft, whose primary navigation is being performed by the pilot, to observe and note deviations from its authorized flight path, airway, or route. When being applied specifically to radar monitoring of instrument approaches; i.e., with precision approach radar (PAR) or radar monitoring of simultaneous ILS,RNAV and GLS approaches, it includes advice and instructions whenever an aircraft nears or exceeds the prescribed PAR safety limit or simultaneous ILS RNAV and GLS no transgression zone.
 
-*See TRAFFIC ADVISORIES*
+  *See ADDITIONAL SERVICES*
+
+  *See TRAFFIC ADVISORIES*
+- b. Radar Navigational Guidance– Vectoring aircraft to provide course guidance.
+- c. Radar Separation– Radar spacing of aircraft in accordance with established minima.
 
 *See ICAO term RADAR SERVICE*
 
@@ -5237,9 +5982,17 @@ A term which encompasses one or more of the following services based on the use 
 
 Term used to indicate a service provided directly by means of radar.
 
+- a. Monitoring– The use of radar for the purpose of providing aircraft with information and advice relative to significant deviations from nominal flight path.
+- b. Separation– The separation used when aircraft position information is derived from radar sources.
+
 #### RADAR SERVICE TERMINATED-
 
 Used by ATC to inform a pilot that he/she will no longer be provided any of the services that could be received while in radar contact. Radar service is automatically terminated, and the pilot is not advised in the following cases:
+
+- a. An aircraft cancels its IFR flight plan, except within Class B airspace, Class C airspace, a TRSA, or where Basic Radar service is provided.
+- b. An aircraft conducting an instrument, visual, or contact approach has landed or has been instructed to change to advisory frequency.
+- c. An arriving VFR aircraft, receiving radar service to a tower-controlled airport within Class B airspace, Class C airspace, a TRSA, or where sequencing service is provided, has landed; or to all other airports, is instructed to change to tower or advisory frequency.
+- d. An aircraft completes a radar approach.
 
 #### RADAR SURVEILLANCE
 
@@ -5264,6 +6017,9 @@ Provision of navigational guidance to aircraft in the form of specific headings,
 A magnetic bearing extending from a VOR/VORTAC/TACAN navigation facility.
 
 #### RADIO
+
+- a. A device used for communication.
+- b. Used to refer to a flight service station; e.g., “Seattle Radio” is used to call Seattle FSS.
 
 #### RADIO ALTIMETER
 
@@ -5303,11 +6059,15 @@ Any route not established or charted/published or not otherwise available to all
 
 #### RC
 
+*See RADIO-CONTROLLED*
+
+#### RC
+
 *See ROAD RECONNAISSANCE*
 
 #### RCAG
 
-*See REMOTE COMMUNICATIONS AIR/GROUND FACILITY*
+*See REMOTE CENTER AIR/GROUND FACILITY*
 
 #### RCC
 
@@ -5351,7 +6111,7 @@ Pilot of a UAS who is operating under 49 USC §44809, Exception for Limited Recr
 
 #### REDUCED VERTICAL SEPARATION MINIMUM (RVSM) AIRSPACE
 
-RVSM airspace is defined as any airspace between FL 290 and FL 410 inclusive, where eligible aircraft are separated vertically by 1,000 feet. Authorization guidance for operations in this airspace is provided in Advisory Circular AC 91-85.
+RVSM airspace is defined as any airspace between FL 290 and FL 410 inclusive, where eligible aircraft are separated vertically by 1,000 feet. Authorization guidance for operations in this airspace is provided in Advisory Circular AC 91–85.
 
 #### REFINED HAZARD AREA (RHA)
 
@@ -5381,9 +6141,9 @@ Time prior to which an aircraft should be given further clearance or prior to wh
 
 A temporary service provided by facilities, which are not located on the landing airport, but have communication capability and automated weather reporting available to the pilot at the landing airport.
 
-#### REMOTE COMMUNICATIONS AIR/GROUND FACILITY
+#### REMOTE CENTER AIR/GROUND FACILITY (RCAG)
 
-An unmanned VHF/UHF transmitter/receiver facility which is used to expand ARTCC air/ground communications coverage and to facilitate direct contact between pilots and controllers. RCAG facilities are sometimes not equipped with emergency frequencies 121.5 MHz and 243.0 MHz.
+– An unmanned VHF/UHF transmitter/receiver facility which is used to expand ARTCC air/ground communications coverage and to facilitate direct contact between pilots and controllers. RCAG facilities are sometimes not equipped with emergency frequencies 121.5 MHz and 243.0 MHz.
 
 *Refer to AIM*
 
@@ -5433,6 +6193,18 @@ A specified geographical location in relation to which the position of an aircra
 
 Used by pilots to request that the entire route of flight be read verbatim in an ATC clearance. Such request should be made to preclude receiving an ATC clearance based on the original filed flight plan when a filed IFR flight plan has been revised by the pilot, company, or operations prior to departure.
 
+#### REQUIRED NAVIGATION PERFORMANCE (RNP)
+
+A statement of the navigational performance necessary for operation within a defined airspace. The following terms are commonly associated with RNP:
+
+- a. Required Navigation Performance Level or Type (RNP-X). A value, in nautical miles (NM), from the intended horizontal position within which an aircraft would be at least 95-percent of the total flying time.
+- b. Advanced – Required Navigation Performance (A-RNP). A navigation specification based on RNP that requires advanced functions such as scalable RNP, radius-to-fix (RF) legs, and tactical parallel offsets. This sophisticated Navigation Specification (NavSpec) is designated by the abbreviation “A-RNP”.
+- c. Required Navigation Performance (RNP) Airspace. A generic term designating airspace, route(s), leg(s), operation(s), or procedure(s) where minimum required navigational performance (RNP) have been established.
+- d. Actual Navigation Performance (ANP). A measure of the current estimated navigational performance. Also referred to as Estimated Position Error (EPE).
+- e. Estimated Position Error (EPE). A measure of the current estimated navigational performance. Also referred to as Actual Navigation Performance (ANP).
+- f. Lateral Navigation (LNAV). A function of area navigation (RNAV) equipment which calculates, displays, and provides lateral guidance to a profile or path.
+- g. Vertical Navigation (VNAV). A function of area navigation (RNAV) equipment which calculates, displays, and provides vertical guidance to a profile or path.
+
 #### REROUTE IMPACT ASSESSMENT (RRIA)
 
 A capability within the Traffic Flow Management System that is used to define and evaluate a potential reroute prior to implementation, with or without miles-in-trail (MIT) restrictions. RRIA functions estimate the impact on demand (e.g., sector loads) and performance (e.g., flight delay). Using RRIA, traffic management personnel can determine whether the reroute will sufficiently reduce demand in the Flow Constraint Area and not create excessive “spill over” demand in the adjacent airspace on a specific route segment or point of interest (POI).
@@ -5442,6 +6214,10 @@ A capability within the Traffic Flow Management System that is used to define an
 A search and rescue (SAR) facility equipped and manned to coordinate and control SAR operations in an area designated by the SAR plan. The U.S. Coast Guard and the U.S. Air Force have responsibility for the operation of RCCs.
 
 *See ICAO term RESCUE CO-ORDINATION CENTRE*
+
+#### RESCUE CO-ORDINATION CENTRE [ICAO]
+
+A unit responsible for promoting efficient organization of search and rescue service and for coordinating the conduct of search and rescue operations within a search and rescue region.
 
 #### RESOLUTION ADVISORY
 
@@ -5459,7 +6235,7 @@ An airspace of defined dimensions, above the land areas or territorial waters of
 
 #### RESUME NORMAL SPEED-
 
-Used by ATC to advise a pilot to resume an aircraft's normal operating speed. It is issued to terminate a speed adjustment where no published speed restrictions apply. It does not delete speed restrictions in published procedures of upcoming segments of flight. This does not relieve the pilot of those speed restrictions that are applicable to 14 CFR section 91.117.
+Used by ATC to advise a pilot to resume an aircraft's normal operating speed. It is issued to terminate a speed adjustment where no published speed restrictions apply. It does not delete speed restrictions in published procedures of upcoming segments of flight. This does not relieve the pilot of those speed restrictions that are applicable to 14 CFR section 91.117.
 
 #### RESUME OWN NAVIGATION-
 
@@ -5467,7 +6243,7 @@ Used by ATC to advise a pilot to resume his/her own navigational responsibility.
 
 *See RADAR CONTACT LOST*
 
-*See RADAR SERVICE TERMINATED.*
+*See RADAR SERVICE TERMINATED*
 
 #### RESUME PUBLISHED SPEED-
 
@@ -5487,13 +6263,13 @@ Used by ATC to advise a pilot to resume published speed restrictions that are ap
 
 #### RNAV
 
-*See AREA NAVIGATION (RNAV.)*
+*See AREA NAVIGATION (RNAV)*
 
 #### RNAV APPROACH
 
 An instrument approach procedure which relies on aircraft area navigation equipment for navigational guidance.
 
-*See AREA NAVIGATION (RNAV.)*
+*See AREA NAVIGATION (RNAV)*
 
 *See INSTRUMENT APPROACH PROCEDURE*
 
@@ -5599,11 +6375,19 @@ A defined rectangular area on a land aerodrome prepared for the landing and take
 
 *See AIRPORT LIGHTING*
 
+#### RUNWAY CONDITION CODES (RwyCC)
+
+Numerical readings, provided by airport operators, that indicate runway surface contamination (for example, slush, ice, rain, etc.). These values range from “1" (poor) to “6" (dry) and must be included on the ATIS when the reportable condition is less than 6 in any one or more of the three runway zones (touchdown, midpoint, rollout).
+
 #### RUNWAY CONDITION READING
 
 Numerical decelerometer readings relayed by air traffic controllers at USAF and certain civil bases for use by the pilot in determining runway braking action. These readings are routinely relayed only to USAF and Air National Guard Aircraft.
 
 *See BRAKING ACTION*
+
+#### RUNWAY CONDITION REPORT (RwyCR)
+
+A data collection worksheet used by airport operators that correlates the runway percentage of coverage along with the depth and type of contaminant for the purpose of creating a FICON NOTAM.
 
 *See RUNWAY CONDITION CODES*
 
@@ -5647,7 +6431,12 @@ An instrument flight rules (IFR) air traffic control arrival procedure to a runw
 
 #### RUNWAY SAFETY AREA
 
-A defined surface surrounding the runway prepared, or suitable, for reducing the risk of damage to airplanes in the event of an undershoot, overshoot, or excursion from the runway. The dimensions of the RSA vary and can be determined by using the criteria contained within AC 150/5300-13, Airport Design, Chapter 3. Figure 3-1 in AC 150/5300-13 depicts the RSA. The design standards dictate that the RSA must be:
+A defined surface surrounding the runway prepared, or suitable, for reducing the risk of damage to airplanes in the event of an undershoot, overshoot, or excursion from the runway. The dimensions of the RSA vary and can be determined by using the criteria contained within AC 150/5300-13, Airport Design, Chapter 3. Figure 3–1 in AC 150/5300-13 depicts the RSA. The design standards dictate that the RSA must be:
+
+- a. Cleared, graded, and have no potentially hazardous ruts, humps, depressions, or other surface variations;
+- b. Drained by grading or storm sewers to prevent water accumulation;
+- c. Capable, under dry conditions, of supporting snow removal equipment, aircraft rescue and firefighting equipment, and the occasional passage of aircraft without causing structural damage to the aircraft; and,
+- d. Free of objects, except for objects that need to be located in the runway safety area because of their function. These objects must be constructed on low impact resistant supports (frangible mounted structures) to the lowest practical height with the frangible point no higher than 3 inches above grade.
 
 *Refer to AC 150/5300-13, Airport Design, Chapter 3*
 
@@ -5657,6 +6446,8 @@ The RWSL is a system of runway and taxiway lighting to provide pilots increased 
 
 #### RUNWAY TRANSITION
 
+*See SEGMENTS OF A SID/STAR*
+
 #### RUNWAY TRANSITION WAYPOINT
 
 *See SEGMENTS OF A SID/STAR*
@@ -5664,6 +6455,9 @@ The RWSL is a system of runway and taxiway lighting to provide pilots increased 
 #### RUNWAY USE PROGRAM
 
 A noise abatement runway selection plan designed to enhance noise abatement efforts with regard to airport communities for arriving and departing aircraft. These plans are developed into runway use programs and apply to all turbojet aircraft 12,500 pounds or heavier; turbojet aircraft less than 12,500 pounds are included only if the airport proprietor determines that the aircraft creates a noise problem. Runway use programs are coordinated with FAA offices, and safety criteria used in these programs are developed by the Office of Flight Operations. Runway use programs are administered by the Air Traffic Service as “Formal” or “Informal” programs.
+
+- a. Formal Runway Use Program– An approved noise abatement program which is defined and acknowledged in a Letter of Understanding between Flight Operations, Air Traffic Service, the airport proprietor, and the users. Once established, participation in the program is mandatory for aircraft operators and pilots as provided for in 14 CFR section 91.129.
+- b. Informal Runway Use Program– An approved noise abatement program which does not require a Letter of Understanding, and participation in the program is voluntary for aircraft operators/pilots.
 
 #### RUNWAY VISUAL RANGE (RVR)
 
@@ -5673,7 +6467,11 @@ A noise abatement runway selection plan designed to enhance noise abatement effo
 
 *See RNAV VISUAL FLIGHT PROCEDURE*
 
+#### RwyCC
+
 *See RUNWAY CONDITION CODES*
+
+#### RwyCR
 
 *See RUNWAY CONDITION REPORT*
 
@@ -5689,11 +6487,31 @@ A noise abatement runway selection plan designed to enhance noise abatement effo
 
 A safety alert issued by ATC to aircraft under their control if ATC is aware the aircraft is at an altitude which, in the controller's judgment, places the aircraft in unsafe proximity to terrain, obstructions, or other aircraft. The controller may discontinue the issuance of further alerts if the pilot advises he/she is taking action to correct the situation or has the other aircraft in sight.
 
+- a. Terrain/Obstruction Alert– A safety alert issued by ATC to aircraft under their control if ATC is aware the aircraft is at an altitude which, in the controller's judgment, places the aircraft in unsafe proximity to terrain/obstructions; e.g., “Low Altitude Alert, check your altitude immediately.”
+- b. Aircraft Conflict Alert– A safety alert issued by ATC to aircraft under their control if ATC is aware of an aircraft that is not under their control at an altitude which, in the controller's judgment, places both aircraft in unsafe proximity to each other. With the alert, ATC will offer the pilot an alternate course of action when feasible; e.g., “Traffic Alert, advise you turn right heading zero niner zero or climb to eight thousand immediately.”
+
+Note: The issuance of a safety alert is contingent upon the capability of the controller to have an awareness of an unsafe condition. The course of action provided will be predicated on other traffic under ATC control. Once the alert is issued, it is solely the pilot's prerogative to determine what course of action, if any, he/she will take.
+
 #### SAFETY LOGIC SYSTEM
 
-A software enhancement to ASDE-3, ASDE-X, and ASSC, that predicts the path of aircraft landing and/or departing, and/or vehicular movements on runways. Visual and aural alarms are activated when the safety logic projects a potential collision. The Airport Movement Area Safety System (AMASS) is a safety logic system enhancement to the ASDE-3. The Safety Logic System for ASDE-X and ASSC is an integral part of the software program.
+A software enhancement to ASDE-X and ASSC that predicts the path of aircraft landing and/or departing, and/or vehicular movements on runways. Visual and aural alarms are activated when the safety logic projects a potential collision. The Safety Logic System for ASDE-X and ASSC is an integral part of the software program.
 
 #### SAFETY LOGIC SYSTEM ALERTS
+
+- a. ALERT–
+  - 1. An actual situation involving two real Safety Logic tracks (aircraft/aircraft, aircraft/vehicle, or aircraft/other tangible object) that the Safety Logic System has predicted will result in an imminent collision, based upon the Safety Logic parameters.
+  - 2. An actual situation involving a single Safety Logic track arriving to, or departing from, a closed runway.
+  - 3. An actual situation involving a single Safety Logic track arriving to a taxiway.
+- b. FALSE ALERT–
+  - 1. Alerts generated by one or more false surface radar or cooperative surveillance targets, that the ASDE system has interpreted as real tracks and placed into Safety Logic.
+  - 2. Alerts in which the Safety Logic System did not perform correctly, based upon the design specifications and Safety Logic parameters.
+  - 3. Alerts generated by surface radar targets caused by moderate or greater precipitation.
+- c. NUISANCE ALERT– An alert in which one or more of the following is true:
+  - 1. The alert is generated by a known situation that is not considered an unsafe operation, such as LAHSO or other approved operations.
+  - 2. The alert is generated by inaccurate cooperative surveillance data received by the Safety Logic System.
+  - 3. One or more of the aircraft involved in the alert is not intending to use a runway/taxiway (helicopter, pipeline patrol, non-Mode C overflight, etc.).
+- d. VALID NON-ALERT– A situation in which the Safety Logic System correctly determines that an alert is not required, based upon the design specifications and Safety Logic parameters.
+- e. I    NVALID NON-ALERT– A situation in which the Safety Logic System did not issue an alert when an alert was required, based upon the design specifications and Safety Logic parameters.
 
 #### SAIL BACK
 
@@ -5703,11 +6521,23 @@ A maneuver during high wind conditions (usually with power off) where float plan
 
 Aircraft are operating in the same direction when:
 
+- a. They are following the same track in the same direction; or
+- b. Their tracks are parallel and the aircraft are flying in the same direction; or
+- c. Their tracks intersect at an angle of less than 45 degrees.
+
 #### SAR
 
 *See SEARCH AND RESCUE*
 
+#### SATELLITE-BASED AUGMENTATION SYSTEM (SBAS)
+
+A wide coverage augmentation system in which the user receives augmentation information from a satellite-based transmitter.
+
 *See WIDE-AREA AUGMENTATION SYSTEM (WAAS*
+
+#### SAW
+
+*See AVIATION WATCH NOTIFICATION MESSAGE*
 
 #### SAY AGAIN-
 
@@ -5765,9 +6595,17 @@ A target derived from a transponder return presented on a radar display.
 
 A parameter number of minutes after the meter fix time when arrival aircraft will be deleted from the arrival sector list.
 
+#### SECURITY NOTICE (SECNOT)
+
+A SECNOT is a request originated by the Air Traffic Security Coordinator (ATSC) for an extensive communications search for aircraft involved, or suspected of being involved, in a security violation, or are considered a security risk. A SECNOT will include the aircraft identification, search area, and expiration time. The search area, as defined by the ATSC, could be a single airport, multiple airports, a radius of an airport or fix, or a route of flight. Once the expiration time has been reached, the SECNOT is considered to be canceled.
+
+#### SECURITY SERVICES AIRSPACE
+
+Areas established through the regulatory process or by NOTAM, issued by the Administrator under title 14, CFR, sections 99.7, 91.141, and 91.139, which specify that ATC security services are required; i.e., ADIZ or temporary flight rules areas.
+
 #### SEE AND AVOID
 
-When weather conditions permit, pilots operating IFR or VFR are required to observe and maneuver to avoid other aircraft. Right-of-way rules are contained in 14 CFR part 91.
+When weather conditions permit, pilots operating IFR or VFR are required to observe and maneuver to avoid other aircraft. Right-of-way rules are contained in 14 CFR part 91.
 
 #### SEGMENTED CIRCLE
 
@@ -5777,19 +6615,34 @@ A system of visual indicators designed to provide traffic pattern information at
 
 #### SEGMENTS OF A SID/STAR
 
+- a. En Route Transition– The segment(s) of a SID/STAR that connect to/from en route flight. Not all SIDs/STARs will contain an en route transition.
+- b. En Route Transition Waypoint– The NAVAID/fix/waypoint that defines the beginning of the SID/STAR en route transition.
+- c. Common Route– The segment(s) of a SID/STAR procedure that provides a single route serving an airport/runway or multiple airports/runways. The common route may consist of a single point. Not all conventional SIDs will contain a common route.
+- d. Runway Transition– The segment(s) of a SID/STAR between the common route/point and the runway(s). Not all SIDs/STARs will contain a runway transition.
+- e. Runway Transition Waypoint (RTW)– On a STAR, the NAVAID/fix/waypoint that defines the end of the common route or en route transition and the beginning of a runway transition (In the arrival route description found on the STAR chart, the last fix of the common route and the first fix of the runway transition(s)).
+
 #### SEGMENTS OF AN INSTRUMENT APPROACH PROCEDURE
 
 An instrument approach procedure may have as many as four separate segments depending on how the approach procedure is structured.
 
-*See ICAO term INITIAL APPROACH SEGMENT*
+- a. Initial Approach– The segment between the initial approach fix and the intermediate fix or the point where the aircraft is established on the intermediate course or final approach course.
 
-*See ICAO term INTERMEDIATE APPROACH SEGMENT*
+  *See ICAO term INITIAL APPROACH SEGMENT*
+- b. Intermediate Approach– The segment between the intermediate fix or point and the final approach fix.
 
-*See ICAO term FINAL APPROACH SEGMENT*
+  *See ICAO term INTERMEDIATE APPROACH SEGMENT*
+- c. Final Approach– The segment between the final approach fix or point and the runway, airport, or missed approach point.
+
+  *See ICAO term FINAL APPROACH SEGMENT*
+- d. Missed Approach– The segment between the missed approach point or the point of arrival at decision height and the missed approach fix at the prescribed altitude.
 
 *Refer to 14 CFR part 97*
 
 *See ICAO term MISSED APPROACH PROCEDURE*
+
+#### SELF-BRIEFING
+
+A self-briefing is a review, using automated tools, of all meteorological and aeronautical information that may influence the pilot in planning, altering, or canceling a proposed route of flight.
 
 #### SENSE AND AVOID (SAA)
 
@@ -5842,6 +6695,8 @@ Preliminary messages issued in order to alert users that a Severe Weather Watch 
 #### SFO
 
 *See SIMULATED FLAMEOUT*
+
+#### SGI
 
 *See SPECIAL GOVERNMENT INTEREST*
 
@@ -5911,7 +6766,15 @@ A practice approach by a jet aircraft (normally military) at idle thrust to a ru
 
 #### SIMULTANEOUS CLOSE PARALLEL APPROACHES
 
-A simultaneous, independent approach operation permitting ILS/RNAV/GLS approaches to airports having parallel runways separated by at least 3,000 feet and less than 4,300-feet between centerlines. Aircraft are permitted to pass each other during these simultaneous operations. Integral parts of a total system are radar, NTZ monitoring with enhanced FMA color displays that include aural and visual alerts and predictive aircraft position software, communications override, ATC procedures, an Attention All Users Page (AAUP), PRM in the approach name, and appropriate ground based and airborne equipment. High update rate surveillance sensor required for certain runway or approach course separations.
+A simultaneous, independent approach operation permitting ILS/RNAV/GLS approaches to airports having parallel runways separated by at least 3,000 feet and less than 4,300–feet between centerlines. Aircraft are permitted to pass each other during these simultaneous operations. Integral parts of a total system are radar, NTZ monitoring with enhanced FMA color displays that include aural and visual alerts and predictive aircraft position software, communications override, ATC procedures, an Attention All Users Page (AAUP), PRM in the approach name, and appropriate ground based and airborne equipment. High update rate surveillance sensor required for certain runway or approach course separations.
+
+#### SIMULTANEOUS (CONVERGING) DEPENDENT APPROACHES
+
+An approach operation permitting ILS/RNAV/GLS approaches to runways or missed approach courses that intersect where required minimum spacing between the aircraft on each final approach course is required.
+
+#### SIMULTANEOUS (CONVERGING) INDEPENDENT APPROACHES
+
+An approach operation permitting ILS/RNAV/GLS approaches to non-parallel runways where approach procedure design maintains the required aircraft spacing throughout the approach and missed approach and hence the operations may be conducted independently.
 
 #### SIMULTANEOUS ILS APPROACHES
 
@@ -5927,17 +6790,25 @@ An instrument landing system comprised of an ILS PRM, RNAV PRM or GLS PRM approa
 
 *Refer to AIM*
 
+#### SIMULTANEOUS (PARALLEL) DEPENDENT APPROACHES
+
+An approach operation permitting approaches to adjacent parallel runways where prescribed diagonal spacing must be maintained. Aircraft are not permitted to pass each other during simultaneous dependent operations.
+
 #### SINGLE DIRECTION ROUTES
 
 Preferred IFR Routes which are sometimes depicted on high altitude en route charts and which are normally flown in one direction only.
 
 *See PREFERRED IFR ROUTES*
 
-*Refer to CHART SUPPLEMENT U.S*
+*Refer to Chart Supplement U.S.*
 
 #### SINGLE FREQUENCY APPROACH
 
 A service provided under a letter of agreement to military single-piloted turbojet aircraft which permits use of a single UHF frequency during approach for landing. Pilots will not normally be required to change frequency from the beginning of the approach to touchdown except that pilots conducting an en route descent are required to change frequency when control is transferred from the air route traffic control center to the terminal facility. The abbreviation “SFA” in the DoD FLIP IFR Supplement under “Communications” indicates this service is available at an aerodrome.
+
+#### SINGLE-PILOTED AIRCRAFT
+
+A military turbojet aircraft possessing one set of flight controls, tandem cockpits, or two sets of flight controls but operated by one pilot is considered single-piloted by ATC when determining the appropriate air traffic service to be applied.
 
 *See SINGLE FREQUENCY APPROACH*
 
@@ -5956,6 +6827,10 @@ A radar beacon reply displayed as an elongated target.
 #### SLOW TAXI
 
 To taxi a float plane at low power or low RPM.
+
+#### SMALL UNMANNED AIRCRAFT SYSTEM (sUAS)
+
+An unmanned aircraft weighing less than 55 pounds on takeoff, including everything that is on board or otherwise attached to the aircraft.
 
 #### SMAR
 
@@ -6009,21 +6884,37 @@ A near real-time airspace authorization for part 91 or part 107 UAS, which suppo
 
 *See INSTRUMENT APPROACH PROCEDURE*
 
+#### SPECIAL MILITARY ACTIVITY ROUTE (SMAR)
+
+A route, which may also be charted on the VFR Sectional Chart, that shows the extent of the airspace allocated to an associated IFR Military Training Route within which the Department of Defense conducts periodic operations involving Unmanned Aircraft Systems (UAS).
+
 #### SPECIAL USE AIRSPACE
 
 Airspace of defined dimensions identified by an area on the surface of the earth wherein activities must be confined because of their nature and/or wherein limitations may be imposed upon aircraft operations that are not a part of those activities. Types of special use airspace are:
 
-*Refer to AIM*
+- a. Alert Area– Airspace which may contain a high volume of pilot training activities or an unusual type of aerial activity, neither of which is hazardous to aircraft. Alert Areas are depicted on aeronautical charts for the information of nonparticipating pilots. All activities within an Alert Area are conducted in accordance with Federal Aviation Regulations, and pilots of participating aircraft as well as pilots transiting the area are equally responsible for collision avoidance.
+- b. Controlled Firing Area– Airspace wherein activities are conducted under conditions so controlled as to eliminate hazards to nonparticipating aircraft and to ensure the safety of persons and property on the ground.
+- c. Military Operations Area (MOA)– Permanent and temporary MOAs are airspace established outside of Class A airspace area to separate or segregate certain nonhazardous military activities from IFR traffic and to identify for VFR traffic where these activities are conducted. Permanent MOAs are depicted on Sectional Aeronautical, VFR Terminal Area, and applicable En Route Low Altitude Charts.
 
-*Refer to AIM*
+  Note: Temporary MOAs are not charted.
 
-*Refer to AIM*
+  *Refer to AIM*
+- d. National Security Area (NSA)– Airspace of defined vertical and lateral dimensions established at locations where there is a requirement for increased security of ground facilities. Pilots are requested to voluntarily avoid flying through the depicted NSA. When a greater level of security is required, flight through an NSA may be temporarily prohibited by establishing a TFR under the provisions of 14 CFR section 99.7. Such prohibitions will be issued by FAA Headquarters and disseminated via the NOTAM Service.
 
-*Refer to En Route Charts*
+  *Refer to AIM*
+- e. Prohibited Area– Airspace designated under 14 CFR part 73 within which no person may operate an aircraft without the permission of the using agency.
 
-*Refer to 14 CFR part 73*
+  *Refer to AIM*
 
-*Refer to AIM*
+  *Refer to En Route Charts*
+- f. Restricted Area– Permanent and temporary restricted areas are airspace designated under 14 CFR part 73, within which the flight of aircraft, while not wholly prohibited, is subject to restriction. Most restricted areas are designated joint use and IFR/VFR operations in the area may be authorized by the controlling ATC facility when it is not being utilized by the using agency. Permanent restricted areas are depicted on Sectional Aeronautical, VFR Terminal Area, and applicable En Route charts. Where joint use is authorized, the name of the ATC controlling facility is also shown.
+
+  Note: Temporary restricted areas are not charted.
+
+  *Refer to 14 CFR part 73*
+
+  *Refer to AIM*
+- g. Warning Area– A warning area is airspace of defined dimensions extending from 3 nautical miles outward from the coast of the United States, that contains activity that may be hazardous to nonparticipating aircraft. The purpose of such warning area is to warn nonparticipating pilots of the potential danger. A warning area may be located over domestic or international waters or both.
 
 #### SPECIAL VFR CONDITIONS
 
@@ -6045,9 +6936,8 @@ Aircraft operating in accordance with clearances within Class B, C, D, and E sur
 
 *See ICAO term SPECIAL VFR FLIGHT*
 
-#### SPECIALIST
+#### SPECIALIST-PROVIDED SERVICES
 
-PROVIDED SERVICES–
 Services delivered directly by a flight service specialist via ground/ground communication, air/ground communication, in-person, or technology (for example, speech-to-text, email, or short message service).
 
 #### SPEED
@@ -6059,6 +6949,9 @@ Services delivered directly by a flight service specialist via ground/ground com
 #### SPEED ADJUSTMENT
 
 An ATC procedure used to request pilots to adjust aircraft speed to a specific value for the purpose of providing desired spacing. Pilots are expected to maintain a speed of plus or minus 10 knots or 0.02 Mach number of the specified speed. Examples of speed adjustments are:
+
+- a. “Increase/reduce speed to Mach point (number).”
+- b. “Increase/reduce speed to (speed in knots)” or “Increase/reduce speed (number of knots) knots.”
 
 #### SPEED ADVISORY
 
@@ -6074,7 +6967,7 @@ Portions of the arrival route between the transition point and the vertex along 
 
 #### SPOOFING
 
-Denotes emissions of GNSS-like signals that may be acquired and tracked in combination with or instead of the intended signals by civil receivers. The onset of spoofing effects can be instantaneous or delayed, and effects can persist after the spoofing has ended. Spoofing can result in false and potentially confusing, or hazardously misleading, position, navigation, and/or date/time information in addition to loss of GNSS use.
+Denotes emissions of GNSS-like signals that may be acquired and tracked in combination with or instead of the intended signals by civil receivers. The onset of spoofing effects can be instantaneous or delayed, and effects can persist after the spoofing has ended.  Spoofing can result in false and potentially confusing, or hazardously misleading, position, navigation, and/or date/time information in addition to loss of GNSS use.
 
 #### SQUAWK (Mode, Code, Function)-
 
@@ -6142,6 +7035,10 @@ The term used in oceanic ATC for airspace that encompasses activities in a fixed
 
 *See STATIONARY ALTITUDE RESERVATION*
 
+#### STATIONARY ALTITUDE RESERVATION (STATIONARY ALTRV)
+
+An altitude reservation which encompasses activities in a fixed volume of airspace to be occupied for a specified time period. Stationary ALTRVs may include activities such as special tests of weapons systems or equipment; certain U.S. Navy carrier, fleet, and anti-submarine operations; rocket, missile, and drone operations; and certain aerial refueling or similar operations.
+
 #### STEP TAXI
 
 To taxi a float plane at full power or high RPM.
@@ -6156,7 +7053,11 @@ A fix permitting additional descent within a segment of an instrument approach p
 
 #### STEREO ROUTE
 
-A routinely used route of flight established by users and ARTCCs identified by a coded name; e.g., ALPHA 2. These routes minimize flight plan handling and communications.
+A routinely used route of flight established by users and ARTCCs identified by a coded name; e.g., ALPHA 2. These routes minimize flight plan handling and communications.
+
+#### STNR ALT RESERVATION
+
+An abbreviation for Stationary Altitude Reservation commonly used in NOTAMs.
 
 *See STATIONARY ALTITUDE RESERVATION*
 
@@ -6210,17 +7111,33 @@ A flight plan format which permits in a single submission the filing of a sequen
 
 An area beyond the takeoff runway no less wide than the runway and centered upon the extended centerline of the runway, able to support the airplane during an aborted takeoff, without causing structural damage to the airplane, and designated by the airport authorities for use in decelerating the airplane during an aborted takeoff.
 
+#### STRAIGHT-IN APPROACH IFR
+
+An instrument approach wherein final approach is begun without first having executed a procedure turn, not necessarily completed with a straight-in landing or made to straight-in landing minimums.
+
 *See LANDING MINIMUMS*
 
 *See STRAIGHT-IN APPROACH VFR*
 
 *See STRAIGHT-IN LANDING*
 
+#### STRAIGHT-IN APPROACH VFR
+
+Entry into the traffic pattern by interception of the extended runway centerline (final approach course) without executing any other portion of the traffic pattern.
+
 *See TRAFFIC PATTERN*
+
+#### STRAIGHT-IN LANDING
+
+A landing made on a runway aligned within 30° of the final approach course following completion of an instrument approach.
 
 *See STRAIGHT-IN APPROACH IFR*
 
+#### STRAIGHT-IN LANDING MINIMUMS
+
 *See LANDING MINIMUMS*
+
+#### STRAIGHT-IN MINIMUMS
 
 *See STRAIGHT-IN LANDING MINIMUMS*
 
@@ -6228,11 +7145,17 @@ An area beyond the takeoff runway no less wide than the runway and centered upon
 
 Planning whereby solutions are sought to resolve potential conflicts.
 
+#### sUAS
+
 *See SMALL UNMANNED AIRCRAFT SYSTEM*
 
 #### SUBSTITUTE ROUTE
 
 A route assigned to pilots when any part of an airway or route is unusable because of NAVAID status. These routes consist of:
+
+- a. Substitute routes which are shown on U.S. Government charts.
+- b. Routes defined by ATC as specific NAVAID radials or courses.
+- c. Routes defined by ATC as direct to or between NAVAIDs.
 
 #### SUNSET AND SUNRISE
 
@@ -6244,11 +7167,15 @@ Airport facilities staffed with contract personnel who take weather observations
 
 #### SUPPS
 
-Refers to ICAO Document 7030 Regional Supplementary Procedures. SUPPS contain procedures for each ICAO Region which are unique to that Region and are not covered in the worldwide provisions identified in the ICAO Air Navigation Plan. Procedures contained in Chapter 8 are based in part on those published in SUPPS.
+Refers to ICAO Document 7030 Regional Supplementary Procedures. SUPPS contain procedures for each ICAO Region which are unique to that Region and are not covered in the worldwide provisions identified in the ICAO Air Navigation Plan. Procedures contained in Chapter 8 are based in part on those published in SUPPS.
 
 #### SURFACE AREA
 
 The airspace contained by the lateral boundary of the Class B, C, D, or E airspace designated for an airport that begins at the surface and extends upward.
+
+#### SURFACE AWARENESS INITIATIVE DISPLAY (SAID)
+
+A dedicated display in the Airport Traffic Control Tower that increases controller situational awareness of aircraft/vehicles transmitting Automatic Dependent Surveillance Broadcast (ADS-B) Out information on the airport surface.
 
 #### SURFACE METERING PROGRAM
 
@@ -6270,6 +7197,14 @@ An instrument approach wherein the air traffic controller issues instructions, f
 
 *Refer to AIM*
 
+#### SURVEILLANCE ENHANCED SEARCH AND RESCUE (SE SAR)
+
+An automated service used to enhance search and rescue operations that provides federal contract flight service specialists direct information from the aircraft's registered tracking device.
+
+#### SUSPICIOUS UAS
+
+Suspicious UAS operations may include operating without authorization, loitering in the vicinity of sensitive locations, (e.g., national security, law enforcement facilities, and critical infrastructure), or disrupting normal air traffic operations resulting in runway changes, ground stops, pilot evasive action, etc. The report of a UAS operation alone does not constitute suspicious activity. Development of a comprehensive list of suspicious activities is not possible due to the vast number of situations that could be considered suspicious. ATC must exercise sound judgment when identifying situations that could constitute or indicate a suspicious activity.
+
 #### SWAP
 
 *See SEVERE WEATHER AVOIDANCE PLAN*
@@ -6284,7 +7219,15 @@ Military activity accomplished by navigating along a preplanned route using inte
 
 ## T
 
+#### TACAN
+
+*–*
+
 *See TACTICAL AIR NAVIGATION*
+
+#### TACAN-ONLY AIRCRAFT
+
+An aircraft, normally military, possessing TACAN with DME but no VOR navigational system capability. Clearances must specify TACAN or VORTAC fixes and approaches.
 
 #### TACTICAL AIR NAVIGATION (TACAN)
 
@@ -6298,13 +7241,33 @@ An ultra-high frequency electronic rho-theta air navigation aid which provides s
 
 Any wind more than 90 degrees to the longitudinal axis of the runway. The magnetic direction of the runway must be used as the basis for determining the longitudinal axis.
 
+#### TAKEOFF AREA
+
+*–*
+
 *See LANDING AREA*
+
+#### TAKEOFF DISTANCE AVAILABLE (TODA)
+
+The takeoff run available plus the length of any remaining runway or clearway beyond the far end of the takeoff run available.
 
 *See ICAO term TAKEOFF DISTANCE AVAILABLE*
 
 #### TAKEOFF DISTANCE AVAILABLE [ICAO]
 
 The length of the takeoff run available plus the length of the clearway, if provided.
+
+#### TAKEOFF HOLD LIGHTS (THL)
+
+The THL system is composed of in-pavement lighting in a double, longitudinal row of lights aligned either side of the runway centerline. The lights are focused toward the arrival end of the runway at the “line up and wait” point, and they extend for 1,500 feet in front of the holding aircraft. Illuminated red lights indicate to an aircraft in position for takeoff or rolling that it is unsafe to takeoff because the runway is occupied or about to be occupied by an aircraft or vehicle.
+
+#### TAKEOFF ROLL
+
+The process whereby an aircraft is aligned with the runway centerline and the aircraft is moving with the intent to take off. For helicopters, this pertains to the act of becoming airborne after departing a takeoff area.
+
+#### TAKEOFF RUN AVAILABLE (TORA)
+
+The runway length declared available and suitable for the ground run of an airplane taking off.
 
 *See ICAO term TAKEOFF RUN AVAILABLE*
 
@@ -6338,9 +7301,12 @@ The indication shown on a display resulting from a primary radar return, a radar
 
 In radar:
 
+- a. Generally, any discrete object which reflects or retransmits energy back to the radar equipment.
+- b. Specifically, an object of radar search or surveillance.
+
 #### TARGET RESOLUTION
 
-A process to ensure that correlated radar targets do not touch. Target resolution must be applied as follows:
+A process to ensure that correlated radar targets do not touch. Traffic advisories and safety alerts must be issued when this procedure is used.
 
 #### TARGET SYMBOL
 
@@ -6370,7 +7336,7 @@ A request by the pilot-in-command to taxi to the ramp, gate, or alternate deplan
 
 #### TAXI
 
-The movement of an airplane under its own power on the surface of an airport (14 CFR section 135.100 [Note]). Also, it describes the surface movement of helicopters equipped with wheels.
+The movement of an airplane under its own power on the surface of an airport (14 CFR section 135.100 [Note]). Also, it describes the surface movement of helicopters equipped with wheels.
 
 *See AIR TAXI*
 
@@ -6392,13 +7358,33 @@ Patterns established to illustrate the desired flow of ground traffic for the di
 
 *See TRAJECTORY-BASED OPERATIONS*
 
+#### TCAS
+
+*–*
+
 *See TRAFFIC ALERT AND COLLISION AVOIDANCE SYSTEM*
+
+#### TCH
+
+*–*
 
 *See THRESHOLD CROSSING HEIGHT*
 
+#### TDLS
+
+*–*
+
 *See TERMINAL DATA LINK SYSTEM*
 
+#### TDZE
+
+*–*
+
 *See TOUCHDOWN ZONE ELEVATION*
+
+#### TEMPORARY FLIGHT RESTRICTION (TFR)
+
+A TFR is a regulatory action issued by the FAA via the NOTAM Service, under the authority of United States Code, Title 49. TFRs are issued within the sovereign airspace of the United States and its territories to restrict certain aircraft from operating within a defined area on a temporary basis to protect persons or property in the air or on the ground. While not all inclusive, TFRs may be issued for disaster or hazard situations such as: toxic gas leaks or spills, fumes from flammable agents, aircraft accident/incident sites, aviation or ground resources engaged in wildfire suppression, or aircraft relief activities following a disaster. TFRs may also be issued in support of VIP movements, for reasons of national security; or when determined necessary for the management of air traffic in the vicinity of aerial demonstrations or major sporting events. NAS users or other interested parties should contact a FSS for TFR information. Additionally, TFR information can be found in automated briefings, NOTAM publications, and on the internet at https://www.faa.gov. The FAA also distributes TFR information to aviation user groups for further dissemination.
 
 #### TERMINAL AREA
 
@@ -6432,17 +7418,9 @@ Airspace surrounding designated airports wherein ATC provides radar vectoring, s
 
 Extends scheduling and metering capabilities into the terminal area and provides metering automation tools to terminal controllers and terminal traffic management personnel. Those controllers and traffic management personnel become active participants in time-based metering operations as they work to deliver aircraft accurately to Constraint Satisfaction Points within terminal airspace to include the runway in accordance with scheduled times at those points. Terminal controllers are better able to utilize efficient flight paths, such as Standard Instrument Approach Procedures (SIAPs) that require a Navigational Specification (NavSpec) of RNP APCH with Radius-to-Fix (RF) legs, or Advanced RNP (A-RNP), through tools that support the merging of mixed-equipage traffic flows. For example, merging aircraft flying RNP APCH AR with RF, A-RNP, and non-RNP approach procedures. Additional fields in the flight plan will identify those flights capable of flying the RNP APCH with RF or A-RNP procedures, and those flights will be scheduled for those types of procedures when available. TSAS will schedule these and the non-RNP aircraft to a common merge point. Terminal traffic management personnel have improved situation awareness using displays that allow for the monitoring of terminal metering operations, similar to the displays used today by center traffic management personnel to monitor en route metering operations.
 
-#### TERMINAL VFR RADAR SERVICE
+#### TERMINAL-VERY HIGH FREQUENCY OMNIDIRECTIONAL RANGE STATION (TVOR)
 
-A national program instituted to extend the terminal radar services provided instrument flight rules (IFR) aircraft to visual flight rules (VFR) aircraft. The program is divided into four types service referred to as basic radar service, terminal radar service area (TRSA) service, Class B service and Class C service. The type of service provided at a particular location is contained in the Chart Supplement.
-
-*See CONTROLLED AIRSPACE*
-
-*See TERMINAL RADAR SERVICE AREA*
-
-*Refer to AIM*
-
-*Refer to CHART SUPPLEMENT U.S*
+A very high frequency terminal omnirange station located on or near an airport and used as an approach aid.
 
 *See NAVIGATIONAL AID*
 
@@ -6463,6 +7441,10 @@ A device normally located on uncontrolled airports and used as a landing directi
 *See SEGMENTED CIRCLE*
 
 *Refer to AIM*
+
+#### TF
+
+*–*
 
 *See TERRAIN FOLLOWING*
 
@@ -6486,6 +7468,14 @@ The understanding you have is right.
 
 The electronically administered free test required for all recreational UAS operators referred to as the aeronautical knowledge and safety test, under 49 USC §44809 (g).
 
+#### THREE-HOUR TARMAC RULE
+
+Rule that relates to Department of Transportation (DOT) requirements placed on airlines when tarmac delays are anticipated to reach 3 hours.
+
+#### 360 OVERHEAD
+
+*–*
+
 *See OVERHEAD MANEUVER*
 
 #### THRESHOLD
@@ -6504,11 +7494,27 @@ The theoretical height above the runway threshold at which the aircraft's glides
 
 *See THRESHOLD*
 
+#### THRESHOLD LIGHTS
+
+*–*
+
 *See AIRPORT LIGHTING*
+
+#### TIE-IN FACILITY
+
+The FSS primarily responsible for providing FSS services, including telecommunications services for landing facilities or navigational aids located within the boundaries of a flight plan area (FPA). Three-letter identifiers are assigned to each FSS/FPA and are annotated as tie-in facilities in the Chart Supplement and accessible through FAA Order JO 7350.9, Location Identifiers. Large consolidated FSS facilities may have many tie-in facilities or FSS sectors within one facility.
 
 *See FLIGHT PLAN AREA*
 
 *See FLIGHT SERVICE STATION*
+
+#### TIME-BASED FLOW MANAGEMENT (TBFM)
+
+A foundational Decision Support Tool for time-based management in the en route and terminal environments. TBFM's core function is the ability to schedule aircraft within a stream of traffic to reach a defined constraint point (e.g., meter fix/meter arc) at specified times, creating a time-ordered sequence of traffic. The scheduled times allow for merging of traffic flows, efficiently utilizing airport and airspace capacity while minimizing coordination and reducing the need for vectoring/holding. The TBFM schedule is calculated using current aircraft estimated time of arrival at key defined constraint points based on wind forecasts, aircraft flight plan, the desired separation at the constraint point and other parameters. The schedule applies spacing only when needed to maintain the desired separation at one or more constraint points. This includes, but is not limited to, Single Center Metering (SCM), Adjacent Center Metering (ACM), En Route Departure Capability (EDC), Integrated Departure/Arrival Capability (IDAC), Ground-based Interval Management-Spacing (GIM-S), Departure Scheduling, and Extended/Coupled Metering.
+
+#### TIME-BASED MANAGEMENT (TBM)
+
+A methodology for managing the flow of air traffic through the assignment of time at specific points for an aircraft. TBM applies time to manage and condition air traffic flows to mitigate demand/capacity imbalances and enhance efficiency and predictability of the NAS. Where implemented, TBM tools will be used to manage traffic even during periods when demand does not exceed capacity. This will sustain operational predictability and assure the regional/national strategic plan is maintained. TBM uses capabilities within TFMS, TBFM, and TFDM. These programs are designed to achieve a specified interval between aircraft. Different types of programs accommodate different phases of flight.
 
 #### TIME GROUP
 
@@ -6526,13 +7532,25 @@ A TBFM display that uses timelines to display the Estimated Time of Arrival and 
 
 *See TRAFFIC MANAGEMENT INITIATIVE*
 
+#### TMPA
+
+*–*
+
 *See TRAFFIC MANAGEMENT PROGRAM ALERT*
+
+#### TMU
+
+*–*
 
 *See TRAFFIC MANAGEMENT UNIT*
 
 #### TOD
 
 *See TOP OF DESCENT*
+
+#### TODA
+
+*–*
 
 *See TAKEOFF DISTANCE AVAILABLE*
 
@@ -6549,6 +7567,10 @@ In reference to SID published altitude restrictions, the charted “maintain” 
 #### TOP OF DESCENT (TOD)
 
 The point at which an aircraft begins the initial descent.
+
+#### TORA
+
+*–*
 
 *See TAKEOFF RUN AVAILABLE*
 
@@ -6568,15 +7590,32 @@ For IFR flights, the estimated time required from takeoff to arrive over that de
 
 *See ICAO term ESTIMATED ELAPSED TIME*
 
+#### TOUCH-AND-GO
+
+An operation by an aircraft that lands and departs on a runway without stopping or exiting the runway.
+
+#### TOUCH-AND-GO LANDING
+
+*–*
+
 *See TOUCH-AND-GO*
 
 #### TOUCHDOWN
+
+- a. The point at which an aircraft first makes contact with the landing surface.
+- b. Concerning a precision radar approach (PAR), it is the point where the glide path intercepts the landing surface.
 
 *See ICAO term TOUCHDOWN*
 
 #### TOUCHDOWN [ICAO]
 
 The point where the nominal glide path intercepts the runway.
+
+Note: Touchdown as defined above is only a datum and is not necessarily the actual point at which the aircraft will touch the runway.
+
+#### TOUCHDOWN RVR
+
+*–*
 
 *See VISIBILITY*
 
@@ -6595,6 +7634,10 @@ The portion of a runway, beyond the threshold, where it is intended landing airc
 The highest elevation in the first 3,000 feet of the landing surface. TDZE is indicated on the instrument approach procedure chart when straight-in landing minimums are authorized.
 
 *See TOUCHDOWN ZONE*
+
+#### TOUCHDOWN ZONE LIGHTING
+
+*–*
 
 *See AIRPORT LIGHTING*
 
@@ -6619,6 +7662,10 @@ A terminal facility that uses air/ground communications, visual signaling, and o
 #### TOWER EN ROUTE CONTROL SERVICE
 
 The control of IFR en route traffic within delegated airspace between two or more adjacent approach control facilities. This service is designed to expedite traffic and reduce control and pilot communication requirements.
+
+#### TOWER TO TOWER
+
+*–*
 
 *See TOWER EN ROUTE CONTROL SERVICE*
 
@@ -6648,23 +7695,41 @@ Displayed data representing an airborne object that threatens or has the potenti
 
 #### TRACK OF INTEREST RESOLUTION
 
-A TOI will normally be considered resolved when: the aircraft/object is no longer airborne; the aircraft complies with air traffic control instructions, aviation regulations, and/or issued flight restrictions/security procedures; radio contact is re-established and authorized control of the aircraft is verified; the aircraft is intercepted and intent is verified to be nonthreatening/nonhostile; TOI was identified based on specific and credible intelligence that was later determined to be invalid or unreliable; or displayed data is identified and characterized as invalid.
+A TOI will normally be considered resolved when: the aircraft/object is no longer airborne; the aircraft complies with air traffic control instructions, aviation regulations, and/or issued flight restrictions/security procedures; radio contact is re-established and authorized control of the aircraft is verified; the aircraft is intercepted and intent is verified to be nonthreatening/nonhostile; TOI was identified based on specific and credible intelligence that was later determined to be invalid or unreliable; or displayed data is identified and characterized as invalid*.*
 
 #### TRAFFIC-
+
+- a. A term used by a controller to transfer radar identification of an aircraft to another controller for the purpose of coordinating separation action. Traffic is normally issued:
+  - 1. In response to a handoff or point out,
+  - 2. In anticipation of a handoff or point out, or
+  - 3. In conjunction with a request for control of an aircraft.
+- b. A term used by ATC to refer to one or more aircraft.
 
 #### TRAFFIC ADVISORIES
 
 Advisories issued to alert pilots to other known or observed air traffic which may be in such proximity to the position or intended route of flight of their aircraft to warrant their attention. Such advisories may be based on:
 
+- a. Visual observation.
+- b. Observation of radar identified and nonidentified aircraft targets on an ATC radar display, or
+- c. Verbal reports from pilots or other facilities.
+
+Note 1: The word “traffic” followed by additional information, if known, is used to provide such advisories; e.g., “Traffic, 2 o'clock, one zero miles, southbound, eight thousand.”
+
+Note 2: Traffic advisory service will be provided to the extent possible depending on higher priority duties of the controller or other limitations; e.g., radar limitations, volume of traffic, frequency congestion, or controller workload. Radar/ nonradar traffic advisories do not relieve the pilot of his/her responsibility to see and avoid other aircraft. Pilots are cautioned that there are many times when the controller is not able to give traffic advisories concerning all traffic in the aircraft's proximity; in other words, when a pilot requests or is receiving traffic advisories, he/she should not assume that all traffic will be issued.
+
 *Refer to AIM*
 
-#### TRAFFIC ALERT (aircraft call sign), TURN (left/right) IMMEDIATELY, (climb/descend) AND MAINTAIN (altitude).
+#### TRAFFIC ALERT (aircraft call sign), TURN (left/right) IMMEDIATELY, (climb/descend) AND MAINTAIN (altitude).-
 
 *See SAFETY ALERT*
 
 #### TRAFFIC ALERT AND COLLISION AVOIDANCE SYSTEM (TCAS)
 
 An airborne collision avoidance system based on radar beacon signals which operates independent of ground-based equipment. TCAS-I generates traffic advisories only. TCAS-II generates traffic advisories, and resolution (collision avoidance) advisories in the vertical plane.
+
+#### TRAFFIC INFORMATION
+
+*–*
 
 *See TRAFFIC ADVISORIES*
 
@@ -6704,6 +7769,21 @@ Indicates that the traffic described in a previously issued traffic advisory is 
 
 The traffic flow that is prescribed for aircraft landing at, taxiing on, or taking off from an airport. The components of a typical traffic pattern are departure, upwind leg, crosswind leg, downwind leg, base leg, and final approach.
 
+- a. Upwind Leg– A flight path that begins after departure and continues straight ahead along the extended runway centerline. Upwind leg is an extension of departure and is used when issuing control instructions for separation, spacing or sequencing.
+- b. Crosswind Leg– A flight path at right angles to the landing runway off its upwind end.
+- c. Downwind Leg– A flight path parallel to the landing runway in the direction opposite to landing. The downwind leg normally extends between the crosswind leg and the base leg.
+- d. Base Leg– A flight path at right angles to the landing runway off its approach end. The base leg normally extends from the downwind leg to the intersection of the extended runway centerline.
+
+  NOTE- ATC may instruct a pilot to report a “2-mile left base” to Runway 22. This instruction means that the pilot is expected to maneuver their aircraft into a left base leg that will intercept a straight-in final 2 miles from the approach end of Runway 22 and advise ATC.
+
+  REFERENCE- Pilot's Handbook of Aeronautical Knowledge, FAA-H–8083–25, Chapter 14, Airport Operations, Traffic Patterns.
+- e. Final Approach– A flight path in the direction of landing along the extended runway centerline. The final approach normally extends from the base leg to the runway. An aircraft making a straight-in approach VFR is also considered to be on final approach.
+
+  NOTE- ATC may instruct a pilot to report “5-mile final” to Runway 22. This instruction means that the pilot should maneuver their aircraft onto a straight-in final and advise ATC when they are five miles from the approach end of Runway 22.
+- f. Departure– The flight path that begins after takeoff and continues straight ahead along the extended runway centerline. The departure climb continues until reaching a point at least 1/2 mile beyond the departure end of the runway and within 300 feet of the traffic pattern altitude.
+
+  REFERENCE- Pilot's Handbook of Aeronautical Knowledge, FAA-H–8083–25, Chapter 14, Airport Operations, Traffic Patterns.
+
 *See STRAIGHT-IN APPROACH VFR*
 
 *See TAXI PATTERNS*
@@ -6724,6 +7804,10 @@ A EDST representation of the path an aircraft is predicted to fly based upon a C
 
 *See EN ROUTE DECISION SUPPORT TOOL*
 
+#### TRAJECTORY ALTERING CLEARANCE (TAC)
+
+A clearance that alters altitude, speed, heading, or route.
+
 #### TRAJECTORY-BASED OPERATIONS (TBO)
 
 An Air Traffic Management method for strategically planning and managing flights throughout the operation by using Time-Based Management (TBM), information exchange between air and ground systems, and the aircraft's ability to fly trajectories in time and space. Aircraft trajectory is defined in four dimensions – latitude, longitude, altitude, and time.
@@ -6735,6 +7819,10 @@ The automated process of calculating a trajectory.
 #### TRAJECTORY OPTIONS SET (TOS)
 
 A TOS is an electronic message, submitted by the operator, that is used by the Collaborative Trajectory Options Program (CTOP) to manage the airspace captured in the traffic management program. The TOS will allow the operator to express the route and delay trade-off options that they are willing to accept.
+
+#### TRANSFER OF COMMUNICATION (TOC)
+
+A CPDLC uplink that instructs the pilot to either contact or monitor the next air traffic radio frequency.
 
 #### TRANSFER OF CONTROL
 
@@ -6752,11 +7840,17 @@ A controller/facility transferring control of an aircraft to another controller/
 
 *See ICAO term TRANSFERRING UNIT/CONTROLLER*
 
+#### TRANSFERRING FACILITY
+
+*–*
+
 *See TRANSFERRING CONTROLLER*
 
 #### TRANSFERRING UNIT/CONTROLLER [ICAO]
 
 Air traffic control unit/air traffic controller in the process of transferring the responsibility for providing air traffic control service to an aircraft to the next air traffic control unit/air traffic controller along the route of flight.
+
+Note: See definition of accepting unit/controller.
 
 #### TRANSITION
 
@@ -6804,11 +7898,23 @@ The airborne radar beacon receiver/transmitter portion of the Air Traffic Contro
 
 A receiver/transmitter which will generate a reply signal upon proper interrogation; the interrogation and reply being on different frequencies.
 
+#### TRANSPONDER CODES
+
+*–*
+
 *See CODES*
+
+#### TRANSPONDER OBSERVED
+
+Phraseology used to inform a VFR pilot the aircraft’s assigned beacon code and position have been observed. Specifically, this term conveys to a VFR pilot the transponder reply has been observed and its position correlated for transit through the designated area.
 
 #### TRIAL PLAN
 
 A proposed amendment which utilizes automation to analyze and display potential conflicts along the predicted trajectory of the selected aircraft.
+
+#### TRSA
+
+*–*
 
 *See TERMINAL RADAR SERVICE AREA*
 
@@ -6836,6 +7942,11 @@ An aircraft having a jet engine in which the energy of the jet operates a turbin
 
 An atmospheric phenomenon that causes changes in aircraft altitude, attitude, and or airspeed with aircraft reaction depending on intensity. Pilots report turbulence intensity according to aircraft's reaction as follows:
 
+- a. Light – Causes slight, erratic changes in altitude and or attitude (pitch, roll, or yaw).
+- b. Moderate– Similar to Light but of greater intensity. Changes in altitude and or attitude occur but the aircraft remains in positive control at all times. It usually causes variations in indicated airspeed.
+- c. Severe– Causes large, abrupt changes in altitude and or attitude. It usually causes large variations in indicated airspeed. Aircraft may be momentarily out of control.
+- d. Extreme– The aircraft is violently tossed about and is practically impossible to control. It may cause structural damage.
+
 *See CHOP*
 
 *Refer to AIM*
@@ -6844,7 +7955,13 @@ An atmospheric phenomenon that causes changes in aircraft altitude, attitude, an
 
 (maneuver anticipation).
 
+#### TVOR
+
+*–*
+
 *See TERMINAL-VERY HIGH FREQUENCY OMNIDIRECTIONAL RANGE STATION*
+
+#### TWO-WAY RADIO COMMUNICATIONS FAILURE
 
 *See LOST COMMUNICATIONS*
 
@@ -6857,6 +7974,11 @@ An atmospheric phenomenon that causes changes in aircraft altitude, attitude, an
 #### UAP
 
 *See UNIDENTIFIED ANOMALOUS PHENOMENA*
+
+#### UAS FACILITY MAP (UASFM)
+
+Defined grid squares showing maximum altitudes around airports where the FAA may authorize part 107 sUAS operations without additional safety analysis. The maps should be consulted prior to conducting UAS operations (part 91, part 107 or section 44809) in controlled airspace. The UASFM will aid in determining if the airspace authorization or waivers are necessary. UASFM(s) are charted on the UAS Data Delivery System (UDDS) at the following website address:
+https://faa.maps.arcgis.com/apps/webappviewer/index.html?id=9c2e4406710048e19806ebf6a06754ad.
 
 #### UAS TEST SITE
 
@@ -6876,7 +7998,7 @@ The unmanned aircraft traffic management ecosystem that will allow multiple low 
 
 #### ULTRAHIGH FREQUENCY (UHF)
 
-The frequency band between 300 and 3,000 MHz. The bank of radio frequencies used for military air/ground voice communications. In some instances this may go as low as 225 MHz and still be referred to as UHF.
+The frequency band between 300 and 3,000 MHz. The bank of radio frequencies used for military air/ground voice communications. In some instances this may go as low as 225 MHz and still be referred to as UHF.
 
 #### ULTRALIGHT VEHICLE
 
@@ -6912,9 +8034,21 @@ The Scheduled Time of Arrival (STA) tags, which are still being rescheduled by t
 
 A nongovernment communication facility which may provide airport information at certain airports. Locations and frequencies of UNICOMs are shown on aeronautical charts and publications.
 
-*See CHART SUPPLEMENT*
+*See Chart Supplement*
 
 *Refer to AIM*
+
+#### UNIDENTIFIED ANOMALOUS PHENOMENA (UAP)
+
+For aviation reporting purposes, a UAP may be airborne objects or other detected/observed objects that are not immediately identifiable, such as balloons, aircraft, or natural known phenomena, that demonstrate behaviors that are not readily understood by sensors or observers. A UAP may consist of one or more unidentified anomalous objects and may persist over an extended period of time. The full definition of UAP may be found on the All-Domain Anomaly Resolution Office (AARO) website at https://www.aaro.mil.
+
+#### UNMANNED AIRCRAFT (UA)
+
+A device used or intended to be used for flight that has no onboard pilot. This device can be any type of airplane, helicopter, airship, or powered-lift aircraft. Unmanned free balloons, moored balloons, tethered aircraft, gliders, and unmanned rockets are not considered to be a UA.
+
+#### UNMANNED AIRCRAFT SYSTEM (UAS)
+
+An unmanned aircraft and its associated elements related to safe operations, which may include control stations (ground, ship, or air based), control links, support equipment, payloads, flight termination systems, and launch/recovery equipment. It consists of three elements: unmanned aircraft, control station, and data link.
 
 #### UNPUBLISHED ROUTE
 
@@ -6928,7 +8062,13 @@ A route for which no minimum altitude is published or charted for pilot use. It 
 
 An advisory to pilots indicating the expected level of service of the GPS and/or WAAS may not be available. Pilots must then determine the adequacy of the signal for desired use.
 
+#### UNSERVICEABLE (U/S)
+
 *See OUT OF SERVICE/UNSERVICEABLE*
+
+#### UPLINK
+
+CPDLC message sent from ATC to the flight deck.
 
 #### UPWIND LEG
 
@@ -6953,6 +8093,8 @@ A condition concerning the safety of an aircraft or other vehicle, or of person 
 *See ARMY AVIATION FLIGHT INFORMATION BULLETIN*
 
 #### UTM
+
+*See UAS TRAFFIC MANAGEMENT*
 
 ## V
 
@@ -6984,6 +8126,10 @@ Used by ATC to ascertain an aircraft's direction of takeoff and/or direction of 
 
 *See IFR TAKEOFF MINIMUMS AND DEPARTURE PROCEDURES*
 
+#### VERTICAL NAVIGATION (VNAV)
+
+A function of area navigation (RNAV) equipment which calculates, displays, and provides vertical guidance to a profile or path.
+
 #### VERTICAL SEPARATION
 
 Separation between aircraft expressed in units of vertical distance.
@@ -7006,7 +8152,7 @@ An area of land, water, or a structure used or intended to be used to support th
 
 #### VERY HIGH FREQUENCY (VHF)
 
-The frequency band between 30 and 300 MHz. Portions of this band, 108 to 118 MHz, are used for certain NAVAIDs; 118 to 136 MHz are used for civil air/ground voice communications. Other frequencies in this band are used for purposes not related to air traffic control.
+The frequency band between 30 and 300 MHz. Portions of this band, 108 to 118 MHz, are used for certain NAVAIDs; 118 to 136 MHz are used for civil air/ground voice communications. Other frequencies in this band are used for purposes not related to air traffic control.
 
 #### VERY HIGH FREQUENCY OMNIDIRECTIONAL RANGE STATION
 
@@ -7014,7 +8160,7 @@ The frequency band between 30 and 300 MHz. Portions of this band, 108 to 118 MHz
 
 #### VERY LOW FREQUENCY (VLF)
 
-The frequency band between 3 and 30 kHz.
+The frequency band between 3 and 30 kHz.
 
 #### VFR
 
@@ -7030,6 +8176,12 @@ An aircraft conducting flight in accordance with visual flight rules.
 
 Weather conditions equal to or better than the minimum for flight under visual flight rules. The term may be used as an ATC clearance/instruction only when:
 
+- a. An IFR aircraft requests a climb/descent in VFR conditions.
+- b. The clearance will result in noise abatement benefits where part of the IFR departure route does not conform to an FAA approved noise abatement route or altitude.
+- c. A pilot has requested a practice instrument approach and is not on an IFR flight plan.
+
+Note: All pilots receiving this authorization must comply with the VFR visibility and distance from cloud criteria in 14 CFR part 91. Use of the term does not relieve controllers of their responsibility to separate aircraft in Class B and Class C airspace or TRSAs as required by FAA Order JO 7110.65. When used as an ATC clearance/instruction, the term may be abbreviated “VFR;” e.g., “MAINTAIN VFR,” “CLIMB/DESCEND VFR,” etc.
+
 #### VFR FLIGHT
 
 *See VFR AIRCRAFT*
@@ -7042,9 +8194,26 @@ Routes used by the Department of Defense and associated Reserve and Air Guard un
 
 An advisory provided by a flight service station to a pilot during a preflight or inflight weather briefing that flight under visual flight rules is not recommended. To be given when the current and/or forecast weather conditions are at or below VFR minimums. It does not abrogate the pilot's authority to make his/her own decision.
 
+#### VFR RADAR SERVICE
+
+A national program instituted to extend the radar services provided to instrument flight rules (IFR) aircraft to visual flight rules (VFR) aircraft. The program is divided into four types of service: basic radar service, terminal radar service area (TRSA) service, Class B service and Class C service. The type of service provided at a particular location is contained in the Chart Supplement.
+
+- a. Basic Radar Service– These services are provided for VFR aircraft by all commissioned radar facilities. Basic radar service includes safety alerts, traffic advisories, limited radar vectoring when requested by the pilot, and sequencing at locations where procedures have been established for this purpose and/or when covered by a letter of agreement. The service provides separation from IFR aircraft. The purpose of this service is to ensure a safe and orderly flow of air traffic.
+- b. TRSA Service– This service provides, in addition to basic radar service, sequencing of all IFR and participating VFR aircraft to the primary airport and separation between all participating VFR aircraft. The purpose of this service is to provide separation between all participating VFR aircraft and all IFR aircraft operating within the area defined as a TRSA.
+- c. Class C Service– This service provides, in addition to basic radar service, approved separation between IFR and VFR aircraft, and sequencing of VFR aircraft, and sequencing of VFR arrivals to the primary airport.
+- d. Class B Service– This service provides, in addition to basic radar service, approved separation of aircraft based on IFR, VFR, and/or weight, and sequencing of VFR arrivals to the primary airport(s).
+
+*See CONTROLLED AIRSPACE*
+
+*See TERMINAL RADAR SERVICE AREA*
+
+*Refer to AIM*
+
+*Refer to Chart Supplement U.S.*
+
 #### VFR-ON-TOP-
 
-ATC authorization for an IFR aircraft to operate in VFR conditions at any appropriate VFR altitude (as specified in 14 CFR and as restricted by ATC). A pilot receiving this authorization must comply with the VFR visibility, distance from cloud criteria, and the minimum IFR altitudes specified in 14 CFR part 91. The use of this term does not relieve controllers of their responsibility to separate aircraft in Class B and Class C airspace or TRSAs as required by FAA Order JO 7110.65.
+ATC authorization for an IFR aircraft to operate in VFR conditions at any appropriate VFR altitude (as specified in 14 CFR and as restricted by ATC). A pilot receiving this authorization must comply with the VFR visibility, distance from cloud criteria, and the minimum IFR altitudes specified in 14 CFR part 91. The use of this term does not relieve controllers of their responsibility to separate aircraft in Class B and Class C airspace or TRSAs as required by FAA Order JO 7110.65.
 
 #### VFR TERMINAL AREA CHARTS
 
@@ -7074,6 +8243,14 @@ The ability, as determined by atmospheric conditions and expressed in units of d
 
 *Refer to AIM*
 
+- a. Flight Visibility– The average forward horizontal distance, from the cockpit of an aircraft in flight, at which prominent unlighted objects may be seen and identified by day and prominent lighted objects may be seen and identified by night.
+- b. Ground Visibility– Prevailing horizontal visibility near the earth's surface as reported by the United States National Weather Service or an accredited observer.
+- c. Prevailing Visibility– The greatest horizontal visibility equaled or exceeded throughout at least half the horizon circle which need not necessarily be continuous.
+- d. Runway Visual Range (RVR)– An instrumentally derived value, based on standard calibrations, that represents the horizontal distance a pilot will see down the runway from the approach end. It is based on the sighting of either high intensity runway lights or on the visual contrast of other targets whichever yields the greater visual range. RVR, in contrast to prevailing or runway visibility, is based on what a pilot in a moving aircraft should see looking down the runway. RVR is horizontal visual range, not slant visual range. It is based on the measurement of a transmissometer made near the touchdown point of the instrument runway and is reported in hundreds of feet. RVR, where available, is used in lieu of prevailing visibility in determining minimums for a particular runway.
+  - 1. Touchdown RVR– The RVR visibility readout values obtained from RVR equipment serving the runway touchdown zone.
+  - 2. Mid-RVR– The RVR readout values obtained from RVR equipment located midfield of the runway.
+  - 3. Rollout RVR– The RVR readout values obtained from RVR equipment located nearest the rollout end of the runway.
+
 *See ICAO term FLIGHT VISIBILITY*
 
 *See ICAO term GROUND VISIBILITY*
@@ -7085,6 +8262,10 @@ The ability, as determined by atmospheric conditions and expressed in units of d
 #### VISIBILITY [ICAO]
 
 The ability, as determined by atmospheric conditions and expressed in units of distance, to see and identify prominent unlighted objects by day and prominent lighted objects by night.
+
+- a. Flight Visibility– The visibility forward from the cockpit of an aircraft in flight.
+- b. Ground Visibility– The visibility at an aerodrome as reported by an accredited observer.
+- c. Runway Visual Range [RVR]– The range over which the pilot of an aircraft on the centerline of a runway can see the runway surface markings or the lights delineating the runway or identifying its centerline.
 
 #### VISUAL APPROACH
 
@@ -7156,6 +8337,9 @@ A person who is designated by the remote pilot in command to assist the remote p
 
 A means employed by ATC to separate aircraft in terminal areas and en route airspace in the NAS. There are two ways to effect this separation:
 
+- a. The tower controller sees the aircraft involved and issues instructions, as necessary, to ensure that the aircraft avoid each other.
+- b. A pilot sees the other aircraft involved and upon instructions from the controller provides his/her own separation by maneuvering his/her aircraft as necessary to avoid it. This may involve following another aircraft or keeping it in sight until it is no longer a factor.
+
 *See SEE AND AVOID*
 
 *Refer to 14 CFR part 91*
@@ -7214,7 +8398,7 @@ Circular patterns of air created by the movement of an airfoil through the air w
 
 A ground facility which emits a test signal to check VOR receiver accuracy. Some VOTs are available to the user while airborne, and others are limited to ground use only.
 
-*See CHART SUPPLEMENT*
+*See Chart Supplement*
 
 *Refer to 14 CFR part 91*
 
@@ -7278,11 +8462,28 @@ In aviation weather forecast practice, an expression of hazardous weather condit
 
 Existing radar systems cannot detect turbulence, however, there is a direct correlation between turbulence intensity and precipitation intensity. Controllers must issue all precipitation displayed on their user display systems. When precipitation intensity is not available, controllers will report intensity as UNKNOWN. When precipitation intensity levels are available, they will be described as follows:
 
+- a. LIGHT (< 26 dBZ)
+- b. MODERATE (26 to 40 dBZ)
+- c. HEAVY (> 40 to 50 dBZ)
+- d. EXTREME (> 50 dBZ)
+
 #### WEATHER RECONNAISSANCE AREA (WRA)
 
 A WRA is airspace with defined dimensions and published by Notice to Airmen, which is established to support weather reconnaissance/research flights. Air traffic control services are not provided within WRAs. Only participating weather reconnaissance/research aircraft from the 53rd Weather Reconnaissance Squadron and National Oceanic and Atmospheric Administration Aircraft Operations Center are permitted to operate within a WRA. A WRA may only be established in airspace within U.S. Flight Information Regions outside of U.S. territorial airspace.
 
 #### WHEN ABLE-
+
+- a. In conjunction with ATC instructions, gives the pilot the latitude to delay compliance until a condition or event has been reconciled. Unlike “pilot discretion,” when instructions are prefaced “when able,” the pilot is expected to seek the first opportunity to comply.
+- b. In conjunction with a weather deviation clearance, requires the pilot to determine when he/she is clear of weather, then execute ATC instructions.
+- c. Once a maneuver has been initiated, the pilot is expected to continue until the specifications of the instructions have been met. “When able,” should not be used when expeditious compliance is required.
+
+#### WIDE-AREA AUGMENTATION SYSTEM (WAAS)
+
+The WAAS is a satellite navigation system consisting of the equipment and software which augments the GPS Standard Positioning Service (SPS). The WAAS provides enhanced integrity, accuracy, availability, and continuity over and above GPS SPS. The differential correction function provides improved accuracy required for precision approach.
+
+#### WIDE AREA MULTILATERATION (WAM)
+
+A distributed surveillance technology which may utilize any combination of signals from Air Traffic Control Radar Beacon System (ATCRBS) (Modes A and C) and Mode S transponders, and ADS-B transmissions. Multiple geographically dispersed ground sensors measure the time-of-arrival of the transponder messages. Aircraft position is determined by joint processing of the time-difference-of-arrival (TDOA) measurements computed between a reference and the ground stations' measured time-of-arrival.
 
 #### WILCO-
 
@@ -7305,6 +8506,9 @@ An unplanned abortive maneuver initiated by the pilot in command (PIC) as a resu
 *See VORTICES*
 
 #### WORDS TWICE-
+
+- a. As a request: “Communication is difficult. Please say every phrase twice.”
+- b. As information: “Since communications are difficult, every phrase in this message will be spoken twice.”
 
 #### WS
 

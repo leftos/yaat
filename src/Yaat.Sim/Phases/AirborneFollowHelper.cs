@@ -44,7 +44,7 @@ public static class AirborneFollowHelper
 
     // Runway occupancy time — threshold crossing to clear of the runway — by lead category. The
     // publications give no per-category figure: the only runway-occupancy number in 7110.65 is
-    // the 50 s average that qualifies a runway for 2.5 nm reduced separation (§5-5-4.j.2). These
+    // the 50 s average that qualifies a runway for 2.5 nm reduced separation (§5-5-4.k.2). These
     // are simulation allowances anchored to that centroid — a jet rolls further and slower off
     // the pavement than a light single — used to judge whether the runway will be clear when a
     // following pattern aircraft crosses the threshold (§3-10-3).
@@ -2316,7 +2316,7 @@ public static class AirborneFollowHelper
     /// <summary>
     /// Runway occupancy allowance for a landing lead of the given category: seconds from its
     /// threshold crossing until it is clear of the runway (see the constants' note: a simulation
-    /// allowance anchored to 7110.65 §5-5-4.j.2's 50 s average, not a published per-category
+    /// allowance anchored to 7110.65 §5-5-4.k.2's 50 s average, not a published per-category
     /// value). A follower projects its own threshold crossing at least this long after the
     /// lead's before turning base (§3-10-3).
     /// </summary>

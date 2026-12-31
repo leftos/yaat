@@ -2563,7 +2563,7 @@ public class PilotResponderTests
     public void BuildFrequencyChangeApproved_PilotSignsOff_DoesNotParrotControllerPhrase()
     {
         // Per AIM 4-2-3 ¶3, pilots acknowledge with a sign-off, not a verbatim recital of
-        // "frequency change approved" (which is the controller's phraseology in 7110.65 §7-6-11).
+        // "frequency change approved" (which is the controller's phraseology in 7110.65 §7-6-13).
         AircraftState ac = MakeAircraft("N123AB", isVfr: true);
 
         PilotSpeechText result = PilotResponder.BuildFrequencyChangeApproved(ac, PilotSpeechContext.Canonical);

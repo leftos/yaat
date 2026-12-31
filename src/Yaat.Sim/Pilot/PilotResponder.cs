@@ -1043,7 +1043,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// An airborne FOLLOW drops or resumes the route to trail the named aircraft, so the readback is the bare
-    /// element "follow the traffic" (7110.65 §7-6-7.a "FOLLOW (description)"; also §3-8-1, tower sequencing; the
+    /// element "follow the traffic" (7110.65 §7-6-9.a "FOLLOW (description)"; also §3-8-1, tower sequencing; the
     /// same wording the ground form uses). FOLLOWF (force) parses to this same command, so it reads back alike.
     /// Like every follow call the pilot identifies the leader by position, never by callsign
     /// (docs/pilot-phraseology.md), so the target survives only in the RPO form; a bare FOLLOW names no traffic
@@ -2623,7 +2623,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// Pilot acknowledgement for the controller's FCA (frequency change approved) dismissal.
-    /// "Frequency change approved" is the controller phraseology per FAA 7110.65 §7-6-11; pilots
+    /// "Frequency change approved" is the controller phraseology per FAA 7110.65 §7-6-13; pilots
     /// don't recite it verbatim. Real readback (per AIM 4-2-3 ¶3) is a sign-off:
     /// <c>"[N123AB] november one two three alpha bravo, good day."</c>
     /// </summary>

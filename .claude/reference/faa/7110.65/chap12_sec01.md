@@ -16,28 +16,28 @@ NOTE-
 
 #### 12-1-2. AIRSPACE CLASSIFICATION
 
-1. **Class A airspace.**Controlled airspace within which only IFR flights are permitted. Airspace designated from the base of all controlled high level airspace up to and including FL 600.
-2. **Class B airspace.**Controlled airspace within which only IFR and Controlled VFR (CVFR) flights are permitted. Includes all controlled low level airspace above 12,500 feet ASL or at and above the minimum en route IFR altitude, (whichever is higher) up to but not including 18,000 feet ASL. ATC procedures pertinent to IFR flights must be applied to CVFR aircraft.
+- a. **Class A airspace.** Controlled airspace within which only IFR flights are permitted. Airspace designated from the base of all controlled high level airspace up to and including FL 600.
+- b. **Class B airspace.** Controlled airspace within which only IFR and Controlled VFR (CVFR) flights are permitted. Includes all controlled low level airspace above 12,500 feet ASL or at and above the minimum en route IFR altitude, (whichever is higher) up to but not including 18,000 feet ASL. ATC procedures pertinent to IFR flights must be applied to CVFR aircraft.
 
-   NOTE-
+  NOTE-
 
-   The CVFR pilot is responsible to maintain VFR flight and visual reference to the ground at all times.
-3. **Class C airspace.**Controlled airspace within which both IFR and VFR flights are permitted, but VFR flights require a clearance from ATC to enter.
-4. **Class D airspace.**Controlled airspace within which both IFR and VFR flights are permitted, but VFR flights do not require a clearance from ATC to enter, however, they must establish two-way communications with the appropriate ATC agency prior to entering the airspace.
-5. **Class E airspace.**Airspace within which both IFR and VFR flights are permitted, but for VFR flight there are no special requirements.
-6. **Class F airspace.**Airspace of defined dimensions within which activities must be confined because of their nature, or within which limitations are imposed upon aircraft operations that are not a part of those activities, or both. Special use airspace may be classified as Class F advisory or Class F restricted.
-7. **Class G airspace.**Uncontrolled airspace within which ATC has neither the authority nor responsibility for exercising control over air traffic.
+  The CVFR pilot is responsible to maintain VFR flight and visual reference to the ground at all times.
+- c. **Class C airspace.** Controlled airspace within which both IFR and VFR flights are permitted, but VFR flights require a clearance from ATC to enter.
+- d. **Class D airspace.** Controlled airspace within which both IFR and VFR flights are permitted, but VFR flights do not require a clearance from ATC to enter, however, they must establish two-way communications with the appropriate ATC agency prior to entering the airspace.
+- e. **Class E airspace.** Airspace within which both IFR and VFR flights are permitted, but for VFR flight there are no special requirements.
+- f. **Class F airspace.** Airspace of defined dimensions within which activities must be confined because of their nature, or within which limitations are imposed upon aircraft operations that are not a part of those activities, or both. Special use airspace may be classified as Class F advisory or Class F restricted.
+- g. **Class G airspace.** Uncontrolled airspace within which ATC has neither the authority nor responsibility for exercising control over air traffic.
 
 #### 12-1-3. ONE THOUSAND-ON-TOP
 
 Clear an aircraft to maintain “at least 1,000 feet‐on‐top” in lieu of “VFR‐on‐top,” provided:
 
-1. The pilot requests it.
+- a. The pilot requests it.
 
-   NOTE-
+  NOTE-
 
-   It is the pilot's responsibility to ensure that the requested operation can be conducted at least 1,000 feet above all cloud, haze, smoke, or other formation, with a flight visibility of 3 miles or more. A pilot's request can be considered as confirmation that conditions are adequate.
-2. The pilot will not operate within Class A or Class B airspace.
+  It is the pilot's responsibility to ensure that the requested operation can be conducted at least 1,000 feet above all cloud, haze, smoke, or other formation, with a flight visibility of 3 miles or more. A pilot's request can be considered as confirmation that conditions are adequate.
+- b. The pilot will not operate within Class A or Class B airspace.
 
 #### 12-1-4. SEPARATION
 
@@ -61,10 +61,10 @@ NOTE-
 
 Pilots do not have to be IFR qualified to fly SVFR at night, nor does the aircraft have to be equipped for IFR flight.
 
-1. Within a control zone where there is an airport controller on duty, approve or refuse a pilot's request for SVFR on the basis of current or anticipated IFR traffic only. If approved, specify the period of time during which SVFR flight is permitted.
-2. Within a control zone where there is no airport controller on duty, authorize or refuse an aircraft's request for SVFR on the basis of:
-   1. Current or anticipated IFR traffic, and
-   2. Official ceiling and visibility reports.
-3. Canadian SVFR weather minimums for:
-   1. Aircraft other than helicopters. Flight visibility (ground visibility when reported) 1 mile.
-   2. Helicopters. Flight visibility (ground visibility when available) 1/2 mile.
+- a. Within a control zone where there is an airport controller on duty, approve or refuse a pilot's request for SVFR on the basis of current or anticipated IFR traffic only. If approved, specify the period of time during which SVFR flight is permitted.
+- b. Within a control zone where there is no airport controller on duty, authorize or refuse an aircraft's request for SVFR on the basis of:
+  - 1. Current or anticipated IFR traffic, and
+  - 2. Official ceiling and visibility reports.
+- c. Canadian SVFR weather minimums for:
+  - 1. Aircraft other than helicopters. Flight visibility (ground visibility when reported) 1 mile.
+  - 2. Helicopters. Flight visibility (ground visibility when available) 1/2 mile.

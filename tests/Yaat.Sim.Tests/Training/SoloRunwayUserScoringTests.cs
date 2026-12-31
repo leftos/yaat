@@ -661,7 +661,7 @@ public class SoloRunwayUserScoringTests
         // A snapshot restore (Reset clears _previousStates) makes the next Evaluate the first observation of every
         // aircraft. A low approach already past the threshold at that instant must seed a Landing operation — exactly as
         // the live cross-tick path records one (IsLandingOption folds LowApproachPhase into IsArrivalApproach) and as a
-        // seeded touch-and-go or stop-and-go does — so the §5-5-4(h) CWT spacing for a following lighter arrival is judged
+        // seeded touch-and-go or stop-and-go does — so the §5-5-4(i) CWT spacing for a following lighter arrival is judged
         // after a restore just as it is live. 3-10-3.a: an arriving aircraft crossing the landing threshold is a landing op.
         RunwayInfo runway = Runway("OAK", "28R");
 

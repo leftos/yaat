@@ -25,6 +25,7 @@
 - Menus, buttons, tooltips and errors read in one style: sentence case, one name for each thing, and errors that say why and what to do.
 - "Take control" of an aircraft is now "Assign self as RPO", and the map menu's "Hold at…" is now "Left 360s at…" or "Right 360s at…".
 - Delete and clear questions name their action on the button, and a grayed button says what it needs.
+- Solo training findings cite the current FAA Order JO 7110.65CC, in force since December 24, 2026.
 
 ### Fixed
 

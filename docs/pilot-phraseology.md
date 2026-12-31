@@ -360,7 +360,7 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   `FOLLOWG` reads back `follow the traffic` and `GIVEWAY` `behind the traffic` (7110.65 §3-7-2.a FOLLOW / BEHIND (traffic)), built directly in `VerbalizeForReadback` (`BuildFollowGroundClause`, `BuildGiveWayClause`); their `RpoTerminal` names the traffic (`follow N2468K`, `behind UAL456`), never by type and with no position.
 
-  An airborne `FOLLOW` reads back `follow the traffic` too (7110.65 §7-6-7.a "FOLLOW (description)"; also tower sequencing, §3-8-1), built directly as `BuildFollowAirborneClause`; its `RpoTerminal` is `follow N2468K`, or plain `follow the traffic` for a bare `FOLLOW` that names no traffic.
+  An airborne `FOLLOW` reads back `follow the traffic` too (7110.65 §7-6-9.a "FOLLOW (description)"; also tower sequencing, §3-8-1), built directly as `BuildFollowAirborneClause`; its `RpoTerminal` is `follow N2468K`, or plain `follow the traffic` for a bare `FOLLOW` that names no traffic.
 
   An airborne FOLLOW is accepted only after the pilot has reported the traffic in sight, so the readback does not restate it. The spoken form takes the `FollowTrafficAirborne` rows: a quiet "we'll follow the traffic" and a busy "following the traffic, {cs}", while `FOLLOWG` and `GIVEWAY` stay canonical, so a busy airborne follow and a ground one word it differently.
 

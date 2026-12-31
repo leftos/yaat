@@ -8,45 +8,45 @@
 
 As used in this order:
 
-1. “Must” means a procedure is mandatory.
-2. “Must not” means a procedure is prohibited.
-3. “Should” means a procedure is recommended.
-4. “May” or “need not” means a procedure is optional.
-5. “Will” means futurity, not a requirement for the application of a procedure.
-6. Singular words include the plural.
-7. Plural words include the singular.
-8. “Aircraft” means the airframe, crew members, or both.
-9. “Approved separation” means separation in accordance with the applicable minima in this order.
-10. “Altitude” means indicated altitude mean sea level (MSL), flight level (FL), or both.
-11. “Miles” means nautical miles unless otherwise specified, and means statute miles in conjunction with visibility.
-12. “Course,” “bearing,” “azimuth,” “heading,” and “wind direction” information must always be magnetic unless specifically stated otherwise.
-13. “Time” when used for ATC operational activities, is the hour and the minute in Coordinated Universal Time (UTC). Change to the next minute is made at the minute plus 30 seconds, except time checks are given to the nearest quarter minute.
-14. “Runway” means the runway used by aircraft and, unless otherwise specified, does not include helipads and/or their accompanying takeoff/landing courses. (See Pilot/Controller Glossary terms – Runway and Helipad.)
-15. Flight operations in accordance with the options of “due regard” or “operational” have the following requirements:
-    1. Obligates the authorized state aircraft commander to:
-       1. Separate his/her aircraft from all other air traffic; and
-       2. Assure that an appropriate monitoring agency assumes responsibility for search and rescue actions; and
-       3. Operate under at least one of the following conditions:
-          1. In visual meteorological conditions (VMC); or
-          2. Within an area that is covered by an ATC surveillance source and in communications with ATC, or within surveillance source service volume and radio communications range of a facility, Department of Homeland Security or DoD unit capable of providing the pilot assistance to operate with due regard to other aircraft; or
-          3. Be equipped with airborne radar that is sufficient to provide separation between his/her aircraft and any other aircraft he/she may be controlling and other aircraft; or
-          4. Operate within Class G airspace.
-    2. An understanding between the pilot and controller regarding the intent of the pilot and the status of the flight should be reached before the aircraft leaves ATC frequency.
+- a. “Must” means a procedure is mandatory.
+- b. “Must not” means a procedure is prohibited.
+- c. “Should” means a procedure is recommended.
+- d. “May” or “need not” means a procedure is optional.
+- e. “Will” means futurity, not a requirement for the application of a procedure.
+- f. Singular words include the plural.
+- g. Plural words include the singular.
+- h. “Aircraft” means the airframe, crew members, or both.
+- i. “Approved separation” means separation in accordance with the applicable minima in this order.
+- j. “Altitude” means indicated altitude mean sea level (MSL), flight level (FL), or both.
+- k. “Miles” means nautical miles unless otherwise specified, and means statute miles in conjunction with visibility.
+- l. “Course,” “bearing,” “azimuth,” “heading,” and “wind direction” information must always be magnetic unless specifically stated otherwise.
+- m. “Time” when used for ATC operational activities, is the hour and the minute in Coordinated Universal Time (UTC). Change to the next minute is made at the minute plus 30 seconds, except time checks are given to the nearest quarter minute.
+- n. “Runway” means the runway used by aircraft and, unless otherwise specified, does not include helipads and/or their accompanying takeoff/landing courses. (See Pilot/Controller Glossary terms – Runway and Helipad.)
+- o. Flight operations in accordance with the options of “due regard” or “operational” have the following requirements:
+  - 1. Obligates the authorized state aircraft commander to:
+    - (a) Separate his/her aircraft from all other air traffic; and
+    - (b) Assure that an appropriate monitoring agency assumes responsibility for search and rescue actions; and
+    - (c) Operate under at least one of the following conditions:
+      - (1) In visual meteorological conditions (VMC); or
+      - (2) Within an area that is covered by an ATC surveillance source and in communications with ATC, or within surveillance source service volume and radio communications range of a facility, Department of Homeland Security or DoD unit capable of providing the pilot assistance to operate with due regard to other aircraft; or
+      - (3) Be equipped with airborne radar that is sufficient to provide separation between his/her aircraft and any other aircraft he/she may be controlling and other aircraft; or
+      - (4) Operate within Class G airspace.
+  - 2. An understanding between the pilot and controller regarding the intent of the pilot and the status of the flight should be reached before the aircraft leaves ATC frequency.
 
-       NOTE-
+    NOTE-
 
-       1. A pilot's use of the phrase “Going Tactical” does not indicate “Due Regard.”
-       2. The above conditions provide for a level of safety equivalent to that normally given by International Civil Aviation Organization (ICAO) ATC agencies and fulfills U.S. Government obligations under Article 3, paragraph d, of the Chicago Convention of 1944, which stipulates there must be “due regard for the safety of navigation of civil aircraft” when flight is not being conducted under ICAO flight procedures.
+    - 1. A pilot's use of the phrase “Going Tactical” does not indicate “Due Regard.”
+    - 2. The above conditions provide for a level of safety equivalent to that normally given by International Civil Aviation Organization (ICAO) ATC agencies and fulfills U.S. Government obligations under Article 3, paragraph d, of the Chicago Convention of 1944, which stipulates there must be “due regard for the safety of navigation of civil aircraft” when flight is not being conducted under ICAO flight procedures.
 
 
-       REFERENCE-
+    REFERENCE-
 
-       DoD Instruction (DoDI) 4540.1, Enclosure 3, Para 3c(1)(c).
-       DoD Flight Information Publication (FLIP), Section 8-6c(1).
-16. “CFR” means Code of Federal Regulations.
+    DoD Instruction (DoDI) 4540.1, Enclosure 3, Para 3c(1)(c).
+    DoD Flight Information Publication (FLIP), Section 8-6c(1).
+- p. “CFR” means Code of Federal Regulations.
 
-    FIG 1-2-1
-    Divergence
+  FIG 1-2-1
+  Divergence
 
 #### 1-2-2. COURSE DEFINITIONS
 
@@ -56,9 +56,9 @@ NOTE-
 
 The term “protected airspace,” as used in this paragraph, is the airspace equal to one half the required applicable lateral separation on either side of an aircraft along its projected flight path. If the protected airspace of two aircraft does not overlap, applicable lateral separation is ensured.
 
-1. *SAME COURSES* are courses whose protected airspaces are coincident, overlap, or intersect and whose angular difference is less than 45 degrees. (See [FIG 1-2-1](#k?982atc).)
-2. *CROSSING COURSES* are intersecting courses whose angular difference is 45 through 135 degrees inclusive. (See [FIG 1-2-1](#k?982atc).)
-3. *OPPOSITE/RECIPROCAL COURSES* are courses whose protected airspaces are coincident, overlap, or intersect and whose angular difference is greater than 135 degrees through 180 degrees inclusive. (See [FIG 1-2-1](#k?982atc).)
+- a. *SAME COURSES* are courses whose protected airspaces are coincident, overlap, or intersect and whose angular difference is less than 45 degrees. (See FIG 1-2-1.)
+- b. *CROSSING COURSES* are intersecting courses whose angular difference is 45 through 135 degrees inclusive. (See FIG 1-2-1.)
+- c. *OPPOSITE/RECIPROCAL COURSES* are courses whose protected airspaces are coincident, overlap, or intersect and whose angular difference is greater than 135 degrees through 180 degrees inclusive. (See FIG 1-2-1.)
 
 #### 1-2-3. NOTES
 
@@ -72,30 +72,30 @@ As used in this order, references direct attention to an additional or supportin
 
 Revised, reprinted, or new pages are marked as follows:
 
-1. The change number and the effective date are printed on each revised or additional page.
-2. A page that does not require a change is reprinted in its original form.
-3. Bold vertical lines in the margin of changed pages indicate the location of substantive revisions to the order. Bold vertical lines adjacent to the title of a chapter, section, or paragraph means that extensive changes have been made to that chapter, section, or paragraph.
-4. Paragraphs/sections annotated with *EN ROUTE, OCEANIC,* or TERMINAL are only to be applied by the designated type facility. When they are not so designated, the paragraphs/sections apply to all types of facilities (en route, oceanic, and terminal).
-5. The annotation, *USAF* for the U.S. Air Force, *USN* for the U.S. Navy, and *USA* for the U.S. Army denotes that the procedure immediately following the annotation applies only to the designated service.
+- a. The change number and the effective date are printed on each revised or additional page.
+- b. A page that does not require a change is reprinted in its original form.
+- c. Bold vertical lines in the margin of changed pages indicate the location of substantive revisions to the order. Bold vertical lines adjacent to the title of a chapter, section, or paragraph means that extensive changes have been made to that chapter, section, or paragraph.
+- d. Sections, paragraphs, subparagraphs, and sentences annotated with *EN ROUTE, OCEANIC,* or *TERMINAL* are only to be applied by the designated type facility. When they are not so designated, they apply to all types of facilities (en route, oceanic, and terminal).
+- e. The annotation, *USAF* for the U.S. Air Force, *USN* for the U.S. Navy, and *USA* for the U.S. Army denotes that the procedure immediately following the annotation applies only to the designated service.
 
-   REFERENCE-
+  REFERENCE-
 
-   FAA Order JO 7110.65, Para [2-1-12](./chap2_section_1.html#OUIaaJACK), Military Procedures.
-6. **WAKE TURBULENCE APPLICATION** inserted within a paragraph means that the remaining information in the paragraph requires the application of wake turbulence procedures.
-7. The annotation ***PHRASEOLOGY*** denotes the prescribed words and/or phrases to be used in communications.
+  FAA Order JO 7110.65, Para [2-1-12](chap02_sec01.md), Military Procedures.
+- f. **WAKE TURBULENCE APPLICATION** inserted within a paragraph means that the remaining information in the paragraph requires the application of wake turbulence procedures.
+- g. The annotation ***PHRASEOLOGY*** denotes the prescribed words and/or phrases to be used in communications.
 
-   NOTE-
+  NOTE-
 
-   Controllers may, after first using the prescribed phraseology for a specific procedure, rephrase the message to ensure the content is understood. Good judgment must be exercised when using nonstandard phraseology.
-8. The annotation ***EXAMPLE*** provides a sample of the way the prescribed phraseology associated with the preceding paragraph(s) will be used. If the preceding paragraph(s) does (do) not include specific prescribed phraseology, the ***EXAMPLE*** merely denotes suggested words and/or phrases that may be used in communications.
+  Controllers may, after first using the prescribed phraseology for a specific procedure, rephrase the message to ensure the content is understood. Good judgment must be exercised when using nonstandard phraseology.
+- h. The annotation ***EXAMPLE*** provides a sample of the way the prescribed phraseology associated with the preceding paragraph(s) will be used. If the preceding paragraph(s) does (do) not include specific prescribed phraseology, the ***EXAMPLE*** merely denotes suggested words and/or phrases that may be used in communications.
 
-   NOTE-
+  NOTE-
 
-   The use of the exact text contained in an example not preceded with specific prescribed phraseology is not mandatory. However, the words and/or phrases are expected, to the extent practical, to approximate those used in the example.
+  The use of the exact text contained in an example not preceded with specific prescribed phraseology is not mandatory. However, the words and/or phrases are expected, to the extent practical, to approximate those used in the example.
 
 #### 1-2-6. ABBREVIATIONS
 
-As used in this order, the abbreviations listed below have the following meanings indicated. (See [TBL 1-2-1](#GAA370atc).)
+As used in this order, the abbreviations listed below have the following meanings indicated. (See [TBL 1-2-1](chap01_sec02.md).)
 
 ***TBL 1-2-1*
 FAA Order JO 7110.65 Abbreviations**
@@ -132,7 +132,6 @@ FAA Order JO 7110.65 Abbreviations**
 | AMB | Ambiguity-A disparity greater than a locally adapted distance exists between the position declared for a target by STARS and another facility's computer declared position during interfacility handoff |
 | AMVER | Automated Mutual Assistance Vessel Rescue System |
 | ANG | Air National Guard |
-| **Abbreviation** | **Meaning** |
 | APR | ATC preferred route |
 | APREQ | Approval Request |
 | ARAC | Army Radar Approach Control facility (US Army) |
@@ -142,7 +141,7 @@ FAA Order JO 7110.65 Abbreviations**
 | ARTCC | Air Route Traffic Control Center |
 | ASD | Aircraft Situation Display |
 | ASDE | Airport surface detection equipment |
-| ASDE-X | Airport Surface Detection Equipment System - Model X |  |
+| ASDE-X | Airport Surface Detection Equipment System - Model X |
 | ASF | Airport Stream Filters |
 | ASOS | Automated Surface Observing System |
 | ASR | Airport surveillance radar |
@@ -163,11 +162,10 @@ FAA Order JO 7110.65 Abbreviations**
 | CARCAH | Chief, Aerial Reconnaissance Coordination, All Hurricanes |
 | CARF | Central Altitude Reservation Function |
 | CAT | Clear air turbulence |
+| CCF | Combined Control Facility |
 | CDT | Controlled departure time |
 | CEP | Central East Pacific |
-| CERAP | Combined Center/RAPCON |
 | CFR | Code of Federal Regulations |
-| **Abbreviation** | **Meaning** |
 | CFR | Call for Release |
 | CIC | Controller-in-Charge |
 | CNS | Continuous |
@@ -209,7 +207,6 @@ FAA Order JO 7110.65 Abbreviations**
 | ERT | Embedded route text |
 | ETA | Estimated time of arrival |
 | FAA | Federal Aviation Administration |
-| **Abbreviation** | **Meaning** |
 | FANS | Future Air Navigation System |
 | FDB | Full Data Block |
 | FDIO | Flight Data Input/Output |
@@ -226,7 +223,7 @@ FAA Order JO 7110.65 Abbreviations**
 | GNSS | Global Navigation Satellite System |
 | GPD | Graphics Plan Display |
 | GPS | Global Positioning System |
-| GS | Ground stop |  |
+| GS | Ground stop |
 | HF/RO | High Frequency/Radio Operator |
 | HIRL | High intensity runway lights |
 | IAFDOF | Inappropriate Altitude for Direction of Flight |
@@ -235,7 +232,6 @@ FAA Order JO 7110.65 Abbreviations**
 | IDENT | Aircraft identification |
 | IDS | Information Display System |
 | IFR | Instrument flight rules |
-| IFSS | International Flight Service Station |
 | ILS | Instrument Landing System |
 | INCERFA | Uncertainty Phase code (Alerting Service) |
 | INREQ | Information request |
@@ -251,7 +247,6 @@ FAA Order JO 7110.65 Abbreviations**
 | LLWAS NE | Low Level Wind Shear Alert System Network Expansion |
 | LLWAS-RS | Low Level Wind Shear Alert System Relocation/Sustainment |
 | L/MF | Low/medium frequency |
-| **Abbreviation** | **Meaning** |
 | LORAN | Long Range Navigation System |
 | Mach | Mach number |
 | MALS | Medium Intensity Approach Light System |
@@ -290,7 +285,6 @@ FAA Order JO 7110.65 Abbreviations**
 | NOAA | National Oceanic and Atmospheric Administration |
 | NOPAC | North Pacific |
 | NORAD | North American Aerospace Defense Command |
-| **Abbreviation** | **Meaning** |
 | NOS | National Ocean Service |
 | NOTAM | Notice to Airmen |
 | NOWGT | No weight. The weight class or wake category has not been determined |
@@ -310,7 +304,7 @@ FAA Order JO 7110.65 Abbreviations**
 | PAR | Precision approach radar |
 | PBCT | Proposed boundary crossing time |
 | P/CG | Pilot/Controller Glossary |
-| PDC | Pre‐Departure Clearance |  |
+| PDC | Pre‐Departure Clearance |
 | PID | Pilot initiated downlink |
 | PIREP | Pilot Weather Report |
 | PPI | Plan position indicator |
@@ -328,7 +322,6 @@ FAA Order JO 7110.65 Abbreviations**
 | REIL | Runway end identifier lights |
 | RF | Radius-to-Fix |
 | RNAV | Area navigation |
-| **Abbreviation** | **Meaning** |
 | RNP | Required Navigation Performance |
 | RTQC | Real-Time Quality Control |
 | RVR | Runway visual range |
@@ -362,7 +355,6 @@ FAA Order JO 7110.65 Abbreviations**
 | TCDD | Tower cab digital display |
 | TDLS | Terminal Data Link System |
 | TDW | Tower display workstation |
-| **Abbreviation** | **Meaning** |
 | TDWR | Terminal Doppler Weather Radar |
 | TDZL | Touchdown Zone Light System |
 | TF | Track‐to‐Fix |
@@ -379,7 +371,7 @@ FAA Order JO 7110.65 Abbreviations**
 | USAF | United States Air Force |
 | USN | United States Navy |
 | UTC | Coordinated universal time |
-| UTM | Unsuccessful transmission message |  |
+| UTM | Unsuccessful transmission message |
 | UUA | Urgent pilot weather report |
 | VCI | Voice Communication Indicator |
 | VFR | Visual flight rules |

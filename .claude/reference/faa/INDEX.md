@@ -4,7 +4,7 @@ Offline markdown reference for aviation simulation.
 
 ## Publications
 
-- [FAA Order JO 7110.65 - Air Traffic Control](7110.65/INDEX.md)
+- [FAA Order JO 7110.65 - Air Traffic Control](7110.65/INDEX.md): JO 7110.65CC, effective December 24, 2026, with its [Explanation of Changes](7110.65/explanation_of_changes.md) and the [Pilot/Controller Glossary](7110.65/pcg.md)
 - [Aeronautical Information Manual (AIM)](aim/INDEX.md)
 - [AC 90-66C - Non-Towered Airport Flight Operations](ac-90-66c/README.md)
 - [AC 91-79B - Aircraft Landing Performance and Runway Excursion Mitigation](ac-91-79b/README.md)
@@ -25,7 +25,7 @@ Offline markdown reference for aviation simulation.
 
 ## Source
 
-- 7110.65: https://www.faa.gov/air_traffic/publications/atpubs/atc_html/
+- 7110.65: https://www.faa.gov/air_traffic/publications/atpubs/atc_html/, the glossary https://www.faa.gov/air_traffic/publications/atpubs/pcg_html/. `uv run tools/refresh-faa-7110.py --check` tells whether the FAA has a newer edition (exit 10); `uv run tools/refresh-faa-7110.py --cache .tmp/faa-<edition>`, with an empty cache folder, fetches and converts it. Then correct the edition named above, and the citations of paragraphs that moved.
 - AIM: https://www.faa.gov/air_traffic/publications/atpubs/aim_html/
 - AC 90-66C: https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_90-66C.pdf
 - AC 91-79B: https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-79B_FAA.pdf

@@ -20,24 +20,24 @@ If an aircraft is dumping fuel in IFR conditions, assign an altitude at least 2,
 
 Separate known aircraft from the aircraft dumping fuel as follows:
 
-1. IFR aircraft by one of the following:
-   1. *1,000 feet* above it; or in accordance with paragraph [4-5-1](./chap4_section_5.html#qGM230JACK), Vertical Separation Minima, whichever is greater.
-   2. *2,000 feet* below it.
-   3. *5 miles* radar.
-   4. *5 miles* laterally.
-2. VFR radar‐identified aircraft by *5 miles* and in accordance with paragraph [5-6-1](./chap5_section_6.html#KRI168JACK), Application.
+- a. IFR aircraft by one of the following:
+  - 1. *1,000 feet* above it; or in accordance with paragraph [4-5-1](chap04_sec05.md), Vertical Separation Minima, whichever is greater.
+  - 2. *2,000 feet* below it.
+  - 3. *5 miles* radar.
+  - 4. *5 miles* laterally.
+- b. VFR radar‐identified aircraft by *5 miles* and in accordance with paragraph [5-6-1](chap05_sec06.md), Application.
 
 #### 9-4-5. INFORMATION DISSEMINATION
 
-1. If you are in contact with an aircraft when it starts dumping fuel, inform other controllers and facilities which might be concerned. Facilities concerned must broadcast an advisory on appropriate radio frequencies at 3-minute intervals until the dumping stops.
+- a. If you are in contact with an aircraft when it starts dumping fuel, inform other controllers and facilities which might be concerned. Facilities concerned must broadcast an advisory on appropriate radio frequencies at 3-minute intervals until the dumping stops.
 
-   PHRASEOLOGY-
+  PHRASEOLOGY-
 
-   ATTENTION ALL AIRCRAFT.
-   FUEL DUMPING IN PROGRESS OVER (location) AT (altitude) BY (type aircraft) (flight direction).
-2. Broadcast a terminating advisory when the fuel dumping operation is completed.
+  ATTENTION ALL AIRCRAFT.
+  FUEL DUMPING IN PROGRESS OVER (location) AT (altitude) BY (type aircraft) (flight direction).
+- b. Broadcast a terminating advisory when the fuel dumping operation is completed.
 
-   PHRASEOLOGY-
+  PHRASEOLOGY-
 
-   ATTENTION ALL AIRCRAFT.
-   FUEL DUMPING OVER (location) TERMINATED.
+  ATTENTION ALL AIRCRAFT.
+  FUEL DUMPING OVER (location) TERMINATED.

@@ -309,7 +309,7 @@ count (helicopters → I), defaulting to III.
 - Departure wake interval (`TryResolveDepartureWakeRequirement`) — `§3-9-6(f)/(g)` same/parallel, `§3-9-7(a)`
   intersection-departure, in seconds (120/180/240). Satisfied by elapsed time **or** the directly-behind CWT distance
   (`RequiredDirectlyBehindWakeNm`).
-- Approach wake spacing (`CreateApproachWakeViolations`) — `§5-5-4(h)`, distance in NM from
+- Approach wake spacing (`CreateApproachWakeViolations`) — `§5-5-4(i)`, distance in NM from
   `RequiredApproachWakeNm`, for same-runway or close-parallel (<2,500 ft) arrivals.
 - Projected-flight-path wake (`TryResolveProjectedFlightPathWakeRequirement`) — `§3-9-8(a)(4)` /
   `§3-9-9(a)(3)` / `§3-10-4(a)(3)`, seconds from `RequiredProjectedFlightPathWakeSeconds`.

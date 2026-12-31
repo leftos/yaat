@@ -3004,7 +3004,7 @@ public sealed class SoloTrainingEvaluator
                         succeeding,
                         SameRunwayRule.ApproachWakeSpacing,
                         "Approach wake spacing",
-                        "7110.65 §5-5-4(h)",
+                        "7110.65 §5-5-4(i)",
                         $"{relationText}: {requiredNm.Value:N0} NM CWT spacing by Table 5-5-2.",
                         null,
                         requiredNm,
@@ -3133,7 +3133,7 @@ public sealed class SoloTrainingEvaluator
                     }
 
                     var succeeding = RunwayOperation.FromState(OperationKind.Landing, succeedingState, scenarioElapsedSeconds);
-                    string ruleReference = "7110.65 §5-5-4(h)";
+                    string ruleReference = "7110.65 §5-5-4(i)";
                     // Anchor the Id on the preceding landing's stable trigger time, not the current tick.
                     // succeeding is fabricated fresh each tick from a live approach state, so its
                     // TriggeredAtSeconds is scenarioElapsedSeconds; using it (as the sibling departure/

@@ -307,7 +307,7 @@ public class NimiRadarVectorsSidTests
     // -------------------------------------------------------------------------
     // RV SID heading-hold release semantics
     //
-    // Track ownership ≠ comms (FAA 7110.65 §7-6-11). An auto-track or HOO does
+    // Track ownership ≠ comms (FAA 7110.65 §7-6-13). An auto-track or HOO does
     // not put the pilot on departure's frequency, so the RV SID heading hold
     // must NOT release until the controller actually issues CT/FCA (which tunes the
     // pilot away from the student, AircraftState.IsTunedAwayFrom). Until then the aircraft must hold
