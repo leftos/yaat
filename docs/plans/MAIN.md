@@ -70,8 +70,6 @@
   - [ ] YAAT-4430 AI Clearance Delivery issues IFR clearances and VFR departure instructions · ships when ready
   - [ ] YAAT-4467 Shared AI core step 9: push holds and the rest of the pushback rule move
   - [ ] YAAT-4473 Shared AI core step 14: the request queue, the Ground brain and save and restore move, and the border closes
-  - [ ] YAAT-4664 AI Ground hears a refusal that comes at the end of a command run delay · release vNext
-  - [ ] YAAT-4665 An aircraft AI Ground has given up on is told to stand by, and stays flagged for the RPO · release vNext
   - [ ] YAAT-4666 An arrival AI Ground has given up on is taxied clear of the runway exit before it is told to stand by · release vNext
   - [ ] YAAT-4487 Live traffic records its takeoffs, so wake behind it is timed
   - [ ] YAAT-4493 AI Ground says which way a push faces, by compass direction (PUSH TE FACE S)
@@ -331,7 +329,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (24/52 done)
+### 1 Defects (25/52 done)
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK · release vNext+1
 - [ ] YAAT-4315 Cause: Hold-short stop and fouling judged by nose only, centre, or different bars · release vNext+1
   - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
@@ -378,7 +376,6 @@
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
   - [ ] YAAT-4564 A taxi route that passes one hold line twice holds short there the second time · release vNext
-    - [ ] YAAT-4633 A crossing is under way until the tail is past the far line, and a repeated TAXI names it · release vNext
     - [ ] YAAT-4634 Runway occupancy, situation flags and lead-ins know which pass of a hold line binds · release vNext
     - [ ] YAAT-4635 The Ground View orders crossing variants by pass, and GetHoldShortAt is removed · release vNext
   - [ ] YAAT-4565 CROSS clears only the next crossing of the runway it names · release vNext
@@ -1008,7 +1005,7 @@
   - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
   - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample
 
-### 2 Refinements and rulings (21/50 done)
+### 2 Refinements and rulings (22/53 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1034,6 +1031,8 @@
   - [ ] YAAT-4175 Same-edge head-on: the path that leaves the shared edge first goes
 - [ ] YAAT-4158 Unstarted repositioning tow waits for a routed taxier instead of the callsign tie-break
 - [ ] YAAT-4247 Investigate PUSH for a taxiing aircraft: a tug arrives and pushes it back along the taxiway · release vNext
+  - [ ] YAAT-4673 PUSHP takes apart two aircraft stopped nose to nose on a taxiway · release vNext
+  - [ ] YAAT-4674 PUSHP for a taxiing aircraft: a solo student's score pays for it, and the ground view offers it · release vNext
 - [ ] YAAT-3391 PUSHP: refuse a too-sharp turn and a search-limit miss with their own reasons, not "A ends before we clear X" (sub-issue of YAAT-4381)
 - [ ] YAAT-3755 PUSHP on a densely drawn curve: the all-stub fallback chord can end the tow ~30° off the centreline (sub-issue of YAAT-4381)
 - [ ] YAAT-2113 Catch a hold-short stub swallowed by a later push sample (sub-issue of YAAT-4384)
@@ -1495,6 +1494,11 @@
 - [ ] YAAT-1594 Context decoder: a wake-turbulence advisory's trailing heavy may read as the addressee · release vNext+1
 - [ ] YAAT-1585 Drop the retracted entity after a spoken correction
 - [ ] YAAT-1574 Remove LM-Kit.NET from the client and sandbox · release vNext
+  - [ ] YAAT-4683 Speech rules take the phrases only the language-model fallback caught · release vNext
+  - [ ] YAAT-4684 The speech sandbox and the release checks run without LM-Kit · release vNext
+  - [ ] YAAT-4685 The language-model fallback is gone from speech and typed solo commands · release vNext
+  - [ ] YAAT-4686 The legacy Whisper engine is gone from the client · release vNext
+  - [ ] YAAT-4687 LM-Kit's package, licence key and CUDA runtime are gone from the build, the installer and the disk · release vNext
 - [ ] YAAT-1572 Add missing callsign telephonies heard on KOAK/KSFO frequencies (skyshare, big shark, chp, horizon short form)
 - [ ] YAAT-1563 Honour Retry-After and Gemini retryDelay in the sandbox cloud STT engine
 - [ ] YAAT-1560 Score fix names against navdata in --corpus-wer (fix-resolved WER and fix recall)
@@ -1515,6 +1519,8 @@
 - [ ] YAAT-4038 Speech maps altitudes under 1,000 ft for CM, DM and CFIX to 100 times too high · release vNext+1
 - [ ] YAAT-4274 STT: re-export the int8 model with calibrated quantization and gate it on callsign recall
 - [ ] YAAT-4284 STT: fine-tune Parakeet-TDT 0.6B on pseudo-labelled TartanAviation audio and score it against rasr
+- [ ] YAAT-4688 Speech: one zero thousand is taken as 1,000 ft instead of 10,000 ft · release vNext
+- [ ] YAAT-4689 Speech rules take contact, monitor tower, push onto a taxiway facing a direction, and behind traffic taxi · release vNext
 
 ## Speed control and performance limits
 
@@ -1646,12 +1652,14 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (2/7 done)
+### 3 Hygiene and tests (3/10 done)
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
 - [ ] YAAT-331 Move the remaining FNV callsign hashes onto one DeterministicHash helper
 - [ ] YAAT-2678 Fold the atomic-write copies into one Yaat.Sim helper
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
 - [ ] YAAT-4273 Sweep every vNAS training scenario headless with no AI and name each load or spawn failure · release vNext
+  - [ ] YAAT-4669 Scenario sweep: the full pass over every ARTCC, the first committed report, and an issue per real defect class · release vNext
+  - [ ] YAAT-4670 Scenario sweep: the sweep command, its parallel and resumable runs, the committed report and a pilot run on ZOA · release vNext
 
 ### No milestone
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
@@ -2395,6 +2403,9 @@
 - [ ] YAAT-4301 Docs: conflict-alert line references and the solo evaluation rule catalog are stale
 - [ ] YAAT-4500 GuideCapture skill and CLAUDE.md give the routed capture command, and prepare-release step 2.4 is decided
 - [ ] YAAT-4627 The test-suite profiling recipe builds its executable on this PC first
+- [ ] YAAT-4667 Discord bot: quick edits of one GitHub comment are applied in order, none lost or posted twice
+- [ ] YAAT-4671 Discord bot: a refused archive is retried, and /unresolve cancels a waiting one
+- [ ] YAAT-4690 yaat-server's architecture doc and server file map are split by area · ships when ready
 
 ## GuideCapture, release and Discord tooling
 
@@ -2423,7 +2434,6 @@
 - [ ] YAAT-2892 Share one send-and-check helper across GuideCapture scenes
 - [ ] YAAT-2919 Share one base for the GuideCapture Radar profile scenes
 - [ ] YAAT-2851 Re-capture the Notes window screenshot after the editor change
-- [ ] YAAT-4625 Discord bot: an edited GitHub comment updates its message in the thread, and a long one is not cut off · ships when ready
 
 ## Backlog
 
@@ -2465,6 +2475,13 @@
 - [ ] YAAT-4485 Typed NOTE and BM lose or refuse text after a comma or semicolon when a callsign is in front
 - [ ] YAAT-4486 A bookmark or flag about a LADD-listed aircraft exports its real callsign
 - [ ] YAAT-4510 Distance to a taxiway segment is off by up to a foot because GeoMath projects and measures with different Earth sizes
+- [ ] YAAT-4675 The app's UI text reads clearly and in one voice: fix what the prose-critic pass finds · release vNext
+  - [ ] YAAT-4677 UI text: the Settings window, with the two settings that do nothing removed · release vNext
+  - [ ] YAAT-4679 UI text: the scenario authoring windows and their checks · release vNext
+  - [ ] YAAT-4681 UI text: the user guide's screenshots are taken again with the new texts · release vNext
+- [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
+- [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
+- [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
 
 ## Design files
 
@@ -2512,6 +2529,9 @@
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
+- [ui-text/report-1-settings.md](ui-text/report-1-settings.md) — YAAT-4677
+- [ui-text/report-3-authoring.md](ui-text/report-3-authoring.md) — YAAT-4679
+- [ui-text/report-5-authoring-checks.md](ui-text/report-5-authoring-checks.md) — YAAT-4682
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
 - [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
