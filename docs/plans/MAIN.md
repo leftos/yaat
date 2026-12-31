@@ -5,7 +5,6 @@
 ## Do first
 
 - [/] YAAT-4444 Controller AI decides from a plain picture of the traffic, filled by one adapter (border for a shared library) · release vNext — High · Controller AI (feat/controller-ai)
-- [ ] YAAT-4448 An AI command refused when its run delay ends is never noticed, and the crew is left waiting · release vNext — High · Controller AI (feat/controller-ai)
 
 ## Controller AI (feat/controller-ai)
 
@@ -85,6 +84,9 @@
     - [ ] YAAT-4637 San Francisco arrivals for the A ramp go through Yankee once B is one way
     - [ ] YAAT-4663 San Francisco: an arrival between the 28s at D for a south-side gate goes round by C, Z and B · ships when ready
     - [ ] YAAT-4700 San Francisco: a north-side arrival off 28L leaves right to be crossed by Tower, or left and round the west end, by the traffic on 28R
+      - [ ] YAAT-4715 AI Ground asks Local for San Francisco's west end when the 28s depart · ships when ready
+      - [ ] YAAT-4716 Tower picks the exit side off 28L by the gap on 28R · ships when ready
+      - [ ] YAAT-4719 A reroute round traffic keeps an arrival off 28L on the way round the west end · ships when ready
   - [ ] YAAT-4577 AI Ground routes San Francisco traffic by the 19/10, 19/19 and 10/10 flows
   - [ ] YAAT-4578 AI Ground at San Francisco always holds west-end traffic short of B1, holds a line for an A380, and stays off the ramps it does not own
   - [ ] YAAT-4589 AI Ground works Oakland's north field by the ruled flows: exits cleared first, C, D and J, a way to the Old T's picked per aircraft · ships when ready
@@ -92,9 +94,10 @@
   - [ ] YAAT-4610 A runway choice held through a wind change is dropped once its runways are over their limits
   - [ ] YAAT-4517 A departure cleared behind another on the same runway either rolls after it at once or rejects and stays on the runway for ever
     - [ ] YAAT-4617 The simulated Tower taxis a departure off the runway after a rejected takeoff and brings it back to the bar
-      - [ ] YAAT-4647 The simulated Tower orders the taxi off after a rejected takeoff, and nobody waits for ever · ships when ready
       - [ ] YAAT-4648 After a rejected takeoff: runway crossings on the way back, the wait for the brakes at a stand, and the 120 kt case · ships when ready
       - [ ] YAAT-4697 A pilot taxiing off after a rejected takeoff checks the runways he crosses on the way to his exit
+      - [ ] YAAT-4720 Nothing takes back a line-up clearance at the departure bar, though the simulated Tower asks for it · ships when ready
+      - [ ] YAAT-4721 Delayed and conditional crossings the simulated Tower's taxi-off order and HS still miss · ships when ready
     - [ ] YAAT-4618 A pilot left standing on the runway after a rejected takeoff asks to taxi back
   - [ ] YAAT-4651 A departure at an untowered field that declines for traffic on the runway never goes, and blocks the runway · ships when ready
   - [ ] YAAT-4657 The AI Tower counts a pilot who declined his takeoff lined up as in position · ships when ready
@@ -379,7 +382,7 @@
   - [ ] YAAT-1811 Far-side gate: a tail clearance spanning a cleared next-runway near bar hides it from the onward scan
   - [ ] YAAT-1890 Decide where a jet rests after crossing COS 35L at A2 with HS A (tail 65 ft back over the runway)
 - [ ] YAAT-4531 TAXI after landing also clears the later crossing back over the same runway · release vNext
-  - [ ] YAAT-4565 CROSS clears only the next crossing of the runway it names · release vNext
+  - [ ] YAAT-4565 A new TAXI drops every CROSS not given with it, and auto-cross clears every crossing · release vNext
   - [ ] YAAT-4566 An arrival told to taxi back over its landing runway gets clear of it before it holds or turns about · release vNext
 - [ ] YAAT-4548 Auto-cross of inactive runways clears every crossing when no active runway is listed
 - [ ] YAAT-4553 FOLLOWG pairs a runway's hold-short bars by order, not by side
@@ -1058,13 +1061,13 @@
 - [ ] YAAT-4087 Split ComputeTaxierHold and TugMovePlanner.NeighbourRefusal under the complexity cap
 - [ ] YAAT-4214 A routed taxier the detector holds to a stop drops its push pair back to the old pushback rules
 - [/] YAAT-4226 Crossing-hold and convergence stops leave converging taxiers with touching outlines at KSFO junctions
-  - [/] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO
-    - [/] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies
-    - [/] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path
-    - [/] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor
-    - [/] YAAT-4254 YAAT-4238 A4: restage the rig and replay tests the contact rule exposes
-    - [/] YAAT-4265 YAAT-4238 A5: a held aircraft playing a slow turn or fillet stops turning its nose
-    - [/] YAAT-4285 YAAT-4238 A6: a held head-on or merge yielder is released on alternate detector passes
+  - [ ] YAAT-4238 YAAT-4226 A: judge every released ground goer at real contact; standoffs go to the RPO · release vNext
+    - [ ] YAAT-4251 YAAT-4238 A1: lay the slow-turn sweep with the nose the navigator flies · release vNext
+    - [ ] YAAT-4252 YAAT-4238 A2: judge a taxier held for a pull against the tow's whole remaining path · release vNext
+    - [ ] YAAT-4253 YAAT-4238 A3: skip the rank yield when the yielder's swept path keeps the pair floor · release vNext
+    - [ ] YAAT-4254 YAAT-4238 A4: restage the rig and replay tests the contact rule exposes · release vNext
+    - [ ] YAAT-4265 YAAT-4238 A5: a held aircraft playing a slow turn or fillet stops turning its nose · release vNext
+    - [ ] YAAT-4285 YAAT-4238 A6: a held head-on or merge yielder is released on alternate detector passes · release vNext
   - [ ] YAAT-4239 YAAT-4226 B: remember a ground pair's holder until the pair is clear of each other
 - [ ] YAAT-4450 A taxi from a stand starts at the neighbouring stand when two are within 15 ft (KSFO E3T starts from E3K)
 - [ ] YAAT-4711 PUSHP is refused when its stop just past a bend overshoots by a foot
@@ -1072,7 +1075,7 @@
 ## Ground traffic: follow, give-way and conflicts
 
 ### 1 Defects (4/17 done)
-- [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it · release vNext+1
+- [ ] YAAT-4198 Head-on on a single taxiway: the right-of-way aircraft drives through the one that stopped for it · release vNext
 - [ ] YAAT-4371 Cause: Deferred GIVEWAY judged off the wrong model · release vNext+1
   - [ ] YAAT-2126 Keep a deferred give-way waiting when its taxi route stops building
   - [ ] YAAT-1587 Judge a deferred GIVEWAY PUSH on the path the push would take
@@ -1499,7 +1502,6 @@
 - [ ] YAAT-1594 Context decoder: a wake-turbulence advisory's trailing heavy may read as the addressee · release vNext+1
 - [ ] YAAT-1585 Drop the retracted entity after a spoken correction
 - [ ] YAAT-1574 Remove LM-Kit.NET from the client and sandbox · release vNext
-  - [ ] YAAT-4685 The language-model fallback is gone from speech and typed solo commands · release vNext
   - [ ] YAAT-4686 The legacy Whisper engine is gone from the client · release vNext
   - [ ] YAAT-4687 LM-Kit's package, licence key and CUDA runtime are gone from the build, the installer and the disk · release vNext
 - [ ] YAAT-1572 Add missing callsign telephonies heard on KOAK/KSFO frequencies (skyshare, big shark, chp, horizon short form)
@@ -1522,8 +1524,6 @@
 - [ ] YAAT-4038 Speech maps altitudes under 1,000 ft for CM, DM and CFIX to 100 times too high · release vNext+1
 - [ ] YAAT-4274 STT: re-export the int8 model with calibrated quantization and gate it on callsign recall
 - [ ] YAAT-4284 STT: fine-tune Parakeet-TDT 0.6B on pseudo-labelled TartanAviation audio and score it against rasr
-- [ ] YAAT-4689 Speech rules take contact, monitor tower, push onto a taxiway facing a direction, and behind traffic taxi · release vNext
-- [ ] YAAT-4709 CT and MON take facility words: tower, ground, departure, approach and center · release vNext
 
 ## Speed control and performance limits
 
@@ -1897,6 +1897,7 @@
 - [ ] YAAT-4514 The simulated Tower owes no wake across crossing runways
 - [ ] YAAT-4552 AI Ground looks at a runway crossing again when the aircraft gets there · ships when ready
 - [ ] YAAT-4557 Add an early-morning Oakland cargo scenario, both ways on B, to the AI Ground soak · ships when ready
+- [ ] YAAT-4717 HS right after a line-up clearance puts a follower back on its old taxi route · ships when ready
 
 ## Solo training: simulated controllers and call-ups
 
@@ -2488,6 +2489,7 @@
 - [ ] YAAT-4676 The map menu sends an aircraft into a real holding pattern at the clicked fix or point · release vNext
 - [ ] YAAT-4682 The error for several matching half-strips names the bay and counts its rack from 1
 - [ ] YAAT-4691 TowerCab's height above ground is measured from the runway under the aircraft, not the field elevation
+- [ ] YAAT-4718 A pilot sent to the other SFO_GND (124.25) stays on the student's frequency
 
 ## Design files
 
