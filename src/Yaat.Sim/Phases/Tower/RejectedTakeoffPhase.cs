@@ -220,6 +220,8 @@ public sealed class RejectedTakeoffPhase(double rollElapsedSeconds) : Phase
             AssignedAltitude = _assignedAltitude,
             ByController = !AutoTriggered,
         };
+        // A frequency change approved before the takeoff has set it, and he is to be put on Ground's frequency once he is off the runway.
+        ctx.Aircraft.Ground.ReleasedToGround = false;
     }
 
     /// <summary>

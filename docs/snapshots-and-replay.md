@@ -304,7 +304,7 @@ Some state is intentionally runtime-only:
 - **`ApproachClearance.Procedure`** (the resolved CIFP approach) is not serialized: `ApproachClearance.FromSnapshot` re-resolves it from `NavigationDatabase` by `AirportCode` and `ApproachId` (null for a visual approach or one the navdata lacks), so a restored aircraft's go-around rebuilds the published missed approach (`MissedApproachRestoreTests`). `Procedure` is init-only.
 - **`CommandBlock.ApplyAction` / `CommandBlock.ParsedCommands`** — the queued-block closure and its parsed
   commands are runtime-only; `SourceCommandText` is the durable carrier, with `IsScenarioScripted` (the creating dispatch was a preset or AI controller), `IsControllerAi` (it was an AI controller's) and `FacilityHint` (that dispatch's resolved facility, which a restored `CT` resolves a callsign under; absent in an older snapshot, meaning the student position's facility). `SimulationEngine.RehydrateRestoredQueueBlocks`
-  (top of `TickPhysics`, shared by both hosts) rebuilds them by re-parsing that text, under the block's scripted flag, before the queue can fire, so a
+  (top of `TickPrePhysics` and of `TickPhysics`, shared by both hosts) rebuilds them by re-parsing that text, under the block's scripted flag, before the queue can fire, so a
   queued instruction survives rewind/replay/restore instead of firing as a silent no-op. A block rebuilt by a supersede-split keeps the replaced block's `FacilityHint` but still takes the superseding command's `IsScenarioScripted` (YAAT-4143). An unrecoverable block is
   dropped with an RPO warning. No snapshot field carries `ParsedCommands` (`CommandQueueDto` has none; `CommandBlock.ToSnapshot` writes only `SourceCommandText`); a restored block gets it set again on rehydration. The JRADO, JRADI, DEPART and airway-intercept follow-up blocks restore the same way, through their own factories. See [command-handlers.md](command-handlers.md).
 
@@ -392,7 +392,7 @@ Older snapshots read them as `TaxiTurnAboutShape.None` and null.
 
 `DeferredDispatchDto.GivenInTransmission` and `CommandBlockDto.GivenInTransmission` (int?, additive, no schema bump, omitted when null) keep the transmission the controller gave a delayed instruction in, which orders it against other `OTG` instructions. Absent, a block counts as given in its `TransmissionId`, and a deferral's payload as given when it fires.
 
-`DeferredDispatchDto.KeptOfPayload` (additive, no schema bump, omitted for an uncut deferral) is an array of `KeptOfBlockDto` (`CommandCount`, and `Indices`, omitted for a block that went): what cuts have left of the payload that `SourceText`, kept whole, parses to.
+`DeferredDispatchDto.KeptOfPayload` (additive, no schema bump, omitted for an uncut deferral) is an array of `KeptOfBlockDto` (`CommandCount`, and `Indices`, omitted for a block that went): what cuts have left of the payload that `SourceText`, kept whole through a cut, parses to. A runway `HS` instead writes a new `SourceText` for the deferral (`DeferredDispatch.WithPayload`), and cuts only when that text would not read back as the same blocks.
 
 A restore applies it to the parsed payload. When the counts no longer match the text, it drops the first on-the-go block and all after it, the whole payload when it has none, and logs a warning.
 

@@ -246,6 +246,17 @@ public sealed record DispatchContext
     public int? HoldAltitudeLaterInBlock { get; internal init; }
 
     /// <summary>
+    /// True when a taxi clearance stands before the command being applied in its own block. Set per command as the block applies.
+    /// </summary>
+    internal bool FollowsATaxiInItsBlock { get; init; }
+
+    /// <summary>
+    /// True when the command being applied waited for a condition: the payload of a WAIT, WAITD or BEHIND, or a block the queue fires. Nobody
+    /// reads its result line then.
+    /// </summary>
+    internal bool FiresOnACondition { get; init; }
+
+    /// <summary>
     /// The pilot's answers to the REPORT REACHING / LEAVING requests in the transmission's first block, one per report (by
     /// trigger and altitude), decided at issue and carried by the reaction delay now firing
     /// (<see cref="DeferredDispatch.ReportPledges"/>); the handler obeys them. Empty in every later block

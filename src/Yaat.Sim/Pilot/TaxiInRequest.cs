@@ -14,7 +14,8 @@ namespace Yaat.Sim.Pilot;
 /// on the tower's frequency until sent to ground (AIM 4-3-14.c, 4-3-21.c: a <c>CT</c> to ground or a frequency change
 /// approved); a combined cab needs no release. Nobody answering means the call waits, exactly like the parked aircraft's
 /// ready-to-taxi call. After a MON to ground the pilot withholds the call, and makes it once if left unaddressed
-/// (<see cref="MonitoringCall"/>).
+/// (<see cref="MonitoringCall"/>). A pilot who gave up his takeoff (<see cref="AircraftGroundOps.RejectedTakeoff"/>) asks for taxi back to
+/// his runway instead of parking.
 /// </summary>
 public static class TaxiInRequest
 {
@@ -50,10 +51,23 @@ public static class TaxiInRequest
         return MonitoringCall.Make(ctx, answering, makesUnpromptedCall: true, () => AskForTaxi(ctx, answering, runwayId, taxiway));
     }
 
-    /// <summary>The call itself, to <paramref name="answering"/>, naming the parking the arrival picked; none when the layout has none.</summary>
+    /// <summary>
+    /// The call itself, to <paramref name="answering"/>: for taxi back after a rejected takeoff, else naming the parking the arrival picked;
+    /// none when the layout has none.
+    /// </summary>
     private static bool AskForTaxi(PhaseContext ctx, PilotAnsweringPosition answering, string? runwayId, string? taxiway)
     {
         AircraftState aircraft = ctx.Aircraft;
+        string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "GND", "ground");
+        if (aircraft.Ground.RejectedTakeoff is { } rejected)
+        {
+            PilotSpeechText taxiBack = PilotResponder.BuildTaxiBackRequest(aircraft, facilityCallName, rejected.Runway, taxiway);
+            Transmit(ctx, answering, taxiBack, PilotRequestContext.Facility(facilityCallName));
+            aircraft.Ground.RejectedTakeoff = null;
+            Log.TaxiInAskedForTaxiBack(aircraft.Callsign, facilityCallName, rejected.Runway);
+            return true;
+        }
+
         string? parking = PickParking(ctx);
         if (LayoutHasNoParking(ctx, parking))
         {
@@ -62,24 +76,23 @@ public static class TaxiInRequest
             return false;
         }
 
-        string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "GND", "ground");
         PilotSpeechText line = PilotResponder.BuildTaxiInRequest(aircraft, facilityCallName, runwayId, taxiway, parking);
-        PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
-        PilotRequestTracker.RecordRequest(
-            aircraft,
-            PilotPendingRequestKind.Taxi,
-            ctx.ScenarioElapsedSeconds,
-            line,
-            PilotRequestContext.TaxiIn(facilityCallName, parking)
-        );
-        answering.MarkInitialContact(aircraft);
-        aircraft.Ground.AwaitingTaxiInCall = false;
-        aircraft.Ground.ReleasedToGround = false;
+        Transmit(ctx, answering, line, PilotRequestContext.TaxiIn(facilityCallName, parking));
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.TaxiInAskedForTaxiTo(aircraft.Callsign, facilityCallName, DescribeParking(parking));
         }
         return true;
+    }
+
+    private static void Transmit(PhaseContext ctx, PilotAnsweringPosition answering, PilotSpeechText line, PilotRequestContext request)
+    {
+        AircraftState aircraft = ctx.Aircraft;
+        PilotResponder.QueueSoloPilotTransmission(aircraft, line, PilotTransmissionKind.Proactive, initialContact: false);
+        PilotRequestTracker.RecordRequest(aircraft, PilotPendingRequestKind.Taxi, ctx.ScenarioElapsedSeconds, line, request);
+        answering.MarkInitialContact(aircraft);
+        aircraft.Ground.AwaitingTaxiInCall = false;
+        aircraft.Ground.ReleasedToGround = false;
     }
 
     /// <summary>The arrival's own pick of parking (salt 0), against the traffic and the airport's sidecar.</summary>
@@ -110,6 +123,9 @@ internal static partial class TaxiInRequestLog
 {
     [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: no parking in the layout to ask for; no taxi-in call")]
     internal static partial void TaxiInNoParkingInTheLayout(this ILogger logger, string callsign);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: asked {Facility} for taxi back to runway {Runway}")]
+    internal static partial void TaxiInAskedForTaxiBack(this ILogger logger, string callsign, string facility, string runway);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[TaxiIn] {Callsign}: asked {Facility} for taxi to {Parking}")]
     internal static partial void TaxiInAskedForTaxiTo(this ILogger logger, string callsign, string facility, string parking);

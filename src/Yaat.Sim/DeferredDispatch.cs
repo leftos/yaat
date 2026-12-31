@@ -42,7 +42,7 @@ public sealed class DeferredDispatch
     /// Original canonical command text (including the WAIT prefix) that produced this dispatch, whole whatever has been cut from the
     /// payload. Used by snapshot serialization to re-derive the payload on restore.
     /// </summary>
-    public string? SourceText { get; init; }
+    public string? SourceText { get; set; }
 
     /// <summary>
     /// True when this is an automatic pilot-reaction delay (the command-run delay) rather than a
@@ -155,6 +155,16 @@ public sealed class DeferredDispatch
         }
 
         Keep(narrowed);
+    }
+
+    /// <summary>
+    /// This deferral with <paramref name="payload"/>, which <paramref name="sourceText"/> parses to behind its gate, in place of its own.
+    /// </summary>
+    internal DeferredDispatch WithPayload(CompoundCommand payload, string sourceText)
+    {
+        DeferredDispatch renewed = FromSnapshot(ToSnapshot(), payload);
+        renewed.SourceText = sourceText;
+        return renewed;
     }
 
     private void Keep(IReadOnlyList<KeptOfBlock> kept)

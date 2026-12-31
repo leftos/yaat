@@ -51,5 +51,7 @@ public sealed class AnswerTaxiOutRule : IQueueServingRule
                 or HoldingAfterPushbackPhase
                 // A spawn's preset taxi ends at a spot or a taxiway bar, and its delayed call opens the request there.
                 or HoldingInPositionPhase
+                // A pilot who gave up his takeoff holds clear of the runway and asks for taxi back to it.
+                or HoldingAfterExitPhase
                 or HoldingShortPhase { ProtectsARunway: false };
 }

@@ -330,13 +330,28 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 
   A pilot who declined his takeoff clearance lined up ("unable, traffic on the runway", [phases.md](phases.md) "Rejected takeoff") is cleared again where he stands on the runway (`RejectedTakeoff.AwaitsAnotherClearance`), transferred or not and released or not.
 
-  His delay runs from that refusal, never from an earlier transfer or release. The guard counts him as lined up and waiting, so he and the departures behind him do not wait for each other. A pilot who gave up a roll is not cleared on the runway.
+  His delay runs from that refusal, never from an earlier transfer or release. The guard counts him as lined up and waiting, so he and the departures behind him do not wait for each other. A pilot who gave up a roll is not cleared on the runway; the tower orders him off it (**Taxi-off after a rejected takeoff**, below).
 
   The tower's next clearance repeats the refused one's heading, circuit, exit and altitude; a refused clearance for another runway is not repeated, and the tower gives a plain one.
 
   A departure held for release is not cleared, and a released one is due by its release instead of a transfer ([hold-for-release.md](hold-for-release.md)).
 
   Released and transferred departures are judged in one pass, earlier release or transfer first, then callsign, so a clearance just given holds the next one.
+- **Taxi-off after a rejected takeoff** (`SimulationEngine.ProcessTaxiBacks`, at the head of `ProcessDueDepartures`, solo rooms only). A pilot who peaked below 100 kt (`HotBrakesKts`) and still stands on the runway he gave up his takeoff on is ordered off it 30 s after he stopped (`TaxiBackReadySeconds`).
+
+  The order waits for `TaxiBackPlanner.Plan` to find a way off and back, and for nobody to be on the runway between him and that exit or to move on the way off it; a lander on final is no reason. An exit with an aircraft standing on its way off is passed by for the next one. System lines: "[Sim tower] Taxi off at {taxiway}, contact ground" and "[Sim tower] Taxi off at {taxiway}, back to runway {runway}".
+
+  He also waits for everyone cleared across his runway or onto it at a bar between him and that exit who has not entered yet (`ClearedRunwayEntry`), however far from the bar and whatever keeps it there. The tower coordinates the cancellation with a student on Ground: "[Sim tower] Cancel SWA300's crossing of runway 28R at E, traffic taxiing off the runway", or "[Sim tower] Cancel SWA300's clearance onto runway 28R at E, traffic taxiing off the runway" for one cleared to line up or take off.
+
+  The line comes when he is otherwise ready, again every 120 s (`CancelRepeatSeconds`) while the clearance stands, and at once for a clearance given ahead of him while he taxies off. The student's `HS 28R` takes a crossing's clearance back and `CTOC` a takeoff clearance not yet used, and the order comes within the next second or two; no aircraft holds short by itself.
+
+  With AI Ground or nobody on Ground there is no line, and from 300 s after his stop (`StandsForGoodSeconds`) a cleared aircraft that stands still no longer counts.
+
+  With somebody on Ground (the student or AI Ground) he leaves by that exit, changes to Ground once off the runway and asks for taxi back: `San Francisco Ground, clear of runway 28R at N, request taxi back to runway 28R.` (`PilotResponder.BuildTaxiBackRequest`, a `Taxi` request with no parking). Ground taxis him, and a student on Ground transfers him to the tower again. A released departure gets its release back.
+
+  With nobody on Ground he taxis back by the planned route; once he is taxiing to the beginning of his runway the rejected takeoff becomes a `RefusedTakeoff`, so the tower clears him again at the bar with what his clearance said.
+
+  He waits where he stopped, as before, after a peak of 100 kt or more, with no way off and back, or when the way back crosses a runway and nobody is on Ground.
 - **The transfer** is `AircraftGroundOps.LeftStudentFrequencyAtSeconds`, stamped by `ContactCommandHandler` on the first `CT` or `MON` to a tower-type position, or `FCA`, given to an aircraft on the ground (scenario-scripted commands and a `CT` or `MON` to a ground position do not stamp it; a later transfer keeps the first stamp).
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 
@@ -477,6 +492,8 @@ It records a Taxi `PilotPendingRequest` carrying `ParkingName`, follows up every
 While a *separately* staffed Local answers at the airport, the pilot stays with the tower until sent to ground (AIM 4-3-14.c, 4-3-21.c): a `CT` or `MON` to a ground position or an `FCA` sets `AircraftGroundOps.ReleasedToGround`, which the call consumes; a combined cab (one answering position under both hats) needs no release.
 
 A silently simulated tower is no separate Local: under a GND student the aircraft the simulated tower landed calls the student for taxi without any `CT`, `MON` or `FCA` first.
+
+A pilot who gave up his takeoff and was ordered off the runway makes this call for taxi back to that runway instead of parking, and picks none (**Taxi-off after a rejected takeoff**, above).
 
 **Non-gate names stay out of arrival picks.** The airport sidecar's `nonGateParking` lists the names in a layout that are not stands, and `ArrivalParkingPicker`'s layout `Pick` drops them before any pool is drawn: SMF's digit-led markers off the concourses (`1`–`4`, `30`–`32`, `40`–`43`), FLL's terminal markers (`1`–`4`), and layout placeholders such as SMF's `FAA`, `GA` and `TEXT`. Sidecar `parkingAreas` stands and `@GATE` are not filtered.
 
@@ -756,7 +773,7 @@ Pilot/BravoCapScope.cs         # Static: who the cap applies to (airborne VFR, a
 Pilot/BravoPathPredictor.cs    # Static: the path a running pattern or approach phase will fly (arcs at the turn rate, fly-by lead, vertical to the planned leg altitude), its first Class B entry (Predict, FirstEntry), the resume prediction a hold's self-release judges (PredictResume, KeepsClearOf, TurnMarginNm). See docs/airspace-database.md "Path lookahead and self-release".
 Pilot/PilotRequestTracker.cs   # Records pilot-originated requests, applies controller responses (TAXI/TAXIAUTO/PUSH/FOLLOWG… satisfy a Taxi request, a beacon code a Clearance request), SatisfyOpenRequest for answers that are not aircraft commands (REL/HFROFF → Release, TDLSS → Clearance), and schedules normal/standby follow-up reminders.
 Pilot/MonitoringCall.cs        # The calls a pilot withholds after a MON and what clears the mark (Make, ClearWhenAddressed; MonitorAddress is who an instruction came from); see Monitoring pilots
-Pilot/TaxiInRequest.cs         # The arrival's call to ground after the runway exit (AIM 4-3-21.c): "clear of runway 28R at W, taxi to gate 29" from the post-exit idle phases, recorded as a Taxi request with the pilot's parking
+Pilot/TaxiInRequest.cs         # The arrival's call to ground after the runway exit (AIM 4-3-21.c): "clear of runway 28R at W, taxi to gate 29" from the post-exit idle phases, recorded as a Taxi request with the pilot's parking; after a rejected takeoff, the request for taxi back to the runway instead
 Pilot/InitialCallupCall.cs     # The solo initial call-up shared by AtParkingPhase, HoldingAfterPushbackPhase, HoldingInPositionPhase and HoldingShortPhase: TryMake (pacing rate, answering GND, pacing slot → "ready to taxi" + Taxi request; an uncleared IFR departure instead asks the student for its clearance first (a student who works delivery there, else the student answering ground when nobody else covers delivery; a clearance request + Clearance request), and the ordinary ground call or pushback request follows to the same student 30 s after the clearance when it answers ground too), CanCall, the post-push and after-taxi-arrival delays, BeforeTow/AfterTow (call-up bookkeeping around a tug move)
 Pilot/ReadyToTaxiLocation.cs   # Where a ready-to-taxi or clearance-request call is made from (Ramp / Stand / Spot / Taxiway / PushedBackFrom / HoldingShort); ForStandCall picks stand, spawn taxiway, else ramp
 Pilot/RunwaySpawnCall.cs       # Runway-spawn rules at the lined-up call point (LinedUpCall / Silent / ReleaseRequest) for a student who does not work the tower there (only a radar student is asked for the IFR release; a GND or DEL student's spawn waits for a CTO); TryRequestRelease (IFR at an untowered field, 5–10 s after lining up: holds for release + Release request); IsAtAutoTakeoffPoint for SimulationEngine.ProcessRunwaySpawnAutoTakeoffs

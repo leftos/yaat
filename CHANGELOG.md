@@ -15,6 +15,7 @@
 - With AI Ground on, a stalled departure queue gives one warning for the whole queue, and a taxi request left waiting for minutes gives its own.
 - With only AI Ground staffed, somebody in the room works Tower: Ground asks in the terminal before crossing a runway in use, and you answer with CROSS.
 - When AI Ground gives an aircraft up after three refusals, a notice names the last command and reason, and the pilot is told to stand by.
+- In solo sessions, a pilot who rejects a takeoff leaves the runway by himself, asks Ground for taxi back, and is cleared again when sent to Tower.
 
 ### Changed
 
@@ -66,6 +67,7 @@
 - Ground aircraft stopped waiting for each other now get one amber RPO line naming them, what each is doing, and a command to free them.
 - Loading a scenario can use local airport map files in place of their vNAS maps, so a facility engineer can test a new layout without publishing it.
 - Where two runways cross, each now has holding positions on its edge, so an aircraft taxiing along one holds short of the other.
+- `HS {runway}` takes back every crossing of that runway the aircraft was given, waiting ones too; at a released bar it used to be read back and crossed.
 - AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
 - STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.

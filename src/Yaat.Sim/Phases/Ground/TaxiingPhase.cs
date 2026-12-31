@@ -3236,7 +3236,7 @@ public sealed partial class TaxiingPhase : Phase
     /// Walking it here left the cursor on a segment the crossing had already driven past (issue #172).
     /// </para>
     /// </summary>
-    private static List<Phase> BuildResumePhases(PhaseContext ctx, TaxiRoute route, HoldShortPoint holdShort, bool advancePastCurrentSegment)
+    internal static List<Phase> BuildResumePhases(PhaseContext ctx, TaxiRoute route, HoldShortPoint holdShort, bool advancePastCurrentSegment)
     {
         var phases = new List<Phase>();
         if (advancePastCurrentSegment)

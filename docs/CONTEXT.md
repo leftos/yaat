@@ -978,7 +978,7 @@ The reply to a deferred command (`WAIT`, the reaction delay) or a queued block i
 The same words a pilot says again a few seconds after its call was garbled, unprompted or when the controller's answer times it (`PilotTransmission.IsRecall`). Not a say-again repeat, which the controller asks for.
 
 **Simulated tower**:
-The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear.
+The tower the sim plays without a word at a towered airport where the solo student does not work the tower and no AI tower covers it (`PilotContactRoster.TowerIsSimulatedAt`): no tower call reaches the student, it clears a departure the student transferred for takeoff once the runway is clear, clears arrivals to land and sends them around when the runway is not clear. It also orders a pilot who gave up his takeoff off the runway.
 
 **Student**:
 In solo training, every hub connection signed in with the VATSIM CID of a CRC session at the student position, as primary or secondary and matched by callsign (`StudentIssuer`, decided by yaat-server in `RoomEngine.SendCommandAsync` and carried on `ActionInput.IssuedByStudent`). Not the same as `SimScenarioState.StudentPosition`, the position itself (docs/solo-training-pilot-speech.md).

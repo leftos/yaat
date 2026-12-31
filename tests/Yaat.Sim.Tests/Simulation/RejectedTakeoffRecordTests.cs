@@ -6,6 +6,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -228,7 +229,7 @@ public class RejectedTakeoffRecordTests
     }
 
     [Fact]
-    public void ARejectedOne_IsNotClearedAgainOnTheRunway()
+    public void ARejectedOne_LeavesTheRunwayUncleared_AndAsksGroundForTaxiBack()
     {
         if (Load() is not { } room)
         {
@@ -240,8 +241,14 @@ public class RejectedTakeoffRecordTests
         room.TickUntil(() => false, 200);
 
         Assert.Empty(room.Cleared);
-        Assert.IsType<HoldingInPositionPhase>(pilot.Phases?.CurrentPhase);
-        Assert.NotNull(pilot.Ground.RejectedTakeoff);
+        Assert.IsType<HoldingAfterExitPhase>(pilot.Phases?.CurrentPhase);
+        Assert.False(RunwayOccupancy.IsOnPavement(pilot, SfoDepartureRoom.Runway(Runway)));
+        Assert.Null(pilot.Ground.RejectedTakeoff);
+        Assert.Null(pilot.Ground.LeftStudentFrequencyAtSeconds);
+        PilotPendingRequest request = Assert.IsType<PilotPendingRequest>(pilot.PendingPilotRequest);
+        Assert.True(request.IsOpen);
+        Assert.Equal(PilotPendingRequestKind.Taxi, request.Kind);
+        Assert.False(request.TaxiIn);
     }
 
     private static SfoDepartureRoom? Load()

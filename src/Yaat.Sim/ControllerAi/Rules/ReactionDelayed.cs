@@ -41,6 +41,6 @@ internal static class ReactionDelayed
             .SelectMany(deferral => deferral.Payload.Blocks.TakeWhile(IsImmediate))
             .SelectMany(block => block.Commands);
 
-    private static bool IsImmediate(ParsedBlock block) =>
+    internal static bool IsImmediate(ParsedBlock block) =>
         (block.Condition is null) && !block.Commands.Exists(command => command is WaitCommand or WaitDistanceCommand);
 }

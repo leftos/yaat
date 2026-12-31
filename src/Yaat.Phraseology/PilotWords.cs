@@ -77,6 +77,7 @@ public static class PilotWords
             or ClearanceRequestItem
             or ReleaseRequestItem
             or TaxiInRequestItem
+            or TaxiBackRequestItem
             or ClosedTrafficRequestItem
             or OnFinalApproachItem
             or OnFinalMilesItem => new CallFraming(true, CallsignPlace.First, CallsignPlace.Left),
@@ -133,6 +134,7 @@ public static class PilotWords
             ClearanceRequestItem clearance => ClearanceRequest(clearance),
             ReleaseRequestItem release => ReleaseRequest(release),
             TaxiInRequestItem taxiIn => TaxiInRequest(taxiIn),
+            TaxiBackRequestItem taxiBack => TaxiBackRequest(taxiBack),
             ClosedTrafficRequestItem closed => ClosedTrafficRequest(closed),
             InitialContactRecallItem => Phrase.Plain("how do you hear me?"),
             OnFinalApproachItem final => new Phrase(final.Approach.Written, final.Approach.Spoken) + Phrase.Plain("."),
@@ -249,10 +251,17 @@ public static class PilotWords
     private static Phrase TaxiInRequest(TaxiInRequestItem item)
     {
         Phrase runway = item.Runway is { Length: > 0 } id ? Phrase.Runway(id) : Phrase.Plain("the runway");
-        Phrase at = item.At is { } spot ? Phrase.Plain(" ") + Exit(spot) : Phrase.None;
         Phrase to = item.To is { } stand ? Phrase.Stand(stand) : Phrase.Plain("parking");
-        return Phrase.Plain("clear of ") + runway + at + Phrase.Plain(", taxi to ") + to + Phrase.Plain(".");
+        return Phrase.Plain("clear of ") + runway + ExitAt(item.At) + Phrase.Plain(", taxi to ") + to + Phrase.Plain(".");
     }
+
+    private static Phrase TaxiBackRequest(TaxiBackRequestItem item)
+    {
+        var runway = Phrase.Runway(item.Runway);
+        return Phrase.Plain("clear of ") + runway + ExitAt(item.At) + Phrase.Plain(", request taxi back to ") + runway + Phrase.Plain(".");
+    }
+
+    private static Phrase ExitAt(ExitSpot? at) => at is { } spot ? Phrase.Plain(" ") + Exit(spot) : Phrase.None;
 
     private static Phrase Exit(ExitSpot spot) =>
         spot switch

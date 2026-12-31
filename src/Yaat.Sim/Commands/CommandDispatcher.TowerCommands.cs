@@ -175,6 +175,7 @@ public static partial class CommandDispatcher
                 .Select(c => AssignedAltitudeInBlock(c, presentAltitudeFt))
                 .LastOrDefault(altitude => altitude is not null),
             HoldAltitudeLaterInBlock = HoldLegAltitude.LastAssignedFt(commands.Skip(index + 1)),
+            FollowsATaxiInItsBlock = commands.Take(index).Any(c => c is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand),
         };
 
     /// <summary>
@@ -844,7 +845,7 @@ public static partial class CommandDispatcher
             case CrossRunwayCommand cross:
                 return ApplyCross(cross, aircraft, groundLayout, ctx, taxiDispatch);
             case HoldShortCommand hs:
-                return GroundCommandHandler.TryHoldShort(aircraft, hs, groundLayout, ctx.ActiveRunways);
+                return HoldShortNowAndLater(aircraft, hs, groundLayout, ctx);
             case AssignRunwayCommand assignRwy:
                 return GroundCommandHandler.TryAssignRunway(aircraft, assignRwy.RunwayId);
             case FollowGroundCommand followG:

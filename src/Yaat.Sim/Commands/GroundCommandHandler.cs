@@ -10508,9 +10508,7 @@ public static partial class GroundCommandHandler
         ActiveRunways activeRunways
     )
     {
-        // Route order, not HoldShortPoints list order: a hold short added while taxiing is appended to the list, so a
-        // list-order pick can name a bar the aircraft reaches later than the one it added.
-        HoldShortPoint? next = HeldBarAtCurrentSegmentStart(route) ?? route.NextUnclearedHoldShortAhead();
+        HoldShortPoint? next = NextToCross(route);
         if (next is null)
         {
             return new CommandResult(false, "No upcoming hold-short to cross");
@@ -10641,7 +10639,7 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>The answer to an accepted <c>HS</c>: "Hold short of T", or the unable answer when the aircraft cannot brake for it.</summary>
-    private static CommandResult HoldShortReadback(HoldShortTarget target, bool unable) =>
+    internal static CommandResult HoldShortReadback(HoldShortTarget target, bool unable) =>
         CommandDispatcher.Ok(
             unable ? UnableToHoldShortMessage(target) : $"Hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(target, spoken: false)}"
         );

@@ -338,6 +338,7 @@ public static partial class CommandDispatcher
             TransmissionId = block.TransmissionId,
             GivenInTransmission = block.GivenInTransmission,
             DeferralsSetAside = firedFromQueue ? [] : ctx.DeferralsSetAside,
+            FiresOnACondition = firedFromQueue || ctx.FiresOnACondition,
         };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;

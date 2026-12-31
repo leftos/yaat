@@ -297,7 +297,9 @@ The Tower group also holds `FinalApproachPhase`, `LandingPhase`, `RunwayHoldingP
 
 The rest are `HelicopterApproachPhase` (LAND @spot from off the airport: hold altitude → 400 ft/nm descent to 500 ft AGL → 6° final onto the spot, hands off to `HelicopterLandingPhase` hovering at the air-taxi height; on-field LAND/ATXI use `AirTaxiPhase` instead), `HelicopterLandingPhase`, `VfrHoldPhase`, `MakeTurnPhase`, `STurnPhase`.
 
-**Ground** — `TaxiingPhase`, `HoldingShortPhase`, `CrossingRunwayPhase`, `RunwayExitPhase`, `ClearRunwayPhase`, `PushbackPhase`, `TugReleasePhase`, `AirTaxiPhase`, `AtParkingPhase`, `FollowingPhase`, `HoldingInPositionPhase`, `HoldingAfterPushbackPhase`, `HoldingAfterExitPhase`. `RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; `HoldingAfterExitPhase` and `HoldingInPositionPhase` make the arrival's taxi-in call from it (`Pilot/TaxiInRequest.cs`).
+**Ground** — `TaxiingPhase`, `HoldingShortPhase`, `CrossingRunwayPhase`, `RunwayExitPhase`, `ClearRunwayPhase`, `PushbackPhase`, `TugReleasePhase`, `AirTaxiPhase`, `AtParkingPhase`, `FollowingPhase`, `HoldingInPositionPhase`, `HoldingAfterPushbackPhase`, `HoldingAfterExitPhase`.
+
+`RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; `HoldingAfterExitPhase` and `HoldingInPositionPhase` make the arrival's taxi-in call from it (`Pilot/TaxiInRequest.cs`), or the request for taxi back of a pilot who gave up his takeoff.
 
 `HoldingShortPhase` accepts `FOLLOWG` at every bar. At a bar that protects a runway (`ProtectsARunway`) the follow is **armed**: `GroundCommandHandler.ArmFollowBehindRunwayHold` keeps the hold and leaves [hold, `FollowingPhase`], because following is not a crossing clearance (7110.65 §3-7-2d requires the crossing clearance in addition).
 
@@ -462,6 +464,8 @@ auto-reject); `FlightPhysics.UpdatePosition`'s clamp stays a last-resort backsto
 - **A roll given up leaves a record** at the stop, `AircraftGroundOps.RejectedTakeoff` (`Phases/Tower/RejectedTakeoffRecord`: the stop time, peak groundspeed, runway, departure bar, the clearance's departure and altitude, and whether the controller cancelled it). A new line-up or takeoff clearance and leaving the ground end it; a taxi clearance does not. `TaxiBackPlanner.Plan` reads it to plan his way back: a named exit ahead and the route from its bar to a bar at the beginning of his runway, on either side. No single `TAXI {runway}` does that: from the runway it ends at the exit's own bar, which then counts as his departure bar.
   The bar is the hold line he entered the runway by (`AircraftGroundOps.RunwayEntryBarNodeId`), whatever his route; it is null only for one who came by none.
   Its pilot does not wait for another clearance: on the runway the simulated tower does not clear him, and he is an obstacle to the departures behind.
+  A silent simulated tower orders him off the runway, and Ground, or with nobody on Ground the pilot himself, gets him back to it ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) "The silent simulated tower"). No RPO room gets the order.
+  Until everyone cleared onto the runway ahead of him is across, or the student on Ground has taken the clearance back, he stays where he stopped. With no student on Ground, a cleared aircraft that stands still stops counting `StandsForGoodSeconds` after his stop.
 - `AutoRejectTakeoffOnOccupiedRunway` mirrors auto-go-around: a bare `bool` (default `false`) on `SimScenarioState` for replay fidelity; the client
   preference defaults `true` and pushes it on scenario load.
 
@@ -611,7 +615,7 @@ LineUpArcPlayback.cs           # Closed-form circular-arc playback (invariant I2
 LineUpRoom.cs                  # Whether one aircraft gets onto a runway ahead of another waiting on it: by its way onto it and the ground conflict detector, else by room from the roll's start
 DepartureBarRefusal.cs         # The pilot's "unable" to a takeoff clearance before it enters the runway (traffic yet to leave it ahead, or DepartureBarTraffic's), and the reverting of that clearance
 DepartureBarTraffic.cs         # Traffic a departure at its bar refuses for because it comes toward it or cannot get clear (on the ground, on final, climbing out, a low helicopter), and BarTraffic's pilot words and tower reason
-RefusedTakeoff.cs              # Record of a refused takeoff clearance: the refusal's second, departure instruction and assigned altitude
+RefusedTakeoff.cs              # Record of a refused takeoff clearance: the refusal's second, departure instruction and assigned altitude; it also stands for a rejected takeoff once its pilot taxis back by himself
 LinedUpAndWaitingPhase.cs      # Hold at threshold; await ClearedForTakeoff
 TakeoffPhase.cs                # Ground roll→Vr→400ft AGL; each roll tick offers RejectedTakeoff.TryTrigger a shot at ending the roll, and the first asks for the roll-start warning
 RunwayTrafficNotice.cs         # Whether a pilot cleared for takeoff notices another aircraft on the runway ahead (size, what it does, distance, visibility), and which aircraft are leaving or turning off his runway

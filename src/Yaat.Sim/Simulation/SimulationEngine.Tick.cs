@@ -53,8 +53,8 @@ public sealed partial class SimulationEngine
             return new TickPrePhysicsResult([]);
         }
 
+        RehydrateRestoredQueueBlocks();
         var spawned = new List<AircraftState>();
-
         ProcessDelayedSpawns(spawned);
         ProcessGenerators(spawned);
 
@@ -129,8 +129,8 @@ public sealed partial class SimulationEngine
     /// Rebuilds the non-serialized <c>ParsedCommands</c>/<c>ApplyAction</c> halves of queued blocks that
     /// came back from a snapshot restore — without this a restored block reaches its turn inside
     /// <c>FlightPhysics.UpdateCommandQueue</c>, marks itself applied, and silently does nothing.
-    /// Runs at the top of <see cref="TickPhysics"/> (BEFORE <c>World.Tick</c> fires the queue) because
-    /// that is the one physics hook both the standalone sim/replay and the live server share, mirroring
+    /// Runs at the top of <see cref="TickPrePhysics"/>, whose passes read what is queued, and of <see cref="TickPhysics"/> (BEFORE
+    /// <c>World.Tick</c> fires the queue), the physics hook the standalone sim/replay and the live server share, mirroring
     /// <see cref="ProcessTriggeredTrackBlocks"/>. Cheap when there is nothing to do: a live block has a
     /// non-null <c>ApplyAction</c> and is skipped by the first check.
     /// </summary>

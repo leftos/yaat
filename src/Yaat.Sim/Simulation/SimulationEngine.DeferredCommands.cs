@@ -378,6 +378,7 @@ public sealed partial class SimulationEngine
             IsControllerAi = d.IsControllerAi,
             ActingAs = d.ActingAs,
             GivenInTransmission = d.GivenInTransmission,
+            FiresOnACondition = !d.IsReactionDelay,
             ReportPledges = d.ReportPledges,
             ScriptedArm = ScriptedArmFor(d.ActingAs),
             FacilityHint = HintOf(d, Scenario?.StudentPosition?.FacilityId),

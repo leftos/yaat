@@ -84,6 +84,11 @@ public sealed record ReleaseRequestItem(string Runway, Name Airport) : PilotCall
 /// <param name="To">The parking it wants; null when none is named.</param>
 public sealed record TaxiInRequestItem(string? Runway, ExitSpot? At, StandName? To) : PilotCallItem;
 
+/// <summary>A departure that gave up its takeoff, clear of the runway again, asking for taxi back to it.</summary>
+/// <param name="Runway">The runway it cleared and asks for, "28R".</param>
+/// <param name="At">Where it is; null when no place is named.</param>
+public sealed record TaxiBackRequestItem(string Runway, ExitSpot? At) : PilotCallItem;
+
 /// <summary>A VFR arrival asking the tower for closed traffic.</summary>
 /// <param name="Miles">The distance from the field in whole nautical miles.</param>
 /// <param name="Direction">The direction from the field.</param>

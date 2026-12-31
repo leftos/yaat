@@ -9,8 +9,9 @@ namespace Yaat.Sim.Simulation;
 
 /// <summary>The way off the runway and back to its beginning for a pilot who gave up his takeoff.</summary>
 /// <param name="Exit">The exit ahead he leaves by, named by side and taxiway.</param>
+/// <param name="ExitPath">The nodes of that exit, from where it leaves the runway's centreline to its holding position.</param>
 /// <param name="Route">The taxi route from that exit's holding position to a bar at the beginning of his runway.</param>
-public sealed record TaxiBackPlan(ExitPreference Exit, TaxiRoute Route);
+public sealed record TaxiBackPlan(ExitPreference Exit, IReadOnlyList<GroundNode> ExitPath, TaxiRoute Route);
 
 /// <summary>
 /// Plans how a pilot who gave up his takeoff gets back to his departure bar: off by the first exit ahead he can use, never cleared again from
@@ -56,6 +57,16 @@ public static class TaxiBackPlanner
     }
 
     /// <summary>
+    /// Whether <paramref name="route"/> takes <paramref name="aircraft"/> back to the beginning of the runway he gave up his takeoff on: a taxi
+    /// to that runway may also end at a bar further down it.
+    /// </summary>
+    internal static bool LeadsBack(AircraftState aircraft, AirportGroundLayout layout, TaxiRoute route) =>
+        (RejectedRunway.Find(aircraft, layout) is { } own)
+        && (route.HoldShortPoints is [.., { Reason: HoldShortReason.DestinationRunway, TargetName: { } target } last])
+        && RunwayIdentifier.Parse(target).Overlaps(own.Runway.Id)
+        && IsAtTheBeginning(own, last.NodeId);
+
+    /// <summary>
     /// The first exit the runway exit's own search finds ahead, preferring <paramref name="side"/>, that leads back to the beginning; each one
     /// that does not is added to <paramref name="passedBy"/> and the search asked again.
     /// </summary>
@@ -86,7 +97,7 @@ public static class TaxiBackPlanner
             {
                 double aheadNm = GeoMath.AlongTrackDistanceNm(exit.Path[0].Position, aircraft.Position, own.Runway.TrueHeading);
                 var preference = new ExitPreference { Side = exit.Side, Taxiway = exit.Taxiway };
-                return new Candidate(new TaxiBackPlan(preference, route), exit.WalkCenterline.Id, aheadNm);
+                return new Candidate(new TaxiBackPlan(preference, exit.Path, route), exit.WalkCenterline.Id, aheadNm);
             }
 
             passedBy.Add(exit.HoldShort.Id);
@@ -120,8 +131,11 @@ public static class TaxiBackPlanner
         int endNodeId = route.Segments.Count > 0 ? route.Segments[^1].ToNodeId : start.Id;
         return (route.HoldShortPoints is [.., { Reason: HoldShortReason.DestinationRunway } last])
             && (last.NodeId == endNodeId)
-            && (GateTraffic.AlongFt(own.Layout.Nodes[endNodeId].Position, own.Runway) <= own.BeginningEndsFt);
+            && IsAtTheBeginning(own, endNodeId);
     }
+
+    private static bool IsAtTheBeginning(RejectedRunway own, int barNodeId) =>
+        GateTraffic.AlongFt(own.Layout.Nodes[barNodeId].Position, own.Runway) <= own.BeginningEndsFt;
 
     private static bool TouchesOwnRunway(RejectedRunway own, TaxiRoute route) =>
         route.Segments.Exists(segment => segment.Edge.Edge.IsRunwayCenterline && segment.Edge.Edge.MatchesRunway(own.Designator))

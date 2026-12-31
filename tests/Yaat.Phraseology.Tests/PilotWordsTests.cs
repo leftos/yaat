@@ -171,6 +171,23 @@ public class PilotWordsTests
     }
 
     [Theory]
+    [MemberData(nameof(ExitSpots))]
+    public void TaxiBackRequest_NamesTheRunwayTwiceAndThePlace(ExitSpot spot, string written, string spoken) =>
+        AssertSays(
+            new TaxiBackRequestItem("28R", spot),
+            $"Oakland Ground, clear of runway 28R {written}, request taxi back to runway 28R.",
+            $"Oakland Ground, november five, clear of runway two eight right {spoken}, request taxi back to runway two eight right."
+        );
+
+    [Fact]
+    public void TaxiBackRequest_WithNoPlace_SaysTheRunwayAlone() =>
+        AssertSays(
+            new TaxiBackRequestItem("30", null),
+            "Oakland Ground, clear of runway 30, request taxi back to runway 30.",
+            "Oakland Ground, november five, clear of runway three zero, request taxi back to runway three zero."
+        );
+
+    [Theory]
     [InlineData(1, 1400, "1 mile south at 1400", "one mile south at one thousand four hundred")]
     [InlineData(12, 18000, "12 miles south at FL180", "one two miles south at flight level one eight zero")]
     [InlineData(2, 0, "2 miles south at ", "two miles south at ")]
@@ -676,6 +693,7 @@ public class PilotWordsTests
             { Clearance(null, new DepartureAsked.IfrTo(null)), CallUp },
             { new ReleaseRequestItem("28R", Napa), CallUp },
             { new TaxiInRequestItem(null, null, null), CallUp },
+            { new TaxiBackRequestItem("28R", null), CallUp },
             { new ClosedTrafficRequestItem(1, CompassPoint.North, 1000, null), CallUp },
             { new OnFinalApproachItem(new Name("ILS 28R", "ILS two eight right")), CallUp },
             { new OnFinalMilesItem(3, "28R", null), CallUp },

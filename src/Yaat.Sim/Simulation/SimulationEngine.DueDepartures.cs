@@ -18,6 +18,8 @@ public sealed partial class SimulationEngine
     /// <see cref="SimulatedTowerCtoDelaySeconds"/> after the transfer, or after its pilot refused an earlier takeoff clearance for traffic on the
     /// runway (<see cref="IsDueForSimulatedTowerTakeoff"/>).</item>
     /// </list>
+    /// Before them the pilots who gave up a takeoff during the roll are taken a step further on their way off the runway and back, which gives the
+    /// simulated tower's taxi orders too (<see cref="ProcessTaxiBacks"/>).
     /// For a pilot who declined his clearance lined up, both delays count from the refusal (<see cref="DeclinedLinedUpAtSeconds"/>).
     /// They are taken by the time of the release or the transfer, then by callsign, and each is cleared when the runway is free
     /// (<see cref="SimulatedTowerRunwayGuard"/>), counting those cleared before it in the pass. One that has to wait keeps its release or its
@@ -35,6 +37,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
+        ProcessTaxiBacks(traffic);
         List<AircraftState> due = traffic.FindAll(ac => IsDueAfterItsRelease(ac, scenario) || IsDueForSimulatedTowerTakeoff(ac, scenario));
         due.Sort(CompareByDueTime);
         foreach (AircraftState ac in due)
