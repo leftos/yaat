@@ -24,6 +24,9 @@ public class InstructionWordsTests
         Assert.Equal("TAXI W U TE @29", InstructionWords.For(new Instruction.Taxi(["W", "U", "TE"], new TaxiGoal(null, "29"), 1)));
 
     [Fact]
+    public void Resume_IsTheBareVerb() => Assert.Equal("RES", InstructionWords.For(new Instruction.Resume()));
+
+    [Fact]
     public void Standby_CarriesTheReasonsCodedTextAndWords()
     {
         SaidReason said = TaxiChooser.MultipleAircraft;

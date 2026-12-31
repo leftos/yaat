@@ -139,7 +139,58 @@ public static class FacilityOpsValidator
 
         ValidateRunwaySides(errors, ops, ops.SetOutAheadOff, "setOutAheadOff[]", navigation);
         ValidateCrossesNoRunwayOff(errors, ops, navigation);
+        ValidateBorrowedStretches(errors, ops, navigation);
         return errors;
+    }
+
+    private static void ValidateBorrowedStretches(List<string> errors, FacilityOps ops, NavigationDatabase navigation)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (BorrowedStretch stretch in ops.BorrowedStretches)
+        {
+            RequireText(errors, stretch.Name, "borrowedStretches[].name");
+            string where = $"borrowedStretches[{stretch.Name}]";
+            if (!names.Add(stretch.Name))
+            {
+                errors.Add($"{where} is declared twice");
+            }
+
+            ValidateBorrowedStretch(errors, ops, stretch, where, navigation);
+        }
+    }
+
+    private static void ValidateBorrowedStretch(
+        List<string> errors,
+        FacilityOps ops,
+        BorrowedStretch stretch,
+        string where,
+        NavigationDatabase navigation
+    )
+    {
+        RequireText(errors, stretch.Taxiway, $"{where}.taxiway");
+        RequireText(errors, stretch.From, $"{where}.from");
+        RequireText(errors, stretch.To, $"{where}.to");
+        RequireText(errors, stretch.Source, $"{where}.source");
+        if (string.Equals(stretch.From, stretch.To, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{where} runs from {stretch.From} to itself");
+        }
+
+        // The enum's converter refuses an unknown word but takes any number.
+        if (!Enum.IsDefined(stretch.Owner))
+        {
+            errors.Add($"{where}.owner {stretch.Owner} is no position that owns a stretch");
+        }
+
+        if (stretch.WhileDeparting.Count == 0)
+        {
+            errors.Add($"{where}.whileDeparting names no runway");
+        }
+
+        foreach (string runway in stretch.WhileDeparting)
+        {
+            RequireRunway(errors, ops, runway, $"{where}.whileDeparting[]", navigation);
+        }
     }
 
     private static void ValidateCrossesNoRunwayOff(List<string> errors, FacilityOps ops, NavigationDatabase navigation)

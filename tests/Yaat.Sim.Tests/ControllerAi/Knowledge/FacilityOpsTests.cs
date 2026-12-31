@@ -205,6 +205,50 @@ public class FacilityOpsTests
     }
 
     [Fact]
+    public void Ksfo_LendsTheWestEnd()
+    {
+        FacilityOps ops = FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KSFO.json"), Navigation);
+
+        BorrowedStretch westEnd = Assert.Single(ops.BorrowedStretches);
+        Assert.Equal(("West end", "Z", "C", "Z2"), (westEnd.Name, westEnd.Taxiway, westEnd.From, westEnd.To));
+        Assert.Equal(StretchOwner.Local, westEnd.Owner);
+        Assert.Equal(["28L", "28R"], westEnd.WhileDeparting);
+        Assert.Equal("SFO ATCT SOP 3-1.a.vi", westEnd.Source);
+    }
+
+    [Fact]
+    public void AFileWithoutBorrowedStretches_LendsNone() =>
+        Assert.Empty(FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KOAK.json"), Navigation).BorrowedStretches);
+
+    [Theory]
+    [InlineData(
+        "\"whileDeparting\": [\"28L\", \"28R\"]",
+        "\"whileDeparting\": [\"28L\", \"28X\"]",
+        "[West end].whileDeparting[]: KSFO has no runway 28X"
+    )]
+    [InlineData("\"whileDeparting\": [\"28L\", \"28R\"]", "\"whileDeparting\": []", "[West end].whileDeparting names no runway")]
+    [InlineData("\"SFO ATCT SOP 3-1.a.vi\"", "\"\"", "[West end].source is missing")]
+    [InlineData("\"name\": \"West end\"", "\"name\": \"\"", "borrowedStretches[].name is missing")]
+    [InlineData("\"name\": \"West end\", \"taxiway\": \"Z\"", "\"name\": \"West end\", \"taxiway\": \"\"", "[West end].taxiway is missing")]
+    [InlineData("\"from\": \"C\", \"to\": \"Z2\"", "\"from\": \"\", \"to\": \"Z2\"", "[West end].from is missing")]
+    [InlineData("\"from\": \"C\", \"to\": \"Z2\"", "\"from\": \"C\", \"to\": \"\"", "[West end].to is missing")]
+    [InlineData("\"from\": \"C\", \"to\": \"Z2\"", "\"from\": \"C\", \"to\": \"c\"", "[West end] runs from C to itself")]
+    [InlineData("\"owner\": \"Local\"", "\"owner\": \"Tower\"", "StretchOwner")]
+    [InlineData("\"owner\": \"Local\"", "\"owner\": 7", "[West end].owner 7 is no position")]
+    public void AWrongBorrowedStretch_FailsToLoad(string find, string replaceWith, string expectedError) =>
+        AssertFailsToLoad(Broken(KsfoJson, find, replaceWith), expectedError);
+
+    [Fact]
+    public void ABorrowedStretchDeclaredTwice_FailsToLoad()
+    {
+        JsonNode file = JsonNode.Parse(KsfoJson)!;
+        JsonArray stretches = file["borrowedStretches"]!.AsArray();
+        stretches.Add(stretches[0]!.DeepClone());
+
+        AssertFailsToLoad(file.ToJsonString(), "borrowedStretches[West end] is declared twice");
+    }
+
+    [Fact]
     public void AFileWithoutTheFieldsForArrivals_KeepsNoneAhead_AndRefusesNoCrossing()
     {
         FacilityOps ops = FacilityOpsDatabase.Load(Path.Combine(DataDirectory, "KOAK.json"), Navigation);

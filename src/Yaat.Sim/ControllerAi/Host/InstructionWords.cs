@@ -16,6 +16,7 @@ internal static class InstructionWords
         {
             Instruction.Contact contact => $"CT {contact.Position}",
             Instruction.Cross cross => $"CROSS {cross.RunwayEnd}",
+            Instruction.Resume => "RES",
             Instruction.Taxi taxi => TaxiInstruction.CanonicalOf(taxi.Taxiways, new TaxiDestination(taxi.Goal.RunwayEnd, taxi.Goal.Stand)),
             Instruction.Standby => throw new ArgumentException(
                 $"A standby is worded with the reason the crew hears: use {nameof(ForStandby)}",

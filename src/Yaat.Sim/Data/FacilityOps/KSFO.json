@@ -70,5 +70,8 @@
     { "runway": "28R", "taxiway": "B", "from": "M", "to": "M1", "costNm": 2.0, "arrivalsOnly": true, "source": "Owner's ruling on the drawn one-way flow for landing 28 and departing 01" }
   ],
   "setOutAheadOff": [{ "runway": "28L", "side": "left" }],
-  "crossesNoRunwayOff": [{ "runway": "28L", "side": "left", "source": "Owner's ruling, from an SFO mentor" }]
+  "crossesNoRunwayOff": [{ "runway": "28L", "side": "left", "source": "Owner's ruling, from an SFO mentor" }],
+  "borrowedStretches": [
+    { "name": "West end", "taxiway": "Z", "from": "C", "to": "Z2", "owner": "Local", "whileDeparting": ["28L", "28R"], "source": "SFO ATCT SOP 3-1.a.vi" }
+  ]
 }

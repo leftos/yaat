@@ -25,8 +25,9 @@ internal sealed record RememberedStandby(double FirstAskedAtSeconds, TaxiGoal Go
 
 /// <summary>
 /// What one controller remembers of one aircraft: which rule is thinking about it, the instruction in flight, the refusals, the
-/// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about, the taxi
-/// issued that it does not drive yet, the taxi request that waits and the one whose wait never ends.
+/// rule whose instruction stands, the rules that have seen it, what was last done for it, the crossing that was about, the hold
+/// short of a borrowed stretch it was released at, the taxi issued that it does not drive yet, the taxi request that waits and the one
+/// whose wait never ends.
 /// </summary>
 internal sealed class AircraftMemory
 {
@@ -79,6 +80,9 @@ internal sealed class AircraftMemory
 
     /// <summary>When a crossing was last asked for; kept once it is settled.</summary>
     public double CrossingAskedAtSeconds { get; set; }
+
+    /// <summary>The hold short of a borrowed stretch the aircraft was last released at; null before one, and once it waits at none.</summary>
+    public int? ReleasedHoldNode { get; set; }
 
     /// <summary>The taxi last issued that the aircraft has not been assigned yet; null when there is none.</summary>
     public RememberedTaxi? IssuedTaxi { get; set; }

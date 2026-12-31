@@ -72,6 +72,7 @@ public class LocalConductorTests
             nowSeconds,
             _ledger,
             new SafeChecks(_events),
+            Stretches: null,
             () =>
             {
                 _events.Add((_ledger.ApprovalFor(Crosser, Bar) is null) ? "picture" : "picture, approved");

@@ -1,12 +1,12 @@
 namespace Yaat.ControllerAi.Coordination;
 
-/// <summary>What one position says to another about a crossing.</summary>
+/// <summary>What one position says to another about a runway crossing or a borrowed taxiway stretch.</summary>
 public enum CoordinationStep
 {
-    /// <summary>It asks for the crossing.</summary>
+    /// <summary>It asks for the crossing or the stretch.</summary>
     Requested,
 
-    /// <summary>It approves the crossing.</summary>
+    /// <summary>It approves the crossing or the stretch.</summary>
     Approved,
 
     /// <summary>It takes back its approval, which has not been used.</summary>

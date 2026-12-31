@@ -54,6 +54,10 @@ public sealed class FacilityOps
     [JsonPropertyName("crossesNoRunwayOff")]
     public List<SourcedRunwaySide> CrossesNoRunwayOff { get; init; } = [];
 
+    /// <summary>The taxiway stretches Ground asks another position for while its runways depart.</summary>
+    [JsonPropertyName("borrowedStretches")]
+    public List<BorrowedStretch> BorrowedStretches { get; init; } = [];
+
     public RunwayConfiguration? Configuration(string name) =>
         RunwayConfigurations.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -176,6 +180,44 @@ public sealed class AgainstFlowStretch
     /// <returns>False when <paramref name="other"/> is null.</returns>
     internal static bool IsSameEnd(string end, string? other) =>
         (other is not null) && (RunwayIdentifier.NormalizeDesignator(end) == RunwayIdentifier.NormalizeDesignator(other));
+}
+
+/// <summary>
+/// A stretch of <see cref="Taxiway"/> between two others that belongs to <see cref="Owner"/> while one of <see cref="WhileDeparting"/> is a
+/// departure runway in use. It binds a taxi either way along it.
+/// </summary>
+public sealed class BorrowedStretch
+{
+    /// <summary>What the positions call it; no other stretch of the facility has the name.</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("taxiway")]
+    public required string Taxiway { get; init; }
+
+    /// <summary>The taxiway that bounds the stretch at one end.</summary>
+    [JsonPropertyName("from")]
+    public required string From { get; init; }
+
+    /// <summary>The taxiway that bounds the stretch at the other end.</summary>
+    [JsonPropertyName("to")]
+    public required string To { get; init; }
+
+    [JsonPropertyName("owner")]
+    public required StretchOwner Owner { get; init; }
+
+    /// <summary>The runway ends whose departures the stretch is kept clear for.</summary>
+    [JsonPropertyName("whileDeparting")]
+    public required List<string> WhileDeparting { get; init; }
+
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+}
+
+/// <summary>The position a borrowed stretch belongs to.</summary>
+public enum StretchOwner
+{
+    Local,
 }
 
 /// <summary>

@@ -23,7 +23,7 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
 ## Schema (version 1)
 
 ```
-FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[], setOutAheadOff[], crossesNoRunwayOff[] }
+FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[], setOutAheadOff[], crossesNoRunwayOff[], borrowedStretches[] }
 RunwayConfiguration   { name, runways: { <airportId>: { departure[], arrival[] } }, source }
 RunwaySelectionPolicy { calmWindBelowKt, calmConfiguration, windAlignedCandidates[], partnerCouplings[], source }   // wind form
                       { preference, source }                                                                  // preference form
@@ -36,6 +36,7 @@ AircraftPredicate     { category?: Jet|Turboprop|Piston|Helicopter, sopClass?: P
 AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], arrivalsOnly?, toRunway?, source }
 RunwaySide            { runway, side: left|right }
 SourcedRunwaySide     { runway, side: left|right, source }
+BorrowedStretch       { name, taxiway, from, to, owner: Local, whileDeparting[], source }
 ```
 
 A **configuration is the unit of knowledge**: it carries every airport's runway sets it names (OAK's SFOW/OAKE/SFOE
@@ -118,6 +119,14 @@ KSFO lists the left of 28L. An arrival that left to the right may have its stand
 A `crossesNoRunwayOff` entry names a runway end, a `side` of it and its `source`. An arrival just off that end and standing on that side, whose stand, spot or helipad lies across that runway's centreline from that side and whose route there drives onto a runway's hold-short bar, is taxied by a way that drives onto none while one exists; [controller-ai/core.md](controller-ai/core.md) says how it is searched. The loader requires the runway to exist, the side to be `left` or `right` and the source to be given.
 
 KSFO lists the left of 28L, so that an arrival for the north side which left that way goes round the west end by B, Z and C. One that left to the right holds between the runways, and crosses 28R. A reroute round traffic for the one that goes round the west end keeps to the rule too: where B, Z or C is blocked and no other way crosses no runway, the aircraft waits (`TaxiFlow.KeepsOffTheRunways`).
+
+## Stretches another position owns
+
+A `borrowedStretches` entry names a stretch of `taxiway` between its junctions with `from` and `to` that belongs to `owner` while a runway end in `whileDeparting` is a departure runway in use. It binds a taxi either way along the stretch. `Local` is the only owner. The loader requires a name no other entry has, a taxiway, two different ends, at least one runway, runways that exist and a `source`.
+
+KSFO lists the west end: Z between C and Z2, Local's while 28L or 28R departs.
+
+The controller core holds the rules for such a stretch. `BorrowStretch` has Ground ask Local for an aircraft near its hold short of the stretch and release it with `RES` on an approval that is still safe; while nobody works the tower, Ground judges that alone. `ApproveStretch` has Local approve while no departure is cleared for takeoff, rolling, or airborne short of the stretch. The simulation does not run these rules yet, so the entry changes no taxi.
 
 ## Authoring
 

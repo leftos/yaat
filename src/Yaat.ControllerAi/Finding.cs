@@ -15,6 +15,13 @@ public abstract record Finding
     /// <param name="AskedAtSeconds">When it was last asked for.</param>
     public sealed record CoordinationTimeout(string PositionId, string AircraftId, string RunwayEnd, double AskedAtSeconds) : Finding;
 
+    /// <summary>A taxiway stretch was asked of its owner so long ago that an approval is overdue.</summary>
+    /// <param name="PositionId">The position that asked.</param>
+    /// <param name="AircraftId">The aircraft that would taxi through.</param>
+    /// <param name="AskedAtSeconds">When it was last asked for.</param>
+    /// <param name="Detail">Which stretch, and since when.</param>
+    public sealed record StretchTimeout(string PositionId, string AircraftId, double AskedAtSeconds, string Detail) : Finding;
+
     /// <summary>A taxi request waits, and nothing the controller does ends the wait.</summary>
     /// <param name="PositionId">The position asked.</param>
     /// <param name="AircraftId">The aircraft that asks.</param>

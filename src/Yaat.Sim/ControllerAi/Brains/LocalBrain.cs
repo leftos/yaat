@@ -76,6 +76,7 @@ public sealed class LocalBrain(AiPositionConfig position) : IPositionBrain
             scope.Now,
             context.Coordination.Ledger,
             checks,
+            Stretches: null,
             () => _handToDeparture.PictureFor(scope),
             rule => context.CurrentRule = rule
         );

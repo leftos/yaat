@@ -31,6 +31,9 @@ public abstract record Instruction
     /// <summary>Cross a runway.</summary>
     /// <param name="RunwayEnd">The end the runway is named by.</param>
     public sealed record Cross(string RunwayEnd) : Instruction;
+
+    /// <summary>Resume taxi past the hold short the aircraft is at or comes to next.</summary>
+    public sealed record Resume : Instruction;
 }
 
 /// <summary>Why an instruction was given, for the developer; it is never spoken.</summary>

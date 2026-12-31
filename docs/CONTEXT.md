@@ -1575,6 +1575,9 @@ A pilot's request to the ground controller that is still open, as the picture sa
 **Bar (controller AI)**:
 A place on a taxi route where the aircraft stops until it is cleared on (`HoldBar`): a runway crossing, the departure runway or another hold short. Not the ASDE-X **Hold bar**.
 
+**Borrowed stretch**:
+A stretch of taxiway that belongs to another position while named runways depart, so that Ground asks for it before an aircraft taxis through (`borrowedStretches` in a facility file, `BorrowedStretch`): SFO's **West end** is one.
+
 **Broken-off use**:
 What a **Use to come** becomes when its aircraft turns away short of the threshold (`LastRunwayUse.IsBrokenOff`). It leaves no wake and is no traffic from the other end; only the crossing-runway rows still see the aircraft by it.
 
