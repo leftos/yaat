@@ -118,7 +118,7 @@ internal static class TaxiFlow
 
         TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
         SearchStart ahead = AheadStart(aircraft, layout, routers, first);
-        List<FlowStretch> binding = Binding(scope, aircraft, layout, first.Edge.Edge, end);
+        List<FlowStretch> binding = Binding(scope, layout, first.Edge.Edge, end);
         TaxiRoute? route = ahead.Search(aircraft, layout, WithTheCostsOf(binding, goal));
         if (route is null)
         {
@@ -175,7 +175,7 @@ internal static class TaxiFlow
 
         TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
         SearchStart start = AheadStart(aircraft, layout, routers, first);
-        List<FlowStretch> binding = Binding(scope, aircraft, layout, first.Edge.Edge, end);
+        List<FlowStretch> binding = Binding(scope, layout, first.Edge.Edge, end);
         NearestGoalRequest request = WithTheCostsOf(binding, goal) with { ForbiddenMoves = MovesOntoABar(layout) };
         TaxiRoute? round = start.Search(aircraft, layout, request);
         if (round is null)
@@ -221,7 +221,7 @@ internal static class TaxiFlow
 
         TaxiRouteSegment first = SearchStart.FirstOnTheMap(layout, routers)!;
         int goal = routers.Segments[^1].ToNodeId;
-        List<FlowStretch> binding = Binding(scope, aircraft, layout, first.Edge.Edge, layout.Nodes[goal]);
+        List<FlowStretch> binding = Binding(scope, layout, first.Edge.Edge, layout.Nodes[goal]);
         if (!binding.Any(stretch => Drives(routers, stretch)))
         {
             return routers;
@@ -329,13 +329,7 @@ internal static class TaxiFlow
     /// The stretches of a runway in use whose scope covers the aircraft's route to <paramref name="goal"/>, less those that let an aircraft
     /// starting on <paramref name="firstEdge"/> drive them.
     /// </summary>
-    private static List<FlowStretch> Binding(
-        AiRuleScope scope,
-        AircraftState aircraft,
-        AirportGroundLayout layout,
-        IGroundEdge firstEdge,
-        GroundNode goal
-    )
+    private static List<FlowStretch> Binding(AiRuleScope scope, AirportGroundLayout layout, IGroundEdge firstEdge, GroundNode goal)
     {
         if (scope.Tick.RunwayInUse.For(layout.AirportId, scope.Tick, scope.Position.PositionId) is not { } decision)
         {
