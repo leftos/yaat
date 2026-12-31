@@ -11,7 +11,7 @@ namespace Yaat.Sim.Data.Vnas;
 /// <list type="bullet">
 ///   <item>Altitude ≥ 18000 ft renders as a flight level (<c>FL240</c>); below that, as feet (<c>6000</c>).</item>
 ///   <item>At → the bare altitude. At-or-above (and glideslope-intercept, a minimum until
-///         intercept per AIM 5-4-5.b.2 Note 2) → <c>≥alt</c> (a floor). At-or-below → <c>≤alt</c>
+///         intercept per P/CG GLIDESLOPE INTERCEPT ALTITUDE) → <c>≥alt</c> (a floor). At-or-below → <c>≤alt</c>
 ///         (a ceiling). A window (between) → two lines, ceiling over floor.</item>
 ///   <item>Speed is the bare knots value for a ceiling/mandatory limit (how CFIX and most charted
 ///         speeds are flown); an at-or-above speed floor is annotated <c>≥kts</c>.</item>
@@ -85,7 +85,7 @@ public static class CrossingRestrictionLabel
         return alt.Type switch
         {
             // GlideSlopeIntercept is the altitude maintained until GS/GP intercept — an at-or-above
-            // minimum (AIM 5-4-5.b.2 Note 2), so it shares the ≥ floor rendering.
+            // minimum (P/CG GLIDESLOPE INTERCEPT ALTITUDE), so it shares the ≥ floor rendering.
             CifpAltitudeRestrictionType.AtOrAbove or CifpAltitudeRestrictionType.GlideSlopeIntercept => [$"≥{FormatAltitude(alt.Altitude1Ft)}"],
             CifpAltitudeRestrictionType.AtOrBelow => [$"≤{FormatAltitude(alt.Altitude1Ft)}"],
             CifpAltitudeRestrictionType.Between when alt.Altitude2Ft is { } lower =>

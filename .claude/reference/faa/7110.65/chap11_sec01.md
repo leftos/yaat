@@ -12,9 +12,9 @@
 - b. TBFM must be used to the maximum extent feasible in preference to miles-in-trail initiatives.
 - c. It is recognized that the ATCS is integral in the execution of the traffic management mission.
 
-  NOTE-
-
-  Complete details of TBM, traffic management initiatives and programs can be found in FAA Order JO 7210.3, Facility Operation and Administration.
+  > NOTE-
+  >
+  > Complete details of TBM, traffic management initiatives and programs can be found in FAA Order JO 7210.3, Facility Operation and Administration.
 
 #### 11-1-2. DUTIES AND RESPONSIBILITIES
 
@@ -53,9 +53,9 @@
   - 2. When equipped, and departure scheduling is in effect, use automation to obtain a departure release time from the TBM system.
   - 3. When departure scheduling or Call for Release is in effect, release aircraft so they are airborne within a window that extends from 2 minutes prior and ends 1 minute after the assigned time, unless otherwise coordinated.
 
-    NOTE-
-
-    Coordination may be verbal, electronic, or written.
+    > NOTE-
+    >
+    > Coordination may be verbal, electronic, or written.
 
 #### 11-1-3. TIME BASED FLOW MANAGEMENT (TBFM)
 
@@ -67,6 +67,6 @@ During periods of metering, personnel providing air traffic services must:
   - 2. An exception to the requirement to comply within +/- 1 minute may be authorized for certain ARTCC sectors if explicitly defined in an appropriate facility directive.
 - c. When compliance is not possible, coordinate with OS/CIC, personnel providing traffic management services, and adjacent facilities/sectors as appropriate.
 
-  NOTE-
-
-  TBFM accuracy of generated metering times is predicated on several factors, including vectoring outside of TBFM route conformance boundaries (route recovery logic), certain trajectory ground speed calculations, and when TMU resequences a specific flight or flight list. Caution should be used in these situations to minimize impact on surrounding sector traffic and complexity levels, flight efficiencies, and user preferences.
+  > NOTE-
+  >
+  > TBFM accuracy of generated metering times is predicated on several factors, including vectoring outside of TBFM route conformance boundaries (route recovery logic), certain trajectory ground speed calculations, and when TMU resequences a specific flight or flight list. Caution should be used in these situations to minimize impact on surrounding sector traffic and complexity levels, flight efficiencies, and user preferences.

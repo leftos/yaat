@@ -220,8 +220,8 @@ public class M102AirborneCheckInTests
 
     // ─────────────────────────────────────────────────────────────────────
     // IFR vertical-state verb: descend-via / climb-via / climbing / descending.
-    // AIM 5-3-1.b.2.a (level / leaving X climbing|descending Y), 5-4-1.b.2 (STAR),
-    // 5-2-9.b.9 (SID). Altitude rounds to the nearest 100 ft; FL form ≥ FL180.
+    // AIM 5-3-1.b.2.a (level / leaving X climbing|descending Y), 5-4-1.a.2(b) (STAR),
+    // 5-2-9.h.7 (SID). Altitude rounds to the nearest 100 ft; FL form ≥ FL180.
     // ─────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -250,7 +250,7 @@ public class M102AirborneCheckInTests
         AircraftState ac = MakeAircraft("AAL123", isVfr: false, altitude: 2000);
         ac.Procedure.SidViaMode = true;
         ac.Procedure.ActiveSidId = "LAURA2";
-        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): LAURA2's charted top.
+        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.7): LAURA2's charted top.
         ac.Procedure.ClimbViaTargetFt = 14000;
         ac.Targets.TargetAltitude = 14000;
         SimScenarioState sc = MakeScenario("APP");

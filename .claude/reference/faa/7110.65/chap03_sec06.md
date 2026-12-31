@@ -14,9 +14,9 @@
     - (b) When visibility is less than the most distant point in the active movement area, or
     - (c) When, in your judgment, its use will assist you in the performance of your duties at any time.
 
-      NOTE-
-
-      Radar‐only mode is an enhancement of the ASDE-X and ASSC systems that allows the system to stay operational with safety logic processing during a simultaneous loss of the Multilateration (MLAT) subsystem and ADS-B data or loss of ADS-B data when MLAT is not present. The system stays in full core alert status under radar‐only mode but without automatic data block capability.
+      > NOTE-
+      >
+      > Radar‐only mode is an enhancement of the ASDE-X and ASSC systems that allows the system to stay operational with safety logic processing during a simultaneous loss of the Multilateration (MLAT) subsystem and ADS-B data or loss of ADS-B data when MLAT is not present. The system stays in full core alert status under radar‐only mode but without automatic data block capability.
 
 #### 3-6-2. IDENTIFICATION
 
@@ -32,23 +32,23 @@
 - a. ASDE system derived information may be used to:
   - 1. Formulate clearances and control instructions to aircraft and vehicles on the movement area.
 
-    REFERENCE-
-
-    FAA Order JO 7210.3, Para 3-6-2, ATC Surveillance Source Use.
+    > REFERENCE-
+    >
+    > FAA Order JO 7210.3, Para 3-6-2, ATC Surveillance Source Use.
   - 2. Position aircraft and vehicles using the movement area.
   - 3. Determine the exact location of aircraft and vehicles, or spatial relationship to other aircraft/vehicles on the movement area.
   - 4. Monitor compliance with control instructions by aircraft and vehicles on taxiways and runways.
   - 5. Confirm pilot reported positions.
   - 6. Provide directional taxi information, as appropriate.
 
-    PHRASEOLOGY-
-
-    TURN (left/right) ON THE TAXIWAY/RUNWAY YOU ARE APPROACHING.
+    > PHRASEOLOGY-
+    >
+    > TURN (left/right) ON THE TAXIWAY/RUNWAY YOU ARE APPROACHING.
 - b. Do not provide specific navigational guidance (exact headings to be followed) unless an emergency exists or by mutual agreement with the pilot.
 
-  NOTE-
-
-  It remains the pilot's responsibility to navigate visually via routes to the clearance limit specified by the controller and to avoid other parked or taxiing aircraft, vehicles, or persons in the movement area.
+  > NOTE-
+  >
+  > It remains the pilot's responsibility to navigate visually via routes to the clearance limit specified by the controller and to avoid other parked or taxiing aircraft, vehicles, or persons in the movement area.
 - c. Do not allow an aircraft to begin departure roll or cross the landing threshold whenever there is an unidentified target/track displayed on the runway.
 
 #### 3-6-4. SAFETY LOGIC ALERT RESPONSES
@@ -59,22 +59,22 @@ When the system generates an alert, the controller must immediately assess the s
 
   *EXCEPTION.* Alerts involving known formation flights, as they cross the landing threshold, may be disregarded if all other factors are acceptable.
 
-  NOTE-
+  > NOTE-
+  >
+  > The intent of this paragraph is that an aircraft does not land on the runway, on that approach, when the safety logic system has generated a warning alert. A side-step maneuver or circle to land on another runway satisfies this requirement.
 
-  The intent of this paragraph is that an aircraft does not land on the runway, on that approach, when the safety logic system has generated a warning alert. A side-step maneuver or circle to land on another runway satisfies this requirement.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-8-1](chap03_sec08.md), Sequence/Spacing Application.
-  FAA Order JO 7110.65, Para [3-9-6](chap03_sec09.md), Same Runway Separation.
-  FAA Order JO 7110.65, Para [3-10-3](chap03_sec10.md), Same Runway Separation.
-  P/CG Term- Go Around.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-8-1](chap03_sec08.md), Sequence/Spacing Application.
+  > FAA Order JO 7110.65, Para [3-9-6](chap03_sec09.md), Same Runway Separation.
+  > FAA Order JO 7110.65, Para [3-10-3](chap03_sec10.md), Same Runway Separation.
+  > P/CG Term- Go Around.
 - b. When an arrival aircraft activates a warning alert to a taxiway, the controller must issue go-around instructions.
 - c. When two arrival aircraft, or an arrival aircraft and a departing aircraft activate an alert, the controller will issue go-around instructions or take appropriate action to ensure intersecting runway separation is maintained.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-9-8](chap03_sec09.md), Intersecting Runway/Intersecting Flight Path Operations.
-  FAA Order JO 7110.65, Para [3-10-4](chap03_sec10.md), Intersecting Runway/Intersecting Flight Path Separation.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-9-8](chap03_sec09.md), Intersecting Runway/Intersecting Flight Path Operations.
+  > FAA Order JO 7110.65, Para [3-10-4](chap03_sec10.md), Intersecting Runway/Intersecting Flight Path Separation.
 - d. For other safety logic system alerts, issue instructions/clearances based on good judgment and evaluation of the situation at hand.

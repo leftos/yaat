@@ -47,7 +47,7 @@ public class CrossReadbackTests
     }
 
     // "Cross taxiway bravo" is not codified phraseology — crossing clearances are a runway
-    // construct (7110.65 §3-7-2.a.3). CROSS <taxiway> stays a valid input alias, but the pilot
+    // construct (7110.65 §3-7-2.c). CROSS <taxiway> stays a valid input alias, but the pilot
     // reads back the §3-7 release for a taxiway hold-short: "continue taxi".
 
     [Fact]

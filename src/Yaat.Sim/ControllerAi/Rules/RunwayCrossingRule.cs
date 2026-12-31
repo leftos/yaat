@@ -6,7 +6,7 @@ namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
 /// Ground rule 2: each runway a taxi route crosses needs local control's approval (7110.65 §3-1-3.a), one crossing at
-/// a time (§3-7-2.a.3). When nobody — human or AI — holds Local at the airport, Ground works the runway as a combined
+/// a time (§3-7-2.c). When nobody — human or AI — holds Local at the airport, Ground works the runway as a combined
 /// position and clears the crossing itself once <see cref="RunwayCrossingGate"/> says the runway is free, naming the
 /// runway end the aircraft is at. When Local is staffed, Ground holds the aircraft short and asks once on the terminal
 /// (the coordination bus that lets an AI Local answer is later work); a crossing still uncleared two minutes after the

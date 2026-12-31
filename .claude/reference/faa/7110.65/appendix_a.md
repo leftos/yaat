@@ -28,14 +28,14 @@
   - c. The relieving specialist and the specialist being relieved must share equal responsibility for the completeness and accuracy of the position relief briefing.
   - d. The specialists engaged in a position relief must conduct the relief process at the position being relieved unless other procedures have been established and authorized by the facility air traffic manager.
 
-    NOTE-
-
-    The “sharing” of this responsibility means that the specialist being relieved is obligated to provide a complete, accurate briefing and the relieving specialist is obligated to ensure that a briefing takes place and is to his/her total satisfaction.
+    > NOTE-
+    >
+    > The “sharing” of this responsibility means that the specialist being relieved is obligated to provide a complete, accurate briefing and the relieving specialist is obligated to ensure that a briefing takes place and is to his/her total satisfaction.
   - e. Specialists engaged in a position relief briefing for transfer of position responsibility must reference the position relief checklist developed by the facility in accordance with FAA Order JO 7210.3, paragraph 2-2-4, Duty Familiarization and the Transfer of Position Responsibility.
 
-    NOTE-
-
-    The position relief checklist may be printed or electronic.
+    > NOTE-
+    >
+    > The position relief checklist may be printed or electronic.
 - 6. **STEP-BY-STEP PROCESS**
   - a. **PREVIEW THE POSITION**
 

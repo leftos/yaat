@@ -847,7 +847,7 @@ public static partial class FlightPhysics
 
     /// <summary>
     /// How long before the clearance limit, in minutes, a pilot with no further clearance starts slowing to cross it at
-    /// holding speed (AIM 5-3-8.a.4).
+    /// holding speed (AIM 5-3-8.d).
     /// </summary>
     internal const double ClearanceLimitSlowdownMinutes = 3.0;
 
@@ -880,7 +880,7 @@ public static partial class FlightPhysics
 
     /// <summary>
     /// Whether an IFR aircraft whose route ends at <paramref name="target"/>, its cleared destination airport, holds there
-    /// on crossing it (AIM 5-3-8.a.3): no approach clearance pending, no active military route, and nothing in
+    /// on crossing it (AIM 5-3-8.c): no approach clearance pending, no active military route, and nothing in
     /// <see cref="RouteEndDirectRefusalByState"/>.
     /// </summary>
     internal static bool HoldsAtRouteEndAirport(AircraftState aircraft, NavigationTarget target) =>
@@ -1063,7 +1063,7 @@ public static partial class FlightPhysics
         aircraft.Procedure.StarViaTransmissionId = null;
         aircraft.Procedure.StarViaFloor = null;
         // A climb via still below its top stays in force when the route ends at the SID's last constrained fix: that fix's
-        // ceiling applied only up to the fix, and the climb goes on to the top altitude (AIM 5-2-9.h.8; P/CG TOP ALTITUDE;
+        // ceiling applied only up to the fix, and the climb goes on to the top altitude (AIM 5-2-9.h.6(c) NOTE 5; P/CG TOP ALTITUDE;
         // 7110.65 4-5-7.h). The SID stays named with it, so a vector without an altitude still takes the 5-6-2 handling
         // (CommandDispatcher.CheckVectoringWarning) and a check-in still names the departure. Reaching the top ends it
         // (ApplyClimbViaAltitude); a new altitude assignment ends it through CancelViaClearances, and a vector through

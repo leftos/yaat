@@ -24,11 +24,11 @@ Use STOL runways as follows:
 
 When authorizing use of runways and a tailwind component exists, always state both wind direction and velocity.
 
-NOTE-
+> NOTE-
+>
+> The wind may be described as “calm” when appropriate.
 
-The wind may be described as “calm” when appropriate.
 
-
-REFERENCE-
-
-FAA Order JO 7110.65, Para [2-6-3](chap02_sec06.md), Reporting Weather Conditions.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [2-6-3](chap02_sec06.md), Reporting Weather Conditions.

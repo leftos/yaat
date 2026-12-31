@@ -708,7 +708,7 @@ public class ScenarioExporterTests
 
     /// <summary>
     /// A SID departure cleared to an altitude with no climb via ("CTO 050") flies its SID in via mode but exports the climb
-    /// to that altitude: a bare CVIA would reload climbing to the SID's top (COAST9: 10,000) instead (AIM 5-2-9.h.10).
+    /// to that altitude: a bare CVIA would reload climbing to the SID's top (COAST9: 10,000) instead (AIM 5-2-9.h.8).
     /// </summary>
     [Fact]
     public void SidDeparture_AssignedAltitudeWithoutClimbVia_ExportsCmPreset_NotCvia()

@@ -357,7 +357,7 @@ public class AircraftState
     /// <summary>
     /// The AI-side counterpart of <see cref="HasMadeInitialContact"/>, keyed per answering position: the vNAS position
     /// ids of every AI-staffed position this pilot has already made an initial call to. Per position because AIM
-    /// 4-2-3.a.1.1 makes each new facility or controller a fresh initial contact — an aircraft that called AI Oakland
+    /// 4-2-3.a.1 makes each new facility or controller a fresh initial contact — an aircraft that called AI Oakland
     /// Ground still checks in with AI San Francisco Local on final at SFO. Kept apart from the student flag so a
     /// departure handled by AI Ground and AI Local still checks in with a human student radar position later (the rule
     /// scripted clearances follow). Snapshot-serialized in sorted order so snapshots stay byte-stable.

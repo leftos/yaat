@@ -172,7 +172,7 @@ public class FollowStraightInJetBaseTurnTests(ITestOutputHelper output)
             Assert.True(
                 leadAirborneWhenLeftDownwind,
                 $"{Follower} turned base at t={leftDownwindAt} only after {Leader} was on the ground — traffic in the landing phase is no "
-                    + "longer a factor (AIM §4-4-14.a.2 NOTE); the follower sequences by projecting threshold ETAs (the pilot-side mirror of "
+                    + "longer a factor (AIM §4-4-14.a.2 NOTE 2); the follower sequences by projecting threshold ETAs (the pilot-side mirror of "
                     + "7110.65 §3-10-6), not by waiting for the lead's touchdown."
             );
             Assert.True(

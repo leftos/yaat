@@ -31,23 +31,23 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (a) same identical tracks and any turn at a waypoint must be limited to less than 45 degrees; or
     - (b) same tracks with no turns permitted that reduce required separation during the ITP.
 
-      NOTE-
-
-      Same identical tracks are where the angular difference is zero degrees.
+      > NOTE-
+      >
+      > Same identical tracks are where the angular difference is zero degrees.
   - 5. Speed or route change clearance must not be issued to the ITP aircraft until the ITP climb or descent is completed;
   - 6. The altitude difference between the ITP aircraft and any reference aircraft must be 2000 ft or less;
   - 7. Instructions to amend speed, altitude or route must not be issued to any reference aircraft until the ITP climb or descent is completed;
   - 8. The maximum closing speed between the ITP aircraft and each reference aircraft must be Mach 0.06; and
   - 9. The ITP aircraft must not be a reference aircraft in another ITP clearance.
 
-    NOTE-
-
-    ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
+    > NOTE-
+    >
+    > ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
 - c. Minima based on distance using Automatic Dependent Surveillance – Contract (ADS-C) in the Anchorage Oceanic and Anchorage Continental CTAs only:
 
-  NOTE-
-
-  The minima described in this paragraph are not applicable within airspace in the Anchorage Arctic CTA.
+  > NOTE-
+  >
+  > The minima described in this paragraph are not applicable within airspace in the Anchorage Arctic CTA.
 
   - 1. Apply the minima as specified in [TBL 8-10-1](chap08_sec10.md) between aircraft on the same track within airspace in the Anchorage Oceanic and Anchorage Continental CTAs designated for Required Navigation Performance (RNP), provided:
     - (a) Direct controller/pilot communication via voice or Controller Pilot Data Link Communications (CPDLC) is established, and
@@ -69,9 +69,9 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (a) An ADS-C position report on at least one of the aircraft has been received beyond the passing point, and
     - (b) The aircraft have passed each other by the applicable separation minimum.
 
-      NOTE-
-
-      ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
+      > NOTE-
+      >
+      > ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
   - 3. When an ADS-C periodic or waypoint change event report is overdue by *3 minutes*, the controller must take action to obtain an ADS-C report.
   - 4. If no report is received within *6 minutes* of the time the original report was due, the controller must take action to apply another form of separation.
   - 5. Aircraft on the same track may be cleared to climb or descend through the level of another aircraft provided:
@@ -97,14 +97,14 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
   - 4. The preceding aircraft is assigned the same or greater Mach number than the following aircraft; and
   - 5. Both aircraft must be advised of the other aircraft involved, including the distance relative to the flights.
 
-    EXAMPLE-
+    > EXAMPLE-
+    >
+    > “Maintain Mach point eight four, same direction traffic, twelve o'clock, three five miles.”
 
-    “Maintain Mach point eight four, same direction traffic, twelve o'clock, three five miles.”
 
-
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [2-1-21](chap02_sec01.md), Traffic Advisories.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [2-1-21](chap02_sec01.md), Traffic Advisories.
 
 #### 8-10-4. LATERAL SEPARATION
 
@@ -113,7 +113,7 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
 - a. Within areas where Required Navigation Performance separation and procedures are authorized, apply *50 NM* to RNP 4 or RNP 10 approved aircraft.
 - b. Apply *23 NM* to approved aircraft (at a minimum, RNP 4, RCP 240, and RSP 180) operating within the Anchorage Oceanic CTA and Anchorage Continental CTA when direct controller/pilot communications via voice or Controller Pilot Data Link Communications (CPDLC) and the required ADS-C contracts are maintained and monitored by an automated flight data processor (e.g., ATOP).
 
-  NOTE-
-
-  The minimum described in subparagraph [b](chap08_sec10.md) is not applicable within airspace in the Anchorage Arctic CTA.
+  > NOTE-
+  >
+  > The minimum described in subparagraph [b](chap08_sec10.md) is not applicable within airspace in the Anchorage Arctic CTA.
 - c. *90 NM* to aircraft not covered by subparagraphs [a](chap08_sec10.md) or [b](chap08_sec10.md).

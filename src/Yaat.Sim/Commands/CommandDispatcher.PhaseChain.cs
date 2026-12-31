@@ -219,7 +219,7 @@ public static partial class CommandDispatcher
     /// <summary>
     /// Captured before the clear: the block is one direct alone, to one fix, the clearance's missed-approach holding fix, while
     /// the approach is still flown before the missed approach point. Null for a block with any other command in it (it cancels
-    /// the approach as before, with no hold), a direct to several fixes, to the approach's hold-in-lieu fix (AIM 5-4-9.a.5: that
+    /// the approach as before, with no hold), a direct to several fixes, to the approach's hold-in-lieu fix (AIM 5-4-9.e: that
     /// hold is the approach's, not the missed approach's), or to any other fix.
     /// </summary>
     private static MissedHoldAfterDirect? MissedHoldAfterPreMapDirect(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands)

@@ -81,7 +81,7 @@ public sealed class RunwayInfo
     /// (pre-threshold pavement is usable in either direction, AIM 2-3-3.h.2), a departure flight path
     /// projection, or "crossed the runway end" (7110.65 §3-9-6, §3-10-3). The nav data's declared
     /// <c>landing_distance_available</c> is a different quantity, one of the declared distances (AIM 4-3-6.d;
-    /// LDA defined at 4-3-6.d.3(d)), declared per end and differing between them (KSJC 12L 8,831 ft vs
+    /// LDA defined at 4-3-6.d.2(a)(4)), declared per end and differing between them (KSJC 12L 8,831 ft vs
     /// 30R 7,597 ft). The runway never carries it: <see cref="Data.NavigationDatabase.DeclaredLandingDistanceFt"/>
     /// answers it per end from the nav data, so nothing a snapshot restores can differ from a live runway,
     /// and it is read only to judge whether a type can land (<see cref="RunwayLandability"/>). An arrival's

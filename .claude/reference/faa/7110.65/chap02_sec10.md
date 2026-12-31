@@ -50,9 +50,9 @@
     - (c) Perform any of the functions of the en route sector team which will assist in meeting situation objectives.
     - (d) The RC controller must not be responsible for monitoring or operating radios when precluded by VSCS split functionality.
 
-      NOTE-
-
-      The Radar Position has the responsibility for managing the overall sector operations, including aircraft separation and traffic flows. The Radar Coordinator Position assumes responsibility for managing traffic flows and the Radar Position retains responsibility for aircraft separation when the Radar Coordinator Position is staffed.
+      > NOTE-
+      >
+      > The Radar Position has the responsibility for managing the overall sector operations, including aircraft separation and traffic flows. The Radar Coordinator Position assumes responsibility for managing traffic flows and the Radar Position retains responsibility for aircraft separation when the Radar Coordinator Position is staffed.
   - 4. ***Radar Flight Data:***
     - (a) Operate interphone.
     - (b) Assist Radar Associate Position in managing flight progress strips.
@@ -112,9 +112,9 @@
     - (b) Advise the Radar Position and the Radar Associate Position of facility/sector actions required to accomplish overall objectives.
     - (c) Perform any of the functions of the Radar Team which will assist in meeting situation objectives.
 
-      NOTE-
-
-      The Radar Position has the responsibility of managing the overall sector operations, including aircraft separation and traffic flows. The Radar Coordinator Position assumes responsibility for managing traffic flows and the Radar Position retains responsibility for aircraft separation when the Radar Coordinator Position is staffed.
+      > NOTE-
+      >
+      > The Radar Position has the responsibility of managing the overall sector operations, including aircraft separation and traffic flows. The Radar Coordinator Position assumes responsibility for managing traffic flows and the Radar Position retains responsibility for aircraft separation when the Radar Coordinator Position is staffed.
   - 4. ***Radar Flight Data:***
     - (a) Operate interphones.
     - (b) Process and forward flight plan information.
@@ -167,9 +167,9 @@
     - (b) Advise the tower and the Tower Associate Position(s) of tower cab actions required to accomplish overall objectives.
     - (c) Perform any of the functions of the Tower Team which will assist in meeting situation objectives.
 
-      NOTE-
-
-      The Tower Positions have the responsibility for aircraft separation and traffic flows. The Tower Coordinator Position assumes responsibility for managing traffic flows and the Tower Positions retain responsibility for aircraft separation when the Tower Coordinator Position is staffed.
+      > NOTE-
+      >
+      > The Tower Positions have the responsibility for aircraft separation and traffic flows. The Tower Coordinator Position assumes responsibility for managing traffic flows and the Tower Positions retain responsibility for aircraft separation when the Tower Coordinator Position is staffed.
   - 4. ***Flight Data:***
     - (a) Operate interphones.
     - (b) Process and forward flight plan information.
@@ -185,6 +185,6 @@
     - (e) Operate tower equipment.
     - (f) Utilize alphanumerics.
 
-      NOTE-
-
-      The Tower Positions have the responsibility for aircraft separation and traffic flows. The Tower Coordinator Position assumes responsibility for managing traffic flows and the Tower Positions retain responsibility for aircraft separation when the Tower Coordinator Position is staffed.
+      > NOTE-
+      >
+      > The Tower Positions have the responsibility for aircraft separation and traffic flows. The Tower Coordinator Position assumes responsibility for managing traffic flows and the Tower Positions retain responsibility for aircraft separation when the Tower Coordinator Position is staffed.

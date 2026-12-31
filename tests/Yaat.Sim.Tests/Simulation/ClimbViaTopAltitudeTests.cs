@@ -19,7 +19,7 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// A bare "climb via SID" cancels an earlier interim altitude and the aircraft climbs to the SID's top altitude
-/// (YAAT-958; 7110.65 4-3-2, 4-5-7.h.10 Example 1, h.11 NOTE 1; AIM 5-2-9.h.8-9; P/CG TOP ALTITUDE). The top altitude is
+/// (YAAT-958; 7110.65 4-3-2, 4-5-7.h.10 Example 1, h.11 NOTE 1; AIM 5-2-9.h.6(c) NOTE 5, h.7; P/CG TOP ALTITUDE). The top altitude is
 /// the "except maintain" altitude; else the TDLS climb-via text's "EXC MAINT" altitude; else the TDLS initial altitude;
 /// else the highest ceiling the SID publishes on its flown legs, or FL190 when it publishes none or an at-or-above floor
 /// sits above it. A TDLS value is never raised by a published altitude; a lower filed cruise altitude lowers the top
@@ -1107,7 +1107,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A climb via whose route ends at the SID's last at-or-below ceiling stays in force past that fix: the ceiling applied
-    /// only up to the fix, and the aircraft climbs on to the via's top altitude (AIM 5-2-9.h.8; P/CG TOP ALTITUDE;
+    /// only up to the fix, and the aircraft climbs on to the via's top altitude (AIM 5-2-9.h.6(c) NOTE 5; P/CG TOP ALTITUDE;
     /// 7110.65 4-5-7.h). CNDEL5 publishes PORTE at or below 10,000 on its last constrained fix; the via tops out at 12,000.
     /// </summary>
     [Fact]
@@ -1243,7 +1243,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A check-in after the route's end and before the top still names the SID and the via's except-maintain altitude:
-    /// "leaving X for 12,000, climbing via the CNDEL5 departure" (AIM 5-2-9.h.9 and initial-contact Example 2).
+    /// "leaving X for 12,000, climbing via the CNDEL5 departure" (AIM 5-2-9.h.7 and initial-contact Example 2).
     /// </summary>
     [Fact]
     public void ClimbVia_RouteEndsAtCeilingFix_CheckIn_NamesTheSidAndTop()
@@ -1340,7 +1340,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// The check-in after a climb via names an ATC-assigned top: the "except maintain" altitude, "leaving 3,000 for 12,000,
-    /// climbing via the CNDEL5 departure" (AIM 5-2-9.h.9 and initial contact Example 2), or the TDLS climb-via text's
+    /// climbing via the CNDEL5 departure" (AIM 5-2-9.h.7 and initial contact Example 2), or the TDLS climb-via text's
     /// "EXC MAINT" altitude (NUEVO8 SNS's 10,000). After a bare climb via whose top is published (CNDEL5) it names none.
     /// </summary>
     [Theory]
@@ -1375,7 +1375,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A SID departure cleared "CTO 050" with no climb via checks in naming its assigned altitude, "leaving (altitude)
-    /// climbing to 5,000", never the SID: the via form speaks only while a climb via is in force (AIM 5-2-9.h.9, 5-3-1.b.2.a).
+    /// climbing to 5,000", never the SID: the via form speaks only while a climb via is in force (AIM 5-2-9.h.7, 5-3-1.b.2.a).
     /// </summary>
     [Fact]
     public void SidDeparture_CtoWithAltitude_NoClimbVia_CheckInNamesTheAssignedAltitude()
@@ -1401,7 +1401,7 @@ public class ClimbViaTopAltitudeTests
     /// A bare "CTO" on a SID whose TDLS initial altitude is the ARTCC's default (KSJC's SJC3: 5,000) checks in climbing to
     /// that altitude, never "level": the trend follows the altitude the aircraft is held to, not the step-climb planner's
     /// target on a low restricted leg (staged here as 100 ft above the present altitude), and a "level" report would keep
-    /// the arrival ATIS (AIM 5-2-9.h.9, 5-3-1.b.2.a).
+    /// the arrival ATIS (AIM 5-2-9.h.7, 5-3-1.b.2.a).
     /// </summary>
     [Fact]
     public void SidDeparture_TdlsDefaultInitialAltMaintain_CheckInNamesThatAltitude()
@@ -1431,7 +1431,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A CNDEL6 departure cleared "CTO 050" with no climb via: the controller's altitude replaces the SID's published
-    /// ones, so the aircraft climbs to and levels at 5,000, never on to PORTE's 10,000 ceiling (AIM 5-2-9.h.8 Example 2;
+    /// ones, so the aircraft climbs to and levels at 5,000, never on to PORTE's 10,000 ceiling (AIM 5-2-9.h.6 Example 2;
     /// 7110.65 4-3-2). Its route ends at PORTE, as on a filed route that ends at the SID.
     /// </summary>
     [Fact]
@@ -1448,7 +1448,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// The same "CTO 050" departure, then "CVIA 120" shortly after takeoff: the climb via brings the SID's restrictions ahead
-    /// back, so PORTE's at or below 10,000 caps the climb up to PORTE (AIM 5-2-9.h.6, h.8).
+    /// back, so PORTE's at or below 10,000 caps the climb up to PORTE (AIM 5-2-9.h.6(c)).
     /// </summary>
     [Fact]
     public void Cndel6_CtoFifty_ThenClimbVia_RestrictionsAheadComeBack()
@@ -1489,7 +1489,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A bare CTO under a TDLS "maintain" value (<see cref="AircraftProcedure.SidInitialAltitudeFt"/>, 5,000) is a controller
-    /// altitude: the SID's published altitudes are not in force under it (AIM 5-2-9.h.8 Example 2), so the route planner never
+    /// altitude: the SID's published altitudes are not in force under it (AIM 5-2-9.h.6 Example 2), so the route planner never
     /// caps the climb at LEJAY's published ceiling below 5,000.
     /// </summary>
     [Fact]
@@ -1547,7 +1547,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A COAST9 departure cleared "CTO 050" with no climb via: the controller's 5,000 replaces the SID's published
-    /// altitudes (AIM 5-2-9.h.8 Example 2; 7110.65 4-3-2), so the coded legs' 2,000 ft climb window never caps the climb
+    /// altitudes (AIM 5-2-9.h.6 Example 2; 7110.65 4-3-2), so the coded legs' 2,000 ft climb window never caps the climb
     /// under the DepartureProcedurePhase and the aircraft levels at 5,000.
     /// </summary>
     [Fact]
@@ -1583,7 +1583,7 @@ public class ClimbViaTopAltitudeTests
 
     /// <summary>
     /// A bare CTO under a TDLS "maintain" 5,000 (<see cref="AircraftProcedure.SidInitialAltitudeFt"/>) is a controller
-    /// altitude: the SID's published altitudes are not in force under it (AIM 5-2-9.h.8 Example 2), so a coded leg's
+    /// altitude: the SID's published altitudes are not in force under it (AIM 5-2-9.h.6 Example 2), so a coded leg's
     /// crossing window below 5,000 never caps the DepartureProcedurePhase's hold. Neither SJC3 nor SUNNE1 codes such a
     /// window, so this stages a COAST9 departure with no ARTCC config (no TDLS climb via) and sets
     /// <see cref="AircraftProcedure.SidInitialAltitudeFt"/> to 5,000 on the field before flying, as
@@ -1631,7 +1631,7 @@ public class ClimbViaTopAltitudeTests
     /// <summary>
     /// "CTO 050", then a direct to a fix on the SID: the published altitudes were not in force before the direct, so ending
     /// the via mode takes nothing away; no "vectored off procedure" warning, no level-off, and the aircraft goes on to its
-    /// assigned 5,000 (7110.65 4-3-2; AIM 5-2-9.h.8 Example 2).
+    /// assigned 5,000 (7110.65 4-3-2; AIM 5-2-9.h.6 Example 2).
     /// </summary>
     [Fact]
     public void CtoFifty_DctToOnSidFix_KeepsClimbingTo5000()

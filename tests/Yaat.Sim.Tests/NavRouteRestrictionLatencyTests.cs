@@ -13,7 +13,7 @@ namespace Yaat.Sim.Tests;
 /// <see cref="NavRouteSpeedLatency.LatentAlongRoute"/> decides which published speeds the overlay dims, fix by fix, and
 /// <see cref="AltitudeRestrictionInForce.IsShownLatent"/> decides which published altitudes the overlay dims: those not in
 /// force by their source, and a published restriction above a climb via's "except maintain" top or below a descend via's
-/// bottom (AIM 5-2-9.h.8 Example 4 NOTE; 7110.65 4-5-7.h.11 Example NOTE).
+/// bottom (AIM 5-2-9.h.6 Example 4 NOTE; 7110.65 4-5-7.h.11 Example NOTE).
 /// </summary>
 public class NavRouteRestrictionLatencyTests
 {

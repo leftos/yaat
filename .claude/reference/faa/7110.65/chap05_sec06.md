@@ -12,143 +12,143 @@ Vector aircraft:
 - b. In Class G airspace only upon pilot request and as an additional service.
 - c. At or above the MVA or the minimum IFR altitude except as authorized for radar approaches, radar departures, special VFR, VFR operations, or by paragraph [5-6-3](chap05_sec06.md), Vectors Below Minimum Altitude.
 
-  NOTE-
+  > NOTE-
+  >
+  > VFR aircraft not at an altitude assigned by ATC may be vectored at any altitude. It is the responsibility of the pilot to comply with the applicable parts of CFR Title 14.
 
-  VFR aircraft not at an altitude assigned by ATC may be vectored at any altitude. It is the responsibility of the pilot to comply with the applicable parts of CFR Title 14.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-5-6](chap04_sec05.md), Minimum En Route Altitudes.
-  FAA Order JO 7110.65, Para [7-5-2](chap07_sec05.md), Priority.
-  FAA Order JO 7110.65, Para [7-5-4](chap07_sec05.md), Altitude Assignment.
-  FAA Order JO 7110.65, Para [7-7-5](chap07_sec07.md), Altitude Assignments.
-  14 CFR Section 91.119, Minimum Safe Altitudes: General.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-5-6](chap04_sec05.md), Minimum En Route Altitudes.
+  > FAA Order JO 7110.65, Para [7-5-2](chap07_sec05.md), Priority.
+  > FAA Order JO 7110.65, Para [7-5-4](chap07_sec05.md), Altitude Assignment.
+  > FAA Order JO 7110.65, Para [7-7-5](chap07_sec07.md), Altitude Assignments.
+  > 14 CFR Section 91.119, Minimum Safe Altitudes: General.
 - d. In airspace for which you have control jurisdiction, unless otherwise coordinated.
 - e. So as to permit it to resume its own navigation within radar coverage.
 - f. Operating special VFR only within Class B, Class C, Class D, or Class E surface areas.
 - g. Operating VFR at those locations where a special program is established, or when a pilot requests, or you suggest and the pilot concurs.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-4-1](chap04_sec04.md), Route Use.
-  FAA Order JO 7110.65, Para [7-2-1](chap07_sec02.md), Visual Separation.
-  FAA Order JO 7110.65, Para [7-5-3](chap07_sec05.md), Separation.
-  FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
-  FAA Order JO 7110.65, Para [9-4-4](chap09_sec04.md), Separation Minima.
-  FAA Order JO 7210.3, Chapter 12, Section 1, VFR Radar Services.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-4-1](chap04_sec04.md), Route Use.
+  > FAA Order JO 7110.65, Para [7-2-1](chap07_sec02.md), Visual Separation.
+  > FAA Order JO 7110.65, Para [7-5-3](chap07_sec05.md), Separation.
+  > FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
+  > FAA Order JO 7110.65, Para [9-4-4](chap09_sec04.md), Separation Minima.
+  > FAA Order JO 7210.3, Chapter 12, Section 1, VFR Radar Services.
 
 #### 5-6-2. METHODS
 
 - a. Vector aircraft by specifying:
   - 1. Direction of turn, if appropriate, and magnetic heading to be flown, or
 
-    PHRASEOLOGY-
-
-    TURN LEFT/RIGHT HEADING (degrees).
-    FLY HEADING (degrees).
-    FLY PRESENT HEADING.
-    DEPART (fix) HEADING (degrees).
+    > PHRASEOLOGY-
+    >
+    > TURN LEFT/RIGHT HEADING (degrees).
+    > FLY HEADING (degrees).
+    > FLY PRESENT HEADING.
+    > DEPART (fix) HEADING (degrees).
   - 2. The number of degrees, in group form, to turn and the direction of turn, or
 
-    PHRASEOLOGY-
-
-    TURN (number of degrees) DEGREES LEFT/RIGHT.
+    > PHRASEOLOGY-
+    >
+    > TURN (number of degrees) DEGREES LEFT/RIGHT.
   - 3. For NO‐GYRO procedures, the type of vector, direction of turn, and when to stop turn.
 
-    PHRASEOLOGY-
-
-    THIS WILL BE A NO‐GYRO VECTOR,
-    TURN LEFT/RIGHT.
-    STOP TURN.
+    > PHRASEOLOGY-
+    >
+    > THIS WILL BE A NO‐GYRO VECTOR,
+    > TURN LEFT/RIGHT.
+    > STOP TURN.
 - b. When initiating a vector, advise the pilot of the purpose, and if appropriate, what to expect when radar navigational guidance is terminated.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > VECTOR TO (fix or airway).
+  > VECTOR TO INTERCEPT (name of NAVAID) (specified) RADIAL.
+  > VECTOR FOR SPACING.
+  > (if appropriate) EXPECT DIRECT (NAVAID, waypoint, fix)
+  > VECTOR TO FINAL APPROACH COURSE,
+  > or if the pilot does not have knowledge of the type of
+  > approach,
+  > VECTOR TO (approach name) FINAL APPROACH COURSE.
 
-  VECTOR TO (fix or airway).
-  VECTOR TO INTERCEPT (name of NAVAID) (specified) RADIAL.
-  VECTOR FOR SPACING.
-  (if appropriate) EXPECT DIRECT (NAVAID, waypoint, fix)
-  VECTOR TO FINAL APPROACH COURSE,
-  or if the pilot does not have knowledge of the type of
-  approach,
-  VECTOR TO (approach name) FINAL APPROACH COURSE.
 
-
-  NOTE-
-
-  Determine optimum routing based on factors such as wind, weather, traffic, pilot requests, noise abatement, adjacent sector requirement, and letters of agreement.
+  > NOTE-
+  >
+  > Determine optimum routing based on factors such as wind, weather, traffic, pilot requests, noise abatement, adjacent sector requirement, and letters of agreement.
 - c. When vectoring or approving course deviations, assign an altitude to maintain and, if necessary, a speed, when:
   - 1. The vector or approved deviation is off an assigned procedure which contains altitude or speed restrictions, i.e., instrument approach, etc.
   - 2. The previously issued clearance included crossing restrictions.
 
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [4-2-5](chap04_sec02.md), Route or Altitude Amendments.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [4-2-5](chap04_sec02.md), Route or Altitude Amendments.
   - 3. The vector or approved deviation is off an assigned procedure that contains published altitude or speed restrictions, i.e., SID, STAR, and a clearance to Climb Via/Descend Via has been issued.
 - d. When vectoring or approving an aircraft to deviate off of a procedure, advise the pilot if you intend on clearing the aircraft to resume the procedure.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > FLY HEADING (degrees), MAINTAIN (altitude), (if necessary, MAINTAIN (speed)), EXPECT TO RESUME (SID, STAR, etc.).
+  > DEVIATION (restrictions if necessary) APPROVED, MAINTAIN (altitude), (if necessary, MAINTAIN (speed)), EXPECT TO RESUME (SID, STAR, etc.) AT (NAVAID, fix, waypoint).
 
-  FLY HEADING (degrees), MAINTAIN (altitude), (if necessary, MAINTAIN (speed)), EXPECT TO RESUME (SID, STAR, etc.).
-  DEVIATION (restrictions if necessary) APPROVED, MAINTAIN (altitude), (if necessary, MAINTAIN (speed)), EXPECT TO RESUME (SID, STAR, etc.) AT (NAVAID, fix, waypoint).
 
-
-  NOTE-
-
-  After a climb via or descend via clearance has been issued, a vector/deviation off of a SID/STAR cancels all published altitude and speed restrictions on the procedure. The aircraft's Flight Management System (FMS) may be unable to process crossing altitude restrictions once the aircraft leaves the SID/STAR lateral path. Without an assigned altitude, the aircraft's FMS may revert to leveling off at the altitude set by the pilot, which may be the SID/STAR published top or bottom altitude.
+  > NOTE-
+  >
+  > After a climb via or descend via clearance has been issued, a vector/deviation off of a SID/STAR cancels all published altitude and speed restrictions on the procedure. The aircraft's Flight Management System (FMS) may be unable to process crossing altitude restrictions once the aircraft leaves the SID/STAR lateral path. Without an assigned altitude, the aircraft's FMS may revert to leveling off at the altitude set by the pilot, which may be the SID/STAR published top or bottom altitude.
 - e. Provide radar navigational guidance until the aircraft is:
   - 1. Established within the airspace to be protected for the nonradar route to be flown, or
   - 2. On a heading that will, within a reasonable distance, intercept the nonradar route to be flown, and
   - 3. Informed of its position unless the aircraft is RNAV, FMS, or DME equipped and being vectored toward a VORTAC/TACAN or waypoint and within the service volume of the NAVAID.
 
-    PHRASEOLOGY-
+    > PHRASEOLOGY-
+    >
+    > (Position with respect to course/fix along route),
+    > RESUME OWN NAVIGATION,
+    > or
+    > FLY HEADING (degrees). WHEN ABLE, PROCEED DIRECT (name of fix),
+    > or
+    > RESUME (SID/STAR/transition/procedure).
 
-    (Position with respect to course/fix along route),
-    RESUME OWN NAVIGATION,
-    or
-    FLY HEADING (degrees). WHEN ABLE, PROCEED DIRECT (name of fix),
-    or
-    RESUME (SID/STAR/transition/procedure).
 
-
-    REFERENCE-
-
-    FAA Order JO 7110.65, [Chapter 4](chap04_sec01.md), [Section 1](chap04_sec01.md), NAVAID Use Limitations.
-    FAA Order JO 7110.65, Para [4-5-7](chap04_sec05.md), Altitude Information.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, [Chapter 4](chap04_sec01.md), [Section 1](chap04_sec01.md), NAVAID Use Limitations.
+    > FAA Order JO 7110.65, Para [4-5-7](chap04_sec05.md), Altitude Information.
 - f. Aircraft instructed to resume a procedure which contains published crossing restrictions (SID/STAR) must be issued/reissued all applicable restrictions or be instructed to Climb Via/Descend Via.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > CLEARED DIRECT (NAVAID, fix, waypoint) CROSS (NAVAID, fix, waypoint) AT/AT OR ABOVE/AT OR BELOW (altitude), then CLIMB VIA/DESCEND VIA (SID/STAR)
 
-  CLEARED DIRECT (NAVAID, fix, waypoint) CROSS (NAVAID, fix, waypoint) AT/AT OR ABOVE/AT OR BELOW (altitude), then CLIMB VIA/DESCEND VIA (SID/STAR)
 
-
-  EXAMPLE-
-
-  “Cleared direct Luxor, then descend via the Ksino One arrival."
-  “Cleared direct HITME, cross HITME at or above one one thousand, then climb via the Boach Five departure."
+  > EXAMPLE-
+  >
+  > “Cleared direct Luxor, then descend via the Ksino One arrival."
+  > “Cleared direct HITME, cross HITME at or above one one thousand, then climb via the Boach Five departure."
 - g. Aircraft may not be vectored off an Obstacle Departure Procedure (ODP), or issued an altitude lower than published altitude on an ODP, until at or above the MVA/MIA, at which time the ODP is canceled.
 
-  NOTE-
+  > NOTE-
+  >
+  > Once an aircraft has been vectored off an Obstacle Departure Procedure, the procedure is canceled and ATC cannot clear the aircraft to resume the ODP.
 
-  Once an aircraft has been vectored off an Obstacle Departure Procedure, the procedure is canceled and ATC cannot clear the aircraft to resume the ODP.
 
-
-  REFERENCE-
-
-  P/CG - Obstacle Departure Procedure.
+  > REFERENCE-
+  >
+  > P/CG - Obstacle Departure Procedure.
 - h. Aircraft vectored off an RNAV route must be recleared to the next waypoint or as requested by the pilot.
 - i. When flight data processing is available, update the route of flight in the computer unless an operational advantage is gained and coordination is accomplished.
 - j. Inform the pilot when a vector will take the aircraft across a previously assigned nonradar route.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > EXPECT VECTOR ACROSS (NAVAID radial) (airway/route/course) FOR (purpose).
 
-  EXPECT VECTOR ACROSS (NAVAID radial) (airway/route/course) FOR (purpose).
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
 
 #### 5-6-3. VECTORS BELOW MINIMUM ALTITUDE
 
@@ -159,22 +159,22 @@ Vector aircraft:
     - (a) No prominent obstacles are within 10 NM of the departure end of runway (DER).
     - (b) Aircraft must be allowed an uninterrupted climb to meet the MVA/MIA within 10 NM of the DER.
 
-      NOTE-
-
-      ATC assumes responsibility for terrain and obstacle avoidance when IFR aircraft are below the minimum IFR altitude (MVA, MIA, MEA) and are taken off departure/missed approach procedures, or if issued go‐around instructions, except after conducting a visual approach. ATC does not assume this responsibility when utilizing a Diverse Vector Area (DVA) or when operating on SIDs with or without a published range of headings in the departure route description.
+      > NOTE-
+      >
+      > ATC assumes responsibility for terrain and obstacle avoidance when IFR aircraft are below the minimum IFR altitude (MVA, MIA, MEA) and are taken off departure/missed approach procedures, or if issued go‐around instructions, except after conducting a visual approach. ATC does not assume this responsibility when utilizing a Diverse Vector Area (DVA) or when operating on SIDs with or without a published range of headings in the departure route description.
 - b. After reaching the first MVA/MIA sector, all subsequent MVA/MIA sectors encountered must be met.
 
-  REFERENCE-
-
-  P/CG Term - Obstacle.
-  P/CG Term - Obstruction.
-  P/CG Term - Prominent Obstacle.
+  > REFERENCE-
+  >
+  > P/CG Term - Obstacle.
+  > P/CG Term - Obstruction.
+  > P/CG Term - Prominent Obstacle.
 - c. At those locations where diverse vector areas (DVA) have been established, radar facilities may vector aircraft below the MVA/MIA within the DVA described in facility directives.
 - d. At those locations using radar SIDs, radar facilities may vector aircraft below the MVA/MIA, in accordance with facility directives.
 - e. At locations that vector aircraft conducting a go-around or missed approach, use authorized headings and display those prominent obstacles stipulated in facility directives until reaching the MVA/MIA.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [5-8-1](chap05_sec08.md), Procedures.
-  FAA Order JO 7210.3, Para 3-8-6, Establishing Diverse Vector Area/s (DVA).
-  FAA Order JO 7210.3, Para 10-3-16, Go‐Around/Missed Approach and Non-Intersecting Converging Runway Operations.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [5-8-1](chap05_sec08.md), Procedures.
+  > FAA Order JO 7210.3, Para 3-8-6, Establishing Diverse Vector Area/s (DVA).
+  > FAA Order JO 7210.3, Para 10-3-16, Go‐Around/Missed Approach and Non-Intersecting Converging Runway Operations.

@@ -11,7 +11,7 @@ namespace Yaat.Sim.Tests.Pilot;
 /// "unable to hold short of tango, stopping". P/CG "UNABLE" is the word for it — "indicates inability to
 /// comply with a specific instruction, request, or clearance" — and AIM 4-4-7.c leaves the call to the crew:
 /// "it is the responsibility of the pilot to accept or refuse the clearance issued". What is being refused is
-/// AIM 2-3-5.b.3's hold: "the pilot MUST STOP so that no part of the aircraft extends beyond the holding
+/// AIM 2-3-5.c's hold: "the pilot MUST STOP so that no part of the aircraft extends beyond the holding
 /// position marking". The bar the command handler could not make carries
 /// <see cref="HoldShortPoint.Unable"/>, which is what tells the readback which of the two answers to give;
 /// every other hold-short reads back unchanged, so the rule table — and with it STT — is untouched.

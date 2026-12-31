@@ -43,9 +43,9 @@ The controller must use the most accurate information available to initiate, mon
   - 5. Use of Probe when Accepting Manual Transfers. Prior to manually accepting an aircraft transfer from an external facility ensure that the coordinated flight profile is accurately entered, conflict probe initiated and, if necessary, action is taken to resolve any potential conflicts.
   - 6. Trial Probe. The controller can utilize trial probe to assess whether there are any potential conflicts with a proposed clearance or when performing manual coordination.
 
-    NOTE-
-
-    Once initiated, trial probe does not take into account any changes made to the proposed profile or to any other flight profile in the system. It is an assessment by conflict probe of the current situation at the time the controller enters the trial probe. A trial probe does not alleviate the controller from performing a conflict probe when issuing a clearance or accepting a transfer.
+    > NOTE-
+    >
+    > Once initiated, trial probe does not take into account any changes made to the proposed profile or to any other flight profile in the system. It is an assessment by conflict probe of the current situation at the time the controller enters the trial probe. A trial probe does not alleviate the controller from performing a conflict probe when issuing a clearance or accepting a transfer.
   - 7. System Unable to Perform Conflict Probe for a Specific Aircraft.
     - (a) If a flight's profile becomes corrupted, conflict probe may not be able to correctly monitor separation for that flight. Take the necessary steps to correct an aircraft's flight plan when conflict probe could not be performed.
     - (b) In addition, after verifying flight plan data accuracy, utilize other decision support tools to establish and maintain the appropriate separation minima until such time that conflict probe can be utilized.
@@ -68,9 +68,9 @@ The controller must use the most accurate information available to initiate, mon
 
 - a. Currency of Information: The sector team is responsible for ensuring that manually entered data is accurate and timely. Ensure that nonconformant messages are handled in a timely manner and that the flight's profile is updated as necessary.
 
-  NOTE-
-
-  Conflict probe accuracy requires timely updates of data used to model each flight's trajectory. If this data is not current, the aircraft flight profile and probe results may be misleading.
+  > NOTE-
+  >
+  > Conflict probe accuracy requires timely updates of data used to model each flight's trajectory. If this data is not current, the aircraft flight profile and probe results may be misleading.
 - b. Data Block Management.
   - 1. Ensure that the data block reflects the most current flight information and controller applied indicators as specified in facility directives.
   - 2. Ensure that appropriate and timely action is taken when a special condition code is indicated in the data block.
@@ -90,9 +90,9 @@ The controller must use the most accurate information available to initiate, mon
 - e. Window/List Management.
   - 1. Ensure that the situation display window title bar is not obscured by other windows and/or lists.
 
-    NOTE-
-
-    The title bar changes color to denote when priority information on the ASD is being obscured or is out of view.
+    > NOTE-
+    >
+    > The title bar changes color to denote when priority information on the ASD is being obscured or is out of view.
   - 2. In accordance with facility directives, ensure that designated windows and/or lists are displayed at all times.
 
 #### 13-2-4. CONTROLLER PILOT DATA LINK COMMUNICATIONS (CPDLC)
@@ -104,9 +104,9 @@ The controller must use the most accurate information available to initiate, mon
   - 4. When a pilot communicates via CPDLC, the response should be via CPDLC.
   - 5. To the extent possible, the CPDLC message set should be used in lieu of free text messages.
 
-    NOTE-
-
-    The use of the CPDLC message set ensures the proper “closure” of CPDLC exchanges.
+    > NOTE-
+    >
+    > The use of the CPDLC message set ensures the proper “closure” of CPDLC exchanges.
 - b. Transfer of Communications to the Next Facility.
   - 1. When the receiving facility is capable of CPDLC communications, the data link transfer is automatic and is accomplished within facility adapted parameters.
   - 2. When a receiving facility is not CPDLC capable, the transfer of communications must be made in accordance with local directives and Letters of Agreement (LOAs).
@@ -117,9 +117,9 @@ The controller must use the most accurate information available to initiate, mon
   - 4. If CPDLC service is to be canceled, the controller must advise the pilot as early as possible to facilitate a smooth transition to voice communications. Workload permitting, the controller should also advise the pilot of the reason for the termination of data link.
   - 5. When there is uncertainty that a clearance was delivered to an aircraft via CPDLC, the controller must continue to protect the airspace associated with the clearance until an appropriate operational response is received from the flight crew. If an expected operational response to a clearance is not received, the controller will initiate appropriate action to ensure that the clearance was received by the flight crew. On initial voice contact with aircraft preface the message with the following:
 
-    PHRASEOLOGY-
-
-    (Call Sign) CPDLC Failure, (message).
+    > PHRASEOLOGY-
+    >
+    > (Call Sign) CPDLC Failure, (message).
 
 #### 13-2-5. WEATHER DEVIATION TOOL
 
@@ -128,19 +128,19 @@ The weather deviation tool adds an additional converging, diverging, and interse
 - a. Deviation monitor window pink advisories require further evaluation before approving a weather deviation clearance.
 - b. A pink advisory in the deviation monitor window with a zero or positive value in the +/- column indicates that the aircraft pair is either at or close to the required spacing.
 
-  NOTE-
+  > NOTE-
+  >
+  > - 1. The CDI mileage buffer is enforced by ATOP conflict probe.
+  > - 2. ATOP enforces an increased ADS-C reporting rate of 64 seconds.
 
-  - 1. The CDI mileage buffer is enforced by ATOP conflict probe.
-  - 2. ATOP enforces an increased ADS-C reporting rate of 64 seconds.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [8-7-3](chap08_sec07.md), Longitudinal Separation.
-  FAA Order JO 7110.65, Para [8-8-3](chap08_sec08.md), Longitudinal Separation.
-  FAA Order JO 7110.65, Para [8-9-3](chap08_sec09.md), Longitudinal Separation.
-  FAA Order JO 7110.65, Para [8-10-3](chap08_sec10.md), Longitudinal Separation.
-  FAA Order JO 7110.65, Para [13-2-2](chap13_sec02.md), Conflict Detection and Resolution.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [8-7-3](chap08_sec07.md), Longitudinal Separation.
+  > FAA Order JO 7110.65, Para [8-8-3](chap08_sec08.md), Longitudinal Separation.
+  > FAA Order JO 7110.65, Para [8-9-3](chap08_sec09.md), Longitudinal Separation.
+  > FAA Order JO 7110.65, Para [8-10-3](chap08_sec10.md), Longitudinal Separation.
+  > FAA Order JO 7110.65, Para [13-2-2](chap13_sec02.md), Conflict Detection and Resolution.
 
 #### 13-2-6. COORDINATION
 

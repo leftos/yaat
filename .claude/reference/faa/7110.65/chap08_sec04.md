@@ -10,14 +10,14 @@ Separate aircraft by assigning different flight paths whose widths or protected 
 
 Within that portion of the Gulf of America Low Offshore airspace, use 12 NM between aircraft whose flight paths are defined by published Grid System waypoints.
 
-NOTE-
-
-- 1. *The Grid System is defined as those waypoints contained within the Gulf of America Low Offshore airspace and published on the IFR Vertical Flight Reference Chart.*
-- 2. *Lateral separation minima is contained in:
-  [Section 7](chap08_sec07.md), North Atlantic ICAO Region.
-  [Section 8](chap08_sec08.md), Caribbean ICAO Region.
-  [Section 9](chap08_sec09.md), Pacific ICAO Region.
-  [Section 10](chap08_sec10.md), North American ICAO Region- Arctic CTA.*
+> NOTE-
+>
+> - 1. *The Grid System is defined as those waypoints contained within the Gulf of America Low Offshore airspace and published on the IFR Vertical Flight Reference Chart.*
+> - 2. *Lateral separation minima is contained in:
+>   [Section 7](chap08_sec07.md), North Atlantic ICAO Region.
+>   [Section 8](chap08_sec08.md), Caribbean ICAO Region.
+>   [Section 9](chap08_sec09.md), Pacific ICAO Region.
+>   [Section 10](chap08_sec10.md), North American ICAO Region- Arctic CTA.*
 
 #### 8-4-2. SEPARATION METHODS
 
@@ -48,27 +48,27 @@ Lateral separation exists for:
   Separation Methods
 - d. Intersecting flight paths with variable width protected airspace when either aircraft is at or beyond a distance equal to the sum of the protected airspace of both flight paths measured perpendicular to the flight path of the other aircraft. Measure protected airspace for each aircraft perpendicular to its flight path at the first point or the last point, as applicable, of protected airspace overlap.
 
-  NOTE-
-
-  In FIG 8-4-5, the protected airspace for westbound flight A is distance “a” (50 miles), and for southwestbound flight B, distance “b” (10 miles). Therefore, the sum of distances “a” and “b”; i.e., the protected airspace of Aircrafts A and B, establishes the lateral separation minimum (60 miles) applicable for either flight relevant to the other.
+  > NOTE-
+  >
+  > In FIG 8-4-5, the protected airspace for westbound flight A is distance “a” (50 miles), and for southwestbound flight B, distance “b” (10 miles). Therefore, the sum of distances “a” and “b”; i.e., the protected airspace of Aircrafts A and B, establishes the lateral separation minimum (60 miles) applicable for either flight relevant to the other.
 
 
   FIG 8-4-6
   Separation Methods
 
 
-  NOTE-
-
-  (See FIG 8-4-6.) At the first point of protected airspace overlap, the protected airspace for westbound flight A is distance “a” (50 miles), and for southbound flight B, distance “b” (40 miles). The sum of distances “a” and “b” (90 miles) establishes the lateral separation minimum applicable in this example for either flight as it approaches the intersection. For example, Aircraft B should be vertically separated from Aircraft A by the time it reaches point “p.”
+  > NOTE-
+  >
+  > (See FIG 8-4-6.) At the first point of protected airspace overlap, the protected airspace for westbound flight A is distance “a” (50 miles), and for southbound flight B, distance “b” (40 miles). The sum of distances “a” and “b” (90 miles) establishes the lateral separation minimum applicable in this example for either flight as it approaches the intersection. For example, Aircraft B should be vertically separated from Aircraft A by the time it reaches point “p.”
 
 
   FIG 8-4-7
   Separation Methods
 
 
-  NOTE-
-
-  (See FIG 8-4-7.) Distance “a” (50 miles) and “b” (30 miles) are determined at the last point of protected airspace overlap. The sum of the distances “a” and “b” (80 miles) establishes the lateral separation minima applicable for either flight after it passes beyond the intersection. For example, Aircraft B could be cleared to, or through, Aircraft A's altitude after passing point “r.”
+  > NOTE-
+  >
+  > (See FIG 8-4-7.) Distance “a” (50 miles) and “b” (30 miles) are determined at the last point of protected airspace overlap. The sum of the distances “a” and “b” (80 miles) establishes the lateral separation minima applicable for either flight after it passes beyond the intersection. For example, Aircraft B could be cleared to, or through, Aircraft A's altitude after passing point “r.”
 
 #### 8-4-3. REDUCTION OF ROUTE PROTECTED AIRSPACE
 

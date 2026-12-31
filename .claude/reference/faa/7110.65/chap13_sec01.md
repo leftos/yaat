@@ -10,9 +10,9 @@
 
 En Route Decision Support Tool (EDST) is an integrated function of ERAM that is used by the sector team in performing its strategic planning responsibilities. EDST uses current plan data, forecast winds, aircraft performance characteristics, and track data to derive expected aircraft trajectories, and to predict conflicts between aircraft and between aircraft and special use or designated airspace. It also provides trial planning and enhanced flight data management capabilities.
 
-NOTE-
-
-For use by the EDST, the current plan is what the En Route Automation System (EAS) predicts an aircraft will fly. This may include clearances that have not yet been issued to the aircraft. Current plans are used to model a flight trajectory and, when applicable, for detecting conflicts.
+> NOTE-
+>
+> For use by the EDST, the current plan is what the En Route Automation System (EAS) predicts an aircraft will fly. This may include clearances that have not yet been issued to the aircraft. Current plans are used to model a flight trajectory and, when applicable, for detecting conflicts.
 
 #### 13-1-2. CONFLICT DETECTION AND RESOLUTION
 
@@ -20,17 +20,17 @@ For use by the EDST, the current plan is what the En Route Automation System (EA
 - b. When a conflict probe alert is displayed, evaluate the alert and take appropriate action as early as practical, in accordance with duty priorities.
 - c. Prioritize the evaluation and resolution of conflict probe alerts to ensure the safe, expeditious, and efficient flow of air traffic.
 
-  NOTE-
-
-  Conflict probe alerts are based on approved radar separation. Conflict probe does not account for instances in which greater separation may be needed (e.g., non-standard formations, A380) or where reduced separation is permitted (e.g., 3 mile airspace).
+  > NOTE-
+  >
+  > Conflict probe alerts are based on approved radar separation. Conflict probe does not account for instances in which greater separation may be needed (e.g., non-standard formations, A380) or where reduced separation is permitted (e.g., 3 mile airspace).
 - d. When a conflict probe alert is displayed and when sector priorities permit, give consideration to the following in determining a solution:
   - 1. Solutions that involve direct routing, altitude changes, removal of a flight direction constraint (i.e., inappropriate altitude for direction of flight), and/or removal of a static restriction for one or more pertinent aircraft.
   - 2. Impact on surrounding sector traffic and complexity levels, flight efficiencies, and user preferences.
 - e. When the Stop Probe feature is activated for an aircraft, conflict probe for that aircraft must be restarted before transfer of control, unless otherwise coordinated.
 
-  NOTE-
-
-  The requirement in subparagraph [13-1-2](chap13_sec01.md)[e](chap13_sec01.md) does not apply to aircraft entering a non EDST facility.
+  > NOTE-
+  >
+  > The requirement in subparagraph [13-1-2](chap13_sec01.md)[e](chap13_sec01.md) does not apply to aircraft entering a non EDST facility.
 
 #### 13-1-3. TRIAL PLANNING
 
@@ -101,9 +101,9 @@ For flights in hold, use the Hold View, Hold Data Menu, hold message, a flight p
 - d. When the ACL or DL Free Text Area is used to enter control information, the Free Text Area must remain open and visible. When no longer relevant, the information entered into the Free Text Area must be updated or deleted.
 - e. Control information entered in the Free Text Area must be used for reference purposes only.
 
-  NOTE-
-
-  Information entered into the Free Text Area does not pass on handoff and, if necessary, must be coordinated.
+  > NOTE-
+  >
+  > Information entered into the Free Text Area does not pass on handoff and, if necessary, must be coordinated.
 
   ***TBL 13-1-2*
   Miscellaneous Abbreviations**
@@ -210,32 +210,32 @@ For flights in hold, use the Hold View, Hold Data Menu, hold message, a flight p
 
 - a. The sector team must perform automation entries in a timely manner.
 
-  NOTE-
-
-  - 1. Conflict probe accuracy requires timely updates of data used to model each flight's trajectory. If this data is not current, the aircraft entries and notification of probe results for surrounding sectors and facilities, as well as the subject sector, may be misleading.
-  - 2. Data used to model an individual aircraft's trajectory includes route of flight, assigned and interim altitudes, application/removal of an adapted restriction for that flight, and aircraft type.
+  > NOTE-
+  >
+  > - 1. Conflict probe accuracy requires timely updates of data used to model each flight's trajectory. If this data is not current, the aircraft entries and notification of probe results for surrounding sectors and facilities, as well as the subject sector, may be misleading.
+  > - 2. Data used to model an individual aircraft's trajectory includes route of flight, assigned and interim altitudes, application/removal of an adapted restriction for that flight, and aircraft type.
 - b. An exception to the requirement to enter or update interim altitudes may be authorized for certain ARTCC sectors if explicitly defined in an appropriate facility directive.
 
-  NOTE-
-
-  Conflict probe accuracy in assigning alert notification is dependent upon entry/update of a flight's interim altitude.
+  > NOTE-
+  >
+  > Conflict probe accuracy in assigning alert notification is dependent upon entry/update of a flight's interim altitude.
 
 #### 13-1-11. DELAY REPORTING
 
 - a. Adhere to all applicable delay reporting directives.
 - b. Delay information must be recorded. Delay information may be automatically recorded via use of the ERAM Hold Data Menu, ERAM Hold View, a hold message, or manually on flight progress strips or facility-approved worksheets, in accordance with the facility-defined standard.
 
-  NOTE-
-
-  When using the ERAM Hold Data Menu or Hold View, delays are automatically recorded when the aircraft is cleared out of hold.
+  > NOTE-
+  >
+  > When using the ERAM Hold Data Menu or Hold View, delays are automatically recorded when the aircraft is cleared out of hold.
 
 #### 13-1-12. OVERDUE AIRCRAFT
 
 Upon receipt of the overdue aircraft notification take appropriate actions set forth in Chapter 10, Section 3, Overdue aircraft.
 
-NOTE-
-
-ESDT overdue aircraft notification is based on radar track data. Updating an aircraft's route of fight will remove the overdue aircraft notification.
+> NOTE-
+>
+> ESDT overdue aircraft notification is based on radar track data. Updating an aircraft's route of fight will remove the overdue aircraft notification.
 
 #### 13-1-13. USE OF GRAPHICS PLAN DISPLAY (GPD)
 
@@ -264,7 +264,7 @@ In the event of a surveillance or flight data outage, electronic flight data may
   - 3. Adapted restrictions.
 - b. Where assigned as a sector responsibility by facility directive, the sector team must update Airspace Configuration Elements to reflect current status.
 
-  NOTE-
-
-  Unless otherwise covered in an LOA or facility directive, activating or scheduling the SAA in the Airspace Status View does NOT constitute coordination for activation of airspace.
+  > NOTE-
+  >
+  > Unless otherwise covered in an LOA or facility directive, activating or scheduling the SAA in the Airspace Status View does NOT constitute coordination for activation of airspace.
 - c. For Airspace Configuration Elements designated as a sector responsibility, notify the operations supervisor when the status of an Airspace Configuration Element has been modified.

@@ -185,7 +185,7 @@ duty to all aircraft (§2-1-6), including VFR-on-top.
 
 Two invariants around that rule:
 
-- **The Class B 1.5 NM floor keys on the aircraft the VFR is separated *from*** (§7-9-4.2/.3), not on the VFR's own
+- **The Class B 1.5 NM floor keys on the aircraft the VFR is separated *from*** (§7-9-4.b/c), not on the VFR's own
   weight. The Class B branch computes `separatedFromHeavyOrTurbojet` as `IsLargeOrTurbojet(a) || IsLargeOrTurbojet(b)`
   only when *both* parties are VFR-for-separation (each is separated from the other); a mixed pair keys on the non-VFR
   party. A bare OR let a VFR/OTP turbojet against a light IFR draw 1.5 NM instead of 0.25 NM target resolution — a false

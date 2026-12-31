@@ -880,7 +880,7 @@ public class FollowSequenceRefusalTests(ITestOutputHelper output)
         return lead;
     }
 
-    /// <summary>A lead rolling out on another runway has landed: its sequence is complete (AIM §4-4-14.a.2 NOTE).</summary>
+    /// <summary>A lead rolling out on another runway has landed: its sequence is complete (AIM §4-4-14.a.2 NOTE 2).</summary>
     [Fact]
     public void FollowFromDownwind_LeadRollingOutOnAnotherRunway_IsRefusedAsLanded()
     {

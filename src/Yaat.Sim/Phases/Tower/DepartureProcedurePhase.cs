@@ -50,7 +50,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// <summary>A controller altitude assignment — a "maintain" (<c>CM</c>/<c>DM</c>) or a forced altitude
     /// (<c>FA</c>/<c>CMN</c>) — issued while the coded legs are active: it interrupts the SID's vertical
     /// navigation and outranks its published crossing restrictions (7110.65 §4-3-2.e.4 NOTE 2 /
-    /// AIM 5-2-9.h.10), so the phase stops writing <c>TargetAltitude</c>, except while a controller crossing on a coded-leg
+    /// AIM 5-2-9.h.8), so the phase stops writing <c>TargetAltitude</c>, except while a controller crossing on a coded-leg
     /// fix lies ahead (<see cref="ApplyLegAltitudeCap"/>).</summary>
     private bool _controllerAltitude;
 
@@ -571,9 +571,9 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
     /// (<see cref="CrossingsAhead"/>). The cap is a pure ceiling, never a target: the aircraft levels off only if it
     /// reaches it before the leg sequences, and the next leg releases it. "At or above" is deliberately excluded — its
     /// floor is satisfied by the climb. A CTO altitude or a TDLS "maintain" value puts the published altitudes out of force
-    /// (AIM 5-2-9.h.8 Example 2), so the leg's window never caps below it. A controller crossing on the leg's own fix
+    /// (AIM 5-2-9.h.6 Example 2), so the leg's window never caps below it. A controller crossing on the leg's own fix
     /// replaces that leg's published restriction. A "maintain" issued while the coded legs fly owns the target outright
-    /// (7110.65 §4-3-2.e.4 NOTE 2 / AIM 5-2-9.h.10) and the phase writes nothing, until a climb via puts the SID's
+    /// (7110.65 §4-3-2.e.4 NOTE 2 / AIM 5-2-9.h.8) and the phase writes nothing, until a climb via puts the SID's
     /// restrictions back in force under its top altitude, except while a controller crossing on a coded-leg fix lies
     /// ahead: the crossing drives the target until its fix and the maintain is the altitude after it. With no assignment
     /// the SID's published initial altitude is the base (7110.65 §4-3-2.e.5 / AIM 5-2-9.h.5).
@@ -1202,7 +1202,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
 
     /// <summary>
     /// Whether <paramref name="aircraft"/> flies a SID's VA, CA or FA leg levelled below the altitude that ends it
-    /// (AIM 5-2-9.e.1 / 5-2-9.h.10): the altitude in force (<see cref="AltitudeInForceForCall"/>, never the target, which physics
+    /// (AIM 5-2-9.e.1 / 5-2-9.h.8): the altitude in force (<see cref="AltitudeInForceForCall"/>, never the target, which physics
     /// clears on capture) lies below the leg's altitude and the aircraft is within <see cref="FlightPhysics.AltitudeSnapFt"/> of
     /// it. An aircraft a published leg ceiling or a crossing levels sits below the altitude in force, and one that levelled above a
     /// hold sits above it, so neither is level. Null otherwise, on an obstacle departure (no active SID), and when the altitude
@@ -1343,7 +1343,7 @@ public sealed partial class DepartureProcedurePhase : Phase, IPendingDepartureRo
             or CanonicalCommandType.FlyPresentHeading
             or CanonicalCommandType.ForceHeading
             // The pilot keeps flying the SID laterally; a climb via or a forced altitude retargets the
-            // vertical path (AIM 5-2-9.h.3, h.10). A crossing restriction stamps the pending route this
+            // vertical path (AIM 5-2-9.h.3, h.8). A crossing restriction stamps the pending route this
             // phase hands over, and the coded legs keep steering.
             or CanonicalCommandType.ClimbVia
             or CanonicalCommandType.CrossFix

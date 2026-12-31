@@ -5,7 +5,7 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// Parser coverage for LUAW and its IMM/WD/ND "without delay" modifier
-/// ("line up and wait, without delay", 7110.65 §3-7-2.b.10).
+/// ("line up and wait, without delay", 7110.65 §3-7-2.j).
 /// </summary>
 public class LuawParserTests
 {

@@ -20,7 +20,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// CAPP and JAPP enter the approach at the first approach fix on the aircraft's own route (AIM 5-4-6.a/b), never back at
 /// the transition's first fix; a CFIX issued before the clearance stays binding at its fix (7110.65 4-8-1.b.2, AIM
 /// 5-4-7.f); a transition coding the same fix twice yields it once; a CAPP to the IAF anchoring a hold-in-lieu flies one
-/// circuit on reaching it, a straight-in clearance or a radar vector to final none (AIM 5-4-9.a).
+/// circuit on reaching it, a straight-in clearance or a radar vector to final none (AIM 5-4-9).
 /// </summary>
 public class CappJappEntryAndCrossingTests(ITestOutputHelper output)
 {
@@ -656,7 +656,7 @@ public class CappJappEntryAndCrossingTests(ITestOutputHelper output)
 
     /// <summary>
     /// YAAT-3134: a CAPP on a usable vector, one meeting the final at 90 degrees or less, holds the vector to the final even with
-    /// the route to ZEBED still in the FMS, so it builds neither a procedure turn nor the hold-in-lieu at ZEBED (AIM 5-4-9.a).
+    /// the route to ZEBED still in the FMS, so it builds neither a procedure turn nor the hold-in-lieu at ZEBED (AIM 5-4-9).
     /// </summary>
     [Fact]
     public void Capp_OnAUsableVectorWithARoute_BuildsNoProcedureTurnOrHoldInLieu()

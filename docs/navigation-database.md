@@ -131,7 +131,7 @@ order: `LoadCifpRunwayEnds` (see below — it must precede `BuildIndex`, which s
 ### Runway end elevations come from the CIFP
 
 The vNAS NavData carries **one elevation per airport**, so `RunwayInfo.Elevation1Ft`/`Elevation2Ft` used to be field elevation
-on both ends. A glidepath is referenced to the **landing threshold** of the end being flown to (AIM 5-4-5.b.3: the TCH is "the
+on both ends. A glidepath is referenced to the **landing threshold** of the end being flown to (AIM 5-4-5.m.5(c): the TCH is "the
 height of the glide slope above threshold"), so on a sloped runway that put the whole final approach off by the runway's rise —
 140 ft at KASE, whose RWY 15 threshold is 7,680 ft and RWY 33 is 7,820 ft.
 

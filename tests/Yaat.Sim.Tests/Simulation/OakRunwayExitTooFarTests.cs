@@ -21,7 +21,7 @@ namespace Yaat.Sim.Tests.Simulation;
 ///     for it — and the missed-exit check at distToBranch≤0 fires for every standard exit
 ///     regardless of speed, so G and H are structurally unreachable for a piston at coast.
 ///
-/// Aviation-sim-expert (AIM 4-3-21.1) confirms C172-class aircraft are expected to exit
+/// Aviation-sim-expert (AIM 4-3-21.a) confirms C172-class aircraft are expected to exit
 /// at the first available taxiway, not coast past to a high-speed exit.
 /// </summary>
 public class OakRunwayExitTooFarTests(ITestOutputHelper output)
@@ -103,7 +103,7 @@ public class OakRunwayExitTooFarTests(ITestOutputHelper output)
         Assert.True(
             lastTaxiway is "E" or "G" or "H",
             $"Expected an exit at/before H for C172 landing on OAK 28R with no exit instruction, "
-                + $"got {lastTaxiway}. AIM 4-3-21.1: exit at first available taxiway."
+                + $"got {lastTaxiway}. AIM 4-3-21.a: exit at first available taxiway."
         );
     }
 }

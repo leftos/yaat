@@ -8,9 +8,9 @@
 
 Whenever you become aware that an emergency has or will occur, take action to provide for the operation of all appropriate airport lighting aids as required.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [10-4-2](chap10_sec04.md), Lighting Requirements.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [10-4-2](chap10_sec04.md), Lighting Requirements.
 
 #### 3-4-2. RUNWAY END IDENTIFIER LIGHTS (REIL)
 
@@ -62,15 +62,15 @@ VASI systems with remote on-off switching must be operated when they serve the r
   | Low | Night-Sunset to sunrise. |
   | \*During a 1 year period, twilight may vary 26 to 43 minutes between 25 and 49N latitude. | |
 
-  NOTE-
+  > NOTE-
+  >
+  > The basic FAA standard for VASI systems permits independent operation by means of photoelectric device. This system has no on-off control feature and is intended for continuous operation. Other VASI systems in use include those that are operated remotely from the control tower. These systems may consist of either a photoelectric intensity control with only an on-off switch, a two step intensity system, or a three step intensity system.
 
-  The basic FAA standard for VASI systems permits independent operation by means of photoelectric device. This system has no on-off control feature and is intended for continuous operation. Other VASI systems in use include those that are operated remotely from the control tower. These systems may consist of either a photoelectric intensity control with only an on-off switch, a two step intensity system, or a three step intensity system.
 
-
-  REFERENCE-
-
-  FAA Order JO 7210.3, Para 10-6-5, Visual Approach Slope Indicator (VASI) Systems.
-  FAA Order 6850.2, Visual Guidance Lighting Systems.
+  > REFERENCE-
+  >
+  > FAA Order JO 7210.3, Para 10-6-5, Visual Approach Slope Indicator (VASI) Systems.
+  > FAA Order 6850.2, Visual Guidance Lighting Systems.
 
 #### 3-4-4. PRECISION APPROACH PATH INDICATORS (PAPI)
 
@@ -79,14 +79,14 @@ PAPI systems with remote on-off switching must be operated when they serve the r
 - a. As required by local facility directives to meet local conditions.
 - b. As requested by the pilot.
 
-  NOTE-
+  > NOTE-
+  >
+  > The basic FAA standard for PAPI systems permits independent operation by means of photoelectric device. This system has no on-off control feature and is intended for continuous operation. Other PAPI systems in use include those that are operated remotely from the control tower. These systems may consist of either a photoelectric intensity control with only an on-off switch, or a five‐step intensity system.
 
-  The basic FAA standard for PAPI systems permits independent operation by means of photoelectric device. This system has no on-off control feature and is intended for continuous operation. Other PAPI systems in use include those that are operated remotely from the control tower. These systems may consist of either a photoelectric intensity control with only an on-off switch, or a five‐step intensity system.
 
-
-  REFERENCE-
-
-  FAA Order 6850.2, Visual Guidance Lighting Systems.
+  > REFERENCE-
+  >
+  > FAA Order 6850.2, Visual Guidance Lighting Systems.
 
   ***TBL 3-4-4*
   PAPI Intensity Setting - Five Step System**
@@ -115,14 +115,14 @@ Operate approach lights:
 - c. As requested by the pilot.
 - d. As you deem necessary, if not contrary to pilot's request.
 
-  NOTE-
+  > NOTE-
+  >
+  > In the interest of energy conservation, the ALS should be turned off when not needed for aircraft operations.
 
-  In the interest of energy conservation, the ALS should be turned off when not needed for aircraft operations.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-4-6](chap03_sec04.md), ALS Intensity Settings.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-4-6](chap03_sec04.md), ALS Intensity Settings.
 
 #### 3-4-6. ALS INTENSITY SETTINGS
 
@@ -146,17 +146,17 @@ When operating ALS as prescribed in paragraph [3-4-5](chap03_sec04.md), Approach
   | 1 | When requested | Greater than 3 miles |
   | \*and/or 6,000 feet or less of the RVR on the runway served by the ALS and RVR. | | |
 
-  NOTE-
-
-  Daylight steps 2 and 3 provide recommended settings applicable to conditions in subparagraphs [b](chap03_sec04.md) and [c](chap03_sec04.md). At night, use step 4 or 5 only when requested by a pilot.
+  > NOTE-
+  >
+  > Daylight steps 2 and 3 provide recommended settings applicable to conditions in subparagraphs [b](chap03_sec04.md) and [c](chap03_sec04.md). At night, use step 4 or 5 only when requested by a pilot.
 
 #### 3-4-7. SEQUENCED FLASHING LIGHTS (SFL)
 
 Operate Sequenced Flashing Lights:
 
-NOTE-
-
-SFL are a component of the ALS and cannot be operated when the ALS is off.
+> NOTE-
+>
+> SFL are a component of the ALS and cannot be operated when the ALS is off.
 
 - a. When the visibility is less than 3 miles and instrument approaches are being made to the runway served by the associated ALS.
 - b. As requested by the pilot.
@@ -193,9 +193,9 @@ Operate MALSR/ODALS that have separate on-off and intensity setting controls in 
   | 1 | When requested | 3 miles or more |
   | \*At locations providing part‐time control tower service, if duplicate controls are not provided in the FSS on the airport, the air‐to‐ground radio link must be activated during the hours of darkness when the tower is unmanned. If there is no radio air‐to‐ground control, the MALSR/ODALS must be set on intensity setting 2 during the hours of darkness when the tower is not staffed. | | |
 
-  REFERENCE-
-
-  FAA Order JO 7210.3, Para 10-6-2, Operation of Lights When Tower is Closed.
+  > REFERENCE-
+  >
+  > FAA Order JO 7210.3, Para 10-6-2, Operation of Lights When Tower is Closed.
 
 #### 3-4-9. ALSF-2/SSALR
 
@@ -220,20 +220,20 @@ Operate the runway edge light system/s serving the runway/s in use as follows:
   - 1. You consider it necessary, or
   - 2. Requested by a pilot and no other known aircraft will be adversely affected.
 
-    NOTE-
-
-    Pilots may request lights to be turned on or off contrary to subparagraphs [a](chap03_sec04.md), [b](chap03_sec04.md), or [c](chap03_sec04.md). However, 14 CFR part 135 operators are required to land/takeoff on lighted runways/heliport landing areas at night.
+    > NOTE-
+    >
+    > Pilots may request lights to be turned on or off contrary to subparagraphs [a](chap03_sec04.md), [b](chap03_sec04.md), or [c](chap03_sec04.md). However, 14 CFR part 135 operators are required to land/takeoff on lighted runways/heliport landing areas at night.
 - e. Do not turn on the runway edge lights when a NOTAM closing the runway is in effect.
 
-  NOTE-
+  > NOTE-
+  >
+  > Application concerns use for takeoffs/landings/approaches and does not preclude turning lights on for use of unaffected portions of a runway for taxiing aircraft, surface vehicles, maintenance, repair, etc.
 
-  Application concerns use for takeoffs/landings/approaches and does not preclude turning lights on for use of unaffected portions of a runway for taxiing aircraft, surface vehicles, maintenance, repair, etc.
 
-
-  REFERENCE-
-
-  FAA Order JO 7210.3, Para 10-6-3, Incompatible Light System Operation.
-  FAA Order JO 7210.3, Para 10-6-9, Runway Edge Lights Associated With Medium Approach Light System/Runway Alignment Indicator Lights.
+  > REFERENCE-
+  >
+  > FAA Order JO 7210.3, Para 10-6-3, Incompatible Light System Operation.
+  > FAA Order JO 7210.3, Para 10-6-9, Runway Edge Lights Associated With Medium Approach Light System/Runway Alignment Indicator Lights.
 
 #### 3-4-11. HIGH INTENSITY RUNWAY, RUNWAY CENTERLINE, AND TOUCHDOWN ZONE LIGHTS
 
@@ -277,14 +277,14 @@ Operate HIRL which control the associated MALSR in accordance with [TBL 3-4-9](c
   | 2 | When requested | 3 to 5 miles inclusive |
   | 1 | When requested | More than 5 miles |
 
-  NOTE-
+  > NOTE-
+  >
+  > When going from a given brightness step setting to a lower setting, rotation of the brightness control to a point below the intended step setting and then back to the appropriate step setting will ensure that the MALSR will operate at the appropriate brightness.
 
-  When going from a given brightness step setting to a lower setting, rotation of the brightness control to a point below the intended step setting and then back to the appropriate step setting will ensure that the MALSR will operate at the appropriate brightness.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-4-14](chap03_sec04.md), Medium Intensity Runway Lights.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-4-14](chap03_sec04.md), Medium Intensity Runway Lights.
 
 #### 3-4-13. HIRL CHANGES AFFECTING RVR
 
@@ -308,9 +308,9 @@ Operate MIRL or MIRL which control the associated MALSR in accordance with [TBL 
   | 2 | 2 to 3 miles | 1 to 3 miles |
   | 1 | When requested | More than 3 miles |
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-4-12](chap03_sec04.md), HIRL Associated With MALSR.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-4-12](chap03_sec04.md), HIRL Associated With MALSR.
 
 #### 3-4-15. HIGH SPEED TURNOFF LIGHTS
 
@@ -359,9 +359,9 @@ Operate taxiway lights in accordance with [TBL 3-4-11](chap03_sec04.md), [TBL 3-
   | **Day** | **Night** |
   | Less than 1 mile | On |
 
-  NOTE-
-
-  AC 150/5340-30, Design and Installation Details for Airport Visual Aides, contains recommended brightness levels for variable setting taxiway lights.
+  > NOTE-
+  >
+  > AC 150/5340-30, Design and Installation Details for Airport Visual Aides, contains recommended brightness levels for variable setting taxiway lights.
 
 #### 3-4-17. OBSTRUCTION LIGHTS
 

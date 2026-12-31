@@ -10,7 +10,7 @@ namespace Yaat.Sim;
 /// does while that phase flies; a published approach altitude does once the aircraft is established on a segment of a
 /// cleared approach: an active approach, or a deferred one once the aircraft is past the fix its altitudes wait for,
 /// keeping its last assigned altitude until then (AIM 5-4-7.f; 7110.65 4-8-1.a.4). A published SID or STAR altitude does
-/// only under a via clearance, or on a SID departure released with no controller altitude at all (AIM 5-2-9.h.8 for a
+/// only under a via clearance, or on a SID departure released with no controller altitude at all (AIM 5-2-9.h.6(c) for a
 /// SID, 5-4-1.a.2 for a STAR; 7110.65 4-5-7.h). A maintain clearance off a via therefore leaves the published altitudes
 /// on the route but out of force, while their speeds still apply.
 /// </summary>
@@ -32,7 +32,7 @@ internal static class AltitudeRestrictionInForce
     /// Whether a SID's or STAR's published altitudes bind the aircraft: under a via clearance, or on a SID departure with
     /// no controller altitude anywhere (no climb via, no assigned altitude, no TDLS "maintain" value), which is the no-data
     /// fallback treated as climb via. A TDLS "maintain" altitude (<see cref="AircraftProcedure.SidInitialAltitudeFt"/>) is a
-    /// controller altitude, so the SID's published altitudes are not in force under it (AIM 5-2-9.h.8 Example 2).
+    /// controller altitude, so the SID's published altitudes are not in force under it (AIM 5-2-9.h.6 Example 2).
     /// </summary>
     /// <param name="aircraft">The aircraft whose clearance is read.</param>
     /// <returns>True when published procedure altitudes are in force.</returns>
@@ -77,7 +77,7 @@ internal static class AltitudeRestrictionInForce
     /// is not in force by its source (<see cref="IsInForce"/>), or it is a published procedure restriction whose floor is
     /// above a climb via's "except maintain" top (<see cref="AircraftProcedure.SidViaCeiling"/>) or whose ceiling is below
     /// a descend via's bottom (<see cref="AircraftProcedure.StarViaFloor"/>), which the pilot does not fly to
-    /// (AIM 5-2-9.h.8 Example 4 NOTE; 7110.65 4-5-7.h.11 Example NOTE).
+    /// (AIM 5-2-9.h.6 Example 4 NOTE; 7110.65 4-5-7.h.11 Example NOTE).
     /// </summary>
     /// <param name="aircraft">The aircraft flying the route.</param>
     /// <param name="restriction">A route fix's altitude restriction.</param>

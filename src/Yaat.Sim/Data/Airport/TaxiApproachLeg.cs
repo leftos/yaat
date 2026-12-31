@@ -11,7 +11,7 @@ namespace Yaat.Sim.Data.Airport;
 ///
 /// <para>The leg is the drive the pilot would actually make: apron transit is the pilot's discretion in
 /// coordination with ramp control (7110.65 §3-7-2 NOTE 2 — ATC approval is required only to enter the
-/// movement area, AIM 4-3-18.a.1) and the apron is aircraft-usable pavement (AIM 2-3-4.c.2). It is a
+/// movement area, AIM 4-3-18.a) and the apron is aircraft-usable pavement (AIM 2-3-4.c.2). It is a
 /// <see cref="VirtualNode"/> segment named RAMP, exactly as <see cref="RampLaneReposition"/> builds its cut, so
 /// the navigator, hold-short annotation, snapshots and the client overlay need nothing special and the
 /// clearance readback is unchanged.</para>

@@ -539,7 +539,7 @@ public static class RouteMaterialiser
     /// Whether the aircraft has passed <paramref name="bar"/> yet still holds there: its main gear sits within
     /// <see cref="TaxiPathfinder.AtRunwayHoldShortRadiusFt"/> of the bar, so it is at the holding position and not taxiing on,
     /// and no part of the aircraft is on the runway's pavement — an aircraft is clear of the runway only when every part is
-    /// past its edge (AIM 4-3-20.a.2), which keeps the past-the-line note's "clear of the runway" true.
+    /// past its edge (AIM 4-3-21.b), which keeps the past-the-line note's "clear of the runway" true.
     /// </summary>
     internal static bool HoldsAtPassedBar(AirportGroundLayout layout, GroundNode bar, StartPose pose, string runwayId)
     {

@@ -3325,7 +3325,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// The runway is occupied on short final: the pilot goes around and SPEAKS the reason (AIM
-    /// §5-2-5.9 — never land on an occupied runway even with a clearance; §5-5-5.a.2 — include the
+    /// §5-2-5.i — never land on an occupied runway even with a clearance; §5-5-5.a.2 — include the
     /// reason when the pilot initiates the missed approach).
     /// </summary>
     public static PilotSpeechText BuildGoingAroundTrafficOnRunway(AircraftState aircraft)
@@ -4846,7 +4846,7 @@ public static partial class PilotResponder
     /// <summary>
     /// Builds the vertical-state clause for an IFR airborne check-in. AIM 5-3-1.b.2.a gives the
     /// "level" / "leaving (altitude), climbing to|descending to (altitude)" forms; descend-via / climb-via
-    /// (AIM 5-4-1.a.2.b / 5-2-9.h.9) name the STAR/SID. Returns the terminal + TTS clause and whether
+    /// (AIM 5-4-1.a.2.b / 5-2-9.h.7) name the STAR/SID. Returns the terminal + TTS clause and whether
     /// the aircraft is departing (climbing / climb-via) so the caller can drop the arrival ATIS.
     /// Empty clause when the altitude is sub-reportable (rounds below 100 ft).
     /// </summary>
@@ -4863,13 +4863,13 @@ public static partial class PilotResponder
         {
             return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveStarId, "descending via", "arrival", isDeparture: false);
         }
-        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): a bare "maintain" on a SID is a plain
+        // The via form speaks only while a climb via is in force (AIM 5-2-9.h.7): a bare "maintain" on a SID is a plain
         // climb to the altitude held, and a radar-vector SID under a TDLS-default climb via is cleared "maintain
         // (altitude)" instead (AIM 5-2-9.h.5).
         if (SpeaksClimbVia(aircraft))
         {
             // Level at a top a lower filed cruise held below the cleared one vacates nothing: "level" (AIM 5-3-1.b.2.a),
-            // never "for" an altitude already reached, which AIM 5-2-9.h.9 keeps for a top still being climbed to.
+            // never "for" an altitude already reached, which AIM 5-2-9.h.7 keeps for a top still being climbed to.
             return LevelBelowClimbViaTop(aircraft, altitudeFt)
                 ? LevelClause(altTerm, altTts, altitudeFt, isDeparture: true)
                 : BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
@@ -4915,7 +4915,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// True when the check-in names the SID in the climb-via form: a SID departure under a climb via in force
-    /// (AIM 5-2-9.h.9), except a radar-vector SID under a TDLS-default climb via, which ATC clears "maintain (altitude)"
+    /// (AIM 5-2-9.h.7), except a radar-vector SID under a TDLS-default climb via, which ATC clears "maintain (altitude)"
     /// instead (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5) and so reports "leaving (altitude), climbing to (altitude)"
     /// (AIM 5-3-1.b.2.a). An explicitly issued climb via still names the SID.
     /// </summary>
@@ -4975,7 +4975,7 @@ public static partial class PilotResponder
     {
         (string? procTerm, string? procTts) = PhraseologyVerbalizer.ProcedureName(procedureId);
         // "for (altitude)" names an altitude ATC assigned (AIM 5-3-1.b.2.a). Under a climb via that is its "except maintain"
-        // altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.9 and initial contact
+        // altitude, from CVIA nnn or the TDLS climb-via text, never a published top (AIM 5-2-9.h.7 and initial contact
         // Example 2), unless a lower filed cruise caps the top flown below it: then the pilot names the altitude it climbs to
         // (ViaClimbToAltitude). Otherwise it is the assigned altitude.
         bool climbVia = isDeparture && (aircraft.Procedure.ClimbViaTargetFt is not null);

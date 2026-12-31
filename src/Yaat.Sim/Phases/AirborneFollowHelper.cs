@@ -1325,7 +1325,7 @@ public static class AirborneFollowHelper
             // the follow once the lead lands or the geometry diverges. Cancelling here would
             // clear FollowingCallsign, drop the hold, and turn the follower base in front of
             // the still-airborne lead (7110.65 §3-10-3.a.1 same-runway separation; AIM
-            // §4-3-4.b.4 no cut-in).
+            // §4-3-4.d no cut-in).
             if (IsLeadPatternFlowAhead(follower, lead) || CanExtendBehindSameDownwindLead(ctx, lead))
             {
                 return minSpeed;
@@ -1540,7 +1540,7 @@ public static class AirborneFollowHelper
     /// a separate instruction): the pilot who accepts it takes on the in-trail spacing (AIM
     /// §4-4-14.b, §5-5-12.a) and adjusts by extending rather than orbiting (AIM §4-3-5), and
     /// the traffic stops being a factor once it is in the landing phase (AIM §4-4-14.a.2
-    /// NOTE) — not once it has cleared the runway. The follower therefore turns base when the
+    /// NOTE 2) — not once it has cleared the runway. The follower therefore turns base when the
     /// traffic has passed and the spacing will work out — the pilot-side mirror of §3-10-6
     /// "anticipating separation", which judges the runway by where the aircraft will be when
     /// it crosses the threshold, not by where the two aircraft are right now. Comparing

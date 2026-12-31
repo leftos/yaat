@@ -12,7 +12,7 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// Reaching the procedure turn's distance cap while still on the outbound radial turns the aircraft toward the barb
-/// (manoeuvring) side and rolls it out on <see cref="ProcedureTurnPhase"/>'s turn-back heading. AIM 5-4-9.a.1 leaves the
+/// (manoeuvring) side and rolls it out on <see cref="ProcedureTurnPhase"/>'s turn-back heading. AIM 5-4-9.a leaves the
 /// point and rate of the turn to the pilot inside the charted distance, but keeps the whole reversal on the side the
 /// barbed arrow marks: the turn goes the same way as the turn onto the 45° leg, about 225° in one continuous turn, where
 /// the 180° in OneEightyTurnDirection would cross to the non-manoeuvring side and roll out diverging from the inbound

@@ -278,7 +278,7 @@ public class VfrFollowSequencesToFinalTests(ITestOutputHelper output)
 
     /// <summary>
     /// Visual separation — and therefore FOLLOW — is not authorized behind a super
-    /// (7110.65 §7-2-1; AIM §5-5-11.2.5). FOLLOW behind an A388 must be rejected, while
+    /// (7110.65 §7-2-1; AIM §5-5-11.b.5). FOLLOW behind an A388 must be rejected, while
     /// FOLLOW behind ordinary traffic still succeeds.
     /// </summary>
     [Fact]

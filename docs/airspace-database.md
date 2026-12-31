@@ -148,7 +148,7 @@ this doc does not re-derive it. This is also flagged in
 ## Consumer 1: VFR boundary respect (the hold)
 
 `PilotProactive.TickAirspaceBoundaryRespect(aircraft, scenario, airspace, airportLookup)`
-models AIM §3-2-1.4 pilot responsibility: a VFR student must
+models AIM §3-2-1.d pilot responsibility: a VFR student must
 meet Class B/C entry requirements before crossing the boundary. It early-returns unless **all** of:
 
 - `scenario.SoloTrainingMode` is on,

@@ -89,7 +89,7 @@ public static class HoldShortAnnotator
     /// runway entry on a follower's way back: the route's first leg leads toward the bar's runway
     /// (<see cref="FirstLegLeadsTowardRunway"/>) and the aircraft has not yet passed the bar along it
     /// (<see cref="StartBarIsAhead(GroundNode, GroundNode, StartPose)"/>). The holding position marking stops traffic not
-    /// cleared onto the runway; for traffic leaving the runway it marks the point where it is clear (AIM 2-3-5.a.1, 4-3-21.a),
+    /// cleared onto the runway; for traffic leaving the runway it marks the point where it is clear (AIM 2-3-5.a.1, 4-3-21.b),
     /// so a route leading away from the runway is never held there.
     /// </summary>
     /// <param name="layout">The airport's ground layout.</param>
@@ -492,7 +492,7 @@ public static class HoldShortAnnotator
     /// behind the spot. Taxiway hold-shorts are offset back from the intersection node along the
     /// approach edge by <paramref name="aircraftLengthFt"/> + buffer.
     ///
-    /// <para>The taxiway setback is what AIM 2-3-5.b.3 asks of the pilot: told to hold short of a taxiway,
+    /// <para>The taxiway setback is what AIM 2-3-5.c asks of the pilot: told to hold short of a taxiway,
     /// "the pilot MUST STOP the aircraft at a point which provides adequate clearance from an aircraft on
     /// the intersecting taxiway" — a whole fuselage back from the junction is that point, since the aircraft's
     /// position is its centre. The 30 ft on top is a judgement call: no FAA document gives a figure for it.</para>
@@ -774,7 +774,7 @@ public static class HoldShortAnnotator
     /// in the same width buckets as <see cref="RunwayCrossingDetector.HoldShortDistanceForWidth"/>, with the span
     /// ceilings of AC 150/5300-13B Table 1-2. It is a whole-airport worst case: the layout carries no taxiway width
     /// or design group, so every taxiway hold-short at the airport gets the floor of its largest aircraft. The
-    /// 25 ft margin is a judgement call; no FAA document gives a figure. AIM 2-3-5.b.3 asks only that the pilot stop
+    /// 25 ft margin is a judgement call; no FAA document gives a figure. AIM 2-3-5.c asks only that the pilot stop
     /// "at a point which provides adequate clearance from an aircraft on the intersecting taxiway".
     /// </summary>
     /// <param name="widestRunwayWidthFt">Width (ft) of the airport's widest runway.</param>
@@ -996,7 +996,7 @@ public static class HoldShortAnnotator
     /// <summary>
     /// The centreline the wingtip floor is measured against, and the taxiway name(s) a warning names. Normally the
     /// crossed taxiway's own. When the target continues the route's taxiway straight ahead at the bar's node, an aircraft
-    /// on it is ahead, not crossing (AIM 2-3-5.b.3 speaks of "an aircraft on the intersecting taxiway"), so the floor is
+    /// on it is ahead, not crossing (AIM 2-3-5.c speaks of "an aircraft on the intersecting taxiway"), so the floor is
     /// held against the node's other branches instead, those not straight ahead or straight behind; with none, the
     /// centreline is empty and the plain length setback stands. A shallow merge (<see cref="IsShallowMerge(TaxiRoute, int, string)"/>)
     /// keeps the target's own centreline: its leg behind runs alongside the arriving taxiway.

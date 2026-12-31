@@ -14,9 +14,9 @@ Use mileage-based (DME and/or ATD) procedures and minima only when direct pilot/
 
 When a position report affecting separation is not received, take action to obtain the report no later than 5 minutes after the aircraft was estimated over the fix.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [9-2-6](chap09_sec02.md), IFR Military Training Routes.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [9-2-6](chap09_sec02.md), IFR Military Training Routes.
 
 #### 6-1-3. DUPLICATE POSITION REPORTS
 

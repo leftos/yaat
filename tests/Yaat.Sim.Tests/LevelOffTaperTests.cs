@@ -3,7 +3,7 @@ using Xunit;
 namespace Yaat.Sim.Tests;
 
 /// <summary>
-/// AIM 4-4-10.4: climb/descend at an optimum rate to 1,000 ft above/below the assigned
+/// AIM 4-4-10.d: climb/descend at an optimum rate to 1,000 ft above/below the assigned
 /// altitude, "and then attempt to descend or climb at a rate of between 500 and 1,500 fpm
 /// until the assigned altitude is reached." Physics used to hold the full profile rate to
 /// within 10 ft of the target and then snap — a 4,000 fpm expedited descent went to level in

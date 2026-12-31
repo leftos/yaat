@@ -103,7 +103,7 @@ public sealed class HoldingLimitAltitudeTests
     }
 
     /// <summary>
-    /// The clearance-limit slowdown (AIM 5-3-8.a.4) reads the same limit: descending from 8,000 ft to 5,000 ft toward the
+    /// The clearance-limit slowdown (AIM 5-3-8.d) reads the same limit: descending from 8,000 ft to 5,000 ft toward the
     /// clearance limit, the target speed is the holding speed of the 200 KIAS band it will hold in, not the one of 8,000 ft.
     /// </summary>
     [Fact]

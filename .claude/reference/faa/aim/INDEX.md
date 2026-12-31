@@ -1,6 +1,12 @@
 # Aeronautical Information Manual (AIM)
 
+Edition: Aeronautical Information Manual (Basic), effective December 24, 2026. Source: https://www.faa.gov/air_traffic/publications/atpubs/aim_html/
+
+Not included: [Code of Federal Regulations and Advisory Circulars](https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap0_cfr.html), a list of links the FAA's own index does not name.
+
 Offline markdown reference for AIM.
+
+- [Explanation of Changes](explanation_of_changes.md)
 
 ---
 
@@ -29,7 +35,7 @@ Offline markdown reference for AIM.
 - 1-1-19. Ground Based Augmentation System (GBAS) Landing System (GLS)
 - 1-1-20. Precision Approach Systems other than ILS and GLS
 
-### [Section 2. Performance-Based Navigation and Area Navigation](chap01_sec02.md)
+### [Section 2. Performance-Based Navigation (PBN) and Area Navigation (RNAV)](chap01_sec02.md)
 
 - 1-2-1. General
 - 1-2-2. Required Navigation Performance (RNP)
@@ -49,9 +55,6 @@ Offline markdown reference for AIM.
 - 2-1-6. Runway Status Light (RWSL) System
 - 2-1-7. Control of Lighting Systems
 - 2-1-8. Pilot Control of Airport Lighting
-- *FIG 2-1-10* Runway Entrance Lights
-- *FIG 2-1-11* Takeoff Hold Lights
-- *FIG 2-1-12* Taxiway Lead-On Light Configuration
 - 2-1-9. Airport/Heliport Beacons
 - 2-1-10. Taxiway Lights
 
@@ -71,15 +74,12 @@ Offline markdown reference for AIM.
 - 2-3-5. Holding Position Markings
 - 2-3-6. Other Markings
 - 2-3-7. Airport Signs
-- *FIG 2-3-24* Runway Holding Position Sign
-- *FIG 2-3-25* Holding Position Sign at Beginning of Takeoff Runway
 - 2-3-8. Mandatory Instruction Signs
 - 2-3-9. Location Signs
 - 2-3-10. Direction Signs
 - 2-3-11. Destination Signs
 - 2-3-12. Information Signs
 - 2-3-13. Runway Distance Remaining Signs
-- *FIG 2-3-41* Runway Distance Remaining Sign Indicating 3,000 feet of Runway Remaining
 - 2-3-14. Aircraft Arresting Systems
 - 2-3-15. Security Identification Display Area (SIDA)
 
@@ -156,14 +156,14 @@ Offline markdown reference for AIM.
 - 4-1-15. Radar Traffic Information Service
 - 4-1-16. Safety Alert
 - 4-1-17. Radar Assistance to VFR Aircraft
-- 4-1-18. Terminal Radar Services for VFR Aircraft
+- 4-1-18. Radar Services for VFR Aircraft
 - 4-1-19. Tower En Route Control (TEC)
 - 4-1-20. Transponder and ADS-B Out Operation
 - 4-1-21. Airport Reservation Operations and Special Traffic Management Programs
 - 4-1-22. Requests for Waivers and Authorizations from Title 14, Code of Federal Regulations (14 CFR)
 - 4-1-23. Weather Systems Processor
 
-### [Section 2. Radio Communications Phraseology](chap04_sec02.md)
+### [Section 2. Radio Communications Phraseology and Techniques](chap04_sec02.md)
 
 - 4-2-1. General
 - 4-2-2. Radio Technique
@@ -206,22 +206,8 @@ Offline markdown reference for AIM.
 - 4-3-22. Practice Instrument Approaches
 - 4-3-23. Option Approach
 - 4-3-24. Use of Aircraft Lights
-- 4-3-25. Flight Inspection/`Flight Check' Aircraft in Terminal Areas
+- 4-3-25. Flight Inspection/‘Flight Check’ Aircraft in Terminal Areas
 - 4-3-26. Hand Signals
-- *FIG 4-3-11* Signalman Directs Towing
-- *FIG 4-3-12* Signalman's Position
-- *FIG 4-3-13* All Clear (O.K.)
-- *FIG 4-3-14* Start Engine
-- *FIG 4-3-15* Pull Chocks
-- *FIG 4-3-16* Proceed Straight Ahead
-- *FIG 4-3-17* Left Turn
-- *FIG 4-3-18* Right Turn
-- *FIG 4-3-19* Slow Down
-- *FIG 4-3-20* Flagman Directs Pilot
-- *FIG 4-3-21* Insert Chocks
-- *FIG 4-3-22* Cut Engines
-- *FIG 4-3-23* Night Operation
-- *FIG 4-3-24* Stop
 - 4-3-27. Operations at Uncontrolled Airports With Automated Surface Observing System (ASOS)/Automated Weather Observing System (AWOS)
 
 ### [Section 4. ATC Clearances and Aircraft Separation](chap04_sec04.md)
@@ -257,11 +243,10 @@ Offline markdown reference for AIM.
 - 4-5-9. Flight Information Service- Broadcast (FIS-B)
 - 4-5-10. Automatic Dependent Surveillance-Rebroadcast (ADS-R)
 
-### [Section 6. RVSM Operations](chap04_sec06.md)
+### [Section 6. Operational Policy/Procedures for Reduced Vertical Separation Minimum (RVSM) in the Domestic U.S., Alaska, Offshore Airspace and the San Juan FIR](chap04_sec06.md)
 
 - 4-6-1. Applicability and RVSM Mandate (Date/Time and Area)
 - 4-6-2. Flight Level Orientation Scheme
-- *FIG 4-6-1* Flight Level Orientation Scheme
 - 4-6-3. Aircraft and Operator Approval Policy/Procedures, RVSM Monitoring and Databases for Aircraft and Operator Approval
 - 4-6-4. Flight Planning into RVSM Airspace
 - 4-6-5. Pilot RVSM Operating Practices and Procedures
@@ -272,7 +257,7 @@ Offline markdown reference for AIM.
 - 4-6-10. Procedures for Accommodation of Non-RVSM Aircraft
 - 4-6-11. Non-RVSM Aircraft Requesting Climb to and Descent from Flight Levels Above RVSM Airspace Without Intermediate Level Off
 
-### [Section 7. Gulf of America 50 NM Lateral Separation](chap04_sec07.md)
+### [Section 7. Operational Policy/Procedures for the Gulf of America 50 NM Lateral Separation Initiative](chap04_sec07.md)
 
 - 4-7-1. Introduction and General Policies
 - 4-7-2. Accommodating Non-RNP 10 Aircraft
@@ -288,7 +273,7 @@ Offline markdown reference for AIM.
 
 - 5-1-1. Preflight Preparation
 - 5-1-2. Follow IFR Procedures Even When Operating VFR
-- 5-1-3. Notice to Airmen (NOTAM) System
+- 5-1-3. Notice to Airmen (NOTAM) Service
 - 5-1-4. Operational Information System (OIS)
 - 5-1-5. Flight Plan - VFR Flights
 - 5-1-6. Flight Plan - IFR Flights
@@ -306,7 +291,7 @@ Offline markdown reference for AIM.
 
 ### [Section 2. Departure Procedures](chap05_sec02.md)
 
-- 5-2-1. Pre‐taxi Clearance Procedures
+- 5-2-1. Pre-taxi Clearance Procedures
 - 5-2-2. Automated Pre-Departure Clearance Procedures
 - 5-2-3. IFR Clearances Off Uncontrolled Airports
 - 5-2-4. Taxi Clearance
@@ -337,18 +322,14 @@ Offline markdown reference for AIM.
 - 5-4-6. Approach Clearance
 - 5-4-7. Instrument Approach Procedures
 - 5-4-8. Special Instrument Approach Procedures
-- 5-4-9. Procedure Turn and Hold-in-lieu of Procedure Turn
+- 5-4-9. Procedure Turn and Hold in Lieu of Procedure Turn
 - 5-4-10. Timed Approaches from a Holding Fix
 - 5-4-11. Radar Approaches
 - 5-4-12. Radar Monitoring of Instrument Approaches
 - 5-4-13. Simultaneous Approaches to Parallel Runways
-- *FIG 5-4-20* Simultaneous Approaches (Approach Courses Parallel and Offset between 2.5 and 3.0 degrees)
 - 5-4-14. Simultaneous Dependent Approaches
-- *FIG 5-4-21* Simultaneous Approaches (Parallel Runways and Approach Courses)
 - 5-4-15. Simultaneous Independent ILS/RNAV/GLS Approaches
-- *FIG 5-4-22* Simultaneous Independent ILS/RNAV/GLS Approaches
 - 5-4-16. Simultaneous Close Parallel PRM Approaches and Simultaneous Offset Instrument Approaches (SOIA)
-- *FIG 5-4-23* PRM Approaches Simultaneous Close Parallel
 - 5-4-17. Simultaneous Converging Instrument Approaches
 - 5-4-18. RNP AR (Authorization Required) Instrument Procedures
 - 5-4-19. Side-step Maneuver
@@ -361,7 +342,7 @@ Offline markdown reference for AIM.
 - 5-4-26. Landing Priority
 - 5-4-27. Overhead Approach Maneuver
 
-### [Section 5. Pilot and Controller Roles and Responsibilities](chap05_sec05.md)
+### [Section 5. Pilot/Controller Roles and Responsibilities](chap05_sec05.md)
 
 - 5-5-1. General
 - 5-5-2. Air Traffic Clearance
@@ -375,7 +356,7 @@ Offline markdown reference for AIM.
 - 5-5-10. Traffic Advisories (Traffic Information)
 - 5-5-11. Visual Approach
 - 5-5-12. Visual Separation
-- 5-5-13. VFR‐on‐top
+- 5-5-13. VFR-on-top
 - 5-5-14. Instrument Departures
 - 5-5-15. Minimum Fuel Advisory
 - 5-5-16. RNAV and RNP Operations
@@ -397,7 +378,6 @@ Offline markdown reference for AIM.
 - 5-6-13. Interception Procedures
 - 5-6-14. Interception Signals
 - 5-6-15. ADIZ Boundaries and Designated Mountainous Areas
-- *FIG 5-6-3* Air Defense Identification Zone Boundaries Designated Mountainous Areas
 - 5-6-16. Visual Warning System (VWS)
 
 
@@ -422,18 +402,13 @@ Offline markdown reference for AIM.
 - 6-3-1. Distress and Urgency Communications
 - 6-3-2. Obtaining Emergency Assistance
 - 6-3-3. Ditching Procedures
-- *FIG 6-3-1* Single Swell (15 knot wind)
-- *FIG 6-3-2* Double Swell (15 knot wind)
-- *FIG 6-3-3* Double Swell (30 knot wind)
-- *FIG 6-3-4* (50 knot wind)
-- *FIG 6-3-5* Wind-Swell-Ditch Heading
 - 6-3-4. Special Emergency (Air Piracy)
 - 6-3-5. Fuel Dumping
 
 ### [Section 4. Two-way Radio Communications Failure](chap06_sec04.md)
 
-- 6-4-1. Two‐way Radio Communications Failure
-- 6-4-2. Transponder Operation During Two‐way Communications Failure
+- 6-4-1. Two-way Radio Communications Failure
+- 6-4-2. Transponder Operation During Two-way Communications Failure
 - 6-4-3. Reestablishing Radio Contact
 
 ### [Section 5. Aircraft Rescue and Fire Fighting Communications](chap06_sec05.md)
@@ -441,9 +416,6 @@ Offline markdown reference for AIM.
 - 6-5-1. Discrete Emergency Frequency
 - 6-5-2. Radio Call Signs
 - 6-5-3. ARFF Emergency Hand Signals
-- *FIG 6-5-1* Recommend Evacuation
-- *FIG 6-5-2* Recommend Stop
-- *FIG 6-5-3* Emergency Contained
 
 
 ## Chapter 7: Safety of Flight
@@ -478,8 +450,6 @@ Offline markdown reference for AIM.
 - 7-1-26. Thunderstorms
 - 7-1-27. Thunderstorm Flying
 - 7-1-28. Key to Aerodrome Forecast (TAF) and Aviation Routine Weather Report (METAR)
-- *FIG 7-1-22* Key to Aerodrome Forecast (TAF) and Aviation Routine Weather Report (METAR) (Front)
-- *FIG 7-1-23* Key to Aerodrome Forecast (TAF) and Aviation Routine Weather Report (METAR) (Back)
 - 7-1-29. International Civil Aviation Organization (ICAO) Weather Formats
 
 ### [Section 2. Barometric Altimeter Errors and Setting Procedures](chap07_sec02.md)
@@ -488,7 +458,7 @@ Offline markdown reference for AIM.
 - 7-2-2. Barometric Pressure Altimeter Errors
 - 7-2-3. Altimeter Errors
 
-### [Section 3. Cold Temperature Altimeter Errors](chap07_sec03.md)
+### [Section 3. Cold Temperature Barometric Altimeter Errors, Setting Procedures and Cold Temperature Airports (CTA)](chap07_sec03.md)
 
 - 7-3-1. Effect of Cold Temperature on Barometric Altimeters
 - 7-3-2. Pre-Flight Planning for Cold Temperature Altimeter Errors
@@ -509,7 +479,7 @@ Offline markdown reference for AIM.
 - 7-4-8. Pilot Responsibility
 - 7-4-9. Air Traffic Wake Turbulence Separations
 
-### [Section 5. Bird Hazards and Flight Over Protected Areas](chap07_sec05.md)
+### [Section 5. Bird Hazards and Flight Over National Refuges, Parks, and Forests](chap07_sec05.md)
 
 - 7-5-1. Migratory Bird Activity
 - 7-5-2. Reducing Bird Strike Risks
@@ -537,7 +507,6 @@ Offline markdown reference for AIM.
 - 7-6-15. Operations in Ground Icing Conditions
 - 7-6-16. Avoid Flight in the Vicinity of Exhaust Plumes (Smoke Stacks and Cooling Towers)
 - 7-6-17. Space Launch and Reentry Area
-- *FIG 7-6-3* Space Launch and Reentry Area Depicted on a Sectional Chart
 - 7-6-18. Automatic Landing Operations
 
 ### [Section 7. Safety, Accident, and Hazard Reports](chap07_sec07.md)
@@ -563,7 +532,7 @@ Offline markdown reference for AIM.
 - 8-1-8. Judgment Aspects of Collision Avoidance
 
 
-## Chapter 9: Aeronautical Charts
+## Chapter 9: Aeronautical Charts and Related Publications
 
 ### [Section 1. Types of Charts Available](chap09_sec01.md)
 
@@ -593,19 +562,19 @@ Offline markdown reference for AIM.
 - 10-2-4. Emergency Medical Service (EMS) Multiple Helicopter Operations
 
 
-## Chapter 11: Unmanned Aircraft Systems
+## Chapter 11: Unmanned Aircraft Systems (UAS)
 
 ### [Section 1. General](chap11_sec01.md)
 
 - 11-1-1. General
 - 11-1-2. Access to the National Airspace System (NAS) for UAS Operators
 
-### [Section 2. Small UAS](chap11_sec02.md)
+### [Section 2. Small Unmanned Aircraft System (sUAS)](chap11_sec02.md)
 
 - 11-2-1. Part 107 sUAS and Recreational Flyers
 - 11-2-2. Registration Requirements
 
-### [Section 3. Large UAS](chap11_sec03.md)
+### [Section 3. Large UAS (MGOW 55 Pounds or More)](chap11_sec03.md)
 
 - 11-3-1. Large Public UAS Operations
 - 11-3-2. Exemptions Under 49 USC 44807, Special Authority for Certain Unmanned Systems
@@ -621,7 +590,7 @@ Offline markdown reference for AIM.
 - 11-4-6. Airspace Restrictions To Flight
 - 11-4-7. UAS Traffic Management (UTM)
 
-### [Section 5. UAS Pilot Testing and Certification](chap11_sec05.md)
+### [Section 5. UAS Pilot Testing, Certification and Responsibilities](chap11_sec05.md)
 
 - 11-5-1. UAS Pilot Certification and Requirements for Part 107 and Recreational Flyers
 - 11-5-2. Pilot Certification and Requirements for Public Aircraft Operations (PAOs)

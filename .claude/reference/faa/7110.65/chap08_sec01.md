@@ -10,9 +10,9 @@
 
 Provide air traffic control service in oceanic controlled airspace in accordance with the procedures in this chapter except when other procedures/minima are prescribed in a directive or a letter of agreement.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [1-1-10](chap01_sec01.md), Procedural Letters of Agreement (LOAs).
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [1-1-10](chap01_sec01.md), Procedural Letters of Agreement (LOAs).
 
 #### 8-1-2. OPERATIONS IN OFFSHORE AIRSPACE AREAS
 
@@ -65,9 +65,9 @@ Controller responsibilities for non-RVSM aircraft operating in RVSM airspace mus
     - (a) These exceptions are accommodated on a workload or traffic-permitting basis.
     - (b) All other requirements contained in paragraph [2-1-29](chap02_sec01.md), RVSM Operations are applicable to this section.
 
-      REFERENCE-
-
-      FAA Order JO 7110.65, Para [2-1-29](chap02_sec01.md), RVSM Operations.
+      > REFERENCE-
+      >
+      > FAA Order JO 7110.65, Para [2-1-29](chap02_sec01.md), RVSM Operations.
 
 #### 8-1-10. PROCEDURES FOR WEATHER DEVIATIONS AND OTHER CONTINGENCIES IN OCEANIC CONTROLLED AIRSPACE
 
@@ -77,12 +77,12 @@ Aircraft must request an ATC clearance to deviate. Since aircraft will not fly i
 - b. Advise the pilot of conflicting traffic; and
 - c. Request pilot's intentions.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > UNABLE (requested deviation), TRAFFIC IS (call sign, position, altitude, direction), SAY INTENTIONS.
 
-  UNABLE (requested deviation), TRAFFIC IS (call sign, position, altitude, direction), SAY INTENTIONS.
 
-
-  NOTE-
-
-  - 1. The pilot will advise ATC of intentions by the most expeditious means available.
-  - 2. In the event that pilot/controller communications cannot be established or a revised ATC clearance is not available, pilots will follow the procedures outlined in the Aeronautical Information Publication (AIP), Section ENR 7.3, Special Procedures for In‐flight Contingencies in Oceanic Airspace; and AC 91-70, Oceanic and Remote Continental Airspace Operations.
+  > NOTE-
+  >
+  > - 1. The pilot will advise ATC of intentions by the most expeditious means available.
+  > - 2. In the event that pilot/controller communications cannot be established or a revised ATC clearance is not available, pilots will follow the procedures outlined in the Aeronautical Information Publication (AIP), Section ENR 7.3, Special Procedures for In‐flight Contingencies in Oceanic Airspace; and AC 91-70, Oceanic and Remote Continental Airspace Operations.

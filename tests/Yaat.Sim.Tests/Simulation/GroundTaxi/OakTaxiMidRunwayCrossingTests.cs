@@ -71,7 +71,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
     /// <summary>
     /// The TAXIs given later in the crossing: the first once the C56X's nose is off the 28R pavement, so its route starts off the
     /// runway; the second as it leaves on that route, nose and tail both off the pavement, its tail still short of the north 28R
-    /// bar's marking (AIM 2-3-5.a.1.a: not yet clear of the runway), the bar still ahead. The second route keeps 28R cleared, and
+    /// bar's marking (AIM 2-3-5.a.1: not yet clear of the runway), the bar still ahead. The second route keeps 28R cleared, and
     /// the aircraft parks at SIG7 without holding at that bar.
     /// </summary>
     [Fact]
@@ -113,7 +113,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
     /// <summary>
     /// YAAT-1458: the second TAXI given once the C56X's centre is 5-10 ft past the north 28R bar node — the route's cursor past
     /// the segment ending at the bar, so no runway bar is left ahead — with its tail still inside the bar's holding position
-    /// marking (AIM 2-3-5.a.1.a: not yet clear of the runway). The runway is still reported as being left, and the second route
+    /// marking (AIM 2-3-5.a.1: not yet clear of the runway). The runway is still reported as being left, and the second route
     /// keeps 28R cleared: the aircraft parks at SIG7 without holding at that bar.
     /// </summary>
     [Fact]

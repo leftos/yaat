@@ -38,9 +38,9 @@ Emergency phases are described as follows:
     - (a) Was not equipped with suitable two‐way radio communications equipment; or
     - (b) Was not under obligation to transmit position reports.
 
-      REFERENCE-
-
-      FAA Order JO 7110.65, [Chapter 8](chap08_sec01.md), [Section 2](chap08_sec02.md), Coordination.
+      > REFERENCE-
+      >
+      > FAA Order JO 7110.65, [Chapter 8](chap08_sec01.md), [Section 2](chap08_sec02.md), Coordination.
 - c. The responsible Area Control Center (ACC) must serve as the control point for:
   - 1. Collecting all information relevant to a state of emergency of an aircraft;
   - 2. Forwarding that information to the appropriate RCC; and
@@ -76,31 +76,31 @@ Emergency phases are described as follows:
 
 - a. If an aircraft over water requests weather, sea conditions, ditching information, and/or assistance from surface vessels, or if the controller feels that this information may be necessary for aircraft safety, it should be requested from the RCC. Also, an appropriate AMVER SURPIC should be asked for if requested by the aircraft or deemed beneficial by control personnel.
 
-  NOTE-
-
-  The AMVER Center can deliver, in a matter of minutes, a SURPIC of vessels in the area of a SAR incident, including their predicted positions and their characteristics.
+  > NOTE-
+  >
+  > The AMVER Center can deliver, in a matter of minutes, a SURPIC of vessels in the area of a SAR incident, including their predicted positions and their characteristics.
 - b. In all cases of aircraft ditching, the airspace required for SAR operations must be determined by the RCC. The ACC must block that airspace until the RCC advises the airspace is no longer required. An International Notice to Airmen (NOTAM) must be issued describing the airspace affected.
 - c. The following actions will be taken in the event an aircraft must make an emergency descent:
   - 1. In the event an aircraft requests an emergency descent:
     - (a) Issue a clearance to the requested altitude if approved separation can be provided.
     - (b) Advise the aircraft of the traffic, and request its intentions if traffic prevents an unrestricted descent.
 
-      PHRASEOLOGY-
-
-      ATC ADVISES (aircraft identification) UNABLE TO APPROVE UNRESTRICTED DESCENT.
-      TRAFFIC (traffic information).
-      REQUEST INTENTIONS.
+      > PHRASEOLOGY-
+      >
+      > ATC ADVISES (aircraft identification) UNABLE TO APPROVE UNRESTRICTED DESCENT.
+      > TRAFFIC (traffic information).
+      > REQUEST INTENTIONS.
   - 2. In the event an aircraft is making or will make an emergency descent without a clearance:
     - (a) Advise other aircraft of the emergency descent.
 
-      PHRASEOLOGY-
-
-      ATC ADVISES (aircraft identification/all aircraft) BE ALERT FOR EMERGENCY DESCENT IN THE VICINITY OF (latitude/longitude) FROM (altitude/FL) TO (altitude/FL).
+      > PHRASEOLOGY-
+      >
+      > ATC ADVISES (aircraft identification/all aircraft) BE ALERT FOR EMERGENCY DESCENT IN THE VICINITY OF (latitude/longitude) FROM (altitude/FL) TO (altitude/FL).
     - (b) Advise other aircraft when the emergency descent is complete.
 
-      PHRASEOLOGY-
-
-      (Aircraft identification/all aircraft) EMERGENCY DESCENT AT (location) COMPLETED.
+      > PHRASEOLOGY-
+      >
+      > (Aircraft identification/all aircraft) EMERGENCY DESCENT AT (location) COMPLETED.
   - 3. Upon notification that an aircraft is making an emergency descent through other traffic, take action immediately to safeguard all aircraft concerned.
   - 4. When appropriate, broadcast by ATC communications, by radio navigation aids, and/or through aeronautical communication stations/services an emergency message to all aircraft in the vicinity of the descending aircraft. Include the following information:
     - (a) Location of emergency descent.
@@ -110,9 +110,9 @@ Emergency phases are described as follows:
     - (e) Altitude vacated.
     - (f) Other information.
 
-      EXAMPLE-
-
-      “Attention all aircraft in the vicinity of TROUT, a northbound A‐Three Twenty on A-T-S Route Alfa Seven Hundred is making an emergency descent from flight level three three zero.” (Repeat as you deem appropriate.)
+      > EXAMPLE-
+      >
+      > “Attention all aircraft in the vicinity of TROUT, a northbound A‐Three Twenty on A-T-S Route Alfa Seven Hundred is making an emergency descent from flight level three three zero.” (Repeat as you deem appropriate.)
   - 5. If traffic conditions permit, provide traffic information to the affected aircraft.
   - 6. Immediately after an emergency broadcast or traffic information has been made, issue appropriate clearances or instructions, as necessary, to all aircraft involved.
 

@@ -909,7 +909,7 @@ public sealed class SoloTrainingEvaluator
         HashSet<AirspaceClass> applicableClasses = FindApplicableAirspaceClasses(a, b, airspace, lookaheadSeconds);
         if (applicableClasses.Contains(AirspaceClass.Bravo))
         {
-            // §7-9-4.2/.3: a VFR aircraft is separated from the *other* aircraft, so the 1.5 NM floor
+            // §7-9-4.b/c: a VFR aircraft is separated from the *other* aircraft, so the 1.5 NM floor
             // keys on what it is separated from — the non-VFR party in a mixed pair, or either party
             // in a VFR-from-VFR pair (each is separated from the other). Reachable only with at least
             // one VFR-for-separation party (the both-IFR case returned above).

@@ -8,20 +8,20 @@
 
 Use ATC light signals from [TBL 3-2-1](chap03_sec02.md) to control aircraft and the movement of vehicles, equipment, and personnel on the movement area when radio communications cannot be employed.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [3-10-10](chap03_sec10.md), Altitude Restricted Low Approach.
-FAA Order JO 7210.3, Para 4-3-1, Letters of Agreement.
-
-14 CFR Section 91.125, ATC Light Signals.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [3-10-10](chap03_sec10.md), Altitude Restricted Low Approach.
+> FAA Order JO 7210.3, Para 4-3-1, Letters of Agreement.
+>
+> 14 CFR Section 91.125, ATC Light Signals.
 
 #### 3-2-2. WARNING SIGNAL
 
 Direct a general warning signal, alternating red and green, to aircraft or vehicle operators, as appropriate, when:
 
-NOTE-
-
-The warning signal is not a prohibitive signal and can be followed by any other light signal, as circumstances permit.
+> NOTE-
+>
+> The warning signal is not a prohibitive signal and can be followed by any other light signal, as circumstances permit.
 
 - a. Aircraft are converging and a collision hazard exists.
 - b. Mechanical trouble exists of which the pilot might not be aware.

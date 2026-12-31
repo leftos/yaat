@@ -31,13 +31,13 @@ Separate known aircraft from the aircraft dumping fuel as follows:
 
 - a. If you are in contact with an aircraft when it starts dumping fuel, inform other controllers and facilities which might be concerned. Facilities concerned must broadcast an advisory on appropriate radio frequencies at 3-minute intervals until the dumping stops.
 
-  PHRASEOLOGY-
-
-  ATTENTION ALL AIRCRAFT.
-  FUEL DUMPING IN PROGRESS OVER (location) AT (altitude) BY (type aircraft) (flight direction).
+  > PHRASEOLOGY-
+  >
+  > ATTENTION ALL AIRCRAFT.
+  > FUEL DUMPING IN PROGRESS OVER (location) AT (altitude) BY (type aircraft) (flight direction).
 - b. Broadcast a terminating advisory when the fuel dumping operation is completed.
 
-  PHRASEOLOGY-
-
-  ATTENTION ALL AIRCRAFT.
-  FUEL DUMPING OVER (location) TERMINATED.
+  > PHRASEOLOGY-
+  >
+  > ATTENTION ALL AIRCRAFT.
+  > FUEL DUMPING OVER (location) TERMINATED.

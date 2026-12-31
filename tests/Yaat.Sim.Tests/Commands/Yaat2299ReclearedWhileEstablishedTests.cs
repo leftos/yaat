@@ -12,7 +12,7 @@ namespace Yaat.Sim.Tests.Commands;
 
 /// <summary>
 /// YAAT-2299: a plain, non-forced CAPP for the approach an aircraft is already cleared for keeps its phases and continues
-/// from where it is (AIM 5-4-3.b.1(d), 5-4-6.f, 5-4-9.a), instead of tearing the approach down and rebuilding it from the
+/// from where it is (AIM 5-4-3.b.1(d), 5-4-6.f, 5-4-9), instead of tearing the approach down and rebuilding it from the
 /// filed transition (FRAME and its hold-in-lieu at KFAT). <c>JFAC, CAPP</c> on final or intercepting is the CAPP alone;
 /// while flying the approach's fixes it is the join, upgraded in place. <c>CAPPF</c>, the AT/DCT/altitude forms, a
 /// different or newer expected approach, a visual and a missed approach still take the full handler. Restored from the

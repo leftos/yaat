@@ -33,16 +33,16 @@ As used in this order:
       - (4) Operate within Class G airspace.
   - 2. An understanding between the pilot and controller regarding the intent of the pilot and the status of the flight should be reached before the aircraft leaves ATC frequency.
 
-    NOTE-
+    > NOTE-
+    >
+    > - 1. A pilot's use of the phrase “Going Tactical” does not indicate “Due Regard.”
+    > - 2. The above conditions provide for a level of safety equivalent to that normally given by International Civil Aviation Organization (ICAO) ATC agencies and fulfills U.S. Government obligations under Article 3, paragraph d, of the Chicago Convention of 1944, which stipulates there must be “due regard for the safety of navigation of civil aircraft” when flight is not being conducted under ICAO flight procedures.
 
-    - 1. A pilot's use of the phrase “Going Tactical” does not indicate “Due Regard.”
-    - 2. The above conditions provide for a level of safety equivalent to that normally given by International Civil Aviation Organization (ICAO) ATC agencies and fulfills U.S. Government obligations under Article 3, paragraph d, of the Chicago Convention of 1944, which stipulates there must be “due regard for the safety of navigation of civil aircraft” when flight is not being conducted under ICAO flight procedures.
 
-
-    REFERENCE-
-
-    DoD Instruction (DoDI) 4540.1, Enclosure 3, Para 3c(1)(c).
-    DoD Flight Information Publication (FLIP), Section 8-6c(1).
+    > REFERENCE-
+    >
+    > DoD Instruction (DoDI) 4540.1, Enclosure 3, Para 3c(1)(c).
+    > DoD Flight Information Publication (FLIP), Section 8-6c(1).
 - p. “CFR” means Code of Federal Regulations.
 
   FIG 1-2-1
@@ -52,9 +52,9 @@ As used in this order:
 
 The following definitions must be used in the application of the separation criteria in this order.
 
-NOTE-
-
-The term “protected airspace,” as used in this paragraph, is the airspace equal to one half the required applicable lateral separation on either side of an aircraft along its projected flight path. If the protected airspace of two aircraft does not overlap, applicable lateral separation is ensured.
+> NOTE-
+>
+> The term “protected airspace,” as used in this paragraph, is the airspace equal to one half the required applicable lateral separation on either side of an aircraft along its projected flight path. If the protected airspace of two aircraft does not overlap, applicable lateral separation is ensured.
 
 - a. *SAME COURSES* are courses whose protected airspaces are coincident, overlap, or intersect and whose angular difference is less than 45 degrees. (See FIG 1-2-1.)
 - b. *CROSSING COURSES* are intersecting courses whose angular difference is 45 through 135 degrees inclusive. (See FIG 1-2-1.)
@@ -78,20 +78,20 @@ Revised, reprinted, or new pages are marked as follows:
 - d. Sections, paragraphs, subparagraphs, and sentences annotated with *EN ROUTE, OCEANIC,* or *TERMINAL* are only to be applied by the designated type facility. When they are not so designated, they apply to all types of facilities (en route, oceanic, and terminal).
 - e. The annotation, *USAF* for the U.S. Air Force, *USN* for the U.S. Navy, and *USA* for the U.S. Army denotes that the procedure immediately following the annotation applies only to the designated service.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-1-12](chap02_sec01.md), Military Procedures.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-1-12](chap02_sec01.md), Military Procedures.
 - f. **WAKE TURBULENCE APPLICATION** inserted within a paragraph means that the remaining information in the paragraph requires the application of wake turbulence procedures.
 - g. The annotation ***PHRASEOLOGY*** denotes the prescribed words and/or phrases to be used in communications.
 
-  NOTE-
-
-  Controllers may, after first using the prescribed phraseology for a specific procedure, rephrase the message to ensure the content is understood. Good judgment must be exercised when using nonstandard phraseology.
+  > NOTE-
+  >
+  > Controllers may, after first using the prescribed phraseology for a specific procedure, rephrase the message to ensure the content is understood. Good judgment must be exercised when using nonstandard phraseology.
 - h. The annotation ***EXAMPLE*** provides a sample of the way the prescribed phraseology associated with the preceding paragraph(s) will be used. If the preceding paragraph(s) does (do) not include specific prescribed phraseology, the ***EXAMPLE*** merely denotes suggested words and/or phrases that may be used in communications.
 
-  NOTE-
-
-  The use of the exact text contained in an example not preceded with specific prescribed phraseology is not mandatory. However, the words and/or phrases are expected, to the extent practical, to approximate those used in the example.
+  > NOTE-
+  >
+  > The use of the exact text contained in an example not preceded with specific prescribed phraseology is not mandatory. However, the words and/or phrases are expected, to the extent practical, to approximate those used in the example.
 
 #### 1-2-6. ABBREVIATIONS
 

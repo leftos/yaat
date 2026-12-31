@@ -409,7 +409,7 @@ public class Issue410RejectedTakeoffTests
     {
         // A short runway and a late high-speed reject: braking cannot finish on the pavement.
         // The physics stays honest — the aircraft rolls past the departure end while braking
-        // (AIM 4-3-6.b.4 contemplates exactly that) — and the overrun is surfaced via the
+        // (AIM 4-3-6.d.2(d) contemplates exactly that) — and the overrun is surfaced via the
         // Ground flag and an instructor warning.
         (double Lat, double Lon) end = GeoMath.ProjectPoint(37.72, -122.22, new TrueHeading(270), 0.35);
         RunwayInfo runway = TestRunwayFactory.Make(

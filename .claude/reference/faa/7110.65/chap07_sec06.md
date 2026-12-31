@@ -13,12 +13,12 @@
   - 4. Sequencing at locations where procedures have been established for this purpose and/or when covered by a LOA.
 - b. Apply the procedures contained in paragraph [7-1-3](chap07_sec01.md), Approach Control Service for VFR Arriving Aircraft, when arriving VFR aircraft are handled by approach control and provide vectoring service in accordance with [Chapter 5](chap05_sec01.md), Radar, [Section 7](chap05_sec07.md), Speed Adjustment, in addition to the radar services prescribed in paragraph [5-6-1](chap05_sec06.md), Application, and paragraph [5-6-2](chap05_sec06.md), Methods.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-1-16](chap02_sec01.md), Surface Areas.
-  FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
-  FAA Order JO 7210.3, Chapter 12, Section 1, VFR Radar Services.
-  AIM, Para 4-1-18, Terminal Radar Services for VFR Aircraft.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-1-16](chap02_sec01.md), Surface Areas.
+  > FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
+  > FAA Order JO 7210.3, Chapter 12, Section 1, VFR Radar Services.
+  > AIM, Para 4-1-18, Terminal Radar Services for VFR Aircraft.
 
 #### 7-6-2. SEPARATION
 
@@ -26,25 +26,25 @@ Separate VFR aircraft from IFR aircraft by any one of the following:
 
 - a. Visual separation as specified in paragraph [7-2-1](chap07_sec02.md), Visual Separation, paragraph [7-4-2](chap07_sec04.md), Vectors for Visual Approach, and paragraph [7-6-9](chap07_sec06.md), Sequencing.
 
-  NOTE-
-
-  Issue wake turbulence cautionary advisories in accordance with paragraph [2-1-20](chap02_sec01.md), Wake Turbulence Cautionary Advisories.
+  > NOTE-
+  >
+  > Issue wake turbulence cautionary advisories in accordance with paragraph [2-1-20](chap02_sec01.md), Wake Turbulence Cautionary Advisories.
 - b. 500 feet vertical separation.
 - c. Target resolution.
   - 1. Except when ISR is being displayed.
   - 2. Except when established in a local VFR airport traffic pattern, if the lateral distance between two identified targets will reduce below 1 ½ miles laterally, each aircraft involved must be on an assigned course or heading that ensures target resolution.
 
-    NOTE-
+    > NOTE-
+    >
+    > - 1. Aircraft established in a local VFR airport traffic pattern are considered to be under positive control.
+    > - 2. Apply the provisions of paragraph [5-5-4](chap05_sec05.md), Minima, subparagraphs g and h, when wake turbulence separation is required.
 
-    - 1. Aircraft established in a local VFR airport traffic pattern are considered to be under positive control.
-    - 2. Apply the provisions of paragraph [5-5-4](chap05_sec05.md), Minima, subparagraphs g and h, when wake turbulence separation is required.
 
-
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [7-2-1](chap07_sec02.md), Visual Separation.
-
-    P/CG Term – Positive Control.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [7-2-1](chap07_sec02.md), Visual Separation.
+    >
+    > P/CG Term – Positive Control.
 
 #### 7-6-3. HELICOPTER/POWERED-LIFT TRAFFIC
 
@@ -68,25 +68,25 @@ Identify the aircraft before taking action to position it in the approach sequen
 
 Hold VFR aircraft over the initial reporting fix or a fix near the airport when holding is required to establish an approach sequence.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [7-1-4](chap07_sec01.md), Visual Holding of VFR Aircraft.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [7-1-4](chap07_sec01.md), Visual Holding of VFR Aircraft.
 
 #### 7-6-8. APPROACH SEQUENCE
 
 Do not assign landing sequence numbers, when establishing aircraft in the approach sequence, unless this responsibility has been delegated in a LOA or facility directive.
 
-NOTE-
-
-The landing sequence is ordinarily established by the tower.
+> NOTE-
+>
+> The landing sequence is ordinarily established by the tower.
 
 #### 7-6-9. SEQUENCING
 
 - a. Establish radar contact before instructing a VFR aircraft to enter the traffic pattern at a specified point or vectoring the aircraft to a position in the approach sequence. Inform the pilot of the aircraft to follow when the integrity of the approach sequence is dependent on following a preceding aircraft. Ensure visual contact is established with the aircraft to follow and provide instruction to follow that aircraft.
 
-  PHRASEOLOGY-
-
-  FOLLOW (description) (position, if necessary).
+  > PHRASEOLOGY-
+  >
+  > FOLLOW (description) (position, if necessary).
 - b. Direct a VFR aircraft to a point near the airport to hold when a position is not available in the approach sequence for the runway in use. The aircraft may be vectored to another runway after coordination with the tower.
 - c. Apply the following procedures to a VFR aircraft being radar sequenced:
   - 1. The provisions of paragraph [5-5-4](chap05_sec05.md), Minima, subparagraphs [f](chap05_sec05.md) and [g](chap05_sec05.md).
@@ -100,9 +100,9 @@ The landing sequence is ordinarily established by the tower.
   - 2. Space is available in the landing sequence.
 - c. Instruct the pilot to contact the tower at the appropriate point when the approach control STARS track data is being displayed on the tower's TDW display, the aircraft is tagged by STARS, and a facility directive specifies change of communications and control jurisdiction points.
 
-  NOTE-
-
-  The point at which an aircraft is instructed to contact the tower is determined by prior coordination between the tower and approach control and will vary, depending on the runway in use, weather, etc. The transfer of communications ordinarily occurs at least 5 miles from the runway. The point for the transfer of communications should be a sufficient distance from the airport to permit the tower to properly sequence the aircraft, but not at a distance that could derogate the provision of radar traffic information service.
+  > NOTE-
+  >
+  > The point at which an aircraft is instructed to contact the tower is determined by prior coordination between the tower and approach control and will vary, depending on the runway in use, weather, etc. The transfer of communications ordinarily occurs at least 5 miles from the runway. The point for the transfer of communications should be a sufficient distance from the airport to permit the tower to properly sequence the aircraft, but not at a distance that could derogate the provision of radar traffic information service.
 
 #### 7-6-11. ABANDONED APPROACH
 
@@ -112,38 +112,38 @@ Instruct the aircraft to change to approach control for sequencing when an aircr
 
 Inform departing VFR aircraft who request radar traffic advisories when to contact departure control and the frequency to use. Provide traffic advisories in accordance with paragraph [2-1-21](chap02_sec01.md), Traffic Advisories, after the departure is radar identified.
 
-NOTE-
-
-Departing aircraft desiring traffic information are expected to request the service and to state their proposed direction of flight upon initial contact with ground control.
+> NOTE-
+>
+> Departing aircraft desiring traffic information are expected to request the service and to state their proposed direction of flight upon initial contact with ground control.
 
 #### 7-6-13. TERMINATION OF SERVICE
 
 Basic radar services should be provided to the extent possible, workload permitting. Terminate radar service to aircraft landing at airports other than those where sequencing service is provided at a sufficient distance from the airport to permit the pilot to change to the appropriate frequency for traffic and airport information.
 
-PHRASEOLOGY-
-
-RADAR SERVICE TERMINATED, SQUAWK ONE TWO ZERO ZERO,
- or
-SQUAWK VFR,
-then
-CHANGE TO ADVISORY FREQUENCY APPROVED,
- or
-CONTACT (frequency identification),
- or
-FREQUENCY CHANGE APPROVED.
+> PHRASEOLOGY-
+>
+> RADAR SERVICE TERMINATED, SQUAWK ONE TWO ZERO ZERO,
+>  or
+> SQUAWK VFR,
+> then
+> CHANGE TO ADVISORY FREQUENCY APPROVED,
+>  or
+> CONTACT (frequency identification),
+>  or
+> FREQUENCY CHANGE APPROVED.
 
 #### 7-6-14. SERVICE PROVIDED WHEN TOWER IS INOPERATIVE
 
 - a. Provide the following services during hours when the tower is not in operation:
   - 1. Wind direction and velocity.
 
-    NOTE-
-
-    Issue information provided from the FSS or WSO. Otherwise, inform the pilot that wind information is not available.
+    > NOTE-
+    >
+    > Issue information provided from the FSS or WSO. Otherwise, inform the pilot that wind information is not available.
   - 2. Traffic information.
   - 3. Inform aircraft when radar service is terminated.
 
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [5-1-9](chap05_sec01.md), Radar Service Termination.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [5-1-9](chap05_sec01.md), Radar Service Termination.
 - b. Do not assign landing sequence.

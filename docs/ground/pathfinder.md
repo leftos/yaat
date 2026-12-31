@@ -902,7 +902,7 @@ Nothing in the route drove the aircraft to that node; the navigator's entry-alig
 
 Same machinery as the ramp-lane cut above: the navigator, `HoldShortAnnotator`, `TaxiSegmentDto` (`IsFreeSpace` + coordinates) and the client overlay need nothing new. The leg is named `RAMP` — `TaxiRouteFormatter.TaxiwayMembers` drops it, so the readback and the broadcast `TaxiRoute` string are unchanged and `CurrentTaxiway` reads `RAMP` during the drive, as a gate lead-out does today.
 
-The drive itself is apron transit at the pilot's discretion — 7110.65 §3-7-2 NOTE 2 is the authority ("movement of aircraft or vehicles on nonmovement areas is the responsibility of the pilot, the aircraft operator, or the airport management"); AIM 4-3-18.a.1 (approval is needed only to enter the movement area) supports it — over aircraft-usable pavement (AIM 2-3-4.c.2).
+The drive itself is apron transit at the pilot's discretion — 7110.65 §3-7-2 NOTE 2 is the authority ("movement of aircraft or vehicles on nonmovement areas is the responsibility of the pilot, the aircraft operator, or the airport management"); AIM 4-3-18.a (approval is needed only to enter the movement area) supports it — over aircraft-usable pavement (AIM 2-3-4.c.2).
 
 Aviation-reviewed: the leg is accepted; the reviewer's remaining objection is to the *pose* a plain `PUSH` leaves (nose toward the gate, so the leg is a ~196° minimum-radius reversal a tug would normally have spared the crew) — a plain `PUSH` ending nose-out along the lead-out is filed as a follow-up in `docs/plans/MAIN.md`, not adopted.
 

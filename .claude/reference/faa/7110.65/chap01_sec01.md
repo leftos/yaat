@@ -70,9 +70,9 @@ The office of primary responsibility (OPR) for this order is Mission Readiness S
 - b. Recommendations from other sources should be submitted through appropriate FAA, military, or industry/user channels.
 - c. Proposed changes must be submitted electronically to [9‐AJV‐P‐HQ‐Correspondence@faa.gov](mailto:9-AJV-P-HQ-Correspondence@faa.gov). The submission should include a description of the recommended change, and the proposed language to be used in the order.
 
-  NOTE-
-
-  For details on the submission process as well as additional AJV-P processing responsibilities, please see FAA Order JO 7000.5, Procedures for Submitting Changes to Air Traffic Control Publications.
+  > NOTE-
+  >
+  > For details on the submission process as well as additional AJV-P processing responsibilities, please see FAA Order JO 7000.5, Procedures for Submitting Changes to Air Traffic Control Publications.
 - d. Procedural changes will not be made to this order until the operational system software has been adapted to accomplish the revised procedures.
 
 #### 1-1-9. REQUESTS FOR INTERPRETATIONS OR CLARIFICATIONS TO THIS ORDER
@@ -93,9 +93,9 @@ The office of primary responsibility (OPR) for this order is Mission Readiness S
 
 Procedures/minima which are applied jointly or otherwise require the cooperation or concurrence of more than one facility/organization must be documented in a letter of agreement. LOAs only supplement this order. Any minima they specify must not be less than that specified herein unless appropriate military authority has authorized application of reduced separation between military aircraft. Procedures for LOA development, review, and approval are covered in FAA Order JO 7210.3, Chapter 4, Section 3.
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [2-1-1](chap02_sec01.md), ATC Service.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [2-1-1](chap02_sec01.md), ATC Service.
 
 #### 1-1-11. WAIVERS TO THIS ORDER
 
@@ -112,15 +112,15 @@ FAA Order JO 7110.65, Para [2-1-1](chap02_sec01.md), ATC Service.
   | Department of the Air Force | HQ AFFSA  5316 S. Douglas Blvd  Bldg 8400, Room 232  Oklahoma City, OK 73150 |
   | Department of the Army | Director  USAASA (MOAS-AS)  9325 Gunston Road, Suite N-314  Ft. Belvoir, VA 22060-5582 |
 
-  NOTE-
+  > NOTE-
+  >
+  > TERMINAL. Headquarters Air Force Flight Standards Agency is the approval authority for any USAF procedures or minima that differ from those specified herein and that involve military aircraft only.
 
-  TERMINAL. Headquarters Air Force Flight Standards Agency is the approval authority for any USAF procedures or minima that differ from those specified herein and that involve military aircraft only.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-1-12](chap02_sec01.md), Military Procedures.
-  FAA Order JO 7110.65, Para [3-1-3](chap03_sec01.md) , Use of Active Runways.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-1-12](chap02_sec01.md), Military Procedures.
+  > FAA Order JO 7110.65, Para [3-1-3](chap03_sec01.md) , Use of Active Runways.
 
 #### 1-1-12. SAFETY MANAGEMENT SYSTEM (SMS)
 

@@ -10,60 +10,60 @@ Clear an arriving aircraft to a clearance limit by specifying the following:
 
 - a. Name of fix or airport.
 
-  PHRASEOLOGY-
-
-  CLEARED TO (destination) AIRPORT.
-  Or
-  CLEARED TO (NAVAID name and type if known).
-  Or
-  CLEARED TO (intersection or waypoint name and type if known).
+  > PHRASEOLOGY-
+  >
+  > CLEARED TO (destination) AIRPORT.
+  > Or
+  > CLEARED TO (NAVAID name and type if known).
+  > Or
+  > CLEARED TO (intersection or waypoint name and type if known).
 - b. Route of flight including a STAR/RNAV STAR and STAR/RNAV STAR transition, if appropriate. Assign a STAR/RNAV STAR and STAR/RNAV STAR transition to any aircraft in lieu of other routes; e.g., airways or preferential arrival routes when the routings are the same. The clearance must include the name and transition, if necessary, of the STAR/RNAV STAR to be flown.
 - c. *TERMINAL.* When the STAR/RNAV STAR transition is designed to provide course guidance to multiple runways, the facility must state intended runway number on initial contact, or as soon as practical. If the runway assignment, or any subsequent runway change, is not issued prior to 10 NM from the runway transition waypoint, radar vectors to final must be provided.
 
-  PHRASEOLOGY-
-
-  (STAR/RNAV STAR name and number) ARRIVAL.
-  (STAR/RNAV STAR name and number) ARRIVAL, (transition name) TRANSITION.
-  CHANGE/AMEND TRANSITION TO (runway number).
-  CHANGE/AMEND TRANSITION TO (runway number) TURN LEFT/RIGHT or HEADING (heading) FOR VECTOR TO FINAL APPROACH COURSE.
-
-
-  EXAMPLE-
-
-  “Rosewood One arrival.”
-  “Rosewood One arrival, Delta transition.”
-  “Change transition to Runway 09 right.”
-  “Amend transition to Runway 22 left, turn right heading 180 for vector to final approach course.”
+  > PHRASEOLOGY-
+  >
+  > (STAR/RNAV STAR name and number) ARRIVAL.
+  > (STAR/RNAV STAR name and number) ARRIVAL, (transition name) TRANSITION.
+  > CHANGE/AMEND TRANSITION TO (runway number).
+  > CHANGE/AMEND TRANSITION TO (runway number) TURN LEFT/RIGHT or HEADING (heading) FOR VECTOR TO FINAL APPROACH COURSE.
 
 
-  NOTE-
+  > EXAMPLE-
+  >
+  > “Rosewood One arrival.”
+  > “Rosewood One arrival, Delta transition.”
+  > “Change transition to Runway 09 right.”
+  > “Amend transition to Runway 22 left, turn right heading 180 for vector to final approach course.”
 
-  - 1. If a civil pilot does not wish to use a STAR issued in an ATC clearance or any other STAR published for that location, the pilot is expected to advise ATC.
-  - 2. Arrival procedure descriptive text contained within parentheses (for example, “Devine One (RNAV) Arrival”) are not included in arrival clearance phraseology.
+
+  > NOTE-
+  >
+  > - 1. If a civil pilot does not wish to use a STAR issued in an ATC clearance or any other STAR published for that location, the pilot is expected to advise ATC.
+  > - 2. Arrival procedure descriptive text contained within parentheses (for example, “Devine One (RNAV) Arrival”) are not included in arrival clearance phraseology.
 - d. Altitude instructions, as follows:
   - 1. Assigned altitude; or
   - 2. Instructions to vertically navigate on the STAR or STAR transition.
 
-    EXAMPLE-
+    > EXAMPLE-
+    >
+    > “Bayview Three Arrival, Helen Transition, maintain Flight Level Three Three Zero.”
+    > “Descend via the Civit One Arrival.”
+    > “Descend via the Lendy One Arrival, Runway 22 left.”
+    > “Cross JCT at Flight Level Two Four Zero.”
+    > “Descend via the Coast Two Arrival.”
+    > “Civit One Arrival, Descend and Maintain Flight Level Two Four Zero.”
 
-    “Bayview Three Arrival, Helen Transition, maintain Flight Level Three Three Zero.”
-    “Descend via the Civit One Arrival.”
-    “Descend via the Lendy One Arrival, Runway 22 left.”
-    “Cross JCT at Flight Level Two Four Zero.”
-    “Descend via the Coast Two Arrival.”
-    “Civit One Arrival, Descend and Maintain Flight Level Two Four Zero.”
 
-
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [4-5-7](chap04_sec05.md), Altitude Information.
-    AIM, Para 5-4-1, Standard Terminal Arrival (STAR) Procedures.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [4-5-7](chap04_sec05.md), Altitude Information.
+    > AIM, Para 5-4-1, Standard Terminal Arrival (STAR) Procedures.
 - e. Issue holding instructions, EFC, and additional delay information as required.
 - f. Instructions regarding further communications as appropriate.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-1-17](chap02_sec01.md), Radio Communications.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-1-17](chap02_sec01.md), Radio Communications.
 
 #### 4-7-2. ADVANCE DESCENT CLEARANCE
 
@@ -80,10 +80,10 @@ Take the following action when exercising control of aircraft landing at an airp
 
 Where SFA procedures for military single‐piloted turbojet aircraft on an IFR flight plan are contained in a letter of agreement, do not require a radio frequency change after the aircraft begins approach or after initial contact during an en route descent until a landing or low approach has been completed except under the following conditions:
 
-REFERENCE-
-
-FAA Order JO 7610.14, Para 7-1-5, Single Frequency Approach (SFA).
-P/CG Term - Single‐Piloted Aircraft.
+> REFERENCE-
+>
+> FAA Order JO 7610.14, Para 7-1-5, Single Frequency Approach (SFA).
+> P/CG Term - Single‐Piloted Aircraft.
 
 - a. During daylight hours while the aircraft is in VFR conditions.
 - b. On pilot request.
@@ -95,9 +95,9 @@ P/CG Term - Single‐Piloted Aircraft.
 
 When military single‐piloted turbojet aircraft will conduct an approach wholly or partly in IFR conditions or at night, take the following action:
 
-NOTE-
-
-It is known that the mental distraction and the inadvertent movement of aircraft controls resulting from the pilot's turning, reaching, or leaning to change frequencies can induce spatial disorientation (vertigo).
+> NOTE-
+>
+> It is known that the mental distraction and the inadvertent movement of aircraft controls resulting from the pilot's turning, reaching, or leaning to change frequencies can induce spatial disorientation (vertigo).
 
 - a. Avoid radio frequency and radar beacon changes to the maximum extent that communications capabilities and traffic will permit. However, when changes are required:
   - 1. Give instructions early enough to allow the change before the aircraft reaches the approach fix or handoff point.
@@ -120,43 +120,43 @@ It is known that the mental distraction and the inadvertent movement of aircraft
 
 Provide military turbojet aircraft the same arrival procedures that are provided for nonmilitary turbojet aircraft except:
 
-NOTE-
-
-It is the responsibility of the pilot to request a high altitude approach if he/she does not want normal arrival handling.
+> NOTE-
+>
+> It is the responsibility of the pilot to request a high altitude approach if he/she does not want normal arrival handling.
 
 - a. An en route descent may be used in a nonradar environment; however, radar capability should exist which will permit the aircraft to be vectored to the final approach course of a published high altitude instrument approach procedure or PAR/ASR approach. Do not use this procedure if other than normal vectoring delays are anticipated.
 - b. Prior to issuance of a descent clearance below the highest initial approach fix altitude established for any high altitude instrument approach procedure for the destination airport inform the aircraft:
   - 1. Type of approach to expect.
 
-    EXAMPLE-
-
-    “Expect V-O-R approach to runway three two.”
+    > EXAMPLE-
+    >
+    > “Expect V-O-R approach to runway three two.”
   - 2. Radar vectors will be provided to the final approach course.
 
-    EXAMPLE-
-
-    “Expect surveillance/precision approach to runway one seven; radar vectors to final approach course.”
+    > EXAMPLE-
+    >
+    > “Expect surveillance/precision approach to runway one seven; radar vectors to final approach course.”
   - 3. Current weather whenever the ceiling is below 1,000 feet (**USAF:** 1,500 feet) or the highest circling minimum whichever is greater, or when the visibility is less than 3 miles.
 
-    EXAMPLE-
-
-    “Expect ILS approach to runway eight; radar vectors to localizer course. Weather (reported weather).”
+    > EXAMPLE-
+    >
+    > “Expect ILS approach to runway eight; radar vectors to localizer course. Weather (reported weather).”
 - c. If ATIS is provided and the pilot advises he/she has received the current ATIS broadcast before the descent clearance in subparagraph [b](chap04_sec07.md) is issued, omit those items in subparagraph [b](chap04_sec07.md) that are contained in the broadcast.
 - d. To avoid requiring an aircraft to fly at low altitudes for an excessive distance, descent clearance should be issued at a point determined by adding 10 to the first two digits of the flight level.
 
-  EXAMPLE-
+  > EXAMPLE-
+  >
+  > For FL 370, 37 + 10 = 47 miles.
 
-  For FL 370, 37 + 10 = 47 miles.
 
-
-  NOTE-
-
-  Turbojet en route descents are based on a rate of descent of 4,000 to 6,000 feet per minute.
+  > NOTE-
+  >
+  > Turbojet en route descents are based on a rate of descent of 4,000 to 6,000 feet per minute.
 - e. Do not terminate the en route descent of an aircraft without the consent of the pilot except as required by radar outage or an emergency situation.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-8-4](chap04_sec08.md), Altitude Assignment for Military High Altitude Instrument Approaches.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-8-4](chap04_sec08.md), Altitude Assignment for Military High Altitude Instrument Approaches.
 
 #### 4-7-6. ARRIVAL INFORMATION
 
@@ -170,14 +170,14 @@ It is the responsibility of the pilot to request a high altitude approach if he/
   - 5. For SVFR, the direction from which the aircraft will enter Class B, Class C, Class D, or Class E surface area and any altitude restrictions that were issued; or
   - 6. For aircraft executing a contact approach the position of the aircraft.
 
-    NOTE-
-
-    Specific time requirements are usually stated in a letter of agreement.
+    > NOTE-
+    >
+    > Specific time requirements are usually stated in a letter of agreement.
 - b. Forward the following information to approach control facilities before transfer of control jurisdiction:
 
-  NOTE-
-
-  Transfer points are usually specified in a letter of agreement.
+  > NOTE-
+  >
+  > Transfer points are usually specified in a letter of agreement.
 
   - 1. Aircraft identification.
   - 2. Type of aircraft and appropriate aircraft equipment suffix.
@@ -185,13 +185,13 @@ It is the responsibility of the pilot to request a high altitude approach if he/
   - 4. Clearance limit (when other than the destination airport) and EFC issued to the aircraft. Clearance limit may be omitted when provided for in a letter of agreement.
   - 5. Time, fix, or altitude when control responsibility is transferred to the approach control facility. This information may be omitted when provided for in a letter of agreement.
 
-    PHRASEOLOGY-
-
-    (Identification), (type of aircraft), ESTIMATED/OVER (clearance limit), (time), (altitude), EFC (time).
-     If required,
-    YOUR CONTROL,
-     or
-    YOUR CONTROL AT (time, fix or altitude).
+    > PHRASEOLOGY-
+    >
+    > (Identification), (type of aircraft), ESTIMATED/OVER (clearance limit), (time), (altitude), EFC (time).
+    >  If required,
+    > YOUR CONTROL,
+    >  or
+    > YOUR CONTROL AT (time, fix or altitude).
 
 #### 4-7-7. WEATHER INFORMATION
 
@@ -206,9 +206,9 @@ When an available official weather report indicates weather conditions are below
 
 If an arriving aircraft reports weather conditions are below his/her landing minima:
 
-NOTE-
-
-Determination that existing weather/visibility is adequate for approach/landing is the responsibility of the pilot/aircraft operator.
+> NOTE-
+>
+> Determination that existing weather/visibility is adequate for approach/landing is the responsibility of the pilot/aircraft operator.
 
 - a. Issue appropriate instructions to the aircraft to hold or proceed to another airport.
 - b. Adjust, as necessary, the position in the landing sequence of any other aircraft desiring to make approaches and issue approach clearances accordingly.
@@ -226,35 +226,35 @@ Transfer radio communications and control responsibility early enough to allow t
   - 4. Ceiling and visibility if the reported ceiling at the airport of intended landing is below 1,000 feet or below the highest circling minimum, whichever is greater, or the visibility is less than 3 miles.
   - 5. Altimeter setting for the airport of intended landing.
 
-    REFERENCE-
-
-    FAA Order JO 7110.65, [Chapter 2](chap02_sec01.md), [Section 7](chap02_sec07.md), Altimeter Settings.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, [Chapter 2](chap02_sec01.md), [Section 7](chap02_sec07.md), Altimeter Settings.
 - b. Upon pilot request, controllers must inform pilots of the frequency where automated weather data may be obtained and, if appropriate, that airport weather is not available.
 
-  PHRASEOLOGY-
-
-  (Airport) AWOS/ASOS WEATHER AVAILABLE ON (frequency).
+  > PHRASEOLOGY-
+  >
+  > (Airport) AWOS/ASOS WEATHER AVAILABLE ON (frequency).
 
   - 1. ASOS/AWOS must be set to provide one minute weather at uncontrolled airports that are without ground‐to‐air weather broadcast capability by a CWO, NWS or FSS observer.
   - 2. Controllers will consider the long‐line disseminated weather from an automated weather system at an uncontrolled airport as trend information only and must rely on the pilot for the current weather information for that airport.
   - 3. Controllers must issue the last long‐line disseminated weather to the pilot if the pilot is unable to receive the ASOS/AWOS broadcast.
 
-    NOTE-
-
-    Aircraft destined to uncontrolled airports, which have automated weather data with broadcast capability, should monitor the ASOS/AWOS frequency to ascertain the current weather at the airport. The pilot should advise the controller when he/she has received the broadcast weather and state his/her intentions.
+    > NOTE-
+    >
+    > Aircraft destined to uncontrolled airports, which have automated weather data with broadcast capability, should monitor the ASOS/AWOS frequency to ascertain the current weather at the airport. The pilot should advise the controller when he/she has received the broadcast weather and state his/her intentions.
 - c. Issue any known changes classified as special weather observations as soon as possible. Special weather observations need not be issued after they are included in the ATIS broadcast and the pilot states the appropriate ATIS code.
 - d. Advise pilots when the ILS on the runway in use is not operational if that ILS is on the same frequency as an operational ILS serving another runway.
 
-  EXAMPLE-
+  > EXAMPLE-
+  >
+  > “Expect visual approach runway two five right, runway two five right I-L-S not operational.”
 
-  “Expect visual approach runway two five right, runway two five right I-L-S not operational.”
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-7-2](chap02_sec07.md), Altimeter Setting Issuance Below Lowest Usable FL.
-  FAA Order JO 7110.65, Para [5-10-2](chap05_sec10.md), Approach Information.
-  14 CFR Section 91.129, Operations in Class D Airspace, Subpara (d)(2).
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-7-2](chap02_sec07.md), Altimeter Setting Issuance Below Lowest Usable FL.
+  > FAA Order JO 7110.65, Para [5-10-2](chap05_sec10.md), Approach Information.
+  > 14 CFR Section 91.129, Operations in Class D Airspace, Subpara (d)(2).
 - e. *TERMINAL.* If multiple runway transitions are depicted on a STAR procedure, advise pilots of the runway assignment on initial contact or as soon as possible thereafter.
 
 #### 4-7-11. ARRIVAL INFORMATION BY APPROACH CONTROL FACILITIES
@@ -269,22 +269,22 @@ Transfer radio communications and control responsibility early enough to allow t
   - 5. For SVFR, the direction from which the aircraft will enter Class B, Class C, Class D, or Class E surface area and any altitude restrictions that were issued; or
   - 6. For aircraft executing a contact approach, the position of the aircraft.
 
-    NOTE-
-
-    Specific time requirements are usually stated in a letter of agreement.
+    > NOTE-
+    >
+    > Specific time requirements are usually stated in a letter of agreement.
 - b. Forward the following information to the tower when the tower and TRACON are part of the same facility:
   - 1. Aircraft identification.
   - 2. Type aircraft if required for separation purposes.
   - 3. Type of instrument approach procedure and/or runway if differing from that in use.
 
-    NOTE-
+    > NOTE-
+    >
+    > The local controller has the responsibility to determine whether or not conditions are adequate for the use of STARS data on the CTRD where a facility directive authorizes its use for the transfer of arrival data.
 
-    The local controller has the responsibility to determine whether or not conditions are adequate for the use of STARS data on the CTRD where a facility directive authorizes its use for the transfer of arrival data.
 
-
-    REFERENCE-
-
-    FAA Order JO 7210.3, Para 12-6-4, Use of STARS Quick Look Functions.
+    > REFERENCE-
+    >
+    > FAA Order JO 7210.3, Para 12-6-4, Use of STARS Quick Look Functions.
 - c. Where the collocated or satellite tower has STARS data displayed on its CTRD, the STARS modify or quick look functions may be used to forward arrival data provided that a facility directive at the collocated tower or a letter of agreement with the satellite tower exists which outlines procedures for using STARS for transferring this data.
 - d. Forward the following information to centers:
   - 1. Where two or more instrument approach procedures are published for the airport, the particular procedure which an aircraft can expect or that it will be vectored toward the airport for a visual approach.
@@ -304,11 +304,11 @@ Transfer radio communications and control responsibility early enough to allow t
 - b. *EN ROUTE.* This information must be provided before issuing an approach clearance, and subsequently as changes occur.
 - c. *TERMINAL.* This information must be provided on first contact, or as soon as possible thereafter, and subsequently as changes occur.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, [Chapter 3](chap03_sec01.md), [Section 3](chap03_sec03.md), Airport Conditions.
-
-  FAA Order JO 7210.3, Para 2-2-4, Duty Familiarization and the Transfer of Position Responsibility, Subpara c1.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, [Chapter 3](chap03_sec01.md), [Section 3](chap03_sec03.md), Airport Conditions.
+  >
+  > FAA Order JO 7210.3, Para 2-2-4, Duty Familiarization and the Transfer of Position Responsibility, Subpara c1.
 
 #### 4-7-13. RUNWAY CONDITIONS
 
@@ -318,31 +318,31 @@ Transfer radio communications and control responsibility early enough to allow t
   - 3. As soon as possible after receipt of any subsequent changes in previously issued RwyCC information.
 - b. RwyCC may be issued in lieu of the complete FICON NOTAM. Issue the complete FICON NOTAM upon pilot request.
 
-  EXAMPLE-
+  > EXAMPLE-
+  >
+  > Boston Runway Two Seven, field condition, three, three, three, one hundred percent, two inches dry snow over compacted snow. Observed at one five three zero zulu.
 
-  Boston Runway Two Seven, field condition, three, three, three, one hundred percent, two inches dry snow over compacted snow. Observed at one five three zero zulu.
 
-
-  NOTE-
-
-  - 1. Since RwyCC can change frequently, the observation time is useful for the pilot’s awareness.
-  - 2. RwyCC may be transmitted via the ATIS as prescribed in paragraphs [2-9-3](chap02_sec09.md), Content; [3-3-1](chap03_sec03.md), Landing Area Condition; [3-9-1](chap03_sec09.md), Departure Information; and [3-10-1](chap03_sec10.md), Landing Information.
+  > NOTE-
+  >
+  > - 1. Since RwyCC can change frequently, the observation time is useful for the pilot’s awareness.
+  > - 2. RwyCC may be transmitted via the ATIS as prescribed in paragraphs [2-9-3](chap02_sec09.md), Content; [3-3-1](chap03_sec03.md), Landing Area Condition; [3-9-1](chap03_sec09.md), Departure Information; and [3-10-1](chap03_sec10.md), Landing Information.
 - c. *TERMINAL.* Where RCRs are provided, transmit this information to USAF and ANG aircraft. Issue the RCR to other aircraft upon pilot request.
 
-  NOTE-
+  > NOTE-
+  >
+  > USAF offices furnish RCR information at airports serving USAF and ANG aircraft.
 
-  USAF offices furnish RCR information at airports serving USAF and ANG aircraft.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-9-3](chap02_sec09.md), Content.
-
-  FAA Order JO 7110.65, Para [3-3-1](chap03_sec03.md), Landing Area Condition.
-
-  FAA Order JO 7110.65, Para [3-9-1](chap03_sec09.md), Departure Information.
-
-  FAA Order JO 7110.65, Para [3-10-1](chap03_sec10.md), Landing Information.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-9-3](chap02_sec09.md), Content.
+  >
+  > FAA Order JO 7110.65, Para [3-3-1](chap03_sec03.md), Landing Area Condition.
+  >
+  > FAA Order JO 7110.65, Para [3-9-1](chap03_sec09.md), Departure Information.
+  >
+  > FAA Order JO 7110.65, Para [3-10-1](chap03_sec10.md), Landing Information.
 
 #### 4-7-14. SWITCHING ILS RUNWAYS
 

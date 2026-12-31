@@ -670,7 +670,7 @@ public static partial class FlightPhysics
         }
 
         // Reaching the top with nothing left to fly ends the climb via, keeping the top target so the aircraft levels there
-        // (7110.65 4-5-7.h.10; AIM 5-2-9.h.8). While the SID's coded legs fly the aircraft they hold their own route off the
+        // (7110.65 4-5-7.h.10; AIM 5-2-9.h.6(c) NOTE 5). While the SID's coded legs fly the aircraft they hold their own route off the
         // live one and keep the interim CTO altitude behind the via, so the top is theirs to hold until they hand over.
         bool legsOwnAltitude = aircraft.Phases?.CurrentPhase is not Phases.Tower.DepartureProcedurePhase;
         if (legsOwnAltitude && !aircraft.Targets.HasRouteToFly && (Math.Abs(aircraft.Altitude - climbVia) <= ClimbViaTopReachedToleranceFt))

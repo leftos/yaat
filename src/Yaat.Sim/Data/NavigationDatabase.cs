@@ -3469,7 +3469,7 @@ public sealed class NavigationDatabase
 
     /// <summary>
     /// The landing distance available the nav data declares for landing on <paramref name="runwayEnd"/> at
-    /// <paramref name="airportId"/>, in feet (AIM 4-3-6.d.3(d)); null when the nav data declares none there (it carries a
+    /// <paramref name="airportId"/>, in feet (AIM 4-3-6.d.2(a)(4)); null when the nav data declares none there (it carries a
     /// zero) or does not know the airport or the end. Never part of a <see cref="RunwayInfo"/>, so never serialized.
     /// </summary>
     /// <param name="airportId">The airport's FAA or ICAO id (<c>OAK</c>, <c>KOAK</c>).</param>

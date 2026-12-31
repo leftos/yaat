@@ -155,7 +155,7 @@ internal sealed class RouteCrossings
     }
 
     /// <summary>
-    /// The runway the aircraft has just passed the exit bar of and is not yet clear of (AIM 2-3-5.a.1.a): the nearest bar behind the
+    /// The runway the aircraft has just passed the exit bar of and is not yet clear of (AIM 2-3-5.a.1): the nearest bar behind the
     /// route's cursor (<see cref="PassedBar"/>) is one the route leaves the runway by, cleared or the far bar of a cleared crossing, and
     /// the tail is on the runway's pavement (<see cref="RunwayOccupancy.IsWithinPavement"/>) or still inside that bar's holding position
     /// marking (<see cref="RunwayHoldBars.DepthPastMarkingFt"/> above zero, no tolerance). Null otherwise, or when the bar names no
@@ -279,7 +279,7 @@ internal sealed class RouteCrossings
 
     /// <summary>
     /// Whether the aircraft, on its way to leave <paramref name="runway"/> by <paramref name="exitBar"/>, is between the runway's bars
-    /// (AIM 2-3-5.a.1.a), measured across the runway from its centreline: on the bar's side with its tail short of the bar's
+    /// (AIM 2-3-5.a.1), measured across the runway from its centreline: on the bar's side with its tail short of the bar's
     /// marking, or on the other side with its centre inside the runway's bars there (<see cref="BarDistanceOnSideFt"/>). Its centre is
     /// over the runway's own length, with half a width of slack past each threshold for an exit at the very end: an aircraft crossing
     /// the extended centreline beyond that is off the runway.

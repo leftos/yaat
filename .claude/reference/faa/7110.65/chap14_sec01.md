@@ -13,9 +13,9 @@
 - c. Ensure all information is complete and understandable to the recipient, and the route of flight is continuous.
 - d. PDC does not permit amended or revised flight plans to be transmitted. Revised or amended flight plans require the clearance to be verbally issued to the flight crew.
 
-  NOTE-
-
-  A flight plan that initially generates in the tower, with a route assigned by automation, (for example: ADR) is not considered revised or amended and may be transmitted.
+  > NOTE-
+  >
+  > A flight plan that initially generates in the tower, with a route assigned by automation, (for example: ADR) is not considered revised or amended and may be transmitted.
 - e. PDC information must be operational in nature. All selectable fields will be predefined by the Terminal Automation System (TAS) and available from a drop‐down menu.
 - f. For a minimum of 60 days following the commissioning of a Terminal Data Link System (TDLS), the facility Automatic Terminal Information Service (ATIS) must broadcast that PDC is available.
 

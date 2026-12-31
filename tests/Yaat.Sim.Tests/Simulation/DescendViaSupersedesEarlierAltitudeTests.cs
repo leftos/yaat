@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// A descend via clearance supersedes the altitude and the crossing restrictions issued before it and not restated
-/// with it (YAAT-956; 7110.65 4-5-7.h.9, h.11 NOTES 1-2; AIM 5-2-9.h.8 Example 8). A CFIX in the same transmission
+/// with it (YAAT-956; 7110.65 4-5-7.h.9, h.11 NOTES 1-2; AIM 5-2-9.h.6 Examples 6 and 7). A CFIX in the same transmission
 /// as the DVIA is restated with it and keeps its restriction; no CFIX revert survives the DVIA. Real KOAK navdata and
 /// a generated jet on the real OAKES3 STAR.
 /// </summary>

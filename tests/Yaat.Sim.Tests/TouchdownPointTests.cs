@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests;
 /// interaction of the glidepath's aiming point (<see cref="CategoryPerformance.WheelCrossingHeightFt"/>),
 /// the flare entry AGL, the flare rate, and the Vref→Vtd speed ramp.
 ///
-/// AIM 2-3-3.b.4 puts the aiming point markings ~1,000 ft from the landing threshold; AIM 2-1-5.b puts
+/// AIM 2-3-3.d puts the aiming point markings ~1,000 ft from the landing threshold; AIM 2-1-5.b puts
 /// the touchdown zone at 100–3,000 ft. A transport landing short of the threshold is landing on pavement
 /// that may be displaced (departures-only).
 /// </summary>
@@ -210,7 +210,7 @@ public class TouchdownPointTests(ITestOutputHelper output)
 
     /// <summary>
     /// Landing inside the touchdown zone is the floor; landing where the category actually aims is the
-    /// bar. AIM 2-3-3.b.4 puts the aiming point markings ~1,000 ft down the runway, and transports touch
+    /// bar. AIM 2-3-3.d puts the aiming point markings ~1,000 ft down the runway, and transports touch
     /// down on or just past them. Light singles are flown to the numbers instead (FAA-H-8083-3 ch. 8),
     /// so they belong short of the markings, not on them.
     /// </summary>
@@ -233,7 +233,7 @@ public class TouchdownPointTests(ITestOutputHelper output)
     /// AIM 1-1-9.d.7: "a comfortable wheel crossing height is approximately 20 to 30 feet, depending on
     /// the type of aircraft." YAAT tracks a point that becomes the wheels at touchdown, so the modelled
     /// glidepath is the wheel path, and that band — not the 30–50 ft published *antenna* TCH of
-    /// AIM 5-4-5.b.3 — is the one it has to satisfy.
+    /// AIM 5-4-5.m.5(c) — is the one it has to satisfy.
     /// </summary>
     [Theory]
     [InlineData("B738", 140.0, AircraftCategory.Jet)]

@@ -29,8 +29,8 @@ public sealed class RunwayExitPhase : Phase
     ///
     /// <para>
     /// This is purely a <em>reaction</em> budget, aviation-reviewed at 4.0 s: receive/comprehend + readback +
-    /// re-plan (AIM 4-4-10.a.4 has the pilot act on acknowledgement, and a refusal is itself a transmission
-    /// per 7110.65 §2-1-18.3). It is well under the 5-10 s used for airborne clearances because an exit
+    /// re-plan (AIM 4-4-10.d has the pilot act on acknowledgement, and a refusal is itself a transmission
+    /// per 7110.65 §2-1-18.c). It is well under the 5-10 s used for airborne clearances because an exit
     /// instruction during rollout is high-expectancy — AIM 4-3-21.a already has the pilot hunting for a
     /// turnoff. Whether the aircraft can physically <em>make</em> a candidate exit is a separate, explicit
     /// check in <see cref="RunRetargetSearch"/>; do not fold the two back together.

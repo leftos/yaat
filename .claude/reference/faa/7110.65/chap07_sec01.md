@@ -16,22 +16,22 @@ Do not apply visual separation or issue VFR or “VFR‐on‐top” clearances i
   - 1. The pilot of an aircraft on an IFR flight plan requests a VFR climb/descent.
   - 2. *TERMINAL.* The clearance will result in noise abatement benefits where part of the IFR departure route does not conform to an FAA‐ approved noise abatement route or altitude.
 
-    PHRASEOLOGY-
-
-    MAINTAIN VFR CONDITIONS.
-    MAINTAIN VFR CONDITIONS UNTIL (time or fix).
-    MAINTAIN VFR CONDITIONS ABOVE/BELOW
-    (altitude).
-    CLIMB/DESCEND VFR,
-    and if required,
-    BETWEEN (altitude) AND (altitude)
-     or
-    ABOVE/BELOW (altitude).
+    > PHRASEOLOGY-
+    >
+    > MAINTAIN VFR CONDITIONS.
+    > MAINTAIN VFR CONDITIONS UNTIL (time or fix).
+    > MAINTAIN VFR CONDITIONS ABOVE/BELOW
+    > (altitude).
+    > CLIMB/DESCEND VFR,
+    > and if required,
+    > BETWEEN (altitude) AND (altitude)
+    >  or
+    > ABOVE/BELOW (altitude).
 - b. When, in your judgment, there is reason to believe that flight in VFR conditions may become impractical, issue an alternative clearance which will ensure separation from all other aircraft for which you have separation responsibility.
 
-  PHRASEOLOGY-
-
-  IF UNABLE, (alternative procedure), AND ADVISE.
+  > PHRASEOLOGY-
+  >
+  > IF UNABLE, (alternative procedure), AND ADVISE.
 
 #### 7-1-3. APPROACH CONTROL SERVICE FOR VFR ARRIVING AIRCRAFT
 
@@ -39,17 +39,17 @@ Issue the following where procedures have been established for arriving VFR airc
 
 - a. Wind, runway, and altimeter setting at the airport of intended landing. This information may be omitted if contained in the ATIS broadcast and the pilot states the appropriate ATIS code or if the pilot uses the phrase, “have numbers.”
 
-  NOTE-
-
-  Pilot use of “have numbers” does not indicate receipt of the ATIS broadcast.
+  > NOTE-
+  >
+  > Pilot use of “have numbers” does not indicate receipt of the ATIS broadcast.
 - b. Traffic information on a workload permitting basis.
 - c. Time or place at which the aircraft is to contact the tower on local control frequency for further landing information.
 - d. An aircraft may be instructed to contact approach control for landing and traffic information upon initial contact with the tower.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
-  FAA Order JO 7110.65, Para [7-6-4](chap07_sec06.md), Service Availability.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [7-6-1](chap07_sec06.md), Application.
+  > FAA Order JO 7110.65, Para [7-6-4](chap07_sec06.md), Service Availability.
 
 #### 7-1-4. VISUAL HOLDING OF VFR AIRCRAFT
 
@@ -59,24 +59,24 @@ When it becomes necessary to hold VFR aircraft at visual holding fixes, take the
 
 - a. Clear aircraft to hold at selected, prominent geographical fixes which can be easily recognized from the air, preferably those depicted on sectional charts.
 
-  NOTE-
+  > NOTE-
+  >
+  > At some locations, VFR checkpoints are depicted on Sectional Aeronautical and Terminal Area Charts. In selecting geographical fixes, depicted VFR checkpoints are preferred unless the pilot exhibits a familiarity with the local area.
 
-  At some locations, VFR checkpoints are depicted on Sectional Aeronautical and Terminal Area Charts. In selecting geographical fixes, depicted VFR checkpoints are preferred unless the pilot exhibits a familiarity with the local area.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-6-5](chap04_sec06.md), Visual Holding Points.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-6-5](chap04_sec06.md), Visual Holding Points.
 - b. Issue traffic information to aircraft cleared to hold at the same fix.
 
-  PHRASEOLOGY-
+  > PHRASEOLOGY-
+  >
+  > HOLD AT (location) UNTIL (time or other condition),
+  > TRAFFIC (description) HOLDING AT (fix, altitude if known),
+  >  or
+  > PROCEEDING TO (fix) FROM (direction or fix).
 
-  HOLD AT (location) UNTIL (time or other condition),
-  TRAFFIC (description) HOLDING AT (fix, altitude if known),
-   or
-  PROCEEDING TO (fix) FROM (direction or fix).
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [7-6-7](chap07_sec06.md), Holding.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [7-6-7](chap07_sec06.md), Holding.

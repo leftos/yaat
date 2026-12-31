@@ -8,6 +8,6 @@
 
 Inform the operations supervisor/CIC of any reported or observed unidentified anomalous phenomena (UAP)/unexplained phenomena activity.
 
-REFERENCE-
-
-FAA Order JO 7210.3, Para 4-7-4, Unidentified Anomalous Phenomena (UAP) Reports.
+> REFERENCE-
+>
+> FAA Order JO 7210.3, Para 4-7-4, Unidentified Anomalous Phenomena (UAP) Reports.

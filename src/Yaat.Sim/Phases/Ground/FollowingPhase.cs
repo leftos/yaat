@@ -817,7 +817,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// <summary>
     /// The end the follower names (<see cref="OwnOrSpokenEnd"/>) of a runway it has been on (<see cref="ExitingRunways"/>)
     /// whose far holding position marking its tail and wingtips have not cleared (<see cref="IsClearPastBar"/>, against that runway's
-    /// bar nearest it on its side): the runway a broken-off follow comes to rest not clear of (AIM 2-3-5.a.1.(a), 4-3-21.b). Null
+    /// bar nearest it on its side): the runway a broken-off follow comes to rest not clear of (AIM 2-3-5.a.1, 4-3-21.b). Null
     /// when it is clear of every one, or with no layout.
     /// </summary>
     internal string? TailInsideRunwayEnd(PhaseContext ctx)

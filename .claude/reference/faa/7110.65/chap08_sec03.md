@@ -8,9 +8,9 @@
 
 - a. Longitudinal separation must be applied so that the spacing between the estimated positions of the aircraft being separated is never less than a prescribed minimum.
 
-  NOTE-
-
-  Consider separation to exist when the estimated positions of the aircraft being separated are never less than a prescribed minimum.
+  > NOTE-
+  >
+  > Consider separation to exist when the estimated positions of the aircraft being separated are never less than a prescribed minimum.
 - b. In situations where one aircraft requires a different time-based longitudinal standard than another, apply the larger of the two standards between the aircraft concerned.
 - c. Longitudinal separation expressed in distance may be applied as prescribed in [Chapter 6](chap06_sec01.md), Nonradar.
 - d. In situations where an update to a control estimate indicates that the minimum being applied no longer exists, controllers must ensure that separation is reestablished. Issue traffic information as necessary.
@@ -19,9 +19,9 @@
 
 - a. For the purpose of application of longitudinal separation, the terms *same track* must be considered identical to *same course*, *reciprocal tracks* must be considered identical to *reciprocal courses*, and *crossing tracks*, must be considered identical to *crossing courses*.
 
-  NOTE-
-
-  Refer to paragraph [1-2-2](chap01_sec02.md), Course Definitions.
+  > NOTE-
+  >
+  > Refer to paragraph [1-2-2](chap01_sec02.md), Course Definitions.
 - b. Separate aircraft longitudinally in accordance with the following:
   - 1. **Same track.** Ensure that the estimated spacing between aircraft is not less than the applicable minimum required. (See FIG 8-3-1.)
 
@@ -57,22 +57,22 @@ The use of Mach number technique allows for the application of reduced longitudi
 - d. **Mach Number Assignment:**
   - 1. A Mach number (or, when appropriate, a range of Mach numbers) must be issued to each aircraft unless otherwise prescribed on the basis of ICAO regional agreement.
 
-    NOTE-
-
-    - 1. The application of Mach number technique requires pilots to strictly adhere to the last assigned Mach number (or range of Mach numbers), even during climbs and descents, unless revised by ATC. Turbojet aircraft must request ATC approval before making any changes. If it is essential to make an immediate temporary change in the Mach number (e.g., due to turbulence), ATC must be notified as soon as possible that such a change has been made.
-    - 2. When it is necessary to issue crossing restrictions to ensure the appropriate time interval, it may be impossible for an aircraft to comply with both the clearance to meet the crossing restrictions and the clearance to maintain a single, specific Mach number.
-
-
-    REFERENCE-
-
-    ICAO DOC 9426-AN/924, Part II, Section 2, Para 2.3.4, Para 2.4.7, and Para 2.5.3.
+    > NOTE-
+    >
+    > - 1. The application of Mach number technique requires pilots to strictly adhere to the last assigned Mach number (or range of Mach numbers), even during climbs and descents, unless revised by ATC. Turbojet aircraft must request ATC approval before making any changes. If it is essential to make an immediate temporary change in the Mach number (e.g., due to turbulence), ATC must be notified as soon as possible that such a change has been made.
+    > - 2. When it is necessary to issue crossing restrictions to ensure the appropriate time interval, it may be impossible for an aircraft to comply with both the clearance to meet the crossing restrictions and the clearance to maintain a single, specific Mach number.
 
 
-    EXAMPLE-
+    > REFERENCE-
+    >
+    > ICAO DOC 9426-AN/924, Part II, Section 2, Para 2.3.4, Para 2.4.7, and Para 2.5.3.
 
-    “Maintain Mach point eight four or greater.”
-    “Maintain Mach point eight three or less.”
-    “Maintain Mach point eight two or greater; do not exceed Mach point eight four.”
+
+    > EXAMPLE-
+    >
+    > “Maintain Mach point eight four or greater.”
+    > “Maintain Mach point eight three or less.”
+    > “Maintain Mach point eight two or greater; do not exceed Mach point eight four.”
 - e. **Longitudinal Minima:**
 
   When the Mach number technique is applied, minimum longitudinal separation must be:
@@ -86,9 +86,9 @@ The use of Mach number technique allows for the application of reduced longitudi
     - (d) *6 minutes*, if the preceding aircraft is Mach 0.05 faster than the following aircraft;
     - (e) *5 minutes*, if the preceding aircraft is Mach 0.06 faster than the following aircraft.
 
-      NOTE-
-
-      A “rule-of-thumb” may be applied to assist in providing the required estimated spacing over the oceanic exit point when either conflict probe is not in use or when requested by another facility. This rule-of-thumb can be stated as follows: For each 600 NM in distance between the entry and exit points of the area where the Mach Number Technique is used, add 1 minute for each 0.01 difference in Mach number for the two aircraft concerned to compensate for the fact that the second aircraft is overtaking the first aircraft. (See [TBL 8-3-1](chap08_sec03.md).)
+      > NOTE-
+      >
+      > A “rule-of-thumb” may be applied to assist in providing the required estimated spacing over the oceanic exit point when either conflict probe is not in use or when requested by another facility. This rule-of-thumb can be stated as follows: For each 600 NM in distance between the entry and exit points of the area where the Mach Number Technique is used, add 1 minute for each 0.01 difference in Mach number for the two aircraft concerned to compensate for the fact that the second aircraft is overtaking the first aircraft. (See [TBL 8-3-1](chap08_sec03.md).)
 
       ***TBL 8-3-1*
       Application of the Mach Number Technique When the Following Aircraft is Faster**

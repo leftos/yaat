@@ -43,7 +43,7 @@ public sealed record PilotAnsweringPosition(
     /// is the student's callsign, <see cref="SharesTheStudentsCallsign"/>) and adds its position id to
     /// <see cref="AircraftState.AiInitialContactPositionIds"/>, so a departure handled by AI Ground and AI Local still
     /// checks in with a student radar position later (the same rule scripted clearances follow), and a fresh AI
-    /// facility still gets its own call (AIM 4-2-3.a.1.1).
+    /// facility still gets its own call (AIM 4-2-3.a.1).
     /// </summary>
     public void MarkInitialContact(AircraftState aircraft)
     {

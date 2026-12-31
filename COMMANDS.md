@@ -1637,7 +1637,7 @@ Once `HasReportedTrafficInSight` is set, `FOLLOW` works from any airborne state 
 
   The clearance can also be issued **up front** while the follower is still being sequenced: `CLAND 28R` (or a bare `CLAND` to inherit the lead's runway) arms it, and it is applied automatically once the follower joins the runway final, so the follower lands behind the traffic without a second clearance.
 
-  The in-trail minimum keeps it genuinely behind the traffic (AIM §4-3-4.4 — never cut in front) at the 1.5 nm same-runway floor for a light single behind same/lighter traffic, raised to the CWT wake minimum (7110.65 Table 5-5-2) when the lead is heavier.
+  The in-trail minimum keeps it genuinely behind the traffic (AIM §4-3-4.d — never cut in front) at the 1.5 nm same-runway floor for a light single behind same/lighter traffic, raised to the CWT wake minimum (7110.65 Table 5-5-2) when the lead is heavier.
 
   If the lead lands before the follower has rolled onto final, the follower is still sequenced onto that runway's final rather than levelling off over the field. `FOLLOW` is rejected outright when the lead is a **super** (visual separation not authorized behind a super, 7110.65 §7-2-1).
 - **Free pursuit** (lead is genuinely free-flying, or has no runway yet): the follower follows in trail along the lead's own path — nose on the lead while the lead flies straight, turning where the lead turned rather than cutting inside its turns (AIM §5-5-12, §4-4-14).
@@ -1854,9 +1854,9 @@ A `CAPP` issued on a vector steeper than that table (judged on the track made go
 
 **Hold-in-lieu:** When a procedure includes a hold-in-lieu of procedure turn at an IAF, `CAPP` or `JAPP` to that IAF (by route, `DCT` or `AT`) flies one circuit, starting when the aircraft reaches the fix, at the hold leg's published minimum altitude (KMRY I10R at ZEBED: 2,600) whatever crossing was given there, climbing to it when below; a `DM`/`CM` in the hold still wins. The fixes past the hold follow it, and until then the nav route lists them. `CAPPSI`/`JAPPSI`, a heading that intercepts the final approach course and a NoPT segment fly no circuit.
 
-**Procedure turn (PI):** When the published approach has a charted procedure turn (e.g. KCCR X19R via the KTLIN transition), `CAPP` automatically engages it per AIM 5-4-9.1 when **any** of the following is true: (a) the aircraft is entering via the PI-bearing transition (e.g. KTLIN is in the nav route as the PT anchor), (b) you issued `DCT <fix>` to the PT anchor as part of CAPP, or (c) the aircraft's heading vs the inbound FAC exceeds 90° (no straight-in possible).
+**Procedure turn (PI):** When the published approach has a charted procedure turn (e.g. KCCR X19R via the KTLIN transition), `CAPP` automatically engages it per AIM 5-4-9 when **any** of the following is true: (a) the aircraft is entering via the PI-bearing transition (e.g. KTLIN is in the nav route as the PT anchor), (b) you issued `DCT <fix>` to the PT anchor as part of CAPP, or (c) the aircraft's heading vs the inbound FAC exceeds 90° (no straight-in possible).
 
-The aircraft crosses the fix, flies the published outbound radial, executes the 45°/180° course reversal at the published PT altitude (capped at 200 KIAS, AIM 5-4-9.a.3), and intercepts inbound on the FAC.
+The aircraft crosses the fix, flies the published outbound radial, executes the 45°/180° course reversal at the published PT altitude (capped at 200 KIAS, AIM 5-4-9.c), and intercepts inbound on the FAC.
 
 In the turn a `SPD` (including `+`/`-`) above 200 kt is refused by the pilot: "unable, procedure turn". `SPDN` and `SPEEDF` are flown above 200 kt, and the cap returns on the first tick after a later plain speed instruction replaces them.
 

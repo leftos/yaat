@@ -335,7 +335,7 @@ public static class PatternGeometry
     /// Infers the VFR pattern direction from a runway's L/R suffix when a parallel sibling exists.
     /// 28R with 28L present → Right; 28L with 28R present → Left. Returns null for single runways,
     /// center parallels (28C), or when no parallel sibling exists, leaving the caller to fall back to
-    /// left traffic (AIM 4-3-3.3).
+    /// left traffic (AIM 4-3-3.c).
     ///
     /// This is a convention, not a rule: right patterns aren't charted at towered fields (AIM 4-3-3
     /// note 3), so the tower assigns the side and there is nothing to look up. Parallels are lettered

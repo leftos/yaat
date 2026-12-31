@@ -547,7 +547,7 @@ public static class ApproachCommandHandler
         MagneticHeading? interceptHeading = aircraft.Targets.AssignedMagneticHeading;
         bool isOnAssignedHeading = interceptHeading is not null;
         // A usable vector holds its heading to the final course: no course reversal; only crossings ahead of the join are flown
-        // (AIM 5-4-9.a).
+        // (AIM 5-4-9).
         CappVector vector = JudgeCappVector(
             cmd,
             aircraft,
@@ -564,7 +564,7 @@ public static class ApproachCommandHandler
             && transition is not null
             && transition.Legs.Any(l => l.PathTerminator is CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.HA);
 
-        // Procedure turn (PI leg) — engage per AIM 5-4-9.1 unless an exclusion applies.
+        // Procedure turn (PI leg) — engage per AIM 5-4-9 unless an exclusion applies.
         // Three positive triggers:
         //   (1) selected transition contains the PI leg — aircraft is naturally entering
         //       the published course-reversal route (e.g. arriving at CCR after DCT or via
@@ -578,7 +578,7 @@ public static class ApproachCommandHandler
         //       instantaneous-heading check would be a false positive (e.g. an aircraft
         //       crossing the IAF heading away from the FAF will turn back through HUKVI
         //       on the published 191° leg long before reaching the FAF).
-        // Negative exclusion: NoPT transition. AIM 5-4-9.1 exempts aircraft on a published
+        // Negative exclusion: NoPT transition. AIM 5-4-9 exempts aircraft on a published
         // NoPT feeder (the chart guarantees the geometry); skip PT and let approach
         // navigation deliver the aircraft inbound naturally.
         bool transitionContainsPi = transition is not null && transition.Legs.Any(l => l.PathTerminator == CifpPathTerminator.PI);
@@ -750,7 +750,7 @@ public static class ApproachCommandHandler
     /// <summary>
     /// The pilot's refusal of a CAPP direct to the final approach fix that is not also an initial approach fix, when the turn
     /// there onto the final approach course exceeds 90°: from a FAF the approach is flown straight in, with no course reversal
-    /// (AIM 5-4-9.b.1), and a turn that steep cannot be (judged on the 7110.65 4-8-1.d intercept geometry, FIG 4-8-1), so the
+    /// (AIM 5-4-9), and a turn that steep cannot be (judged on the 7110.65 4-8-1.d intercept geometry, FIG 4-8-1), so the
     /// pilot asks for vectors. The turn is the difference between the true course from the aircraft to the fix and
     /// <paramref name="finalCourse"/>. Null for a forced clearance (CAPPF, which captures the final regardless of angle), when
     /// the clearance names no DCT fix, the fix is not that FAF, or the turn is 90° or less.
@@ -860,7 +860,7 @@ public static class ApproachCommandHandler
         // Hold-in-lieu: if procedure has one and NOT straight-in, insert hold
         bool needsHold = procedure.HasHoldInLieu && !straightIn;
 
-        // Procedure turn (PI). For non-straight-in joins, engage per AIM 5-4-9.1 when the
+        // Procedure turn (PI). For non-straight-in joins, engage per AIM 5-4-9 when the
         // published procedure has a PT and the aircraft is entering via the PI-bearing
         // transition or the geometry forces it — unless on a NoPT feeder. For straight-in
         // (CAPPSI/JAPPSI), reject when the intercept is too steep AND a course reversal is
@@ -1350,7 +1350,7 @@ public static class ApproachCommandHandler
             }
 
             // Visual separation — and therefore CVA FOLLOW — is not authorized behind a super
-            // (7110.65 §7-4-3.d NOTE, §7-2-1; AIM §5-5-11.2.5). Runs after the CVAF forced
+            // (7110.65 §7-4-3.d NOTE, §7-2-1; AIM §5-5-11.b.5). Runs after the CVAF forced
             // block so forcing traffic-in-sight cannot bypass the prohibition.
             if (
                 ctx.FindAircraft?.Invoke(cmd.FollowCallsign) is { } lead
@@ -3014,7 +3014,7 @@ public static class ApproachCommandHandler
     /// <summary>
     /// The altitude a hold-in-lieu is flown at past its fix, or a turn's published altitude: the leg's restriction read as a
     /// floor — an at, at-or-above or glideslope-intercept altitude, or the lower bound of a window; null for an at-or-below
-    /// leg or one with none (AIM 5-4-9.a: "a minimum altitude until the aircraft is established on the inbound course").
+    /// leg or one with none (AIM 5-4-9: "a minimum altitude until the aircraft is established on the inbound course").
     /// A controller's crossing at the fix binds only at the fix: past it the published altitudes apply (AIM 5-4-7.f).
     /// </summary>
     private static int? AltitudeFloorFt(CifpLeg leg) =>

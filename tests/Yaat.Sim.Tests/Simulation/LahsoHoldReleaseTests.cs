@@ -205,7 +205,7 @@ public class LahsoHoldReleaseTests(ITestOutputHelper output)
 
     /// <summary>
     /// The pilot's readback of a CROSS that releases the post-LAHSO hold: "cross runway {held}", the runway the aircraft crosses,
-    /// with "without delay" when the clearance was expedited (7110.65 §3-7-2.a.3, §3-7-2.j).
+    /// with "without delay" when the clearance was expedited (7110.65 §3-7-2.c, §3-7-2.j).
     /// </summary>
     private static void AssertCrossReadback(CommandResult result, string heldRunway, bool expedited)
     {

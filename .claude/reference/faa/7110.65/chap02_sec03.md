@@ -9,11 +9,11 @@
 Unless otherwise authorized in a facility directive, use flight progress strips to post current data on air traffic and clearances required for control and other air traffic control services. To prevent misinterpretation when data is hand printed, use standard hand-printed characters.
 *EN ROUTE.* Flight progress strips must be posted.
 
-REFERENCE-
-
-FAA Order JO 7210.3, Para 6-1-6, Flight Progress Strip Usage.
-
-FAA Order JO 7210.3, Para 10-1-9, Flight Progress Strip Usage.
+> REFERENCE-
+>
+> FAA Order JO 7210.3, Para 6-1-6, Flight Progress Strip Usage.
+>
+> FAA Order JO 7210.3, Para 10-1-9, Flight Progress Strip Usage.
 
 - a. Maintain only necessary current data and remove the strips from the flight progress boards when no longer required for control purposes. To correct, update, or preplan information:
   - 1. Do not erase or overwrite any item. Use an "X" to delete a climb/descend and maintain arrow, an at or above/below symbol, a cruise symbol, and unwanted altitude information. Write the new altitude information immediately adjacent to it and within the same space.
@@ -22,9 +22,9 @@ FAA Order JO 7210.3, Para 10-1-9, Flight Progress Strip Usage.
 - b. Manually prepared strips must conform to the format of machine-generated strips and manual strip preparation procedures will be modified simultaneously with the operational implementation of changes in the machine-generated format. (See FIG 2-3-1.)
 - c. Altitude information may be written in thousands of feet provided the procedure is authorized by the facility manager, and is defined in a facility directive, i.e., 5,000 feet as 5, and 2,800 as 2.8.
 
-  NOTE-
-
-  A slant line crossing through the number zero and underline of the letter "s" on handwritten portions of flight progress strips are required only when there is reason to believe the lack of these markings could lead to misunderstanding. A slant line crossing through the number zero is required on all weather data.
+  > NOTE-
+  >
+  > A slant line crossing through the number zero and underline of the letter "s" on handwritten portions of flight progress strips are required only when there is reason to believe the lack of these markings could lead to misunderstanding. A slant line crossing through the number zero is required on all weather data.
 
 
   FIG 2-3-1
@@ -200,9 +200,9 @@ FIG 2-3-3
   | 9C. | **OPTIONAL USE.** |
   | 10-18. | Enter data as specified by a facility directive. |
 
-  NOTE-
-
-  National standardization of items (10 through 18) is not practical because of regional and local variations in operating methods; e.g., single fix, multiple fix, radar, tower en route control, etc.
+  > NOTE-
+  >
+  > National standardization of items (10 through 18) is not practical because of regional and local variations in operating methods; e.g., single fix, multiple fix, radar, tower en route control, etc.
 - d. Air traffic managers at automated terminal radar facilities may waive the requirement to use flight progress strips provided:
   - 1. Backup systems such as multiple radar sites/systems are utilized.
   - 2. Local procedures are documented in a facility directive. These procedures should include but not be limited to:
@@ -222,53 +222,53 @@ Indicate aircraft identity by one of the following using combinations not to exc
 
 - a. Civil aircraft, including the air-carrier letter-digit registration number which can include the letter “T” for air taxi, the letter “L” for MEDEVAC, or the 3-letter company designator specified in FAA Order JO 7340.2, Contractions, followed by the trip or flight number. Use the operating air carrier's company name in identifying equipment interchange flights.
 
-  EXAMPLE-
+  > EXAMPLE-
+  >
+  > “N12345.”
+  > “TN5552Q.”
+  > “AAl192.”
+  > “LN751B.”
 
-  “N12345.”
-  “TN5552Q.”
-  “AAl192.”
-  “LN751B.”
 
-
-  NOTE-
-
-  The letter “L” is not to be used for air carrier/air taxi MEDEVAC aircraft.
+  > NOTE-
+  >
+  > The letter “L” is not to be used for air carrier/air taxi MEDEVAC aircraft.
 - b. Foreign Civil Aircraft Identifiers that begin with a number (excluding ATOP platforms). ATC personnel must:
   - 1. Amend aircraft identifications (ACIDs) containing six or fewer characters and beginning with a number by inserting the letter “Q” into Field 02 of the IFR flight plan as the first character.
 
-    EXAMPLE-
-
-    9HRA is amended to Q9HRA
+    > EXAMPLE-
+    >
+    > 9HRA is amended to Q9HRA
   - 2. Amend ACIDs beginning with a number containing seven characters by replacing the first character with the letter “Q” in Field 02 of the IFR flight plan.
 
-    EXAMPLE-
-
-    2TRAVSA is amended to QTRAVSA
+    > EXAMPLE-
+    >
+    > 2TRAVSA is amended to QTRAVSA
   - 3. Enter the original ACID into the remarks section of the flight plan.
 
-    NOTE-
-
-    Use caution not to modify or delete any existing remarks.
+    > NOTE-
+    >
+    > Use caution not to modify or delete any existing remarks.
   - 4. Do not use the “Q” prefix (phonetic “Quebec”) when communicating with the aircraft.
   - 5. Unless otherwise specified in a Standard Operating Procedure, verbally coordinate the aircraft's actual ACID when conducting intrafacility transfers of control.
   - 6. Verbally coordinate the aircraft's actual ACID when conducting interfacility transfers of control.
 
-    NOTE-
+    > NOTE-
+    >
+    > - 1. ATC personnel providing control services using ATOP automation systems are NOT required to amend ACIDs beginning with a number.
+    > - 2. If operational considerations warrant them, facilities may develop local directives or orders requiring ATC personnel using ATOP to modify an ACID beginning with a number.
 
-    - 1. ATC personnel providing control services using ATOP automation systems are NOT required to amend ACIDs beginning with a number.
-    - 2. If operational considerations warrant them, facilities may develop local directives or orders requiring ATC personnel using ATOP to modify an ACID beginning with a number.
 
-
-    REFERENCE-
-
-    FAA Order JO 7340.2, Chapter 4, Aircraft Nationality Marks, National Emblems, and Common Marks.
+    > REFERENCE-
+    >
+    > FAA Order JO 7340.2, Chapter 4, Aircraft Nationality Marks, National Emblems, and Common Marks.
 - c. Military Aircraft.
   - 1. Prefixes indicating branch of service and/or type of mission followed by the last 5 digits of the serial number (the last 4 digits for CFC and CTG). (See [TBL 2-3-6](chap02_sec03.md) and [TBL 2-3-7](chap02_sec03.md).)
   - 2. Pronounceable words of 3, 4, 5, and 6 letters followed by a 4-, 3-, 2-, or 1-digit number.
 
-    EXAMPLE-
-
-    “SAMP Three One Six.”
+    > EXAMPLE-
+    >
+    > “SAMP Three One Six.”
   - 3. Assigned double‐letter 2‐digit flight number.
   - 4. Navy or Marine fleet and training command aircraft, one of the following:
     - (a) The service prefix and 2 letters (use phonetic alphabet equivalent) followed by 2 or 3 digits.
@@ -339,24 +339,24 @@ Use the approved aircraft type designator, in accordance with FAA Order 7360.1, 
 
 To identify aircraft piloted by solo USAF/USN undergraduate student pilots (who may occasionally request revised clearances because they normally are restricted to flight in VFR conditions), the aircraft identification in the flight plan must include the letter “Z” as a suffix. Do not use this suffix, however, in ground‐to‐air communication.
 
-NOTE-
+> NOTE-
+>
+> USAF solo students who have passed an instrument certification check may penetrate cloud layers in climb or descent only. Requests for revised clearances to avoid clouds in level flight can still be expected. This does not change the requirement to use the letter “Z” as a suffix to the aircraft identification.
 
-USAF solo students who have passed an instrument certification check may penetrate cloud layers in climb or descent only. Requests for revised clearances to avoid clouds in level flight can still be expected. This does not change the requirement to use the letter “Z” as a suffix to the aircraft identification.
 
-
-REFERENCE-
-
-FAA Order JO 7110.65, Para [2-4-20](chap02_sec04.md), Aircraft Identification.
-FAA Order JO 7610.14, Chapter 7, Section 2, USAF Undergraduate Flying Training (UFT)/Pilot Instructor Training (PIT)/Introduction To Fighter Fundamentals.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [2-4-20](chap02_sec04.md), Aircraft Identification.
+> FAA Order JO 7610.14, Chapter 7, Section 2, USAF Undergraduate Flying Training (UFT)/Pilot Instructor Training (PIT)/Introduction To Fighter Fundamentals.
 
 #### 2-3-8. AIRCRAFT EQUIPMENT SUFFIX
 
 - a. The aircraft equipment suffix identifying communication, navigation and surveillance (CNS) capability is generated by automation using the equipment codes of the ICAO flight plan. To change a suffix, the CNS equipment codes must be modified, allowing automation to translate them into the proper suffix. If using unsupported automation platforms (OFDPS and FDP2000), verbally coordinate changes with adjacent supported facilities.
 - b. ERAM and ATOP are best suited for making changes to the equipment codes in an ICAO flight plan. For FDIO entries, if uncertain of the proper format to correctly amend an equipment code, verbally coordinate the change with the appropriate en route facility.
 
-  NOTE-
-
-  Directly changing the equipment suffix with a symbol preceded by a slant instead of amending the aircraft equipment codes may unintentionally alter or delete other equipment codes.
+  > NOTE-
+  >
+  > Directly changing the equipment suffix with a symbol preceded by a slant instead of amending the aircraft equipment codes may unintentionally alter or delete other equipment codes.
 - c. For VFR operations, indicate the aircraft's transponder and navigation capabilities by adding the appropriate symbol, preceded by a slant (See [TBL 2-3-10](chap02_sec03.md)).
 - d. GNSS-equipped aircraft:
   - 1. Have an equipment suffix of /G, /L, /S, or /V.
@@ -364,17 +364,17 @@ FAA Order JO 7610.14, Chapter 7, Section 2, USAF Undergraduate Flying Training (
   - 3. May be determined by verifying with the pilot that the aircraft is GNSS-equipped.
 - e. When forwarding this information, state the aircraft type followed by the word “slant” and the appropriate phonetic letter equivalent of the suffix.
 
-  EXAMPLE-
+  > EXAMPLE-
+  >
+  > “Cessna Three-ten slant Tango.”
+  > “A-Ten slant November.”
+  > “F-Sixteen slant Papa.”
+  > “Seven-sixty-seven slant Golf.”
 
-  “Cessna Three-ten slant Tango.”
-  “A-Ten slant November.”
-  “F-Sixteen slant Papa.”
-  “Seven-sixty-seven slant Golf.”
 
-
-  NOTE-
-
-  /H and /O are intended for ATC use only. These suffixes are not published in the Aeronautical Information Manual.
+  > NOTE-
+  >
+  > /H and /O are intended for ATC use only. These suffixes are not published in the Aeronautical Information Manual.
 
 #### 2-3-9. CLEARANCE STATUS
 
@@ -421,9 +421,9 @@ Use authorized control and clearance symbols or abbreviations for recording clea
 - d. Control Information Symbols.
   (See FIG 2-3-7 and FIG 2-3-8.)
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-5-3](chap04_sec05.md), Exceptions.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-5-3](chap04_sec05.md), Exceptions.
 
   ***TBL 2-3-11*
   Clearance Abbreviations**

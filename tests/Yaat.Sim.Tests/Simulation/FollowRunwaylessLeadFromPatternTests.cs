@@ -1620,7 +1620,7 @@ public class FollowRunwaylessLeadFromPatternTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A climb clearance issued during the pursuit is the most recent altitude assignment (AIM 4-4-10.a): it replaces the
+    /// A climb clearance issued during the pursuit is the most recent altitude assignment (AIM 4-4-10.g): it replaces the
     /// altitude the option modifier deferred to the armed runway, so the join onto that runway's base is flown at it, not at
     /// the deferred 2,000.
     /// </summary>

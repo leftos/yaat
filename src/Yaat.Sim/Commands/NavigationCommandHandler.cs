@@ -816,7 +816,7 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// "Unable, departure procedure speed limit": a crossing speed above the obstacle departure speed limit the crossing must meet
-    /// (<see cref="DepartureProcedurePhase.OdpLimitForCrossingAt"/>), which it would amend (AIM 5-2-9.h.11), named in the unable.
+    /// (<see cref="DepartureProcedurePhase.OdpLimitForCrossingAt"/>), which it would amend (AIM 5-2-9.h.9), named in the unable.
     /// One at a fix beyond every limit is accepted: a limit still held caps the speed until it releases.
     /// </summary>
     private static CommandResult? RefuseCrossingAboveOdpLimit(CrossFixCommand cmd, AircraftState aircraft) =>
@@ -2442,7 +2442,7 @@ internal static class NavigationCommandHandler
                 SupersedeEarlierCrossingRestrictions(aircraft, ctx.TransmissionId, ActiveSidRestrictions);
                 CancelEarlierAssignedSpeed(aircraft, ctx.TransmissionId);
                 // A bare climb via cancels an interim altitude assigned before it and climbs to the SID's top altitude
-                // (7110.65 4-5-7.h.10 Example 1, h.11 NOTE 1; AIM 5-2-9.h.8).
+                // (7110.65 4-5-7.h.10 Example 1, h.11 NOTE 1; AIM 5-2-9.h.6(c) NOTE 5).
                 aircraft.Targets.AssignedAltitude = null;
                 aircraft.Procedure.SpeedRestrictionsDeleted = false;
                 return ResolveClimbViaTarget(cmd, aircraft, ctx.ArtccConfig);
@@ -2602,7 +2602,7 @@ internal static class NavigationCommandHandler
     /// <item><c>CVIA nnn</c>'s altitude, an "except maintain";</item>
     /// <item>else the SID's TDLS top for the departure airport and filed transition
     /// (<see cref="ArtccConfigResolver.GetSidTdlsTopAltitude"/>): the climb-via text's "EXC MAINT" altitude, an "except
-    /// maintain" (AIM 5-2-9.h.9), or the transition's initial altitude; a TDLS value is never raised by a published
+    /// maintain" (AIM 5-2-9.h.7), or the transition's initial altitude; a TDLS value is never raised by a published
     /// altitude, floors included;</item>
     /// <item>else the SID's published climb via top (<see cref="PublishedClimbViaTopFt"/>): the highest ceiling on its
     /// flown legs, or FL190 when there is none or an at-or-above floor sits above it;</item>
@@ -3214,7 +3214,7 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// A via clearance (descend via or climb via) supersedes a crossing restriction issued before it and not restated
-    /// with it (7110.65 4-5-7.h.9, h.11 NOTES 1-2; AIM 5-2-9.h.8 Example 8). Every route fix loses its pending reverts
+    /// with it (7110.65 4-5-7.h.9, h.11 NOTES 1-2; AIM 5-2-9.h.6 Examples 6 and 7). Every route fix loses its pending reverts
     /// (altitude, assigned altitude, speed, assigned speed), so passing it can no longer restore an altitude or speed
     /// assigned before the via clearance. Altitude and speed are judged each on its own stamp. A crossing altitude a CFIX or
     /// constrained direct-to of this same transmission stamped (<see cref="NavigationTarget.CrossingTransmissionId"/>)

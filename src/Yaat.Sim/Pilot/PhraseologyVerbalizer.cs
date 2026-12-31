@@ -244,7 +244,7 @@ public static partial class PhraseologyVerbalizer
         // express. A TAXI carrying hold-shorts is direct-rendered for a different reason: the rule
         // template's "runway?" literal is spoken unconditionally, so a taxiway HS target would be
         // read back as a runway ("hold short of runway charlie") — the direct clause picks the
-        // "runway" word per target type (AIM 2-3-5.a.3 vs 7110.65 §3-7-2.b). A parking / spot
+        // "runway" word per target type (AIM 2-3-5.c vs 7110.65 §3-7-2.b). A parking / spot
         // destination is direct-rendered for two reasons: the clause leads the readback, directly after
         // "taxi" (AIM 4-3-18.d.3), which a rule template would need a variant of per {destination} ×
         // {cross} × {hold-short} shape to keep the mandatory crossing / hold-short readback; and the
@@ -274,7 +274,7 @@ public static partial class PhraseologyVerbalizer
 
         // CROSS with multiple runways, an HS modifier, or any TAXIWAY target composes clauses the
         // single-{rwy} rule template can't express — a taxiway target must never be read back as
-        // "cross runway bravo" (crossing clearances are a runway construct, 7110.65 §3-7-2.a.3).
+        // "cross runway bravo" (crossing clearances are a runway construct, 7110.65 §3-7-2.c).
         // A single-runway, no-HS CROSS falls through to the rule-driven path so its readback and
         // STT stay unchanged.
         if (
@@ -1655,7 +1655,7 @@ public static partial class PhraseologyVerbalizer
     /// of tango, stopping</c>. "Unable" is the P/CG word for exactly this — "indicates inability to comply
     /// with a specific instruction, request, or clearance" — and AIM 4-4-7.c leaves the choice with the crew:
     /// "it is the responsibility of the pilot to accept or refuse the clearance issued". The clearance being
-    /// refused is the one AIM 2-3-5.b.3 defines: told to hold short of a taxiway, "the pilot MUST STOP so that
+    /// refused is the one AIM 2-3-5.c defines: told to hold short of a taxiway, "the pilot MUST STOP so that
     /// no part of the aircraft extends beyond the holding position marking", which is what an aircraft inside
     /// its braking distance cannot do. The shape — the word, then what the aircraft will do instead — follows
     /// the 7110.65 §2-1-18.c template for the same exchange the other way round ("state the word 'UNABLE'
@@ -2082,7 +2082,7 @@ public static partial class PhraseologyVerbalizer
     /// procedure pronunciation of the base name when there is one ("NIMI5" → "nimitz five", from
     /// <c>ProcedurePronunciations/*.json</c>), else the base name spelled like a fix. An id with no
     /// name/version split is spelled whole like a fix. Used for descend-via / climb-via initial
-    /// check-ins (AIM 5-4-1.a.2.(b) / 5-2-9.h.9).
+    /// check-ins (AIM 5-4-1.a.2.(b) / 5-2-9.h.7).
     /// </summary>
     public static (string Terminal, string Tts) ProcedureName(string procedureId)
     {

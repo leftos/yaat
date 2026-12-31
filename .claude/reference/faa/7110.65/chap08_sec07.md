@@ -36,9 +36,9 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
   - 1. Apply *20 minutes* between aircraft operating in the West Atlantic Route System (WATRS), or
   - 2. Apply *30 minutes* between aircraft operating outside of the WATRS.
 
-    NOTE-
-
-    The WATRS area is defined as beginning at a point 27°00'N/77°00'W direct to 20°00'N/67°00'W direct to 18°00'N/62°00'W direct to 18°00'N/60°00'W direct to 38°30'N/60°00'W direct to 38°30'N/69°15'W, thence counterclockwise along the New York Oceanic CTA/FIR boundary to the Miami Oceanic CTA/FIR boundary, thence southbound along the Miami Oceanic CTA/FIR boundary to the point of beginning.
+    > NOTE-
+    >
+    > The WATRS area is defined as beginning at a point 27°00'N/77°00'W direct to 20°00'N/67°00'W direct to 18°00'N/62°00'W direct to 18°00'N/60°00'W direct to 38°30'N/60°00'W direct to 38°30'N/69°15'W, thence counterclockwise along the New York Oceanic CTA/FIR boundary to the Miami Oceanic CTA/FIR boundary, thence southbound along the Miami Oceanic CTA/FIR boundary to the point of beginning.
 - d. Clear an aircraft for an ADS-B In Trail Procedure (ITP) climb or descent provided the following conditions are satisfied:
   - 1. The ITP climb or descent has been requested by the pilot;
   - 2. The aircraft identification of each reference aircraft in the ITP request exactly matches the Item 7 - aircraft identification of the corresponding aircraft's filed flight plan;
@@ -47,18 +47,18 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (a) same identical tracks and any turn at a waypoint must be limited to less than 45 degrees; or
     - (b) same tracks with no turns permitted that reduce required separation during the ITP.
 
-      NOTE-
-
-      Same identical tracks are where the angular difference is zero degrees.
+      > NOTE-
+      >
+      > Same identical tracks are where the angular difference is zero degrees.
   - 5. Speed or route change clearances must not be issued to the ITP aircraft until the ITP climb or descent is completed;
   - 6. The altitude difference between the ITP aircraft and any reference aircraft must be 2000 ft or less;
   - 7. Instructions to amend speed, altitude or route must not be issued to any reference aircraft until the ITP climb or descent is completed;
   - 8. The maximum closing speed between the ITP aircraft and each reference aircraft must be Mach 0.06; and
   - 9. The ITP aircraft must not be a reference aircraft in another ITP clearance.
 
-    NOTE-
-
-    ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
+    > NOTE-
+    >
+    > ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
 - e. Minima based on distance using Automatic Dependent Surveillance – Contract (ADS-C):
   - 1. Apply the minima as specified in [TBL 8-7-1](chap08_sec07.md) between aircraft on the same track within airspace designated for Required Navigation Performance (RNP), provided:
     - (a) Direct controller/pilot communication via voice or Controller Pilot Data Link Communications (CPDLC) is established, and
@@ -77,17 +77,17 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
       | 30 NM | 4 | 240 | 180 | 10 minutes |
       | 20 NM | 4 | 240 | 180 | 192 seconds |
 
-      NOTE-
-
-      - 1. Required Communication Performance (RCP).
-      - 2. Required Surveillance Performance (RSP).
+      > NOTE-
+      >
+      > - 1. Required Communication Performance (RCP).
+      > - 2. Required Surveillance Performance (RSP).
   - 2. Aircraft on reciprocal tracks may be cleared to climb or descend to or through the altitude(s) occupied by another aircraft provided:
     - (a) An ADS-C position report on at least one of the aircraft has been received beyond the passing point, and
     - (b) The aircraft have passed each other by the applicable separation minimum.
 
-      NOTE-
-
-      ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
+      > NOTE-
+      >
+      > ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
   - 3. When an ADS-C periodic or waypoint change event report is overdue by *3 minutes*, the controller must take action to obtain an ADS-Creport.
   - 4. If no report is received within *6 minutes* of the time the original report was due, the controller must take action to apply another form of separation.
   - 5. Aircraft on the same track may be cleared to climb or descend through the level of another aircraft provided:
@@ -112,9 +112,9 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
 - a. *23 NM* to approved aircraft (at a minimum, RNP 4, RCP 240, and RSP 180) operating within airspace designated for *23 NM* lateral separation when direct controller/pilot communications via voice or Controller Pilot Data Link Communications (CPDLC), and the required ADS-C contracts are maintained and monitored by an automated flight data processor (e.g., ATOP).
 - b. *50 NM* between Required Navigation Performance (RNP 4 or RNP 10) approved aircraft that operate in the New York Oceanic CTA/FIR or the San Juan Oceanic CTA/FIR or the Atlantic portion of the Miami Oceanic CTA/FIR.
 
-  NOTE-
-
-  This reduced lateral separation must not be used if track-keeping capability of the aircraft has been reduced for any reason.
+  > NOTE-
+  >
+  > This reduced lateral separation must not be used if track-keeping capability of the aircraft has been reduced for any reason.
 - c. *60 NM or 1 degree latitude* between:
   - 1. Supersonic aircraft operating above FL 275.
   - 2. Aircraft which have MNPS or NAT HLA authorization and which:
@@ -122,15 +122,15 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (b) Are in transit to or from NAT HLA; or
     - (c) Operate for part of their flight within, above, or below NAT HLA**.**
 
-      NOTE-
-
-      This reduced lateral separation must not be used if track-keeping capability of the aircraft has been reduced for any reason.
+      > NOTE-
+      >
+      > This reduced lateral separation must not be used if track-keeping capability of the aircraft has been reduced for any reason.
 - d. *90 NM or 1 and 1/2 degrees latitude* between aircraft not approved for RNP 4 or RNP 10 and which:
   - 1. Operate on routes or in areas within WATRS, the San Juan CTA/FIR or the Atlantic portion of the Miami CTA/FIR;
   - 2. Operate between points in the U.S. or Canada, and Bermuda;
   - 3. Operate west of 55° West between the U.S., Canada, or Bermuda and points in the Caribbean ICAO Region.
 - e. *120 NM or 2 degrees latitude* between aircraft not covered by subparagraphs [a](chap08_sec07.md), [c](chap08_sec07.md) or [d](chap08_sec07.md) above.
 
-  NOTE-
-
-  Tracks may be spaced with reference to their difference in latitude, provided that in any interval of 10 degrees of longitude the change in latitude of at least one of the tracks does not exceed 3 degrees when operating south of 58°North.
+  > NOTE-
+  >
+  > Tracks may be spaced with reference to their difference in latitude, provided that in any interval of 10 degrees of longitude the change in latitude of at least one of the tracks does not exceed 3 degrees when operating south of 58°North.

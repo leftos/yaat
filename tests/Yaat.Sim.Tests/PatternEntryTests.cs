@@ -1962,7 +1962,7 @@ public sealed class PatternEntryTests : IDisposable
     /// <summary>
     /// A pattern altitude assigned after the wrong-side entry is built but before its crossing starts (<c>CM</c>/<c>DM</c>
     /// in the pattern, a runway-less <c>COPT</c> or <c>MRT</c> with an altitude) is the most recent assignment
-    /// (AIM 4-4-10.a): the jet crosses at pattern altitude, so the teardrop the entry queued for the 1,500 ft AGL entry
+    /// (AIM 4-4-10.g): the jet crosses at pattern altitude, so the teardrop the entry queued for the 1,500 ft AGL entry
     /// height has nothing to shed and is taken out, and the downwind re-intercepts its track as the prefix would have built it.
     /// </summary>
     [Theory]
@@ -2785,7 +2785,7 @@ public sealed class PatternEntryTests : IDisposable
     }
 
     /// <summary>
-    /// <c>COPT MRT 15</c> after <c>COPT MLT 28L 20</c>: the most recent assignment wins (AIM 4-4-10.a), so 1,500 ft
+    /// <c>COPT MRT 15</c> after <c>COPT MLT 28L 20</c>: the most recent assignment wins (AIM 4-4-10.g), so 1,500 ft
     /// becomes the standing override, the deferral is disarmed and 1,500 carries into the 28L circuit.
     /// </summary>
     [Fact]
@@ -2837,7 +2837,7 @@ public sealed class PatternEntryTests : IDisposable
 
     /// <summary>
     /// A runway-less <c>MLT</c>/<c>MRT</c> with an altitude after <c>COPT MLT 28L 20</c> is the most recent assignment
-    /// (AIM 4-4-10.a): 1,500 ft becomes the standing override, the deferral is disarmed and 1,500 carries into the 28L
+    /// (AIM 4-4-10.g): 1,500 ft becomes the standing override, the deferral is disarmed and 1,500 carries into the 28L
     /// circuit.
     /// </summary>
     [Theory]
@@ -2948,7 +2948,7 @@ public sealed class PatternEntryTests : IDisposable
 
     /// <summary>
     /// Re-issuing the armed runway's modifier with a new altitude (<c>COPT MLT 28L 15</c> after <c>COPT MLT 28L 20</c>)
-    /// assigns that runway's pattern a newer altitude (AIM 4-4-10.a), so the deferral becomes 1,500.
+    /// assigns that runway's pattern a newer altitude (AIM 4-4-10.g), so the deferral becomes 1,500.
     /// </summary>
     [Fact]
     public void LiveOption_ReissuedForTheArmedRunwayWithAltitude_ReplacesTheDeferral()
@@ -3303,7 +3303,7 @@ public sealed class PatternEntryTests : IDisposable
     [Fact]
     public void WrongSide_Helicopter_CrossesAtHelicopterTpa_500Agl()
     {
-        // Helicopters fly the pattern at 500 AGL per AIM 4-3-3.1.c.
+        // Helicopters fly the pattern at 500 AGL per AIM 4-3-3.a.3.
         // PatternAltitudeAgl(Helicopter) = 500, so Waypoints.PatternAltitude = field + 500.
         // Wrong-side helo should cross at that altitude — not 1000, not 1500.
         RunwayInfo runway = MakeOak28R();

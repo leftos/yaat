@@ -7,7 +7,7 @@ namespace Yaat.Sim.Phases.Tower;
 
 /// <summary>
 /// The obstacle departure leg speed limits (<see cref="ProcedureLeg.SpeedLimit"/>), which ATC cannot cancel or amend
-/// (AIM 5-2-9.h.11): this phase holds each as <see cref="ControlTargets.SpeedCeiling"/> while it is in force
+/// (AIM 5-2-9.h.9): this phase holds each as <see cref="ControlTargets.SpeedCeiling"/> while it is in force
 /// (<see cref="OdpSpeedCeiling"/>), slows early for a later leg's limit (AIM 5-3-8.d's three-minute reduction as the model), and
 /// puts back the ceiling it found when the limit ends, a lateral instruction takes the aircraft off the procedure, or the phase
 /// ends. A VCOA's climb over the airport holds its fit ceiling (<see cref="VcoaOrbitFit.CeilingKias"/>) the same way, the lower of
@@ -65,7 +65,7 @@ public sealed partial class DepartureProcedurePhase
     /// fix. Otherwise a fix ending a procedure leg meets the lowest limit still in force from the active leg (the first, before
     /// the procedure starts) up to and including that leg, and the leg after the fix counts too when its lower limit is in force
     /// on arrival (the phase slows to it before the fix), as the procedure would hold it, and a fix on the route after the
-    /// procedure meets none: the limit held as the ceiling caps the speed until it releases (AIM 5-2-9.h.11 forbids amending the
+    /// procedure meets none: the limit held as the ceiling caps the speed until it releases (AIM 5-2-9.h.9 forbids amending the
     /// limit, not a restriction beyond it).
     /// </summary>
     internal static int? OdpLimitForCrossingAt(AircraftState aircraft, string fixName) =>

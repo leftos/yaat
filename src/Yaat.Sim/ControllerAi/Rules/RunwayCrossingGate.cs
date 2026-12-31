@@ -6,10 +6,10 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.ControllerAi.Rules;
 
 /// <summary>
-/// Whether a combined tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.a.7): nobody is
+/// Whether a combined tower may let an aircraft cross a runway right now (7110.65 §3-1-3, §3-7-2.g): nobody is
 /// departing, landing or otherwise on the runway surface, no arrival is on short final, and no arrival is inside the
 /// final gate (three miles or ninety seconds from the threshold, and low enough to be landing — an overflight at
-/// altitude is not an arrival), and nobody is going around or flying a low approach over the pavement (§3-7-2.a.7.1 —
+/// altitude is not an arrival), and nobody is going around or flying a low approach over the pavement (§3-7-2.g.1 —
 /// only a §3-10-10 altitude-restricted low approach authorizes a crossing under an aircraft, and the AI never asks for
 /// one). Another aircraft merely crossing elsewhere on the pavement does not close it. A crosser under its own hold
 /// directive is never sent across.

@@ -12,9 +12,9 @@ When you receive information concerning a ground missile emergency, notify other
 - b. *EN ROUTE.* FSSs adjacent to the emergency location.
 - c. *TERMINAL.* Relay all information concerning a ground missile emergency to the ARTCC within whose area the emergency exists and disseminate as a NOTAM.
 
-  REFERENCE-
-
-  P/CG Term - Notice to Airmen.
+  > REFERENCE-
+  >
+  > P/CG Term - Notice to Airmen.
 
 #### 10-7-2. IFR AND SVFR MINIMA
 

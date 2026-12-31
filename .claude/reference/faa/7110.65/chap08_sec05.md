@@ -51,16 +51,16 @@ Radar separation standards may be applied between radar identified aircraft and 
 - b. The transiting aircraft is RNAV equipped;
 - c. The performance of the radar/system is adequate;
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [5-1-1](chap05_sec01.md), Presentation and Equipment Performance.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [5-1-1](chap05_sec01.md), Presentation and Equipment Performance.
 - d. Flight data on the aircraft that has not been radar identified indicate that it is equipped with a standard transponder and there is no known information that the transponder is not operating;
 - e. Radar separation standards are maintained between the radar identified aircraft and any other observed targets until the transitioning aircraft is radar identified or nonradar separation is established;
 - f. The facility has identified areas of known radar coverage, incorporated those areas into facility standard operating procedures (SOP), and provided training to the controllers.
 - g. This procedure is also applicable to aircraft in transit from oceanic airspace into Guam Control Area (CTA), San Juan CTA and Honolulu CTA radar coverage areas.
 - h. *EXCEPTION.* This procedure is not authorized if there is insufficient time for the controller to establish other approved separation in the event of a delay or inability to establish radar identification of the transiting aircraft taking into consideration factors such as aircraft performance characteristics, type, and speed; weather, traffic conditions; workload; frequency congestion; etc.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-2-6](chap02_sec02.md), IFR Flight Progress Data, Subpara [b](chap02_sec02.md).
-  FAA Order JO 7110.65, Para [8-1-8](chap08_sec01.md), Use of Control Estimates.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-2-6](chap02_sec02.md), IFR Flight Progress Data, Subpara [b](chap02_sec02.md).
+  > FAA Order JO 7110.65, Para [8-1-8](chap08_sec01.md), Use of Control Estimates.

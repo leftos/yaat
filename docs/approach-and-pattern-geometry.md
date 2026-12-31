@@ -116,7 +116,7 @@ When a size override is applied, only `BaseExtensionNm` scales **proportionally*
 
 **Two elevation datums.** `RunwayInfo.ElevationFt` is the active end's **landing threshold** elevation, from the
 CIFP (see [navigation-database.md](navigation-database.md#runway-end-elevations-come-from-the-cifp)); a glidepath
-is referenced to it, because that is what the TCH is measured above (AIM 5-4-5.b.3).
+is referenced to it, because that is what the TCH is measured above (AIM 5-4-5.m.5(c)).
 `RunwayInfo.AirportElevationFt` is the **field**, one value for the airport, and pattern altitude uses it —
 AIM 4-3-3 recommends one TPA above the field and the Chart Supplement publishes one value, so the pattern must
 not tilt with the runway. Level runways make the two identical, which is why the split only shows on a sloped
@@ -788,13 +788,13 @@ anchored at a published fix, built from a CIFP PI leg in `ApproachCommandHandler
 - **45°-offset leg**: after crossing the fix the aircraft flies the radial outbound (`InboundCourse + 180°`), then
   turns to the published `PtOutboundCourseDeg` (the 45° leg) once established and clear of the fix
   (`MinOutboundSeparationNm = 1.0`). A PI leg with no course falls back to 45° off the outbound course, away from the turn back (warning logged).
-- **Turn back**: a true 180° in `OneEightyTurnDirection` to `PtOutboundCourseDeg + 180°`, complete within 5°, which is a 45° intercept of the inbound course from the maneuvering side. Reaching the distance cap while still on the outbound radial (before the 45° leg) instead turns toward the barb side, the way the 45° turn goes, in one continuous ~225° turn to the same heading (judgement figure; AIM 5-4-9.a.1 leaves the turn to the pilot on the barbed side). The 45°-leg cap and the timer keep the 180°.
+- **Turn back**: a true 180° in `OneEightyTurnDirection` to `PtOutboundCourseDeg + 180°`, complete within 5°, which is a 45° intercept of the inbound course from the maneuvering side. Reaching the distance cap while still on the outbound radial (before the 45° leg) instead turns toward the barb side, the way the 45° turn goes, in one continuous ~225° turn to the same heading (judgement figure; AIM 5-4-9.a leaves the turn to the pilot on the barbed side). The 45°-leg cap and the timer keep the 180°.
 - **Distance cap with reserve** (`ProcedureTurnPhase`): the turn back to inbound begins when
   `distFromFix ≥ MaxOutboundDistanceNm − TurnRadiusReserveNm`, where `TurnRadiusReserveNm = 2.0`. Turning back
-  early by the reserve keeps the **turn radius itself** inside protected airspace (AIM 5-4-9.a.3). The cap is
+  early by the reserve keeps the **turn radius itself** inside protected airspace (AIM 5-4-9.c). The cap is
   checked on both the radial-outbound and PT-outbound legs.
 - **200 KIAS clamp** (`ClampPtSpeed`): `MaxPtIasKts = 200` is applied via
-  `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.a.3), except while `SPDN` or `SPEEDF` stands; a plain `SPD` above it is refused "unable, procedure turn" (`FlightCommandHandler.RefuseAboveProcedureTurnCap`).
+  `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.c), except while `SPDN` or `SPEEDF` stands; a plain `SPD` above it is refused "unable, procedure turn" (`FlightCommandHandler.RefuseAboveProcedureTurnCap`).
 - **Inbound intercept** (`TickInterceptInbound`): the aircraft steers onto the inbound course line through the fix with `CourseLineSteering.HeadingToward` (`src/Yaat.Sim/Phases/CourseLineSteering.cs`) — the course corrected 25° per nm of cross-track error, capped at a 45° cut — so it converges on the line from either side instead of homing on the fix.
 - **Established gate** (`TickInterceptInbound`): the phase hands off once the aircraft is heading-aligned *and* either within 5° of the inbound course as seen from the fix (a VOR's half-scale deflection) or within 0.3 nm cross-track of it — the 0.3 nm keeps the gate from shrinking to nothing near the fix.
 - **After the turn** the approach fixes are the procedure's common legs (`BuildApproachFixes`), each with its own restriction and role, not the transition's copy of the anchor: KCCR X19R flies JOANS (≥2,000), ZUKOP (≥1,500) and the FAF KTLIN (≥1,400) instead of the KTLIN transition's KTLIN at ≥2,800.
@@ -911,7 +911,7 @@ when there is no lateral option (free-flight follow, or a same/earlier-leg lead)
 "unable to maintain separation" warning. Cancelling on a flow-ahead lead used to clear `FollowingCallsign`, drop the
 hold, and turn the follower base *in front of* a still-airborne straight-in — a §3-10-3.a.1 same-runway separation
 bust (a light twin, SRS Cat II, has **no** reduced-distance provision behind a Cat III jet: the jet must be on the
-ground and clear before the follower crosses the threshold) and an AIM §4-3-4.b.4 cut-in.
+ground and clear before the follower crosses the threshold) and an AIM §4-3-4.d cut-in.
 Regression: `N342TFollowStraightInDownwindTests`.
 
 A VFR follower too close behind a lead on the **same downwind** at its speed floor keeps the follow too: `DownwindPhase` delays its base turn (`AirborneFollowHelper.ShouldHoldForSameDownwindSpacing`) until the projected base gap reaches pattern spacing, with no call for a plain extension. A faster follower that cannot slow to its lead (`IsStructuralOvertake`, closing) still breaks off with "unable to maintain separation from {lead}, breaking off the follow."
@@ -1023,7 +1023,7 @@ pilot transmits `BuildLostSightOfTraffic` ("lost sight of the traffic").
 **Downwind sequencing by projection.** `FOLLOW` is a sequencing instruction — 7110.65 §3-8-1 lists it beside
 `EXTEND DOWNWIND` as a separate instruction; the pilot who accepts it owns the in-trail spacing (AIM §4-4-14.b,
 §5-5-12.a), adjusts by extending rather than orbiting (AIM §4-3-5), and the traffic stops being a factor once it is in
-the landing phase (AIM §4-4-14.a.2 NOTE), not once it has cleared the runway. The follower turns base when the traffic
+the landing phase (AIM §4-4-14.a.2 NOTE 2), not once it has cleared the runway. The follower turns base when the traffic
 has passed and the spacing will work out — the pilot-side mirror of §3-10-6 *anticipating separation*.
 `ShouldHoldForLeadSequencing(ctx, wp)` therefore holds the base turn behind a pattern-flow-ahead lead until **all** of:
 
@@ -1079,23 +1079,19 @@ on `DownwindPhase` too (behind an `EXT` or runwayless lead; other leads hit the 
 4-3-2.c.2 (the upwind leg is an explicit separation/sequencing leg) and 5-5-12.a.1 / 4-3-5 (the follower
 maneuvers as necessary and advises ATC — it does not fly an *unrequested* turn on its own).
 
-**Pattern-aware FOLLOW install** (`CommandDispatcher.TryAirborneFollow` — issue #352). When the follower is *not*
-already on a pattern leg for the lead's runway (no phase at all, a non-pattern phase, or a cross-runway pattern) and
-the lead is **established toward a known runway** (`IsEstablishedTowardRunway`: entry / crossing / teardrop / pattern
-leg / final / landing / touch-and-go with `AssignedRunway` set), FOLLOW is treated as a runway-sequencing instruction:
-the dispatcher builds the follower a downwind entry to the **lead's** runway (the `TryEnterPattern` machinery,
-present-position join included) and lets the `DownwindPhase`/`AirborneFollowHelper` holds do the spacing. Free pursuit
-cannot express "continue the downwind, extend, turn base behind" — `ComputeFreePursuitHeading` immediately parallels
-the lead's track, which from a downwind-shaped geometry is a ~180° about-face onto a parallel offset track (the #352
-report). The join side (`ChooseFollowJoinDirection`) is the **runway's established circuit**: the lead's
-`TrafficDirection` first, then the runway's natural direction (parallel-runway inference — 28R with 28L present flies
-right traffic), then the follower's own side, then FAA-default left (AIM §4-3-3). The circuit must win over the
-follower's momentary side — joining on whatever side the follower occupies can build opposing circuits for one runway
-and, on close parallels, descends a base leg across the neighboring runway's final approach course (AIM §4-3-3
-FIG 4-3-3 note 7). A follower on the wrong side for the chosen circuit takes the published midfield-crossing entry at
-TPA (AIM §4-3-3.1.b) via `TryEnterPattern`'s wrong-side path. For a lead landing a *different* runway this models an
-implied runway change — 7110.65 §3-8-1's codified phraseology for traffic on another runway is a traffic advisory, not
-FOLLOW; the re-sequence is a deliberate trainer affordance.
+**Pattern-aware FOLLOW install** (`CommandDispatcher.TryAirborneFollow` — issue #352).
+
+When the follower is *not* already on a pattern leg for the lead's runway (no phase at all, a non-pattern phase, or a cross-runway pattern) and the lead is **established toward a known runway** (`IsEstablishedTowardRunway`: entry / crossing / teardrop / pattern leg / final / landing / touch-and-go with `AssignedRunway` set), FOLLOW is treated as a runway-sequencing instruction.
+
+The dispatcher builds the follower a downwind entry to the **lead's** runway (the `TryEnterPattern` machinery, present-position join included) and lets the `DownwindPhase`/`AirborneFollowHelper` holds do the spacing.
+
+Free pursuit cannot express "continue the downwind, extend, turn base behind" — `ComputeFreePursuitHeading` immediately parallels the lead's track, which from a downwind-shaped geometry is a ~180° about-face onto a parallel offset track (the #352 report).
+
+The join side (`ChooseFollowJoinDirection`) is the **runway's established circuit**: the lead's `TrafficDirection` first, then the runway's natural direction (parallel-runway inference — 28R with 28L present flies right traffic), then the follower's own side, then FAA-default left (AIM §4-3-3).
+
+The circuit must win over the follower's momentary side — joining on whatever side the follower occupies can build opposing circuits for one runway and, on close parallels, descends a base leg across the neighboring runway's final approach course (AIM §4-3-3 FIG 4-3-3 note 7).
+
+A follower on the wrong side for the chosen circuit takes the alternate midfield entry at TPA (AC 90-66C Appendix A; Airplane Flying Handbook ch. 8, Figure 8-3B: a pilot does not use it when the pattern is busy) via `TryEnterPattern`'s wrong-side path. For a lead landing a *different* runway this models an implied runway change — 7110.65 §3-8-1's codified phraseology for traffic on another runway is a traffic advisory, not FOLLOW; the re-sequence is a deliberate trainer affordance.
 
 Two paths still install `VfrFollowPhase` free pursuit: a genuinely **free-flight lead** (no runway to sequence onto),
 and a lead on final with the follower already positioned in the **final-approach corridor**
@@ -1130,7 +1126,7 @@ A lead behind is refused "Unable, on the go-around for runway {rwy}, {T} is not 
 
 Two aircraft with no circuit waypoints (two go-arounds, a go-around and a closed climb) order by along-track distance from the threshold on the follower's runway heading (`SharedLegOrderNm`), at command time and per tick alike.
 
-Refusal order: departing lead, then `MissedApproachFollowerRefusal` (an IFR follower on its own missed — a non-reentering go-around or the published missed, `IsOnOwnMissedApproach` — "Unable, on the missed approach, request vectors", 7110.65 §4-8-9.a, §4-8-11.e.1), then `LeadGoingAroundRefusal` (a lead in a non-reentering go-around or on its missed, from any follower: "Unable, {T} is going around, request vectors", AIM §4-4-14.a.2 NOTE), then the runwayless and cross-runway refusals.
+Refusal order: departing lead, then `MissedApproachFollowerRefusal` (an IFR follower on its own missed — a non-reentering go-around or the published missed, `IsOnOwnMissedApproach` — "Unable, on the missed approach, request vectors", 7110.65 §4-8-9.a, §4-8-11.e.1), then `LeadGoingAroundRefusal` (a lead in a non-reentering go-around or on its missed, from any follower: "Unable, {T} is going around, request vectors", AIM §4-4-14.a.2 NOTE 2), then the runwayless and cross-runway refusals.
 
 A VFR follower in a non-reentering go-around whose lead flies a circuit on its runway is converted in place to a pattern climb-out on the lead's side (`GoAroundPhase.RetargetForPatternClimbOut` via `PatternCommandHandler.TryChangePatternDirection`), dropping its landing clearance (§4-8-11.e.2, §3-10-5), and is then leg 1; with no such circuit it falls back to the chain-clearing install.
 
@@ -1242,10 +1238,10 @@ The reasons behind the behaviour above, with the alternatives that were tried or
 
   Only segments of the cleared approach are kept (§4-8-11.a): a plain en-route or published hold is not one and keeps the install (judgement figure). The hold-in-lieu is an explicit flag (`HoldingPatternPhase.IsHoldInLieu`), never inferred from a circuit limit. A procedure-turn or hold-in-lieu follower's path takes no credit for the outbound leg or the turn (judgement figure).
 - **No command-time gap refusal for a lead already on final** when the approach is kept: the running checks (pre-final spacing, `FinalApproachPhase`'s S-turn, the structural break-off, the "unable to maintain separation" cancel) handle it.
-- **Loss of sight.** An IFR follower's loss tells the RPO "visual separation terminated — radar separation required" (7110.65 §7-2-1, §4-8-11.c); a VFR follower gives only its own "lost sight" call (AIM §5-5-12.a.2; no RPO line, a judgement figure on §4-8-11.d.2/d.4). A lead that lands ends the follow with no visual-separation line, since traffic in its landing phase is no longer a factor (AIM §4-4-14.a.2 NOTE).
+- **Loss of sight.** An IFR follower's loss tells the RPO "visual separation terminated — radar separation required" (7110.65 §7-2-1, §4-8-11.c); a VFR follower gives only its own "lost sight" call (AIM §5-5-12.a.2; no RPO line, a judgement figure on §4-8-11.d.2/d.4). A lead that lands ends the follow with no visual-separation line, since traffic in its landing phase is no longer a factor (AIM §4-4-14.a.2 NOTE 2).
 - **A lead that goes around during a kept-approach follow** ends the follow with no pilot transmission, since the lead is still in sight (judgement figure). It does not fall back to `FinalApproachPhase`'s baseline spacing, because a re-sequencing lead can end up behind the follower (judgement figure). A lead already going around is refused from an approach (judgement figure; AIM §5-5-12.a.1).
 - **A lead reassigned to another runway ends the follow of a follower with its own runway**, silent for the pilot and told to the RPO (judgement figure, mirroring the lead-goes-around end). FOLLOW is same-runway sequencing (7110.65 §3-8-1), a refused cross-runway lead is the §7-4-3.c.2 ruling, a runway change is explicit and keeps its own landing clearance (§3-10-5.c), and a follower that ends visual separation on an IFR flight is told so (AIM §5-5-12.a.1). A pursuit that keeps a circuit refuses a new cross-runway lead, as the turn-out does, since the per-tick check would end the follow on the next tick.
-- **Pre-final spacing only slows the follower**, floored at the category approach speed plus the wind additive (judgement figures; 7110.65 §5-7-1.d; AIM §5-5-11.b.4, §5-5-9.a.2–3; the additive is manufacturer technique, and AIM §5-4-23.e makes spacing the pilot's). The intercept's 1.3 × approach-speed ceiling is a judgement figure.
+- **Pre-final spacing only slows the follower**, floored at the category approach speed plus the wind additive (judgement figures; 7110.65 §5-7-1.d; AIM §5-5-11.a.4, §5-5-9.a.2–3; the additive is manufacturer technique, and AIM §5-4-23.e makes spacing the pilot's). The intercept's 1.3 × approach-speed ceiling is a judgement figure.
 
   The floor uses the assigned runway's heading, not the final course, so it does not jump at the hand-off onto an LDA or SDF final. Nothing is written inside the 60 s stabilization window (judgement figure), and the fix-speed ceiling is re-latched after an explicit speed clears (7110.65 §5-7-4.a NOTE). Rejected: a speed baseline at the ceiling instead of the lead's IAS, which settled about 1.6 NM inside the desired gap and could not match a slower lead.
 - **Climb followers keep the climb.** Two aircraft with no circuit waypoints (two go-arounds, a go-around and a closed climb) order by along-track distance from the threshold, a judgement figure. A runwayless lead accepted from a climb arms the pending pursuit instead of starting one from a few hundred feet.
@@ -1527,7 +1523,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   predictive (sized so the inbound ground distance matches the target at inbound groundspeed). Naive "fly the
   reciprocal for one minute" is wrong; the tests catch it.
 - **`ProcedureTurnPhase` turns back early by `TurnRadiusReserveNm` (2 nm)** before `MaxOutboundDistanceNm` so the
-  turn radius itself stays inside protected airspace (AIM 5-4-9.a.3), clamps IAS to 200 KIAS via
+  turn radius itself stays inside protected airspace (AIM 5-4-9.c), clamps IAS to 200 KIAS via
   `SpeedCeiling`, and gates hand-off on a 1 nm lateral-intercept tolerance (not heading alone).
 - **A growing gap never cancels a follow.** The only self-generated cancels are loss of visual contact (a cloud deck
   between the pair) and, for a downwind follower held behind a lead on base, final or landing (or holding its own downwind
@@ -1588,7 +1584,7 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   still rebuild. The glideslope-established bypass is scoped to `PTACF` via `ApproachClearance.ForcedInterceptCapture` (not
   the old steep-capture-angle proxy); `InterceptCaptureAngleDeg` now only feeds approach scoring.
 - **A plain `CAPP` for the approach the aircraft is already cleared for continues in place; it never rebuilds the chain.**
-  `CommandDispatcher.TryClearApproachInPlace` (AIM 5-4-3.b.1(d), 5-4-6.f, 5-4-9.a) takes a one-block, unconditional,
+  `CommandDispatcher.TryClearApproachInPlace` (AIM 5-4-3.b.1(d), 5-4-6.f, 5-4-9) takes a one-block, unconditional,
   non-forced `CAPP` with no AT/DCT/altitude form that names the active approach (a bare one resolves to it unless
   `Approach.Expected` names a different approach or a visual) while the active phase is still flying it: final,
   intercept, the approach's fixes, a non-missed hold-in-lieu or procedure turn. Rebuilding through the filed transition would

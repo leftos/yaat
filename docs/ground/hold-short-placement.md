@@ -118,7 +118,7 @@ Where two runways cross, a taxi along one holds short of the other at a bar pain
 
 ## Stopping short of a taxiway — the wingtip-clearance floor
 
-Where no intersecting-taxiway marking is painted (the layout carries none), AIM 2-3-5.b.3 has the pilot stop "at a point which provides adequate clearance from an aircraft on the intersecting taxiway". `HoldShortAnnotator.ComputeHoldShortPositions` does that for every hold-short whose target is a **taxiway** (explicit `HS <twy>`, router-added, or `HS <x>@<twy>` naming a taxiway):
+Where no intersecting-taxiway marking is painted (the layout carries none), AIM 2-3-5.c has the pilot stop "at a point which provides adequate clearance from an aircraft on the intersecting taxiway". `HoldShortAnnotator.ComputeHoldShortPositions` does that for every hold-short whose target is a **taxiway** (explicit `HS <twy>`, router-added, or `HS <x>@<twy>` naming a taxiway):
 
 - **Which branch.** The half-length "nose at the mark" stop is keyed on the target — a runway crossing or destination runway, a `RunwayHoldShort` node, or a spot target — never on the node's type. SFO's B/T bar node is Spot "32", and keying on the node type stopped a B744 holding short of T with its nose 34.5 ft from T's centreline (#458).
 - **The floor.** The nose stays at least `max(L/2 + 30, floor)` from the crossed taxiway's centreline, measured perpendicular to its straight edges (fillet arcs excluded), never to the bar node.
@@ -205,7 +205,7 @@ The finding is latched on the bar's node (`TaxiingPhaseDto.PassedStartBarNodeId`
 
 `HoldInsideStoppingDistanceOfBarTests` pins an `HS` that re-arms the start bar, live and after a rewind. A re-route with no `HS` that leaves the aircraft partway across that runway keeps the crossing cleared and finishes it, so it never reaches this stop ([navigator.md](./navigator.md) § A re-route mid-crossing keeps the crossing).
 
-**A start bar is a hold or a runway entry only for a route leading toward its runway.** The holding position marking stops traffic not cleared onto the runway; for traffic leaving the runway it marks the point where the aircraft is clear (AIM 2-3-5.a.1, 4-3-21.a). So a start bar whose route's first leg leads away from the runway (its far node farther from the runway centreline than the bar; `HoldShortAnnotator.FirstLegLeadsTowardRunway` is the test for the opposite) is neither a hold nor a crossing.
+**A start bar is a hold or a runway entry only for a route leading toward its runway.** The holding position marking stops traffic not cleared onto the runway; for traffic leaving the runway it marks the point where the aircraft is clear (AIM 2-3-5.a.1, 4-3-21.b). So a start bar whose route's first leg leads away from the runway (its far node farther from the runway centreline than the bar; `HoldShortAnnotator.FirstLegLeadsTowardRunway` is the test for the opposite) is neither a hold nor a crossing.
 
 A start on a runway's bar whose route crosses that runway on a straight-over leg ([pathfinder.md](./pathfinder.md), offset runway crossings) is a crossing too: the leg's virtual edges touch no centreline node, so `RouteRunwayBars` also counts a leg from the bar with its ends on opposite sides of the centreline and its crossing point inside the runway's length as leading toward the runway (`LegCrossesRunway`, which `HoldShortAnnotator.VirtualSegmentCrossesRunway` shares).
 

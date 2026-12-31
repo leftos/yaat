@@ -765,7 +765,7 @@ public class PhraseologyMapperTests
     public void Taxi_ToParkingOrSpot_JoinsTheSpokenName(string transcript, string expected)
     {
         // The capture is re-joined into the layout's name form. Both orders are accepted (AIM
-        // 4-3-18.b.4.c "taxi to Page via …" and §3-11-1.c "via … to …"); gate / stand / helipad
+        // 4-3-18.d.3 "taxi to Page via …" and §3-11-1.c "via … to …"); gate / stand / helipad
         // are STT synonyms for the @ destination.
         MapResult? result = PhraseologyMapper.Map(transcript, NoContext);
         Assert.NotNull(result);

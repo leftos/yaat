@@ -219,7 +219,7 @@ public static class AviationFloor
     }
 
     /// <summary>
-    /// The instructions a busy pilot may read back with a bare "wilco": no number to verify (7110.65 2-4-3 NOTE 1.a). Delete
+    /// The instructions a busy pilot may read back with a bare "wilco": no number to verify (7110.65 2-4-3 NOTE 1.1). Delete
     /// speed restrictions is not one: it keeps its words (7110.65 5-7-4.a NOTE against 5-7-4.d).
     /// </summary>
     private static readonly HashSet<CanonicalCommandType> WilcoTypes =

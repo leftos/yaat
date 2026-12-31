@@ -14,7 +14,7 @@ namespace Yaat.Sim.Tests.Phases;
 /// A phase that imposes a <see cref="ControlTargets.SpeedCeiling"/> must release it on the way out.
 ///
 /// <c>SpeedCeiling</c> has no UI representation — it is not an <c>Assigned*</c> field — so one left behind is a silent,
-/// permanent cap. <see cref="ProcedureTurnPhase"/> re-applied the AIM 5-4-9.a.3 200 KIAS limit every tick but had no
+/// permanent cap. <see cref="ProcedureTurnPhase"/> re-applied the AIM 5-4-9.c 200 KIAS limit every tick but had no
 /// <c>OnEnd</c>, and neither <c>PhaseList.Clear</c> nor the dispatcher's phase-clear block releases it, so a jet pulled
 /// off the procedure turn with a vector stayed capped at 200 KIAS for the rest of the session.
 /// </summary>
@@ -139,7 +139,7 @@ public sealed class SpeedCeilingReleaseTests
     }
 
     /// <summary>
-    /// An exact speed assignment survives the turn: the 200 KIAS cap the phase imposes for AIM 5-4-9.a.3 is the
+    /// An exact speed assignment survives the turn: the 200 KIAS cap the phase imposes for AIM 5-4-9.c is the
     /// procedure's, not the controller's bound, so releasing it must not end a <c>SPD 200</c> the pilot still flies.
     /// </summary>
     [Fact]
@@ -277,7 +277,7 @@ public sealed class SpeedCeilingReleaseTests
         Assert.True(aircraft.IndicatedAirspeed > 220, $"IAS {aircraft.IndicatedAirspeed:F0} after 30 s of SPEEDF 230");
     }
 
-    /// <summary>An exact SPD or a floor above 200 in the procedure turn is refused (AIM 5-4-9.a.3); the targets stand.</summary>
+    /// <summary>An exact SPD or a floor above 200 in the procedure turn is refused (AIM 5-4-9.c); the targets stand.</summary>
     [Theory]
     [InlineData("SPD 230")]
     [InlineData("SPD 230+")]

@@ -6,9 +6,9 @@
 
 #### 14-2-1. GENERAL
 
-NOTE-
-
-*Controller Pilot Data Link Communications (CPDLC) messages in use in domestic en route operations are contained in [TBL 14-2-1](chap14_sec02.md) through [TBL 14-2-23](chap14_sec02.md).*
+> NOTE-
+>
+> *Controller Pilot Data Link Communications (CPDLC) messages in use in domestic en route operations are contained in [TBL 14-2-1](chap14_sec02.md) through [TBL 14-2-23](chap14_sec02.md).*
 
 - a. The use of CPDLC is approved to augment the voice communication requirements of FAA Order JO 7110.65 for all altitudes, routes, speeds, holding clearances, altimeters, advisories, and frequency changes.
 - b. The sector team is responsible for sending and responding to CPDLC messages.
@@ -21,48 +21,48 @@ NOTE-
 - i. In the event of receipt of an emergency pilot initiated downlink (PID), follow the provisions of FAA Order JO 7110.65, [Chapter 10](chap10_sec01.md), Emergencies.
 - j. When responding to a PID for a weather deviation request via CPDLC, and the aircraft has a clearance to climb/descend via or has a crossing restriction, the controller must unable the request and revert to voice communications.
 
-  NOTE-
+  > NOTE-
+  >
+  > After a climb via or descend via clearance has been issued, a vector/deviation off a SID/STAR cancels the altitude restrictions on the procedure. The aircraft's flight management system (FMS) may be unable to process crossing altitude restrictions once the aircraft leaves the SID/STAR lateral path. Without an assigned altitude, the aircraft's FMS may revert to leveling off at the altitude set by the pilot, which may be the SID/STAR published top or bottom altitude.
 
-  After a climb via or descend via clearance has been issued, a vector/deviation off a SID/STAR cancels the altitude restrictions on the procedure. The aircraft's flight management system (FMS) may be unable to process crossing altitude restrictions once the aircraft leaves the SID/STAR lateral path. Without an assigned altitude, the aircraft's FMS may revert to leveling off at the altitude set by the pilot, which may be the SID/STAR published top or bottom altitude.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [4-2-5](chap04_sec02.md), Route or Altitude Amendments.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [4-2-5](chap04_sec02.md), Route or Altitude Amendments.
 
 #### 14-2-2. ABNORMAL SITUATIONS
 
 - a. When an Initial Contact (IC) mismatch or confirm assigned altitude (CAA) downlink time‐out indicator is displayed in the full data block (FDB) and ACL, the controller who has the aircraft on their voice frequency must use voice communication to verify the assigned altitude of the aircraft and acknowledge the IC mismatch/time‐out indicator.
 
-  NOTE-
-
-  All sectors in the controlling ARTCC displaying an FDB will show the IC mismatch/time‐out indicator.
+  > NOTE-
+  >
+  > All sectors in the controlling ARTCC displaying an FDB will show the IC mismatch/time‐out indicator.
 - b. Abnormal CPDLC indications must be acknowledged by the controller only after required coordination has been performed.
 - c. Use voice communications when overriding an open CPDLC clearance and issuing alternate control instructions. If the CPDLC clearance contains multiple elements, the entire clearance must be restated.
 
-  PHRASEOLOGY-
-
-  DISREGARD CPDLC (type) CLEARANCE (description of clearance) AND SEND AN UNABLE (alternate clearance).
-
-
-  EXAMPLE-
-
-  “American Fifty‐Two, disregard CPDLC altitude clearance to flight level three five zero and send an unable. Climb and maintain flight level three one zero.”
-  “Delta Four Twenty‐Three, disregard CPDLC route clearance direct Memphis and send an unable. Cleared direct Nashville, direct Memphis, rest of route unchanged.”
-  “United Thirty‐Two, disregard CPDLC hold clearance at JKSON and send an unable. Cleared to Atlanta airport via direct JKSON GLAVN one, maintain flight level three three zero.”
-  “Alaska Ten, disregard CPDLC crossing and speed clearance at EMZOH and send an unable. Cross EMZOH at and maintain flight level two eight zero at two five zero knots.”
+  > PHRASEOLOGY-
+  >
+  > DISREGARD CPDLC (type) CLEARANCE (description of clearance) AND SEND AN UNABLE (alternate clearance).
 
 
-  NOTE-
+  > EXAMPLE-
+  >
+  > “American Fifty‐Two, disregard CPDLC altitude clearance to flight level three five zero and send an unable. Climb and maintain flight level three one zero.”
+  > “Delta Four Twenty‐Three, disregard CPDLC route clearance direct Memphis and send an unable. Cleared direct Nashville, direct Memphis, rest of route unchanged.”
+  > “United Thirty‐Two, disregard CPDLC hold clearance at JKSON and send an unable. Cleared to Atlanta airport via direct JKSON GLAVN one, maintain flight level three three zero.”
+  > “Alaska Ten, disregard CPDLC crossing and speed clearance at EMZOH and send an unable. Cross EMZOH at and maintain flight level two eight zero at two five zero knots.”
 
-  Controllers should be aware that the CPDLC clearance being overridden may not have been received on the flight deck at the time of the voice communication. This phraseology tells the pilot exactly which clearance requires an UNABLE response.
+
+  > NOTE-
+  >
+  > Controllers should be aware that the CPDLC clearance being overridden may not have been received on the flight deck at the time of the voice communication. This phraseology tells the pilot exactly which clearance requires an UNABLE response.
 - d. Controllers may cancel an open uplink only after ensuring the pilot has been issued and acknowledged, via voice communication, the superseding ATC clearance.
 
-  NOTE-
-
-  - 1. The provisions of this paragraph are not intended to replace the requirements to override a CPDLC clearance as stipulated in paragraph [14-2-3](chap14_sec02.md).
-  - 2. Canceling an uplink only removes the uplink from the CPDLC ground system. The uplink remains open on the flight deck. Controllers must instruct the pilot to respond with an unable to close the uplink on the flight deck.
-  - 3. The ability to cancel an uplink is only provided to allow controllers to clear open uplink indications in the FDB and ACL. Clearing these indications allows controllers to continue CPDLC operations with the affected aircraft.
+  > NOTE-
+  >
+  > - 1. The provisions of this paragraph are not intended to replace the requirements to override a CPDLC clearance as stipulated in paragraph [14-2-3](chap14_sec02.md).
+  > - 2. Canceling an uplink only removes the uplink from the CPDLC ground system. The uplink remains open on the flight deck. Controllers must instruct the pilot to respond with an unable to close the uplink on the flight deck.
+  > - 3. The ability to cancel an uplink is only provided to allow controllers to clear open uplink indications in the FDB and ACL. Clearing these indications allows controllers to continue CPDLC operations with the affected aircraft.
 - e. For No Radio (NORDO) aircraft with an active CPDLC connection:
   - 1. It is permissible for the sector with eligibility to mark the aircraft on frequency to allow CPDLC communications with that aircraft.
   - 2. Use procedures in FAA Order JO 7110.65, paragraphs [5-2-4](chap05_sec02.md), Radio Failure, and [10-4-4](chap10_sec04.md), Communications Failure, for all CPDLC aircraft that experience a two‐way voice radio communications failure.
@@ -71,16 +71,16 @@ NOTE-
 
 - a. If the CPDLC system fails to provide a necessary automated altimeter setting to an aircraft, the controller must issue an altimeter setting in accordance with FAA Order JO 7110.65, [Chapter 2](chap02_sec01.md), [Section 7](chap02_sec07.md), Altimeter Settings.
 
-  NOTE-
-
-  If the CPDLC system fails to provide an automated altimeter setting, the controller with eligibility will be notified with an abnormal indication in the FDB. Automated altimeters are only sent in response to a monitor transfer of communication (TOC), or an altitude uplink when the assigned altitude is below FL 180.
+  > NOTE-
+  >
+  > If the CPDLC system fails to provide an automated altimeter setting, the controller with eligibility will be notified with an abnormal indication in the FDB. Automated altimeters are only sent in response to a monitor transfer of communication (TOC), or an altitude uplink when the assigned altitude is below FL 180.
 - b. When a CPDLC connection is unexpectedly lost with an aircraft, and voice communication had not previously been established, the controller must ensure voice communication is established and maintained with that aircraft.
 - c. Whenever there is a shutdown or failure of CPDLC service:
   - 1. Controllers must use voice to broadcast a message alerting pilots to the shutdown and request no pilot downlinks until further advised.
 
-    EXAMPLE-
-
-    “Attention all aircraft; CPDLC no longer in use. Do not downlink any messages until further advised.”
+    > EXAMPLE-
+    >
+    > “Attention all aircraft; CPDLC no longer in use. Do not downlink any messages until further advised.”
   - 2. Controllers must take action to ensure that any open or abnormally closed uplinks at the time of the shutdown are resolved, by voice, with each aircraft.
 
 #### 14-2-4. SPECIFIC UPLINKS
@@ -89,32 +89,32 @@ NOTE-
   - 1. Control instructions and messages that require an acknowledgement from the aircraft must not be issued via advisory/free text messages.
   - 2. When using abbreviations to compose weather related or advisory/free text messages, comply with FAA Order JO 7340.2, Contractions.
 
-    NOTE-
-
-    Some common meteorological abbreviations:
-     1. Extreme = EXTRM
-     2. Severe = SEV
-     3. Heavy = HVY
-     4. Moderate = MOD
-     5. Light = LGT
-     6. Turbulence = TURB
-     7. Continuous = CONS
-     8. Occasional = OCNL
-     9. Intermittent = INTMT
+    > NOTE-
+    >
+    > Some common meteorological abbreviations:
+    >  1. Extreme = EXTRM
+    >  2. Severe = SEV
+    >  3. Heavy = HVY
+    >  4. Moderate = MOD
+    >  5. Light = LGT
+    >  6. Turbulence = TURB
+    >  7. Continuous = CONS
+    >  8. Occasional = OCNL
+    >  9. Intermittent = INTMT
 - b. Speeds
   - 1. When using CPDLC to issue a speed assignment to an aircraft at or above FL 390, the WILCO response satisfies the requirement in JO 7110.65, [5-7-2](chap05_sec07.md)[b](chap05_sec07.md), regarding pilot concurrence.
   - 2. CPDLC must not be used to issue a speed adjustment to an aircraft established on a route or procedure that has published speed restrictions.
 - c. Holding
   - 1. CPDLC must not be used to clear an aircraft out of holding.
 
-    NOTE-
-
-    Because a route uplink does not specify a new clearance limit, clearing an aircraft out of holding must be done via voice.
+    > NOTE-
+    >
+    > Because a route uplink does not specify a new clearance limit, clearing an aircraft out of holding must be done via voice.
   - 2. If an aircraft has a clearance to climb/descend via, holding instructions must not be issued via CPDLC.
 
-    NOTE-
-
-    The vertical navigation portion of the procedure must be canceled prior to using CPDLC to issue holding instructions.
+    > NOTE-
+    >
+    > The vertical navigation portion of the procedure must be canceled prior to using CPDLC to issue holding instructions.
 
     ***TBL 14-2-1*
     Response Attribute of CPDLC Message Element**
@@ -183,9 +183,9 @@ NOTE-
     | DM60 | OFFSETTING (*distance**offset*) (*direction*) OF ROUTE  NOTE 1. – H alert attribute.  NOTE 2. – N response attribute. | N  See Note | Report indicating that the aircraft is offsetting to a parallel track at the specified distance in the specified direction off from the cleared route. |
     | DM80 | DEVIATING (*deviation**offset*) (*direction*) OF ROUTE  NOTE 1. – H alert attribute.  NOTE 2. – N response attribute. | N  See Note | Report indicating deviating specified distance or degrees in the specified direction from the cleared route. |
 
-    NOTE-
-
-    ICAO Document 10037, Global Operational Data Link (GOLD) Manual, has these values set to Y in their table.
+    > NOTE-
+    >
+    > ICAO Document 10037, Global Operational Data Link (GOLD) Manual, has these values set to Y in their table.
 
     ***TBL 14-2-6*
     Altitude Uplink Message Elements**
@@ -206,9 +206,9 @@ NOTE-
     | UM135 | CONFIRM ASSIGNED ALTITUDE  NOTE– NE response attribute. | Y | Request to confirm the assigned altitude. |
     | UM177 | AT PILOTS DISCRETION  See Note | NE | An instruction used in conjunction with altitude assignments, means that ATC has offered the pilot the option of starting climb or descent whenever they wish and conducting the climb or descent at any rate they wish. The pilot may temporarily level off at any intermediate altitude. However, once the aircraft has vacated an altitude, it may not return to that altitude. |
 
-    NOTE-
-
-    ICAO Document 10037, Global Operational Data Link (GOLD) Manual, does not include this in its tables.
+    > NOTE-
+    >
+    > ICAO Document 10037, Global Operational Data Link (GOLD) Manual, does not include this in its tables.
 
     ***TBL 14-2-7*
     Altitude Downlink Message Elements**
@@ -362,9 +362,9 @@ NOTE-
     | UM169 | free text | R | See Note |
     | UM169 | free text | R | See Note |
 
-    NOTE-
-
-    These are FAA scripted free text messages with no GOLD equivalent.
+    > NOTE-
+    >
+    > These are FAA scripted free text messages with no GOLD equivalent.
 
     ***TBL 14-2-21*
     Free Text Downlink Message Elements**

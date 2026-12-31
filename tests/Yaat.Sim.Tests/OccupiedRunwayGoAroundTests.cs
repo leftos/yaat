@@ -14,7 +14,7 @@ using Yaat.Sim.Training;
 namespace Yaat.Sim.Tests;
 
 /// <summary>
-/// Pilot-initiated go-around when the runway is occupied on short final (AIM 5-2-5.9: never land on
+/// Pilot-initiated go-around when the runway is occupied on short final (AIM 5-2-5.i: never land on
 /// an occupied runway even with a clearance; AIM 5-5-5.a.2: say why). The gate is time-to-threshold
 /// with the 7110.65 §3-10-3 landmark exceptions, so a landed aircraft far enough down the runway does
 /// not trigger it.

@@ -8064,7 +8064,7 @@ public static partial class GroundCommandHandler
     /// way bare <c>CROSS</c> does, so the aircraft taxis through without stopping. Only that one bar: a later one stays armed.
     ///
     /// <para>A runway bar is refused and stays armed — crossing a runway is its own clearance, <c>CROSS</c> (7110.65
-    /// §3-7-2.a.3) — and so is the bar ending a route that could not reach its destination, which takes a new TAXI. The
+    /// §3-7-2.c) — and so is the bar ending a route that could not reach its destination, which takes a new TAXI. The
     /// pilot reads it back as 7110.65 P/CG CONTINUE ("continue taxi"); release per 3-7-2.a.</para>
     /// </summary>
     internal static CommandResult TryPreClearNextTaxiwayHoldShort(
@@ -8275,7 +8275,7 @@ public static partial class GroundCommandHandler
     /// can reach; the answer is decided here, at dispatch, because the controller and the crew are told in
     /// the same breath as the clearance. What cannot be complied with is refused rather than read back:
     /// P/CG "UNABLE" is "inability to comply with a specific instruction, request, or clearance", and the
-    /// instruction here is AIM 2-3-5.b.3's — "the pilot MUST STOP so that no part of the aircraft extends
+    /// instruction here is AIM 2-3-5.c's — "the pilot MUST STOP so that no part of the aircraft extends
     /// beyond the holding position marking". A route a TAXI on the landing rollout stored behind the exit
     /// (<see cref="PhaseList.TaxiRoute"/>) is never judged: the aircraft is not on it yet.
     /// </summary>
@@ -8959,7 +8959,7 @@ public static partial class GroundCommandHandler
         // command naming several runways has no continuation readback of its own to say it (TryCrossRunway skips
         // WithExpediteEcho for a release).
         string expedite = cross.Expedite ? CommandDescriber.WithoutDelaySuffix : "";
-        // The pilot reads the crossing back itself, "cross runway one left" (7110.65 §3-7-2.a.3), with the expedite after it
+        // The pilot reads the crossing back itself, "cross runway one left" (7110.65 §3-7-2.c), with the expedite after it
         // (§3-7-2.j): no route continuation says it, not even a stored route's, whose readback came with its TAXI.
         return CommandDispatcher.Ok($"Cross runway {display}{expedite}") with
         {
@@ -10198,7 +10198,7 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Echo for a bare <c>CROSS</c> release. "Cross" is runway vocabulary (7110.65 §3-7-2.a.3); releasing a
+    /// Echo for a bare <c>CROSS</c> release. "Cross" is runway vocabulary (7110.65 §3-7-2.c); releasing a
     /// spot hold-short is 7110.65 P/CG CONTINUE ("continue taxi"); release per 3-7-2.a, so the echo names the spot that way instead.
     /// A runway with an active end is named by it (no end was typed); otherwise the bar's target as it stands.
     /// </summary>

@@ -6,9 +6,9 @@
 
 #### 14-3-1. MEANS OF COMMUNICATION
 
-NOTE-
-
-*Controller Pilot Data Link Communications (CPDLC) messages in use in Oceanic operations are contained in [TBL 14-3-1](chap14_sec03.md) through [TBL 14-3-26](chap14_sec03.md).*
+> NOTE-
+>
+> *Controller Pilot Data Link Communications (CPDLC) messages in use in Oceanic operations are contained in [TBL 14-3-1](chap14_sec03.md) through [TBL 14-3-26](chap14_sec03.md).*
 
 - a. When CPDLC is available and CPDLC connected aircraft are operating outside of VHF coverage, CPDLC must be used as the primary means of communication.
 - b. Voice communications may be utilized for CPDLC aircraft when it will provide an operational advantage and/or when workload or equipment capabilities demand.
@@ -16,10 +16,10 @@ NOTE-
 - d. When a pilot communicates via CPDLC, the response should be via CPDLC.
 - e. To the extent possible, the CPDLC message set should be used in lieu of free text messages.
 
-  NOTE-
-
-  - 1. The CPDLC message sets are contained in [TBL 14-3-1](chap14_sec03.md) through [TBL 14-3-26](chap14_sec03.md).
-  - 2. The use of the CPDLC message set ensures the proper “closure” of CPDLC exchanges.
+  > NOTE-
+  >
+  > - 1. The CPDLC message sets are contained in [TBL 14-3-1](chap14_sec03.md) through [TBL 14-3-26](chap14_sec03.md).
+  > - 2. The use of the CPDLC message set ensures the proper “closure” of CPDLC exchanges.
 
 #### 14-3-2. TRANSFER OF COMMUNICATIONS TO THE NEXT FACILITY
 
@@ -34,9 +34,9 @@ NOTE-
 - d. If CPDLC service is to be canceled, the controller must advise the pilot as early as possible to facilitate a smooth transition to voice communications. Workload permitting, the controller should also advise the pilot of the reason for the termination of data link.
 - e. When there is uncertainty that a clearance was delivered to an aircraft via CPDLC, the controller must continue to protect the airspace associated with the clearance until an appropriate operational response is received from the flight crew. If an expected operational response to a clearance is not received, the controller will initiate appropriate action to ensure that the clearance was received by the flight crew. On initial voice contact with aircraft preface the message with the following:
 
-  PHRASEOLOGY-
-
-  (Call Sign) CPDLC Failure, (message).
+  > PHRASEOLOGY-
+  >
+  > (Call Sign) CPDLC Failure, (message).
 
   ***TBL 14-3-1*
   Response Attribute of CPDLC Message Element**
@@ -450,9 +450,9 @@ NOTE-
   | UM169 | (free text) | R | See Note |
   | UM169 | (free text) | R | See Note |
 
-  NOTE-
-
-  These are FAA scripted free text messages with no GOLD equivalent.
+  > NOTE-
+  >
+  > These are FAA scripted free text messages with no GOLD equivalent.
 
   ***TBL 14-3-22*
   Free Text Downlink Message Elements**

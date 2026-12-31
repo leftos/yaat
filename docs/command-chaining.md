@@ -101,7 +101,7 @@ classifies `Immediate` to a curated allowlist — a new command silently falling
 | TrackedCommandType | Complete when | Notes |
 |---|---|---|
 | `Heading` | `NavigationRoute` empty and heading within 0.5° of target | `IsHeadingReached` |
-| `Altitude` | `Targets.TargetAltitude` nulled (within 10 ft) **or the aircraft is on the ground** | on-ground: `UpdateAltitude` early-returns, so a pre-issued climb counts as accepted-and-pending — the chain advances while the target stays armed for departure (while a ground phase owns the aircraft completion tracking does not run, so `FlightPhysics` marks each applied block's pending Altitude command complete there, for a climb queued behind a lined-up aircraft's chain) (the standard pre-departure "maintain" clearance, 7110.65 §4-3-2.e / AIM §4-4-10.7). Speed deliberately gets **no** such escape: `UpdateSpeed` runs on the ground and genuinely converges, so its target nulls normally — the asymmetry is intentional |
+| `Altitude` | `Targets.TargetAltitude` nulled (within 10 ft) **or the aircraft is on the ground** | on-ground: `UpdateAltitude` early-returns, so a pre-issued climb counts as accepted-and-pending — the chain advances while the target stays armed for departure (while a ground phase owns the aircraft completion tracking does not run, so `FlightPhysics` marks each applied block's pending Altitude command complete there, for a climb queued behind a lined-up aircraft's chain) (the standard pre-departure "maintain" clearance, 7110.65 §4-3-2.e / AIM §4-4-10.g). Speed deliberately gets **no** such escape: `UpdateSpeed` runs on the ground and genuinely converges, so its target nulls normally — the asymmetry is intentional |
 | `Speed` | `Targets.TargetSpeed` nulled (within 2 kt), or `FlightPhysics.IsSpeedAssignmentHeldAtSpeedLimit` | An assignment above the speed limit (14 CFR 91.117 or the type's Vmo/Mmo) keeps its target standing at the cap; the block completes once IAS settles within 2 kt of `min(limit, SpeedCeiling)` (`SPD 210; H 090` under a Class B shelf advances at 200) |
 | `Navigation` | A direct or `CFIX`: its last typed fix was sequenced (`TrackedCommand.HasReachedFix`); any navigation command: no route left to fly (`!HasRouteToFly`; the clearance-limit direct does not count) | `FlightPhysics.IsNavigationFinished`; 0.5 nm arrival / turn anticipation; see "A direct finishes at its last typed fix" |
 | `Immediate` | instantly on apply | one-shot commands, and **every phase-installing command** — see below |
@@ -152,7 +152,7 @@ Held short of a *runway*, `CommandDispatcher.NormalizeCrossThenClearanceAtCrossi
 later block is validated by its own handler at fire time, and **a fire-time failure aborts the
 remainder of that compound's chain** — the follow-on instructions were premised on the failed one,
 and the FAA model for a partially-invalidated clearance is re-issuance, not fragment survival
-(7110.65 §4-2-5.b "restate all applicable altitude restrictions"; AIM §4-4-10.7 — omission from an
+(7110.65 §4-2-5.b "restate all applicable altitude restrictions"; AIM §4-4-10.g — omission from an
 amended clearance cancels). `CommandQueue.DiscardChainRemainder` removes every later,
 not-yet-applied block with the same `TransmissionId` (for blocks with no id, the same `SourceCommandText` — blocks
 queued by *other* transmissions survive; a transmission whose first block fails at dispatch removes only its own blocks, `RemoveTransmission`), marks the failed block's commands complete so the queue
@@ -185,7 +185,7 @@ Parallel (`,`) semantics: `BuildApplyAction` short-circuits at the first failing
 siblings stay applied, the block as a whole counts failed, and the chain remainder is discarded. A command the then-current phase rejects at its gate (`FiredGateRefusal`, the live path's refusal text) is not a fire-time failure of that kind: a block of several commands is judged on a dry-run copy first (`FiredBlockRefusal`) and a rejection refuses the whole block, applying nothing of it; a single-command block is refused the same way at its one apply.
 Triggered and sequential blocks get identical abort treatment. Partial application matches how a
 partially-unable clearance plays out: the pilot flies what they accepted and says "unable" to the
-specific item (AIM §4-4-7.3 accept/refuse; 7110.65 §2-1-18.c UNABLE) — a turn already begun is not
+specific item (AIM §4-4-7.c accept/refuse; 7110.65 §2-1-18.c UNABLE) — a turn already begun is not
 un-flown because a later element of the same transmission was unworkable.
 
 ## Non-compoundable commands

@@ -8,13 +8,13 @@
 
 Timed approaches using either nonradar procedures or radar vectors to the final approach course may be used at airports served by a tower if the following conditions are met:
 
-NOTE-
-
-*These procedures require NAVAIDs and standard/special instrument approach procedures or adequate radar coverage which permit an aircraft to:*
-
-- 1. *Hold at a fix located on the approach course or to be radar vectored to the final approach course for a straight‐in approach in accordance with the minima specified in paragraph [6-7-5](chap06_sec07.md), Interval Minima.*
-- 2. *Proceed in the direction of the airport along the approach course crossing the holding/approach fix at a specified altitude if required.*
-- 3. *Continue descent for an approach to destination airport.*
+> NOTE-
+>
+> *These procedures require NAVAIDs and standard/special instrument approach procedures or adequate radar coverage which permit an aircraft to:*
+>
+> - 1. *Hold at a fix located on the approach course or to be radar vectored to the final approach course for a straight‐in approach in accordance with the minima specified in paragraph [6-7-5](chap06_sec07.md), Interval Minima.*
+> - 2. *Proceed in the direction of the airport along the approach course crossing the holding/approach fix at a specified altitude if required.*
+> - 3. *Continue descent for an approach to destination airport.*
 
 - a. Direct communication is maintained with the aircraft until the pilot is instructed to contact the tower.
 - b. If more than one missed approach procedure is available, none require course reversal.
@@ -22,24 +22,24 @@ NOTE-
   - 1. Course reversal is not required.
   - 2. Reported ceiling and visibility are equal to or greater than the highest prescribed circling minimums for the instrument approach procedure in use.
 
-    NOTE-
+    > NOTE-
+    >
+    > Determination of whether or not an existing ceiling meets minima is accomplished by comparing MDA (MSL) with ceiling (AGL) plus the airport elevation.
 
-    Determination of whether or not an existing ceiling meets minima is accomplished by comparing MDA (MSL) with ceiling (AGL) plus the airport elevation.
 
-
-    REFERENCE-
-
-    FAA Order JO 7110.65, Para [6-7-2](chap06_sec07.md), Approach Sequence.
+    > REFERENCE-
+    >
+    > FAA Order JO 7110.65, Para [6-7-2](chap06_sec07.md), Approach Sequence.
 
 #### 6-7-2. APPROACH SEQUENCE
 
 When an aircraft passes the final approach fix inbound (nonprecision approach) or the outer marker or the fix used in lieu of the outer marker inbound (precision approach), issue clearances for a succeeding timed approach in accordance with the following:
 
-REFERENCE-
-
-FAA Order JO 7110.65, Para [5-9-5](chap05_sec09.md), Approach Separation Responsibility.
-FAA Order JO 7110.65, Para [6-7-4](chap06_sec07.md), Level Flight Restriction.
-FAA Order JO 7110.65, Para [6-7-7](chap06_sec07.md), Missed Approaches.
+> REFERENCE-
+>
+> FAA Order JO 7110.65, Para [5-9-5](chap05_sec09.md), Approach Separation Responsibility.
+> FAA Order JO 7110.65, Para [6-7-4](chap06_sec07.md), Level Flight Restriction.
+> FAA Order JO 7110.65, Para [6-7-7](chap06_sec07.md), Missed Approaches.
 
 - a. Clear the succeeding aircraft for approach, to descend to the altitude vacated by the preceding aircraft, and to leave the final approach fix inbound (nonprecision approach) or the outer marker or the fix used in lieu of the outer marker inbound (precision approach) at a specified time; or when using radar to sequence and position aircraft on the final approach course, vector aircraft to cross the final approach fix/outer marker or the fix used in lieu of the outer marker in compliance with paragraph [6-7-5](chap06_sec07.md), Interval Minima.
 
@@ -47,23 +47,23 @@ FAA Order JO 7110.65, Para [6-7-7](chap06_sec07.md), Missed Approaches.
   Timed Approach Procedures
 
 
-  NOTE-
+  > NOTE-
+  >
+  > FIG 6-7-1 depicts the application of timed approach procedures using an ILS and applying longitudinal separation only. Using an interval of 2 minutes between successive approaches, the #1 and #2 aircraft have already passed the outer locator (LOM) on final approach, and the #3 aircraft has been cleared for approach and to depart the LOM 2 minutes after the #2 aircraft reported leaving the LOM inbound on final approach. After aircraft in the approach sequence depart the holding/approach fix (LOM) inbound, vertical separation is no longer provided and longitudinal separation is utilized.
 
-  FIG 6-7-1 depicts the application of timed approach procedures using an ILS and applying longitudinal separation only. Using an interval of 2 minutes between successive approaches, the #1 and #2 aircraft have already passed the outer locator (LOM) on final approach, and the #3 aircraft has been cleared for approach and to depart the LOM 2 minutes after the #2 aircraft reported leaving the LOM inbound on final approach. After aircraft in the approach sequence depart the holding/approach fix (LOM) inbound, vertical separation is no longer provided and longitudinal separation is utilized.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [5-9-2](chap05_sec09.md), Final Approach Course Interception.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [5-9-2](chap05_sec09.md), Final Approach Course Interception.
 - b. If an alternative missed approach procedure is not available and weather conditions are less than required by paragraph [6-7-1](chap06_sec07.md), Application, subparagraph [c](chap06_sec07.md), clear the succeeding aircraft for an approach when the preceding aircraft has landed or canceled its IFR flight plan.
 
   FIG 6-7-2
   Timed Approach Procedures Using a Bearing on an NDB and Longitudinal and Vertical Separation
 
 
-  NOTE-
-
-  FIG 6-7-2 depicts the application of timed approach procedures using a holding/approach fix on a bearing of an NDB and applying a combination of longitudinal and vertical separation. The #3 aircraft has been instructed to descend to 2,000 after the #2 aircraft has reported departing the holding/approach fix inbound and leaving 2,000 at point A. The #2 aircraft has departed the holding/approach fix inbound at the designated time, maintaining 2,000 until cleared for approach at point A. The #1 aircraft has been sighted, enabling the controller to issue approach clearance to the #2 aircraft at point A.
+  > NOTE-
+  >
+  > FIG 6-7-2 depicts the application of timed approach procedures using a holding/approach fix on a bearing of an NDB and applying a combination of longitudinal and vertical separation. The #3 aircraft has been instructed to descend to 2,000 after the #2 aircraft has reported departing the holding/approach fix inbound and leaving 2,000 at point A. The #2 aircraft has departed the holding/approach fix inbound at the designated time, maintaining 2,000 until cleared for approach at point A. The #1 aircraft has been sighted, enabling the controller to issue approach clearance to the #2 aircraft at point A.
 - c. Release the aircraft to the tower before it reaches the final approach fix.
 
 #### 6-7-3. SEQUENCE INTERRUPTION
@@ -78,11 +78,11 @@ If the weather report indicates an aircraft will be in IFR conditions over the f
 
 - a. Except as provided in subparagraph b, use a *2‐minute* or a *5‐mile* radar interval as the minimum between successive approaches**.**
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [5-9-5](chap05_sec09.md), Approach Separation Responsibility.
-  FAA Order JO 7110.65, Para [6-7-1](chap06_sec07.md), Application.
-  FAA Order JO 7110.65, Para [6-7-2](chap06_sec07.md), Approach Sequence.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [5-9-5](chap05_sec09.md), Approach Separation Responsibility.
+  > FAA Order JO 7110.65, Para [6-7-1](chap06_sec07.md), Application.
+  > FAA Order JO 7110.65, Para [6-7-2](chap06_sec07.md), Approach Sequence.
 
   |  |
   | --- |

@@ -946,7 +946,7 @@ public partial class GroundRulesTests
         Assert.Equal(crossings[0].NodeId, issuedAt[0].PendingNode);
         Assert.Equal(crossings[1].NodeId, issuedAt[1].PendingNode);
         Assert.False(issuedAt[0].FirstBarCleared);
-        // One crossing at a time (7110.65 §3-7-2.a.3): the second is cleared only after the first bar was.
+        // One crossing at a time (7110.65 §3-7-2.c): the second is cleared only after the first bar was.
         Assert.True(issuedAt[1].FirstBarCleared);
         Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase);
         Assert.Equal(GroundIntent.None, probe.Memos[AiTestFixture.Callsign].Intent);
@@ -1278,7 +1278,7 @@ public partial class GroundRulesTests
         RunwayInfo pavement = RunwayCrossingGate.PavementFor("28R/10L", RunwayOccupancy.AirportRunways("OAK"))!;
         AirportGroundLayout? layout = engine.ResolveGroundLayout(crosser);
 
-        // Climbing down the runway: invisible to the on-final test, a runway user all the same (7110.65 §3-7-2.a.7.1).
+        // Climbing down the runway: invisible to the on-final test, a runway user all the same (7110.65 §3-7-2.g.1).
         AircraftState goingAround = AiTestFixture.TickUntil(engine, "N2FL", ac => RunwayOccupancy.IsWithinPavement(ac.Position, pavement), 240);
         Assert.False(goingAround.IsOnGround);
         Assert.InRange(goingAround.Altitude - pavement.AirportElevationFt, 0, RunwayCrossingGate.OverRunwayMaxAglFt);

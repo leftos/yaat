@@ -216,7 +216,7 @@ public class SameRunwayArrivalProtectionTests
     [Fact]
     public void TailClearance_PastTheBarAddsTime()
     {
-        // AIM 2-3-4.a.1 / AIM 4-3-20.b: an aircraft exiting is not clear until all parts of it have crossed the
+        // AIM 2-3-5.a.1 / AIM 4-3-21.b: an aircraft exiting is not clear until all parts of it have crossed the
         // holding position marking, so the vacate runs half a fuselage length past the hold-short node — the same
         // virtual target RunwayExitPhase taxis to.
         double tail = SameRunwayArrivalProtection.TailClearanceNm("B738");

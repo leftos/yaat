@@ -29,18 +29,18 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (a) same identical tracks and any turn at a waypoint must be limited to less than 45 degrees; or
     - (b) same tracks with no turns permitted that reduce required separation during the ITP.
 
-      NOTE-
-
-      Same identical tracks are where the angular difference is zero degrees.
+      > NOTE-
+      >
+      > Same identical tracks are where the angular difference is zero degrees.
   - 5. Speed or route change clearance must not be issued to the ITP aircraft until the ITP climb or descent is completed;
   - 6. The altitude difference between the ITP aircraft and any reference aircraft must be 2000 ft or less;
   - 7. Instructions to amend speed, altitude or route must not be issued to any reference aircraft until the ITP climb or descent is completed;
   - 8. The maximum closing speed between the ITP aircraft and each reference aircraft must be Mach 0.06; and
   - 9. The ITP aircraft must not be a reference aircraft in another ITP clearance.
 
-    NOTE-
-
-    ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
+    > NOTE-
+    >
+    > ATOP is designed to check for the above criteria prior to allowing the minima to be provided.
 - c. Minima based on distance using Automatic Dependent Surveillance - Contract (ADS-C):
   - 1. Apply the minima as specified in [TBL 8-9-1](chap08_sec09.md), ADS-C Criteria, between aircraft on the same track within airspace designated for Required Navigation Performance (RNP), provided:
     - (a) Direct controller/pilot communication via voice or Controller Pilot Data Link Communications (CPDLC) is established, and
@@ -62,9 +62,9 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
     - (a) An ADS-C position report on at least one of the aircraft has been received beyond the passing point, and
     - (b) The aircraft have passed each other by the applicable separation minimum.
 
-      NOTE-
-
-      ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
+      > NOTE-
+      >
+      > ATOP has been designed to check for the above criteria prior to allowing the minima to be provided.
   - 3. When an ADS-C periodic or waypoint change event report is overdue by *3 minutes*, the controller must take action to obtain an ADS-C report.
   - 4. If no report is received within *6 minutes* of the time the original report was due, the controller must take action to apply another form of separation.
   - 5. Aircraft on the same track may be cleared to climb or descend through the level of another aircraft provided:
@@ -90,9 +90,9 @@ In accordance with [Chapter 8](chap08_sec01.md), Offshore/Oceanic Procedures, [S
   - 2. Distance verification must be obtained from each aircraft at least every *24 minutes* to verify that separation is maintained.
   - 3. If an aircraft fails to report its position within *3 minutes* after the expected time, the controller must take action to establish communication. If communication is not established within *8 minutes* after the time the report should have been received, the controller must take action to apply another form of separation.
 
-    NOTE-
-
-    When same track aircraft are at, or are expected to reduce to, the minima, speed control techniques should be applied in order to maintain the required separation.
+    > NOTE-
+    >
+    > When same track aircraft are at, or are expected to reduce to, the minima, speed control techniques should be applied in order to maintain the required separation.
 
 #### 8-9-4. LATERAL SEPARATION
 

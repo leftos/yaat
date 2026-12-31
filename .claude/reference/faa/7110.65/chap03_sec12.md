@@ -26,9 +26,9 @@ Separate a departing aircraft from a preceding departing or arriving aircraft us
     Sea Lane Departure Operations
 - b. A preceding landing aircraft has taxied out of the sea lane.
 
-  NOTE-
-
-  Due to the absence of braking capability, caution should be exercised when instructing a float plane to hold a position as the aircraft will continue to move because of prop generated thrust. Therefore, clearance to line up and wait should be followed by takeoff or other clearance as soon as is practical.
+  > NOTE-
+  >
+  > Due to the absence of braking capability, caution should be exercised when instructing a float plane to hold a position as the aircraft will continue to move because of prop generated thrust. Therefore, clearance to line up and wait should be followed by takeoff or other clearance as soon as is practical.
 
 #### 3-12-3. ARRIVAL SEPARATION
 

@@ -21,9 +21,9 @@ In addition to other uses specified herein, terminal automation may be used for 
 - c. Handoff.
 - d. Altitude information.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [5-2-21](chap05_sec02.md), Altitude Filters.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [5-2-21](chap05_sec02.md), Altitude Filters.
 - e. Coordination.
 - f. Ground speed.
 - g. Identification.
@@ -32,9 +32,9 @@ In addition to other uses specified herein, terminal automation may be used for 
 
 Use terminal automation systems as follows:
 
-NOTE-
-
-Locally developed procedures, operating instructions, and training material are required because of differences in equipment capability. Such locally developed procedures must be supplemental to those contained in this section and must be designed to make maximum use of the STARS equipment.
+> NOTE-
+>
+> Locally developed procedures, operating instructions, and training material are required because of differences in equipment capability. Such locally developed procedures must be supplemental to those contained in this section and must be designed to make maximum use of the STARS equipment.
 
 - a. Inform all appropriate positions before terminating or reinstating use of the terminal automation system at a control position. When terminating the use of terminal automation systems, all pertinent flight data of that position must be transferred or terminated.
 - b. Inform other interfaced facilities of scheduled and unscheduled shutdowns.
@@ -53,30 +53,30 @@ Locally developed procedures, operating instructions, and training material are 
 - c. Information displayed must be in accordance with national orders and specified in local directives.
 - d. During outages of the ASR that supports an ASDE system where MLAT is inoperative or is not present, the tower position(s) responsible for aircraft on approach to the airport must enable the ADS-B indicator on the tower display workstation(s) (TDW(s)).
 
-  NOTE-
+  > NOTE-
+  >
+  > The ADS-B indicator will only display if the TDW is operating in Fused Display Mode.
 
-  The ADS-B indicator will only display if the TDW is operating in Fused Display Mode.
 
-
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [3-1-9](chap03_sec01.md), Use of Tower Radar Displays.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [3-1-9](chap03_sec01.md), Use of Tower Radar Displays.
 
 #### 5-14-6. CA/MCI
 
 - a. When a CA or MCI alert is displayed, evaluate the reason for the alert without delay and take appropriate action.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [2-1-6](chap02_sec01.md), Safety Alert.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [2-1-6](chap02_sec01.md), Safety Alert.
 - b. If another controller is involved in the alert, initiate coordination to ensure an effective course of action. Coordination is not required when immediate action is dictated.
 - c. Suppressing/Inhibiting CA/MCI alert.
   - 1. The suppress function may be used to suppress the display of a specific CA/MCI alert.
   - 2. The inhibit function must only be used to inhibit the display of CA for aircraft routinely engaged in operations where approved separation criteria do not apply.
 
-    NOTE-
-
-    Examples of operations where approved separation criteria do not apply are ADC practice intercept operations and air shows.
+    > NOTE-
+    >
+    > Examples of operations where approved separation criteria do not apply are ADC practice intercept operations and air shows.
   - 3. Computer entry of a message suppressing a CA/MCI alert constitutes acknowledgment for the alert and signifies that appropriate action has or will be taken.
   - 4. CA/MCI alert may not be suppressed or inhibited at or for another control position without being coordinated.
 
@@ -84,10 +84,10 @@ Locally developed procedures, operating instructions, and training material are 
 
 - a. Inhibit MSAW processing of VFR aircraft and aircraft that cancel instrument flight rules (IFR) flight plans unless the pilot specifically requests otherwise.
 
-  REFERENCE-
-
-  FAA Order JO 7110.65, Para [10-2-7](chap10_sec02.md), VFR Aircraft in Weather Difficulty.
-  FAA Order JO 7110.65, Para [10-2-8](chap10_sec02.md), Radar Assistance to VFR Aircraft in Weather Difficulty.
+  > REFERENCE-
+  >
+  > FAA Order JO 7110.65, Para [10-2-7](chap10_sec02.md), VFR Aircraft in Weather Difficulty.
+  > FAA Order JO 7110.65, Para [10-2-8](chap10_sec02.md), Radar Assistance to VFR Aircraft in Weather Difficulty.
 - b. A low altitude alert may be suppressed from the control position. Computer entry of the suppress message constitutes an acknowledgment for the alert and indicates that appropriate action has or will be taken.
 
 #### 5-14-8. TRACK SUSPEND FUNCTION

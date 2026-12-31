@@ -24,14 +24,14 @@ The procedures listed below must be applied and contained in a facility SOP when
 - 7. A point of contact is made available to enable the controlling agency to verify schedules, and coordinate access for emergencies, weather diversions, etc.
 - 8. An ATC facility may be designated as the using agency for joint-use areas when that facility has been granted priority for use of the airspace in a joint-use letter of procedure or letter of agreement.
 
-  NOTE-
+  > NOTE-
+  >
+  > Not every SAA has a using agency as defined in FAA Order JO 7400.2.
 
-  Not every SAA has a using agency as defined in FAA Order JO 7400.2.
 
-
-  REFERENCE-
-
-  FAA Order JO 7400.2, Para 21-1-11, Using Agency.
+  > REFERENCE-
+  >
+  > FAA Order JO 7400.2, Para 21-1-11, Using Agency.
 - 9. **PRECAUTIONS**
   - a. Unless clearance of nonparticipating aircraft in/through/adjacent to an active prohibited/restricted/warning area/MOA/ATCAA/stationary ALTRV is provided for in a Letter of Agreement or Letter of Procedure, any clearance issued to a nonparticipating aircraft must ensure separation from these SAAs by the appropriate minima specified in paragraph [9-3-2](chap09_sec03.md).
   - b. The specialist receiving a request for a route deviation in the vicinity of an active SAA cannot issue a clearance into the active SAA airspace, unless the provisions of paragraph [9-3-4](chap09_sec03.md) of this handbook are applied. The FAA has no jurisdictional authority over the use of non-joint use prohibited/restricted/warning area airspace; therefore, clearance cannot be issued for flight therein without appropriate approval.

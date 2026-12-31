@@ -244,7 +244,7 @@ public sealed record CifpTransition(string Name, IReadOnlyList<CifpLeg> Legs)
     /// True when the transition contains no course-reversal legs (PI/HM/HF/HA), i.e. it
     /// delivers the aircraft to the inbound segment without requiring a procedure turn or
     /// hold-in-lieu. Equivalent to a "NoPT" feeder route depicted on FAA charts: when an
-    /// aircraft enters via a NoPT transition, AIM 5-4-9.1 exempts it from the procedure
+    /// aircraft enters via a NoPT transition, AIM 5-4-9 exempts it from the procedure
     /// turn even when one is published for the approach.
     /// </summary>
     public bool IsNoPt =>

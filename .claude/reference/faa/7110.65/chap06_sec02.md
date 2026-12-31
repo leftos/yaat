@@ -8,10 +8,10 @@
 
 Separate aircraft that will fly courses diverging by 45 degrees or more after departing the same or adjacent airports by use of one of the following minima:
 
-NOTE-
-
-- 1. *Consider known aircraft performance characteristics when applying initial separation to successive departing aircraft.*
-- 2. *When one or both of the departure surfaces is a helipad or vertipad, use the takeoff course as a reference, comparable to the centerline of a runway, and the helipad/vertipad center as the threshold.*
+> NOTE-
+>
+> - 1. *Consider known aircraft performance characteristics when applying initial separation to successive departing aircraft.*
+> - 2. *When one or both of the departure surfaces is a helipad or vertipad, use the takeoff course as a reference, comparable to the centerline of a runway, and the helipad/vertipad center as the threshold.*
 
 - a. When aircraft will fly diverging courses:
   - 1. Immediately after takeoff - *1 minute* until courses diverge. (See FIG 6-2-1.)

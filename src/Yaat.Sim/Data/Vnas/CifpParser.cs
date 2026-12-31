@@ -150,7 +150,7 @@ public static class CifpParser
         ['Y'] = "MLS",
     };
 
-    // Hold-in-lieu path terminators per AIM 5-4-9.1.5
+    // Hold-in-lieu path terminators per AIM 5-4-9.e
     private static readonly HashSet<string> HoldInLieuTerminators = ["HA", "HF", "HM"];
 
     /// <summary>
@@ -1217,7 +1217,7 @@ public static class CifpParser
     /// Records the landing threshold elevation of an airport runway record's end.
     ///
     /// This is the elevation of each runway END, which is what a glidepath is referenced to (AIM
-    /// 5-4-5.b.3 measures the TCH above the threshold). The vNAS nav data carries only one elevation per
+    /// 5-4-5.m.5(c) measures the TCH above the threshold). The vNAS nav data carries only one elevation per
     /// airport, so without this a sloped runway's two ends both read field elevation: KASE 15 is 7,680 ft
     /// and 33 is 7,820 ft against a 7,838 ft field. Every threshold sits at or below field elevation,
     /// which is the definition of the latter — a useful sanity check on the column offsets.

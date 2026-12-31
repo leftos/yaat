@@ -432,7 +432,7 @@ A general-aviation arrival whose pool is empty picks nothing and never falls bac
 adds only that position's id to `AircraftState.AiInitialContactPositionIds` (`PilotAnsweringPosition.MarkInitialContact`
 / `HasInitialContact`), so a departure handled by AI Ground and AI Local still makes its airborne check-in with a
 student radar position — the same rule scripted clearances follow (`IsScenarioScripted`) — and an aircraft that called
-AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1.1: each new
+AI Oakland Ground still makes a fresh call to AI San Francisco Local on final at SFO (AIM 4-2-3.a.1: each new
 facility or controller is a new initial contact). The radar-side proactive calls (`TickAirborneCheckIn`,
 `TickArrivalApproachRequest`, `TickAirspaceBoundaryRespect`) stay student-only until AI radar positions exist, with
 one guard added for the mixed case: `TickAirborneCheckIn` skips aircraft inside the tower's arrival side

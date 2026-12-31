@@ -7,7 +7,7 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// <see cref="RunwayLandability.IsLandable"/>: a runway end is landable when its landing distance available (LDA, AIM
-/// 4-3-6.d.3(d)) is at least 1.15 times the type's landing distance (14 CFR 121.195(d)'s factor), with no wind, surface or
+/// 4-3-6.d.2(a)(4)) is at least 1.15 times the type's landing distance (14 CFR 121.195(d)'s factor), with no wind, surface or
 /// elevation correction; a type with no figure, a helicopter and a ground vehicle always count as landable. Every case is
 /// measured against the committed navigation data and aircraft profiles.
 /// </summary>
