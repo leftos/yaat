@@ -261,16 +261,59 @@ public class HoldFlyoutTests
         Assert.Equal("Hold north of SUNOL on the 184 course inbound", panel.Caption.Text);
     }
 
-    /// <summary>HOLDP resolves no fix-radial-distance, so the fix box refuses one as it does an unknown fix.</summary>
+    /// <summary>The course into <paramref name="frd"/>'s point from <paramref name="from"/>, by the modelled declination at the point.</summary>
+    private static string FrdCourse(LatLon from, string frd)
+    {
+        LatLon point = Assert.IsType<LatLon>(FrdResolver.Resolve(frd, NavigationDatabase.Instance));
+        return HoldFlyout.Three(
+            HeadingFlyout.WholeHeading(GeoMath.BearingTo(point, from) + 180 - MagneticDeclination.GetDeclination(point.Lat, point.Lon))
+        );
+    }
+
+    /// <summary>HOLDP resolves a full fix-radial-distance, so the fix box lists and sends one, on the course from the aircraft.</summary>
     [AvaloniaFact]
-    public void Pattern_BoxRefusesAnFrd()
+    public void Pattern_BoxTakesAnFrd()
     {
         var host = new RecordingMenuHost("");
         HoldPatternFlyoutPanel panel = Open(FixValueFlyoutHarness.Routed(), host);
 
         panel.Box.Text = "sunol090010";
+        Assert.Equal("SUNOL090010", panel.MatchRows[0].Fix);
+        Assert.False(panel.BoxError.IsVisible);
         panel.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
+        string expected = $"HOLDP SUNOL090010 {FrdCourse(FixValueFlyoutHarness.OakVor(), "SUNOL090010")} 1M R";
+        Assert.Equal([(FixValueFlyoutHarness.Callsign, expected, FixValueFlyoutHarness.Initials)], host.Sent);
+        Assert.True(CommandParser.Parse(expected).IsSuccess);
+    }
+
+    /// <summary>A fix-radial-distance further down the live route takes the route leg into it, as a fix does.</summary>
+    [AvaloniaFact]
+    public void DefaultCourse_FrdDownTheRoute_IsTheRouteLeg()
+    {
+        FakeMenuAircraft aircraft = FixValueFlyoutHarness.Routed() with { NavigationRoute = ["SUNOL", "OAK106035"] };
+
+        int course = Assert.NotNull(HoldFlyout.DefaultCourse(aircraft, "OAK106035"));
+
+        Assert.Equal(FrdCourse(Position("SUNOL"), "OAK106035"), HoldFlyout.Three(course));
+        Assert.NotEqual(FrdCourse(FixValueFlyoutHarness.OakVor(), "OAK106035"), HoldFlyout.Three(course));
+    }
+
+    /// <summary>The box refuses what HOLDP refuses: an unknown anchor, a radial with no distance, an anchor with no radials.</summary>
+    [AvaloniaTheory]
+    [InlineData("zzqqx090010")]
+    [InlineData("sunol090")]
+    [InlineData("vcv090010")]
+    public void Pattern_BoxRefusesWhatHoldpRefuses(string text)
+    {
+        var host = new RecordingMenuHost("");
+        HoldPatternFlyoutPanel panel = Open(FixValueFlyoutHarness.Routed(), host);
+
+        panel.Box.Text = text;
+        panel.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+
+        FixResolutionContext typed = FixResolutionContext.None with { ChecksNavaidCapability = true };
+        Assert.False(CommandParser.ParseCompound($"HOLDP {text} 184 1M R", ctx: typed).IsSuccess);
         Assert.Null(panel.BoxCommand);
         Assert.True(panel.BoxError.IsVisible);
         Assert.Equal(DirectToFlyout.UnknownFix, panel.BoxError.Text);

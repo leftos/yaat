@@ -27,8 +27,7 @@ namespace Yaat.Client.ContextMenus;
 /// for the entries that open a host surface or act on the surface — the Warp flyout, the flight-plan editor, route and
 /// push-route drawing, and the ground's hold-short, follow, give-way, push-back-to and preset-taxi submenus over the
 /// choices the host answers (the pushback faces are flat items of a companion helper, <see cref="BuildPushbackFaces"/>),
-/// and so is the delayed spawn's Change spawn
-/// delay submenu (<see cref="BuildSpawnDelay"/>), whose free-text box closes the menu it sits in; and the Cleared for
+/// and so is the delayed spawn's Change spawn delay submenu (<see cref="BuildSpawnDelay"/>), whose free-text box closes its menu; and the Cleared for
 /// takeoff submenu is the same on every view: the default clearance and runway heading, the VFR departure instructions
 /// when the aircraft and the controller's VFR-for-IFR setting allow them, and a free-text item last. A pattern entry is a leaf naming the
 /// assigned runway, else a runway picker, else free text, and each pattern maneuver applies only on the legs it fits.
@@ -380,6 +379,7 @@ public static class MenuCatalog
             (ac, context) => AtPointAirborne(ac, context) && IsNavigatingToFix(ac, context),
             (_, point, context, host) => BuildPointFrd(point, "Append direct to", "ADCT", context, host)
         ),
+        PointEntry(MenuIds.PointHoldPattern, "Hold at point…", AtPointAirborne, PointHoldFlyout.Build),
         PointEntry(
             MenuIds.PointHoldLeft,
             "Left 360s",

@@ -12,6 +12,8 @@
 - An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
 - When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
 - PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
+- The map menu's "Hold at {point}…" opens a flyout with course, legs, turns and a drawing, and sends a real holding pattern.
+- HOLDP takes a fix-radial-distance, as in HOLDP OAK106035 286 1M R.
 
 ### Changed
 

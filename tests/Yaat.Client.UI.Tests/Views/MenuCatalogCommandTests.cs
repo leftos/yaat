@@ -231,11 +231,11 @@ public class MenuCatalogCommandTests
         MenuIds.AskPilotCustom,
         // Scratchpad… opens the Scratchpad flyout; the Scratchpad tests below type in its box row and click its Clear rows.
         MenuIds.DataBlockScratchpad,
-        // The point entries build only for a point click (MenuClick.Point set), which this table's context never has;
-        // PointMenuTests builds them through AircraftMenuBuilder and clicks their items there.
+        // The point entries build only for a point click, which this table's context never has; PointMenuTests clicks them.
         MenuIds.PointFlyHeading,
         MenuIds.PointDirectTo,
         MenuIds.PointAppendDirectTo,
+        MenuIds.PointHoldPattern,
         MenuIds.PointHoldLeft,
         MenuIds.PointHoldRight,
         MenuIds.PointTaxiHere,

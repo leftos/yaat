@@ -68,6 +68,7 @@ public static class MenuCategories
             MenuIds.PointFlyHeading,
             MenuIds.PointDirectTo,
             MenuIds.PointAppendDirectTo,
+            MenuIds.PointHoldPattern,
             MenuIds.PointHoldLeft,
             MenuIds.PointHoldRight,
             MenuIds.PointTaxiHere,

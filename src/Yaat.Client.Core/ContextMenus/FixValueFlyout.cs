@@ -15,7 +15,7 @@ namespace Yaat.Client.ContextMenus;
 /// The Cross fix and Depart fix flyouts, each a fix list with the value its command needs in boxes under the fix box. Cross
 /// fix: the Cross at toggle (At / At or above <c>A</c> / At or below <c>B</c>, opening on At), the Altitude box and the
 /// optional Speed box, sending <c>CFIX SPAMY A110 250</c>. Depart fix: the Heading box, sending <c>DEPART SPAMY 200</c>.
-/// The fix box takes a fix's own name only (the parser resolves no fix-radial-distance for these verbs). The list is the
+/// The fix box takes a fix's own name only (the parser resolves no fix-radial-distance for these two verbs). The list is the
 /// aircraft's route (<see cref="IMenuAircraft.RouteFixNames"/>) as rows with distance, magnetic bearing, ● on the next fix and
 /// passed fixes greyed in place, then as you type every other matching fix nearest first; each row shows the whole command it
 /// sends with the boxes' values. A row click, or Enter, with a required box empty or a box holding no value sends nothing: it
@@ -192,7 +192,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
             aircraft,
             Box,
             "Route · next ●",
-            new FixListBehaviour(RowCommand, _ => [], row => SendOrAskAsync(row.Fix), InABox, OnBoxEnterAsync)
+            new FixListBehaviour(RowCommand, prefix => FrdRows(prefix), row => SendOrAskAsync(row.Fix), InABox, OnBoxEnterAsync)
         );
         AddHandler(KeyDownEvent, _fixes.OnKeyDown, RoutingStrategies.Tunnel);
     }
@@ -213,7 +213,7 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
     public TextBlock Caption { get; } = new TextBlock() { Margin = new Thickness(11, 2, 11, 2), IsVisible = false }.UseBody();
 
     /// <summary>The fix Enter in a box sends for: the outlined row's, else the typed fix; null while the box names none.</summary>
-    public string? BoxFix => OutlinedRow?.Fix ?? FixValueFlyout.TypedFix(Box.Text ?? "");
+    public string? BoxFix => OutlinedRow?.Fix ?? TypedFix(Box.Text ?? "");
 
     /// <summary>The command Enter in a box sends now; null while there is no fix or a value is missing.</summary>
     public string? BoxCommand => (BoxFix is { } fix) ? CommandFor(fix) : null;
@@ -358,6 +358,12 @@ public abstract class FixValueFlyoutPanel : StackPanel, IFlyoutPanel
         TakeoffFlyout.KeepClicksInside(box);
         return box;
     }
+
+    /// <summary>The fix the fix box's <paramref name="text"/> names for the verb; a fix's own name only unless the verb takes more.</summary>
+    protected virtual string? TypedFix(string text) => FixValueFlyout.TypedFix(text);
+
+    /// <summary>The list row of a typed fix-radial-distance, where the verb takes one; none by default.</summary>
+    protected virtual IReadOnlyList<string> FrdRows(string prefix) => [];
 
     /// <summary>The verb's value boxes, top to bottom.</summary>
     protected abstract IReadOnlyList<TextBox> ValueBoxes();

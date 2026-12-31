@@ -5,6 +5,8 @@ OAK106035 · 8 nm, bearing 129 from the aircraft [disabled]
 Fly heading 130 alias:FH
 FH 130 · right turn, 23° [disabled]
 Direct to OAK106035 alias:DCT
+Hold at OAK106035… alias:HOLDP
+  hold at point flyout
 Left 360s at OAK106035 alias:HFIXL
 Right 360s at OAK106035 alias:HFIXR
 ---

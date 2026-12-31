@@ -305,12 +305,11 @@ internal static partial class ApproachCommandParser
             return PR.Fail("HOLDP requires fix name, inbound course, and direction/leg");
         }
 
-        NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = tokens[0].ToUpperInvariant();
-        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
+        ((double Lat, double Lon)? pos, string refusal) = HoldPoint.Resolve(NavigationDatabase.Instance, fixName, ctx);
         if (pos is null)
         {
-            return PR.Fail($"fix '{fixName}' not found");
+            return PR.Fail(refusal);
         }
 
         if (!TryParseInboundCourse(tokens[1], out int inboundCourse))

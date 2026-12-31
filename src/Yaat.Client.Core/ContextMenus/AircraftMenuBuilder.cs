@@ -145,6 +145,7 @@ public static class AircraftMenuBuilder
         MenuIds.PointFlyHeading,
         MenuIds.PointDirectTo,
         MenuIds.PointAppendDirectTo,
+        MenuIds.PointHoldPattern,
         MenuIds.PointHoldLeft,
         MenuIds.PointHoldRight,
         MenuIds.PointTaxiHere,
@@ -158,9 +159,9 @@ public static class AircraftMenuBuilder
     /// (<see cref="SharedMenuGroups.AddPointHeader"/>), the strip of the point items that apply and a separator
     /// (<see cref="AddPointStrip"/>), then the point items by the aircraft's predicates, then the view section after a
     /// separator. On a radar point with an airborne aircraft (<see cref="OffersRadarIcons"/>) the strip holds Fly heading,
-    /// Direct to, the two holds and Warp here, and the text items are Fly heading, with its turn row under it
+    /// Direct to, the hold, the two 360s and Warp here, and the text items are Fly heading, with its turn row under it
     /// (<see cref="AddFlyHeadingTurn"/>), and Append direct to. Otherwise the strip holds the ground point items and the
-    /// text items are: airborne, Fly heading, Direct to, Append direct to and the two holds; at a taxi node, Taxi here,
+    /// text items are: airborne, Fly heading, Direct to, Append direct to, the hold and the 360s; at a taxi node, Taxi here,
     /// Push to and Custom taxi…; on a runway surface, Taxi to runway — then Warp here after a separator. With the icons off
     /// (<see cref="MenuContext.ShowQuickCommandIcons"/>) there is no strip, and the radar point's icons become text rows
     /// (<see cref="AddRadarPointRows"/>).
@@ -258,14 +259,15 @@ public static class AircraftMenuBuilder
         MenuIds.PointFlyHeading,
         MenuIds.PointDirectTo,
         MenuIds.PointAppendDirectTo,
+        MenuIds.PointHoldPattern,
         MenuIds.PointHoldLeft,
         MenuIds.PointHoldRight,
     ];
 
     /// <summary>
     /// The radar point menu with the icons off (<see cref="MenuContext.ShowQuickCommandIcons"/>), every strip item a text row:
-    /// Fly heading with its turn row under it (<see cref="AddFlyHeadingTurn"/>), Direct to, Append direct to and the two
-    /// holds, each where its predicate allows it, then Warp here after a separator when it builds.
+    /// Fly heading with its turn row under it (<see cref="AddFlyHeadingTurn"/>), Direct to, Append direct to, the hold
+    /// and the two 360s, each where its predicate allows it, then Warp here after a separator when it builds.
     /// </summary>
     private static void AddRadarPointRows(ItemCollection items, IMenuAircraft aircraft, MenuPoint point, MenuContext context, IMenuHost host)
     {
@@ -336,6 +338,7 @@ public static class AircraftMenuBuilder
     [
         MenuIds.PointFlyHeading,
         MenuIds.PointDirectTo,
+        MenuIds.PointHoldPattern,
         MenuIds.PointHoldLeft,
         MenuIds.PointHoldRight,
         MenuIds.PointWarpHere,

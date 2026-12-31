@@ -538,7 +538,7 @@ The restriction covers only codes YAAT chooses on its own. `SQ {code}` still mak
 | Descend via, except maintain speed until fix | `DVXM 250 SUNOL` | — | — |
 | Climb via | `CVIA` | — | — |
 | Depart fix | `DEPART SUNOL 270` | `DEP`, `D` | — |
-| Holding pattern | `HOLDP SUNOL 180 1M R` / `HOLDP SUNOL 180 R EFC 1530` | `HOLD` (with args) | Optional `EFC HHMM` or `EFC +minutes` states the expect-further-clearance time ([details](#holding-patterns)) |
+| Holding pattern | `HOLDP SUNOL 180 1M R` / `HOLDP SUNOL 180 R EFC 1530` | `HOLD` (with args) | The fix may be an FRD (`OAK106035`). Optional `EFC HHMM` or `EFC +minutes` states the expect-further-clearance time ([details](#holding-patterns)) |
 | Expect approach | `EAPP I28R` / `EAPP VIS28R` | `EXPECT` | `VIS28R` expects a visual approach to runway 28R |
 | Follow traffic | `FOLLOW UAL456` / `FOLLOW` | `FOL` | Needs `RTIS` first. Callsign optional — bare `FOLLOW` defaults to last in-sight traffic. Keeps the follower's approach, same-runway landing clearance, or go-around/closed-traffic climb; refused when the traffic is not ahead, departing, going around, on the ground, inbound elsewhere, landing another runway, or a super ([refusals](#follow-refusals)) |
 | Follow traffic (forced) | `FOLLOWF UAL456` / `FOLLOWF` | `FOLF` | RPO-only; folds `RTISF` in, no prior `RTIS` needed, otherwise exactly `FOLLOW` (same refusals). Bare form follows a pending/last-called `RTIS` traffic |
@@ -2326,10 +2326,13 @@ This applies only on final — departures, go-arounds, and missed approaches cli
 | `HOLDP SUNOL 090 5 L` | Hold at SUNOL, 090° inbound, 5nm legs, left turns |
 | `HOLDP SUNOL 184 R` | Hold at SUNOL, 184° inbound, right turns, standard legs (1 minute at or below 14,000 ft, 1.5 minutes above) |
 | `HOLD SUNOL 180 1M R` | Same as HOLDP (parser detects holding pattern from arguments) |
-| `HOLDP SUNOL 180 1M R EFC 1530` | The same hold, with expect further clearance at 1530Z |
-| `HOLDP SUNOL 180 R EFC +15` | The same hold, with expect further clearance 15 minutes from now |
+| `HOLDP OAK106035 286 1M R` | Hold at the point 35 nm from OAK on its 106 radial |
+| `HOLDP SUNOL 180 1M R EFC 1530` | The hold at SUNOL, with expect further clearance at 1530Z |
+| `HOLDP SUNOL 180 R EFC +15` | The hold at SUNOL, with expect further clearance 15 minutes from now |
 
 Hold format: `HOLDP {fix} {inbound_course} {leg_length} {L/R}` (three-token form: `HOLDP {fix} {inbound_course} {L/R|leg_length}`; direction defaults to right turns per 7110.65). Leg length ending in `M` is minutes; plain number is nautical miles. Legs are plain decimals read the same in every locale (`1.5M`); an exponent (`1e1`), a sign (`-1`) and `INFINITY` are refused. The inbound course is 001-360 (360 is north); `000` is refused.
+
+The fix may be a full [fix-radial-distance](#fix-radial-distance-frd) (`OAK106035`). A fix's own name always wins, even one that looks like an FRD. A radial with no distance (`OAK106`) and an unknown anchor are "not found"; an anchor that gives no radial or no distance is refused by name ("WVI is a DME and cannot define a fix-radial-distance"). `HOLDP` takes no latitude and longitude.
 
 The optional EFC pair `EFC HHMM` or `EFC +minutes` may follow the fix anywhere among the other arguments, in any case. `HHMM` is four digits, 0000-2359 with minutes under 60; `+minutes` is 1-99 and is converted to a Zulu time against the sim session clock when the hold is dispatched (a hold queued behind a condition converts when the block is issued, a `WAIT`-delayed hold when it fires). The EFC is refused when malformed (`invalid EFC '{v}': EFC must be HHMM (0000-2359) or +minutes (1-99)`), when it has no time (`EFC needs a time`) or when given twice (`duplicate EFC`). The result and the pilot readback then add "expect further clearance 1515" (spoken digit by digit); with no EFC the readback is unchanged. The pilot does not leave the hold at the EFC on its own: the hold ends only by a command, as before. `HPP`, `HFIX` and the 360s holds take no EFC, and the EFC is not shown as an ERAM hold annotation. The recording keeps the typed form (`EFC +15` or `EFC 1530`), so a replay converts a relative time again.
 
