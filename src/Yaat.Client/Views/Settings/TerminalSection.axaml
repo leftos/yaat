@@ -16,7 +16,7 @@
       </WrapPanel>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Terminal History" FontWeight="SemiBold" />
+          <TextBlock Text="Terminal history" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <CheckBox Content="Clear the terminal when a scenario loads or restarts" IsChecked="{Binding ClearTerminalOnScenarioLoad}" />
             <TextBlock
@@ -34,7 +34,7 @@
           <StackPanel Spacing="4">
             <CheckBox Content="Play a sound for SAY and pilot speech" IsChecked="{Binding SoundCueSayEnabled}" />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
-              <TextBlock Text="SAY sound:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
+              <TextBlock Text="SAY sound" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
               <ComboBox ItemsSource="{Binding SoundCueSayChoices}" SelectedIndex="{Binding SelectedSoundCueSayIndex}" Width="220">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:SoundCueChoice">
@@ -42,18 +42,18 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <Button Content="Play" Command="{Binding PreviewSoundCueSayCommand}" ToolTip.Tip="Plays the chosen SAY sound at the cue volume." />
+              <Button Content="Play" Command="{Binding PreviewSoundCueSayCommand}" />
               <Button
-                Content="Choose file..."
+                Content="Choose file…"
                 Command="{Binding ChooseSoundCueSayFileCommand}"
                 ToolTip.Tip="Picks a WAV file of your own for the SAY sound."
               />
             </StackPanel>
           </StackPanel>
           <StackPanel Spacing="4">
-            <CheckBox Content="Play a sound for WRN" IsChecked="{Binding SoundCueWarningEnabled}" />
+            <CheckBox Content="Play a sound for warnings (WRN)" IsChecked="{Binding SoundCueWarningEnabled}" />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0">
-              <TextBlock Text="WRN sound:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
+              <TextBlock Text="WRN sound" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="90" />
               <ComboBox ItemsSource="{Binding SoundCueWarningChoices}" SelectedIndex="{Binding SelectedSoundCueWarningIndex}" Width="220">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:SoundCueChoice">
@@ -61,16 +61,16 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <Button Content="Play" Command="{Binding PreviewSoundCueWarningCommand}" ToolTip.Tip="Plays the chosen WRN sound at the cue volume." />
+              <Button Content="Play" Command="{Binding PreviewSoundCueWarningCommand}" />
               <Button
-                Content="Choose file..."
+                Content="Choose file…"
                 Command="{Binding ChooseSoundCueWarningFileCommand}"
                 ToolTip.Tip="Picks a WAV file of your own for the WRN sound."
               />
             </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="Cue volume:" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
+            <TextBlock Text="Sound volume" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}" />
             <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="False" Value="{Binding SoundCueVolume}" Width="220" />
             <TextBlock
               Text="{Binding SoundCueVolume, StringFormat='{}{0}%'}"
@@ -80,7 +80,7 @@
             />
           </StackPanel>
           <TextBlock
-            Text="SAY sounds only when the transmission is not spoken aloud."
+            Text="The SAY sound plays only when the transmission is not spoken aloud."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
@@ -89,10 +89,10 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Terminal Channels" FontWeight="SemiBold" />
+          <TextBlock Text="Terminal colors" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Command:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Command" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalCommandColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -101,7 +101,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Response:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Response" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalResponseColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -110,7 +110,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="System:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="System" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalSystemColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -119,7 +119,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="SAY (controller):" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="SAY (controller)" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalSayColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -128,7 +128,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Pilot Speech:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Pilot speech" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalPilotSpeechColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -137,7 +137,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Warning:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Warning (WRN)" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalWarningColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -146,7 +146,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Error:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Error" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalErrorColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -155,7 +155,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Chat:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Chat" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalChatColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -164,7 +164,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="vTDLS (PDC):" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="vTDLS (PDC)" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalTdlsColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -173,7 +173,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Flight strips:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Flight strips" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding TerminalStripColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -182,7 +182,7 @@
               />
             </StackPanel>
             <TextBlock
-              Text="Foreground colors per terminal channel. Pilot Speech is sim-initiated transmissions in RPO mode; SAY is controller-issued SAY-class verbs; vTDLS is the ACARS-style PDC delivery line; Flight strips is strip-command echoes and feedback. Applied settings take effect in the live terminal immediately."
+              Text="SAY: what you send with a SAY command. Pilot speech: reports pilots make on their own in RPO mode. vTDLS: PDC deliveries. Flight strips: strip commands and their results."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"

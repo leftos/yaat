@@ -59,7 +59,7 @@ public static class ViewSettingsCopyCatalog
     public const string LayoutColumnsKey = "layout.columns";
 
     /// <summary>The label of the primary Scope's pop-out row.</summary>
-    public const string ScopeViewLabel = "Radar view";
+    public const string ScopeViewLabel = "Radar";
 
     /// <summary>The label of the extra Scope windows' row.</summary>
     public const string ExtraScopeWindowsLabel = "Extra Radar windows";
@@ -214,7 +214,7 @@ public static class ViewSettingsCopyCatalog
         {
             Key = "ground.filters",
             Label = "Hold-short / parking / spot filters",
-            Describe = s => $"HS:{Filter(s.ShowHoldShort)} Pk:{Filter(s.ShowParking)} Sp:{Filter(s.ShowSpot)}",
+            Describe = s => $"Hold short {Filter(s.ShowHoldShort)} · Parking {Filter(s.ShowParking)} · Spots {Filter(s.ShowSpot)}",
             AreEqual = (a, b) => a.ShowHoldShort == b.ShowHoldShort && a.ShowParking == b.ShowParking && a.ShowSpot == b.ShowSpot,
             Copy = (src, tgt) =>
             {
@@ -329,7 +329,7 @@ public static class ViewSettingsCopyCatalog
 
         int columns = layout.ColumnOrder?.Count ?? 0;
         int hidden = layout.HiddenColumns?.Count ?? 0;
-        return ((columns == 0) && (hidden == 0)) ? "custom" : $"{columns} cols, {hidden} hidden";
+        return ((columns == 0) && (hidden == 0)) ? "custom" : $"{columns} {(columns == 1 ? "column" : "columns")}, {hidden} hidden";
     }
 
     private static bool GridEqual(SavedGridLayout? a, SavedGridLayout? b)

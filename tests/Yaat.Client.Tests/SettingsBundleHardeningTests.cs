@@ -55,8 +55,8 @@ public sealed class SettingsBundleHardeningTests : IDisposable
     [InlineData("terminalFontSize", "24", true)]
     [InlineData("terminalFontSize", "25", false)]
     [InlineData("speechSampleCacheMaxMb", "4096", false)]
-    [InlineData("tpaConeHalfAngleDegrees", "30.0", true)]
-    [InlineData("tpaConeHalfAngleDegrees", "30.5", false)]
+    [InlineData("scrollSensitivity", "1.0", true)]
+    [InlineData("scrollSensitivity", "1.5", false)]
     [InlineData("vfrCommandsForIfr", "\"All\"", true)]
     [InlineData("vfrCommandsForIfr", "\"2\"", false)]
     [InlineData("vfrCommandsForIfr", "\"Sometimes\"", false)]
@@ -79,7 +79,7 @@ public sealed class SettingsBundleHardeningTests : IDisposable
             ["groundTaxiwayColor"] = "not-a-colour",
             ["speechSampleCacheMaxMb"] = 4096,
             ["terminalFontSize"] = 99,
-            ["tpaConeHalfAngleDegrees"] = 45.0,
+            ["scrollSensitivity"] = 45.0,
             ["vfrCommandsForIfr"] = "Sometimes",
         };
 
@@ -90,15 +90,18 @@ public sealed class SettingsBundleHardeningTests : IDisposable
         Assert.Equal(before, preferences.ExportBundlePreferences().ToJsonString());
     }
 
-    [Fact]
-    public void PreferencesImport_IgnoresTheRemovedAlwaysOnTopKey()
+    [Theory]
+    [InlineData("alwaysOnTopKey", "\"Ctrl+Shift+T\"")]
+    [InlineData("tpaConeHalfAngleDegrees", "6.5")]
+    [InlineData("signatureHelpPlacement", "\"Below\"")]
+    public void PreferencesImport_IgnoresARemovedKey(string key, string json)
     {
         var preferences = new UserPreferences();
 
-        PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["alwaysOnTopKey"] = "Ctrl+Shift+T" });
+        PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { [key] = JsonNode.Parse(json) });
 
         Assert.Empty(result.AppliedKeys);
-        Assert.Equal(["alwaysOnTopKey"], result.IgnoredKeys);
+        Assert.Equal([key], result.IgnoredKeys);
     }
 
     [Fact]

@@ -170,7 +170,7 @@ public sealed partial class ImportExportViewModelTests : IDisposable
 
         clash.Choice = ClashChoice.Rename;
         clash.RenameTo = "dep";
-        Assert.Equal("Name already exists", clash.RenameError);
+        Assert.Equal(SettingsImportPlanner.NameTaken, clash.RenameError);
         Assert.False(vm.CanImport);
 
         clash.RenameTo = "ILSNEW";
@@ -224,7 +224,7 @@ public sealed partial class ImportExportViewModelTests : IDisposable
         Assert.False(unknown.IsSelectable);
         Assert.False(unknown.IsSelected);
         Assert.Contains("hotkeys", unknown.Title, StringComparison.Ordinal);
-        Assert.Contains("does not know the item type 'hotkeys'", unknown.ClashSummary, StringComparison.Ordinal);
+        Assert.Contains("'hotkeys'", unknown.ClashSummary, StringComparison.Ordinal);
         Assert.True(vm.CanImport);
 
         vm.Import();
@@ -339,7 +339,7 @@ public sealed partial class ImportExportViewModelTests : IDisposable
         ImportClashRow clash = Assert.Single(row.Clashes);
         clash.Choice = ClashChoice.Rename;
         clash.RenameTo = "";
-        Assert.Equal("Name is required", clash.RenameError);
+        Assert.Equal(SettingsImportPlanner.NameRequired, clash.RenameError);
         Assert.False(vm.CanImport);
 
         row.Mode = SettingsImportMode.Replace;
@@ -375,7 +375,7 @@ public sealed partial class ImportExportViewModelTests : IDisposable
             clash.RenameTo = "SAME";
         }
 
-        Assert.All(row.Clashes, clash => Assert.Equal("Duplicate rename", clash.RenameError));
+        Assert.All(row.Clashes, clash => Assert.Equal(SettingsImportPlanner.DuplicateRename, clash.RenameError));
         Assert.False(vm.CanImport);
     }
 

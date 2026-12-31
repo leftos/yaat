@@ -18,25 +18,19 @@
       </WrapPanel>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Ground Display" FontWeight="SemiBold" />
+          <TextBlock Text="Datablocks and taxi routes" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <CheckBox Content="Start with all datablocks hidden" IsChecked="{Binding GroundHideDataBlocksByDefault}" />
             <TextBlock
-              Text="When enabled, aircraft datablocks on the ground view are hidden by default. Use right-click > Display > Show datablock or middle-click to reveal individual datablocks."
+              Text="To show one, middle-click the aircraft or use right-click › Display › Show datablock."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <CheckBox Content="Show taxi route when hovering an aircraft" IsChecked="{Binding GroundShowTaxiRouteOnHover}" />
-            <TextBlock
-              Text="When enabled, moving the mouse over an aircraft on the ground view temporarily draws its taxi route. On by default."
-              TextWrapping="Wrap"
-              Foreground="{DynamicResource SubtleTextBrush}"
-              FontSize="{DynamicResource UiFontSizeSmall}"
-            />
             <CheckBox Content="Show all taxiing aircraft's routes" IsChecked="{Binding GroundShowAllTaxiRoutes}" />
             <TextBlock
-              Text="When enabled, every taxiing aircraft's route is drawn on the ground view by default. Use right-click > Display > Taxi route > Always hide to opt an individual aircraft out."
+              Text="To hide one aircraft's route, use right-click › Display › Taxi route › Always hide."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
@@ -46,10 +40,10 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Ground View" FontWeight="SemiBold" />
+          <TextBlock Text="Colors" FontWeight="SemiBold" />
           <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Background Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Background color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundBackgroundColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -58,7 +52,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Taxiway Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Taxiway color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundTaxiwayColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -67,7 +61,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Taxiway Label Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Taxiway label color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundTaxiLabelColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -76,7 +70,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="RAMP Edge Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Ramp lane color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundRampEdgeColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -85,7 +79,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Hold Short Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Hold short color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundHoldShortColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -94,7 +88,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Runway Fill Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Runway fill color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundRunwayFillColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -103,7 +97,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Runway Outline Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Runway outline color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundRunwayOutlineColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -112,7 +106,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Aircraft Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Aircraft color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundAircraftColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -121,7 +115,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Datablock Text Color:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Datablock text color" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <ColorPicker
                 Color="{Binding GroundDatablockTextColor, Converter={StaticResource HexColorConverter}}"
                 IsAlphaEnabled="False"
@@ -130,7 +124,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="Brightness:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Brightness" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <Slider Value="{Binding GroundBrightness}" Minimum="10" Maximum="100" Width="200" TickFrequency="10" IsSnapToTickEnabled="True" />
               <TextBlock
                 Text="{Binding GroundBrightness, StringFormat='{}{0}%'}"
@@ -140,15 +134,15 @@
               />
             </StackPanel>
             <TextBlock
-              Text="Brightness scales the opacity of infrastructure elements (taxiways, runways, nodes) while keeping aircraft at full visibility."
+              Text="Dims the taxiways, runways and nodes; aircraft stay at full brightness."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
             />
             <Separator Margin="0,8" />
-            <TextBlock Text="Layer Brightness" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Layer brightness" FontWeight="SemiBold" Margin="0,0,0,4" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Satellite Image:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Satellite image" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <Slider
                 Value="{Binding GroundSatelliteImageBrightness}"
                 Minimum="10"
@@ -165,7 +159,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="Video Map Overlay:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Video map overlay" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <Slider
                 Value="{Binding GroundVideoMapOverlayBrightness}"
                 Minimum="10"
@@ -182,7 +176,7 @@
               />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="YAAT Layout:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="YAAT layout" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <Slider
                 Value="{Binding GroundYaatLayoutBrightness}"
                 Minimum="10"
@@ -199,17 +193,17 @@
               />
             </StackPanel>
             <TextBlock
-              Text="Adjust opacity for each ground view layer independently. Satellite and video map layers come from vNAS tower cab data."
+              Text="The satellite image and video map come from vNAS tower cab data."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
               Margin="0,4,0,0"
             />
             <Separator Margin="0,8" />
-            <TextBlock Text="Airport Editor Imagery" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Airport Editor imagery" FontWeight="SemiBold" Margin="0,0,0,4" />
             <CheckBox Content="Show imagery under the Airport Editor's map" IsChecked="{Binding AirportEditorShowImagery}" />
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-              <TextBlock Text="Imagery Brightness:" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Imagery brightness" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <Slider
                 Value="{Binding AirportEditorImageryBrightness}"
                 Minimum="0"
@@ -226,16 +220,16 @@
               />
             </StackPanel>
             <TextBlock
-              Text="The Airport Editor draws the airport's vNAS tower cab image under its map. The editor's Imagery button sets the same toggle."
+              Text="The airport's vNAS tower cab image. The editor's Imagery button is the same switch."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
               Margin="0,4,0,0"
             />
             <Separator Margin="0,8" />
-            <TextBlock Text="Airport Editor Snapping" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Airport Editor snapping" FontWeight="SemiBold" Margin="0,0,0,4" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Snap distance (ft):" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
+              <TextBlock Text="Snap distance (ft)" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Width="160" />
               <NumericUpDown Value="{Binding AirportEditorSnapThresholdFt}" Minimum="0" Maximum="100" Increment="1" FormatString="0" Width="120" />
             </StackPanel>
             <CheckBox Content="Snap to taxiway vertices" IsChecked="{Binding AirportEditorSnapTaxiwayVertices}" Margin="0,4,0,0" />
@@ -253,7 +247,7 @@
             <Separator Margin="0,8" />
             <TextBlock Text="Sidecar checkout folder" FontWeight="SemiBold" Margin="0,0,0,4" />
             <TextBlock
-              Text="Where the Airport Editor's Write sidecar writes airport sidecars: a YAAT source checkout. An edit there reaches a hosted server only once it is merged into YAAT and released."
+              Text="The YAAT source checkout (a clone of the yaat repository) the Airport Editor's Write sidecar writes to. A change there reaches a hosted server only once it is merged into YAAT and released."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"
@@ -261,7 +255,7 @@
             />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBox Text="{Binding SidecarCheckoutFolder}" PlaceholderText="A clone of the yaat repository" Width="380" />
-              <Button Content="Browse..." x:Name="BrowseSidecarCheckoutFolderButton" />
+              <Button Content="Browse…" x:Name="BrowseSidecarCheckoutFolderButton" />
               <Button Content="Clear" x:Name="ClearSidecarCheckoutFolderButton" />
             </StackPanel>
             <TextBlock

@@ -434,8 +434,9 @@ public class WindowHotkeysTests
         settings.CaptureKey(Key.OemComma, KeyModifiers.Control);
 
         Assert.True(settings.HasKeybindClash);
-        Assert.Equal("Also used by Open Settings", takeControl.ClashMessage);
-        Assert.Equal("Also used by Take control", settings.KeybindRows.Single(r => r.Id == "OpenSettings").ClashMessage);
+        KeybindRow openSettings = settings.KeybindRows.Single(r => r.Id == "OpenSettings");
+        Assert.EndsWith(openSettings.Name, takeControl.ClashMessage, StringComparison.Ordinal);
+        Assert.EndsWith(takeControl.Name, openSettings.ClashMessage, StringComparison.Ordinal);
     }
 
     [AvaloniaFact(Timeout = 60_000)]

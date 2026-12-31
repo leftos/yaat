@@ -166,8 +166,14 @@ public sealed class SettingsBundleClashTests : IDisposable
         IReadOnlyList<RenameError> errors = SettingsImportPlanner.ValidateRenames(plan);
 
         Assert.Equal(
-            ["AA: Name is required", "BB: Invalid macro name", "CC: Name already exists", "EE: Duplicate rename", "FF: Duplicate rename"],
-            errors.Select(e => $"{e.Clash.IncomingName}: {e.Message}")
+            [
+                ("AA", SettingsImportPlanner.NameRequired),
+                ("BB", SettingsImportPlanner.InvalidMacroName),
+                ("CC", SettingsImportPlanner.NameTaken),
+                ("EE", SettingsImportPlanner.DuplicateRename),
+                ("FF", SettingsImportPlanner.DuplicateRename),
+            ],
+            errors.Select(e => (e.Clash.IncomingName, e.Message))
         );
         Assert.Throws<InvalidOperationException>(() => SettingsImportPlanner.Apply(plan, target));
         Assert.Equal(6, target.MacroList.Count);
@@ -185,7 +191,7 @@ public sealed class SettingsBundleClashTests : IDisposable
 
         RenameError error = Assert.Single(SettingsImportPlanner.ValidateRenames(plan));
 
-        Assert.Equal("Name already exists", error.Message);
+        Assert.Equal(SettingsImportPlanner.NameTaken, error.Message);
     }
 
     [Fact]
@@ -272,9 +278,9 @@ public sealed class SettingsBundleClashTests : IDisposable
         plan.Clashes[1].Choice = ClashChoice.Skip;
         plan.Clashes[2].Choice = ClashChoice.Rename;
         plan.Clashes[2].RenameTo = "BAD NAME";
-        Assert.Equal("Invalid pref set name", Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
+        Assert.Equal(SettingsImportPlanner.InvalidPrefSetName, Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
         plan.Clashes[2].RenameTo = "sr-night";
-        Assert.Equal("Name already exists", Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
+        Assert.Equal(SettingsImportPlanner.NameTaken, Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
         plan.Clashes[2].RenameTo = "wx-new";
         Assert.Empty(SettingsImportPlanner.ValidateRenames(plan));
 

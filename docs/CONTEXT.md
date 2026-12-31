@@ -1168,7 +1168,7 @@ ERAM's toggles that re-admit targets, histories and limited data blocks the alti
 The small text beside an ERAM full data block's target giving the track's distance to its CRR group's point, in the group's colour, placed by CRC's RdbOrientation table.
 
 **Realistic text (Radar)**:
-A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR (an ERAM block's **Font size** steps up from the ERAM size); chosen per kind in Settings > Appearance > Scope text, so a Mixed Radar can draw one kind realistic and the other compact.
+A Scope kind's datablock text drawn in Terminus Bold at CRC's text size for it (`ScopeTextStyle.Realistic`; STARS 0-6, ERAM 0-4), in fixed glyph cells and with CRC's row pitches, ignoring CHAR (an ERAM block's **Font size** steps up from the ERAM size); chosen per kind in Settings › Appearance › Radar datablock text, so a Mixed Radar can draw one kind realistic and the other compact.
 
 **Response Area (RA)**:
 ERAM's message area above the MCA; in Radar on ERAM and Mixed an empty box above the MCA, kept for readouts.
@@ -1453,7 +1453,7 @@ An incoming named entry (a macro, a favorite set, a layout) that matches an exis
 The Aircraft list column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
 
 **Room-only setting**:
-A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the Session settings panel or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
+A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the Session settings panel or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Set in the room, not here" card (USER_GUIDE.md "Scenario defaults").
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
 **Route-fix alias**:
@@ -1463,7 +1463,7 @@ A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fi
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).
 
 **Session settings**:
-The gear flyout on the command input that shows and changes the room's live session settings for every RPO in it; Settings › Scenario defaults holds the user's defaults that a scenario load sends to it (docs/client-settings-and-menus.md).
+The panel the gear on the command input opens, which shows and changes the room's live session settings for every RPO in it; Settings › Scenario defaults holds the user's defaults that a scenario load sends to it (docs/client-settings-and-menus.md).
 
 **Settings bundle**:
 A `.yaat-settings.zip` holding a `manifest.json` and one file per item type (preferences, macros, command verbs, favorites, grid layout, layouts), each in its single-item format; the Import / Export hub reads and writes it. Preferences travel only by an allowlist of Settings-section keys, each validated on import.
@@ -1473,7 +1473,7 @@ _Avoid_: settings backup, profile (a layout is not a bundle)
 Report traffic in sight… in a solo session: the student types the advisory as they would say it (clock, miles, direction, type, altitude, or a pattern or reporting-point form) and Enter sends the structured `RTIS`; its ghost is the grey hint under the box naming the next part, its Builder sets the same call by part, and no row sends anything (docs/client-context-menus.md).
 
 **Solo advisory settings**:
-The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo training and a session copy in the Session settings panel that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
+The two client-only solo settings, "Pre-fill traffic advisories" (True values or Left for the student) and "Live advisory check" (grade the student's advisory as they type): a default in Settings › Scenario defaults › Solo pacing and advisories and a session copy in the Session settings panel that never leaves the client and reseeds from the default on a room change or a scenario or recording load (docs/client-settings-and-menus.md). Not the load prompt's **Pre-fill**.
 
 **Sound cue**:
 A short sound the terminal plays for a live SAY or WRN entry (Settings › Terminal › Sounds): the SAY cue also covers RPO pilot-speech lines and stays silent only when the pilot voice speaks the line (voice on, volume above 0, the line `Voiced`), in a solo session a pilot line off the student's frequency plays none, and the same cue within 500 ms plays once (docs/client-settings-and-menus.md).

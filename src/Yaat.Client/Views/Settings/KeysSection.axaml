@@ -12,7 +12,12 @@
       </WrapPanel>
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Text="Keybinds" FontWeight="SemiBold" />
+          <TextBlock
+            Text="Click a key, then press the new one."
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource SubtleTextBrush}"
+            FontSize="{DynamicResource UiFontSizeSmall}"
+          />
           <!-- One row per configurable key, from SettingsViewModel's keybind list. A combo another row or a fixed
                chord (Ctrl+M) already uses is kept and named here; OK and Apply stay disabled until it clears. -->
           <ItemsControl ItemsSource="{Binding KeysSectionKeybindRows}">
@@ -25,21 +30,14 @@
               <DataTemplate x:DataType="vm:KeybindRow">
                 <StackPanel Spacing="4">
                   <TextBlock Text="{Binding Label}" Foreground="{DynamicResource SubtleTextBrush}" />
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button
-                      Classes="key-capture"
-                      Content="{Binding Display}"
-                      Width="160"
-                      HorizontalContentAlignment="Center"
-                      Command="{Binding StartCaptureCommand}"
-                    />
-                    <TextBlock
-                      Text="(click, then press a key combo)"
-                      Foreground="{DynamicResource SubtleTextBrush}"
-                      FontSize="{DynamicResource UiFontSizeSmall}"
-                      VerticalAlignment="Center"
-                    />
-                  </StackPanel>
+                  <Button
+                    Classes="key-capture"
+                    Content="{Binding Display}"
+                    Width="160"
+                    HorizontalAlignment="Left"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding StartCaptureCommand}"
+                  />
                   <TextBlock
                     Text="{Binding CaptureHint}"
                     IsVisible="{Binding CaptureHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

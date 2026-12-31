@@ -333,7 +333,6 @@ public partial class SettingsViewModel
             Field("showConflictAlerts", vm => vm.ShowConflictAlerts, (vm, v) => vm.ShowConflictAlerts = v),
             Field("showTypeMismatchHints", vm => vm.ShowTypeMismatchHints, (vm, v) => vm.ShowTypeMismatchHints = v),
             Field("showAtpa", vm => vm.ShowAtpa, (vm, v) => vm.ShowAtpa = v),
-            Field("tpaConeHalfAngleDegrees", vm => vm.TpaConeHalfAngleDegrees, (vm, v) => vm.TpaConeHalfAngleDegrees = v),
             Field("scrollSensitivity", vm => vm.ScrollSensitivityPercent / 100.0, (vm, v) => vm.ScrollSensitivityPercent = v * 100.0),
             Field("mvaHintDefaultGnd", vm => vm.MvaHintDefaultGnd, (vm, v) => vm.MvaHintDefaultGnd = v),
             Field("mvaHintDefaultTwr", vm => vm.MvaHintDefaultTwr, (vm, v) => vm.MvaHintDefaultTwr = v),
@@ -401,11 +400,6 @@ public partial class SettingsViewModel
             Field("airportEditorSnapParking", vm => vm.AirportEditorSnapParking, (vm, v) => vm.AirportEditorSnapParking = v),
             Field("airportEditorSnapSpot", vm => vm.AirportEditorSnapSpot, (vm, v) => vm.AirportEditorSnapSpot = v),
             Field("airportEditorSnapHelipad", vm => vm.AirportEditorSnapHelipad, (vm, v) => vm.AirportEditorSnapHelipad = v),
-            Field(
-                "signatureHelpPlacement",
-                vm => vm.SelectedSignatureHelpPlacementIndex == 1 ? "Below" : "Above",
-                (vm, v) => vm.SelectedSignatureHelpPlacementIndex = v == "Below" ? 1 : 0
-            ),
             Field("autoExpandSuggestionOnEnter", vm => vm.AutoExpandSuggestionOnEnter, (vm, v) => vm.AutoExpandSuggestionOnEnter = v),
             Field("stripsZoomPercent", vm => vm.StripsZoomPercent, (vm, v) => vm.StripsZoomPercent = v),
             Field("tdlsZoomPercent", vm => vm.TdlsZoomPercent, (vm, v) => vm.TdlsZoomPercent = v),

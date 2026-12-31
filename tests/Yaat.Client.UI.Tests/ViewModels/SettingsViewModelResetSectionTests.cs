@@ -118,13 +118,13 @@ public class SettingsViewModelResetSectionTests
             SettingsSectionId.Radar,
             vm =>
             {
-                vm.TpaConeHalfAngleDegrees = 6.0;
+                vm.ScrollSensitivityPercent = 50.0;
                 vm.SelectedColor = "#123456";
                 vm.AssignmentTintEnabled = true;
                 vm.OtherRpoTintEnabled = true;
             },
-            vm => (vm.TpaConeHalfAngleDegrees, vm.SelectedColor, vm.AssignmentTintEnabled, vm.OtherRpoTintEnabled),
-            p => (p.TpaConeHalfAngleDegrees, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
+            vm => (vm.ScrollSensitivityPercent, vm.SelectedColor, vm.AssignmentTintEnabled, vm.OtherRpoTintEnabled),
+            p => (p.ScrollSensitivity * 100.0, p.SelectedColor, p.AssignmentTintEnabled, p.OtherRpoTintEnabled)
         );
 
     [AvaloniaFact(Timeout = 60_000)]
@@ -182,13 +182,9 @@ public class SettingsViewModelResetSectionTests
     public void CommandInput_ResetsItsSettings() =>
         AssertResetsToDefault(
             SettingsSectionId.CommandInput,
-            vm =>
-            {
-                vm.AutoExpandSuggestionOnEnter = false;
-                vm.SelectedSignatureHelpPlacementIndex = 1;
-            },
-            vm => (vm.AutoExpandSuggestionOnEnter, vm.SelectedSignatureHelpPlacementIndex),
-            p => (p.AutoExpandSuggestionOnEnter, p.SignatureHelpPlacement == "Below" ? 1 : 0)
+            vm => vm.AutoExpandSuggestionOnEnter = false,
+            vm => vm.AutoExpandSuggestionOnEnter,
+            p => p.AutoExpandSuggestionOnEnter
         );
 
     [AvaloniaFact(Timeout = 60_000)]

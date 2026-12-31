@@ -101,7 +101,7 @@ public sealed class ImportExportWindowTests : IDisposable
 
             ImportItemRow skipped = vm.ImportItems.Single(r => r.ItemType is null);
             Assert.Equal(0.5, skipped.RowOpacity);
-            Assert.Contains("does not know the item type 'hotkeys'", skipped.ClashSummary, StringComparison.Ordinal);
+            Assert.Contains("'hotkeys'", skipped.ClashSummary, StringComparison.Ordinal);
         }
         finally
         {

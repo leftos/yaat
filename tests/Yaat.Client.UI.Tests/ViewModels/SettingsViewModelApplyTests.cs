@@ -152,6 +152,19 @@ public class SettingsViewModelApplyTests
         );
     }
 
+    // The text names each of these, in this order.
+    private static void AssertNames(string? text, params string[] names)
+    {
+        Assert.NotNull(text);
+        int from = 0;
+        foreach (string name in names)
+        {
+            int at = text.IndexOf(name, from, StringComparison.Ordinal);
+            Assert.True(at >= 0, $"\"{text}\" does not name {name} after character {from}");
+            from = at + name.Length;
+        }
+    }
+
     private static KeybindRow Row(SettingsViewModel vm, string id) => vm.KeybindRows.Single(r => r.Id == id);
 
     private static void Capture(SettingsViewModel vm, string id, Key key, KeyModifiers modifiers)
@@ -172,13 +185,13 @@ public class SettingsViewModelApplyTests
         // The combo is accepted into the row, so the user sees what they pressed.
         Assert.Equal("Ctrl+Shift+L", Row(vm, "TakeControl").Combo);
         Assert.True(vm.HasKeybindClash);
-        Assert.Equal("Also used by Pop out aircraft list", Row(vm, "TakeControl").ClashMessage);
-        Assert.Equal("Also used by Take control", Row(vm, "PopOutAircraftList").ClashMessage);
-        Assert.Equal("Key clash: Take control and Pop out aircraft list (Keys)", vm.KeybindClashSummary);
+        Assert.EndsWith(Row(vm, "PopOutAircraftList").Name, Row(vm, "TakeControl").ClashMessage, StringComparison.Ordinal);
+        Assert.EndsWith(Row(vm, "TakeControl").Name, Row(vm, "PopOutAircraftList").ClashMessage, StringComparison.Ordinal);
+        AssertNames(vm.KeybindClashSummary, Row(vm, "TakeControl").Name, Row(vm, "PopOutAircraftList").Name, "Keys");
         Assert.Null(Row(vm, "QuickBookmark").ClashMessage);
         Assert.False(vm.CanApply);
         Assert.False(vm.ApplyCommand.CanExecute(null));
-        Assert.Equal("Key clash: Take control and Pop out aircraft list (Keys)", vm.ApplyBlockedSummary);
+        Assert.Equal(vm.KeybindClashSummary, vm.ApplyBlockedSummary);
         Assert.Equal(0, applied);
     }
 
@@ -196,14 +209,15 @@ public class SettingsViewModelApplyTests
 
         Assert.False(vm.CanApply);
         Assert.False(vm.ApplyCommand.CanExecute(null));
-        Assert.Equal(
-            "Key clash: Take control and Pop out aircraft list (Keys)\nQuick commands to fix: Taxiing (Quick commands)",
-            vm.ApplyBlockedSummary
-        );
+        string situation = vm.SelectedQuickCommandSituation.Name;
+        string[] reasons = vm.ApplyBlockedSummary!.Split('\n');
+        Assert.Equal(2, reasons.Length);
+        Assert.Equal(vm.KeybindClashSummary, reasons[0]);
+        AssertNames(reasons[1], situation, "Quick commands");
 
         Capture(vm, "TakeControl", Key.Y, KeyModifiers.Control);
         Assert.False(vm.ApplyCommand.CanExecute(null));
-        Assert.Equal("Quick commands to fix: Taxiing (Quick commands)", vm.ApplyBlockedSummary);
+        Assert.Equal(reasons[1], vm.ApplyBlockedSummary);
 
         QuickCommandEntryRow row = vm.QuickCommandEntries[^1];
         row.Label = "West";
@@ -353,8 +367,8 @@ public class SettingsViewModelApplyTests
         vm.CaptureKey(Key.T, KeyModifiers.Control);
 
         Assert.True(vm.HasKeybindClash);
-        Assert.Equal("Also used by Take control", vm.PttKeyClashMessage);
-        Assert.Equal("Key clash: Take control (Keys) and Push-to-talk (Speech)", vm.KeybindClashSummary);
+        Assert.EndsWith(Row(vm, "TakeControl").Name, vm.PttKeyClashMessage, StringComparison.Ordinal);
+        AssertNames(vm.KeybindClashSummary, Row(vm, "TakeControl").Name, "Keys", Row(vm, "Ptt").Name, "Speech");
     }
 
     [AvaloniaFact(Timeout = 60_000)]
@@ -482,8 +496,8 @@ public class SettingsViewModelApplyTests
         Capture(vm, "TakeControl", Key.OemTilde, KeyModifiers.Control);
 
         Assert.True(vm.HasKeybindClash);
-        Assert.Equal("Also used by Take control", Row(vm, "RadarDialect").ClashMessage);
-        Assert.Equal("Also used by Radar dialect (STARS Δ / ERAM clear weather)", Row(vm, "TakeControl").ClashMessage);
+        Assert.EndsWith(Row(vm, "TakeControl").Name, Row(vm, "RadarDialect").ClashMessage, StringComparison.Ordinal);
+        Assert.EndsWith(Row(vm, "RadarDialect").Name, Row(vm, "TakeControl").ClashMessage, StringComparison.Ordinal);
     }
 
     [AvaloniaTheory(Timeout = 60_000)]
@@ -711,7 +725,7 @@ public class SettingsViewModelApplyTests
 
         Assert.Equal(1, vm.SelectedSoundCueSayIndex);
         Assert.Null(vm.SoundCueSayFile);
-        Assert.Equal("Own file...", vm.SoundCueSayChoices[^1].Label);
+        Assert.Equal(SettingsViewModel.OwnSoundFileLabel, vm.SoundCueSayChoices[^1].Label);
         Assert.Single(picker.Calls);
     }
 

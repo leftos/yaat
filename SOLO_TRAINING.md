@@ -45,7 +45,7 @@ On a YAAT server, creating a room and loading a scenario require a **VATUSA ment
 
 As a student you cannot create a room, load or unload a scenario, join a room you were not pulled into, or kick anyone. The practical consequence is that **your mentor chooses the scenario.** Solo Training is not a self-serve sandbox — it is a training session your facility's staff sets up for you, with the pilot side automated instead of staffed by a human RPO.
 
-Once you are in a room, the **Solo training mode** toggle in the session-settings flyout (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
+Once you are in a room, the **Solo training mode** toggle in Session settings (the gear button next to the command bar) is available to every member, so either of you can turn solo mode on after the scenario loads.
 
 ### The Mentor Does Not Have To Stay
 
@@ -170,9 +170,9 @@ Scenario setup appears only when there is something to choose. A scenario with m
 
 - **Parking call-up interval** - how often parked aircraft make their first ready-to-taxi call.
 - **Arrival generator rate** - what percentage of generated arrivals should spawn.
-- **Pilot go-around probability** - 0–100% chance that each AI aircraft entering final approach spontaneously goes around. Rolls once per approach; default 0 (existing behavior unchanged). Set a global default under **Settings › Scenario defaults**; override per-scenario from the scenario setup dialog or the live session settings flyout (per-scenario value persists either way).
+- **Pilot go-around probability** - 0–100% chance that each AI aircraft entering final approach spontaneously goes around. Rolls once per approach; default 0 (existing behavior unchanged). Set a global default under **Settings › Scenario defaults**; override per-scenario from the scenario setup dialog or the live Session settings (per-scenario value persists either way).
 
-The parking interval and arrival generator rate start from your **Settings › Scenario defaults › Solo training** values and apply to that load only; moving them does not change those defaults. A scenario loaded without the dialog uses the defaults as they are.
+The parking interval and arrival generator rate start from your **Settings › Scenario defaults › Solo pacing and advisories** values and apply to that load only; moving them does not change those defaults. A scenario loaded without the dialog uses the defaults as they are.
 
 Use these as workload controls. A lower parking interval releases parked aircraft faster; a higher interval spaces them out; **Paused** stops new parking call-ups until you raise the interval again. A lower arrival generator rate reduces arrival workload without editing the scenario file. Raise pilot go-around probability to practice handling unexpected aborts.
 

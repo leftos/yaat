@@ -563,7 +563,7 @@ public partial class SettingsViewModel
     private string? QuickCommandErrorSummary()
     {
         List<string> names = [.. QuickCommandSituations.Where(r => r.HasErrors).Select(r => r.Name)];
-        return (names.Count == 0) ? null : $"Quick commands to fix: {string.Join(", ", names)} (Quick commands)";
+        return (names.Count == 0) ? null : $"Fix the custom commands in: {string.Join(", ", names)} (Quick commands)";
     }
 
     // A custom row validates against the staged macros and verbs, so a change to either revalidates every custom row. The

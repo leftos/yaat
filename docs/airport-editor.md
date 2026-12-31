@@ -61,11 +61,11 @@ The Properties panel lists the selection's type, geometry, positions and propert
 
 `SnapEngine` (in `Yaat.Sim`) finds the nearest target within a threshold in feet while drawing, placing or dragging: taxiway vertices, runway vertices, parking positions, spots and helipads, each with its own toggle, and the drawing's own vertices as well.
 
-A magenta crosshair marks the snap target. The threshold (0 to 100 ft, default 10, 0 off) and the five toggles are Settings > Ground > Airport Editor Snapping, carried as `SnapOptions` from `UserPreferences.AirportEditorSnapOptions` and re-read whenever the window is activated.
+A magenta crosshair marks the snap target. The threshold (0 to 100 ft, default 10, 0 off) and the five toggles are Settings > Ground > Airport Editor snapping, carried as `SnapOptions` from `UserPreferences.AirportEditorSnapOptions` and re-read whenever the window is activated.
 
 ## Imagery
 
-The airport's vNAS tower-cab image (the ground view's image and cache) draws under the map, with USGS NAIPPlus tiles where vNAS has none. The toolbar's Imagery toggle and Settings > Ground > Airport Editor Imagery (the show checkbox and a 0-100 brightness) set the same preferences. The download, tile cache and status texts are in client-settings-and-menus.md.
+The airport's vNAS tower-cab image (the ground view's image and cache) draws under the map, with USGS NAIPPlus tiles where vNAS has none. The toolbar's Imagery toggle and Settings > Ground > Airport Editor imagery (the show checkbox and a 0-100 brightness) set the same preferences. The download, tile cache and status texts are in client-settings-and-menus.md.
 
 ## Graph overlay and validation
 

@@ -1025,7 +1025,6 @@ public sealed partial class UserPreferences
     public bool SyncStudentDatablockColors => _data.SyncStudentDatablockColors;
     public bool MarkStudentLimitedDatablocks => _data.MarkStudentLimitedDatablocks;
     public bool SyncStudentLeaderDirection => _data.SyncStudentLeaderDirection;
-    public double TpaConeHalfAngleDegrees => _data.TpaConeHalfAngleDegrees;
     public double ScrollSensitivity => Math.Clamp(_data.ScrollSensitivity, ScrollSensitivityMin, ScrollSensitivityMax);
     public bool AutoClearedToLandGnd => _data.AutoClearedToLandGnd;
     public bool AutoClearedToLandTwr => _data.AutoClearedToLandTwr;
@@ -1475,7 +1474,6 @@ public sealed partial class UserPreferences
     /// <summary>Raised after <see cref="SetTerminalColors"/> persists; subscribers refresh terminal styling.</summary>
     public event Action? TerminalColorsChanged;
 
-    public string SignatureHelpPlacement => _data.SignatureHelpPlacement;
     public bool AutoExpandSuggestionOnEnter => _data.AutoExpandSuggestionOnEnter;
     public int DataGridFontSize => _data.DataGridFontSize;
     public int RadarDatablockFontSize => _data.RadarDatablockFontSize;
@@ -2126,16 +2124,6 @@ public sealed partial class UserPreferences
         Save();
     }
 
-    /// <summary>Min/max instructor TPA Cone half-angle in degrees (CRC-exact 2° up to a legible wedge).</summary>
-    public const double TpaConeHalfAngleMin = 1.0;
-    public const double TpaConeHalfAngleMax = 30.0;
-
-    public void SetTpaConeHalfAngleDegrees(double degrees)
-    {
-        _data.TpaConeHalfAngleDegrees = Math.Clamp(degrees, TpaConeHalfAngleMin, TpaConeHalfAngleMax);
-        Save();
-    }
-
     /// <summary>Min/max scroll-wheel sensitivity (1.0 = current speed, lower = slower — tames Mac trackpad zoom).</summary>
     public const double ScrollSensitivityMin = 0.1;
     public const double ScrollSensitivityMax = 1.0;
@@ -2589,12 +2577,6 @@ public sealed partial class UserPreferences
     public void SetVfrCommandsForIfr(VfrCommandsForIfr mode)
     {
         _data.VfrCommandsForIfr = mode.ToString();
-        Save();
-    }
-
-    public void SetSignatureHelpPlacement(string placement)
-    {
-        _data.SignatureHelpPlacement = placement;
         Save();
     }
 
@@ -3406,7 +3388,6 @@ public sealed partial class UserPreferences
             SyncStudentDatablockColors = GetFieldOr(obj, "syncStudentDatablockColors", true),
             MarkStudentLimitedDatablocks = GetFieldOr(obj, "markStudentLimitedDatablocks", true),
             SyncStudentLeaderDirection = GetFieldOr(obj, "syncStudentLeaderDirection", false),
-            TpaConeHalfAngleDegrees = GetFieldOr(obj, "tpaConeHalfAngleDegrees", 2.0),
             ScrollSensitivity = GetFieldOr(obj, "scrollSensitivity", 1.0),
             AutoClearedToLandGnd = GetFieldOr(obj, "autoClearedToLandGnd", true),
             AutoClearedToLandTwr = GetFieldOr(obj, "autoClearedToLandTwr", false),
@@ -3528,7 +3509,6 @@ public sealed partial class UserPreferences
             TerminalChatColor = GetFieldOr(obj, "terminalChatColor", TerminalColorScheme.DefaultChat),
             TerminalTdlsColor = GetFieldOr(obj, "terminalTdlsColor", TerminalColorScheme.DefaultTdls),
             TerminalStripColor = GetFieldOr(obj, "terminalStripColor", TerminalColorScheme.DefaultStrip),
-            SignatureHelpPlacement = GetFieldOr(obj, "signatureHelpPlacement", "Above"),
             AutoExpandSuggestionOnEnter = GetFieldOr(obj, "autoExpandSuggestionOnEnter", true),
             DataGridFontSize = GetFieldOr(obj, "dataGridFontSize", 12),
             RadarDatablockFontSize = GetFieldOr(obj, "radarDatablockFontSize", 12),
@@ -3916,7 +3896,6 @@ public sealed partial class UserPreferences
         public bool SyncStudentDatablockColors { get; set; } = true;
         public bool MarkStudentLimitedDatablocks { get; set; } = true;
         public bool SyncStudentLeaderDirection { get; set; }
-        public double TpaConeHalfAngleDegrees { get; set; } = 2.0;
         public double ScrollSensitivity { get; set; } = 1.0;
         public bool AutoClearedToLandGnd { get; set; } = true;
         public bool AutoClearedToLandTwr { get; set; }
@@ -4073,7 +4052,6 @@ public sealed partial class UserPreferences
         public string TerminalChatColor { get; set; } = TerminalColorScheme.DefaultChat;
         public string TerminalTdlsColor { get; set; } = TerminalColorScheme.DefaultTdls;
         public string TerminalStripColor { get; set; } = TerminalColorScheme.DefaultStrip;
-        public string SignatureHelpPlacement { get; set; } = "Above";
         public bool AutoExpandSuggestionOnEnter { get; set; } = true;
         public int DataGridFontSize { get; set; } = 12;
         public int RadarDatablockFontSize { get; set; } = 12;

@@ -226,8 +226,8 @@ public sealed partial class SettingsWindow : Window, IDisposable
         _macros.ExportMacrosButton.Click += (_, _) => OpenImportExport([SettingsItemType.Macros], ImportExportTab.Export, selectedMacros: null);
         _macros.ExportSelectedMacrosButton.Click += (_, _) =>
             OpenImportExport([SettingsItemType.Macros], ImportExportTab.Export, selectedMacros: SelectedMacros());
-        _macros.MacroDataGrid.SelectionChanged += (_, _) =>
-            _macros.ExportSelectedMacrosButton.IsEnabled = _macros.MacroDataGrid.SelectedItems.Count > 0;
+        _macros.MacroDataGrid.SelectionChanged += (_, _) => UpdateExportSelectedMacros();
+        UpdateExportSelectedMacros();
         _macros.BrowseCrcAliasDirectoryButton.Click += OnBrowseCrcAliasDirectoryClick;
         _ground.BrowseSidecarCheckoutFolderButton.Click += OnBrowseSidecarCheckoutFolderClick;
         _ground.ClearSidecarCheckoutFolderButton.Click += (_, _) =>
@@ -341,6 +341,14 @@ public sealed partial class SettingsWindow : Window, IDisposable
         {
             this.RestoreAndActivate();
         }
+    }
+
+    // Export of the selected macros needs a selection; while it has none, its tooltip says so.
+    private void UpdateExportSelectedMacros()
+    {
+        bool anySelected = _macros.MacroDataGrid.SelectedItems.Count > 0;
+        _macros.ExportSelectedMacrosButton.IsEnabled = anySelected;
+        ToolTip.SetTip(_macros.ExportSelectedMacrosButton, anySelected ? null : "Select one or more macros first.");
     }
 
     // The macro rows selected in the grid, in grid order, trimmed, without the rows lacking a name or an expansion (as
@@ -656,7 +664,7 @@ public sealed partial class SettingsWindow : Window, IDisposable
             return;
         }
 
-        string? folder = await _filePicker.OpenFolderAsync(new OpenFolderOptions("Select CRC Aliases Folder"));
+        string? folder = await _filePicker.OpenFolderAsync(new OpenFolderOptions("Select the CRC aliases folder"));
         if (folder is not null)
         {
             vm.CrcAliasDirectory = folder;

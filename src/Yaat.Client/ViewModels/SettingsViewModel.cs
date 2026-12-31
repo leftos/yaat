@@ -134,7 +134,7 @@ public sealed record KeybindDescriptor(
 )
 {
     /// <summary>The label its row shows in Settings.</summary>
-    public string Label => $"{Name} key:";
+    public string Label => Name;
 
     /// <summary>True for every key the Keys section lists; push-to-talk shows in the Speech section instead.</summary>
     public bool InKeysSection => Kind != KeybindKind.PushToTalk;
@@ -143,7 +143,7 @@ public sealed record KeybindDescriptor(
 /// <summary>A configurable key's row in Settings: the combo being edited, what its capture button shows, and its clash.</summary>
 public sealed partial class KeybindRow : ObservableObject
 {
-    public const string CapturePrompt = "Press a key combo...";
+    public const string CapturePrompt = "Press the new key…";
 
     private string _combo;
 
@@ -604,9 +604,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private int _groundYaatLayoutBrightness = 100;
 
     [ObservableProperty]
-    private int _selectedSignatureHelpPlacementIndex;
-
-    [ObservableProperty]
     private int _selectedRendererModeIndex;
 
     [ObservableProperty]
@@ -662,10 +659,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Whether the "ERAM size" box is editable: only while ERAM text is realistic.</summary>
     public bool IsEramScopeTextSizeEnabled => SelectedEramScopeTextStyleIndex == (int)ScopeTextStyle.Realistic;
 
-    /// <summary>Instructor TPA Cone half-angle in degrees (2° = CRC-exact needle; larger = wider wedge).</summary>
-    [ObservableProperty]
-    private double _tpaConeHalfAngleDegrees;
-
     /// <summary>Scroll-wheel/zoom sensitivity as a percentage (100 = current speed; lower slows trackpad scroll).</summary>
     [ObservableProperty]
     private double _scrollSensitivityPercent;
@@ -688,15 +681,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _stripsZoomPercent;
 
-    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The STARS DCB's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _starsDcbScalePercent;
 
-    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The ERAM Master Toolbar's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _eramToolbarScalePercent;
 
-    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar Scale).</summary>
+    /// <summary>The classic YAAT Scope bar's scale, percent (Settings › Radar › Toolbar scale).</summary>
     [ObservableProperty]
     private int _scopeBarScalePercent;
 
@@ -723,7 +716,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Resolved alias folder for the current override, shown under the Settings field.</summary>
     public string CrcAliasDirectoryHint =>
         CrcAliasStore.ResolveDirectory(string.IsNullOrWhiteSpace(CrcAliasDirectory) ? null : CrcAliasDirectory)
-        ?? "No CRC installation detected — aliases are unavailable";
+        ?? "CRC was not found, so aliases are off. Use Browse to pick the folder with your alias files.";
 
     /// <summary>The YAAT source checkout the Airport Editor's Write sidecar writes into; blank for none.</summary>
     [ObservableProperty]
@@ -734,8 +727,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private string _sidecarCheckoutFolderHint = SidecarCheckoutNoneHint;
 
     /// <summary>The hint when no checkout folder is chosen.</summary>
-    public const string SidecarCheckoutNoneHint =
-        "No folder chosen. The Airport Editor's Write sidecar writes airport sidecars into a YAAT source checkout (a clone of the yaat repository).";
+    public const string SidecarCheckoutNoneHint = "No folder chosen.";
 
     /// <summary>The hint when the chosen folder is a YAAT source checkout.</summary>
     public const string SidecarCheckoutValidHint = "A YAAT source checkout: Write sidecar writes under src/Yaat.Sim/Data/ARTCCs.";
@@ -913,8 +905,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public const string DefaultAudioDeviceLabel = "(System default)";
 
-    public static IReadOnlyList<string> AutoDeleteOptions { get; } = ["Use Scenario Setting", "Never", "On Landing", "On Parking"];
-    public static IReadOnlyList<string> SignatureHelpPlacementOptions { get; } = ["Above", "Below"];
+    // In the order of AutoDeleteModes.Ordered; the session settings panel offers this same list.
+    public static IReadOnlyList<string> AutoDeleteOptions { get; } = ["Use the scenario's setting", "Never", "On landing", "On parking"];
 
     // Order must match the AppThemeMode enum (Dark, Light, System) — SelectedAppThemeIndex maps directly to the enum value.
     public static IReadOnlyList<string> AppThemeOptions { get; } = ["Dark", "Light", "Match system"];
@@ -932,8 +924,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     // Order must match the VfrCommandsForIfr enum (None, EnterFinalOnly, All) —
     // SelectedVfrCommandsForIfrIndex maps directly to the enum value.
-    public static IReadOnlyList<string> VfrCommandsForIfrOptions { get; } =
-    ["Never — require CIFR first", "Enter final (EF) only", "All VFR commands"];
+    public static IReadOnlyList<string> VfrCommandsForIfrOptions { get; } = ["None: issue CIFR first", "Enter final (EF) only", "All VFR commands"];
 
     // Indexed by the SoloAdvisoryPrefill value, so SelectedSoloAdvisoryPrefillIndex maps directly to the enum.
     public static IReadOnlyList<string> SoloAdvisoryPrefillOptions => SoloAdvisoryPrefillLabels.Options;
@@ -1187,7 +1178,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _airportEditorSnapHelipad = _preferences.AirportEditorSnapHelipad;
         _groundVideoMapOverlayBrightness = _preferences.GroundVideoMapOverlayBrightness;
         _groundYaatLayoutBrightness = _preferences.GroundYaatLayoutBrightness;
-        _selectedSignatureHelpPlacementIndex = _preferences.SignatureHelpPlacement == "Below" ? 1 : 0;
         _selectedRendererModeIndex = (int)_preferences.RendererMode;
         _selectedAppThemeIndex = (int)_preferences.AppTheme;
         _selectedTdlsThemeIndex = (int)_preferences.TdlsTheme;
@@ -1199,7 +1189,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _selectedEramScopeTextStyleIndex = (int)_preferences.EramScopeTextStyle;
         _eramScopeTextSize = _preferences.EramScopeTextSize;
         _radarFlyoutFontSize = _preferences.RadarFlyoutFontSize;
-        _tpaConeHalfAngleDegrees = _preferences.TpaConeHalfAngleDegrees;
         _scrollSensitivityPercent = _preferences.ScrollSensitivity * 100.0;
         _groundDatablockFontSize = _preferences.GroundDatablockFontSize;
         _groundLabelFontSize = _preferences.GroundLabelFontSize;
@@ -1361,7 +1350,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _preferences.SetSyncStudentDatablockColors(SyncStudentDatablockColors);
         _preferences.SetMarkStudentLimitedDatablocks(MarkStudentLimitedDatablocks);
         _preferences.SetSyncStudentLeaderDirection(SyncStudentLeaderDirection);
-        _preferences.SetTpaConeHalfAngleDegrees(TpaConeHalfAngleDegrees);
         _preferences.SetScrollSensitivity(ScrollSensitivityPercent / 100.0);
         _preferences.SetSimulationShortcuts(
             AutoClearedToLandGnd,
@@ -1511,7 +1499,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             _preferences.GroundShowYaatLayout,
             GroundYaatLayoutBrightness
         );
-        _preferences.SetSignatureHelpPlacement(SelectedSignatureHelpPlacementIndex == 1 ? "Below" : "Above");
         _preferences.SetRendererMode((RendererMode)SelectedRendererModeIndex);
         _preferences.SetAppTheme((AppThemeMode)SelectedAppThemeIndex);
         if (TdlsThemeChangedInDialog)
@@ -1697,7 +1684,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         if (compoundResult is null)
         {
-            TestCommandResult = "Unrecognized command";
+            TestCommandResult = "No command matches that. Check the verb in the list above.";
             TestCommandIsError = true;
             return;
         }
@@ -1791,9 +1778,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [
         new(
             "AircraftSelect",
-            "Aircraft select",
-            "Pressing this key in the command input selects the aircraft matching the typed callsign without sending a command.",
-            [],
+            "Select aircraft",
+            "In the command input, selects the aircraft whose callsign you typed, without sending a command.",
+            ["aircraft select"],
             KeybindKind.CommandInputKey,
             p => p.AircraftSelectKey,
             (p, k) => p.SetAircraftSelectKey(k)
@@ -1801,7 +1788,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(
             "FocusInput",
             "Focus command input",
-            "Pressing this key from anywhere in the app puts focus on the command input.",
+            "Works from anywhere in the app.",
             [],
             KeybindKind.CommandInputKey,
             p => p.FocusInputKey,
@@ -1809,18 +1796,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             "TakeControl",
-            "Take control",
-            "Pressing this key combo assigns the selected aircraft to yourself (RPO take control).",
-            [],
+            "Assign self as RPO",
+            "Assigns the selected aircraft to you.",
+            ["take control"],
             KeybindKind.WindowHotkey,
             p => p.TakeControlKey,
             (p, k) => p.SetTakeControlKey(k)
         ),
         new(
             "QuickBookmark",
-            "Quick bookmark",
-            "Pressing this key combo drops an unnamed bookmark on the timeline at the current position.",
-            [],
+            "Add bookmark",
+            "Adds an unnamed bookmark at the current time.",
+            ["quick bookmark"],
             KeybindKind.WindowHotkey,
             p => p.QuickBookmarkKey,
             (p, k) => p.SetQuickBookmarkKey(k)
@@ -1881,8 +1868,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             "FavoritesBar",
-            "Favorites bar",
-            "Shows or hides the favorites bar, from any YAAT window.",
+            "Show or hide favorites bar",
+            "Works from any YAAT window.",
             ["favorites", "favourites"],
             KeybindKind.WindowHotkey,
             p => p.FavoritesBarKey,
@@ -1891,7 +1878,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(
             "OpenSettings",
             "Open Settings",
-            "Opens this Settings window, from any YAAT working window.",
+            "Works from any YAAT window.",
             ["preferences", "options"],
             KeybindKind.WindowHotkey,
             p => p.OpenSettingsKey,
@@ -1899,10 +1886,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ),
         new(
             DialectRowId,
-            "Radar dialect (STARS Δ / ERAM clear weather)",
-            "With the Radar focused, pressing this key types the STARS delta on a STARS Radar and the clear-weather marker on an ERAM one. "
-                + "Left unset, it is the backtick, or Ctrl+backtick while another key here is the backtick.",
-            ["delta", "clear weather", "backtick", "dialect"],
+            "STARS Δ / ERAM clear weather",
+            "While the Radar has the focus, types the delta on a STARS Radar and the clear-weather marker on an ERAM one. "
+                + "Left unset, it is ~, or Ctrl + ~ while another key here is ~.",
+            ["delta", "clear weather", "backtick", "radar dialect"],
             KeybindKind.RadarKey,
             p => p.DialectKey,
             (p, k) => p.SetDialectKey(k)
@@ -2111,7 +2098,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Why OK and Apply are disabled, for their tooltip: the clashing rows grouped by the Settings section that shows
-    /// them, then any fixed chord they take, e.g. "Key clash: Take control and Pop out controllers (Keys)". Null with no clash.
+    /// them, then any fixed chord they take, e.g. "Key clash: Open Settings and Pop out controllers (Keys)". Null with no clash.
     /// </summary>
     [ObservableProperty]
     private string? _keybindClashSummary;
@@ -2128,7 +2115,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         List<string> fixedNames = [.. ClashFixedChords.Where(f => KeybindRows.Any(r => SameChord(f.Chord, r.Combo))).Select(f => f.Name)];
         if (fixedNames.Count > 0)
         {
-            groups.Add($"{JoinNames(fixedNames)} (fixed)");
+            groups.Add($"{JoinNames(fixedNames)} (built in, cannot be changed)");
         }
 
         return (groups.Count == 0) ? null : $"Key clash: {JoinNames(groups)}";
@@ -2369,7 +2356,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         [SettingsSectionId.QuickCommands] =
             "Turns the quick command icons back on and puts every situation's quick commands back to their defaults." + ResetPendingNote,
         [SettingsSectionId.Speech] =
-            "Puts the speech settings back to their defaults. Downloaded models, the CUDA backend, the Piper voice pack and saved samples are kept."
+            "Puts the speech settings back to their defaults. Downloaded models, the CUDA backend, the Piper voice pack and saved recordings "
+            + "are kept."
             + ResetPendingNote,
     };
 
@@ -2481,7 +2469,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         SyncStudentDatablockColors = defaults.SyncStudentDatablockColors;
         MarkStudentLimitedDatablocks = defaults.MarkStudentLimitedDatablocks;
         SyncStudentLeaderDirection = defaults.SyncStudentLeaderDirection;
-        TpaConeHalfAngleDegrees = defaults.TpaConeHalfAngleDegrees;
         ScrollSensitivityPercent = defaults.ScrollSensitivity * 100.0;
         AssignmentTintEnabled = defaults.AssignmentTintEnabled;
         AssignmentTintColor = defaults.AssignmentTintColor;
@@ -2539,11 +2526,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ResetSoundCues(defaults);
     }
 
-    private void ResetCommandInput(UserPreferences defaults)
-    {
-        AutoExpandSuggestionOnEnter = defaults.AutoExpandSuggestionOnEnter;
-        SelectedSignatureHelpPlacementIndex = defaults.SignatureHelpPlacement == "Below" ? 1 : 0;
-    }
+    private void ResetCommandInput(UserPreferences defaults) => AutoExpandSuggestionOnEnter = defaults.AutoExpandSuggestionOnEnter;
 
     private void ResetCommandVerbs(UserPreferences defaults)
     {
@@ -2690,8 +2673,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     partial void OnDataGridFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 
     partial void OnRadarDatablockFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
-
-    partial void OnTpaConeHalfAngleDegreesChanged(double value) => VisualSettingsChanged?.Invoke();
 
     partial void OnRadarFlyoutFontSizeChanged(int value) => VisualSettingsChanged?.Invoke();
 

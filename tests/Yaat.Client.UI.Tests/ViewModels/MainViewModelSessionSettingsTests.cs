@@ -12,6 +12,10 @@ namespace Yaat.Client.UI.Tests.ViewModels;
 
 public class MainViewModelSessionSettingsTests
 {
+    [Fact]
+    public void AutoDeleteChoices_AreTheSameListInSettingsAndInTheSessionPanel() =>
+        Assert.Equal(SettingsViewModel.AutoDeleteOptions, MainViewModel.SessionAutoDeleteOptions);
+
     [AvaloniaFact]
     public void ApplySessionSettings_UsesAutoDeleteOverrideForDropdown()
     {

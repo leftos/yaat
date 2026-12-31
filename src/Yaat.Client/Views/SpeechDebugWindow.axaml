@@ -311,7 +311,7 @@
                           />
                         </StackPanel>
                         <TextBlock
-                          Text="No audio saved for this transmission. To save it from now on, tick 'Save my push-to-talk samples locally for review' in Settings › Speech."
+                          Text="No audio saved for this transmission. To save it from now on, tick 'Save my push-to-talk recordings on this computer' in Settings › Speech."
                           Foreground="{DynamicResource SubtleTextBrush}"
                           FontSize="{DynamicResource UiFontSizeSmall}"
                           TextWrapping="Wrap"

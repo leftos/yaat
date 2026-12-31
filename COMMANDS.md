@@ -620,7 +620,7 @@ set you can give an IFR aircraft without cancelling IFR first:
 
 | Setting | Effect |
 |---------|--------|
-| Never — require CIFR first | Every VFR-only command is refused for an IFR aircraft; `CIFR` first, as before. |
+| None: issue CIFR first | Every VFR-only command is refused for an IFR aircraft; `CIFR` first, as before. |
 | Make straight-in (EF) only *(default)* | `EF` works on an IFR aircraft — move a visual arrival to another runway in one command. Everything else still needs `CIFR`. |
 | All VFR commands | The whole VFR-only set works on an IFR aircraft. |
 
@@ -1834,7 +1834,7 @@ A `FOLLOW` added, removed or changed, `CVAF` or `CAPPF`, an airport-level `CVA` 
 
 **In-trail speed restated with the clearance:** An approach clearance cancels previously assigned speeds (7110.65 §5-7-1.d).
 
-When the simulated approach controller is holding the arrival to an in-trail speed reduction (the *Auto arrival spacing behind traffic on the runway* setting), that reduction stays in force, so `CAPP` and `PTAC` (and their forced variants) restate it in the terminal log as §5-7-1.c requires: `NCT → UAL123: maintain 180 knots (in-trail spacing, restated with the approach clearance)`.
+When the simulated approach controller is holding the arrival to an in-trail speed reduction (the *Space arrivals behind traffic on the runway* setting), that reduction stays in force, so `CAPP` and `PTAC` (and their forced variants) restate it in the terminal log as §5-7-1.c requires: `NCT → UAL123: maintain 180 knots (in-trail spacing, restated with the approach clearance)`.
 
 Nothing is restated when no reduction is in force, or when the standing instruction is the simulated tower's "reduce to final approach speed".
 

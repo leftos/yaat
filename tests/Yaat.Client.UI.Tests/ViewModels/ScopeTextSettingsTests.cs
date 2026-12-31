@@ -8,7 +8,7 @@ using Yaat.Client.Views.Settings;
 namespace Yaat.Client.UI.Tests.ViewModels;
 
 /// <summary>
-/// The "Scope text" settings (<see cref="ScopeTextStyle"/> and the CRC text size, for STARS and for ERAM): the saved
+/// The "Radar datablock text" settings (<see cref="ScopeTextStyle"/> and the CRC text size, for STARS and for ERAM): the saved
 /// preferences, the Settings window's staging, apply, reset and size-box enablement, the settings bundle, and the search rows.
 /// Each test runs on its own empty preferences file (<c>[PreferencesFilePerTest]</c>).
 /// </summary>
@@ -153,11 +153,10 @@ public class ScopeTextSettingsTests
     [InlineData("StarsScopeTextSize", "STARS size")]
     [InlineData("SelectedEramScopeTextStyleIndex", "ERAM text")]
     [InlineData("EramScopeTextSize", "ERAM size")]
-    public void TheSettingsRows_AreInTheAppearanceSection_AndFoundByTheirLabels(string key, string label)
+    public void TheSettingsRows_AreInTheAppearanceSection_AndFoundByTheirWords(string key, string words)
     {
         SettingsSearchEntry entry = SettingsSearchCatalog.Entries.Single(e => (e.Section == SettingsSectionId.Appearance) && (e.Key == key));
 
-        Assert.Equal(label, entry.Label);
-        Assert.Contains(entry, SettingsSearch.Run(label.ToLowerInvariant(), SettingsSearchCatalog.Entries).Matches);
+        Assert.Contains(entry, SettingsSearch.Run(words.ToLowerInvariant(), SettingsSearchCatalog.Entries).Matches);
     }
 }

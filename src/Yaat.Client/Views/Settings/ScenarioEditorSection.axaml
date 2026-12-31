@@ -20,7 +20,7 @@
             HorizontalAlignment="Left"
           />
           <TextBlock
-            Text="Before a save, an import, a merge or a delete replaces a working copy, its old text (and the scenario sidecar kept beside it, when there is one) is kept in the scenarios folder under _backups, by ARTCC and scenario id. Only the newest this many are kept per scenario; 0 keeps none. A lower count removes the extra backups at that scenario's next backup."
+            Text="YAAT keeps a working copy's old text, and any scenario sidecar beside it, before a save, import, merge or delete replaces it. Backups are in the scenarios folder under _backups, by ARTCC and scenario id. 0 keeps none; a lower number removes the extra ones at that scenario's next backup."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
@@ -41,7 +41,7 @@
             HorizontalAlignment="Left"
           />
           <TextBlock
-            Text="The width of each rate-per-interval bucket in the Scenario Metrics window, from 1 to 120 minutes."
+            Text="How many minutes each rate in the Scenario Metrics window covers, 1 to 120."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"
@@ -50,7 +50,7 @@
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="4">
-          <TextBlock Text="N-number finder radius (NM)" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <TextBlock Text="N-number finder radius (nm)" FontWeight="SemiBold" Margin="0,0,0,2" />
           <!-- Bounds are UserPreferences.NNumberFinderMinRadiusNm (1) and NNumberFinderMaxRadiusNm (250). -->
           <NumericUpDown
             Value="{Binding NNumberFinderRadiusNm}"
@@ -72,7 +72,7 @@
             Width="120"
             HorizontalAlignment="Left"
           />
-          <CheckBox Content="N-number finder hides helicopters" IsChecked="{Binding NNumberFinderExcludeHelicopters}" Margin="0,6,0,0" />
+          <CheckBox Content="Hide helicopters in the N-number finder" IsChecked="{Binding NNumberFinderExcludeHelicopters}" Margin="0,6,0,0" />
           <TextBlock
             Text="What the Scenario Editor's Tools › N-number finder lists: aircraft registered within this radius of the scenario's primary airport, at most this many rows. The finder window changes them too."
             TextWrapping="Wrap"
@@ -84,9 +84,9 @@
       <Border Classes="card">
         <StackPanel Spacing="4">
           <TextBlock Text="Scenario Metrics cards" FontWeight="SemiBold" Margin="0,0,0,2" />
-          <Button Content="Reset hidden metric cards" Command="{Binding ResetHiddenMetricCardsCommand}" HorizontalAlignment="Left" />
+          <Button Content="Show hidden metric cards" Command="{Binding ResetHiddenMetricCardsCommand}" HorizontalAlignment="Left" />
           <TextBlock
-            Text="Shows every card again in the Scenario Metrics window, whose Categories dialog hides the cards chosen there."
+            Text="Shows every card again that was hidden in the Scenario Metrics window's Categories dialog."
             TextWrapping="Wrap"
             Foreground="{DynamicResource SubtleTextBrush}"
             FontSize="{DynamicResource UiFontSizeSmall}"

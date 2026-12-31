@@ -185,7 +185,7 @@ public sealed class SpeechSampleStore
         }
     }
 
-    /// <summary>Removes every persisted sample. Used by the Settings "Delete all saved samples" action.</summary>
+    /// <summary>Removes every persisted sample. Used by the Settings "Delete all saved recordings" action.</summary>
     public void DeleteAll()
     {
         lock (_ioLock)

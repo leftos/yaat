@@ -535,7 +535,7 @@ There is a further place a room-level session setting has to be listed: `RoomSes
 (`yaat-server: …/Simulation/RoomSessionSettings.cs`), the room-level copy that survives a scenario restart or rewind.
 The hub DTOs above all read the active `SimScenarioState` and fall back to that room copy when no scenario is loaded.
 Miss it and the setting reverts to its default the next time a controller restarts the scenario, while the client's
-settings flyout goes on showing the old value — see
+Session settings panel goes on showing the old value — see
 [scenario-loading-and-generation.md](scenario-loading-and-generation.md#session-settings-belong-to-the-room-not-the-scenario-object).
 
 ## Streaming methods don't use `InvokeAsync`

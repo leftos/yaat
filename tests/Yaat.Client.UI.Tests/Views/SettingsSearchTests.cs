@@ -13,7 +13,7 @@ public class SettingsSearchTests
     [Fact]
     public void AnAliasQuery_FindsTheEntryItNames()
     {
-        // "Main Window" under "Always on Top" in General: neither the label, the heading nor the section says "topmost".
+        // "Main window" under "Always on top" in General: neither the label, the heading nor the section says "topmost".
         SettingsSearchResult result = Search("topmost");
 
         Assert.True(result.IsFiltered);

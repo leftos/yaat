@@ -199,7 +199,7 @@ public static class SettingsImportPlanner
         {
             string? problem =
                 RenameProblem(plan, clash.RenameTo.Trim(), key)
-                ?? ((renames.Count(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)) > 1) ? "Duplicate rename" : null);
+                ?? ((renames.Count(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)) > 1) ? DuplicateRename : null);
             if (problem is not null)
             {
                 errors.Add(new RenameError(clash, problem));
@@ -480,24 +480,31 @@ public static class SettingsImportPlanner
         }
     }
 
+    // The rename problems ValidateRenames reports, as the Import / Export window shows them beside the new name.
+    public const string NameRequired = "Enter a name";
+    public const string InvalidMacroName = "Use letters, digits and _, 30 at most, not starting with a digit";
+    public const string InvalidPrefSetName = "Use 1 to 16 letters, digits, _ or -";
+    public const string NameTaken = "That name is taken";
+    public const string DuplicateRename = "Two items have this new name";
+
     private static string? RenameProblem(SettingsImportPlan plan, string name, string key)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return "Name is required";
+            return NameRequired;
         }
 
         if ((plan.ItemType == SettingsItemType.Macros) && !MacroDefinition.IsValidName(name))
         {
-            return "Invalid macro name";
+            return InvalidMacroName;
         }
 
         if ((plan.Scope is { } scope) && !scope.Store.TryNormalizeSetName(name, out _))
         {
-            return "Invalid pref set name";
+            return InvalidPrefSetName;
         }
 
-        return plan.TakenNames.Contains(key) ? "Name already exists" : null;
+        return plan.TakenNames.Contains(key) ? NameTaken : null;
     }
 
     private static string NameKey(SettingsImportPlan plan, ImportClash clash, string name) =>

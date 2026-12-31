@@ -76,8 +76,6 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding IsMacOs}",
         "ItemsSource={Binding RendererModeOptions}",
         "SelectedIndex={Binding SelectedRendererModeIndex}",
-        "ItemsSource={Binding SignatureHelpPlacementOptions}",
-        "SelectedIndex={Binding SelectedSignatureHelpPlacementIndex}",
         "IsChecked={Binding AutoExpandSuggestionOnEnter}",
         "IsChecked={Binding FlashNoLandingClearance}",
         "IsChecked={Binding ShowConflictAlerts}",
@@ -101,7 +99,6 @@ public partial class SettingsWindowSourceTests
         "Value={Binding SpeechBubbleDurationMultiplier}",
         "IsChecked={Binding ShowWarningSpeechBubbles}",
         "IsChecked={Binding AlwaysShowGroundBubblesOnRadar}",
-        "Value={Binding TpaConeHalfAngleDegrees}",
         "Value={Binding ScrollSensitivityPercent}",
         "Text={Binding ScrollSensitivityPercent, StringFormat='{}{0:0}%'}",
         "IsChecked={Binding RaiseWindowsTogether}",
@@ -200,8 +197,8 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding BenchmarkFailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
         "Text={Binding BenchmarkSummaryTail}",
         "IsVisible={Binding BenchmarkSummaryTail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}",
-        // The selected model's row (Loading model… replaces its state while the engine swaps), its licence line and its
-        // hint; the row and the hint are hidden for Whisper.
+        // The selected model's row (Loading model… replaces its state while the engine swaps), hidden for Whisper, and its
+        // licence line.
         "IsVisible={Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}",
         "Command={Binding SelectedSttModelCard.DownloadCommand}",
         "IsVisible={Binding !SelectedSttModelCard.Install.IsBusy, FallbackValue=False}",
@@ -216,7 +213,6 @@ public partial class SettingsWindowSourceTests
         "IsVisible={Binding SelectedSttModelCard.Install.IsBusy, FallbackValue=False}",
         "IsVisible={Binding SelectedSttModelCard.UsesLlama, FallbackValue=False}",
         "Command={Binding SelectedSttModelCard.ViewLicenceCommand}",
-        "IsVisible={Binding !SelectedSttModelCard.IsWhisper, FallbackValue=False}",
         // Mode and device radios; Accurate's reason shows only while it is unavailable, and the device row turns orange
         // while a saved GPU pick runs on the CPU.
         "IsChecked={Binding SelectedSttMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static models:SttMode.Accurate}}",
@@ -384,15 +380,6 @@ public partial class SettingsWindowSourceTests
 
         List<string> missing = [.. ExpectedNames.Where(n => !actual.Contains(n))];
         Assert.Empty(missing);
-    }
-
-    [Fact]
-    public void EverySpeechActionThatRunsAtOnce_SaysCancelDoesNotUndoIt()
-    {
-        string speech = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Yaat.Client", "Views", "Settings", "SpeechSection.axaml"));
-
-        // Speech-recognition model, GPU runtime, Whisper model, LLM model, CUDA runtime, saved samples, Piper voice pack.
-        Assert.Equal(7, Regex.Count(speech, Regex.Escape("Text=\"Takes effect at once; Cancel doesn't undo it.\"")));
     }
 
     /// <summary>

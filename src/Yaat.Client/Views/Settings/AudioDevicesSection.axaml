@@ -8,20 +8,20 @@
   <ScrollViewer>
     <StackPanel Margin="12" Spacing="12">
       <StackPanel Spacing="4">
-        <TextBlock Text="Input device:" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Text="Input device" Foreground="{DynamicResource SubtleTextBrush}" />
         <ComboBox ItemsSource="{Binding AudioInputDevices}" SelectedItem="{Binding SelectedAudioInputDeviceDisplay}" Width="360" />
         <TextBlock
-          Text="Pick the microphone YAAT should record from for push-to-talk speech recognition, or leave on System default to use whichever mic Windows is currently set to."
+          Text="The microphone for push-to-talk. System default follows your computer's own setting."
           TextWrapping="Wrap"
           Foreground="{DynamicResource SubtleTextBrush}"
           FontSize="{DynamicResource UiFontSizeSmall}"
         />
       </StackPanel>
       <StackPanel Spacing="4">
-        <TextBlock Text="Output device:" Foreground="{DynamicResource SubtleTextBrush}" />
+        <TextBlock Text="Output device" Foreground="{DynamicResource SubtleTextBrush}" />
         <ComboBox ItemsSource="{Binding AudioOutputDevices}" SelectedItem="{Binding SelectedAudioOutputDeviceDisplay}" Width="360" />
         <TextBlock
-          Text="Used for pilot text-to-speech playback and the SAY/warning notification chime. Leave on System default to follow whichever output Windows is currently set to."
+          Text="Plays the pilot voice and the SAY and WRN sounds. System default follows your computer's own setting."
           TextWrapping="Wrap"
           Foreground="{DynamicResource SubtleTextBrush}"
           FontSize="{DynamicResource UiFontSizeSmall}"

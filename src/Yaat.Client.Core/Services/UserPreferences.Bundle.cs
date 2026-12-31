@@ -75,7 +75,6 @@ public sealed partial class UserPreferences
         ("showConflictAlerts", Flag),
         ("showTypeMismatchHints", Flag),
         ("showAtpa", Flag),
-        ("tpaConeHalfAngleDegrees", DoubleRange(TpaConeHalfAngleMin, TpaConeHalfAngleMax)),
         ("scrollSensitivity", DoubleRange(ScrollSensitivityMin, ScrollSensitivityMax)),
         ("mvaHintDefaultGnd", Flag),
         ("mvaHintDefaultTwr", Flag),
@@ -151,7 +150,6 @@ public sealed partial class UserPreferences
         ("soundCueWarningSound", OneOf("wrn-low-chime", "wrn-mid-chime", "wrn-glass-ding", "custom")),
         ("soundCueVolume", IntRange(0, 100)),
         // Command input, strips and vTDLS
-        ("signatureHelpPlacement", OneOf("Above", "Below")),
         ("autoExpandSuggestionOnEnter", Flag),
         ("stripsZoomPercent", IntRange(50, 200)),
         ("tdlsZoomPercent", IntRange(50, 200)),

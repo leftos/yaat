@@ -7,9 +7,9 @@ public static class SettingsNavigation
 {
     public static IReadOnlyList<SettingsNavItem> Items { get; } =
     [
-        Header("General"),
-        Section(SettingsSectionId.General, "General", "General"),
-        Section(SettingsSectionId.Appearance, "General", "Appearance"),
+        Header("App"),
+        Section(SettingsSectionId.General, "App", "General"),
+        Section(SettingsSectionId.Appearance, "App", "Appearance"),
         Header("Session"),
         Section(SettingsSectionId.ScenarioDefaults, "Session", "Scenario defaults"),
         Section(SettingsSectionId.ScenarioEditor, "Session", "Scenario Editor"),

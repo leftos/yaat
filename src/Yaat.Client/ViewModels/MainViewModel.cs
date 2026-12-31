@@ -269,7 +269,7 @@ public partial class MainViewModel : ObservableObject
 
     // Session-level settings (room state, not user preferences).
     // Displayed in the session settings flyout. Synced via server broadcasts.
-    public static string[] SessionAutoDeleteOptions { get; } = ["Scenario Default", "Never", "On Landing", "On Parking"];
+    public static IReadOnlyList<string> SessionAutoDeleteOptions => SettingsViewModel.AutoDeleteOptions;
 
     [ObservableProperty]
     private int _sessionAutoDeleteIndex;
