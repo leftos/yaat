@@ -19,6 +19,39 @@ public sealed class SfoGiveWayPrefixFixture
 
     public const int BeforeTaxiClearance = 2080;
 
+    /// <summary>
+    /// A second shortly before DAL935 and SKW305 come nose to nose on their taxiway (about t=1980): from here the replay runs on
+    /// until their standoff's amber line is said, the instructor deletes DAL935, and the replay goes on.
+    /// </summary>
+    public const int BeforeTheWedge = 1970;
+
+    /// <summary>How long after <see cref="BeforeTheWedge"/> the DAL935/SKW305 standoff's line must come, seconds.</summary>
+    private const int WedgeWithinSeconds = 60;
+
+    /// <summary>
+    /// Replays <paramref name="recording"/> on <paramref name="engine"/> to <paramref name="second"/>, breaking the DAL935/SKW305
+    /// standoff on the way as the RPO would (<see cref="StandoffBreak.AssertAmberThenDelete"/>): their amber wait-cycle line, then
+    /// DAL935 deleted.
+    /// </summary>
+    public static void ReplayThroughTheWedge(SimulationEngine engine, SessionRecording recording, int second)
+    {
+        engine.Replay(recording, BeforeTheWedge);
+        int stepped = StandoffBreak.AssertAmberThenDelete(engine, ("SKW305", "DAL935"), engine.ReplayOneSecond, WedgeWithinSeconds);
+        for (int t = BeforeTheWedge + stepped; t < second; t++)
+        {
+            engine.ReplayOneSecond();
+        }
+    }
+
+    /// <summary>
+    /// Breaks the recording's second standoff as the RPO would: UAL505 and UAL2385 stand nose to nose with their wait cycle said
+    /// from about t=1742, so on a live replay past the DAL935/SKW305 break their amber line is asserted and UAL2385 is deleted
+    /// (<see cref="StandoffBreak.AssertAmberThenDelete"/>). A snapshot restore does not carry the line, so this runs on the live
+    /// replay.
+    /// </summary>
+    public static void BreakTheSecondStandoff(SimulationEngine engine) =>
+        StandoffBreak.AssertAmberThenDelete(engine, ("UAL505", "UAL2385"), engine.ReplayOneSecond, withinSeconds: 0);
+
     /// <summary>The first second after <see cref="BeforeTaxiClearance"/> the pair is 60-120 degrees apart.</summary>
     public const int FirstBandSecond = 2082;
 
@@ -26,6 +59,8 @@ public sealed class SfoGiveWayPrefixFixture
     public const string LayoutWhy = "UAL2237's GIVEWAY to UAL926 crossing toward F";
 
     private readonly RecordingGroundData _groundData;
+
+    private string? _unbrokenSnapshotJson;
 
     public SfoGiveWayPrefixFixture()
     {
@@ -71,7 +106,8 @@ public sealed class SfoGiveWayPrefixFixture
     {
         SessionRecording recording = Recording ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording archive.");
         var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, BeforeTaxiClearance);
+        ReplayThroughTheWedge(engine, recording, BeforeTaxiClearance);
+        BreakTheSecondStandoff(engine);
         for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
         {
             engine.TickOneSecond();
@@ -86,17 +122,42 @@ public sealed class SfoGiveWayPrefixFixture
     /// when one is loaded. <see cref="SimulationEngine.RestoreFromSnapshot"/> migrates the DTO it is given in place, so
     /// each test deserializes its own copy.
     /// </summary>
-    public SimulationEngine? NewEngine()
+    public SimulationEngine? NewEngine() => Available ? Restored(Recording, SnapshotJson) : null;
+
+    /// <summary>
+    /// An engine at <see cref="FirstBandSecond"/> with no standoff broken: the recording replayed to
+    /// <see cref="BeforeTaxiClearance"/> and ticked on to the band, so DAL935 and SKW305 are both still in the world. Its
+    /// state is captured on first use and restored as <see cref="NewEngine"/> restores the band state.
+    /// </summary>
+    public SimulationEngine? NewUnbrokenEngine()
     {
         if (!Available)
         {
             return null;
         }
 
+        _unbrokenSnapshotJson ??= CaptureUnbroken(Recording);
+        return Restored(Recording, _unbrokenSnapshotJson);
+    }
+
+    private string CaptureUnbroken(SessionRecording recording)
+    {
         var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
-        engine.Replay(Recording, 0);
+        engine.Replay(recording, BeforeTaxiClearance);
+        for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        return JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+    }
+
+    private SimulationEngine Restored(SessionRecording recording, string snapshotJson)
+    {
+        var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
+        engine.Replay(recording, 0);
         engine.RestoreFromSnapshot(
-            JsonSerializer.Deserialize<StateSnapshotDto>(SnapshotJson, RecordingJsonOptions.Default)
+            JsonSerializer.Deserialize<StateSnapshotDto>(snapshotJson, RecordingJsonOptions.Default)
                 ?? throw new InvalidOperationException("prefix snapshot JSON deserialized to null")
         );
         return engine;

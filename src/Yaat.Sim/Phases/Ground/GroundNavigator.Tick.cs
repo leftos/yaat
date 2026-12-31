@@ -20,6 +20,7 @@ public sealed partial class GroundNavigator
         _arcEntryOffsetLonDeg = 0.0;
         _arcEntryBlendFt = ArcEntryBlendFt;
         _bezierLeadInRemainingFt = 0.0;
+        _arcUnplayedFt = 0.0;
 
         switch (primitive)
         {
@@ -212,7 +213,7 @@ public sealed partial class GroundNavigator
                 _ => NavigatorResult.ArrivedAtNode,
             };
 
-        if (OrbitLimitReached(ctx, headingBeforeDeg))
+        if (!_isDryRun && OrbitLimitReached(ctx, headingBeforeDeg))
         {
             return NavigatorResult.ArrivedAtNode;
         }
@@ -708,10 +709,10 @@ public sealed partial class GroundNavigator
             _arcEntryPending = false;
         }
 
-        // Speed floor (I7: no pivot-in-place). If effectively stopped, hold the current tangent
+        // Speed floor (I7: no pivot-in-place). If effectively stopped or held this pass, hold the current tangent
         // and target speed and bail — physics re-accelerates before the curve can advance.
         double vKts = ctx.Aircraft.IndicatedAirspeed;
-        if (vKts < ArcSpeedFloorKts)
+        if (ArcStepFt(ctx) is not { } dsFt)
         {
             double tang = prim.Curve.TangentBearing(_bezierT);
             ctx.Targets.TargetTrueHeading = new TrueHeading(tang);
@@ -719,10 +720,9 @@ public sealed partial class GroundNavigator
             return NavigatorResult.Navigating;
         }
 
-        // Advance arc-length ds = v·dt: down the lead-in first (a shortfall the aircraft has still to drive),
-        // then along the curve, stepping the parameter by ds / |B'(t)|.
+        // Advance arc-length ds (this pass's v·dt plus any travel a held pass left unplayed): down the lead-in first (a
+        // shortfall the aircraft has still to drive), then along the curve, stepping the parameter by ds / |B'(t)|.
         double vFtPerSec = vKts * GeoMath.FeetPerNm / 3600.0;
-        double dsFt = vFtPerSec * ctx.DeltaSeconds;
         AdvanceBezier(prim, dsFt);
         _arcEntryTravelledFt += dsFt;
 
@@ -737,7 +737,10 @@ public sealed partial class GroundNavigator
         double remainingNm = BezierRemainingNm(prim);
         double remainingArcSeconds = (_bezierT >= 1.0 - 1e-9) ? 0.0 : (remainingNm * GeoMath.FeetPerNm / vFtPerSec);
         RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
-        CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        if (!_isDryRun)
+        {
+            CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        }
 
         // Mirror into targets so physics does not fight the closed-form state.
         ctx.Targets.TargetTrueHeading = new TrueHeading(tangentDeg);
@@ -832,6 +835,31 @@ public sealed partial class GroundNavigator
     private double BezierRemainingNm(PathPrimitiveBezier prim) =>
         (Math.Max(0.0, prim.LengthFt - _bezierTraveledFt) + _bezierLeadInRemainingFt) / GeoMath.FeetPerNm;
 
+    /// <summary>
+    /// The travel (ft) this pass's arc playback advances by, or null when it plays none. A pass whose speed limit holds the
+    /// aircraft (below <see cref="ArcSpeedFloorKts"/>) plays none and keeps what it owes — this sub-tick's v·dt, which physics
+    /// drove on the sub-tick before — in <see cref="_arcUnplayedFt"/>; an aircraft below the floor plays none and leaves the
+    /// carry as it is; otherwise the step is v·dt plus the carry, which it spends.
+    /// </summary>
+    private double? ArcStepFt(PhaseContext ctx)
+    {
+        double vKts = ctx.Aircraft.IndicatedAirspeed;
+        double owedFt = _arcUnplayedFt + (vKts * GeoMath.FeetPerNm / 3600.0 * ctx.DeltaSeconds);
+        if (ctx.Aircraft.Ground.SpeedLimit is < ArcSpeedFloorKts)
+        {
+            _arcUnplayedFt = owedFt;
+            return null;
+        }
+
+        if (vKts < ArcSpeedFloorKts)
+        {
+            return null;
+        }
+
+        _arcUnplayedFt = 0.0;
+        return owedFt;
+    }
+
     private double CurrentSlowTurnTangentDeg(PathPrimitiveSlowTurn prim)
     {
         double tangent = prim.RightTurn ? _arcBearingFromCenterDeg + 90.0 : _arcBearingFromCenterDeg - 90.0;
@@ -851,11 +879,11 @@ public sealed partial class GroundNavigator
             _arcEntryPending = false;
         }
 
-        // I7 speed floor — aircraft must be moving forward before the arc can advance.
+        // I7 speed floor — aircraft must be moving forward, and not held this pass, before the arc can advance.
         // Target speed is held at the primitive's cap so physics re-accelerates us.
         double vKts = ctx.Aircraft.IndicatedAirspeed;
         double cappedTarget = ClampBySpeedLimit(ctx, prim.MaxSpeedKts);
-        if (vKts < ArcSpeedFloorKts)
+        if (ArcStepFt(ctx) is not { } dsFt)
         {
             double currentTangent = CurrentSlowTurnTangentDeg(prim);
             ctx.Targets.TargetTrueHeading = new TrueHeading(currentTangent);
@@ -863,9 +891,8 @@ public sealed partial class GroundNavigator
             return NavigatorResult.Navigating;
         }
 
-        // Advance the arc by ds = v·dt, clamped to remaining sweep.
+        // Advance the arc by ds (this pass's v·dt plus any travel a held pass left unplayed), clamped to remaining sweep.
         double vFtPerSec = vKts * GeoMath.FeetPerNm / 3600.0;
-        double dsFt = vFtPerSec * ctx.DeltaSeconds;
         double dAngleRad = dsFt / prim.RadiusFt;
         double dAngleDeg = dAngleRad * (180.0 / Math.PI);
         dAngleDeg = Math.Min(dAngleDeg, _arcRemainingSweepDeg);
@@ -889,7 +916,10 @@ public sealed partial class GroundNavigator
         ctx.Aircraft.TrueHeading = new TrueHeading(tangentDeg);
         double remainingArcSeconds = _arcRemainingSweepDeg * (Math.PI / 180.0) * prim.RadiusFt / vFtPerSec;
         RecordClosedFormYawRate(ctx, headingBeforeDeg, entryTick, remainingArcSeconds);
-        CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        if (!_isDryRun)
+        {
+            CheckNoTeleport(ctx.Aircraft.Callsign, positionBefore, ctx.Aircraft.Position, dsFt, prim.Kind);
+        }
 
         // Speed policy: cap to the primitive's own MaxSpeedKts — no
         // ComputeTargetSpeed braking-curve logic because SlowTurn primitives

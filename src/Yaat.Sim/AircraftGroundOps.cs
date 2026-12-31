@@ -354,6 +354,19 @@ public class AircraftGroundOps
     /// </summary>
     internal List<string>? WaitBlockersLastPass { get; set; }
 
+    /// <summary>A mutual stop's hold on this aircraft: the aircraft it was held for, and the hold's reason.</summary>
+    /// <param name="Other">The callsign of the aircraft the hold released.</param>
+    /// <param name="Reason">The reason the hold was logged with.</param>
+    internal readonly record struct MutualStopNote(string Other, string Reason);
+
+    /// <summary>
+    /// The head-on hold or convergence merge hold the last <see cref="GroundConflictDetector"/> pass held this aircraft by, or null.
+    /// Carried to the next pass beside <see cref="WaitBlockersLastPass"/> and cleared by the first pass that does not hold it so
+    /// again, so a hold whose relation still stands is not let go on the pass the held aircraft has come to rest. Never set for a
+    /// push or a shadow. In the snapshot, so a restored world judges the hold as the one it was taken from.
+    /// </summary>
+    internal MutualStopNote? MutualStopHeldForLastPass { get; set; }
+
     /// <summary>
     /// The crossing stop curve limited this aircraft in the last <see cref="GroundConflictDetector"/> pass. The next pass reads
     /// and clears it at its start, and gives the aircraft the curve again even once its crossing has ended, so a crossing that
@@ -637,6 +650,9 @@ public class AircraftGroundOps
             CrossingStopCurveBoundClosureTravelFt = CrossingStopCurveBoundClosureTravelFt,
             BrakedByDetectorLastPass = BrakedByDetectorLastPass,
             HeldBySweptPairLastPass = HeldBySweptPairLastPass,
+            MutualStopHeldForLastPass = MutualStopHeldForLastPass is { } note
+                ? new MutualStopNoteDto { Other = note.Other, Reason = note.Reason }
+                : null,
             RunwayQueuePosition = RunwayQueuePosition,
             RunwayQueueRunway = RunwayQueueRunway,
             RunwayQueueIntersection = RunwayQueueIntersection,
@@ -702,6 +718,7 @@ public class AircraftGroundOps
             CrossingStopCurveBoundClosureTravelFt = dto.CrossingStopCurveBoundClosureTravelFt,
             BrakedByDetectorLastPass = dto.BrakedByDetectorLastPass,
             HeldBySweptPairLastPass = dto.HeldBySweptPairLastPass,
+            MutualStopHeldForLastPass = dto.MutualStopHeldForLastPass is { } note ? new MutualStopNote(note.Other, note.Reason) : null,
             RunwayQueuePosition = dto.RunwayQueuePosition,
             RunwayQueueRunway = dto.RunwayQueueRunway,
             RunwayQueueIntersection = dto.RunwayQueueIntersection,

@@ -119,10 +119,11 @@ internal readonly record struct GroundOutlineSweepResult(
 /// </summary>
 internal readonly record struct PathCrossFloor
 {
-    private PathCrossFloor(PushbackPose? startPose, double? rowClearanceFt)
+    private PathCrossFloor(PushbackPose? startPose, double? rowClearanceFt, bool isContact)
     {
         StartPose = startPose;
         RowClearanceFt = rowClearanceFt;
+        IsContact = isContact;
     }
 
     /// <summary>The pose the floor is anchored to, its clearance worked out against each obstacle pose; null for the pair's floor alone.</summary>
@@ -135,10 +136,23 @@ internal readonly record struct PathCrossFloor
     public double? RowClearanceFt { get; }
 
     /// <summary>
+    /// Whether the floor is contact alone (<see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>, the path prediction's noise
+    /// margin): only outlines that come within it of touching foul, whatever the pair's buffer.
+    /// </summary>
+    public bool IsContact { get; }
+
+    /// <summary>
     /// The pair's floor alone, unanchored: <see cref="GroundOutlineSweep.FloorFt"/> at the pair's buffer
     /// (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>), the taxier rule's floor.
     /// </summary>
     public static PathCrossFloor PairBuffer => default;
+
+    /// <summary>
+    /// Contact alone, unanchored: <see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>, so a path fouls where the two
+    /// outlines come within the path prediction's noise of touching, and the mover stops before its outline can touch; the
+    /// goer-foul rule's floor.
+    /// </summary>
+    public static PathCrossFloor Contact => new(startPose: null, rowClearanceFt: null, isContact: true);
 
     /// <summary>
     /// <see cref="GroundOutlineSweep.AnchoredFloorFt"/> from the clearance at <paramref name="startPose"/> and the row, worked
@@ -149,7 +163,7 @@ internal readonly record struct PathCrossFloor
     /// <param name="startPose">The pose the move began at.</param>
     /// <param name="rowClearanceFt">The row clearance, feet, or null for a floor anchored to the start alone.</param>
     /// <returns>The floor rule.</returns>
-    public static PathCrossFloor Anchored(PushbackPose startPose, double? rowClearanceFt) => new(startPose, rowClearanceFt);
+    public static PathCrossFloor Anchored(PushbackPose startPose, double? rowClearanceFt) => new(startPose, rowClearanceFt, isContact: false);
 }
 
 /// <summary>The swept side of an outline cross (<see cref="GroundOutlineSweep.PathCrossPoses"/>).</summary>
@@ -237,7 +251,8 @@ internal static class GroundOutlineSweep
     /// feet: sampling and rounding noise between the live outline and the path's samples, not room. It is also the floor's
     /// own lower bound, so the floor never goes to zero or below and a mover whose outline already touches a neighbour's is
     /// held rather than released. The command-time refusal of a tug move that starts inside a neighbour reads contact by the
-    /// same slack.
+    /// same slack, and so does the goer-foul rule's contact floor (<see cref="PathCrossFloor.Contact"/>): a released goer stops
+    /// before its outline can touch.
     /// </summary>
     public const double OutlineClearanceSlackFt = 0.5;
 
@@ -623,7 +638,9 @@ internal static class GroundOutlineSweep
             ObstacleOutline = obstacleOutline,
             ReachFt = mover.Size.ReachFt + obstacleSize.ReachFt,
             MoverReachFt = mover.Size.ReachFt,
-            FloorFt = AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
+            FloorFt = mover.Floor.IsContact
+                ? OutlineClearanceSlackFt
+                : AnchoredFloorFt(startFt, rowFt, PairWingtipBufferFt(mover.Size.DesignGroup, obstacleSize.DesignGroup)),
             StartClearanceFt = startFt,
             RowClearanceFt = rowFt,
         };

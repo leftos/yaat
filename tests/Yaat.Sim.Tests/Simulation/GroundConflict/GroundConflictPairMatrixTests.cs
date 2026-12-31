@@ -741,7 +741,7 @@ public partial class GroundConflictPairMatrixTests
         for (int pass = 0; (pass < ManyPasses) && (clearAt < 0); pass++)
         {
             bool vacating = RunwayOccupancy.IsVacating(run.Vacating, AircraftBody.Of("E75L"), runway, run.Layout);
-            string[] log = RunPass(run.Layout, run.Movers, null);
+            string[] log = RunFlownPass(run);
             Assert.DoesNotContain(log, l => l.Contains("left to the pushback rules", StringComparison.Ordinal));
             string[] zones = [.. log.Where(l => l.Contains("PSH/ARR: zone entry", StringComparison.Ordinal))];
             Assert.All(zones, l => Assert.Contains(", PSH holds (", l, StringComparison.Ordinal));
@@ -762,7 +762,7 @@ public partial class GroundConflictPairMatrixTests
 
         for (int pass = 0; pass < ResumePasses; pass++)
         {
-            RunPass(run.Layout, run.Movers, null);
+            RunFlownPass(run);
         }
 
         Assert.True(inZonePastVacating > 0, "the tow must stay held (the other is in the zone) after the taxier's vacating rank lapses");

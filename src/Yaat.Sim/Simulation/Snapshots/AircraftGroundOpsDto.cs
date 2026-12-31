@@ -42,6 +42,16 @@ public sealed class TaxiTrailEdgeDto
     public required int EntryNodeId { get; init; }
 }
 
+/// <summary>A <see cref="AircraftGroundOps.MutualStopNote"/>: a mutual stop's hold on an aircraft.</summary>
+public sealed class MutualStopNoteDto
+{
+    /// <summary>The callsign of the aircraft it was held for.</summary>
+    public required string Other { get; init; }
+
+    /// <summary>The reason the hold was logged with.</summary>
+    public required string Reason { get; init; }
+}
+
 public sealed class AircraftGroundOpsDto
 {
     public string? LayoutAirportId { get; init; }
@@ -163,6 +173,14 @@ public sealed class AircraftGroundOpsDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HeldBySweptPairLastPass { get; init; }
+
+    /// <summary>
+    /// The head-on or merge hold the ground conflict detector held the aircraft by in its last pass, so the next pass judges the
+    /// hold as still standing; optional — earlier snapshots restore none. Written only when set, so a snapshot with no aircraft so
+    /// held is byte-identical to one taken before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MutualStopNoteDto? MutualStopHeldForLastPass { get; init; }
 
     /// <summary>1-based position in the departure line at this aircraft's destination-runway hold-short node, or 0 when not in a countable line.</summary>
     public int RunwayQueuePosition { get; init; }

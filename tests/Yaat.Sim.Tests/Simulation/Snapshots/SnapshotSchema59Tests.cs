@@ -37,12 +37,55 @@ public class SnapshotSchema59Tests
     [Fact]
     public void V59Navigator_ArmedGate_RoundTrips()
     {
-        string json = JsonSerializer.Serialize(new GroundNavigatorDto { TargetNodeId = 7, ReacquireGateArmed = true }, RecordingJsonOptions.Default);
+        string json = JsonSerializer.Serialize(
+            new GroundNavigatorDto
+            {
+                TargetNodeId = 7,
+                ReacquireGateArmed = true,
+                Playback = PlaybackOwing(2.5),
+            },
+            RecordingJsonOptions.Default
+        );
 
         GroundNavigatorDto restored = Assert.IsType<GroundNavigatorDto>(
             JsonSerializer.Deserialize<GroundNavigatorDto>(json, RecordingJsonOptions.Default)
         );
 
         Assert.True(restored.ReacquireGateArmed);
+        Assert.Equal(2.5, restored.Playback?.ArcUnplayedFt);
     }
+
+    /// <summary>A straight's playback owing <paramref name="unplayedFt"/> of travel a held pass did not play.</summary>
+    private static GroundNavigatorPlaybackDto PlaybackOwing(double unplayedFt) =>
+        new()
+        {
+            Primitive = new StraightPrimitiveDto
+            {
+                LengthFt = 100.0,
+                ToNodeId = 7,
+                FromLat = 37.6,
+                FromLon = -122.4,
+                ToLat = 37.601,
+                ToLon = -122.4,
+                BearingDeg = 0.0,
+            },
+            FromNodeId = 6,
+            HasPendingSegmentPrimitive = false,
+            ArcBearingFromCenterDeg = 0.0,
+            ArcRemainingSweepDeg = 0.0,
+            BezierT = 0.0,
+            BezierTraveledFt = 0.0,
+            BezierLeadInRemainingFt = 0.0,
+            ArcEntryOffsetLatDeg = 0.0,
+            ArcEntryOffsetLonDeg = 0.0,
+            ArcEntryTravelledFt = 0.0,
+            ArcEntryBlendFt = 0.0,
+            ArcEntryPending = false,
+            CumulativeTurnSinceAdvanceDeg = 0.0,
+            AimedAtRouteNode = false,
+            NodeAimSegmentIndex = 0,
+            AimedPastThroughSegmentIndex = 0,
+            EntryArcAimedAtNodeOffRealLeg = false,
+            ArcUnplayedFt = unplayedFt,
+        };
 }

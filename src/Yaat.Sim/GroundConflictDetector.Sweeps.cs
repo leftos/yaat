@@ -258,21 +258,51 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The taxier's poses ahead, each with how far along it sits, feet, out to <see cref="TaxierSweepLookAheadFt"/>: where it
-    /// stands, the rest of the slow turn its navigator plays (from the sweep already reached), or a turn in place onto the route
-    /// where the route leaves its heading, then its route's segments, straights and fillets, from the current one on (the
-    /// current fillet from its point nearest the aircraft), so no pose behind the aircraft counts.
+    /// stands, then the rest of the slow turn its navigator plays (from the sweep already reached) and its route's segments,
+    /// straights and fillets, from the current one on (the current fillet from its point nearest the aircraft); with no slow turn,
+    /// the path its navigator flies through the first node its route turns through (<see cref="AddPursuitHeadThenRoute"/>) and
+    /// the route's segments on from there. No pose behind the aircraft counts.
     /// </summary>
     private static List<(PushbackPose Pose, double AlongFt)> TaxierPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
         var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
-        if (phase.Navigator.CurrentSlowTurn is { } turn)
+        if (phase.Navigator.CurrentSlowTurn is not { } turn)
         {
-            AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
+            AddPursuitHeadThenRoute(path, taxier, phase.Navigator, route);
+            return path;
         }
 
+        AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
         AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
 
         return path;
+    }
+
+    /// <summary>
+    /// Appends the path the taxier's <paramref name="navigator"/> flies from where it stands (<see cref="GroundNavigator.PursuitHeadFrom"/>: pure
+    /// pursuit through the first node its route turns through, at its ground speed), then the route's segments from the one that
+    /// head ends on, as <see cref="AddRouteAhead"/> lays them; with no layout to fly the head on, the route's segments alone.
+    /// </summary>
+    private static void AddPursuitHeadThenRoute(
+        List<(PushbackPose Pose, double AlongFt)> path,
+        AircraftState taxier,
+        GroundNavigator navigator,
+        TaxiRoute route
+    )
+    {
+        if ((taxier.Ground.Layout is not { } layout) || (route.CurrentSegment is null))
+        {
+            AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
+            return;
+        }
+
+        PursuitHead head = navigator.PursuitHeadFrom(route, FirstTurnStartOf(taxier, layout), taxier.GroundSpeed, TaxierSweepLookAheadFt);
+        foreach (PursuitPose pose in head.Poses)
+        {
+            path.Add((new PushbackPose(pose.Position, pose.HeadingTrueDeg), pose.AlongFt));
+        }
+
+        AddRouteAhead(path, route, head.EndSegmentIndex, nearestFirst: true);
     }
 
     /// <summary>
@@ -281,12 +311,48 @@ public static partial class GroundConflictDetector
     /// taxier holds straight before its turn about (<see cref="GroundNavigator.TurnAboutBrake"/>); the rest of the slow turn
     /// now current (a turn about's jog, or its reversal alone), from its start when the brake leg plays first; the reversal
     /// arc waiting behind the jog (<see cref="GroundNavigator.PendingTurnAboutArc"/>); then the route's segments as
-    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>.
+    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>, from the path its navigator flies
+    /// (<see cref="AddPursuitHeadThenRoute"/>) when none of those pieces plays.
     /// </summary>
     private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
     {
         GroundNavigator navigator = phase.Navigator;
         var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
+        if (!navigator.PlaysTurnAbout)
+        {
+            AddPursuitHeadThenRoute(path, taxier, navigator, route);
+            return path;
+        }
+
+        if (taxier.Ground.Layout is { } layout)
+        {
+            IReadOnlyList<PursuitPose> head = navigator.TurnAboutHeadFrom(
+                route,
+                FirstTurnStartOf(taxier, layout),
+                taxier.GroundSpeed,
+                TaxierSweepLookAheadFt
+            );
+            foreach (PursuitPose pose in head)
+            {
+                path.Add((new PushbackPose(pose.Position, pose.HeadingTrueDeg), pose.AlongFt));
+            }
+        }
+        else
+        {
+            AddTurnAboutPieces(path, taxier, navigator);
+        }
+
+        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
+        return path;
+    }
+
+    /// <summary>
+    /// Appends the turn-about pieces <paramref name="navigator"/> plays, laid from their geometry when there is no layout to fly
+    /// them on: the brake leg's straight, the rest of the slow turn now current (from its start behind a brake leg), the reversal
+    /// waiting behind a jog.
+    /// </summary>
+    private static void AddTurnAboutPieces(List<(PushbackPose Pose, double AlongFt)> path, AircraftState taxier, GroundNavigator navigator)
+    {
         if (navigator.TurnAboutBrake is { } brake)
         {
             AddStraightTo(path, brake.EndPoint);
@@ -301,11 +367,11 @@ public static partial class GroundConflictDetector
         {
             AddSlowTurn(path, reversal, 0.0);
         }
-
-        AddRouteAhead(path, route, route.CurrentSegmentIndex, nearestFirst: true);
-
-        return path;
     }
+
+    /// <summary>Where a dry run of <paramref name="taxier"/>'s navigator starts: its pose, its type and the airport.</summary>
+    private static FirstTurnStart FirstTurnStartOf(AircraftState taxier, AirportGroundLayout layout) =>
+        new(taxier.Position, taxier.TrueHeading.Degrees, taxier.AircraftType, AircraftCategorization.Categorize(taxier.AircraftType), layout);
 
     /// <summary>
     /// Appends <paramref name="route"/>'s segments from <paramref name="fromIndex"/> on while the path is short of

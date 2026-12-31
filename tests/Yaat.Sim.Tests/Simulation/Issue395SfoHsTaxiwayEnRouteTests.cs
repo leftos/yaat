@@ -136,6 +136,7 @@ public class Issue395SfoHsTaxiwayEnRouteTests(ITestOutputHelper output)
         for (int t = 0; t < 300; t++)
         {
             engine.ReplayOneSecond();
+            AssertNoOverlapWith(engine, Callsign, StandoffTraffic);
             AircraftState? ac = engine.FindAircraft(Callsign);
             Assert.NotNull(ac);
             Assert.False(
@@ -157,11 +158,21 @@ public class Issue395SfoHsTaxiwayEnRouteTests(ITestOutputHelper output)
         Assert.True(result.Success, $"RES failed: {result.Message}");
 
         // Keep replaying the recording's other actions (the LUAW/CTO cycle that drains the 1R
-        // departure queue ahead of SKW6887) — TickOneSecond would leave that queue frozen.
+        // departure queue ahead of SKW6887) — TickOneSecond would leave that queue frozen. FFT756 comes head-on at SKW6887 on A
+        // near nodes 87/88: both stop short, the amber wait-cycle line is said, and the RPO deletes FFT756.
         HoldingShortPhase? holdShort1R = null;
+        bool standoffBroken = false;
         for (int t = 0; t < 600; t++)
         {
             engine.ReplayOneSecond();
+            AssertNoOverlapWith(engine, Callsign, StandoffTraffic);
+            if (!standoffBroken && StandoffBreak.IsAnnounced(engine, Callsign, StandoffTraffic))
+            {
+                StandoffBreak.AssertAmberThenDelete(engine, (Callsign, StandoffTraffic), engine.ReplayOneSecond, withinSeconds: 0);
+                output.WriteLine($"{Callsign}/{StandoffTraffic} standoff broken {t}s after RES: {StandoffTraffic} deleted");
+                standoffBroken = true;
+            }
+
             AircraftState? ac = engine.FindAircraft(Callsign);
             Assert.NotNull(ac);
             Assert.False(ac.Phases?.CurrentPhase is CrossingRunwayPhase, $"Entered a runway crossing on the way to 1R at +{t}s after RES");
@@ -183,7 +194,18 @@ public class Issue395SfoHsTaxiwayEnRouteTests(ITestOutputHelper output)
             }
         }
 
+        Assert.True(standoffBroken, $"staging: no {Callsign}/{StandoffTraffic} standoff formed after RES");
         Assert.NotNull(holdShort1R);
+    }
+
+    /// <summary>The aircraft that comes head-on at SKW6887 on A after its RES.</summary>
+    private const string StandoffTraffic = "FFT756";
+
+    /// <summary>Fails when <paramref name="callsign"/>'s outline touches any other ground aircraft's.</summary>
+    private static void AssertNoOverlapWith(SimulationEngine engine, string callsign, string traffic)
+    {
+        double clearanceFt = StandoffBreak.ClearanceFt(engine, callsign, traffic);
+        Assert.True(clearanceFt > 0.0, $"{callsign}/{traffic} outlines touched ({clearanceFt:F2} ft)");
     }
 
     /// <summary>

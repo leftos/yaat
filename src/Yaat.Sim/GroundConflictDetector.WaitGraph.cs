@@ -34,6 +34,21 @@ public static partial class GroundConflictDetector
     private static bool _waitGraphOpen;
 
     /// <summary>
+    /// The head-on and convergence merge holds the pass in flight placed (<see cref="NoteMutualStopHold"/>), in the order placed:
+    /// the aircraft held and its note, carried to <see cref="AircraftGroundOps.MutualStopHeldForLastPass"/> when the pass closes.
+    /// Pooled like <see cref="_waitEdges"/>.
+    /// </summary>
+    [ThreadStatic]
+    private static List<(AircraftState Held, AircraftGroundOps.MutualStopNote Note)>? _mutualStopNotes;
+
+    /// <summary>
+    /// The pairs of which the pass in flight stopped both by a mutual stop (<see cref="NoteBothStopped"/>), the order's holder first.
+    /// Pooled like <see cref="_waitEdges"/>.
+    /// </summary>
+    [ThreadStatic]
+    private static List<(AircraftState Holder, AircraftState Goer)>? _bothStopped;
+
+    /// <summary>
     /// The ground speed at or under which an aircraft counts as at rest in the wait-for graph, knots: a held aircraft's
     /// pass-to-pass creep stays under it.
     /// </summary>
@@ -55,6 +70,8 @@ public static partial class GroundConflictDetector
     private static void OpenWaitGraphPass()
     {
         _waitEdges?.Clear();
+        _mutualStopNotes?.Clear();
+        _bothStopped?.Clear();
         _waitGraphOpen = true;
     }
 
@@ -93,13 +110,109 @@ public static partial class GroundConflictDetector
         }
     }
 
-    /// <summary>Closes the pass's wait-for graph: judges the pass's edges (<see cref="JudgeWaitGraph"/>) and empties it.</summary>
+    /// <summary>
+    /// Closes the pass's wait-for graph: judges the pass's edges (<see cref="JudgeWaitGraph"/>) and empties it, and carries the
+    /// pass's mutual-stop holds to the next pass (<see cref="CarryMutualStopNotes"/>).
+    /// </summary>
     private static void CloseWaitGraphPass(List<AircraftState> aircraft)
     {
         _waitGraphOpen = false;
         JudgeWaitGraph(aircraft, _waitEdges);
         _waitEdges?.Clear();
+        _bothStopped?.Clear();
+        CarryMutualStopNotes(aircraft);
     }
+
+    /// <summary>
+    /// Notes that the pass in flight held <paramref name="held"/> for <paramref name="other"/> by a mutual stop logged with
+    /// <paramref name="reason"/>: only a head-on hold or a convergence merge hold, and never one on a push or a shadow. Nothing
+    /// outside a pass.
+    /// </summary>
+    private static void NoteMutualStopHold(AircraftState held, AircraftState other, string reason)
+    {
+        bool carriedReason = reason is HeadOnHoldReason or MergeHoldReason;
+        if (!_waitGraphOpen || !carriedReason || held.IsShadow || (held.Phases?.CurrentPhase is PushbackPhase))
+        {
+            return;
+        }
+
+        (_mutualStopNotes ??= []).Add((held, new AircraftGroundOps.MutualStopNote(other.Callsign, reason)));
+    }
+
+    /// <summary>Notes that a mutual stop of the pass in flight stopped both of its pair. Nothing outside a pass.</summary>
+    private static void NoteBothStopped(AircraftState holder, AircraftState goer)
+    {
+        if (_waitGraphOpen)
+        {
+            (_bothStopped ??= []).Add((holder, goer));
+        }
+    }
+
+    /// <summary>Whether a mutual stop of the pass in flight stopped both <paramref name="a"/> and <paramref name="b"/> for each other.</summary>
+    private static bool WereBothStopped(AircraftState a, AircraftState b) =>
+        _bothStopped?.Exists(pair =>
+            (ReferenceEquals(pair.Holder, a) && ReferenceEquals(pair.Goer, b)) || (ReferenceEquals(pair.Holder, b) && ReferenceEquals(pair.Goer, a))
+        ) == true;
+
+    /// <summary>
+    /// Takes the pass's mutual-stop notes for <paramref name="lead"/> off <paramref name="follower"/>, which is exempt toward it, and
+    /// gives them to the lead, held for the follower, when it is the lead that <paramref name="leadStops"/>.
+    /// </summary>
+    private static void PassMutualStopNoteOn(AircraftState follower, AircraftState lead, bool leadStops)
+    {
+        if (_mutualStopNotes is not { } notes)
+        {
+            return;
+        }
+
+        for (int i = notes.Count - 1; i >= 0; i--)
+        {
+            (AircraftState held, AircraftGroundOps.MutualStopNote note) = notes[i];
+            if (!ReferenceEquals(held, follower) || !string.Equals(note.Other, lead.Callsign, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            notes.RemoveAt(i);
+            if (leadStops)
+            {
+                NoteMutualStopHold(lead, follower, note.Reason);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces every aircraft's <see cref="AircraftGroundOps.MutualStopHeldForLastPass"/> with the first hold the pass noted for it,
+    /// or null, and empties the notes.
+    /// </summary>
+    private static void CarryMutualStopNotes(List<AircraftState> aircraft)
+    {
+        foreach (AircraftState ac in aircraft)
+        {
+            ac.Ground.MutualStopHeldForLastPass = null;
+        }
+
+        if (_mutualStopNotes is not { } notes)
+        {
+            return;
+        }
+
+        foreach ((AircraftState held, AircraftGroundOps.MutualStopNote note) in notes)
+        {
+            held.Ground.MutualStopHeldForLastPass ??= note;
+        }
+
+        notes.Clear();
+    }
+
+    /// <summary>
+    /// Whether the last pass held <paramref name="held"/> for <paramref name="other"/> by a mutual stop logged with
+    /// <paramref name="reason"/> (<see cref="AircraftGroundOps.MutualStopHeldForLastPass"/>).
+    /// </summary>
+    private static bool WasMutualStopHeldFor(AircraftState held, AircraftState other, string reason) =>
+        (held.Ground.MutualStopHeldForLastPass is { } note)
+        && string.Equals(note.Reason, reason, StringComparison.Ordinal)
+        && string.Equals(note.Other, other.Callsign, StringComparison.Ordinal);
 
     /// <summary>
     /// Judges one pass's stop <paramref name="edges"/> (null: none) over <paramref name="aircraft"/>: says each stopped cycle that

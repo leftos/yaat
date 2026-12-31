@@ -4,6 +4,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -132,8 +133,8 @@ public class SfoSpotViaTaxiTests(ITestOutputHelper output)
     [Fact]
     public void Replay_Skw5416_TaxiViaSpot7BToE2_NeverParksAtSpot()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
-        if (recording is null)
+        using RecordingArchive? archive = RecordingLoader.OpenArchive(RecordingPath);
+        if (archive is null)
         {
             return;
         }
@@ -152,7 +153,9 @@ public class SfoSpotViaTaxiTests(ITestOutputHelper output)
 
         SimLogBuilder.CreateForTest(output).InitializeSimLog();
         var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, 1390);
+        engine.Replay(archive.ToBaseSessionRecording(), 0);
+        TimedSnapshot snapshot = Assert.IsType<TimedSnapshot>(archive.ReadSnapshotAt(1388));
+        engine.RestoreFromSnapshot(snapshot.State);
 
         AircraftState? aircraft = engine.FindAircraft("SKW5416");
         Assert.NotNull(aircraft);
