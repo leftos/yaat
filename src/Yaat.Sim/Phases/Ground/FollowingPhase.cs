@@ -1124,8 +1124,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// crossings stop it. An unjoinable follow never resumes on its own. Nor does one whose way back onto the route crosses a
     /// runway hold line or enters a runway, which that route holds no stop for (<see cref="RunwayEntries"/>): it becomes
     /// unjoinable and the pilot says once that it has lost the traffic and wants taxi instructions
-    /// (<see cref="SayLostTrafficHolding"/>). True when handed over; false with no route left, or none that reaches it, when the
-    /// follower holds.
+    /// (<see cref="SayLostTrafficHolding"/>). False, and the follower holds, with no route left or none that reaches it.
     /// </summary>
     private bool ResumeAssignedRoute(PhaseContext ctx, AircraftState? lead)
     {
@@ -1146,6 +1145,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return false;
         }
 
+        resumed.StampExitPasses(layout);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.FollowTargetResumingItsAssignedRoute(ctx.Aircraft.Callsign, _targetCallsign, LeadGoneReason(lead), resumed.ToSummary());
@@ -3385,7 +3385,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     /// </summary>
     private BarAhead? LatchedBarAt(PhaseContext ctx, AirportGroundLayout layout, int nodeId, double approachDeg, double halfLengthFt)
     {
-        if ((_followRoute is { IsComplete: false } route) && (route.GetHoldShortAt(nodeId) is { } point) && IsControllerStop(route, point))
+        if ((_followRoute is { IsComplete: false } route) && (route.HoldOfNode(nodeId) is { } point) && IsControllerStop(route, point))
         {
             return ControllerBar(ctx, layout, route, point);
         }

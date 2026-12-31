@@ -201,6 +201,25 @@ public sealed partial class ExitPassCommandTests(ITestOutputHelper output) : Exi
         Assert.Contains(TickToHoldShort(run).HoldShort.NodeId, Bars(run, "28L", "G"));
     }
 
+    /// <summary>
+    /// The route goes on along a taxiway past a hold short only when it does so past the pass that binds: C, driven between the two
+    /// passes of the line, is no way on past it, and G, driven on across the runway, is.
+    /// </summary>
+    [Fact]
+    public void WayOnPastTheHold_IsJudgedFromThePassThatBinds()
+    {
+        if (OnTheWayOut() is not { } staged)
+        {
+            return;
+        }
+
+        Assert.Contains(staged.OutAndBack, s => s.TaxiwayName == "C");
+        Assert.DoesNotContain(staged.Route.Segments.Skip(staged.Entry + 1), s => s.TaxiwayName == "C");
+
+        Assert.False(GroundCommandHandler.ContinuesOnClearedTaxiwayPast(staged.Route, staged.Line, ["C"]), "C is judged from the way out");
+        Assert.True(GroundCommandHandler.ContinuesOnClearedTaxiwayPast(staged.Route, staged.Line, ["C", "G"]), "G on past the line is not seen");
+    }
+
     private void AssertRefusedAsNotHoldingShort(Run run)
     {
         CommandResult result = run.Engine.SendCommand(Callsign, "CROSS 28R");

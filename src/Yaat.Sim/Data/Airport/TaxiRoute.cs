@@ -227,7 +227,8 @@ public sealed partial class TaxiRoute
 
     /// <summary>
     /// Returns a shallow copy of this route truncated to end at the segment whose
-    /// ToNodeId matches <paramref name="nodeId"/>. If the node is not found, returns this route. A spot line-up's
+    /// ToNodeId matches <paramref name="nodeId"/>, past a pass that only leaves a runway over a bar there
+    /// (<see cref="IsExitPass"/>). If no such segment is found, returns this route. A spot line-up's
     /// pull (<see cref="SpotLineUpPullFromSegment"/>) survives when its first segment is kept. A hold-short on the route's
     /// own start node survives too, in whatever cleared state it carries: an aircraft standing at a runway bar holds there
     /// with no segment ending at it, as <see cref="Pathfinding.RouteMaterialiser"/>'s cut of the last required stop keeps it.
@@ -236,7 +237,7 @@ public sealed partial class TaxiRoute
     {
         for (int i = 0; i < Segments.Count; i++)
         {
-            if (Segments[i].ToNodeId == nodeId)
+            if ((Segments[i].ToNodeId == nodeId) && !IsExitPass(i))
             {
                 int startNodeId = Segments[0].FromNodeId;
                 return new TaxiRoute
@@ -266,11 +267,6 @@ public sealed partial class TaxiRoute
         CurrentSegmentIndex >= 0 && CurrentSegmentIndex < Segments.Count ? Segments[CurrentSegmentIndex] : null;
 
     public bool IsComplete => CurrentSegmentIndex >= Segments.Count;
-
-    /// <summary>
-    /// Check if the given node is a hold-short point in this route.
-    /// </summary>
-    public HoldShortPoint? GetHoldShortAt(int nodeId) => HoldOfNode(nodeId);
 
     /// <summary>
     /// The first hold short still ahead of the aircraft and not cleared, in the order the route reaches them rather than the

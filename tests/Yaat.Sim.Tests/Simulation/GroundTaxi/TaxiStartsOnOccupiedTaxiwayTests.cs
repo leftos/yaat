@@ -2739,7 +2739,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
 
         (AircraftState aircraft, GroundNode holdShort) = TaxiBackAcrossARunway(ground);
         TaxiRoute route = aircraft.Ground.AssignedTaxiRoute!;
-        Assert.True(route.GetHoldShortAt(holdShort.Id) is { IsCleared: false }, $"no uncleared hold short at node {holdShort.Id}");
+        Assert.True(route.HoldOfNode(holdShort.Id) is { IsCleared: false }, $"no uncleared hold short at node {holdShort.Id}");
 
         int heldAt = TickUntilHeldAt(ground, aircraft, route, holdShort);
         Assert.True(heldAt > 0, $"the aircraft did not hold short at node {holdShort.Id} within {PastTheTargetTickSeconds}s");
@@ -2765,7 +2765,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         (AircraftState aircraft, GroundNode holdShort) = TaxiBackAcrossARunway(ground);
         TaxiRoute route = aircraft.Ground.AssignedTaxiRoute!;
         SendAndLog(ground, aircraft, $"CROSS {BarRunway(holdShort)}");
-        Assert.True(route.GetHoldShortAt(holdShort.Id) is { IsCleared: true }, $"no cleared hold short at node {holdShort.Id}");
+        Assert.True(route.HoldOfNode(holdShort.Id) is { IsCleared: true }, $"no cleared hold short at node {holdShort.Id}");
         Assert.Equal(TaxiTurnAboutShape.FromFarEnd, aircraft.Ground.TaxiTurnAboutShape);
 
         int pastAt = SfoGroundHarness.TickUntil(
@@ -2960,7 +2960,7 @@ public class TaxiStartsOnOccupiedTaxiwayTests(ITestOutputHelper output)
         double halfwayFt = stub.DistanceNm * GeoMath.FeetPerNm / 2.0;
         AircraftState aircraft = TaxiBackThrough(ground, (ahead, holdShort, stub), halfwayFt, beyond, $" CROSS {BarRunway(holdShort)}");
         Assert.True(
-            aircraft.Ground.AssignedTaxiRoute!.GetHoldShortAt(holdShort.Id) is { IsCleared: true, Reason: HoldShortReason.RunwayCrossing },
+            aircraft.Ground.AssignedTaxiRoute!.HoldOfNode(holdShort.Id) is { IsCleared: true, Reason: HoldShortReason.RunwayCrossing },
             $"the CROSS left no cleared runway-crossing hold short at node {holdShort.Id}"
         );
         return (aircraft, holdShort);

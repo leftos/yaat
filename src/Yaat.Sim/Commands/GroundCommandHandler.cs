@@ -3424,43 +3424,13 @@ public static partial class GroundCommandHandler
                 return $"HS {target.ToCanonical()} is not on the route";
             }
 
-            if (!ContinuesOnClearedTaxiwayPast(route, bound.NodeId, command.Path))
+            if (!ContinuesOnClearedTaxiwayPast(route, bound, command.Path))
             {
                 return $"route leaves the cleared taxiways at HS {target.ToCanonical()}";
             }
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// True when some segment after the hold-short bar at <paramref name="holdShortNodeId"/> runs along a
-    /// taxiway the controller named (exact segment name — a junction arc like <c>"C - E"</c> is the turn
-    /// OFF the cleared taxiway, not travel along it). A bar at the route's start node counts as index −1,
-    /// mirroring the materialiser's start-node hold-short handling.
-    /// </summary>
-    private static bool ContinuesOnClearedTaxiwayPast(TaxiRoute route, int holdShortNodeId, IReadOnlyList<string> path)
-    {
-        int holdIndex = -1;
-        if ((route.Segments.Count == 0) || (route.Segments[0].FromNodeId != holdShortNodeId))
-        {
-            holdIndex = route.Segments.FindIndex(s => s.ToNodeId == holdShortNodeId);
-            if (holdIndex < 0)
-            {
-                return false;
-            }
-        }
-
-        for (int i = holdIndex + 1; i < route.Segments.Count; i++)
-        {
-            string name = route.Segments[i].TaxiwayName;
-            if (path.Any(token => !NodeRefToken.IsNodeReference(token) && string.Equals(token, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -5170,16 +5140,9 @@ public static partial class GroundCommandHandler
     /// </summary>
     internal static bool CutLandsOnStartBar(TaxiRoute complete, AirportGroundLayout layout, int keep)
     {
-        if ((complete.Segments.Count == 0) || (keep <= 0))
-        {
-            return false;
-        }
-
-        int startNodeId = complete.Segments[0].FromNodeId;
-        HoldShortPoint? startBar = complete.HoldShortPoints.FirstOrDefault(h =>
-            (h.NodeId == startNodeId) && (h.Reason == HoldShortReason.RunwayCrossing)
-        );
-        return (startBar is not null) && (NearSideBarKeep(complete, layout, keep, startBar) == 0);
+        return (keep > 0)
+            && (complete.HoldAtStart() is { Reason: HoldShortReason.RunwayCrossing } startBar)
+            && (NearSideBarKeep(complete, layout, keep, startBar) == 0);
     }
 
     /// <summary>
@@ -8258,7 +8221,7 @@ public static partial class GroundCommandHandler
             _ => -1,
         };
 
-        return route.GetHoldShortAt(nodeId) is { IsCleared: false } bar ? bar : null;
+        return route.HoldOfNode(nodeId) is { IsCleared: false } bar ? bar : null;
     }
 
     /// <summary>
@@ -9964,7 +9927,7 @@ public static partial class GroundCommandHandler
                 continue;
             }
 
-            if (route.GetHoldShortAt(candidate.Id) is { } exitHoldShort)
+            if (route.HoldOfNode(candidate.Id) is { } exitHoldShort)
             {
                 exitHoldShort.IsCleared = true;
             }
@@ -10061,7 +10024,7 @@ public static partial class GroundCommandHandler
         route.Segments.AddRange(crossing.Route.Segments);
         foreach (HoldShortPoint hs in crossing.Route.HoldShortPoints)
         {
-            if (hs.NodeId != terminalHoldShort.NodeId && route.GetHoldShortAt(hs.NodeId) is null)
+            if (hs.NodeId != terminalHoldShort.NodeId && route.HoldOfNode(hs.NodeId) is null)
             {
                 route.HoldShortPoints.Add(hs);
             }
@@ -10988,7 +10951,7 @@ public static partial class GroundCommandHandler
         aircraft.Ground.Hold = null;
         // An air taxi supersedes the taxi clearance — the heli flies to the destination, it does not follow the
         // route. Leaving the route behind would also corrupt a restore: AircraftState.FromSnapshot re-binds a
-        // restored HoldingShortPhase to Ground.AssignedTaxiRoute.GetHoldShortAt(NodeId), so a stale point at the
+        // restored HoldingShortPhase to Ground.AssignedTaxiRoute.HoldOfNode(NodeId), so a stale point at the
         // same node (a cleared crossing, say) would silently replace the terminus hold this command created.
         aircraft.Ground.AssignedTaxiRoute = null;
         aircraft.Phases = new PhaseList();

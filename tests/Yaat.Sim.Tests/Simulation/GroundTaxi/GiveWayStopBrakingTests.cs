@@ -424,7 +424,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                     output.WriteLine(
                         $"t={second}: GIVEWAY at gs={giver.GroundSpeed:F1}, give-way point {stop.ToStopFt:F1} ft ahead at junction {stop.NodeId}, "
                             + $"hold-short node {holdShortNodeId} "
-                            + $"(cleared={giver.Ground.AssignedTaxiRoute?.GetHoldShortAt(holdShortNodeId)?.IsCleared}) "
+                            + $"(cleared={giver.Ground.AssignedTaxiRoute?.HoldOfNode(holdShortNodeId)?.IsCleared}) "
                             + "on the way"
                     );
                     Assert.True(engine.SendCommand(KoakFollowClip.Follower, $"GIVEWAY {KoakFollowClip.Lead}").Success);
@@ -1189,7 +1189,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
     /// </summary>
     private static TaxiRouteSegment FarBarSegment(TaxiRoute route, int nearNodeId)
     {
-        var runway = RunwayIdentifier.Parse(Assert.IsType<string>(route.GetHoldShortAt(nearNodeId)?.TargetName));
+        var runway = RunwayIdentifier.Parse(Assert.IsType<string>(route.HoldOfNode(nearNodeId)?.TargetName));
         int nearIndex = route.Segments.FindIndex(s => s.ToNodeId == nearNodeId);
         TaxiRouteSegment? far = route
             .Segments.Skip(nearIndex + 1)
@@ -1269,7 +1269,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 return null;
             }
 
-            if (route.GetHoldShortAt(segment.ToNodeId) is not null)
+            if (route.HoldOfNode(segment.ToNodeId) is not null)
             {
                 return segment.ToNodeId;
             }

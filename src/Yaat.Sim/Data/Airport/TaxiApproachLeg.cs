@@ -178,7 +178,7 @@ public static class TaxiApproachLeg
     /// </summary>
     private static string? HoldingPositionRefusal(Pose pose, TaxiRoute route, GroundNode from, IGroundEdge? occupied, double distFt)
     {
-        HoldShortPoint? hold = route.GetHoldShortAt(from.Id);
+        HoldShortPoint? hold = route.HoldOfNode(from.Id);
         bool runwayBar = (from.Type == GroundNodeType.RunwayHoldShort) && ((hold is null) || !TaxiRoute.IsTaxiwayClassHoldShort(hold));
         if (!runwayBar)
         {

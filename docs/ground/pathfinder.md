@@ -296,13 +296,15 @@ Without the bias, `TAXI C D J HS C@J` never commits down J at all — the no-des
 
 An existing point therefore *is* the authoritative bar for its target — never re-derive it by walking segments for a `RunwayHoldShort` node, which finds the far-side bar once the aircraft is across.
 
-**Which pass binds** (`Data/Airport/TaxiRoute.HoldPasses.cs`). When a route both leaves and enters a runway over one bar, `TaxiRoute.StampExitPasses` (run by `RouteMaterialiser`, `TaxiApproachLeg.Prepend`, `JoinStoredRoute` and `ExtendedParkingRoute`) sets the point's `ExemptFromNodeId` to the node the exit pass arrives from. It stays null for a `DestinationRunway` hold, an entry from that same node, or a route cut at the exit pass; the bar then always binds.
+**Which pass binds** (`Data/Airport/TaxiRoute.HoldPasses.cs`). When a route both leaves and enters a runway over one bar, `TaxiRoute.StampExitPasses` (run by `RouteMaterialiser`, `TaxiApproachLeg.Prepend`, `JoinStoredRoute`, `ExtendedParkingRoute`, `FollowingPhase.ResumeAssignedRoute` and the client's `GroundViewModel.MergeSubRoutes` for a drawn route) sets the point's `ExemptFromNodeId` to the node the exit pass arrives from.
+
+It stays null for a `DestinationRunway` hold, an entry from that same node, or a route cut at the exit pass; the bar then always binds.
 
 The stop is placed by the mark ([hold-short-placement.md](hold-short-placement.md) § Placement is not selection). The taxi, and what judges a taxiing aircraft, read a hold through the pass-aware lookups (`HoldAtSegmentEnd`, `HoldAtStart`, `HoldAhead`, `HoldAtNextPass`, `PassesHoldFreely`).
 
 Neither `CarryPriorRunwayCrossing` nor `FindRunwayCrossingExitNode` marks an exempt hold cleared on its exit pass, so it still holds on the way back. The next hold ahead (`TaxiRoute.FirstHoldShortAhead`, so a bare `RES`, a bare `CROSS` and `HasTaxiwayHoldShortAhead`) and the readback walks (`PhraseologyVerbalizer`, `GroundCommandHandler.FirstStopSegment`) go by the pass that binds too.
 
-`CROSS` of a runway, the landing leg's clear and LAHSO skip exit passes; the client looks a bar up by node.
+`CROSS` of a runway, the landing leg's clear, LAHSO, `TaxiRoute.TruncateAt` and the unable-to-stop check of `CTOC` (`DepartureClearanceHandler`) skip exit passes. The client's `HS` preview and Hold short of… ladder (`HoldShortBindIndex`) skip them too, and its crossing variants list holds in the order they bind (`HoldsInRouteOrder`).
 
 Rules:
 

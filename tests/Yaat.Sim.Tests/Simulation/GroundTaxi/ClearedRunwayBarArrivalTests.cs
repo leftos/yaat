@@ -163,7 +163,7 @@ public class ClearedRunwayBarArrivalTests(ITestOutputHelper output)
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
         string holdShorts = string.Join(", ", route.HoldShortPoints.Select(h => $"#{h.NodeId} {h.TargetName} {h.Reason} cleared={h.IsCleared}"));
         output.WriteLine($"route: {route.FormatTaxiwaySequence()}; hold shorts: {holdShorts}");
-        Assert.True(route.GetHoldShortAt(bars.Crossing.Id) is { IsCleared: true }, $"no cleared hold short at #{bars.Crossing.Id}: {holdShorts}");
+        Assert.True(route.HoldOfNode(bars.Crossing.Id) is { IsCleared: true }, $"no cleared hold short at #{bars.Crossing.Id}: {holdShorts}");
         return new Staged(engine, bars, groundData);
     }
 

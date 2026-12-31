@@ -2026,41 +2026,6 @@ public sealed class TaxiingPhase : Phase
         (aircraft.Ground.AssignedTaxiRoute is { } route) ? RouteCrossings.Of(aircraft, route, layout).Underway() : null;
 
     /// <summary>
-    /// The first bar ahead on <paramref name="route"/> that is a runway's (<see cref="NeedsRunwayCrossing"/>) or is uncleared,
-    /// whichever comes first, with the index of the segment ending at it: an uncleared bar of any kind is returned as it is met,
-    /// for the caller to reject. A hold-short point at the route's start node that passes the same test, while the route is
-    /// still on its first segment, comes first, with index -1. Null when there is none.
-    /// </summary>
-    internal static (HoldShortPoint Bar, int SegmentIndex)? FirstRunwayBarAhead(TaxiRoute route, AirportGroundLayout layout)
-    {
-        if (
-            (route.CurrentSegmentIndex <= 0)
-            && (route.Segments.Count > 0)
-            && (route.HoldAtStart() is { } startBar)
-            && (!startBar.IsCleared || NeedsRunwayCrossing(startBar, layout))
-        )
-        {
-            Log.TaxiRouteStartsAtHoldShort(startBar.NodeId, startBar.TargetName, startBar.IsCleared);
-            return (startBar, -1);
-        }
-
-        for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
-        {
-            if (route.HoldAtSegmentEnd(i) is not { } bar)
-            {
-                continue;
-            }
-
-            if (!bar.IsCleared || NeedsRunwayCrossing(bar, layout))
-            {
-                return (bar, i);
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// The crossing a HOLD meets in the stretch before the crossing starts — the taxi hands the crossing over only once the centre
     /// reaches the near bar's node, half a length after the nose crossed the marking: the cleared crossing ahead
     /// (<see cref="RouteCrossings.Ahead"/>) whose painted stop lies inside the aircraft's stopping distance at the rate the
@@ -2577,7 +2542,7 @@ public sealed class TaxiingPhase : Phase
             (phases is not null)
             && (phases.Phases.Count <= phases.CurrentIndex + 1)
             && (route.Segments.Count > 0)
-            && (route.GetHoldShortAt(route.Segments[^1].ToNodeId) is { IsCleared: false, Reason: HoldShortReason.RouteIncomplete } endHold)
+            && (route.HoldOfNode(route.Segments[^1].ToNodeId) is { IsCleared: false, Reason: HoldShortReason.RouteIncomplete } endHold)
         )
         {
             phases.InsertAfterCurrent([new HoldingShortPhase(endHold, ArrivalAt(ctx, route, endHold)), new HoldingInPositionPhase()]);

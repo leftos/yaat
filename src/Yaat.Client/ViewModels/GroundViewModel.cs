@@ -1070,7 +1070,7 @@ public partial class GroundViewModel : ObservableObject
         }
 
         var crossingHoldShorts = new List<(string RwyName, HoldShortPoint Hs)>();
-        foreach (HoldShortPoint hs in route.HoldShortPoints)
+        foreach (HoldShortPoint hs in HoldsInRouteOrder(route))
         {
             if (hs.Reason == HoldShortReason.RunwayCrossing && hs.TargetName is not null)
             {
@@ -1141,7 +1141,7 @@ public partial class GroundViewModel : ObservableObject
         // A crossing is a bar of another runway before the destination bar: the destination bar itself, and any bar of the
         // destination runway (either end, however padded: 12 of 30/12, 1L of 01L/19R), is never one.
         var crossingHoldShorts = new List<(string RwyName, HoldShortPoint Hs)>();
-        foreach (HoldShortPoint hs in route.HoldShortPoints)
+        foreach (HoldShortPoint hs in HoldsInRouteOrder(route))
         {
             if ((hs.Reason == HoldShortReason.RunwayCrossing) && (hs.TargetName is not null) && (hs.NodeId != destHsNodeId))
             {
@@ -3466,13 +3466,14 @@ public partial class GroundViewModel : ObservableObject
     /// node of its location taxiway — the node walk the server falls back on when the route holds no point for the target
     /// yet, so the row shows the crossing the command will arm. The walk starts at <paramref name="firstPosition"/>
     /// (<see cref="RouteStart"/>, moved past the held bar while the aircraft is holding short — <see cref="PastHeldBar"/>):
-    /// the node the route starts at counts only while the aircraft is short of it. Null when it binds none.
+    /// the node the route starts at counts only while the aircraft is short of it. A pass that only leaves a runway over its
+    /// bar (<see cref="TaxiRoute.IsExitPass"/>) binds nothing. Null when it binds none.
     /// </summary>
     private static int? HoldShortBindIndex(AirportGroundLayout layout, TaxiRoute route, HoldShortTarget holdShort, int firstPosition)
     {
         for (int position = firstPosition; position <= route.Segments.Count; position++)
         {
-            if (!layout.Nodes.TryGetValue(RouteNodeId(route, position), out GroundNode? node))
+            if (route.IsExitPass(position - 1) || !layout.Nodes.TryGetValue(RouteNodeId(route, position), out GroundNode? node))
             {
                 continue;
             }
@@ -4367,27 +4368,6 @@ public partial class GroundViewModel : ObservableObject
         PushWaypointMarks = null;
         PushRoutePreview = null;
         PushRouteRefusal = null;
-    }
-
-    private TaxiRoute MergeSubRoutes()
-    {
-        var segments = new List<TaxiRouteSegment>();
-        var holdShorts = new List<HoldShortPoint>();
-        var seenHoldShortNodes = new HashSet<int>();
-
-        foreach (TaxiRoute sub in _drawSubRoutes)
-        {
-            segments.AddRange(sub.Segments);
-            foreach (HoldShortPoint hs in sub.HoldShortPoints)
-            {
-                if (seenHoldShortNodes.Add(hs.NodeId))
-                {
-                    holdShorts.Add(hs);
-                }
-            }
-        }
-
-        return new TaxiRoute { Segments = segments, HoldShortPoints = holdShorts };
     }
 
     // --- Push route mode (PUSH / PUSHM) ---

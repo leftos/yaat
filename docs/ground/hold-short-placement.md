@@ -221,7 +221,7 @@ The bar also has to be still ahead of the aircraft along that first leg (`StartB
 
 The caller passes the aircraft's `StartPose` (main gear position, heading, body from the type; `StartPose.Of(aircraft)` or `Of(position, heading, type)`); a route that starts elsewhere than at the aircraft, an extension past another route's end, passes none and its start bar is never a hold. `TaxiPathfinder.FindAdjacentRunwayRoute` requires a pose.
 
-The start-node hold is taken by the phase (`TaxiingPhase.FirstRunwayBarAhead` returns it with index -1 while the route has not advanced, so a crossing clearance the aircraft already holds carries over to a new `TAXI`), and when the navigator holds an unsaid turn-about unable, the unable is said before the hold.
+The start-node hold is taken by the phase (`TaxiingPhase.TryHoldAtRouteStartNode`, while the route is on its first segment, or `TryHoldPastStartBar` once the nose is past the marking). A point already cleared takes none, so a crossing clearance the aircraft already holds carries over to a new `TAXI`. When the navigator holds an unsaid turn-about unable, the unable is said before the hold.
 
 ## Full-length vs intersection entry — `RunwayEntryPoint`
 

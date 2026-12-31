@@ -172,7 +172,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     {
         ctx.Aircraft.IsOnGround = true;
         ctx.Targets.TargetSpeed = CategoryPerformance.TaxiSpeed(ctx.Category);
-        _expedited = _expedited || (SourceRoute(ctx)?.GetHoldShortAt(_approachNodeId)?.IsExpedited ?? false);
+        _expedited = _expedited || (SourceRoute(ctx)?.HoldOfNode(_approachNodeId)?.IsExpedited ?? false);
 
         TryBuildCrossingRoute(ctx, replan: false);
 
@@ -723,8 +723,7 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     private void ApplySpeedCap(PhaseContext ctx, GroundNavigator navigator)
     {
         // A CROSS … EXP issued once the crossing is under way marks the crossing's hold-short, read here every tick.
-        bool expedite =
-            _expedited || (SourceRoute(ctx)?.GetHoldShortAt(_approachNodeId)?.IsExpedited ?? false) || ctx.Aircraft.Ground.IsExpeditingTaxi;
+        bool expedite = _expedited || (SourceRoute(ctx)?.HoldOfNode(_approachNodeId)?.IsExpedited ?? false) || ctx.Aircraft.Ground.IsExpeditingTaxi;
         bool superOrHeavy = CategoryPerformance.IsSuperOrHeavy(ctx.Aircraft.AircraftType, ctx.Category);
         double? commandedKts = ctx.Aircraft.Ground.CommandedTaxiSpeedKts;
         navigator.MaxSpeedKts = CategoryPerformance.TaxiSpeedCap(ctx.Category, commandedKts, expedite, superOrHeavy);

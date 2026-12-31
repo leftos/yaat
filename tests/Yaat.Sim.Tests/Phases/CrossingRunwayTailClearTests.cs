@@ -153,11 +153,11 @@ public class CrossingRunwayTailClearTests(ITestOutputHelper output)
 
         // BuildResumePhases clears both bars before handing off: the entry bar by the hold it resumes from,
         // the exit bar by FindRunwayCrossingExitNode.
-        if (route.GetHoldShortAt(EntryHoldShortNodeId) is { } entryHs)
+        if (route.HoldOfNode(EntryHoldShortNodeId) is { } entryHs)
         {
             entryHs.IsCleared = true;
         }
-        if (route.GetHoldShortAt(exitNodeId.Value) is { } exitHs)
+        if (route.HoldOfNode(exitNodeId.Value) is { } exitHs)
         {
             exitHs.IsCleared = true;
         }
@@ -399,16 +399,16 @@ public class CrossingRunwayTailClearTests(ITestOutputHelper output)
         Assert.Equal(MNextRunwayBarNodeId, route.Segments[exitIdx + 1].ToNodeId);
 
         // BuildResumePhases clears both bars of the crossing before handing off; the runway beyond is not cleared.
-        if (route.GetHoldShortAt(MEntryHoldShortNodeId) is { } entryHs)
+        if (route.HoldOfNode(MEntryHoldShortNodeId) is { } entryHs)
         {
             entryHs.IsCleared = true;
         }
-        if (route.GetHoldShortAt(MExitHoldShortNodeId) is { } exitHs)
+        if (route.HoldOfNode(MExitHoldShortNodeId) is { } exitHs)
         {
             exitHs.IsCleared = true;
         }
 
-        HoldShortPoint? nextHs = route.GetHoldShortAt(MNextRunwayBarNodeId);
+        HoldShortPoint? nextHs = route.HoldOfNode(MNextRunwayBarNodeId);
         Assert.NotNull(nextHs);
         Assert.False(nextHs.IsCleared, $"the fixture needs an UNCLEARED hold-short at node {MNextRunwayBarNodeId}");
 

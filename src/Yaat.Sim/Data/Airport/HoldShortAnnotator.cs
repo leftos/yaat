@@ -213,9 +213,9 @@ public static class HoldShortAnnotator
     /// </summary>
     internal static ExplicitHoldShortPlan PlanExplicitHoldShort(AirportGroundLayout? layout, TaxiRoute route, HoldShortTarget target)
     {
-        // The route's HoldShortPoints already carry exactly one entry per runway it crosses, on the
-        // entry side — AddImplicitRunwayHoldShorts pairs the bars and drops the far side. So an
-        // existing point is the authoritative near-side bar; never re-derive it from the segments.
+        // The route's HoldShortPoints carry one entry per bar node it holds at, on the entry side: a runway crossed twice has one
+        // per near bar, a bar met twice has one, and its ExemptFromNodeId says which pass binds. So an existing point is the
+        // authoritative near-side bar; never re-derive it from the segments.
         var candidates = route
             .HoldShortPoints.Where(h => TargetMatches(h.TargetName, target.MatchKey) && NodeOnLocationTaxiway(layout, h.NodeId, target.OnTaxiway))
             .ToList();

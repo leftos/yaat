@@ -352,7 +352,7 @@ public class ReTaxiArmsUnmakeableBarTests(ITestOutputHelper output)
             if (staging.RunwayBar)
             {
                 int nearBarSegment = _firstRoute.Segments.FindIndex(segment => IsRunwayBarAt(_firstRoute, segment.ToNodeId));
-                (_probe, _probeBar) = (_firstRoute, _firstRoute.GetHoldShortAt(_firstRoute.Segments[nearBarSegment].ToNodeId));
+                (_probe, _probeBar) = (_firstRoute, _firstRoute.HoldOfNode(_firstRoute.Segments[nearBarSegment].ToNodeId));
             }
         }
 
@@ -435,7 +435,7 @@ public class ReTaxiArmsUnmakeableBarTests(ITestOutputHelper output)
             CommandResult reRoute = _engine.SendCommand(Callsign, _staging.ReRoute);
             Assert.True(reRoute.Success, $"{_staging.ReRoute} was rejected: {reRoute.Message}");
             TaxiRoute route = Assert.IsType<TaxiRoute>(_aircraft.Ground.AssignedTaxiRoute);
-            HoldShortPoint? armed = route.GetHoldShortAt(_probeBar!.NodeId);
+            HoldShortPoint? armed = route.HoldOfNode(_probeBar!.NodeId);
             string target = _staging.RunwayBar ? CrossedRunway : TaxiwayTarget;
             Assert.True(
                 (armed is { IsCleared: false }) && HoldShortAnnotator.TargetMatches(armed.TargetName, target),
@@ -446,7 +446,7 @@ public class ReTaxiArmsUnmakeableBarTests(ITestOutputHelper output)
         }
 
         private static bool IsRunwayBarAt(TaxiRoute route, int nodeId) =>
-            (route.GetHoldShortAt(nodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway);
+            (route.HoldOfNode(nodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway);
     }
 
     /// <summary>Taxiway E's bar as <see cref="ReRouteWithHoldShort"/> places it, worked out on a copy of <paramref name="route"/>.</summary>
@@ -458,7 +458,7 @@ public class ReTaxiArmsUnmakeableBarTests(ITestOutputHelper output)
         Assert.Equal(ExplicitHoldShortOutcome.Add, plan.Outcome);
         HoldShortAnnotator.ApplyExplicitHoldShort(probe, plan, target);
         HoldShortAnnotator.ComputeHoldShortPositions(layout, probe, AircraftLength.ResolveFt(Jet), null, HoldShortAnnotator.CombinedName);
-        return (probe, Assert.IsType<HoldShortPoint>(probe.GetHoldShortAt(plan.NodeId)));
+        return (probe, Assert.IsType<HoldShortPoint>(probe.HoldOfNode(plan.NodeId)));
     }
 
     /// <summary><paramref name="bar"/>'s painted stop, read before the taxi phase moves it to the firm-rate stop.</summary>

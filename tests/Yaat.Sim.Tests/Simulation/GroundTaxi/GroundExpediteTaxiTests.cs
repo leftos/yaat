@@ -552,7 +552,7 @@ public sealed class GroundExpediteTaxiTests
 
         restoredGround.Engine.RestoreFromSnapshot(snapshot);
         AircraftState restored = Assert.IsType<AircraftState>(restoredGround.Engine.FindAircraft(Callsign));
-        restored.Ground.AssignedTaxiRoute!.GetHoldShortAt(crossing.ApproachNodeId)!.IsExpedited = false;
+        restored.Ground.AssignedTaxiRoute!.HoldOfNode(crossing.ApproachNodeId)!.IsExpedited = false;
         restoredGround.Engine.TickOneSecond();
         ground.Engine.TickOneSecond();
 
@@ -578,7 +578,7 @@ public sealed class GroundExpediteTaxiTests
         var restored = TaxiRoute.FromSnapshot(route.ToSnapshot(), ground.Layout);
         Assert.NotNull(restored);
 
-        Assert.True(restored.GetHoldShortAt(first.NodeId)!.IsExpedited);
+        Assert.True(restored.HoldOfNode(first.NodeId)!.IsExpedited);
         Assert.All(restored.HoldShortPoints.Where(h => h.NodeId != first.NodeId), h => Assert.False(h.IsExpedited));
     }
 

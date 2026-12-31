@@ -147,4 +147,21 @@ public static partial class GroundCommandHandler
     private static bool LeavesRunwayOver(List<TaxiRouteSegment> segments, HoldShortPoint hold) =>
         ((segments[0].FromNodeId == hold.NodeId) && (hold.ExemptFromNodeId == hold.NodeId))
         || segments.Exists(s => (s.ToNodeId == hold.NodeId) && (s.FromNodeId == hold.ExemptFromNodeId));
+
+    /// <summary>
+    /// True when some segment after the pass where <paramref name="hold"/> binds (<see cref="BarSegment"/>) runs along a
+    /// taxiway the controller named (exact segment name — a junction arc like <c>"C - E"</c> is the turn
+    /// OFF the cleared taxiway, not travel along it). A bar at the route's start node counts as index −1,
+    /// mirroring the materialiser's start-node hold-short handling.
+    /// </summary>
+    internal static bool ContinuesOnClearedTaxiwayPast(TaxiRoute route, HoldShortPoint hold, IReadOnlyList<string> path)
+    {
+        int bindsAt = BarSegment(route, hold);
+        return (bindsAt != int.MaxValue)
+            && route
+                .Segments.Skip(bindsAt + 1)
+                .Any(s =>
+                    path.Any(token => !NodeRefToken.IsNodeReference(token) && string.Equals(token, s.TaxiwayName, StringComparison.OrdinalIgnoreCase))
+                );
+    }
 }

@@ -114,6 +114,24 @@ public sealed class HoldLinePassTests(ITestOutputHelper output)
         Assert.Same(hold, staged.Route.HoldOfNode(hold.NodeId));
     }
 
+    /// <summary>A cut at the line ends where the line holds, on the way back, and still goes out over it freely.</summary>
+    [Fact]
+    public void CutAtTheLine_EndsAtTheLaterPass()
+    {
+        if (RouteWhileExitingAtG("TAXI C G RWY 28L") is not { } staged)
+        {
+            return;
+        }
+
+        (HoldShortPoint hold, int exit, int entry) = TwicePassed(staged);
+
+        TaxiRoute cut = staged.Route.TruncateAt(hold.NodeId);
+
+        Assert.Equal(entry + 1, cut.Segments.Count);
+        Assert.Null(cut.HoldAtSegmentEnd(exit));
+        Assert.Same(hold, cut.HoldAtSegmentEnd(entry));
+    }
+
     [Fact]
     public void BackOverTheExitLine_StopIsOnTheSideTheLaterPassComesFrom()
     {
@@ -235,6 +253,42 @@ public sealed class HoldLinePassTests(ITestOutputHelper output)
         Assert.Equal([RunwayBarRole.Entry], RolesAt(staged, route, line.NodeId));
         Assert.Null(hold.ExemptFromNodeId);
         Assert.Same(hold, route.HoldAtStart());
+    }
+
+    /// <summary>
+    /// A route that starts on the line, going out over it, driven to by a leg from the runway side: the leg makes the way out, and the
+    /// line still holds on the way back, in a restored snapshot too.
+    /// </summary>
+    [Fact]
+    public void LegPrependedUpToTheLine_ExemptsTheLegAndHoldsOnTheWayBack()
+    {
+        if (RouteWhileExitingAtG("TAXI C G RWY 28L") is not { } staged)
+        {
+            return;
+        }
+
+        (HoldShortPoint line, int exit, int entry) = TwicePassed(staged);
+        (TaxiRoute route, HoldShortPoint hold) = Stamped(staged, staged.Route.Segments.Skip(exit + 1), line.NodeId, HoldShortReason.RunwayCrossing);
+        DirectionalEdge toLine = staged.Route.Segments[exit].Edge;
+        double lengthFt = AircraftLength.ResolveFt(Type);
+        Assert.True(Ft(toLine.FromNode.Position, toLine.ToNode.Position) > lengthFt, "the way up to the line is shorter than the aircraft");
+        var heading = new TrueHeading(GeoMath.BearingTo(toLine.FromNode.Position, toLine.ToNode.Position));
+        LatLon position = GeoMath.ProjectPoint(toLine.ToNode.Position, heading.ToReciprocal(), lengthFt / GeoMath.FeetPerNm);
+
+        TaxiRoute led = TaxiApproachLeg.Prepend(staged.Layout, position, heading, route, lengthFt);
+
+        Assert.Equal(route.Segments.Count + 1, led.Segments.Count);
+        Assert.True(VirtualNode.IsVirtualNode(led.Segments[0].Edge.FromNode), "no free-space leg leads to the line");
+        AssertHoldsOnlyOnTheWayBack(led, hold.NodeId, entry - exit);
+        string json = JsonSerializer.Serialize(led.ToSnapshot());
+        TaxiRoute restored = Assert.IsType<TaxiRoute>(TaxiRoute.FromSnapshot(JsonSerializer.Deserialize<TaxiRouteDto>(json)!, staged.Layout));
+        AssertHoldsOnlyOnTheWayBack(restored, hold.NodeId, entry - exit);
+    }
+
+    private static void AssertHoldsOnlyOnTheWayBack(TaxiRoute route, int lineNodeId, int entrySegment)
+    {
+        Assert.Null(route.HoldAtSegmentEnd(0));
+        Assert.Equal(lineNodeId, route.HoldAtSegmentEnd(entrySegment)?.NodeId);
     }
 
     [Fact]

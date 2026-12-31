@@ -808,7 +808,7 @@ public sealed partial class GroundNavigator
     /// boundary of a runway crossing whether or not the route annotated it.
     /// </summary>
     private static bool IsBarNode(TaxiRoute route, PhaseContext ctx, int nodeId) =>
-        (route.GetHoldShortAt(nodeId) is not null) || IsRunwayHoldShortNode(ctx, nodeId);
+        (route.HoldOfNode(nodeId) is not null) || IsRunwayHoldShortNode(ctx, nodeId);
 
     /// <summary>
     /// Whether <paramref name="nodeId"/> is a runway holding position of the layout (<see cref="GroundNodeType.RunwayHoldShort"/>).

@@ -110,7 +110,7 @@ internal readonly struct LoneBendArc
 
         DirectionalEdge into = route.Segments[turnNodeSegIdx].Edge;
         DirectionalEdge outOf = route.Segments[turnNodeSegIdx + 1].Edge;
-        if ((into.Edge is GroundArc) || (outOf.Edge is GroundArc) || (route.GetHoldShortAt(into.ToNodeId) is not null))
+        if ((into.Edge is GroundArc) || (outOf.Edge is GroundArc) || (route.HoldOfNode(into.ToNodeId) is not null))
         {
             return null;
         }

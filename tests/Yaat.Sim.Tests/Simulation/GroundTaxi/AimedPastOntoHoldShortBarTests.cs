@@ -67,7 +67,7 @@ public sealed class AimedPastOntoHoldShortBarTests(ITestOutputHelper output)
             (route.Segments.Count >= 2) && (route.Segments[0].ToNodeId == lead.Id) && (route.Segments[1].ToNodeId == junction.Id),
             $"expected the approach leg → {lead.Id} then S → {junction.Id}; the route does not exercise the aim-past-onto-a-bar case"
         );
-        HoldShortPoint holdShort = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(junction.Id));
+        HoldShortPoint holdShort = Assert.IsType<HoldShortPoint>(route.HoldOfNode(junction.Id));
         Assert.False(holdShort.IsCleared);
         var bar = new LatLon(Assert.IsType<double>(holdShort.Latitude), Assert.IsType<double>(holdShort.Longitude));
         double barToJunctionFt = FeetBetween(bar, junction.Position);

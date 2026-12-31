@@ -1642,7 +1642,7 @@ public sealed partial class SimulationEngine
             // over a runway also occupies that runway's hold-short node, so arrivals don't plan to
             // use the exit it is blocking. Read from the route — it survives snapshot restore,
             // unlike the phase's reconstructed HoldShort copy.
-            if (ac.Ground.AssignedTaxiRoute?.GetHoldShortAt(hs.HoldShort.NodeId)?.TailOverRunwayNodeId is { } tailOverNode)
+            if (ac.Ground.AssignedTaxiRoute?.HoldOfNode(hs.HoldShort.NodeId)?.TailOverRunwayNodeId is { } tailOverNode)
             {
                 occupied.Add(tailOverNode);
             }

@@ -714,7 +714,7 @@ public class TaxiFromRollingOnTheEdgeToARunwayBarTests(ITestOutputHelper output)
 
     private static TaxiRoute RequireRoute(AircraftState aircraft) => Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
 
-    private static HoldShortPoint RequireHold(TaxiRoute route, int nodeId) => Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(nodeId));
+    private static HoldShortPoint RequireHold(TaxiRoute route, int nodeId) => Assert.IsType<HoldShortPoint>(route.HoldOfNode(nodeId));
 
     private static LatLon Nose(AircraftState aircraft) =>
         GeoMath.ProjectPoint(aircraft.Position, aircraft.TrueHeading, AircraftLength.ResolveFt(aircraft.AircraftType) / 2.0 / GeoMath.FeetPerNm);

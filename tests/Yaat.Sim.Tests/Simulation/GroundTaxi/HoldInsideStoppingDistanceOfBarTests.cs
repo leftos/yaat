@@ -1529,7 +1529,7 @@ public class HoldInsideStoppingDistanceOfBarTests
         string where;
         if (startsAtBar)
         {
-            HoldShortPoint startBar = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(rig.ClearedBar.NodeId));
+            HoldShortPoint startBar = Assert.IsType<HoldShortPoint>(route.HoldOfNode(rig.ClearedBar.NodeId));
             Assert.True(
                 startBar.IsCleared == implicitCross,
                 $"{reRouteCommand} ('{reRoute.Message}') left the start bar cleared {startBar.IsCleared}"
@@ -1811,7 +1811,7 @@ public class HoldInsideStoppingDistanceOfBarTests
     private static int LastBarSegment(TaxiRoute route)
     {
         int last = route.Segments.FindLastIndex(segment =>
-            (route.GetHoldShortAt(segment.ToNodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway)
+            (route.HoldOfNode(segment.ToNodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway)
         );
         Assert.True(last >= 0, $"no runway {CrossedRunway} bar on the route {route.ToSummary()}");
         return last;
@@ -1852,7 +1852,7 @@ public class HoldInsideStoppingDistanceOfBarTests
             null,
             HoldShortAnnotator.CombinedName
         );
-        HoldShortPoint bar = Assert.IsType<HoldShortPoint>(probe.GetHoldShortAt(plan.NodeId));
+        HoldShortPoint bar = Assert.IsType<HoldShortPoint>(probe.HoldOfNode(plan.NodeId));
         int barSegment = probe.Segments.FindIndex(segment => segment.ToNodeId == bar.NodeId);
         Assert.True(barSegment >= 0, $"no segment of {route.ToSummary()} ends at taxiway {TaxiwayTarget}'s bar node {bar.NodeId}");
         return (probe, barSegment, bar);
@@ -1879,7 +1879,7 @@ public class HoldInsideStoppingDistanceOfBarTests
             $"probe bar node {rig.ClearedBar.NodeId}; new route {route.ToSummary()} from node {route.Segments[0].FromNodeId}, holds short at "
                 + $"[{string.Join(", ", route.HoldShortPoints.Select(hs => $"{hs.NodeId}:{hs.TargetName}:{hs.Reason}:{hs.IsCleared}"))}]"
         );
-        HoldShortPoint? bar = route.GetHoldShortAt(barNodeId);
+        HoldShortPoint? bar = route.HoldOfNode(barNodeId);
         Assert.True(
             (bar is { IsCleared: false }) && HoldShortAnnotator.TargetMatches(bar.TargetName, TaxiwayTarget),
             $"{TaxiwayReRoute} did not hold short of taxiway {TaxiwayTarget} at node {barNodeId}"
@@ -1910,7 +1910,7 @@ public class HoldInsideStoppingDistanceOfBarTests
     {
         for (int i = Math.Max(0, route.CurrentSegmentIndex); i < route.Segments.Count; i++)
         {
-            if ((route.GetHoldShortAt(route.Segments[i].ToNodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway))
+            if ((route.HoldOfNode(route.Segments[i].ToNodeId) is { } bar) && HoldShortAnnotator.TargetMatches(bar.TargetName, CrossedRunway))
             {
                 return (i, bar);
             }

@@ -106,7 +106,7 @@ public class TaxiFromShortOfARunwayBarTests
 
         Assert.True(engine.SendCommand(Callsign, taxi).Success, $"{taxi} was rejected");
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
-        HoldShortPoint hold = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(bar.Id));
+        HoldShortPoint hold = Assert.IsType<HoldShortPoint>(route.HoldOfNode(bar.Id));
         Assert.False(hold.IsCleared, $"{taxi} cleared runway 33 at node {bar.Id}");
         var stop = new LatLon(Assert.IsType<double>(hold.Latitude), Assert.IsType<double>(hold.Longitude));
         double stopShortOfBarFt = GeoMath.DistanceNm(stop, bar.Position) * GeoMath.FeetPerNm;

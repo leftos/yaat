@@ -1103,7 +1103,7 @@ public class AircraftState
             {
                 if (
                     phase is Phases.Ground.HoldingShortPhase holdingShort
-                    && taxiRoute.GetHoldShortAt(holdingShort.HoldShort.NodeId) is { } routeHoldShort
+                    && taxiRoute.HoldOfNode(holdingShort.HoldShort.NodeId) is { } routeHoldShort
                 )
                 {
                     holdingShort.RebindHoldShort(routeHoldShort);

@@ -107,7 +107,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         double snapWindowKts = firmRate / SimulationEngine.PhysicsSubTickRate;
         double arrivalKts = SpeedOnArrivalKts(placed);
         output.WriteLine($"{type}: {arrivalKts:F2} kt on the sub-tick before rest; snap window {snapWindowKts:F3} kt");
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable");
         Assert.True(
             arrivalKts <= (snapWindowKts + ArrivalSpeedToleranceKts),
             $"{type} was zeroed from {arrivalKts:F2} kt at its moved stop, above the {snapWindowKts:F3} kt snap window"
@@ -142,7 +142,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
             $"the painted stop lies {paintedFt:F2} ft ahead, outside the window from the bare firm stop {firmStopFt:F2} ft to the flown stop "
                 + $"plus margin {flownStopFt:F2} ft"
         );
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {placed.Issued.Message}");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {placed.Issued.Message}");
     }
 
     /// <summary>Where (ft ahead) the painted stop sits for the flown-stop judgement case: past the bare firm stop, inside the flown one.</summary>
@@ -167,7 +167,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
 
         double arrivalKts = SpeedOnArrivalKts(placed);
         output.WriteLine($"{Type}: {arrivalKts:F2} kt on the sub-tick before rest; {placed.Issued.Message}");
-        Assert.False(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable ?? false, $"HS {BarRunway} was answered unable: {placed.Issued.Message}");
+        Assert.False(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable ?? false, $"HS {BarRunway} was answered unable: {placed.Issued.Message}");
         Assert.True(
             arrivalKts <= GridResidualArrivalKts(firmRate),
             $"{Type} was zeroed from {arrivalKts:F2} kt at the painted stop, "
@@ -297,7 +297,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         int startSegment = placed.Route.CurrentSegmentIndex;
         double arrivalKts = SpeedOnArrivalKts(placed);
         output.WriteLine($"{Type}: {arrivalKts:F2} kt on the sub-tick before rest; snap window {snapWindowKts:F3} kt");
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable, $"the hold short was answered makeable: {placed.Issued.Message}");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable, $"the hold short was answered makeable: {placed.Issued.Message}");
         Assert.True(
             placed.Route.CurrentSegmentIndex > startSegment,
             $"{Type} came to rest on segment {placed.Route.CurrentSegmentIndex}, never crossing the junction past segment {startSegment}"
@@ -373,7 +373,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         output.WriteLine($"{Type} at {aircraft.GroundSpeed:F2} kt on segment {startSegment}; {issued.Message}");
         double arrivalKts = SpeedOnArrivalKts(placed);
         output.WriteLine($"{Type}: {arrivalKts:F2} kt on the sub-tick before rest; on segment {route.CurrentSegmentIndex}");
-        Assert.True(route.GetHoldShortAt(bar.Id)?.Unable, $"the hold short was answered makeable: {issued.Message}");
+        Assert.True(route.HoldOfNode(bar.Id)?.Unable, $"the hold short was answered makeable: {issued.Message}");
         Assert.True(route.CurrentSegmentIndex > startSegment, $"{Type} never crossed node {node.Id}");
         double boundKts = CrawlPastANodeArrivalKts(firmRate);
         Assert.True(arrivalKts <= boundKts, $"{Type} was zeroed from {arrivalKts:F2} kt at its moved stop, above {boundKts:F2} kt");
@@ -429,8 +429,8 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         double arrivalKts = SpeedOnArrivalKts(placed);
         bool stopOnBarSegment = placed.Route.StopLiesOnSegment(barSegmentIndex, HoldShortAt(placed.Route, placed.Bar));
         output.WriteLine($"{Type}: {arrivalKts:F2} kt on the sub-tick before rest; stop on the bar's segment {stopOnBarSegment}");
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable, $"the hold short was answered makeable: {placed.Issued.Message}");
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.StopMoved, "the bar's stop was not moved");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable, $"the hold short was answered makeable: {placed.Issued.Message}");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.StopMoved, "the bar's stop was not moved");
         Assert.False(stopOnBarSegment, $"the moved stop lies on the bar's segment {barSegmentIndex}, not on the fillet before it");
         double boundKts = CrawlPastANodeArrivalKts(firmRate);
         Assert.True(arrivalKts <= boundKts, $"{Type} was zeroed from {arrivalKts:F2} kt at its moved stop on the fillet, above {boundKts:F2} kt");
@@ -553,7 +553,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         };
         double arrivalKts = SpeedOnArrivalKts(placed);
         output.WriteLine($"{type}: {arrivalKts:F2} kt on the sub-tick before rest; {issued.Message}");
-        Assert.True(rollUp.Route.GetHoldShortAt(rollUp.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {issued.Message}");
+        Assert.True(rollUp.Route.HoldOfNode(rollUp.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {issued.Message}");
         Assert.True(
             arrivalKts <= GridResidualArrivalKts(firmRate),
             $"{type} was zeroed from {arrivalKts:F2} kt at its moved stop, "
@@ -659,7 +659,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         }
 
         AircraftState aircraft = placed.Aircraft;
-        Assert.True(placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {placed.Issued.Message}");
+        Assert.True(placed.Route.HoldOfNode(placed.Bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {placed.Issued.Message}");
         double toPaintedFt = AlongFtToStop(placed.Ground.Layout, placed.Route, aircraft, placed.Bar);
         aircraft.IndicatedAirspeed = 0;
         aircraft.Phases = new PhaseList();
@@ -676,7 +676,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         double restFromPaintedFt = FeetBetween(aircraft.Position, placed.PaintedStop);
         output.WriteLine(
             $"{Type}: {toPaintedFt:F1} ft from the painted stop at rest; rolled {rolled}; stop shifted {stopShiftFt:F1} ft; "
-                + $"at rest {restFromPaintedFt:F1} ft from the painted stop; unable {placed.Route.GetHoldShortAt(placed.Bar.Id)?.Unable}"
+                + $"at rest {restFromPaintedFt:F1} ft from the painted stop; unable {placed.Route.HoldOfNode(placed.Bar.Id)?.Unable}"
         );
         Assert.True(rolled, $"{Type} never moved off from rest {toPaintedFt:F1} ft short of the painted stop: it halted mid-taxiway");
         Assert.True(stopShiftFt <= StopMovedToleranceFt, $"the fresh taxi phase moved the painted stop {stopShiftFt:F1} ft");
@@ -749,7 +749,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
             $"{Type} at {rollKts:F1} kt {toNodeFt:F1} ft from node {bar.Id}, firm stop {firmStopFt:F1} ft; {issued.Message}; "
                 + $"stop {FeetBetween(stop, bar.Position):F1} ft from the node, {stopPastNodeFt:F1} ft past it"
         );
-        Assert.True(route.GetHoldShortAt(bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {issued.Message}");
+        Assert.True(route.HoldOfNode(bar.Id)?.Unable, $"HS {BarRunway} was answered makeable: {issued.Message}");
         Assert.True(
             FeetBetween(stop, bar.Position) <= StopPastNodeToleranceFt,
             $"{Type}'s moved stop lies {FeetBetween(stop, bar.Position):F1} ft from the bar's node {bar.Id} ({stopPastNodeFt:F1} ft past it)"
@@ -1568,7 +1568,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
 
     /// <summary>The bar's stop position, asserted to have been computed.</summary>
     private static LatLon StopPosition(TaxiRoute route, GroundNode bar) =>
-        route.GetHoldShortAt(bar.Id) is { Latitude: { } lat, Longitude: { } lon }
+        route.HoldOfNode(bar.Id) is { Latitude: { } lat, Longitude: { } lon }
             ? new LatLon(lat, lon)
             : throw new InvalidOperationException($"node {bar.Id}'s hold-short has no computed position");
 
@@ -1620,7 +1620,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
     /// <summary>The bar's stop as it stands now, asserted to be on the route and positioned.</summary>
     private static HoldShortPoint HoldShortAt(TaxiRoute route, GroundNode bar)
     {
-        HoldShortPoint? point = route.GetHoldShortAt(bar.Id);
+        HoldShortPoint? point = route.HoldOfNode(bar.Id);
         Assert.True(
             point is not null,
             $"the route carries no hold-short at node {bar.Id} ({bar.RunwayId}); holds: {SfoGroundHarness.FormatActual(route.HoldShortPoints)}"
@@ -1632,7 +1632,7 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
     /// <summary>How far (ft) the bar's stop has moved from <paramref name="paintedStop"/>.</summary>
     private static double StopMovedFt(TaxiRoute route, GroundNode bar, LatLon paintedStop)
     {
-        if (route.GetHoldShortAt(bar.Id) is not { Latitude: { } lat, Longitude: { } lon })
+        if (route.HoldOfNode(bar.Id) is not { Latitude: { } lat, Longitude: { } lon })
         {
             return 0.0;
         }

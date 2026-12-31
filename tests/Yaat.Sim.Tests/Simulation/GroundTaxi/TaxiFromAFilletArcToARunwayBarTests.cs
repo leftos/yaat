@@ -118,7 +118,7 @@ public class TaxiFromAFilletArcToARunwayBarTests(ITestOutputHelper output)
             $"{taxi} from {StartAlongArcFt:F0} ft along arc {arc.TaxiwayName} laid no approach leg to bar #{bar.Id}: the route starts "
                 + $"{route.Segments[0].FromNodeId} -> {route.Segments[0].ToNodeId}"
         );
-        HoldShortPoint hold = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(bar.Id));
+        HoldShortPoint hold = Assert.IsType<HoldShortPoint>(route.HoldOfNode(bar.Id));
         Assert.False(hold.IsCleared, $"{taxi} cleared runway {bar.RunwayId} at node {bar.Id}");
         var stop = new LatLon(Assert.IsType<double>(hold.Latitude), Assert.IsType<double>(hold.Longitude));
         double stopShortOfBarFt = GeoMath.DistanceNm(stop, bar.Position) * GeoMath.FeetPerNm;

@@ -208,7 +208,7 @@ public sealed class OakTaxiMidRunwayCrossingTests
         );
         Assert.True(barSegment >= 0, $"the first TAXI's route has no segment ending at a 28R bar: {route.ToSummary()}");
         GroundNode northBar = rig.Layout.Nodes[route.Segments[barSegment].ToNodeId];
-        Assert.True(route.GetHoldShortAt(northBar.Id) is { IsCleared: true }, $"the north 28R bar #{northBar.Id} is no cleared hold short");
+        Assert.True(route.HoldOfNode(northBar.Id) is { IsCleared: true }, $"the north 28R bar #{northBar.Id} is no cleared hold short");
 
         const double step = 0.05;
         bool reached = false;

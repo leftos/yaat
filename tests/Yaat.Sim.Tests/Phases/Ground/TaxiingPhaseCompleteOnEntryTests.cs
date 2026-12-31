@@ -37,7 +37,7 @@ public sealed class TaxiingPhaseCompleteOnEntryTests(ITestOutputHelper output)
         // short of C where it stands.
         (AircraftState aircraft, PhaseContext ctx) = StandAtRouteEnd(layout, ["F", "C"], destinationRunway: null);
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
-        HoldShortPoint endHold = Assert.IsType<HoldShortPoint>(route.GetHoldShortAt(route.Segments[^1].ToNodeId));
+        HoldShortPoint endHold = Assert.IsType<HoldShortPoint>(route.HoldOfNode(route.Segments[^1].ToNodeId));
         Assert.Equal(HoldShortReason.RouteIncomplete, endHold.Reason);
         Assert.Equal("C", endHold.TargetName);
 
