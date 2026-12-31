@@ -14,9 +14,8 @@
   .tmp/release-local/<tag>/release, builds the body with release-notes.sh, and creates the draft.
   Publishing stays with the deploy or prepare-release, as for a hosted release.
 
-  Secrets are read from G:\My Drive\Private Config\yaat\secrets\macos-signing\ and LMKIT_LICENSE_KEY
-  from this checkout's .env into this process alone, and reach the legs as bare --env names. Nothing
-  prints them.
+  Secrets are read from G:\My Drive\Private Config\yaat\secrets\macos-signing\ into this process alone,
+  and reach the macOS leg as bare --env names. Nothing prints them.
 
 .PARAMETER Tag
   The release tag, v<version>, pushed to origin.
@@ -48,7 +47,7 @@ function Assert-NoRelease([string]$Name) {
   }
 }
 
-# Signing material and the LM-Kit key, into this process's environment under release-macos.yml's names.
+# Signing material, into this process's environment under release-macos.yml's names.
 function Import-ReleaseSecret {
   $env:MACOS_DEVID_APP_CERT_P12_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $signing 'devid-application.p12')))
   $env:MACOS_DEVID_INSTALLER_CERT_P12_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $signing 'devid-installer.p12')))
@@ -61,9 +60,6 @@ function Import-ReleaseSecret {
       [Environment]::SetEnvironmentVariable("MACOS_$($Matches[1])", $Matches[2].Trim())
     }
   }
-  $lmkit = Get-Content (Join-Path $repo '.env') | Where-Object { $_ -match '^LMKIT_LICENSE_KEY=' } | Select-Object -First 1
-  if (-not $lmkit) { throw "no LMKIT_LICENSE_KEY in $repo\.env; the build would ship LM-Kit Community Edition" }
-  $env:LMKIT_LICENSE_KEY = ($lmkit -replace '^LMKIT_LICENSE_KEY=', '').Trim()
 }
 
 function Invoke-Leg([string]$Name, [string[]]$GateArguments, [string]$Script, [string]$Version, [string]$ShortSha, [string]$Worktree) {
@@ -109,6 +105,10 @@ if (Test-Path $worktree) { throw "$worktree exists: an earlier run's worktree; r
 git -C $repo worktree add -B $branch $worktree $sha
 Assert-LastExit "git worktree add $worktree"
 try {
+  # Such a tag's own pack scripts need a licence key this script no longer passes on; without it they would ship the Community Edition.
+  if (Select-String -Path (Join-Path $worktree 'src\Yaat.Client\Yaat.Client.csproj') -Pattern 'LM-Kit.NET' -SimpleMatch -Quiet) {
+    throw "$Tag still ships LM-Kit.NET: release it with the release.ps1 of that tag"
+  }
   $scripts = Join-Path $worktree 'tools\release-local'
   New-Item -ItemType Directory -Force -Path $scripts | Out-Null
   foreach ($file in Get-ChildItem $PSScriptRoot -File) {
@@ -121,9 +121,9 @@ try {
 
   Import-ReleaseSecret
   $legs = @(
-    Invoke-Leg 'win-linux' @('--env', 'LMKIT_LICENSE_KEY') 'pack-win-linux.ps1' $version $shortSha $worktree
+    Invoke-Leg 'win-linux' @() 'pack-win-linux.ps1' $version $shortSha $worktree
     # Apple's notarization wait prints nothing and uses no CPU for minutes at a time, past the gate's 120 s stall window.
-    Invoke-Leg 'macos' (@('--builder', $macBuilder, '--lock', 'mac-signing', '--stall', '3600', '--env', 'LMKIT_LICENSE_KEY') + @(
+    Invoke-Leg 'macos' (@('--builder', $macBuilder, '--lock', 'mac-signing', '--stall', '3600') + @(
       'MACOS_DEVID_APP_CERT_P12_BASE64', 'MACOS_DEVID_INSTALLER_CERT_P12_BASE64',
       'MACOS_DEVID_CERT_PASSWORD', 'MACOS_NOTARY_API_KEY_P8_BASE64', 'MACOS_NOTARY_API_KEY_ID', 'MACOS_NOTARY_API_ISSUER_ID',
       'MACOS_SIGN_APP_IDENTITY', 'MACOS_SIGN_INSTALL_IDENTITY' | ForEach-Object { '--env', $_ })) 'pack-macos.ps1' $version $shortSha $worktree

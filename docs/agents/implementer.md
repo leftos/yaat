@@ -22,8 +22,7 @@ For the subsystem itself, go from the Areas table of [`architecture.md`](../arch
 
 ## Constraints
 
-- **Stack**: .NET 10, C# (nullable, implicit usings), Avalonia UI, CommunityToolkit.Mvvm, SignalR, MessagePack for CRC. `Yaat.Sim` has no UI dependency; SkiaSharp arrives through `Avalonia.Skia`, never as a direct package reference. `Yaat.Client` alone references LM-Kit.NET.
-- **Reference direction**: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.Phraseology`. A client type a web front-end also uses goes in Strips or Tdls.
+- **Stack**: .NET 10, C# (nullable, implicit usings), Avalonia UI, CommunityToolkit.Mvvm, SignalR, MessagePack for CRC. `Yaat.Sim` has no UI dependency; SkiaSharp arrives through `Avalonia.Skia`, never as a direct package reference.- **Reference direction**: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Client.Tdls` → `Yaat.Client.Strips` → `Yaat.Sim` → `Yaat.Phraseology`. A client type a web front-end also uses goes in Strips or Tdls.
 - **Thin server**: `yaat-server` relays between the simulation and the clients. State and decisions belong in `Yaat.Sim`.
 - **Determinism**: a recording replays exactly. AI brains never run in a replay, and the same seed gives the same run byte for byte. No wall clock and no unseeded randomness in simulation code; new state a replay or restore needs goes into the snapshot ([`snapshots-and-replay.md`](../snapshots-and-replay.md)).
 - **Aviation facts are not guessed.** Rates, distances, phraseology and procedures come from the brief or from the local FAA files under `.claude/reference/faa/`, never from memory or the web. A gap is reported, not filled.

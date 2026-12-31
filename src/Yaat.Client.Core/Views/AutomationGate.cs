@@ -172,7 +172,7 @@ public static partial class AutomationGate
 
     /// <summary>
     /// Ends the process with the exit code after flushing the log, and kills it outright if the CLR's exit has not finished within
-    /// <see cref="ExitKillTimeout"/>: <see cref="Environment.Exit(int)"/> runs the native teardown (LM-Kit among it) that once held
+    /// <see cref="ExitKillTimeout"/>: <see cref="Environment.Exit(int)"/> runs the native teardown that once held
     /// the client alive forever (GitHub #347).
     /// </summary>
     private static void ExitWithWatchdog(int exitCode)

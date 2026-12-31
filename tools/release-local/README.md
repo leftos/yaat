@@ -23,9 +23,8 @@ The tag must be pushed. The script refuses a run when a GitHub release of that n
 
 ## Secrets
 
-`release.ps1` reads them into its own process and hands each leg the names it needs as bare `--env` gate flags. They never appear on a command line or in a log.
+`release.ps1` reads them into its own process and hands the macOS leg their names as bare `--env` gate flags. They never appear on a command line or in a log.
 
-- `LMKIT_LICENSE_KEY`: from this checkout's `.env`.
 - The Developer ID Application and Installer `.p12` files, their password (`p12-password.txt`), the App Store Connect notary key (`AuthKey_*.p8`), and the key and issuer IDs plus both signing identities (`ids.env`): all from `G:\My Drive\Private Config\yaat\secrets\macos-signing\`, whose `INVENTORY.md` describes them. They reach the Mac under `release-macos.yml`'s secret names.
 
 These are the local set, separate from the GitHub `MACOS_*` secrets. They are new certificates and a separate notary key, because GitHub secrets can't be read back.

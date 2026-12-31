@@ -7,7 +7,7 @@
 
     The first four keys are the set Microsoft documents as required for a
     self-contained .NET app to pass notarization (the CoreCLR JITs code and
-    loads native libraries — libSkiaSharp, HarfBuzz, LM-Kit — that are not
+    loads native libraries — libSkiaSharp, HarfBuzz, sherpa-onnx — that are not
     signed under our Team ID):
     https://learn.microsoft.com/dotnet/core/install/macos-notarization-issues
 

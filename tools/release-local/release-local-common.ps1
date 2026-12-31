@@ -29,8 +29,7 @@ function Install-Vpk([string]$ToolPath) {
 # release.yml's build job, for one runtime identifier.
 function Publish-YaatClient {
   param([string]$Rid, [string]$Version, [string]$ShortSha, [string]$OutDir)
-  if (-not $env:LMKIT_LICENSE_KEY) { Write-Warning 'LMKIT_LICENSE_KEY is not set: this build runs LM-Kit as Community Edition.' }
   dotnet publish src/Yaat.Client -c Release -r $Rid --self-contained `
-    -p:PublishSingleFile=true "-p:InformationalVersion=$Version+$ShortSha" "-p:LmKitLicenseKey=$env:LMKIT_LICENSE_KEY" -o $OutDir
+    -p:PublishSingleFile=true "-p:InformationalVersion=$Version+$ShortSha" -o $OutDir
   Assert-LastExit "dotnet publish -r $Rid"
 }

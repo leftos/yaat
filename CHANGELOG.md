@@ -18,6 +18,7 @@
 - Speech and typed solo commands no longer use a language model; when the rules miss, the command box keeps the callsign and your words to correct.
 - The legacy Whisper speech engine is gone; if you had picked it, YAAT uses the default speech model, which Settings > Speech downloads.
 - YAAT no longer downloads or uses a language model for speech; one downloaded earlier stays in the LM-Kit folder in your user data, and you can delete it.
+- The GPU runtime YAAT once downloaded for its old speech engine is deleted at startup; the one today's speech model uses stays.
 - A new TAXI drops any CROSS not given in the same line.
 - Auto-cross clears every runway crossing, the landing runway's too, and releases aircraft already waiting at one; only HS still holds them.
 - The scenario windows use one name for each field, and grayed controls say what they need.

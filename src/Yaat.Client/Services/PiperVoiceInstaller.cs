@@ -11,7 +11,7 @@ namespace Yaat.Client.Services;
 /// <summary>
 /// Downloads and installs the Piper LibriTTS-R voice pack used by solo-training pilot TTS.
 /// The archive is kept outside the app install directory so Velopack upgrades do not remove it.
-/// Observable state mirrors the LM-Kit model and CUDA installer flows in Settings.
+/// Observable state mirrors the speech model and CUDA installer flows in Settings.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage(
     "Reliability",

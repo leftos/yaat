@@ -26,9 +26,9 @@ Phase 1 asks which one. Every phase below is the regular path unless a step carr
 
 | Step | On a hotfix |
 |---|---|
-| 1.3 | `PREV_TAG` is the tag the hotfix branch is cut from: the latest tag merged into `main` |
-| 1.4 | A revision bump, above the last release and below the next regular one |
-| 1.6 | Cut `hotfix/v{version}` in both repos and cherry-pick the items' commits |
+| 1.2 | `PREV_TAG` is the tag the hotfix branch is cut from: the latest tag merged into `main` |
+| 1.3 | A revision bump, above the last release and below the next regular one |
+| 1.5 | Cut `hotfix/v{version}` in both repos and cherry-pick the items' commits |
 | 2.2, 2.3, 2.4, 2.11 | Skipped: a hotfix recomputes no cache, consolidates no recordings, refreshes no screenshots and has no showcase |
 | 2.5 | Not applied: a hotfix ships only `vHotfix` items, and open user bugs wait for the regular cut |
 | 2.7, 2.8 | Run over the hotfix branches, `$PREV_TAG..hotfix/v{version}` in yaat and `$SERVER_BASE..hotfix/v{version}` in yaat-server |
@@ -64,11 +64,7 @@ git -C "$SERVER" status -sb | head -1
 
 If yaat-server's release work sits in a worktree, point `$SERVER` at that worktree's real path.
 
-### 1.2 Verify the release secret
-
-Confirm that the `LMKIT_LICENSE_KEY` secret is configured on the repo (`gh secret list --repo leftos/yaat`). If absent, warn the user that the released installer will run as LM-Kit Community Edition and ask whether to proceed anyway or stop and configure the secret first (`gh secret set LMKIT_LICENSE_KEY --repo leftos/yaat`). This is a soft gate — the build succeeds either way, but users expecting a licensed build should be told upfront.
-
-### 1.3 Read the current version and the previous release
+### 1.2 Read the current version and the previous release
 
 Read `Directory.Build.props` at the repo root to get the current `<Version>` value. Run `git tag --merged main --sort=-v:refname | head -5` to find existing release tags; the latest is `PREV_TAG`, the lower bound of this cycle's work in both repos. Only tags merged into `main` count, so a hotfix tag, which sits on its own branch, never becomes the base of the next regular cut.
 
@@ -80,7 +76,7 @@ PREV_DATE=$(git log -1 --format=%cI "$PREV_TAG")
 
 **On a hotfix**, `PREV_TAG` is the tag `hotfix/v{version}` is cut from, and the version in `Directory.Build.props` on `main` is not the base: read it from the tag.
 
-### 1.4 Ask for the new version
+### 1.3 Ask for the new version
 
 Suggest the next version based on the current one. Ask the user what the new version should be, unless the invocation already names the bump.
 
@@ -96,16 +92,16 @@ Suggest the next version based on the current one. Ask the user what the new ver
 
 **On a hotfix** the bump is a revision bump of `PREV_TAG`'s version. The next regular release's version must be greater than the last hotfix's, because Velopack offers the highest semver: after `0.16.2-beta` as a hotfix, the next regular cut is `0.16.3-beta` or `0.17.0-beta`, never `0.16.2-beta`.
 
-### 1.5 Locate the unreleased CHANGELOG section
+### 1.4 Locate the unreleased CHANGELOG section
 
 Read `CHANGELOG.md`. Find the topmost version heading (a line starting with `## `, ignoring the file title `# Changelog`). Cross-check against `git tag --sort=-creatordate | head -10`:
 
 - **Topmost heading matches a released tag** → there is no unreleased section. The CHANGELOG is stale relative to HEAD. **Offer to write it inline now by `/changelog-and-commit`'s rules** (Step 3 opens `## Unreleased` and consolidates it as the difference from the last release; Step 4 words the bullets), then re-read the file. Do not proceed past this step until the topmost heading is an unreleased section. Do not fall back to scraping git log.
 - **Topmost heading is `[Unreleased]` or an untagged version** (e.g. `## 0.2.0-alpha` with no matching `v0.2.0-alpha` tag) → that's the unreleased section. Capture its full body (everything from the heading up to but not including the next `## ` heading). This is the source of truth for the release notes.
 
-**On a hotfix** the unreleased section is `main`'s and holds more than the hotfix ships. The hotfix section is written on the branch (step 1.6) from the `vHotfix` items' bullets only. After a hotfix, `main` carries the hotfix's released `## <v>` heading directly below `## Unreleased` (step 8.4), so the topmost heading stays the unreleased one.
+**On a hotfix** the unreleased section is `main`'s and holds more than the hotfix ships. The hotfix section is written on the branch (step 1.5) from the `vHotfix` items' bullets only. After a hotfix, `main` carries the hotfix's released `## <v>` heading directly below `## Unreleased` (step 8.4), so the topmost heading stays the unreleased one.
 
-### 1.6 On a hotfix: cut the branches and cherry-pick
+### 1.5 On a hotfix: cut the branches and cherry-pick
 
 Skip on a regular release. Every item's commits are on `main` already (plan-operations "Hotfix" step 2); this step puts them on `hotfix/v{version}` in both repos, with `$SERVER` pointing at a checkout on that branch (a paired worktree is fine, step 1.1).
 
@@ -356,7 +352,7 @@ Skipping the check leaves both errors available: a bullet that under-states its 
 
 ### 2.11 Check the feature showcase (subagent)
 
-A minor or major version bump (1.4) ships a **feature showcase** (`docs/CONTEXT.md`): `docs/releases/whats-new-next.md`, one section per major feature this release introduces or reworks (or a set of UI and UX changes worth showing together), each a short paragraph and a screenshot under `docs/releases/img/`.
+A minor or major version bump (1.3) ships a **feature showcase** (`docs/CONTEXT.md`): `docs/releases/whats-new-next.md`, one section per major feature this release introduces or reworks (or a set of UI and UX changes worth showing together), each a short paragraph and a screenshot under `docs/releases/img/`.
 
 A revision bump ships none, so on one this step is skipped; a `whats-new-next.md` left from earlier work waits for the next minor release. A missing showcase is not a release failure: the release body and the Discord announcement add the "What's new" link only when the file exists.
 
@@ -385,7 +381,7 @@ Needs Phase 2's audits back; the background commands may still be running. Phase
 
 ### 3.1 Put the findings to the user
 
-In one message, report each audit's result and ask for each decision its step defines. Write each deferral where its step says. The version-file verdicts use the version from 1.4.
+In one message, report each audit's result and ask for each decision its step defines. Write each deferral where its step says. The version-file verdicts use the version from 1.3.
 
 - the open user-reported bugs (2.5, one question per bug: fix first or defer)
 - the version-file verdicts, with the `Minimum` caveat when it applies (2.6)
@@ -468,7 +464,7 @@ CHANGELOG.md heading change:
   after:  ## 0.1.1-alpha - 2026-04-24
 ```
 
-On a hotfix the heading is the one written in step 1.6, so show it as new rather than promoted.
+On a hotfix the heading is the one written in step 1.5, so show it as new rather than promoted.
 
 Match the existing file style by inspecting an already-released sibling section (e.g. `## 0.1.0-alpha`):
 - If sibling sections have no `v` prefix, don't add one. If they do, keep it.
@@ -749,7 +745,7 @@ Close each issue the user approved in 3.1 from 2.9's table. When closing, commen
 
 Skip on a regular release.
 
-On `main`, move the hotfix items' bullets out of `## Unreleased` into a `## {version}` heading (dated like its siblings) directly below it, and commit and push that as a `docs:` commit once the release is public. The branch carries the same bullets as its own section (step 1.6).
+On `main`, move the hotfix items' bullets out of `## Unreleased` into a `## {version}` heading (dated like its siblings) directly below it, and commit and push that as a `docs:` commit once the release is public. The branch carries the same bullets as its own section (step 1.5).
 
 Then delete `hotfix/v{version}` in both repos, locally and on the remote: `git branch -D hotfix/v{version}` and `git push origin --delete hotfix/v{version}`, and the same with `git -C "$SERVER"`. The tags keep the commits, and the fixes are on `main` already.
 

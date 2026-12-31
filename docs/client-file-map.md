@@ -8,7 +8,7 @@ One entry per file, grouped by project.
 
 ### Yaat.Client.Core (`src/Yaat.Client.Core/`)
 
-Code referenced by Yaat.Client that needs Avalonia.Desktop, Velopack, or file-system access. No LM-Kit, PortAudio, or SharpHook dependencies. Project-references Yaat.Client.Strips for the strip layer. Namespace stays `Yaat.Client.*`.
+Code referenced by Yaat.Client that needs Avalonia.Desktop, Velopack, or file-system access. No PortAudio or SharpHook dependencies. Project-references Yaat.Client.Strips for the strip layer. Namespace stays `Yaat.Client.*`.
 
 Paths are relative to `src/Yaat.Client.Core/`.
 
@@ -164,6 +164,7 @@ Services/
   CommandSchemeFile.cs          # Shareable command-verb file (*.yaat-verbs.json, full scheme keyed by CanonicalCommandType name) — Serialize/Deserialize behind Settings › Command verbs Import/Export; unknown command names are reported, not thrown
   QuickCommandListsFile.cs      # Shareable quick-command lists (*.yaat-quickcommands.json: version, situations by name, tagged catalog/custom entries) — overrides only; Replace and per-situation Merge (Skip/Overwrite); unreadable entries dropped and reported
   BuildInfo.cs                  # Static: version (from AssemblyInformationalVersion) + release-vs-dev detection (VelopackLocator.Current); used by title bar, About window, and startup log line
+  RetiredBackendCleanup.cs      # Static Remove(backendsRoot, log): deletes the retired backends/cuda13/ folder (a link loses only the link); Program runs it on a background task at startup, and a failure is logged and tried again at the next start
   DocLinks.cs                   # Static: GitHub URLs for user-facing docs (README/USER_GUIDE/COMMANDS/CHANGELOG/issues), pinned to release tag for installed builds, main for dev
   UrlLauncher.cs                # Static: opens HTTPS URLs in OS default browser (Process.Start with UseShellExecute)
   CrcAliasExecutor.cs           # Plans an expanded CRC alias into a CrcAliasExecution (Echo/ScopeMarkers/OpenUrl/Unsupported/Failed) — substitutes variables first, then reads the verb, matching CRC's ordering. .echo expands \n/\s/\t into terminal lines; .openurl takes only the first token and returns AbsoluteUri (ToString would un-escape and undo $urlescape); .am/.msg/.autotrack/.wallop and verb-less prose report unsupported
