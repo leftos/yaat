@@ -237,8 +237,9 @@ public class AircraftEramState
     public double? RecentHandoffAcceptedAtSeconds { get; set; }
 
     /// <summary>
-    /// The ERAM vertical-conformance latch CRC's data block reads as <c>ReachedAssignedAltitude</c>: set once the measured
-    /// altitude is inside the conformance band of <see cref="ConformanceKey"/>, and cleared only when that assignment changes.
+    /// The ERAM vertical-conformance latch CRC's data block reads as <c>ReachedAssignedAltitude</c>: set once both the live
+    /// altitude and that of <see cref="LastEramSweep"/> (the live one alone when there is none) are inside the conformance band of
+    /// <see cref="ConformanceKey"/>, and cleared only when that assignment changes.
     /// Outside the band, false shows the climb/descent arrow and true shows <c>-</c> (low) or <c>+</c> (high). True with no
     /// assigned altitude. Maintained by <c>SimulationEngine.TickEramVerticalConformance</c>.
     /// </summary>
@@ -502,7 +503,7 @@ public readonly record struct EramConformanceKey(int? AssignedFeet, int? BlockFl
 }
 
 /// <summary>
-/// One ERAM sweep of an aircraft: its position, ground track (degrees true) and ground speed (knots) at
+/// One ERAM sweep of an aircraft: its position, ground track (degrees true), ground speed (knots) and altitude at
 /// <paramref name="SimSeconds"/>.
 /// </summary>
 /// <param name="Position">The swept position.</param>
@@ -511,8 +512,12 @@ public readonly record struct EramConformanceKey(int? AssignedFeet, int? BlockFl
 /// <param name="SimSeconds">The sim-elapsed second of the sweep.</param>
 public readonly record struct EramSweepSample(LatLon Position, double GroundTrackDeg, double GroundSpeed, double SimSeconds)
 {
+    /// <summary>The swept altitude, feet. Null for a sweep restored from a snapshot that stored none.</summary>
+    public double? AltitudeFt { get; init; }
+
     /// <summary>The aircraft's live values, stamped <paramref name="simSeconds"/>.</summary>
-    public static EramSweepSample FromLive(AircraftState ac, double simSeconds) => new(ac.Position, ac.TrueTrack.Degrees, ac.GroundSpeed, simSeconds);
+    public static EramSweepSample FromLive(AircraftState ac, double simSeconds) =>
+        new(ac.Position, ac.TrueTrack.Degrees, ac.GroundSpeed, simSeconds) { AltitudeFt = ac.Altitude };
 
     public EramSweepSampleDto ToSnapshot() =>
         new()
@@ -522,8 +527,9 @@ public readonly record struct EramSweepSample(LatLon Position, double GroundTrac
             GroundTrackDeg = GroundTrackDeg,
             GroundSpeed = GroundSpeed,
             SimSeconds = SimSeconds,
+            AltitudeFt = AltitudeFt,
         };
 
     public static EramSweepSample FromSnapshot(EramSweepSampleDto dto) =>
-        new(new LatLon(dto.Lat, dto.Lon), dto.GroundTrackDeg, dto.GroundSpeed, dto.SimSeconds);
+        new(new LatLon(dto.Lat, dto.Lon), dto.GroundTrackDeg, dto.GroundSpeed, dto.SimSeconds) { AltitudeFt = dto.AltitudeFt };
 }

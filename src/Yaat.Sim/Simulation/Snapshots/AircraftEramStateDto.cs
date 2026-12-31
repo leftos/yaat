@@ -74,7 +74,7 @@ public sealed class AircraftEramStateDto
     public EramSweepSampleDto? LastEramSweep { get; init; }
 }
 
-// One ERAM sweep: position, ground track (degrees true), ground speed (knots) and its sim-elapsed second.
+// One ERAM sweep: position, ground track (degrees true), ground speed (knots), its sim-elapsed second and the altitude (feet).
 public sealed class EramSweepSampleDto
 {
     public double Lat { get; init; }
@@ -82,6 +82,10 @@ public sealed class EramSweepSampleDto
     public double GroundTrackDeg { get; init; }
     public double GroundSpeed { get; init; }
     public double SimSeconds { get; init; }
+
+    // Left out while null, so a sweep from older data restores without an altitude.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? AltitudeFt { get; init; }
 }
 
 public sealed class EramConformanceKeyDto

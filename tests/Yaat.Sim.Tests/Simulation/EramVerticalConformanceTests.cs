@@ -10,9 +10,9 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// <see cref="SimulationEngine.TickEramVerticalConformance"/> latches <see cref="AircraftEramState.ReachedAssignedAltitude"/>
-/// once the measured altitude is within 200 ft of the assigned altitude (the block, or anything above for ABV), holds it
-/// when the aircraft leaves the band, and clears it only when the assignment changes. It does not evaluate while the
-/// transponder is in standby or the track is coasted or frozen, and the latch survives a snapshot.
+/// once the live and the swept altitude (the live one alone with no sweep) are within 200 ft of the assigned altitude (the block,
+/// or anything above for ABV), holds it when the aircraft leaves the band, and clears it only when the assignment changes. It does
+/// not evaluate while the transponder is in standby or the track is coasted or frozen, and the latch survives a snapshot.
 /// </summary>
 public class EramVerticalConformanceTests
 {
@@ -44,6 +44,68 @@ public class EramVerticalConformanceTests
         engine.TickEramVerticalConformance();
 
         Assert.Equal(reached, ac.Eram.ReachedAssignedAltitude);
+    }
+
+    [Theory]
+    [InlineData(16790, 16820)]
+    [InlineData(17210, 17180)]
+    public void Latch_WaitsForASweepInsideTheBand(double swept, double live)
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(PlannedAltitude.Ifr(17000), live);
+        SweptAt(ac, swept, 1);
+
+        engine.TickEramVerticalConformance();
+        Assert.False(ac.Eram.ReachedAssignedAltitude);
+
+        SweptAt(ac, live, 13);
+        engine.TickEramVerticalConformance();
+        Assert.True(ac.Eram.ReachedAssignedAltitude);
+    }
+
+    [Theory]
+    [InlineData(16900, true)]
+    [InlineData(17000, false)]
+    public void AmendedAltitude_IsJudgedOnTheSweptAltitude(int amendedFeet, bool reached)
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(PlannedAltitude.Ifr(15000), 15000);
+        SweptAt(ac, 15000, 1);
+        engine.TickEramVerticalConformance();
+        Assert.True(ac.Eram.ReachedAssignedAltitude);
+
+        ac.Altitude = 16820;
+        SweptAt(ac, 16790, 13);
+        engine.AmendFlightPlan(Callsign, new FlightPlanAmendment(false, Altitude: PlannedAltitude.Ifr(amendedFeet)));
+        engine.TickEramVerticalConformance();
+
+        Assert.Equal(reached, ac.Eram.ReachedAssignedAltitude);
+    }
+
+    [Theory]
+    [InlineData(17000, 16000, 16458, 16000)]
+    [InlineData(15000, 17000, 16542, 17000)]
+    public void AmendedAltitude_AlreadyLeftByTheAircraft_DoesNotLatchOnTheOlderSweep(int assigned, double swept, double live, int amended)
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(PlannedAltitude.Ifr(assigned), live);
+        SweptAt(ac, swept, 1);
+
+        engine.AmendFlightPlan(Callsign, new FlightPlanAmendment(false, Altitude: PlannedAltitude.Ifr(amended)));
+        engine.TickEramVerticalConformance();
+
+        Assert.False(ac.Eram.ReachedAssignedAltitude);
+    }
+
+    [Fact]
+    public void LeavingTheBandBeforeASweepSawItInside_DoesNotLatch()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(PlannedAltitude.Ifr(17000), 16820);
+        SweptAt(ac, 16790, 1);
+        engine.TickEramVerticalConformance();
+
+        ac.Altitude = 17500;
+        SweptAt(ac, 17500, 13);
+        engine.TickEramVerticalConformance();
+
+        Assert.False(ac.Eram.ReachedAssignedAltitude);
     }
 
     [Theory]
@@ -268,6 +330,15 @@ public class EramVerticalConformanceTests
         Assert.False(ac.Eram.ReachedAssignedAltitude);
     }
 
+    /// <summary>Records an ERAM sweep that read <paramref name="altitude"/>, leaving the live altitude as it was.</summary>
+    private static void SweptAt(AircraftState ac, double altitude, double simSeconds)
+    {
+        double live = ac.Altitude;
+        ac.Altitude = altitude;
+        ac.Eram.LastEramSweep = EramSweepSample.FromLive(ac, simSeconds);
+        ac.Altitude = live;
+    }
+
     private static void SetCoastedOrFrozen(AircraftState ac, bool frozen, bool on)
     {
         ac.Eram.IsFrozen = frozen && on;
@@ -292,6 +363,25 @@ public class EramVerticalConformanceTests
         SimulationEngine restoredEngine = EngineWith(restored);
         restoredEngine.TickEramVerticalConformance();
         Assert.True(restored.Eram.ReachedAssignedAltitude);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void RestoredSweep_IsJudgedOnItsAltitude_OrOnTheLiveOneWithoutIt(bool storedAltitude, bool reached)
+    {
+        (_, AircraftState live) = Build(PlannedAltitude.Ifr(17000), 16820);
+        SweptAt(live, 16790, 1);
+        if (!storedAltitude)
+        {
+            live.Eram.LastEramSweep = live.Eram.LastEramSweep!.Value with { AltitudeFt = null };
+        }
+
+        AircraftState restored = RestoreThroughJson(live);
+        Assert.Equal(storedAltitude ? 16790 : null, restored.Eram.LastEramSweep!.Value.AltitudeFt);
+        EngineWith(restored).TickEramVerticalConformance();
+
+        Assert.Equal(reached, restored.Eram.ReachedAssignedAltitude);
     }
 
     [Fact]

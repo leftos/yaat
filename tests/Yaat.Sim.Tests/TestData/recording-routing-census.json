@@ -443,6 +443,24 @@
     "Solo": false
   },
   {
+    "File": "eram-reached-altitude-recording.yaat-bug-report-bundle.zip",
+    "Commands": 187,
+    "ByKind": {
+      "Compound": 79,
+      "Delete": 3,
+      "SetActivePosition": 6,
+      "TrackOwnership": 99
+    },
+    "Unparsed": [
+      "MACH .76+",
+      "CM 350\\",
+      "DCT DOUEIT"
+    ],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 61,
+    "Solo": false
+  },
+  {
     "File": "eva-capp-descent-recording.yaat-bug-report-bundle.zip",
     "Commands": 18,
     "ByKind": {
