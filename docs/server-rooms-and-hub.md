@@ -128,7 +128,7 @@ The RNG streams draw in one fixed order (the loader on the fresh engine's `World
 
 The hub goes through `LoadScenarioGuardedAsync` and `StartLiveSessionGuardedAsync`, which run the prepare, then take `Room.GuardAsync` for the commit alone, then run the hub's `afterCommit` (the `ScenarioLoaded` broadcast; for a live session also `SessionSettingsChanged`) after the gate is released and before the flag is.
 
-A live session's prepare also checks the feed, the creator's ARTCC config (required: without it the `artcc` step fails), the position and the airport, and its gated section adds the live-traffic enable, ceiling, filter, `Resume` and the optional seek.
+A live session's prepare also checks the feed, the requested ARTCC's config (required: without it the `artcc` step fails), the position and the airport, and its gated section adds the live-traffic enable, ceiling, filter, `Resume` and the optional seek.
 
 **The load flag.** `TrainingRoom.TryBeginLoad(initials, out holder)` is an `Interlocked` compare-exchange on `LoadingBy`; `EndLoad` releases it. `RoomEngine.RunUnderLoadFlagAsync` claims it before the prepare and releases it in a `finally` after `afterCommit`, broadcasting `RoomLoadingChanged` with the initials on the claim and null on the release.
 
@@ -444,11 +444,11 @@ The desktop client builds the URL (`MainViewModel.BuildTrafficFeedUrl`) for Tool
 ## `TrainingHub` — the RPC surface (`Hubs/TrainingHub*.cs`)
 
 Identity comes only from the session-token claims (`CallerCid`, `CallerRating`, `CallerArtcc`, `CallerIsTrainingStaffOrInstructor`).
-`CreateRoom` validates the client's `artccId` against `CallerPermittedArtccs` (`ArtccAccessPolicy`: token home ARTCC plus
-operator grants from `Data/artcc-grants.json`) and stores it normalised as `CreatorArtccId` — the ARTCC `GetScenarios` lists
-and `StartLiveSession` resolves positions in — so a room's ARTCC is always one its creator may work. `GetScenarioJsonById`
-re-checks the canonical scenario's `artccId` against the same set before the rating gate. See
-[vatsim-auth.md](vatsim-auth.md) § ARTCC gate.
+Which scenarios a caller may list, load and start is decided per caller, never by the room (`TrainingHub.ScenarioAccess.cs` over `ArtccAccessPolicy`): see [vatsim-auth.md](vatsim-auth.md#artcc-gate-which-catalogs-they-may-work).
+
+**The room's ARTCC.** `CreateRoom` sets `CreatorArtccId` to the creator's home ARTCC, else the first granted one. `TrainingRoomManager.ListingArtccOf` gives the ARTCC the room works in: the loaded scenario's, else the creator's. A live session is a scenario built with the ARTCC it was started for, so it follows the same rule. Whatever serves the room reads that helper, never `CreatorArtccId` alone: the NEXRAD picture (its refresh, the CRC feed and `NexradChanged`, sent again when a load or an unload changes the scenario; the hub then also asks `INexradRefreshRequests` for a new one, which the refresh service's one loop fetches and sends to the rooms in that ARTCC when the fetch ends), the surface temp data reset's fallback, the Scope's entries and a room export.
+
+Tower Cab 3D applies the same rule itself, with a warning in the log when it falls back. The room list reads both ARTCCs.
 
 A thin hub that resolves the caller to a `RoomEngine` via `ResolveEngine(connectionId)` (in `TrainingHub.cs`) — which routes admins through their single-room filter and regular clients through `GetRoomForClient` — then opens a `BeginRoomScope` and delegates (e.g. `SendCommand`, in `TrainingHub.Commands.cs`). Methods return a failure DTO (e.g. `CommandResultDto(false, "Not in a room")`) or early-return rather than throw when the engine resolves to null.
 

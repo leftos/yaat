@@ -6,7 +6,6 @@ using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.Views;
-using Yaat.Sim.Authoring;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -68,7 +67,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         var picker = new FakeFilePickerService();
         picker.QueueOpenFile(scenario);
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        var window = new LoadScenarioWindow(new UserPreferences(), _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -99,7 +98,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         var picker = new FakeFilePickerService();
         picker.QueueOpenFile(null);
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        var window = new LoadScenarioWindow(new UserPreferences(), _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -133,7 +132,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         picker.QueueOpenFile(picked);
 
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, NotConnected);
         ListBox indexedList = window.FindControl<ListBox>("LocalScenarioList")!;
         object? before = indexedList.ItemsSource;
         int countBefore = ((System.Collections.ICollection)before!).Count;
@@ -170,7 +169,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.AddRecentScenario(missing, "Missing One");
         prefs.AddRecentScenario("", "Api One", apiId: "api-scenario-1");
 
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), NotConnected);
         try
         {
             window.Show();
@@ -211,7 +210,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.SetLastScenarioFolder(Path.GetDirectoryName(existing)!);
 
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -255,7 +254,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.AddRecentScenario(existing, "Recent One");
 
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -288,7 +287,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         string existing = CopyExampleScenario();
         prefs.AddRecentScenario(existing, "Remove Me");
 
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), NotConnected);
         try
         {
             window.Show();
@@ -319,391 +318,161 @@ public sealed class LoadScenarioWindowTests : IDisposable
     private const string IdA = "01H06NVK7VN8BS7MCDXHKJZ7MQ";
     private const string IdB = "01H08FSWF5NCDXTQMQ3BWB0BND";
 
-    /// <summary>
-    /// Preferences naming a fresh ARTCC, and its downloaded mirror seeded with the given real scenarios through the store
-    /// at its default root (under this process's YAAT_APPDATA_DIR).
-    /// </summary>
-    private static (UserPreferences Prefs, string Artcc, LocalScenarioStore Store) SeedMirror(params string[] ids)
-    {
-        string artcc = "T" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        var prefs = new UserPreferences();
-        prefs.SetArtccId(artcc);
-        var store = new LocalScenarioStore();
-        foreach (string id in ids)
-        {
-            string json = File.ReadAllText(Path.Combine(FindRepoRoot(), "docs", "atctrainer-scenario-examples", id + ".json"));
-            Assert.Equal(ServerApplyOutcome.Added, store.ApplyServerBody(artcc, id, json).Outcome);
-        }
+    private static readonly ArtccTabSources NotConnected = ArtccTabSources.For(null, []);
 
-        return (prefs, artcc, store);
-    }
+    private static ScenarioCatalogResponseDto Listing(string artccId, int hidden, params string[] ids) =>
+        new([.. ids.Select(id => new ScenarioSummaryDto(id, $"Scenario {id}", artccId, null, null))], hidden);
+
+    /// <summary>A server that permits <paramref name="permitted"/> and lists one scenario, <see cref="IdA"/>, for any of them.</summary>
+    private static ArtccTabSources OneScenario(params string[] permitted) => new(permitted, artcc => Task.FromResult(Listing(artcc, 0, IdA)));
 
     private static List<ArtccScenarioItem> ArtccItems(Window window) =>
         [.. (IEnumerable<ArtccScenarioItem>)window.FindControl<ListBox>("ArtccScenarioList")!.ItemsSource!];
 
     private static string TextOf(Window window, string name) => window.FindControl<TextBlock>(name)!.Text ?? "";
 
-    [AvaloniaFact]
-    public async Task ArtccTab_NotConnected_ListsDownloadedScenarios()
+    // Shows the window over the sources with ZHN as the own ARTCC and "last" as the last pick, and runs the body on it.
+    private static async Task WithWindowAsync(ArtccTabSources sources, string? last, Func<LoadScenarioWindow, UserPreferences, Task> body)
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA, IdB);
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var prefs = new UserPreferences();
+        prefs.SetArtccId("ZHN");
+        prefs.SetLoadScenarioLastArtcc(last);
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), sources);
         try
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            List<ArtccScenarioItem> items = ArtccItems(window);
-            Assert.Equal([IdA, IdB], items.Select(i => i.Id).Order(StringComparer.Ordinal));
-            Assert.Equal("Offline: 2 downloaded scenarios", TextOf(window, "ArtccStatusText"));
-            Assert.False(window.FindControl<TextBlock>("ArtccGateText")!.IsVisible);
-            Assert.True(window.FindControl<Button>("DownloadButton")!.IsEnabled);
-            Assert.All(items, i => Assert.True(File.Exists(i.MirrorPath)));
+            await body(window, prefs);
         }
         finally
         {
             window.Close();
+            prefs.SetLoadScenarioLastArtcc(null);
         }
     }
 
-    [AvaloniaFact]
-    public async Task ArtccTab_NotConnected_NoDownloads_SaysSo()
-    {
-        (UserPreferences prefs, string artcc, _) = SeedMirror();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
+    private static bool Shown(Window window, string name) => window.FindControl<Control>(name)!.IsVisible;
 
-            Assert.Empty(ArtccItems(window));
-            Assert.Equal($"Offline: no downloaded scenarios for {artcc}", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
+    [AvaloniaFact]
+    public async Task ArtccTab_OnePermittedArtcc_ListsItsScenarios_AndOffersNoChoice()
+    {
+        List<string> asked = [];
+        var sources = new ArtccTabSources(
+            ["ZHN"],
+            artcc =>
+            {
+                asked.Add(artcc);
+                return Task.FromResult(Listing(artcc, 2, IdB, IdA));
+            }
+        );
+
+        await WithWindowAsync(
+            sources,
+            last: null,
+            async (window, _) =>
+            {
+                await window.ArtccListReady;
+
+                Assert.Equal(["ZHN"], asked);
+                Assert.Equal([IdA, IdB], ArtccItems(window).Select(i => i.Id));
+                Assert.False(Shown(window, "ArtccSelectorPanel"));
+                Assert.Contains("2", TextOf(window, "ArtccGateText"), StringComparison.Ordinal);
+                Assert.Null(window.FindControl<Button>("DownloadButton"));
+            }
+        );
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, "ZHN")]
+    [InlineData("ZOA", "ZOA")]
+    [InlineData("ZNY", "ZHN")]
+    public async Task ArtccTab_SeveralPermitted_OpensOnTheLastPick_ElseTheOwnOne(string? last, string expected)
+    {
+        await WithWindowAsync(
+            OneScenario("ZHN", "ZUA", "ZOA"),
+            last,
+            async (window, _) =>
+            {
+                await window.ArtccListReady;
+
+                Assert.True(Shown(window, "ArtccSelectorPanel"));
+                Assert.Equal(expected, window.FindControl<ComboBox>("ArtccSelector")!.SelectedItem);
+            }
+        );
+    }
+
+    // The first ARTCC answers after the second was picked: its late list must not replace the second's.
+    [AvaloniaFact]
+    public async Task ArtccTab_PickingAnother_ListsIt_RemembersIt_AndDropsTheLateAnswer()
+    {
+        var late = new TaskCompletionSource<ScenarioCatalogResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sources = new ArtccTabSources(["ZHN", "ZUA"], artcc => artcc == "ZHN" ? late.Task : Task.FromResult(Listing(artcc, 0, IdB)));
+
+        await WithWindowAsync(
+            sources,
+            last: null,
+            async (window, prefs) =>
+            {
+                Task first = window.ArtccListReady;
+                window.FindControl<ComboBox>("ArtccSelector")!.SelectedItem = "ZUA";
+                await window.ArtccListReady;
+                late.SetResult(Listing("ZHN", 0, IdA));
+                await first;
+
+                Assert.Equal([IdB], ArtccItems(window).Select(i => i.Id));
+                Assert.Equal("ZUA", prefs.LoadScenarioLastArtcc);
+                Assert.Equal("ZHN", prefs.ArtccId);
+            }
+        );
     }
 
     [AvaloniaFact]
-    public async Task ArtccTab_ShowsStoreProblems_ByFileName()
+    public async Task ArtccTab_ListCannotBeRead_SaysWhy_AndRetryReadsItAgain()
     {
-        (UserPreferences prefs, string artcc, LocalScenarioStore store) = SeedMirror(IdA, IdB);
-        File.WriteAllText(store.GetMirrorPath(artcc, IdA), "{ broken");
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
+        int reads = 0;
+        var sources = new ArtccTabSources(
+            ["ZHN"],
+            artcc =>
+                ++reads == 1
+                    ? Task.FromException<ScenarioCatalogResponseDto>(new InvalidOperationException("CAUSE-1"))
+                    : Task.FromResult(Listing(artcc, 0, IdA))
+        );
 
-            TextBlock notice = window.FindControl<TextBlock>("ArtccGateText")!;
-            Assert.True(notice.IsVisible);
-            Assert.Contains($"server/{IdA}.json", notice.Text, StringComparison.Ordinal);
-            Assert.Equal([IdB], ArtccItems(window).Select(i => i.Id));
-            Assert.Equal("Offline: 1 downloaded scenario", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
+        await WithWindowAsync(
+            sources,
+            last: null,
+            async (window, _) =>
+            {
+                await window.ArtccListReady;
+                Assert.Contains("CAUSE-1", TextOf(window, "ArtccGateText"), StringComparison.Ordinal);
+                Assert.True(Shown(window, "RetryListButton"));
+
+                Click(window, "RetryListButton");
+                await window.ArtccListReady;
+
+                Assert.Equal([IdA], ArtccItems(window).Select(i => i.Id));
+                Assert.False(Shown(window, "RetryListButton"));
+                Assert.False(Shown(window, "ArtccGateText"));
+            }
+        );
     }
 
     [AvaloniaFact]
-    public async Task ArtccTab_PickMirroredScenario_ClosesWithItsMirrorPath()
+    public async Task ArtccTab_NotConnected_ListsNothing_AndOffersRetry()
     {
-        (UserPreferences prefs, string artcc, LocalScenarioStore store) = SeedMirror(IdA);
-        Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
-        try
-        {
-            Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            window.FindControl<ListBox>("ArtccScenarioList")!.SelectedItem = Assert.Single(ArtccItems(window));
-            Dispatcher.UIThread.RunJobs();
-            Click(window, "LoadButton");
-
-            ScenarioLoadResult? result = await pending;
-            Assert.NotNull(result);
-            Assert.Equal(store.GetMirrorPath(artcc, IdA), result!.FilePath);
-            Assert.Null(result.ApiScenarioId);
-        }
-        finally
-        {
-            owner.Close();
-        }
-    }
-
-    private static readonly Func<Task<ScenarioCatalogResponseDto>> NoHub = () =>
-        Task.FromException<ScenarioCatalogResponseDto>(new InvalidOperationException("The hub is down."));
-
-    private static readonly Func<string, IProgress<DownloadProgress>, CancellationToken, Task<DownloadReport>> NoDownload = (_, _, _) =>
-        Task.FromException<DownloadReport>(new InvalidOperationException("No download in this test."));
-
-    private static DownloadReport OneDownloaded(string artcc) => new(artcc, null, [IdA], [], [], [], [], [], []);
-
-    private static LoadScenarioWindow WindowOver(UserPreferences prefs, ArtccTabSources sources) =>
-        new(prefs, _ => new FakeFilePickerService(), sources);
-
-    [AvaloniaFact]
-    public async Task ArtccTab_ConnectionNotUp_ListsDownloadedScenarios()
-    {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
         await using var connection = new ServerConnection();
-        var window = new LoadScenarioWindow(prefs, connection, _ => new FakeFilePickerService());
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
 
-            Assert.Equal([IdA], ArtccItems(window).Select(i => i.Id));
-            Assert.Equal("Offline: 1 downloaded scenario", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task ArtccTab_HubThrows_ListsDownloadedScenarios()
-    {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA, IdB);
-        LoadScenarioWindow window = WindowOver(prefs, new ArtccTabSources(() => true, NoHub, NoDownload));
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            Assert.Equal([IdA, IdB], ArtccItems(window).Select(i => i.Id).Order(StringComparer.Ordinal));
-            Assert.Equal("Offline: 2 downloaded scenarios", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [Fact]
-    public void Summarize_ListsFailuresThenStoreProblems_ByFileName()
-    {
-        var report = new DownloadReport(
-            "ZOA",
-            null,
-            [IdA],
-            [],
-            [],
-            [],
-            [],
-            [new DownloadFailure(IdB, "Scenario B", "data-api answered HTTP 500 (Internal Server Error)")],
-            [new StoreProblem("index.json", "corrupt; kept as index.json.corrupt-1 and rebuilt")]
-        );
-
-        (string status, List<string> notices) = LoadScenarioWindow.Summarize(report);
-
-        Assert.Equal("1 downloaded, 0 updated, 1 failed", status);
-        Assert.Equal(
-            ["Scenario B: data-api answered HTTP 500 (Internal Server Error)", "index.json: corrupt; kept as index.json.corrupt-1 and rebuilt"],
-            notices
-        );
-    }
-
-    [AvaloniaFact]
-    public async Task Download_RunThrows_ReEnablesTheButton_AndSaysWhy()
-    {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
-        var sources = new ArtccTabSources(
-            () => false,
-            NoHub,
-            (_, _, _) => Task.FromException<DownloadReport>(new FormatException("a summary was null"))
-        );
-        LoadScenarioWindow window = WindowOver(prefs, sources);
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            Click(window, "DownloadButton");
-            await window.DownloadDone;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal("Download failed: a summary was null", TextOf(window, "ArtccStatusText"));
-            Assert.True(window.FindControl<Button>("DownloadButton")!.IsEnabled);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Download_ClickedTwiceWhileRunning_RunsOnce()
-    {
-        (UserPreferences prefs, string artcc, _) = SeedMirror(IdA);
-        var release = new TaskCompletionSource<DownloadReport>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int runs = 0;
-        var sources = new ArtccTabSources(
-            () => false,
-            NoHub,
-            (_, _, _) =>
+        await WithWindowAsync(
+            ArtccTabSources.For(connection, ["ZHN"]),
+            last: null,
+            async (window, _) =>
             {
-                Interlocked.Increment(ref runs);
-                return release.Task;
+                await window.ArtccListReady;
+
+                Assert.Empty(ArtccItems(window));
+                Assert.True(Shown(window, "RetryListButton"));
             }
         );
-        LoadScenarioWindow window = WindowOver(prefs, sources);
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            Click(window, "DownloadButton");
-            Task first = window.DownloadDone;
-            Click(window, "DownloadButton");
-            Assert.Same(first, window.DownloadDone);
-            release.SetResult(OneDownloaded(artcc));
-            await window.DownloadDone;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal(1, runs);
-            Assert.Equal("1 downloaded, 0 updated, 0 failed", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Download_WindowClosed_CancelsTheRun()
-    {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
-        var sources = new ArtccTabSources(
-            () => false,
-            NoHub,
-            async (_, _, ct) =>
-            {
-                await Task.Delay(Timeout.Infinite, ct);
-                throw new InvalidOperationException("The delay only ends by a cancel.");
-            }
-        );
-        LoadScenarioWindow window = WindowOver(prefs, sources);
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        await window.ArtccListReady;
-
-        Click(window, "DownloadButton");
-        window.Close();
-        await window.DownloadDone;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal("Download cancelled.", TextOf(window, "ArtccStatusText"));
-    }
-
-    [AvaloniaFact]
-    public async Task HubReply_DuringADownload_LeavesTheDownloadsStatus()
-    {
-        (UserPreferences prefs, string artcc, _) = SeedMirror();
-        var hub = new TaskCompletionSource<ScenarioCatalogResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<DownloadReport>(TaskCreationOptions.RunContinuationsAsynchronously);
-        LoadScenarioWindow window = WindowOver(prefs, new ArtccTabSources(() => true, () => hub.Task, (_, _, _) => release.Task));
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            Click(window, "DownloadButton");
-
-            hub.SetResult(new ScenarioCatalogResponseDto([new ScenarioSummaryDto(IdA, "ZOA-SFO Scenario", artcc, "SFO", null)], 0));
-            await window.ArtccListReady;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal("Downloading…", TextOf(window, "ArtccStatusText"));
-            Assert.Single(ArtccItems(window));
-
-            release.SetResult(OneDownloaded(artcc));
-            await window.DownloadDone;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("1 downloaded, 0 updated, 0 failed", TextOf(window, "ArtccStatusText"));
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task HubFailsAfterADownloadFinished_KeepsTheDownloadsStatusAndNotices()
-    {
-        (UserPreferences prefs, string artcc, _) = SeedMirror(IdB);
-        var hub = new TaskCompletionSource<ScenarioCatalogResponseDto>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<DownloadReport>(TaskCreationOptions.RunContinuationsAsynchronously);
-        LoadScenarioWindow window = WindowOver(prefs, new ArtccTabSources(() => true, () => hub.Task, (_, _, _) => release.Task));
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            Click(window, "DownloadButton");
-
-            release.SetResult(
-                OneDownloaded(artcc) with
-                {
-                    Problems = [new StoreProblem("index.json", "corrupt; kept as index.json.corrupt-1 and rebuilt")],
-                }
-            );
-            await window.DownloadDone;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("1 downloaded, 0 updated, 0 failed", TextOf(window, "ArtccStatusText"));
-            string notices = TextOf(window, "ArtccGateText");
-            Assert.Equal("index.json: corrupt; kept as index.json.corrupt-1 and rebuilt", notices);
-
-            hub.SetException(new HttpRequestException("The hub went away."));
-            await window.ArtccListReady;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal("1 downloaded, 0 updated, 0 failed", TextOf(window, "ArtccStatusText"));
-            Assert.Equal(notices, TextOf(window, "ArtccGateText"));
-            Assert.Equal([IdB], ArtccItems(window).Select(i => i.Id));
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task Download_Offline_ReloadAndDownloadNamingTheSameFile_ShowsTheLineOnce()
-    {
-        (UserPreferences prefs, string artcc, LocalScenarioStore store) = SeedMirror(IdA, IdB);
-        File.WriteAllText(store.GetMirrorPath(artcc, IdA), "{ broken");
-        StoreProblem planted = Assert.Single(store.Load(artcc).Problems);
-        var report = new DownloadReport(artcc, null, [IdB], [], [], [], [], [], [planted]);
-        var sources = new ArtccTabSources(() => false, NoHub, (_, _, _) => Task.FromResult(report));
-        LoadScenarioWindow window = WindowOver(prefs, sources);
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            await window.ArtccListReady;
-
-            Click(window, "DownloadButton");
-            await window.DownloadDone;
-            Dispatcher.UIThread.RunJobs();
-
-            string[] lines = TextOf(window, "ArtccGateText").Split('\n');
-            Assert.Single(lines, line => line == $"{planted.FileName}: {planted.Reason}");
-        }
-        finally
-        {
-            window.Close();
-        }
     }
 
     // --- Layout overrides ---
@@ -740,11 +509,11 @@ public sealed class LoadScenarioWindowTests : IDisposable
     [AvaloniaFact]
     public async Task LayoutOverride_PickedForAnArtccScenario_ComesBackWithIt_AndIsRemembered()
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var prefs = new UserPreferences();
         string oak = EditedOak();
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, OneScenario("ZOA"));
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -776,7 +545,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.AddRecentScenario(existing, "Recent One");
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -808,7 +577,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.SetLastScenarioFolder(Path.GetDirectoryName(existing)!);
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -838,7 +607,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         string map = EditedOak("edited-ground.geojson");
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        var window = new LoadScenarioWindow(new UserPreferences(), _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -876,7 +645,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         );
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(new UserPreferences(), null, _ => picker);
+        var window = new LoadScenarioWindow(new UserPreferences(), _ => picker, NotConnected);
         try
         {
             _ = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -897,10 +666,10 @@ public sealed class LoadScenarioWindowTests : IDisposable
     [AvaloniaFact]
     public async Task LayoutOverride_TwoForOneAirport_BlockLoad()
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var prefs = new UserPreferences();
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, OneScenario("ZOA"));
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -929,12 +698,12 @@ public sealed class LoadScenarioWindowTests : IDisposable
     [AvaloniaFact]
     public async Task LayoutOverride_OverTheSizeCap_BlocksLoad()
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var prefs = new UserPreferences();
         string big = EditedOak();
         File.WriteAllText(big, "{\"pad\":\"" + new string('a', 900_001) + "\"}");
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, OneScenario("ZOA"));
         try
         {
             _ = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -956,11 +725,11 @@ public sealed class LoadScenarioWindowTests : IDisposable
     [AvaloniaFact]
     public async Task LayoutOverride_Remembered_PreFillsThePicker_AndClearThenLoadForgetsIt()
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var prefs = new UserPreferences();
         string oak = EditedOak();
         prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", oak)]);
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), OneScenario("ZOA"));
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -993,7 +762,7 @@ public sealed class LoadScenarioWindowTests : IDisposable
         prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", oak)]);
         var picker = new FakeFilePickerService();
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => picker);
+        var window = new LoadScenarioWindow(prefs, _ => picker, NotConnected);
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);
@@ -1016,11 +785,11 @@ public sealed class LoadScenarioWindowTests : IDisposable
     [AvaloniaFact]
     public async Task LayoutOverride_RememberedFileMissing_IsShown_AndBlocksLoad()
     {
-        (UserPreferences prefs, _, _) = SeedMirror(IdA);
+        var prefs = new UserPreferences();
         string gone = Path.Combine(Path.GetTempPath(), $"yaat-gone-{Guid.NewGuid():N}", "oak.geojson");
         prefs.SetLayoutOverrideFiles([new LayoutOverrideFile("OAK", gone)]);
         Window owner = ShowOwner();
-        var window = new LoadScenarioWindow(prefs, null, _ => new FakeFilePickerService());
+        var window = new LoadScenarioWindow(prefs, _ => new FakeFilePickerService(), OneScenario("ZOA"));
         try
         {
             Task<ScenarioLoadResult?> pending = DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, owner);

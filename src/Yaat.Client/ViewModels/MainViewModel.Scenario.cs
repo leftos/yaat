@@ -96,24 +96,6 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Export Room as Scenario is offered to the users who may load one (mentor/instructor in a room), once the room has
-    /// an aircraft to export.
-    /// </summary>
-    public bool CanExportRoomAsScenario => CanLoadScenario && (Aircraft.Count > 0);
-
-    private void WireScenarioExportAvailability()
-    {
-        PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(CanLoadScenario))
-            {
-                OnPropertyChanged(nameof(CanExportRoomAsScenario));
-            }
-        };
-        Aircraft.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanExportRoomAsScenario));
-    }
-
-    /// <summary>
     /// Asks the server for the room's aircraft as scenario JSON, lets the user choose where to save it, and writes it.
     /// Returns the aircraft the author still has to give presets or delete — empty when there are none, or when the export
     /// was refused, cancelled or failed (each of which is reported in the terminal).
@@ -559,7 +541,7 @@ public partial class MainViewModel
                 _log.ScenarioLoadDenied(reason);
 
                 StatusText = reason;
-                AddSystemEntry($"Access denied: {reason}");
+                AddSystemEntry(reason);
                 return;
             }
 
@@ -892,7 +874,7 @@ public partial class MainViewModel
 
     internal void ApplyScenarioResult(LoadScenarioResultDto result)
     {
-        RelabelRoomTitle(result.ArtccId);
+        ApplyScenarioArtcc(result.ArtccId);
         ResetPilotVoiceWarningSession();
         ResetScopeProfile();
         SetStudentPositionType(result.StudentPositionType);
@@ -940,7 +922,7 @@ public partial class MainViewModel
         {
             _log.ScenarioLoadedByAnotherClient(dto.ScenarioName, dto.ScenarioId);
 
-            RelabelRoomTitle(dto.ArtccId);
+            ApplyScenarioArtcc(dto.ArtccId);
             ResetPilotVoiceWarningSession();
             ResetScopeProfile();
 
@@ -1024,7 +1006,7 @@ public partial class MainViewModel
         InitialDelayedSpawnCount = delayed;
         PendingDelayedSpawnCount = delayed;
 
-        string artccId = _preferences.ArtccId;
+        string artccId = ActiveArtccId;
         // Stashed so a Ground window opened later in this scenario bootstraps from the same data.
         _lastRadarPrimaryAirportId = bootstrap.PrimaryAirportId;
         _lastScenarioId = bootstrap.ScenarioId;
@@ -1107,7 +1089,7 @@ public partial class MainViewModel
 
         var activity = new DiscordActivity(
             ActiveScenarioName ?? ActiveScenarioId,
-            RichPresenceStateLine(_preferences.ArtccId, ActiveScenarioPrimaryAirportId),
+            RichPresenceStateLine(ActiveArtccId, ActiveScenarioPrimaryAirportId),
             _richPresenceStartUnixSeconds
         );
         presence.Publish(activity);
@@ -1201,8 +1183,8 @@ public partial class MainViewModel
         SessionStartUtc = null;
         IsLiveSession = false;
         ClearActiveRunways();
-        // Nothing is running, so nothing is shown. Every way out of a scenario reaches here: unload,
-        // leaving the room, disconnecting, being kicked, and a rejoin that failed.
+        SetScenarioArtcc(null);
+        // Nothing is running, so nothing is shown.
         RichPresence?.Clear();
         _richPresenceStartUnixSeconds = 0;
         SetStudentPositionType(null);

@@ -32,7 +32,7 @@ The feature pair is `X:\dev\yaat.wt\feat-controller-ai-coaching\{yaat,yaat-serve
    - `cloaked: false`, so the owner watches the window
 
    Wait for navdata with `wait_until` on `{"kind": "client_log_matches", "pattern": "Navdata loaded:", "fromStart": true}` (timeout 120000). Navdata usually loads within seconds of the launch, before the wait starts; `fromStart` reads `yaat-client.log` from its first line, so a line already written still matches. (`log_matches` reads the terminal, not this log.)
-5. Call these app tools in order: `connect("http://localhost:5130")`, then `create_room("ZOA")`. The title bar says `[Solo mode]` from the preference in step 3; `set_solo` runs only once a scenario is loaded.
+5. Call these app tools in order: `connect("http://localhost:5130")`, then `create_room()`. The title bar says `[Solo mode]` from the preference in step 3; `set_solo` runs only once a scenario is loaded.
 6. Load the scenario: Scenario › Load Scenario › Local Files, its only item, then Load. A session-setup prompt may follow, asking for active runways or the positions the student works.
 
    While it shows, `list_windows` lists it as a popup row titled `Session setup`; find its buttons with `find_elements` under that row. Answer it as the trainer chose.

@@ -164,7 +164,12 @@
           <Separator />
           <MenuItem Header="_Session report" x:Name="SessionReportMenuItem" IsEnabled="{Binding IsInRoom}" />
           <Separator />
-          <MenuItem Header="Load reco_rding…" Command="{Binding LoadRecordingCommand}" IsEnabled="{Binding IsInRoom}" />
+          <MenuItem
+            Header="Load reco_rding…"
+            Command="{Binding LoadRecordingCommand}"
+            ToolTip.Tip="Loads a saved recording into this room. Needs a mentor or instructor, and a room where no scenario is loading."
+            ToolTip.ShowOnDisabled="True"
+          />
           <MenuItem Header="Save _recording…" Command="{Binding SaveRecordingCommand}" IsEnabled="{Binding IsInRoom}" />
           <MenuItem Header="_File bug report…" Command="{Binding FileBugReportCommand}" />
           <MenuItem Header="Save _bug report bundle…" Command="{Binding SaveBugReportBundleCommand}" IsEnabled="{Binding IsInRoom}" />
@@ -1197,15 +1202,6 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <!-- Shown only when the server permits more than one ARTCC (home + operator grants). -->
-          <ComboBox
-            IsVisible="{Binding HasMultiplePermittedArtccs}"
-            ItemsSource="{Binding PermittedArtccs}"
-            SelectedItem="{Binding SelectedCreateArtccId}"
-            MinWidth="80"
-            VerticalAlignment="Center"
-            ToolTip.Tip="ARTCC for the new room. Its scenario catalog, live sessions and weather follow this choice."
-          />
           <Button Content="Create room" Command="{Binding
                             CreateRoomCommand}" />
           <Button Content="Refresh" Command="{Binding

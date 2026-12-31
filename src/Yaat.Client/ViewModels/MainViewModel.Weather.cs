@@ -417,7 +417,7 @@ public partial class MainViewModel
         try
         {
             StatusText = "Fetching live weather…";
-            string artccId = _preferences.ArtccId;
+            string artccId = ActiveArtccId;
             IReadOnlyList<string> airportIds = ArtccAirportResolver.ChooseLiveWeatherAirports(
                 await _airportResolver.GetAirportIdsAsync(artccId),
                 ActiveScenarioPrimaryAirportId
@@ -722,7 +722,7 @@ public partial class MainViewModel
     }
 
     private bool CanLoadLiveWeather() =>
-        IsConnected && ActiveRoomId is not null && !string.IsNullOrWhiteSpace(_preferences.ArtccId) && _commandInput.NavDbReady;
+        IsConnected && ActiveRoomId is not null && !string.IsNullOrWhiteSpace(ActiveArtccId) && _commandInput.NavDbReady;
 
     [RelayCommand(CanExecute = nameof(CanClearWeather))]
     private async Task ClearWeatherAsync()

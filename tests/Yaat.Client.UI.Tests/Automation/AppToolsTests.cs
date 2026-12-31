@@ -215,7 +215,7 @@ public sealed class AppToolsTests : AutomationHostFixture
                 "center_radar_on_fix(fix:string,rangeNm:double)",
                 "clear_rbls()",
                 "connect(url:string)",
-                "create_room(artccId:string)",
+                "create_room()",
                 "disarm_pause_triggers()",
                 "drag(window:string,fromX:double,fromY:double,toX:double,toY:double,button:string,steps:int,holdMs:int)",
                 "get_aircraft(callsign:string)",
@@ -1041,27 +1041,10 @@ public sealed class AppToolsTests : AutomationHostFixture
     [AvaloniaFact]
     public async Task CreateRoom_WhenInRoom_IsUnavailable()
     {
-        JsonElement result = Result(await CallTool(ToolsOf(InScenario()), "create_room", new { artccId = "ZOA" }));
+        JsonElement result = Result(await CallTool(ToolsOf(InScenario()), "create_room", new { }));
 
         Assert.False(result.GetProperty("available").GetBoolean());
         Assert.Equal("Already in a room; leave it first.", result.GetProperty("reason").GetString());
-    }
-
-    [AvaloniaFact]
-    public async Task CreateRoom_RejectsBadArtccId()
-    {
-        MainViewModel viewModel = NewMain();
-        viewModel.IsConnected = true;
-
-        JsonElement[] responses = await SendAll(
-            ToolsOf(viewModel),
-            (ProtocolMethods.CallAppTool, new { tool = "create_room", arguments = new { artccId = "ZO1" } }),
-            (ProtocolMethods.CallAppTool, new { tool = "create_room", arguments = new { artccId = "ZOAK" } }),
-            (ProtocolMethods.CallAppTool, new { tool = "create_room", arguments = new { artccId = "" } })
-        );
-
-        Assert.All(responses, response => Assert.Equal("artccId", ErrorParam(Error(response, AutomationErrorCodes.InvalidParam))));
-        Assert.False(viewModel.IsInRoom);
     }
 
     [AvaloniaFact]
@@ -2036,42 +2019,24 @@ public sealed class AppToolsTests : AutomationHostFixture
         viewModel.IsConnected = true;
         viewModel.IsNonMentor = true;
 
-        JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { artccId = "ZOA" }));
+        JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { }));
 
         Assert.False(result.GetProperty("available").GetBoolean());
         Assert.StartsWith("Signed in without mentor or instructor rights", result.GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
-    // No server is behind the view model, so the create itself is refused; the answer shows the lower-case id was accepted.
+    // No server is behind the view model, so the create itself is refused; the answer says so.
     [AvaloniaFact]
-    public async Task CreateRoom_LowerCaseArtcc_IsAccepted()
+    public async Task CreateRoom_RefusedByTheServer_SaysSo()
     {
         MainViewModel viewModel = NewMain();
         await viewModel.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
         viewModel.IsConnected = true;
-        viewModel.PermittedArtccs.Add("ZOA");
 
-        JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { artccId = "zoa" }));
+        JsonElement result = Result(await CallTool(ToolsOf(viewModel), "create_room", new { }));
 
         Assert.True(result.GetProperty("available").GetBoolean(), result.GetRawText());
-        Assert.StartsWith("Could not create a ZOA room: ", result.GetProperty("message").GetString(), StringComparison.Ordinal);
-        Assert.Equal("ZOA", viewModel.SelectedCreateArtccId);
-    }
-
-    [AvaloniaFact]
-    public async Task CreateRoom_ArtccNotPermitted_IsInvalidParam()
-    {
-        MainViewModel viewModel = NewMain();
-        viewModel.IsConnected = true;
-        viewModel.PermittedArtccs.Add("ZOA");
-        viewModel.PermittedArtccs.Add("ZLA");
-        viewModel.SelectedCreateArtccId = "ZOA";
-
-        JsonElement error = Error(await CallTool(ToolsOf(viewModel), "create_room", new { artccId = "ZNY" }), AutomationErrorCodes.InvalidParam);
-
-        Assert.Equal("artccId", ErrorParam(error));
-        Assert.Contains("ZOA, ZLA", Message(error), StringComparison.Ordinal);
-        Assert.Equal("ZOA", viewModel.SelectedCreateArtccId);
+        Assert.StartsWith("Could not create a room: ", result.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
     /// <summary>Runs the <c>prepare_take</c> steps after the load on <paramref name="viewModel"/> and its stub state.</summary>

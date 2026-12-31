@@ -73,7 +73,7 @@ Extract the tail of `MainViewModel.SendCommandAsync` (`MainViewModel.cs:2635-288
 ### 5. Coaching runbook, records, docs
 - Project skill `.claude/skills/atc-coaching/SKILL.md`: session start, the loop above, the explanation format (picture → candidates ranked → choice and why → exact command), solo-only command rule, logging each exchange, and teardown (stop client + server).
 
-  Session start: yaat-server from the paired worktree on :5130; `dotnet build src/Yaat.Client` in the worktree; `launch_yaat` with absolute `exePath`/`appDataDir`, uncloaked; `connect`; `create_room ZOA`; load the chosen OAK scenario via `lastScenarioFolder`; `set_solo true`; confirm the student position is OAK GND; `arm_pause_triggers`.
+  Session start: yaat-server from the paired worktree on :5130; `dotnet build src/Yaat.Client` in the worktree; `launch_yaat` with absolute `exePath`/`appDataDir`, uncloaked; `connect`; `create_room`; load the chosen OAK scenario via `lastScenarioFolder`; `set_solo true`; confirm the student position is OAK GND; `arm_pause_triggers`.
 - `docs/plans/controller-ai/coaching/README.md` (what this is, how it feeds 04-ground-brain/YAAT-514), `sessions/NNN-<date>-<scenario>.md` per session (each pause: trigger, picture, my reasoning, proposal, trainer verdict, lesson), `ground-lessons.md` (distilled rules, each mapped to a GroundBrain rule or a `KOAK.json` knowledge entry, or "new rule").
 
   Beside them, `sfo-video-lessons.md` (the same for ZOA's SFO Ground familiarization video, checked against the SFO ATCT and Ramp Tower SOPs) and `sfo-local-video-lessons.md` (its Tower-side companion, from ZOA's SFO Local familiarization video, checked against the SFO ATCT SOP).

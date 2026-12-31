@@ -1870,7 +1870,7 @@ A window the Scenario Editor's Tools menu opens over the open copy (the spawn pl
 The marker (`ScenarioBadge.ServerChanged`) on a working copy whose origin server scenario has a newer version in the server mirror than the one the copy started from; the copy itself is never touched. Not the same as Modified (the copy's own content differs from its base) or Gone from server (the server no longer lists the origin).
 
 **Server mirror**:
-The on-disk copy of an ARTCC's scenarios exactly as vNAS last served them (`scenarios/{ARTCC}/server/{id}.json` under `YaatPaths`), rewritten by a download; the Load Scenario window lists it offline.
+The on-disk copy of an ARTCC's scenarios exactly as vNAS last served them (`scenarios/{ARTCC}/server/{id}.json` under `YaatPaths`), rewritten by a download of the Scenario Editor.
 
 **Snap target**:
 A point on an airport map the editor's cursor can snap to (a `SnapTargetKind`: parking, spot, helipad, runway vertex or taxiway vertex) within `SnapOptions.ThresholdFt` feet; the vertex being dragged is never one.

@@ -79,30 +79,12 @@ public sealed partial class AutomationTools
     }
 
     /// <summary>
-    /// Creates a room for <paramref name="artccId"/> through the same command as the room list's Create button, and answers when
-    /// the client has joined it, or with a <see cref="AppToolOutcome.Done"/> naming the failure when the server refused or did not
-    /// answer in time.
+    /// Creates a room through the same command as the room list's Create button, and answers when the client has joined it, or
+    /// with a <see cref="AppToolOutcome.Done"/> naming the failure when the server refused or did not answer in time.
     /// </summary>
-    [AutomationTool(
-        "create_room",
-        "Creates a training room for an ARTCC and joins it, as the room list's Create button does.",
-        nameof(CannotCreateRoom)
-    )]
-    public async Task<AppToolOutcome> CreateRoom([Description("The room's ARTCC: three letters, e.g. ZOA.")] string artccId)
+    [AutomationTool("create_room", "Creates a training room and joins it, as the room list's Create button does.", nameof(CannotCreateRoom))]
+    public async Task<AppToolOutcome> CreateRoom()
     {
-        string artcc = artccId.Trim().ToUpperInvariant();
-        if ((artcc.Length != 3) || !artcc.All(char.IsAsciiLetterUpper))
-        {
-            throw new AppToolArgumentException("artccId", $"'artccId' must be a three-letter ARTCC id, such as ZOA, not '{artccId}'.");
-        }
-
-        if (!_viewModel.PermittedArtccs.Contains(artcc, StringComparer.OrdinalIgnoreCase))
-        {
-            string permitted = _viewModel.PermittedArtccs.Count == 0 ? "none" : string.Join(", ", _viewModel.PermittedArtccs);
-            throw new AppToolArgumentException("artccId", $"'artccId' {artcc} is not an ARTCC you may create a room for; permitted: {permitted}.");
-        }
-
-        _viewModel.SelectedCreateArtccId = artcc;
         try
         {
             await _viewModel.CreateRoomCommand.ExecuteAsync(null).WaitAsync(SessionTimeout);
@@ -110,13 +92,13 @@ public sealed partial class AutomationTools
         catch (TimeoutException)
         {
             return AppToolOutcome.Done(
-                $"Could not create a {artcc} room: no answer from the server after {SessionTimeoutSeconds} s; "
+                $"Could not create a room: no answer from the server after {SessionTimeoutSeconds} s; "
                     + "the room may still be created — check list_app_tools."
             );
         }
 
         return _viewModel.IsInRoom
-            ? AppToolOutcome.Done($"Created a {artcc} room.")
-            : AppToolOutcome.Done($"Could not create a {artcc} room: {_viewModel.StatusText}");
+            ? AppToolOutcome.Done("Created a room.")
+            : AppToolOutcome.Done($"Could not create a room: {_viewModel.StatusText}");
     }
 }

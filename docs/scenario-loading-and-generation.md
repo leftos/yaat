@@ -767,7 +767,7 @@ A missing resource does not stop a scenario load: the prefetch records an outcom
 
 - **ARTCC configs** (`ArtccFetchOutcome`: `Loaded`, `LoadedFromStaleCopy` with the copy's last-changed time and a `StaleReason` of `Unreachable` or `RemovedFromVnas`, `NotFound`, `Unreachable`, `Unparseable`, plus the neighbouring centres left with no ERAM letter).
 
-  Anything but `Loaded` with every letter read turns the `artcc` step amber and the load goes on; whatever a missing config would have resolved shows up again as `populate` problems (unresolved positions). A live session is the exception: the creator's ARTCC config is required, and its absence fails the load.
+  Anything but `Loaded` with every letter read turns the `artcc` step amber and the load goes on; whatever a missing config would have resolved shows up again as `populate` problems (unresolved positions). A live session is the exception: the requested ARTCC's config is required, and its absence fails the load.
 - **Airport layouts** (`LayoutFetchOutcome`: `Loaded`, `LoadedFromStaleCopy`, `NoMap`, `Unreachable`, `Unparseable`). A stale copy or an unreadable map is a warning at any airport.
 
   A missing map (`NoMap`, or `Unreachable` with nothing cached) is a warning only at an airport in `ScenarioResourceManifest.MapRequiredAirportIds` — the primary airport and each `Parking` or ground-spawn airport; an `OnRunway` or `OnFinal` start takes its runway from navdata, and TRACON and Center scenarios commonly name fields vNAS has no map for, so such an airport stays green and is listed in the step's detail (`no map: SQL, HAF`).

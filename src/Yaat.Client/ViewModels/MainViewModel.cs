@@ -1939,7 +1939,7 @@ public partial class MainViewModel : ObservableObject
             },
             action => Avalonia.Threading.Dispatcher.UIThread.Post(action)
         );
-        WireScenarioExportAvailability();
+        WireLoadAvailability();
         _favoriteStore = new FavoriteStore(FavoriteStore.DefaultRootDir);
         FavoriteLegacyMigration.Run(_preferences, _favoriteStore);
         _isSpeechEnabled = _preferences.SpeechEnabled;

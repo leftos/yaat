@@ -36,6 +36,12 @@
             Margin="0,0,0,8"
           />
 
+          <!-- Shown only when the server permits more than one ARTCC. -->
+          <StackPanel x:Name="ArtccSelectorPanel" DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8" IsVisible="False">
+            <TextBlock Text="ARTCC" VerticalAlignment="Center" />
+            <ComboBox x:Name="ArtccSelector" MinWidth="80" />
+          </StackPanel>
+
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <TextBlock Text="Start at (UTC, HH:mm, blank = now):" VerticalAlignment="Center" />
             <TextBox

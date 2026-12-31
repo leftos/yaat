@@ -890,7 +890,7 @@ public partial class MainViewModel
         return reader.ReadToEnd();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanLoadScenario))]
     private async Task LoadRecording()
     {
         try
@@ -1004,7 +1004,7 @@ public partial class MainViewModel
     {
         _sessionSettingCommitter.DiscardAll("a recording was loaded");
         SeedSessionSoloAdvisorySettings();
-        RelabelRoomTitle(result.ArtccId);
+        ApplyScenarioArtcc(result.ArtccId);
         ResetPilotVoiceWarningSession();
         SaveOutgoingScopeStates();
         ActiveStudentPositionKey = RadarSettingsKey.NormalizePosition(result.StudentPositionCallsign);
@@ -1060,7 +1060,7 @@ public partial class MainViewModel
             _ = Ground.LoadLayoutAsync(result.PrimaryAirportId);
         }
 
-        string artccId = result.ArtccId ?? _preferences.ArtccId;
+        string artccId = ActiveArtccId;
         if (!string.IsNullOrEmpty(artccId))
         {
             _ = ScopeMaps.LoadAsync(artccId, result.PrimaryAirportId, ActiveRadarSettingsKey);

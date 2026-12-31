@@ -37,10 +37,14 @@ public partial class LoadWeatherWindow : Window
     public LoadWeatherWindow()
         : this(new UserPreferences()) { }
 
-    public LoadWeatherWindow(UserPreferences preferences)
+    private LoadWeatherWindow(UserPreferences preferences)
+        : this(preferences, preferences.ArtccId) { }
+
+    /// <summary>The window listing the weather of <paramref name="artccId"/>, the ARTCC in effect in the room.</summary>
+    public LoadWeatherWindow(UserPreferences preferences, string artccId)
     {
         _preferences = preferences;
-        _artccId = preferences.ArtccId;
+        _artccId = artccId;
         InitializeComponent();
         _filePicker = FilePickerFactory.Create(this);
         new WindowGeometryHelper(this, preferences, "LoadWeather", 550, 450).Restore();

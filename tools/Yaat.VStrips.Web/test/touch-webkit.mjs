@@ -138,9 +138,16 @@ async function devToken() {
 async function setupRoom() {
     const token = await devToken();
     const hub = await Hub.connect(`${base}/hubs/training`, token);
-    const roomId = await hub.invoke('CreateRoom', INITIALS, ARTCC, 'main');
+    const roomId = await hub.invoke('CreateRoom', INITIALS, 'main');
     const json = await readFile(SCENARIO, 'utf8');
-    const load = await hub.invoke('LoadScenario', json, 100, 100, 0, null);
+    const load = await hub.invoke('LoadScenario', {
+        scenarioJson: json,
+        soloParkingInitialCallupRatePercent: 100,
+        soloArrivalGeneratorRatePercent: 100,
+        soloGoAroundProbabilityPercent: 0,
+        layoutOverrideIds: [],
+        scenarioSidecarJson: null,
+    });
     console.log(`room ${roomId}: scenario '${load?.name}' success=${load?.success} aircraft=${load?.aircraftCount}`);
     if (!load?.success) throw new Error('LoadScenario failed: ' + JSON.stringify(load).slice(0, 500));
     return { hub, roomId };

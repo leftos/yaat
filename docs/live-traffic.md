@@ -417,7 +417,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
 
 `TrainingHub.StartLiveSession(LiveSessionRequestDto)` → `RoomEngine.StartLiveSessionAsync`: refuses (a failed
 `LoadScenarioResult` whose first warning is the reason) when the server has no feed (`SimControlService.LiveTrafficFeedConfigured`),
-the position is not in the room's ARTCC, or the airport is unknown to the nav database (FAA/ICAO twin accepted); otherwise
+the caller may not work the request's `ArtccId`, the position is not in that ARTCC, or the airport is unknown to the nav database (FAA/ICAO twin accepted); otherwise
 `LiveSessionScenario.Build` serializes a zero-aircraft `Scenario { Id = live:<artcc>:<position>:<airport>, LiveSession = true }`
 that goes through the ordinary scenario load, `RoomEngine.StartLiveSessionGuardedAsync` then `ScenarioLifecycleService.CommitPreparedScenario` (so facility resolution, ground layout, recording and
 rewind are untouched), then `SetLiveTrafficEnabled(true)`, the ceiling, and `Resume`. `Scenario.LiveSession` (JSON `liveSession`)
@@ -564,11 +564,11 @@ harness shows is what the server did.
 - **Aircraft list** — `MainViewModel.IsAircraftVisible(ac, showOnlyActive, filter, LiveTrafficListFilter)`; the tri-state
   (`All` / `HideLive` / `OnlyLive`, `Yaat.Client.Models.LiveTrafficListFilter`) persists via `UserPreferences.LiveTrafficListFilter`
   and is picked from the status-bar indicator's context flyout (three radio adapters `LiveTrafficListShowAll/HideLive/OnlyLive`).
-- **Live sessions** (`MainViewModel.LiveSession.cs`) — **Scenario > Start live session…** opens `LiveSessionWindow` (facility
-  `TreeView` from `GetArtccFacilityTreeAsync`, positions of the selected facility starred-first, airport combo from
+- **Live sessions** (`MainViewModel.LiveSession.cs`) — **Scenario > Start live session…** opens `LiveSessionWindow` (an ARTCC
+  selector when the person may work several, `ArtccSelection`; facility `TreeView` from `GetArtccFacilityTreeAsync`, positions of the selected facility starred-first, airport combo from
   `LiveSessionAirportDefaults.Resolve` — the tower-cab airports under the position's facility, falling back to the whole ARTCC —
   and a ceiling). It returns a `LiveSessionChoice` (persisted as `UserPreferences.LastLiveSession` for pre-selection);
-  `StartLiveSessionAsync` sends `LiveSessionRequestDto`, applies the `LoadScenarioResultDto` through `ApplyScenarioResult`
+  `StartLiveSessionAsync` sends `LiveSessionRequestDto.For(choice)`, whose ARTCC is the one picked, applies the `LoadScenarioResultDto` through `ApplyScenarioResult`
   like any load, then runs `LoadLiveWeatherCommand`. `IsLiveSession` mirrors the server flag from all three activation DTOs
   (`ApplyScenarioResult`, `OnScenarioLoaded`, `ApplyRoomState`; cleared in `ClearScenarioState`) and drives the timeline badge
   (`LiveSessionBadgeText`: `LIVE` / `PAUSED` / `PLAYBACK` / `LIVE · feed lost`, `DescribeLiveSession` is the pure projection)

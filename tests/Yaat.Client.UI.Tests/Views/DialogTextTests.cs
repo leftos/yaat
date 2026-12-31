@@ -21,7 +21,7 @@ public class DialogTextTests
     [AvaloniaFact]
     public void LiveSessionStart_WithNothingPicked_SaysWhatItNeeds()
     {
-        var window = new LiveSessionWindow(new UserPreferences(), null);
+        var window = new LiveSessionWindow(new UserPreferences(), LiveSessionSources.For(null, []));
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try

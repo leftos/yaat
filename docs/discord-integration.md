@@ -130,7 +130,7 @@ same machine over Discord's local RPC channel.
 | Discord field | Value |
 |---|---|
 | `details` (line 1) | `ActiveScenarioName`, or the scenario id until a name is known |
-| `state` (line 2) | `ARTCC · airport` from `UserPreferences.ArtccId` and `ActiveScenarioPrimaryAirportId` — only the half that is known; the field is left off the wire when neither is |
+| `state` (line 2) | `ARTCC · airport` from `MainViewModel.ActiveArtccId` (the loaded scenario's ARTCC, else the person's own) and `ActiveScenarioPrimaryAirportId` — only the half that is known; the field is left off the wire when neither is |
 | `timestamps.start` | Unix seconds the scenario started, which Discord renders as a running elapsed timer. Stamped as "now minus `ElapsedSeconds`", so a joiner's timer matches the room's and a loaded recording starts at its tape position. It is a wall-clock stamp: pause, sim rate, rewind and skip do not move it |
 
 Nothing is published when no scenario is active, and the room, its members and other people's names never go on the

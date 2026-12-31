@@ -7,16 +7,17 @@ using Yaat.Client.Services;
 namespace Yaat.Client.Views;
 
 /// <summary>
-/// Picker for a live-traffic session: the ARTCC's facility tree on the left, the selected facility's positions on the
-/// right, the ground-view airport (defaulted from the position's facility) and the altitude ceiling below. Returns a
-/// <see cref="LiveSessionChoice"/> or null; the last choice is pre-selected.
+/// Picker for a live-traffic session: the ARTCC when the person may work several, its facility tree on the left, the
+/// selected facility's positions on the right, the ground-view airport (defaulted from the position's facility) and the
+/// altitude ceiling below. Returns a <see cref="LiveSessionChoice"/> or null; the last choice is pre-selected.
 /// </summary>
 public partial class LiveSessionWindow : Window
 {
     private static readonly ILogger Log = AppLog.CreateLogger<LiveSessionWindow>();
 
     private readonly UserPreferences _preferences;
-    private readonly ServerConnection? _connection;
+    private readonly LiveSessionSources _sources;
+    private readonly ArtccSelection _artcc;
     private readonly TreeView _facilityTree;
     private readonly ListBox _positionList;
     private readonly ComboBox _airportBox;
@@ -28,15 +29,17 @@ public partial class LiveSessionWindow : Window
     private FacilityTreeDto? _root;
 
     public LiveSessionWindow()
-        : this(new UserPreferences(), null) { }
+        : this(new UserPreferences(), LiveSessionSources.For(null, [])) { }
 
-    public LiveSessionWindow(UserPreferences preferences, ServerConnection? connection)
+    internal LiveSessionWindow(UserPreferences preferences, LiveSessionSources sources)
     {
         _preferences = preferences;
-        _connection = connection;
+        _sources = sources;
         InitializeComponent();
         new WindowGeometryHelper(this, preferences, "LiveSession", 620, 520).Restore();
 
+        _artcc = new ArtccSelection(this, sources.PermittedArtccs, preferences.LastLiveSession?.ArtccId, preferences.ArtccId);
+        _artcc.Picked += () => TreeReady = LoadTreeAsync();
         _facilityTree = this.FindControl<TreeView>("FacilityTree")!;
         _positionList = this.FindControl<ListBox>("PositionList")!;
         _airportBox = this.FindControl<ComboBox>("AirportBox")!;
@@ -64,43 +67,62 @@ public partial class LiveSessionWindow : Window
 
         _ceilingBox.Value = preferences.LastLiveSession?.CeilingFt ?? 0;
         _filterEditor.SetFilterText(preferences.LastLiveSession?.Filter);
-        _ = LoadTreeAsync();
+        TreeReady = LoadTreeAsync();
     }
 
+    /// <summary>Completes once the tree shows the ARTCC's facilities, or why it cannot. Tests await it.</summary>
+    internal Task TreeReady { get; private set; }
+
+    // Reads the picked ARTCC's tree. The one shown goes first, so no position of an ARTCC the user has left can be started.
     private async Task LoadTreeAsync()
     {
-        string artccId = _preferences.ArtccId;
-        if (_connection is null || string.IsNullOrWhiteSpace(artccId))
+        int read = _artcc.BeginRead();
+        string artccId = _artcc.ArtccId;
+        _root = null;
+        if (_sources.GetFacilityTree is null || string.IsNullOrWhiteSpace(artccId))
         {
-            _facilityTree.ItemsSource = new[]
-            {
-                new TreeViewItem { Header = "Not connected.", IsEnabled = false },
-            };
+            ShowNote("Not connected.");
             return;
         }
 
+        ShowNote("Loading…");
+        FacilityTreeDto? root = null;
         try
         {
-            _root = await _connection.GetArtccFacilityTreeAsync(artccId);
+            root = await _sources.GetFacilityTree(artccId);
         }
         catch (Exception ex)
         {
             Log.FailedToFetchTheFacilityTree(ex, artccId);
         }
 
-        if (_root is null)
+        if (!_artcc.IsLatest(read))
         {
-            _facilityTree.ItemsSource = new[]
-            {
-                new TreeViewItem { Header = $"No facility data for {artccId}.", IsEnabled = false },
-            };
             return;
         }
 
-        TreeViewItem rootItem = BuildItem(_root);
+        if (root is null)
+        {
+            ShowNote($"No facility data for {artccId}.");
+            return;
+        }
+
+        _root = root;
+        TreeViewItem rootItem = BuildItem(root);
         _facilityTree.ItemsSource = new[] { rootItem };
         rootItem.IsExpanded = true;
         PreselectLastChoice(rootItem);
+    }
+
+    // Shows a line in place of the tree, with nothing left to start.
+    private void ShowNote(string text)
+    {
+        _facilityTree.SelectedItem = null;
+        _facilityTree.ItemsSource = new[]
+        {
+            new TreeViewItem { Header = text, IsEnabled = false },
+        };
+        OnFacilitySelected();
     }
 
     private static TreeViewItem BuildItem(FacilityTreeDto facility)
@@ -264,6 +286,7 @@ public partial class LiveSessionWindow : Window
             this,
             new LiveSessionChoice
             {
+                ArtccId = _artcc.ArtccId,
                 PositionId = entry.Position.Id,
                 PositionLabel = entry.Position.Callsign,
                 AirportId = airport,
@@ -278,6 +301,16 @@ public partial class LiveSessionWindow : Window
     {
         public override string ToString() => $"{(Position.Starred ? "★ " : "")}{Position.Callsign} — {Position.Name}";
     }
+}
+
+/// <summary>Where the live-session picker gets its data.</summary>
+/// <param name="PermittedArtccs">The ARTCCs the server lets the person start a session for; empty when it has not said.</param>
+/// <param name="GetFacilityTree">Reads one ARTCC's facilities and positions; null with no server.</param>
+internal sealed record LiveSessionSources(IReadOnlyList<string> PermittedArtccs, Func<string, Task<FacilityTreeDto?>>? GetFacilityTree)
+{
+    /// <summary>The sources over a hub connection, or none.</summary>
+    public static LiveSessionSources For(ServerConnection? connection, IReadOnlyList<string> permittedArtccs) =>
+        new(permittedArtccs, connection is null ? null : connection.GetArtccFacilityTreeAsync);
 }
 
 internal static partial class LiveSessionWindowLog

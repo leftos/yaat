@@ -26,8 +26,7 @@ public class MainViewModelRichPresenceTests
         public void Clear() => Clears++;
     }
 
-    // The creator's ARTCC is the room's, and joining adopts it as the ARTCC in effect (SetActiveArtcc),
-    // so a room with a blank one is the only way the presence can end up with no ARTCC to show.
+    // The room state names no scenario ARTCC, so the presence shows the person's own; a blank own one leaves it none to show.
     private static RoomStateDto RoomState(string? scenarioId, string? airportId, double elapsedSeconds, string creatorArtccId) =>
         new(
             RoomId: "ROOM-A",

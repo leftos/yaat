@@ -2411,10 +2411,14 @@ The dialog shows your current value next to the source value for each setting, g
 
 **Scenario > Load scenario…** opens a dialog with two tabs:
 
-- **ARTCC scenarios** (default) — lists training scenarios from the [vNAS](#glossary) data API for the room's ARTCC: normally your home ARTCC, or the one you picked when creating the room if you've been granted another ARTCC's scenarios (see [Visiting another ARTCC](#visiting-another-artcc)). Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
+- **ARTCC scenarios** (default) — lists the training scenarios of your own ARTCC from the [vNAS](#glossary) data API, whatever room you are in and whatever scenario it runs. If you may load scenarios of more than one ARTCC, an **ARTCC** selector stands before the Facility filter and remembers your last pick (see [Visiting another ARTCC](#visiting-another-artcc)).
 
-  Without a connection, or when the server's list cannot be read, the tab lists the scenarios you downloaded earlier instead and says so (**Offline: 12 downloaded scenarios**, or **Offline: no downloaded scenarios for ZOA**); picking one loads it from disk. A downloaded file that cannot be read is named under the list. The rating gate applies only to the server's list. **Download for offline use** fetches every scenario of the ARTCC (**Downloading 3/12…**, then **11 downloaded, 1 updated, 0 failed**), naming each one that failed and why; **Download failed: …** or **Download cancelled.** report the other outcomes, and what had already arrived stays. Downloaded scenarios are kept in `%LOCALAPPDATA%/yaat/scenarios/`.
+  Use the Facility filter to narrow by the facility code after the prefix at the start of each scenario's name (`OAK` in a name beginning `S1-OAK`); names without that prefix fall under `Unknown`.
+
+  Scenarios above your VATSIM rating are left out, with a line saying how many. When the list cannot be read, the tab says why and shows **Retry**.
 - **Local files** — **Load file…** opens a file picker for a single scenario JSON and loads it at once, leaving the browsed folder unchanged.
+
+  A scenario file loads only when it is for an ARTCC whose scenarios you may load, or one you may edit scenarios for; a file of another ARTCC, or one that names none, is refused with the reason and the room keeps what it was running. A recording loads whatever its ARTCC (see [Save / Load Recordings](#save--load-recordings)).
 
   Below it, the **Recent** list shows the same local-file scenarios as **Scenario > Load recent scenario**; a file that has been moved or deleted shows "(missing)", dimmed, and cannot be loaded, and **Remove** drops the selected entry from the list. Under that, browse a local folder for ATCTrainer-format JSON scenario files, with Facility and Rating filters.
 
@@ -2450,7 +2454,7 @@ An airport you first name after the load (an `ADD`, a `DEST`, a CRC flight-plan 
 
 The room's current scenario keeps running while the new one loads, and is replaced only once the new one is ready. If the scenario file cannot be read at all, the load stops at the first step and the current scenario carries on untouched. When the Scenario setup dialog appears (see below), the panel closes while you choose and reopens when you confirm. Starting a live session shows the same panel, with a **Start live traffic** step at the end and no aircraft to build.
 
-While any member's load is running, every client in the room — the loader's included — shows **Loading a scenario (by AB)…** in the status bar, and the terminal shows **AB is loading 'OAK Ground 7'…**. Load, Start Live Session, Unload, Restart and the timeline's rewind and skip controls are disabled until it ends; when it does, the status bar reads **AB's scenario load has ended** unless another message has taken its place.
+While any member's load is running, every client in the room — the loader's included — shows **Loading a scenario (by AB)…** in the status bar, and the terminal shows **AB is loading 'OAK Ground 7'…**. Load, Start Live Session, Load recording, Unload, Restart and the timeline's rewind and skip controls are disabled until it ends; when it does, the status bar reads **AB's scenario load has ended** unless another message has taken its place.
 
 Loading a recording holds the room the same way, without the panel. Anything that reaches the server during a load anyway is turned down with **The room is loading a scenario. Try again when it has loaded.**, or, for a second load, **A scenario is already loading in this room (started by AB). Wait for it to finish.**
 
@@ -2810,7 +2814,7 @@ The panes name positions as the editor does, from the ARTCC config: the student 
 
 ### Test in Room
 
-**Test in Room** loads the selected working copy into the room you are in, so you can try it at once. It is available when you could load a scenario from the main window: connected, in a room, as a mentor or instructor, and with no load already running. A corrupt copy cannot be tested.
+**Test in Room** loads the selected working copy into the room you are in, so you can try it at once. It is available when you could load a scenario from the main window: connected, in a room, as a mentor or instructor, and with no load already running. A copy of any ARTCC you may edit can be tested. A corrupt copy cannot be tested.
 
 If the copy is open with unsaved edits, the editor first asks 'Save your changes to "{name}" before testing it in the room?', so the room runs what the editor shows. If the room already runs a scenario, the editor asks "Replace the running scenario?" in its own window; **No** leaves the room as it is, and **Yes** loads the copy without the main window asking again. A copy with difficulty levels or solo pacing still opens the main window's scenario setup dialog before it loads.
 
@@ -3593,7 +3597,7 @@ Bookmarks are saved into the recording when you **Save recording** or **Save bug
 Under the **Scenario** menu:
 
 - **Save recording…** — exports the current session (scenario + all recorded actions) to a `.yaat-recording.zip` file
-- **Load recording…** — loads a previously saved recording; enters playback mode at t=0
+- **Load recording…** — loads a previously saved recording; enters playback mode at t=0. Like loading a scenario, it needs a mentor, facility training staff or an instructor, and it is greyed out for anyone else; the recording's ARTCC does not matter
 
 Recordings are self-contained archives that include the scenario definition, RNG seed, weather state, periodic state snapshots, and all user actions with timestamps. They can be shared between users for review or training.
 
@@ -3664,7 +3668,7 @@ On servers that carry a live-traffic (FAA SWIM) feed, Session settings (⚙) off
 
 - **Starting a live session** — you don't need a scenario. **Scenario > Start live session…**
 
-  (mentors, training staff and instructors, on a server with the feed) opens a picker: choose the facility and the position you'll work on the left, the room's **primary airport** below (it sets the Ground view, surface traffic, flight strips and the radar centre: a tower offers itself, a TRACON the airports it controls with its primary pre-selected, a center every airport in the ARTCC with its main TRACON's primary pre-selected; your last choice is remembered) and an optional altitude ceiling.
+  (mentors, training staff and instructors, on a server with the feed) opens a picker of your own ARTCC, or of another you have been granted ([Visiting another ARTCC](#visiting-another-artcc)) in its **ARTCC** selector: choose the facility and the position you'll work on the left, the room's **primary airport** below (it sets the Ground view, surface traffic, flight strips and the radar centre: a tower offers itself, a TRACON the airports it controls with its primary pre-selected, a center every airport in the ARTCC with its main TRACON's primary pre-selected; your last choice is remembered) and an optional altitude ceiling.
 
   **Start** opens the room at that position with no authored traffic: the radar centres on the airport, the ground layout loads, live traffic is on, the clock runs, and the current live weather (METARs and winds) is fetched so the room matches what the real aircraft are flying in. Everything else — assuming aircraft, tracking, strips, recordings — works as in a scenario.
 - **Live, paused, playback** — a live session's badge at the right of the timeline reads `LIVE` while the room follows real time, `PAUSED` while paused (the shadows freeze while the real aircraft fly on without you), and `PLAYBACK` after you rewind (the room's own recording plays back; real traffic replays exactly as it was seen). A red `LIVE · feed lost` means the server has lost the feed.
@@ -3762,9 +3766,11 @@ Assignments are cleared when a member leaves (the other RPOs' lists and tints up
 
 ### Visiting another ARTCC
 
-Your scenarios normally come from your home ARTCC, which YAAT resolves from your VATSIM/VATUSA profile. A visiting controller whom another facility's Training Administrator has approved to mentor there can ask the server operator for access to that ARTCC's scenarios as well. Honolulu (HCF) controllers get Guam (ZUA) this way without asking.
+You load scenarios of your home ARTCC, which YAAT resolves from your VATSIM/VATUSA profile. A visiting controller whom another facility's Training Administrator has approved to mentor there can ask the server operator for access to that ARTCC's scenarios as well. Honolulu (HCF) controllers get Guam (ZUA) this way without asking.
 
-Once granted, the room list shows an ARTCC picker next to **Create room**: pick the ARTCC for the session and the room is created for it — the scenario list, live-session picker, weather, and CRC alias file all follow the room's ARTCC, and switch back to your home ARTCC when you leave. Without a grant there is no picker and nothing changes. A grant only widens which scenarios you can load; whether you can run sessions at all still comes from your VATUSA mentor or facility training staff role (FE, TA, ATM or DATM) at your home facility, or your instructor rating.
+Once granted, **Scenario > Load scenario…** shows an **ARTCC** selector: pick whose scenarios to list. **Scenario > Start live session…** has the same selector, for the ARTCC whose positions to choose from. Without a grant there is no selector and nothing changes. A grant only widens which scenarios you can load; whether you can run sessions at all still comes from your VATUSA mentor or facility training staff role (FE, TA, ATM or DATM) at your home facility, or your instructor rating.
+
+A room belongs to no ARTCC: it works in the ARTCC of the scenario it is running, and in its creator's home ARTCC until one is loaded. Joining a room of another facility never changes what you may load: the scenario list and **Start live session…** offer only your own ARTCC and those you have been granted. The weather, video maps and CRC alias file follow the loaded scenario's ARTCC, and your own while none is loaded. The weather radar picture follows it too, a few seconds after a load when the server has no recent picture of that ARTCC.
 
 The room list shows only the rooms of your own ARTCC and of any ARTCC you have been granted, plus any room you are already in; rooms of other facilities are not listed. Each room is labelled with its scenario's ARTCC, or its creator's while no scenario is loaded, and once you have joined, the room's title follows that label: it changes when a scenario, a recording or a live session is loaded into the room, by you or another member, and when the scenario is unloaded.
 
@@ -4171,7 +4177,7 @@ Where an import lands depends on where you opened the window. Opened from inside
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Initials (2 letters)** | Your operating initials, shown in the terminal panel so other RPOs can see who issued each command. Suggested from your name at sign-in and auto-uppercased; stays editable. **Reset section** keeps them. | *(from your name)* |
-| **ARTCC** | Read-only. Filled in automatically from your VATSIM/VATUSA profile (US controllers from VATUSA, everyone else from their VATSIM subdivision) and re-resolves on its own if you transfer facilities. While you're in a room it shows that room's ARTCC (see [Visiting another ARTCC](#visiting-another-artcc)). | *(auto)* |
+| **ARTCC** | Read-only. Filled in automatically from your VATSIM/VATUSA profile (US controllers from VATUSA, everyone else from their VATSIM subdivision) and re-resolves on its own if you transfer facilities. Joining a room of another ARTCC does not change it (see [Visiting another ARTCC](#visiting-another-artcc)). | *(auto)* |
 | **Discord → Show the scenario I'm running as my Discord status** | While a scenario is loaded, your Discord profile shows its name, the ARTCC and the airport, with a timer counting from when the scenario started (someone who joins a running room gets the room's elapsed time, not a fresh zero). Nothing is shown when no scenario is loaded, and the room and the other people in it are never shown. Needs the Discord desktop app running on the same computer — without it the setting does nothing. Uncheck it and press **Apply** or **OK** to remove the status straight away. | On |
 | **Settings files → Import / Export…** | Opens the [Import / Export](#importing-and-exporting-settings) window with nothing ticked. An import from it waits for **Apply** or **OK**, and **Cancel** drops it. | — |
 | **Windows → Bring all windows to front together** | Clicking any YAAT window raises all YAAT windows above other apps, like CRC — no more clicking each window individually after Discord or a browser covered them. Minimized windows stay minimized, and the window you clicked keeps focus. | On |
@@ -4500,12 +4506,12 @@ VATSIM login page, and after you authorize, YAAT receives your verified identity
 rating) and connects. There is nothing to type — the old manual CID field is gone. Your session is
 remembered, so subsequent connects don't reopen the browser unless it has expired.
 
-Deployed servers admit **mentors, training staff and instructors** with full control: you can create rooms and load scenarios if you hold a VATUSA mentor role or a facility training staff role (FE, TA, ATM or DATM) at your home facility, or if your VATSIM rating is Instructor (I1/I2/I3) or higher.
+Deployed servers admit **mentors, training staff and instructors** with full control: you can create rooms and load scenarios and recordings if you hold a VATUSA mentor role or a facility training staff role (FE, TA, ATM or DATM) at your home facility, or if your VATSIM rating is Instructor (I1/I2/I3) or higher.
 
 Any other signed-in VATSIM controller — a **non-mentor** — connects in limited mode: they wait on a
 "waiting for room assignment" screen until an instructor pulls them into a room from the **YAAT lobby**
 (see [Room Members](#room-members)), then work the position like any room member. The only things they
-can't do are create a room and load or unload a scenario; those menu items are greyed out. They *can*
+can't do are create a room, load a recording and load or unload a scenario; those menu items are greyed out. They *can*
 restart the loaded scenario (see [Restarting a Scenario](#restarting-a-scenario)).
 
 Note this limit is about your **rating**, not the position you work. Anyone in a room can work an

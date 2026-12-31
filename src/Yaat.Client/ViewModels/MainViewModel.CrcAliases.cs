@@ -46,7 +46,7 @@ public partial class MainViewModel
     private async Task LoadCrcAliasesAsync()
     {
         string? overrideDirectory = _preferences.CrcAliasDirectory;
-        string artccId = _preferences.ArtccId;
+        string artccId = ActiveArtccId;
         int ticket = _crcAliases.BeginLoad();
 
         try

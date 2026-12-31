@@ -884,9 +884,6 @@ public sealed partial class UserPreferences
     /// </summary>
     public IReadOnlyList<LayoutOverrideFile> LayoutOverrideFiles => _data.LayoutOverrideFiles;
 
-    /// <summary>The ARTCC last picked in the Scenario Editor's selector; never the room ARTCC (<see cref="ArtccId"/>).</summary>
-    public string? ScenarioEditorLastArtcc => _data.ScenarioEditorLastArtcc;
-
     /// <summary>The folder the spawn planner last loaded or saved a plan in; null until it has.</summary>
     public string? SpawnPlannerLastFolder => _data.SpawnPlannerLastFolder;
 
@@ -1743,14 +1740,6 @@ public sealed partial class UserPreferences
     {
         ArgumentNullException.ThrowIfNull(files);
         _data.LayoutOverrideFiles = [.. files];
-        Save();
-    }
-
-    /// <summary>Remembers the ARTCC picked in the Scenario Editor's selector.</summary>
-    /// <param name="artccId">The ARTCC id, or null to forget it.</param>
-    public void SetScenarioEditorLastArtcc(string? artccId)
-    {
-        _data.ScenarioEditorLastArtcc = artccId;
         Save();
     }
 
@@ -3345,6 +3334,7 @@ public sealed partial class UserPreferences
             LastScenarioFolder = GetFieldOr<string?>(obj, "lastScenarioFolder", null),
             LayoutOverrideFiles = GetFieldOr<List<LayoutOverrideFile>>(obj, "layoutOverrideFiles", []),
             ScenarioEditorLastArtcc = GetFieldOr<string?>(obj, "scenarioEditorLastArtcc", null),
+            LoadScenarioLastArtcc = GetFieldOr<string?>(obj, "loadScenarioLastArtcc", null),
             SpawnPlannerLastFolder = GetFieldOr<string?>(obj, "spawnPlannerLastFolder", null),
             ScenarioMetricsIntervalMinutes = Math.Clamp(
                 GetFieldOr(obj, "scenarioMetricsIntervalMinutes", ScenarioMetrics.DefaultIntervalMinutes),
@@ -3850,6 +3840,7 @@ public sealed partial class UserPreferences
         public string? LastScenarioFolder { get; set; }
         public List<LayoutOverrideFile> LayoutOverrideFiles { get; set; } = [];
         public string? ScenarioEditorLastArtcc { get; set; }
+        public string? LoadScenarioLastArtcc { get; set; }
         public string? SpawnPlannerLastFolder { get; set; }
         public int ScenarioMetricsIntervalMinutes { get; set; } = ScenarioMetrics.DefaultIntervalMinutes;
         public List<string> ScenarioMetricsHiddenCards { get; set; } = [];
@@ -4334,22 +4325,6 @@ public sealed class SavedOpenTabs
 {
     public List<string> Strips { get; set; } = [];
     public List<string> Tdls { get; set; } = [];
-}
-
-/// <summary>A live-session pick: the position to stand at, its display label, the airport to show, the ceiling and the traffic filter.</summary>
-public sealed class LiveSessionChoice
-{
-    public string PositionId { get; set; } = "";
-    public string PositionLabel { get; set; } = "";
-    public string AirportId { get; set; } = "";
-    public int CeilingFt { get; set; }
-
-    /// <summary>Traffic filter in <see cref="Yaat.Sim.LiveTraffic.LiveTrafficFilter"/> canonical form; empty = everything in scope.</summary>
-    public string Filter { get; set; } = "";
-
-    /// <summary>A past feed instant to open the session at (DVR); never remembered — a fresh session starts at now.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public DateTimeOffset? StartUtc { get; set; }
 }
 
 public sealed class RecentScenario

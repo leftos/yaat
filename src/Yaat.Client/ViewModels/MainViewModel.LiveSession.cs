@@ -166,9 +166,7 @@ public partial class MainViewModel
         try
         {
             StatusText = $"Starting live session at {choice.PositionLabel} / {choice.AirportId}…";
-            LoadScenarioResultDto result = await _connection.StartLiveSessionAsync(
-                new LiveSessionRequestDto(choice.PositionId, choice.AirportId, choice.CeilingFt, choice.StartUtc, choice.Filter)
-            );
+            LoadScenarioResultDto result = await _connection.StartLiveSessionAsync(LiveSessionRequestDto.For(choice));
             if (result.Success || (result.Steps.Count > 0))
             {
                 LoadOverlay.ApplyResult(result);

@@ -222,7 +222,7 @@ Authoritative interface definitions: `..\_ext\vatsim-vnas\messaging\` (sibling r
 
 ### NEXRAD
 
-- [x] `ReceiveNexradData(Topic, NexradDataDto)` — WMS fetch (default; `Nexrad:Enabled=false` is the offline kill-switch) from NOAA opengeo `conus_cref_qcd`, 5 min cache, 5 min background refresh broadcast, pushed at once on weather load, clear, rewind and recording load; rooms with no weather or live weather get the picture, authored preset weather gets the empty sentinel
+- [x] `ReceiveNexradData(Topic, NexradDataDto)` — WMS fetch (default; `Nexrad:Enabled=false` is the offline kill-switch) from NOAA opengeo `conus_cref_qcd`, refreshed and broadcast every 5 min, pushed at once on weather load, clear, rewind, recording load and a scenario load or unload (which also fetches the new ARTCC's picture when the one held is older than that); rooms with no weather or live weather get the picture, authored preset weather gets the empty sentinel
 
 ---
 

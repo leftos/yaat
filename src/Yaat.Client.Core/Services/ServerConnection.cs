@@ -349,10 +349,10 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
 
     // --- Room lifecycle ---
 
-    public async Task<string> CreateRoomAsync(string initials, string artccId, string kind)
+    public async Task<string> CreateRoomAsync(string initials, string kind)
     {
         EnsureConnected();
-        return await _connection!.InvokeAsync<string>("CreateRoom", initials, artccId, kind);
+        return await _connection!.InvokeAsync<string>("CreateRoom", initials, kind);
     }
 
     /// <summary>
@@ -396,9 +396,9 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     }
 
     /// <summary>
-    /// The ARTCCs whose scenario catalogs this controller may open a room for: the home ARTCC the server
-    /// resolved from VATSIM/VATUSA first, then any ARTCC the server operator has granted. Create Room offers
-    /// a picker only when there is more than one.
+    /// The ARTCCs whose scenarios this controller may list, load and start: the home ARTCC the server resolved
+    /// from VATSIM/VATUSA first, then its companions and any ARTCC the server operator has granted. The Load
+    /// Scenario window offers a choice only when there is more than one.
     /// </summary>
     public async Task<List<string>> GetMyPermittedArtccsAsync()
     {
@@ -471,14 +471,14 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
     }
 
     /// <summary>
-    /// Returns the scenarios the caller's verified VATSIM rating can load for the room's ARTCC, plus a
+    /// Returns the scenarios the caller's verified VATSIM rating can load for an ARTCC of the caller's, plus a
     /// count of scenarios hidden by the rating gate. The picker uses the count to surface "N scenarios
     /// hidden — requires a higher rating" inline.
     /// </summary>
-    public async Task<ScenarioCatalogResponseDto> GetScenariosAsync()
+    public async Task<ScenarioCatalogResponseDto> GetScenariosAsync(string artccId)
     {
         EnsureConnected();
-        return await _connection!.InvokeAsync<ScenarioCatalogResponseDto>("GetScenarios");
+        return await _connection!.InvokeAsync<ScenarioCatalogResponseDto>("GetScenarios", artccId);
     }
 
     // --- Flight-strips facility discovery ---
@@ -2160,12 +2160,6 @@ public record LiveTrafficWindowDto(
     int MaxReplays,
     string? Reason
 );
-
-/// <summary>
-/// What the client asks for when it opens a live-traffic session: the position to stand at, the airport to show,
-/// and the traffic filter in <see cref="Yaat.Sim.LiveTraffic.LiveTrafficFilter"/> canonical form (null/empty = everything).
-/// </summary>
-public record LiveSessionRequestDto(string PositionId, string PrimaryAirportId, int CeilingFt, DateTimeOffset? StartUtc, string? Filter);
 
 /// <summary>
 /// What <see cref="ServerConnection.LoadScenarioAsync"/> sends: the scenario JSON, the solo rates, the ids of the layout

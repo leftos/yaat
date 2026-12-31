@@ -27,6 +27,9 @@
 - Delete and clear questions name their action on the button, and a grayed button says what it needs.
 - Solo training findings cite the current FAA Order JO 7110.65CC, in force since December 24, 2026.
 - The Settings window reads in the same style and explains what each setting does; two settings that did nothing are gone.
+- Load Scenario lists and loads only scenarios of ARTCCs you are authorized for, whatever room you are in; a scenario file from elsewhere is refused.
+- "Download for offline use" is gone from Load Scenario, and Create room no longer asks for an ARTCC.
+- Loading a recording into a room needs a mentor, training staff or an instructor, as loading a scenario does.
 
 ### Fixed
 

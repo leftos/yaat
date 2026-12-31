@@ -2179,7 +2179,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        var window = new LoadScenarioWindow(vm.Preferences, vm.Connection, FilePickerFactory.Create);
+        var window = new LoadScenarioWindow(vm.Preferences, FilePickerFactory.Create, ArtccTabSources.For(vm.Connection, [.. vm.PermittedArtccs]));
         ScenarioLoadResult? result = await DialogPresenter.ShowModalAsync<ScenarioLoadResult?>(window, this);
         // A Remove in the dialog can empty the list even when the user then cancels, so refresh unconditionally.
         RefreshRecentScenariosEnabled(vm);
@@ -2227,7 +2227,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        var window = new LiveSessionWindow(vm.Preferences, vm.Connection);
+        var window = new LiveSessionWindow(vm.Preferences, LiveSessionSources.For(vm.Connection, [.. vm.PermittedArtccs]));
         LiveSessionChoice? choice = await DialogPresenter.ShowModalAsync<LiveSessionChoice?>(window, this);
         if (choice is null)
         {
@@ -2876,7 +2876,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        var window = new LoadWeatherWindow(vm.Preferences);
+        var window = new LoadWeatherWindow(vm.Preferences, vm.ActiveArtccId);
         WeatherLoadResult? result = await DialogPresenter.ShowModalAsync<WeatherLoadResult?>(window, this);
         if (result is null)
         {
@@ -3578,7 +3578,7 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        OpenWeatherEditor(WeatherTimelineEditorViewModel.CreateEmpty(vm.Preferences.ArtccId), vm);
+        OpenWeatherEditor(WeatherTimelineEditorViewModel.CreateEmpty(vm.ActiveArtccId), vm);
     }
 
     private void OnEditWeatherClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
