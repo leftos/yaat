@@ -773,11 +773,11 @@ public static partial class CommandDispatcher
             case PushbackMultiCommand pushMulti:
                 return GroundCommandHandler.TryPushbackMulti(aircraft, pushMulti, groundLayout, ctx.ListAircraft, ctx.ActiveRunways);
             case TaxiCommand taxi:
-                return GroundCommandHandler.TryTaxi(aircraft, taxi, groundLayout, taxiDispatch);
+                return GroundCommandHandler.TryTaxi(aircraft, taxi, groundLayout, WithCrossingsGivenAhead(taxiDispatch, aircraft, ctx));
             case TaxiAutoCommand autoTaxi:
-                return GroundCommandHandler.TryTaxiAuto(aircraft, autoTaxi, groundLayout, taxiDispatch);
+                return GroundCommandHandler.TryTaxiAuto(aircraft, autoTaxi, groundLayout, WithCrossingsGivenAhead(taxiDispatch, aircraft, ctx));
             case ReRouteTaxiCommand reRoute:
-                return GroundCommandHandler.TryReRouteTaxi(aircraft, reRoute, groundLayout, taxiDispatch);
+                return GroundCommandHandler.TryReRouteTaxi(aircraft, reRoute, groundLayout, WithCrossingsGivenAhead(taxiDispatch, aircraft, ctx));
             case HoldPositionCommand:
                 return GroundCommandHandler.TryHoldPosition(aircraft, ctx.ActiveRunways);
             // Bare RES to an aircraft rolling free on a taxi route — not held, not stalled by the ground conflict detector —
@@ -820,7 +820,7 @@ public static partial class CommandDispatcher
                 return Ok(CommandDescriber.DescribeNatural(groundResume));
             }
             case CrossRunwayCommand cross:
-                return ApplyCross(cross, aircraft, groundLayout, ctx, taxiDispatch);
+                return ApplyCrossNamingRunways(cross, aircraft, ctx, taxiDispatch);
             case HoldShortCommand hs:
                 return GroundCommandHandler.TryHoldShort(aircraft, hs, groundLayout, ctx.ActiveRunways);
             case AssignRunwayCommand assignRwy:

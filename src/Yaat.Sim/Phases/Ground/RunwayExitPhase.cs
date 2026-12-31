@@ -2730,9 +2730,8 @@ public sealed class RunwayExitPhase : Phase
 
     /// <summary>
     /// When the aircraft vacated between two parallel runways and the parallel runway's hold-short
-    /// is reachable on the same exit taxiway with no intervening taxiway intersection (issue #175),
-    /// build a taxi route that pulls up to and holds short of the parallel — and continues across it
-    /// once an explicit CROSS clears the hold-short — then hand off to a <see cref="TaxiingPhase"/>.
+    /// is reachable on the same exit taxiway with no intervening taxiway intersection, build a taxi route that pulls up to and holds
+    /// short of the parallel, across it once a CROSS clears the bar (never auto-cross), then hand off to a <see cref="TaxiingPhase"/>.
     /// Returns true when the auto-pull-up was started; false to fall through to the normal
     /// hold-after-exit behavior. Gated on the <c>AutoPullUpToParallel</c> scenario setting.
     /// </summary>
@@ -2747,6 +2746,7 @@ public sealed class RunwayExitPhase : Phase
         string holdTaxiway = plan.HoldTaxiway;
         var holdShorts = new List<HoldShortPoint>();
         HoldShortAnnotator.AddImplicitRunwayHoldShorts(layout, segments, holdShorts, StartPose.Of(ctx.Aircraft));
+        holdShorts.ForEach(static bar => bar.AwaitsTaxiClearance = true);
 
         var route = new TaxiRoute { Segments = segments, HoldShortPoints = holdShorts };
         double lengthFt = AircraftLength.ResolveFt(ctx.Aircraft.AircraftType);

@@ -130,7 +130,7 @@ public static partial class GroundCommandHandler
     /// The clearance the taxi carries out, named when the departure runway it assigns changes (<see cref="WarnIfDepartureRunwayChanged"/>):
     /// a taxi clearance, or the takeoff or line-up clearance whose implicit taxi it is.
     /// </param>
-    internal sealed record TaxiDispatch(
+    internal sealed partial record TaxiDispatch(
         AutoCrossRunwayMode AutoCrossRunwayMode,
         ActiveRunways ActiveRunways,
         bool IsScenarioScripted,
@@ -190,7 +190,7 @@ public static partial class GroundCommandHandler
     /// change is warned about. This relies on the CROSS's taxi naming no destination runway, which it never does. False for
     /// every TAXI and TAXIAUTO.
     /// </param>
-    private sealed record TaxiCoreOptions(
+    private sealed partial record TaxiCoreOptions(
         AutoCrossRunwayMode AutoCrossRunwayMode,
         ActiveRunways ActiveRunways,
         bool IsTaxiAuto,
@@ -217,6 +217,8 @@ public static partial class GroundCommandHandler
             )
             {
                 ClearsHeldCrossing = dispatch.ClearsHeldCrossing,
+                CrossGivenWithTaxi = dispatch.CrossGivenWithTaxi,
+                RunwaysCrossed = dispatch.RunwaysCrossed,
             };
 
         /// <summary>
@@ -675,24 +677,22 @@ public static partial class GroundCommandHandler
             return TryTaxiOnRollout(landing, new RolloutTaxiRequest(inputs, taxi, route, resolved));
         }
 
-        // Every crossing needs its own clearance, so the new route starts with all of them uncleared but what the aircraft already
-        // has: the bar it is leaving a runway by, a crossing under way, a hold a CROSS has released and, for a TAXI a person gives in
-        // a room with an RPO, the crossing whose bar it holds short of (CarryPriorRunwayCrossing). A bare TAXI on the aircraft's own
-        // taxiway never reaches this point: IsBareTaxiOnOwnTaxiway refuses it before the route is built.
-        // A cleared crossing stands once stopping would leave part of the aircraft past the runway's entry holding-position
-        // marking: its nose past it, whether the crossing phase is running or the taxi has not yet handed over to it. A TAXI that
-        // leaves the crossing out does not cancel it, and the aircraft finishes crossing. Short of the marking the new route holds
-        // short as written; HOLD and HS still stop it.
+        // The new route starts uncleared but for what the aircraft already has: the bar it leaves a runway by, a crossing under way
+        // and the crossing whose bar it holds short of, when a CROSS comes with this TAXI or a person gives it in an RPO room
+        // (CarryPriorRunwayCrossing). Any other CROSS lapses with the TAXI. A bare TAXI on the aircraft's own taxiway never gets
+        // here: IsBareTaxiOnOwnTaxiway refuses it first. A crossing is under way once the nose is past the runway's entry marking,
+        // crossing phase or not yet: a TAXI that leaves it out does not cancel it. Short of the marking HOLD and HS still stop it.
         (string? implicitCrossLabel, HoldShortPoint? leftRunwayBar) = CarryPriorRunwayCrossing(
             aircraft,
             groundLayout,
             route,
-            options.ClearsHeldCrossing
+            options.ClearsHeldCrossing || options.CrossGivenWithTaxi
         );
         crossings = new TaxiCrossings(implicitCrossLabel, leftRunwayBar) { StandingRunway = StandingRunwayOf(aircraft) };
 
         TaxiRouteAutoCross.Apply(route, options.AutoCrossRunwayMode, options.ActiveRunways.For(groundLayout.AirportId));
         ApplyCrossKeywords(route, taxi);
+        ClearCrossingsGivenAhead(route, options.RunwaysCrossed);
         PrefixClearOfRunwayAdvisory(route);
 
         // Held on the runway after a LAHSO stop, a TAXI whose route enters the runway held short of is stored until CROSS
@@ -3631,7 +3631,7 @@ public static partial class GroundCommandHandler
         );
 
         // A hold at a bar of a runway the new route still crosses stays held until CROSS: no implicit crossing is carried from it.
-        // One a CROSS in this block has already released carries as it does for a TAXI (HoldIsCleared).
+        // One a CROSS given with this RTAXI releases carries as it does for a TAXI (CrossGivenWithTaxi).
         TaxiCoreOptions options = TaxiCoreOptions.For(dispatch, isTaxiAuto: false) with
         {
             ClearsHeldCrossing = false,
@@ -9213,7 +9213,7 @@ public static partial class GroundCommandHandler
     /// (<paramref name="layout"/>) carries a layout: a released hold with no crossing to drive strands the aircraft and
     /// every command chained behind the crossing.
     /// </summary>
-    private static CommandResult PrepareOnwardAfterCrossingRelease(
+    internal static CommandResult PrepareOnwardAfterCrossingRelease(
         AircraftState aircraft,
         HoldingShortPhase holdPhase,
         IReadOnlyList<string> clearedRunways,

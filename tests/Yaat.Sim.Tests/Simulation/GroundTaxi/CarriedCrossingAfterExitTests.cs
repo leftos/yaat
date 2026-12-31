@@ -327,9 +327,9 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output) : Ex
         AssertStaysHeldUntilCross(run, result);
     }
 
-    /// <summary>In a solo session a CROSS given just before the TAXI, and not yet acted on, is the student's own clearance: it stands.</summary>
+    /// <summary>In a solo session a CROSS given before the TAXI, even one not yet acted on, lapses with the TAXI.</summary>
     [Fact]
-    public void HoldingShort_InASoloSession_CrossThenTaxi_KeepsTheCrossing()
+    public void HoldingShort_InASoloSession_CrossThenTaxi_DropsTheCrossing()
     {
         if (HoldingAt28ROnB() is not { } run)
         {
@@ -342,8 +342,8 @@ public sealed class CarriedCrossingAfterExitTests(ITestOutputHelper output) : Ex
         Send(run, "TAXI B RWY 28L");
 
         TaxiRoute route = Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute);
-        Assert.Contains(route.HoldShortPoints, h => (h.NodeId == NearBarOnB(run)) && h.IsCleared);
-        TickUntil(run, () => run.Aircraft.Phases?.CurrentPhase is CrossingRunwayPhase);
+        Assert.Contains(route.HoldShortPoints, h => (h.NodeId == NearBarOnB(run)) && !h.IsCleared);
+        Assert.Equal(NearBarOnB(run), TickToHoldShort(run).HoldShort.NodeId);
     }
 
     /// <summary>How far (ft) the aircraft's centre is from the nearer of 28R's bars on <paramref name="taxiway"/>.</summary>

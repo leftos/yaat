@@ -427,6 +427,7 @@ public static partial class CommandDispatcher
         var collected = new TowerSiblingMessages(towerResult);
         ParsedBlock gateBlock = towerBlock.GateBlock;
         int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft);
+        DispatchContext ctx = AfterCrossing(towerBlock.Ctx, towerResult);
         for (int i = 0; i < gateBlock.Commands.Count; i++)
         {
             if (i == towerBlock.DriverIdx)
@@ -439,7 +440,7 @@ public static partial class CommandDispatcher
                 sibling,
                 aircraft,
                 towerBlock.CurrentPhase,
-                ForBlockCommand(towerBlock.Ctx, gateBlock.Commands, i, presentAltitudeFt),
+                ForBlockCommand(ctx, gateBlock.Commands, i, presentAltitudeFt),
                 towerBlock.Driver
             );
             if (subResult is { Success: false })
@@ -448,6 +449,7 @@ public static partial class CommandDispatcher
             }
 
             collected.Observe(subResult);
+            ctx = AfterCrossing(ctx, subResult);
         }
 
         return new TowerBlockOutcome(collected.Build(towerResult, gateBlock, aircraft), null, null);
@@ -462,6 +464,7 @@ public static partial class CommandDispatcher
         private TaxiCommand? _siblingReRouteAs;
         private PilotSpeechText? _siblingRemark;
         private string? _siblingCrossing;
+        private readonly List<string> _runwaysCleared = [];
 
         /// <summary>Starts the collection with the driver's result: its message, when it has one, its handler readbacks and its taxi readback.</summary>
         public TowerSiblingMessages(CommandResult towerResult)
@@ -472,7 +475,8 @@ public static partial class CommandDispatcher
             }
 
             _readbacks.AddRange(towerResult.PilotReadbacks);
-            _taxiReadback.Observe(towerResult);
+            _runwaysCleared.AddRange(towerResult.RunwaysClearedToCross);
+            _taxiReadback.ObserveApplied(towerResult);
         }
 
         /// <summary>
@@ -494,7 +498,8 @@ public static partial class CommandDispatcher
             _siblingReRouteAs ??= subResult.ReRouteAppliedAs;
             _siblingRemark ??= subResult.PilotRemark;
             _siblingCrossing ??= subResult.CarriedCrossingLabel;
-            _taxiReadback.Observe(subResult);
+            _runwaysCleared.AddRange(subResult.RunwaysClearedToCross);
+            _taxiReadback.ObserveApplied(subResult);
         }
 
         /// <summary>A sibling's failure after the driver applied, beside the messages so far ("…; but …").</summary>
@@ -514,8 +519,9 @@ public static partial class CommandDispatcher
                     ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
                     PilotRemark = towerResult.PilotRemark ?? _siblingRemark,
                     CarriedCrossingLabel = towerResult.CarriedCrossingLabel ?? _siblingCrossing,
+                    RunwaysClearedToCross = _runwaysCleared,
                 }
-            ).WithPilotReadbacks(_taxiReadback.Settle(_readbacks, gateBlock.Commands, aircraft));
+            ).WithPilotReadbacks(_taxiReadback.SettleBlock(_readbacks, gateBlock.Commands, aircraft));
     }
 
     /// <summary>What an altitude assignment does to the instrument approach it is given on (<see cref="ApproachAltitudeVerdict"/>).</summary>

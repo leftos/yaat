@@ -451,8 +451,7 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// Stores the accepted route, with the destination runway the clearance names, and reads it back. The landing runway's own bar
     /// is cleared (leaving the runway just landed on is not a crossing), the clearance's <c>CROSS</c> keywords and the scenario's
-    /// auto-cross apply now — auto-cross never to the landing runway's re-crossing (<see cref="ApplyAutoCrossExceptLandingRunway"/>)
-    /// — and <c>NoDelete</c> is taken now; the rest of a taxi start waits for the route to start.
+    /// auto-cross apply now, and <c>NoDelete</c> is taken now; the rest of a taxi start waits for the route to start.
     /// <paramref name="impliedExit"/> is the exit the TAXI implies, whose taxiway the readback's exit clause names already: the via
     /// list leaves it out and its "not in the route issued" note is suppressed. <paramref name="announcedExit"/> is the exit
     /// instruction the readback leads with — the controller's own when it named one — and null when the crew picked the exit itself.
@@ -475,13 +474,9 @@ public static partial class GroundCommandHandler
 
         string landedRunway = aircraft.Phases?.ClearedRunwayId ?? aircraft.Phases?.AssignedRunway?.Designator ?? "";
         string? crossLabel = ClearLandingRunwayBar(inputs.Layout, route, landedRunway);
-        ApplyAutoCrossExceptLandingRunway(
-            route,
-            inputs.Options.AutoCrossRunwayMode,
-            inputs.Options.ActiveRunways.For(inputs.Layout.AirportId),
-            landedRunway
-        );
+        TaxiRouteAutoCross.Apply(route, inputs.Options.AutoCrossRunwayMode, inputs.Options.ActiveRunways.For(inputs.Layout.AirportId));
         ApplyCrossKeywords(route, stored.Taxi);
+        ClearCrossingsGivenAhead(route, inputs.Options.RunwaysCrossed);
         PrefixClearOfRunwayAdvisory(route);
 
         // "Taxi without delay" on the rollout is exit and taxi without delay: the exit is flown at the expedite braking, and the
@@ -604,9 +599,9 @@ public static partial class GroundCommandHandler
             return null;
         }
 
-        // Cleared to cross already (a CROSS earlier in the block, or before the hold's next tick ends it): nothing to wait for. Only a
+        // Cleared to cross by a CROSS given with this TAXI: nothing to wait for. A CROSS given before it lapses with the TAXI. Only a
         // CROSS clears the hold-short; an exit onto the held runway ends the hold with it kept, which is no crossing clearance.
-        if (hold.Requirements.Any(static r => r.IsSatisfied) && (phases.LahsoHoldShort is null))
+        if (inputs.Options.CrossGivenWithTaxi && hold.Requirements.Any(static r => r.IsSatisfied) && (phases.LahsoHoldShort is null))
         {
             Log.TryTaxiAlreadyClearedToCrossRunway(aircraft.Callsign, crossing);
 
@@ -628,9 +623,8 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Withdraws the release an exit onto the held runway gave <paramref name="hold"/> (<see cref="SatisfyLahsoHold"/>): the TAXI
-    /// that replaces the exit is stored for a CROSS, so the hold must not complete on its next tick. Reached only when no CROSS
-    /// released the hold, so it never undoes a crossing clearance.
+    /// Withdraws the release an exit onto the held runway (<see cref="SatisfyLahsoHold"/>) or a CROSS given before this TAXI gave
+    /// <paramref name="hold"/>: the TAXI is stored for a CROSS, so the hold must not complete on its next tick.
     /// </summary>
     private static void WithdrawExitRelease(RunwayHoldingPhase hold)
     {
@@ -859,39 +853,6 @@ public static partial class GroundCommandHandler
         {
             Log.TryTaxiStoredTaxiRouteStartedFrom(aircraft.Callsign, route.ToSummary());
         }
-    }
-
-    /// <summary>
-    /// The scenario's auto-cross on a route stored on the rollout. Each uncleared crossing of <paramref name="landedRunway"/> — the
-    /// landing runway's re-crossing after the exit, which needs an explicit <c>CROSS</c> (7110.65 3-10-9.b.2) — is marked
-    /// (<see cref="HoldShortPoint.RecrossesLandingRunway"/>), so no auto-cross clears it, now or after a mid-session toggle; then
-    /// auto-cross applies as on any route (<see cref="TaxiRouteAutoCross.Apply"/>).
-    /// </summary>
-    private static void ApplyAutoCrossExceptLandingRunway(
-        TaxiRoute route,
-        AutoCrossRunwayMode mode,
-        IReadOnlyList<ActiveRunway> activeAtAirport,
-        string landedRunway
-    )
-    {
-        if (landedRunway.Length > 0)
-        {
-            var landed = RunwayIdentifier.Parse(landedRunway);
-            foreach (HoldShortPoint bar in route.HoldShortPoints)
-            {
-                if (
-                    (bar.Reason == HoldShortReason.RunwayCrossing)
-                    && !bar.IsCleared
-                    && (bar.TargetName is { Length: > 0 } target)
-                    && RunwayIdentifier.Parse(target).Overlaps(landed)
-                )
-                {
-                    bar.RecrossesLandingRunway = true;
-                }
-            }
-        }
-
-        TaxiRouteAutoCross.Apply(route, mode, activeAtAirport);
     }
 
     /// <summary>

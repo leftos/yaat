@@ -331,7 +331,11 @@ public static partial class CommandDispatcher
         Phase? phaseAtStart = ac.Phases?.CurrentPhase;
         bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
         bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
-        DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
+        DispatchContext current = ctx with
+        {
+            TransmissionId = block.TransmissionId,
+            RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
+        };
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);
@@ -368,6 +372,7 @@ public static partial class CommandDispatcher
             }
 
             outcome.Observe(result);
+            current = AfterCrossing(current, result);
 
             // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
             if (cmd is ChangeDestinationCommand)
@@ -376,6 +381,7 @@ public static partial class CommandDispatcher
             }
         }
 
+        HandCrossingsToLaterBlocks(ac.Queue, block, current.RunwaysCrossedInTransmission);
         CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
         return outcome.Build(captured, ac);
     }
@@ -480,7 +486,7 @@ public static partial class CommandDispatcher
             _remark ??= result.PilotRemark;
             _carriedCrossing ??= result.CarriedCrossingLabel;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
-            _taxiReadback.Observe(result);
+            _taxiReadback.ObserveApplied(result);
         }
 
         /// <summary>The block's one successful result from everything collected.</summary>
@@ -491,6 +497,6 @@ public static partial class CommandDispatcher
                 CrossingUnables = _crossingUnables,
                 PilotRemark = _remark,
                 CarriedCrossingLabel = _carriedCrossing,
-            }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
+            }.WithPilotReadbacks(_taxiReadback.SettleBlock(_readbacks, captured, ac));
     }
 }

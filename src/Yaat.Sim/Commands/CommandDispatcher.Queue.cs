@@ -613,6 +613,7 @@ public static partial class CommandDispatcher
             TransmissionId = ctx.TransmissionId,
             CrossingsClearedInTransmission = ctx.CrossingsClearedInTransmission,
             CrossFeedsFollowingClearance = ctx.CrossFeedsFollowingClearance,
+            RunwaysCrossedInTransmission = ctx.RunwaysCrossedInTransmission,
         };
         block.ApplyAction = BuildApplyAction(applyCommands, ctx, block);
         return block;
@@ -889,18 +890,17 @@ public static partial class CommandDispatcher
                 TransmissionId = block.TransmissionId,
                 CrossingsClearedInTransmission = block.CrossingsClearedInTransmission,
                 CrossFeedsFollowingClearance = block.CrossFeedsFollowingClearance,
+                RunwaysCrossedInTransmission = block.RunwaysCrossedInTransmission,
                 FacilityHint = block.FacilityHint,
             }
         );
 
-        // Runtime state the surviving commands cannot describe: a partially-elapsed wait, the guard that stops an
-        // already-dispatched track command from firing twice, and how far the block's trigger has progressed. All of
-        // it belongs to the block being replaced, and CreateBlock returns it defaulted.
+        // Runtime state the surviving commands cannot describe, which CreateBlock returns defaulted: a partially-elapsed wait, the
+        // guard that stops an already-dispatched track command from firing twice, and how far the block's trigger has progressed.
         //
-        // The trigger flags matter most: TriggerMet is a latch because IsTriggerMet goes false again once the aircraft
-        // flies past the fix, so a rebuilt block that forgets it re-arms against a condition that has already
-        // happened — it never completes and pins the queue behind it, or re-applies its commands if the trigger can
-        // still evaluate true.
+        // The trigger flags matter most: TriggerMet is a latch because IsTriggerMet goes false again once the aircraft flies past the
+        // fix, so a rebuilt block that forgets it re-arms against a condition that has already happened: it never completes and pins
+        // the queue behind it, or re-applies its commands if the trigger can still evaluate true.
         rebuilt.WaitRemainingSeconds = block.WaitRemainingSeconds;
         rebuilt.WaitRemainingDistanceNm = block.WaitRemainingDistanceNm;
         rebuilt.TrackApplied = block.TrackApplied;

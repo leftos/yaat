@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
 
@@ -11,10 +11,11 @@ public static partial class GroundCommandHandler
 {
     /// <summary>
     /// Clears on <paramref name="route"/> what the aircraft already has of the runway it is at (<see cref="CarriedCrossing"/>): the bar
-    /// it leaves the runway by, the crossing it is making, or the crossing whose bar it holds short of. The last only when a CROSS
-    /// has already released the hold (<see cref="HoldIsCleared"/>) or <paramref name="clearsHeldCrossing"/> says the TAXI does
-    /// (<see cref="TaxiDispatch.ClearsHeldCrossing"/>). A bar the route leaves by and comes back over later stays uncleared, since it
-    /// does not hold the aircraft on the way out (<see cref="TaxiRoute.IsExitPass"/>). Returns the crossing the response and the
+    /// it leaves the runway by, the crossing it is making, or the crossing whose bar it holds short of. The last only when
+    /// <paramref name="clearsHeldCrossing"/> says the TAXI clears it (<see cref="TaxiDispatch.ClearsHeldCrossing"/>) or a CROSS given
+    /// with it does (<see cref="TaxiDispatch.CrossGivenWithTaxi"/>): a CROSS in an earlier transmission lapses with the TAXI.
+    /// A bar the route leaves by and comes back over later stays uncleared, since it does not hold the aircraft on the way out
+    /// (<see cref="TaxiRoute.IsExitPass"/>). Returns the crossing the response and the
     /// readback state or, for a bar the aircraft leaves by on the side of the runway it is on, that bar in its place, unread (AIM
     /// 4-3-21). The crossing can also be returned with no bar cleared: it is under way and the new route has no hold short there
     /// (<see cref="CrossingLabelWithNoHoldShort"/>). Both null when nothing is carried.
@@ -101,7 +102,7 @@ public static partial class GroundCommandHandler
         };
 
     /// <summary>
-    /// The runway the aircraft holds short of with the crossing cleared, is crossing with its nose past the entry marking, is
+    /// The runway the aircraft holds short of when the TAXI clears the crossing, is crossing with its nose past the entry marking, is
     /// exiting, or stands on; null when it is at none.
     /// </summary>
     private static string? PriorRunwayOf(AircraftState aircraft, AirportGroundLayout groundLayout, bool clearsHeldCrossing) =>
@@ -117,7 +118,7 @@ public static partial class GroundCommandHandler
         };
 
     private static string? HeldRunwayOf(HoldingShortPhase hold, bool clearsHeldCrossing) =>
-        (clearsHeldCrossing || HoldIsCleared(hold)) ? NameOrNull(hold.HoldShort.TargetName) : null;
+        clearsHeldCrossing ? NameOrNull(hold.HoldShort.TargetName) : null;
 
     private static string? RunwayBeingCrossed(CrossingRunwayPhase crossing, AircraftState aircraft, AirportGroundLayout groundLayout) =>
         (crossing.NosePastNearMarkingFt(aircraft, groundLayout) > 0.0) ? NameOrNull(crossing.RunwayId) : null;
@@ -130,12 +131,107 @@ public static partial class GroundCommandHandler
     private static string? NameOrNull(string? runway) => string.IsNullOrEmpty(runway) ? null : runway;
 
     /// <summary>
-    /// Whether a <c>CROSS</c> has already released <paramref name="hold"/>: its <see cref="ClearanceType.RunwayCrossing"/> requirement
-    /// is satisfied, which is what the hold ends on at its next tick. Read before the tick, a TAXI beside the CROSS sees the bar as
-    /// cleared and carries the crossing.
+    /// Whether one of <paramref name="crossed"/>, the runways a CROSS earlier in the same transmission named, is the one
+    /// <paramref name="aircraft"/> is held short of, at a runway bar or after a LAHSO stop (<see cref="TaxiDispatch.CrossGivenWithTaxi"/>).
     /// </summary>
-    private static bool HoldIsCleared(HoldingShortPhase hold) =>
-        hold.Requirements.Any(static req => (req.Type == ClearanceType.RunwayCrossing) && req.IsSatisfied);
+    internal static bool IsHeldRunwayAmong(AircraftState aircraft, IReadOnlyList<string> crossed)
+    {
+        string? held = aircraft.Phases?.CurrentPhase switch
+        {
+            HoldingShortPhase hold => hold.HoldShort.TargetName,
+            RunwayHoldingPhase hold => hold.CrossingRunwayId,
+            _ => null,
+        };
+        return (held is { Length: > 0 }) && crossed.Any(runway => HoldShortAnnotator.TargetMatches(held, runway));
+    }
+
+    /// <summary>
+    /// The runways <paramref name="cross"/> clears when given to <paramref name="aircraft"/> now: those it names, or for a bare CROSS
+    /// the one whose bar it releases, by the end a pilot names it by. A taxiway or spot clears no runway.
+    /// </summary>
+    internal static List<string> RunwaysClearedBy(
+        AircraftState aircraft,
+        CrossRunwayCommand cross,
+        AirportGroundLayout? layout,
+        ActiveRunways activeRunways
+    )
+    {
+        if ((cross.RunwayIds.Count > 0) || (cross.HoldShorts.Count > 0))
+        {
+            return [.. cross.RunwayIds.Where(IsRunwayName)];
+        }
+
+        AirportGroundLayout? groundLayout = ResolvedLayout(aircraft, layout);
+        return
+        [
+            .. BareCrossTargets(aircraft, cross, groundLayout, activeRunways)
+                .OfType<string>()
+                .Where(IsRunwayName)
+                .Select(target => RunwayCrossingEnd.Spoken(aircraft, target, groundLayout, activeRunways)),
+        ];
+    }
+
+    /// <summary>What a bare CROSS releases, by the phase the aircraft is in: see <see cref="TryCrossRunwayCore"/>.</summary>
+    private static IEnumerable<string?> BareCrossTargets(
+        AircraftState aircraft,
+        CrossRunwayCommand cross,
+        AirportGroundLayout? layout,
+        ActiveRunways activeRunways
+    ) =>
+        aircraft.Phases switch
+        {
+            { CurrentPhase: RunwayHoldingPhase lahso } => [lahso.CrossingRunwayId],
+            { CurrentPhase: HoldingAfterExitPhase exited, TaxiRoute: null } when layout is not null =>
+            [
+                exited.HeldShortOfRunway ?? FirstBarAheadRunway(aircraft, layout, activeRunways),
+            ],
+            var phases => CrossingTargets(aircraft, cross, phases?.CurrentPhase as HoldingShortPhase).Select(static hs => hs.TargetName),
+        };
+
+    /// <summary>
+    /// Clears on <paramref name="route"/> the crossings of <paramref name="runways"/>, given ahead of the TAXI in its transmission. One
+    /// the route does not cross is passed over in silence, unlike the TAXI's own keyword (<see cref="ApplyCrossKeywords"/>): the CROSS
+    /// was answered already. The bar a route without a destination ends at is no crossing of that route.
+    /// </summary>
+    private static void ClearCrossingsGivenAhead(TaxiRoute route, IReadOnlyList<string> runways)
+    {
+        foreach (HoldShortPoint bar in route.HoldShortPoints)
+        {
+            if (
+                (bar is { Reason: HoldShortReason.RunwayCrossing, EndsNoDestinationRoute: false })
+                && runways.Any(runway => HoldShortAnnotator.TargetMatches(bar.TargetName, runway))
+            )
+            {
+                // The controller's own clearance: turning auto-cross off later must not take it back.
+                bar.IsCleared = true;
+                bar.ClearedByAutoCross = false;
+            }
+        }
+    }
+
+    internal sealed partial record TaxiDispatch
+    {
+        /// <summary>
+        /// The runways a CROSS ahead of the TAXI in its transmission cleared
+        /// (<see cref="DispatchContext.RunwaysCrossedInTransmission"/>), cleared on the new route too. Empty for a TAXI no CROSS came with.
+        /// </summary>
+        public IReadOnlyList<string> RunwaysCrossed { get; init; } = [];
+
+        /// <summary>
+        /// A CROSS of the runway the aircraft is held short of came in the same transmission, ahead of the TAXI. False for a TAXI no
+        /// CROSS came with: a CROSS given before it lapses, and one behind it clears the new route itself.
+        /// </summary>
+        public bool CrossGivenWithTaxi { get; init; }
+    }
+
+    private sealed partial record TaxiCoreOptions
+    {
+        /// <summary>The runways a CROSS given with the taxi cleared (<see cref="TaxiDispatch.RunwaysCrossed"/>).</summary>
+        public IReadOnlyList<string> RunwaysCrossed { get; init; } = [];
+
+        /// <summary>Whether a CROSS of the held runway came with the taxi (<see cref="TaxiDispatch.CrossGivenWithTaxi"/>).</summary>
+        public bool CrossGivenWithTaxi { get; init; }
+    }
 
     /// <summary>
     /// The runway-crossing hold short of <paramref name="route"/> a TAXI carries over as cleared for <paramref name="priorRwy"/>, the
@@ -213,6 +309,12 @@ public static partial class GroundCommandHandler
 
 public partial record CommandResult
 {
+    /// <summary>
+    /// The runways an applied CROSS cleared, a bare one's included, for the TAXI behind it in its transmission
+    /// (<see cref="DispatchContext.RunwaysCrossedInTransmission"/>). Empty for every other command.
+    /// </summary>
+    internal IReadOnlyList<string> RunwaysClearedToCross { get; init; } = [];
+
     /// <summary>
     /// The runway whose crossing a TAXI or TAXIAUTO carried over and states, as its message writes it ("28R/10L"): cleared on the new
     /// route's bar, or under way with no hold short there to clear. Null when it carried none.

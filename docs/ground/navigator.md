@@ -280,6 +280,8 @@ A `CROSS {rwy}` or `RES CROSS {rwy}` naming the held runway releases the hold an
 
 The follow is handed on to a fresh `FollowingPhase` that keeps the unused pre-clearances (`FollowingPhase.PreClearedRunways`) and adds the runways the command named, and the crossed runway starts as been-on, so its clearance is spent once the follower is clear of its pavement. With no route to read (no layout, the lead gone, pushing back, parked or off every taxiway) it takes today's shortest crossing.
 
+**Auto-cross releasing a held follower.** A mode change or `ARWY` (`SimulationWorld.ApplyAutoCrossToActiveTaxiRoutes`) that clears the held bar on the follower's assigned taxi route, stale or not, releases the hold through `HoldingShortPhase.ReleaseIfAutoCrossed`. It prepares the way across as a `CROSS` does (`PrepareOnwardAfterCrossingRelease`), so the follow goes on and stops at the next runway bar. With no way across the aircraft stays held and a warning is logged.
+
 `CROSS {rwy}` to a follower that is moving, or held at a bar of another runway, pre-clears a runway on its route (`FollowingPhase.ClearToCross`), so the follow does not stop at that runway's bars. The clearance is spent per runway: `BeenOnClearedRunways` notes each cleared runway the follower has been on, and the first tick it is clear of that runway only that runway drops from `CrossingClearedRunways`; the others stay cleared.
 
 A runway pre-cleared beyond a bar the clearance does not cover survives the hold taken at that bar (the follow queued behind the hold carries `PreClearedRunways`); a runway already crossed is not carried on.

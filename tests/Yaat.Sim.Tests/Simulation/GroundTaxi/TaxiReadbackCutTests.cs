@@ -40,7 +40,8 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
     [Fact]
     public void TaxiB30_From28LBar_KeepsTheRunwayAssignment_CutsAtTheRouteIncompleteHold()
     {
-        string? readback = ReadbackFrom28LBar(AutoCrossRunwayMode.Off, "TAXI B 30");
+        (SimulationEngine engine, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
+        string? readback = IssueAndReadBack(engine, aircraft, "TAXI B 30");
         AssertReadback("runway three zero, taxi via bravo, hold short of taxiway whiskey", readback);
     }
 
@@ -269,8 +270,8 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
     [Fact]
     public void Cross28RWhileRolling_AfterTaxiBC_ReadsTheQueuedPathPastThe28RBar()
     {
-        (SimulationEngine engine, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
-        IssueAndReadBack(engine, aircraft, "TAXI B C");
+        (SimulationEngine engine, AircraftState aircraft) = StageHeldAt28LBar(AutoCrossRunwayMode.Off);
+        IssueAndReadBack(engine, aircraft, "CROSS 28L, TAXI B C");
         for (int t = 0; t < 5; t++)
         {
             engine.TickOneSecond();
@@ -745,21 +746,30 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
     /// <summary>Holding short of 28L at the south B bar, facing it, the aircraft is given <paramref name="command"/>.</summary>
     private string? ReadbackFrom28LBar(AutoCrossRunwayMode autoCross, string command)
     {
-        (SimulationEngine engine, AircraftState aircraft) = StageAt28LBar(autoCross);
-        return IssueAndReadBack(engine, aircraft, command);
+        (SimulationEngine engine, AircraftState aircraft) = StageHeldAt28LBar(autoCross);
+        return IssueAndReadBack(engine, aircraft, $"CROSS 28L, {command}");
     }
 
     /// <summary>From the 28L bar with auto-cross off, <paramref name="taxi"/> is issued and the aircraft taxis to the 28R bar.</summary>
     private (SimulationEngine Engine, AircraftState Aircraft) HoldingShortOf28RAfter(string taxi)
     {
-        (SimulationEngine engine, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
-        IssueAndReadBack(engine, aircraft, taxi);
+        (SimulationEngine engine, AircraftState aircraft) = StageHeldAt28LBar(AutoCrossRunwayMode.Off);
+        IssueAndReadBack(engine, aircraft, $"CROSS 28L, {taxi}");
         TickUntilHoldingShortOf(engine, aircraft, "28R");
         return (engine, aircraft);
     }
 
     /// <summary>An engine with the aircraft holding short of 28L at the south B bar, facing it, just cleared to cross 28L.</summary>
     private (SimulationEngine Engine, AircraftState Aircraft) StageAt28LBar(AutoCrossRunwayMode autoCross)
+    {
+        (SimulationEngine engine, AircraftState aircraft) = StageHeldAt28LBar(autoCross);
+        CommandResult cross = engine.SendCommand(aircraft.Callsign, "CROSS 28L");
+        Assert.True(cross.Success, $"CROSS 28L was refused: {cross.Message}");
+        return (engine, aircraft);
+    }
+
+    /// <summary>An engine with the aircraft holding short of 28L at the south B bar, facing it, with no CROSS yet.</summary>
+    private (SimulationEngine Engine, AircraftState Aircraft) StageHeldAt28LBar(AutoCrossRunwayMode autoCross)
     {
         TestVnasData.EnsureInitialized();
         SimLogBuilder.CreateForTest(output).InitializeSimLog();
@@ -774,8 +784,6 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
         BareTaxiFirstStepHeadingTests.BareTaxiStart start = BareTaxiFirstStepHeadingTests.HoldingShortOf28LOnB(layout, output);
         AircraftState aircraft = BareTaxiFirstStepHeadingTests.SpawnAt(layout, start.Position, start.Heading, start.Phase);
         engine.World.AddAircraft(aircraft);
-        CommandResult cross = engine.SendCommand(aircraft.Callsign, "CROSS 28L");
-        Assert.True(cross.Success, $"CROSS 28L was refused: {cross.Message}");
         return (engine, aircraft);
     }
 

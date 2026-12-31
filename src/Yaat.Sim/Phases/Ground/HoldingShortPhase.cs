@@ -61,6 +61,32 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
     internal void RebindHoldShort(HoldShortPoint holdShort) => _holdShort = holdShort;
 
     /// <summary>
+    /// Releases this crossing hold when auto-cross has cleared its bar on <paramref name="route"/>, with the way across prepared as a
+    /// <c>CROSS</c> prepares it: a follow armed behind the hold gets its crossing in front, or it would stop at this bar again. The
+    /// aircraft stays held when there is no way across.
+    /// </summary>
+    internal void ReleaseIfAutoCrossed(AircraftState aircraft, TaxiRoute route, ActiveRunways activeRunways)
+    {
+        if (
+            (_holdShort.Reason != HoldShortReason.RunwayCrossing)
+            || !route.HoldShortPoints.Exists(point => (point.NodeId == _holdShort.NodeId) && point.ClearedByAutoCross)
+        )
+        {
+            return;
+        }
+
+        string target = _holdShort.TargetName ?? "";
+        CommandResult onward = GroundCommandHandler.PrepareOnwardAfterCrossingRelease(aircraft, this, [target], layout: null, activeRunways);
+        if (!onward.Success)
+        {
+            Log.HoldShortAutoCrossNotReleased(aircraft.Callsign, target, onward.Message);
+            return;
+        }
+
+        SatisfyClearance(ClearanceType.RunwayCrossing);
+    }
+
+    /// <summary>
     /// Marks the ready-for-departure call as made before the phase starts, so it never makes it: for a SAY-only runway spawn
     /// placed at its bar under hold for release, whose SAY is its one transmission.
     /// </summary>
@@ -706,6 +732,9 @@ internal static partial class HoldingShortPhaseLog
         int nodeId,
         HoldShortReason reason
     );
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "[HoldShort] {Callsign}: auto-cross cannot release the hold at {Target}: {Reason}")]
+    internal static partial void HoldShortAutoCrossNotReleased(this ILogger logger, string callsign, string target, string? reason);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[HoldShort] {Callsign}: cleared at {Target}")]
     internal static partial void HoldShortClearedAt(this ILogger logger, string callsign, string target);

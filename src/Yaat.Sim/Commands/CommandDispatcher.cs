@@ -167,7 +167,7 @@ public sealed record HandlerReadback(CanonicalCommandType Command, PilotSpeechTe
 /// (<see cref="GroundCommandHandler.IsCoveredByRouteReadback"/>): the rebuilt readback reads them from the route's final state,
 /// with the runway ends those commands named, and covers each such command (<see cref="HandlerReadback.Covers"/>).
 /// </summary>
-internal sealed class BlockTaxiReadback
+internal sealed partial class BlockTaxiReadback
 {
     private GroundCommandHandler.TaxiRouteReadbackSource? _source;
     private HandlerReadback? _taxiReadback;
@@ -958,7 +958,7 @@ public static partial class CommandDispatcher
                     if (remainingBlocks.Count > 0)
                     {
                         int firstRemainingBlock = compound.Blocks.IndexOf(remainingBlocks[0]);
-                        DispatchContext remainingCtx = ctx with
+                        DispatchContext remainingCtx = AfterCrossing(ctx, result) with
                         {
                             CrossingsClearedInTransmission = WithCrossings(
                                 ctx.CrossingsClearedInTransmission,

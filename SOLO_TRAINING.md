@@ -289,7 +289,7 @@ Most commands work the same in Solo Training and RPO mode, but a few matter more
 | Issue a wake advisory | `CWT`, `CTO ... CWT`, or `CLAND [NODEL] CWT` | No forced shortcut |
 | Clear VFR through Class B | `CLBRV` / `CBRV` / `BRAVO` | No forced shortcut |
 | Hold VFR outside Class B | `RMOB [minutes]` | No forced shortcut |
-| Cross a runway from a hold short | `CROSS {runway}`; a new `TAXI` or `TAXIAUTO` does not clear it | A `TAXI` that carries the crossing |
+| Cross a runway from a hold short | `CROSS {runway}`; a new `TAXI` or `TAXIAUTO` does not clear it, and drops a `CROSS` not given with it | A `TAXI` that carries the crossing |
 | Acknowledge without a maneuver | `STBY` / `ROGER` | No forced shortcut |
 | Ask a pilot to repeat | `AGAIN` (whole transmission) or `AGAIN CS` (call sign only); with no aircraft selected it goes to the pilot whose call awaits you, else the last to call | No forced shortcut |
 | Answer a blocked call | `BLOCKED` (all blocked pilots call again), or `AGAIN` to one of them | No forced shortcut |

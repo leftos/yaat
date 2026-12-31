@@ -204,6 +204,14 @@ public sealed record DispatchContext
     public IReadOnlyList<string>? CrossingsClearedInTransmission { get; internal init; }
 
     /// <summary>
+    /// The runways every <c>CROSS</c> applied earlier in the transmission cleared, whatever its form: bare, with a hold short or
+    /// naming a taxiway too. Null when none did. Filled from the results of the CROSS commands as they apply and carried to later
+    /// blocks on <see cref="CommandBlock.RunwaysCrossedInTransmission"/>. A TAXI, TAXIAUTO or RTAXI clears them on its new route; a
+    /// takeoff or line-up clearance reads <see cref="CrossingsClearedInTransmission"/> instead.
+    /// </summary>
+    public IReadOnlyList<string>? RunwaysCrossedInTransmission { get; internal init; }
+
+    /// <summary>
     /// True when a takeoff or line-up clearance follows the command being applied in its transmission, later in its block or in
     /// a later block. A <c>CROSS</c> at a taxiway hold short then installs nothing: that clearance carries its runways
     /// (<see cref="CrossingsClearedInTransmission"/>). A later block's clearance is set when the block is built and carried on it

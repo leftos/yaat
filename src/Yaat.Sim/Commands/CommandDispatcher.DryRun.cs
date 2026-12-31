@@ -150,6 +150,7 @@ public static partial class CommandDispatcher
                 return WithRejectedCommand(result, cmd);
             }
 
+            dryCtx = AfterCrossing(dryCtx, result);
             if (clone.Phases?.CurrentPhase is { } phaseForNotify)
             {
                 NotifyPhaseCommandAccepted(clone, cmd, phaseForNotify, cmdCtx);

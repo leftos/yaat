@@ -809,7 +809,6 @@ public sealed partial class TaxiRoute
                     Longitude = hs.Longitude,
                     Reason = hs.Reason,
                     ClearedByAutoCross = hs.ClearedByAutoCross,
-                    RecrossesLandingRunway = hs.RecrossesLandingRunway ? true : null,
                     ExemptFromNodeId = hs.ExemptFromNodeId,
                     IsExpedited = hs.IsExpedited ? true : null,
                     TailOverRunwayNodeId = hs.TailOverRunwayNodeId,
@@ -817,6 +816,7 @@ public sealed partial class TaxiRoute
                     StopMoved = hs.StopMoved ? true : null,
                     WindowJudged = hs.WindowJudged ? true : null,
                     EndsNoDestinationRoute = hs.EndsNoDestinationRoute,
+                    AwaitsTaxiClearance = hs.AwaitsTaxiClearance,
                 }),
             ],
             Description = ToSummary(),
@@ -900,7 +900,6 @@ public sealed partial class TaxiRoute
                         TargetName = hs.RunwayId,
                         IsCleared = hs.IsSatisfied,
                         ClearedByAutoCross = hs.ClearedByAutoCross,
-                        RecrossesLandingRunway = hs.RecrossesLandingRunway ?? false,
                         ExemptFromNodeId = hs.ExemptFromNodeId,
                         IsExpedited = hs.IsExpedited ?? false,
                         Latitude = hs.Latitude,
@@ -910,6 +909,7 @@ public sealed partial class TaxiRoute
                         StopMoved = hs.StopMoved == true,
                         WindowJudged = hs.WindowJudged == true,
                         EndsNoDestinationRoute = hs.EndsNoDestinationRoute,
+                        AwaitsTaxiClearance = hs.AwaitsTaxiClearance,
                     }
                 );
             }
@@ -983,12 +983,6 @@ public sealed class HoldShortPoint
     public bool ClearedByAutoCross { get; set; }
 
     /// <summary>
-    /// True at a re-crossing of the runway just landed on, on a route a TAXI stored during the landing rollout: the auto-cross
-    /// scenario toggle never clears it, at TAXI time or mid-session, so only an explicit <c>CROSS</c> does (7110.65 3-10-9.b.2).
-    /// </summary>
-    public bool RecrossesLandingRunway { get; set; }
-
-    /// <summary>
     /// True when a <c>CROSS … EXP</c> released or pre-cleared this crossing "without delay" (7110.65 §3-7-2.j): the
     /// <see cref="Phases.Ground.CrossingRunwayPhase"/> that crosses here flies the expedite cap and acceleration. It lives
     /// with this one crossing, so <c>CROSS 28L 28R EXP</c> marks each runway's bar.
@@ -1049,4 +1043,10 @@ public sealed class HoldShortPoint
     /// a new TAXI moves the aircraft on.
     /// </summary>
     public bool EndsNoDestinationRoute { get; set; }
+
+    /// <summary>
+    /// True at the bars of an arrival's own pull-up to a parallel runway, which no taxi clearance gave: auto-cross passes them over
+    /// and is this flag's only reader. Every other command treats them as plain crossings.
+    /// </summary>
+    public bool AwaitsTaxiClearance { get; set; }
 }

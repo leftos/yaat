@@ -313,7 +313,6 @@ public sealed class CrossingHandoffUnableHoldShortTests
             TargetName = targetName,
             IsCleared = run.Bar.IsCleared,
             ClearedByAutoCross = run.Bar.ClearedByAutoCross,
-            RecrossesLandingRunway = run.Bar.RecrossesLandingRunway,
             IsExpedited = run.Bar.IsExpedited,
             Latitude = run.Bar.Latitude,
             Longitude = run.Bar.Longitude,

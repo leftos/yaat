@@ -133,7 +133,7 @@ It also covers `RunwayExitPhaseDto.Backtracking` (false when absent, and not wri
 
 `LandingPhaseDto.SideTowardTaxiRoute` is true while `InferredSideValue` points toward the stored route and `SideBeforeTaxiRouteValue` is the side it replaced, given back when the route is dropped. All are additive and omitted while null, so snapshot 0 is unchanged.
 
-`HoldShortPointDto.RecrossesLandingRunway` (true, omitted otherwise) is the re-crossing of the landing runway on that route, which auto-cross never clears. A restore with no ground layout, or whose route nodes are not in the layout, drops the stored route and logs.
+A restore with no ground layout, or whose route nodes are not in the layout, drops the stored route and logs.
 
 `TugReleasePhaseDto` (discriminator `TugRelease`, field `Kind`: push or pull) is a phase that older snapshots never held, so it needs no migration and no schema bump; the speed, tug headings and towbar rates it brakes with are the aircraft's own state ([ground/pushback.md](ground/pushback.md) Commands).
 
@@ -155,7 +155,11 @@ Five more `CommandBlockDto` fields ride the same way for the departure turn gate
 
 `InitialClimbPhaseDto.TurnGateAltitude` (double?, the gate altitude in MSL computed at the phase's start; an older snapshot restores a still-armed deferred turn's altitude, else no gate) carries the other half. All are omitted at the default and absent on older snapshots, with no schema bump.
 
-Two more `CommandBlockDto` fields ride the same way, omitted at the default and absent on older snapshots, with no schema bump: `CrossingsClearedInTransmission` (list of runways, the crossings an earlier `CROSS` in that transmission cleared, which a takeoff or line-up clearance crosses on its implicit taxi from a taxiway hold short; absent restores none) and `CrossFeedsFollowingClearance` (bool, whether a takeoff or line-up clearance follows in the transmission, so a `CROSS` at a taxiway hold short installs nothing; absent restores false).
+Three more `CommandBlockDto` fields ride the same way, omitted at the default and absent on older snapshots, with no schema bump. The first is `CrossingsClearedInTransmission` (list of runways, the crossings an earlier `CROSS` in that transmission cleared, which a takeoff or line-up clearance crosses on its implicit taxi from a taxiway hold short; absent restores none).
+
+The second is `CrossFeedsFollowingClearance` (bool, whether a takeoff or line-up clearance follows in the transmission, so a `CROSS` at a taxiway hold short installs nothing; absent restores false).
+
+The third is `RunwaysCrossedInTransmission` (list of runways, those every `CROSS` ahead of the block in its transmission cleared, which a `TAXI` there clears on its new route; absent restores none).
 
 These `AircraftProcedureDto` fields carry the via clearances and the speed memory, omitted at the default and absent on older snapshots, with no schema bump: `ClimbViaTargetFt` (int?, the top altitude the climb via flies to; null restores no climb via), `StarViaTransmissionId` / `ClimbViaTransmissionId` (int?, the transmission whose DVIA or CVIA is in force, so a CFIX in that transmission restored mid-chain still reads the via clearance as its own), `ClimbViaTopFromTdls` (bool, written only when true: the climb via's top is the TDLS default and is worked out again at each line-up or takeoff clearance), `SentPdcAltitudeKind` / `SentPdcAltitudeFt` (`TdlsDepartureAltitudeKind` by ordinal and int?, written only when set: the altitude the sent PDC clears the aircraft to fly after takeoff, which a line-up or takeoff clearance reads before the facility default; an older snapshot restores none), `LastCrossedPublishedSpeedKts` (double?, the last published speed crossed on the procedure; an older snapshot restores no memory, so a resume holds no ceiling until the next published speed is crossed), and `DestinationRunwayFromStar` (bool, written only when true: a STAR's own runway transition set `DestinationRunway`, so ending the STAR clears it; an older snapshot reads false and keeps the runway as an approach's or pattern's).
 
@@ -182,6 +186,8 @@ These `AircraftProcedureDto` fields carry the via clearances and the speed memor
 `FollowClimbOutGateDto` carries an OFL/OFR offset the departure-leg hold keeps flying in five optional fields, `LateralOffsetTargetNm`, `LateralOffsetDirection` (a `TurnDirection` value), `LateralOffsetAcquired`, `LateralOffsetReferenceLat` and `LateralOffsetReferenceLon`, written only when the gate carries an offset (absent on older snapshots, which restore with none; no schema bump).
 
 `HoldShortPointDto.EndsNoDestinationRoute` (bool, written only when true, absent on older snapshots; no schema bump) carries `HoldShortPoint.EndsNoDestinationRoute`, the flag on the hold that ends a clearance with no destination short of its last taxiway, so a restored aircraft still refuses `RES`/`CROSS` there.
+
+`HoldShortPointDto.AwaitsTaxiClearance` (bool, written only when true, absent on older snapshots; no schema bump) marks the bars of an arrival's pull-up to a parallel runway, so auto-cross still passes them over after a restore.
 
 `MakeTurnPhaseDto`, `VfrHoldPhaseDto` and `STurnPhaseDto` carry the `ManeuverSpeedController` state beyond the three older fields: `SpeedTakenOver` (bool, the controller assigned a speed during the maneuver, so neither its slow-down nor its resume touches speed) and `PriorAssignedSpeed` (double?, the pre-maneuver assigned speed restored when the prior target was null). Both are written only at a non-default value and absent on older snapshots, which restore false and null; no schema bump.
 
