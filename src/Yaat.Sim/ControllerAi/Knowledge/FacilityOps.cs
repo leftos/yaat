@@ -47,6 +47,13 @@ public sealed class FacilityOps
     [JsonPropertyName("setOutAheadOff")]
     public List<RunwaySide> SetOutAheadOff { get; init; } = [];
 
+    /// <summary>
+    /// The sides of a runway from which an arrival just off it is taxied to a stand, spot or helipad across that runway without crossing a
+    /// runway, while such a way exists.
+    /// </summary>
+    [JsonPropertyName("crossesNoRunwayOff")]
+    public List<SourcedRunwaySide> CrossesNoRunwayOff { get; init; } = [];
+
     public RunwayConfiguration? Configuration(string name) =>
         RunwayConfigurations.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -55,7 +62,7 @@ public sealed class FacilityOps
 }
 
 /// <summary>One side of a runway, seen along the landing direction of one of its ends.</summary>
-public sealed class RunwaySide
+public class RunwaySide
 {
     /// <summary>The runway end landed on.</summary>
     [JsonPropertyName("runway")]
@@ -63,6 +70,13 @@ public sealed class RunwaySide
 
     [JsonPropertyName("side")]
     public required ExitSide Side { get; init; }
+}
+
+/// <summary>A runway side with the provenance of the rule that names it.</summary>
+public sealed class SourcedRunwaySide : RunwaySide
+{
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
 }
 
 /// <summary>
@@ -137,13 +151,6 @@ public sealed class AgainstFlowStretch
     [JsonPropertyName("toRunway")]
     public string? ToRunway { get; init; }
 
-    /// <summary>
-    /// The runway end whose arrivals, still where they stopped off it, the stretch binds, and no one else; null when it binds wherever the
-    /// aircraft came from.
-    /// </summary>
-    [JsonPropertyName("offRunway")]
-    public string? OffRunway { get; init; }
-
     [JsonPropertyName("source")]
     public required string Source { get; init; }
 
@@ -153,13 +160,15 @@ public sealed class AgainstFlowStretch
     internal static bool EndsAnArrival(GroundNode goal) => goal.Type is GroundNodeType.Parking or GroundNodeType.Spot or GroundNodeType.Helipad;
 
     /// <summary>
-    /// Whether <see cref="ArrivalsOnly"/>, <see cref="ToRunway"/> and <see cref="OffRunway"/> let the stretch bind a route that ends at
-    /// <paramref name="goal"/>; a stretch with none of them binds them all.
+    /// Whether <see cref="ArrivalsOnly"/> and <see cref="ToRunway"/> let the stretch bind a route that ends at <paramref name="goal"/>; a
+    /// stretch with neither binds them all.
     /// </summary>
     /// <param name="goal">The node the route ends at.</param>
-    /// <param name="runwayLeft">The runway end the aircraft has just left as an arrival; null for any other aircraft.</param>
-    /// <returns>False when one of the three leaves the route out.</returns>
-    internal bool ScopeCovers(GroundNode goal, string? runwayLeft) => CoversGoal(goal) && ((OffRunway is not { } off) || IsSameEnd(off, runwayLeft));
+    /// <returns>False when one of the two leaves the route out.</returns>
+    internal bool ScopeCovers(GroundNode goal) =>
+        ArrivalsOnly
+            ? EndsAnArrival(goal)
+            : (ToRunway is not { } runway) || ((goal.Type == GroundNodeType.RunwayHoldShort) && (goal.RunwayId is { } bar) && bar.Contains(runway));
 
     /// <summary>Whether two designators name one runway end, however each writes a leading zero.</summary>
     /// <param name="end">A runway end.</param>
@@ -167,11 +176,6 @@ public sealed class AgainstFlowStretch
     /// <returns>False when <paramref name="other"/> is null.</returns>
     internal static bool IsSameEnd(string end, string? other) =>
         (other is not null) && (RunwayIdentifier.NormalizeDesignator(end) == RunwayIdentifier.NormalizeDesignator(other));
-
-    private bool CoversGoal(GroundNode goal) =>
-        ArrivalsOnly
-            ? EndsAnArrival(goal)
-            : (ToRunway is not { } runway) || ((goal.Type == GroundNodeType.RunwayHoldShort) && (goal.RunwayId is { } bar) && bar.Contains(runway));
 }
 
 /// <summary>

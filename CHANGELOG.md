@@ -69,6 +69,7 @@
 - AI Ground lets an aircraft cross a runway behind a landing arrival once it has slowed or turned off past the crossing point, and holds it for back-taxiing traffic.
 - STBY and STANDBY take an optional reason, and AI Ground's pushback standby names the traffic holding it, such as "company B738 pushing off gate S5".
 - AI Ground re-checks a push before the tug starts, sends it to another clear spot if its own is blocked, or holds the aircraft until one clears.
+- At San Francisco, AI Ground taxis an arrival that left 28L to the left for the north side round the west end, with no runway to cross.
 - AI Ground hands a departure to Tower before answering taxi and pushback requests, after runway exits and crossings.
 - AI Ground keeps a held pushback's ramp and alley clear, answering other taxi requests that would enter it with a STAND BY naming the push.
 - With Local staffed, AI Ground crosses a runway that is neither listed active nor used for a takeoff or landing itself, once it is clear, without asking Local.

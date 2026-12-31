@@ -137,8 +137,18 @@ public static class FacilityOpsValidator
             ValidateStretch(errors, ops, stretch, navigation);
         }
 
-        ValidateSetOutAheadOff(errors, ops, navigation);
+        ValidateRunwaySides(errors, ops, ops.SetOutAheadOff, "setOutAheadOff[]", navigation);
+        ValidateCrossesNoRunwayOff(errors, ops, navigation);
         return errors;
+    }
+
+    private static void ValidateCrossesNoRunwayOff(List<string> errors, FacilityOps ops, NavigationDatabase navigation)
+    {
+        ValidateRunwaySides(errors, ops, ops.CrossesNoRunwayOff, "crossesNoRunwayOff[]", navigation);
+        foreach (SourcedRunwaySide off in ops.CrossesNoRunwayOff)
+        {
+            RequireText(errors, off.Source, "crossesNoRunwayOff[].source");
+        }
     }
 
     private static void ValidateConfiguration(
@@ -395,15 +405,21 @@ public static class FacilityOpsValidator
         ValidateStretchScope(errors, ops, stretch, where, navigation);
     }
 
-    private static void ValidateSetOutAheadOff(List<string> errors, FacilityOps ops, NavigationDatabase navigation)
+    private static void ValidateRunwaySides(
+        List<string> errors,
+        FacilityOps ops,
+        IReadOnlyList<RunwaySide> sides,
+        string where,
+        NavigationDatabase navigation
+    )
     {
-        foreach (RunwaySide off in ops.SetOutAheadOff)
+        foreach (RunwaySide off in sides)
         {
-            RequireRunway(errors, ops, off.Runway, "setOutAheadOff[].runway", navigation);
+            RequireRunway(errors, ops, off.Runway, $"{where}.runway", navigation);
             // The enum's converter refuses an unknown word but takes any number.
             if (!Enum.IsDefined(off.Side))
             {
-                errors.Add($"setOutAheadOff[].side {off.Side} is neither left nor right");
+                errors.Add($"{where}.side {off.Side} is neither left nor right");
             }
         }
     }
@@ -416,11 +432,6 @@ public static class FacilityOpsValidator
         NavigationDatabase navigation
     )
     {
-        if (stretch.OffRunway is { } left)
-        {
-            RequireRunway(errors, ops, left, $"{where}.offRunway", navigation);
-        }
-
         if (stretch.ToRunway is not { } runway)
         {
             return;

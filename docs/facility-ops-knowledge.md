@@ -23,7 +23,7 @@ generic, 7110.65-conservative rules everywhere and refine decisions where a know
 ## Schema (version 1)
 
 ```
-FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[], setOutAheadOff[] }
+FacilityOps           { schemaVersion, facilityId, airportId, sourceDocument, runwayConfigurations[], runwaySelection?, runwayAssignmentPolicy[], againstTheFlow[], setOutAheadOff[], crossesNoRunwayOff[] }
 RunwayConfiguration   { name, runways: { <airportId>: { departure[], arrival[] } }, source }
 RunwaySelectionPolicy { calmWindBelowKt, calmConfiguration, windAlignedCandidates[], partnerCouplings[], source }   // wind form
                       { preference, source }                                                                  // preference form
@@ -33,8 +33,9 @@ RunwayWaiver          { landing[], departing[], crosswindDryKt, tailwindDryKt, t
 PartnerCoupling       { partnerAirportId, partnerConfiguration, useConfiguration, source }
 RunwayAssignmentRule  { id, runways[], effect: Exclude, applies: AircraftPredicate, source }
 AircraftPredicate     { category?: Jet|Turboprop|Piston|Helicopter, sopClass?: P|T|J, mtowOverLb?, engineCount? }
-AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], arrivalsOnly?, toRunway?, offRunway?, source }
+AgainstFlowStretch    { runway, taxiway, from, to, costNm, exceptFrom[], arrivalsOnly?, toRunway?, source }
 RunwaySide            { runway, side: left|right }
+SourcedRunwaySide     { runway, side: left|right, source }
 ```
 
 A **configuration is the unit of knowledge**: it carries every airport's runway sets it names (OAK's SFOW/OAKE/SFOE
@@ -98,15 +99,11 @@ An aircraft that starts on a taxiway in `exceptFrom` (a runway's exit) drives th
 
 A stretch binds every aircraft unless one of these fields narrows it. `arrivalsOnly` binds a route to a stand, a spot or a helipad. `toRunway` binds a route to a hold-short bar of that runway; a bar names both ends of its pavement. The loader refuses a stretch with both, since it would bind nobody.
 
-`offRunway` binds only an arrival still holding where it left that runway end (`HoldingAfterExitPhase.RunwayId`). The loader requires the runway to exist.
-
 A stretch whose junctions or taxiway run are not on the airport map binds nobody and logs a warning.
 
 At KOAK with runway 30 in use, U and B between W and T are costed toward T, except from W3.
 
 At KSFO with 28R in use, A is costed counterclockwise from A1 to B4, and B is costed toward E on both sides of it: from B4 and from M1. Each stretch is one piece between two neighbouring connectors, so a route pays for every piece it drives against the flow.
-
-For arrivals off 28L, Z from S to C and K from B to C are costed too, so that the way to the north side is by B and D.
 
 For arrivals only, A is also costed clockwise from F1 to M1 and B from H to M1, so that an arrival rides B; between H and F1 the counterclockwise cost of A binds arrivals alone, since a departure to the 28s drives it to reach F.
 
@@ -115,6 +112,12 @@ For arrivals only, A is also costed clockwise from F1 to M1 and B from H to M1, 
 A `setOutAheadOff` entry names a runway end and a `side` of it, seen along its landing direction. An arrival just off that end and standing on that side is not turned about while another route to its stand, spot or helipad sets out ahead; [controller-ai/core.md](controller-ai/core.md) says how that route is searched. The loader requires the runway to exist and the side to be `left` or `right`.
 
 KSFO lists the left of 28L. An arrival that left to the right may have its stand back across the runway, where every way ahead leads round the field.
+
+## Crossing no runway off a runway
+
+A `crossesNoRunwayOff` entry names a runway end, a `side` of it and its `source`. An arrival just off that end and standing on that side, whose stand, spot or helipad lies across that runway's centreline from that side and whose route there drives onto a runway's hold-short bar, is taxied by a way that drives onto none while one exists; [controller-ai/core.md](controller-ai/core.md) says how it is searched. The loader requires the runway to exist, the side to be `left` or `right` and the source to be given.
+
+KSFO lists the left of 28L, so that an arrival for the north side which left that way goes round the west end by B, Z and C. One that left to the right holds between the runways, and crosses 28R.
 
 ## Authoring
 

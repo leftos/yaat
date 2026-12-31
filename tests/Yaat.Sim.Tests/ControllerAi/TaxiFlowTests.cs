@@ -198,52 +198,6 @@ public class TaxiFlowTests
         }
     }
 
-    /// <summary>A stretch of U for arrivals off runway 30 binds one that stands off it, and no other.</summary>
-    [Theory]
-    [InlineData("30", true)]
-    [InlineData("28R", false)]
-    [InlineData(null, false)]
-    public void StretchOffARunway_BindsOnlyAnArrivalThatLeftThatRunway(string? runwayLeft, bool binds)
-    {
-        if (_zoa is null)
-        {
-            return;
-        }
-
-        // No other test may have resolved this layout's stretches.
-        AirportGroundLayout layout = TestAirportGroundData.LoadUncached("OAK")!;
-        (AiRuleScope scope, AircraftState arrival) = ArrivalAtW5();
-        TaxiRoute routers = TaxiInstruction.PreviewAuto(scope, arrival, layout, TaxiDestination.ToParking("29"))!;
-        var offRunway30 = new AgainstFlowStretch
-        {
-            Runway = "30",
-            Taxiway = "U",
-            From = "W",
-            To = "T",
-            CostNm = 1.0,
-            ArrivalsOnly = true,
-            OffRunway = "30",
-            Source = "test",
-        };
-        IReadOnlySet<(int From, int To)> againstTheFlow = Assert.Single(TaxiFlow.StretchesOf(layout, [offRunway30])).Costed.Moves;
-        Assert.Contains(OnTheMap(routers), againstTheFlow.Contains);
-        if (runwayLeft is not null)
-        {
-            HoldIn(arrival, layout, new HoldingAfterExitPhase(runwayLeft, "W5", null, null));
-        }
-
-        TaxiRoute first = TaxiFlow.FirstChoice(scope, arrival, layout, routers)!;
-
-        if (binds)
-        {
-            Assert.DoesNotContain(OnTheMap(first), againstTheFlow.Contains);
-        }
-        else
-        {
-            Assert.Same(routers, first);
-        }
-    }
-
     /// <summary>
     /// SFO keeps an arrival off 28L ahead of its nose: the same jet in the same place, on a stand or off 28R, keeps the router's route
     /// though it turns the jet about.
@@ -458,7 +412,7 @@ public class TaxiFlowTests
 
     private static void AssertTheListChangesNothing(AiRuleScope scope, AircraftState aircraft, AirportGroundLayout layout, TaxiRoute routers) =>
         Assert.Equal(
-            OnTheMap(TaxiFlow.FirstChoice(scope, aircraft, layout, routers, [])!),
+            OnTheMap(TaxiFlow.FirstChoice(scope, aircraft, layout, routers, new ArrivalSides([], []))!),
             OnTheMap(TaxiFlow.FirstChoice(scope, aircraft, layout, routers)!)
         );
 

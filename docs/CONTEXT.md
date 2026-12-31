@@ -1891,7 +1891,7 @@ The edits (substituted, deleted and inserted words) a transcript needs to match 
 Control points, workload percent over scenario time, that the scenario editor's spawn planner turns into spawn times: a busier stretch spawns closer together, within the interval limits the author sets (`WorkloadCurve`, `SpawnSchedule.WalkSlots` and `FillSlots`).
 
 **West end** (SFO):
-Taxiway Z from C to Z2, past the departure ends of runways 28, which a taxi route from the north field to runways 1 follows; Local owns it when landing the 10s, departing the 28s or when given, and Ground requests it by count ("once around the west end") (SFO ATCT SOP 3-1.a.vi; `sfo-video-lessons.md` S10).
+The taxiways round the approach ends of San Francisco's runways 10, west of the far ends of the 28s, by which an aircraft gets between the north field and the rest without crossing a runway (an arrival off 28L to the left reaches a north-side stand by B, Z and C). The SOP's West End is taxiway Z from C to Z2: Local owns it when landing the 10s, departing the 28s or when given, and Ground requests it by count ("once around the west end") (SFO ATCT SOP 3-1.a.vi; `sfo-video-lessons.md` S10).
 
 ## Bug report privacy
 

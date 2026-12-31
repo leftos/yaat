@@ -1,12 +1,12 @@
 # Ground lessons from coaching sessions
 
-The rules the trainer taught in coaching sessions, distilled from the session logs in [`sessions/`](sessions/). Each lesson is written as a rule a controller follows, with its source exchange and where it belongs in the controller AI.
+The rules the trainer taught in coaching sessions, distilled from the session logs in [`sessions/`](sessions/), with rules from other controllers, whose Source cell says who. Each lesson is written as a rule a controller follows, with its source exchange and where it belongs in the controller AI.
 
 Lessons from ZOA's SFO Ground familiarization video, checked against the SFO SOPs, are in [`sfo-video-lessons.md`](sfo-video-lessons.md); several confirm rows here (L3, L7, L8, L9, L11). The Tower-side lessons from ZOA's SFO Local video are in [`sfo-local-video-lessons.md`](sfo-local-video-lessons.md).
 
 **Target** is one of:
 - a GroundBrain rule in [`../04-ground-brain.md`](../04-ground-brain.md) (new, changed or confirmed);
-- an entry in `src/Yaat.Sim/Data/FacilityOps/KOAK.json`;
+- an entry in `src/Yaat.Sim/Data/FacilityOps/KOAK.json` or `KSFO.json`;
 - the scan checklist in the `atc-coaching` skill;
 - a pause trigger.
 
@@ -24,3 +24,4 @@ Lessons from ZOA's SFO Ground familiarization video, checked against the SFO SOP
 | L10 | On a ramp Ground does not own, a push into a blocked alley is still issued as the push wanted; the pilot works out when it is clear. | S1 E15 | GroundBrain push rule | Open |
 | L11 | A taxi call from an aircraft boxed in on the ramp gets "standby" until its way to the movement area is open. | S1 E19 | GroundBrain taxi rule | Open |
 | L12 | After any pause of the student's own, read the pause events before resuming. | S1 misses (t=310) | `atc-coaching` loop | Applied |
+| L13 | SFO: an aircraft landing 28L for the north side leaves right at D or T when Local takes on its crossing of 28R, and left when Local cannot; Ground then takes it round the west end by B, Z and C, crossing no runway. Which of the two depends on who does the work. | SFO mentor | KSFO.json `crossesNoRunwayOff` (Ground's half); Local's choice of exit by workload | Ground's half applied |
