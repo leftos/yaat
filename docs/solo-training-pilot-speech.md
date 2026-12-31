@@ -278,7 +278,7 @@ The initial-contact sites resolve their addressee with `ResolveFor(aircraft, exp
 | `LinedUpAndWaitingPhase` release request (`RunwaySpawnCall.TryRequestRelease`) | the student's `APP` or `CTR` | the runway's airport | no |
 | `FinalApproachPhase` spawn-on-final check-in | `TWR` | the runway's airport, else the approach clearance's | yes |
 | `PatternEntryPhase` closed-traffic request | `TWR` | the pattern runway's airport | yes |
-| `HoldingAfterExitPhase` / `HoldingInPositionPhase` taxi-in call (`Pilot/TaxiInRequest.cs`) | `GND` | `SurfaceAirportOf` | no — a landed aircraft is the cab's already |
+| `HoldingAfterExitPhase` / `HoldingInPositionPhase` / `HoldingAfterPushbackPhase` taxi-in call (`Pilot/TaxiInRequest.cs`) | `GND` | `SurfaceAirportOf` | no — a landed aircraft is the cab's already |
 
 Resolution order: an AI position of the wanted type covering the aircraft first; else the student, when solo training is on and the student's worked range takes in the wanted type at the airport (`StudentAnswers`; with no range set the student answers every type).
 
@@ -411,6 +411,8 @@ The solo pacing slider shows when any loaded aircraft's plan is one of the paced
 The client's pre-load hint, `ScenarioDifficultyHelper.HasParkingSpawns`, runs the classifier's preset rules (`InitialCallupClassifier.ClassifyPresets`) over each `Parking` spawn and each `Coordinates` / `FixOrFrd` spawn with no altitude and no speed in the scenario JSON; the server's post-load value stays authoritative.
 
 **The taxi-in call.** `RunwayExitPhase.CompleteExit` arms `AircraftGroundOps.AwaitingTaxiInCall`; the idle phase the exit ends in makes the call three seconds after stopping — `Oakland Ground, clear of runway 28R at W, taxi to gate 29.` (`PilotResponder.BuildTaxiInRequest`, AIM 4-3-21.c) — naming the parking the pilot picked itself.
+
+An arrival pushed back before it asked calls from `HoldingAfterPushbackPhase` once the push is over, with no runway or exit to name: `Oakland Ground, clear of the runway, taxi to parking 29.`
 
 The pick is `ArrivalParkingPicker`: the operator's own ramp when the layout names one, a cargo apron or numbered gate for an airline, a non-gate spot for a registration; occupied, taxied-to and already-requested spots skipped, unless every name in the layout is taken, when the taken ones go back in; an FNV draw on the callsign, so replays agree.
 

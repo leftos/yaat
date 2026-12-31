@@ -576,6 +576,8 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             // so the aircraft stays held until CROSS (or LUAW/CTO at the departure bar).
             CanonicalCommandType.FollowGround => ProtectsARunway ? CommandAcceptance.Allowed : CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
+            // A bar that protects no runway is no reason to keep the aircraft from being pushed back.
+            CanonicalCommandType.PushbackPast when !ProtectsARunway => CommandAcceptance.ClearsPhase,
             _ => CommandAcceptance.Rejected(RejectionMessage()),
         };
     }

@@ -51,7 +51,7 @@ pwsh tools/gate.ps1 run --cd <worktree>/yaat --log .tmp/<name>.log --timeout <se
 - **The whole suite of both repositories** is `pwsh tools/test-all.ps1`, called bare from the worktree's yaat root: it gates itself. A `Yaat.Sim` change needs it, since a signature change that breaks `yaat-server` does not show in a yaat build. Before renaming or re-signing a public `Yaat.Sim` member, search its name in `../yaat-server` and edit that side too.
 - **Runner options** come after `--` (Microsoft.Testing.Platform): `--filter-method "*Name*"`, `--filter-class "*.Class"`, `--filter-trait "Category=Nightly"`, `--report-xunit-trx`. The VSTest forms (`--filter`, `--logger`) are refused.
 - Never pass `-q` to a `dotnet` command.
-- **Format** each file you touched with `pwsh tools/gate.ps1 csharp format <file>`. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
+- **Format** each file you touched with `pwsh tools/gate.ps1 csharp format <file>`. The format verb skips an untracked file without a word, so `git add -N` a new file first. No bare `dotnet format`, and no `prek run`: the orchestrator's commit runs the hooks.
 - `src/Yaat.Sim/Data/PrecomputeCache/` is never regenerated in an item. In `yaat-server`, `extern/yaat` is never bumped.
 - A server started from source listens on `http://localhost:5130`. Stop what you started, and close the client before a build that needs its DLLs.
 

@@ -252,7 +252,7 @@ A scenario-scripted deferred command that would clear an active `PushbackPhase` 
 
 **A re-TAXI drops stored clearances and says so** is a decided rule the code follows. `TryTaxi`/`TryAirTaxi` install a fresh `PhaseList`, so a `TAXI` re-issued to an aircraft holding a mid-taxi `CTO`/`LUAW` drops it, for the same runway as for a different one, and a `TAXI` also drops `LandingClearance`/`ClearedRunwayId`. The rule is to keep dropping them and name each dropped clearance in the response, rather than carry them across the new route.
 
-The response of a `TAXI`, `TAXIAUTO`, `RTAXI`, `ATXI` or a `CROSS` at a taxiway hold short ends with one note naming each, the takeoff or line-up clearance first: `(dropped: takeoff clearance for 28R; landing clearance for 28R)`, with `line up and wait clearance for 28R` for a `LUAW`.
+The response of a `TAXI`, `TAXIAUTO`, `RTAXI`, `ATXI` or a `CROSS` at a taxiway hold short ends with one note naming each, the takeoff or line-up clearance first: `(dropped: takeoff clearance for 28R; landing clearance for 28R)`, with `line up and wait clearance for 28R` for a `LUAW`. `PUSH`, `PUSHM`, `PUSHP` and `WARPG` end with the same note (`DroppedClearancesForTug`).
 
 A change of runway names no takeoff or line-up clearance when no departure clearance had been read, because its runway-change warning then already says the clearance is void; after a read departure clearance the warning speaks only of that, so the note names the takeoff clearance. An `RTAXI` leaves a stored takeoff or line-up clearance to its own keep-or-void rule, and the taxi a `CTO` or `LUAW` at a taxiway hold short issues itself adds no note. A landing clearance the aircraft has landed on is consumed, not dropped: it is not named once the aircraft's phase list has run its landing, through the rollout, the runway exit, holding after the exit and a pull-up to the parallel's hold short.
 
@@ -278,7 +278,9 @@ The Tower group also holds `FinalApproachPhase`, `LandingPhase`, `RunwayHoldingP
 
 The rest are `HelicopterApproachPhase` (LAND @spot from off the airport: hold altitude → 400 ft/nm descent to 500 ft AGL → 6° final onto the spot, hands off to `HelicopterLandingPhase` hovering at the air-taxi height; on-field LAND/ATXI use `AirTaxiPhase` instead), `HelicopterLandingPhase`, `VfrHoldPhase`, `MakeTurnPhase`, `STurnPhase`.
 
-**Ground** — `TaxiingPhase`, `HoldingShortPhase`, `CrossingRunwayPhase`, `RunwayExitPhase`, `ClearRunwayPhase`, `PushbackPhase`, `TugReleasePhase`, `AirTaxiPhase`, `AtParkingPhase`, `FollowingPhase`, `HoldingInPositionPhase`, `HoldingAfterPushbackPhase`, `HoldingAfterExitPhase`. `RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; `HoldingAfterExitPhase` and `HoldingInPositionPhase` make the arrival's taxi-in call from it (`Pilot/TaxiInRequest.cs`).
+**Ground** — `TaxiingPhase`, `HoldingShortPhase`, `CrossingRunwayPhase`, `RunwayExitPhase`, `ClearRunwayPhase`, `PushbackPhase`, `TugReleasePhase`, `AirTaxiPhase`, `AtParkingPhase`, `FollowingPhase`, `HoldingInPositionPhase`, `HoldingAfterPushbackPhase`, `HoldingAfterExitPhase`.
+
+`RunwayExitPhase.CompleteExit` sets `AircraftGroundOps.AwaitingTaxiInCall`; `HoldingAfterExitPhase` and `HoldingInPositionPhase` make the arrival's taxi-in call from it (`Pilot/TaxiInRequest.cs`), as does `HoldingAfterPushbackPhase` for an arrival pushed back before it called.
 
 `HoldingShortPhase` accepts `FOLLOWG` at every bar. At a bar that protects a runway (`ProtectsARunway`) the follow is **armed**: `GroundCommandHandler.ArmFollowBehindRunwayHold` keeps the hold and leaves [hold, `FollowingPhase`], because following is not a crossing clearance (7110.65 §3-7-2d requires the crossing clearance in addition).
 

@@ -2759,7 +2759,7 @@ internal static class FlightCommandHandler
             description = $"{cmd.Taxiway1}/{cmd.Taxiway2} intersection";
         }
 
-        // Clear stale state from prior operations
+        string? dropped = GroundCommandHandler.DroppedClearancesForTug(aircraft); // read before the clear below
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.
@@ -2775,7 +2775,6 @@ internal static class FlightCommandHandler
         aircraft.Targets.TurnRateOverride = null;
         aircraft.Targets.HasExplicitTurnRate = false;
 
-        // Place on ground at the target node with best heading alignment
         aircraft.Position = node.Position;
         aircraft.IndicatedAirspeed = 0;
         aircraft.IsOnGround = true;
@@ -2797,6 +2796,7 @@ internal static class FlightCommandHandler
         {
             aircraft.Ground.AutoDeleteExempt = true;
             aircraft.Ground.InitialCallupDecisionProcessed = true;
+            aircraft.Ground.AwaitingTaxiInCall = false;
         }
 
         // Install ground-idle phase so subsequent commands (TAXI, LUAW, PUSH, etc.) have phase context
@@ -2805,7 +2805,7 @@ internal static class FlightCommandHandler
         // No route to the room's active runways: this handler is not given the dispatch context.
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
 
-        return CommandDispatcher.Ok($"Warped to {description}");
+        return CommandDispatcher.Ok(dropped is null ? $"Warped to {description}" : $"Warped to {description} {dropped}");
     }
 
     internal static void LevelOff(AircraftState aircraft)

@@ -707,8 +707,15 @@ public class PhaseAcceptanceAuditTests
         );
 
     [Fact]
-    public void PushbackPast_HoldingShort_Rejected() =>
-        Assert.True(HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
+    public void PushbackPast_HoldingShortOfATaxiway_ClearsTheHold() =>
+        Assert.Equal(
+            CommandAcceptance.ClearsPhase,
+            HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast)
+        );
+
+    [Fact]
+    public void PushbackPast_HoldingShortOfARunway_Rejected() =>
+        Assert.True(HoldingShortAt("28R", HoldShortReason.RunwayCrossing).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
 
     /// <summary>
     /// A taxiing aircraft at rest is pushed back past a point: the taxiing phase lets the command through for its handler to

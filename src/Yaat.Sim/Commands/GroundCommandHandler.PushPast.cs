@@ -470,7 +470,7 @@ public static partial class GroundCommandHandler
             return new CommandResult(false, refusal);
         }
 
-        if (OverlapRefusal(aircraft, plan, ctx.ListAircraft) is { } refused)
+        if ((OverlapRefusal(aircraft, plan, ctx.ListAircraft) ?? CloseBehindRefusal(ctx, plan)) is { } refused)
         {
             return refused;
         }
@@ -484,7 +484,7 @@ public static partial class GroundCommandHandler
         }
 
         string? standNote = TaxiOutStandNote(aircraft, ctx.Layout);
-        TugPlan noted = plan with { Warnings = [.. plan.Warnings, .. StopsInClearanceWarnings(stop, plan.End)] };
+        TugPlan noted = plan with { Warnings = [.. WarningsWithThoseBehind(ctx, plan), .. StopsInClearanceWarnings(stop, plan.End)] };
 
         // The stop lives on the goal, which a mid-push facing change would re-plan without: the tow keeps its plan.
         var tow = new TugTow(Terminus: TugTerminus.Holding(stop.Line.Taxiway), Amendment: null, KeptPlan: PushPlanKind.PushPast, Forced: false);

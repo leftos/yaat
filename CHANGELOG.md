@@ -11,7 +11,7 @@
 - In solo sessions, the pilot voice speaks only pilots on your own frequency; the terminal still shows every pilot's lines.
 - An airport sidecar's `helipads` list builds named parking as helipads, so a map can keep ATCTrainer's parking type; the Airport Editor flags them.
 - When a typed callsign matches several aircraft, Enter lists them above the command line; a number key, or arrows and Enter, picks one and sends.
-- PUSHP also moves an aircraft stopped on a taxiway back past a point behind it, so two aircraft standing nose to nose can be separated.
+- PUSHP also moves an aircraft stopped on a taxiway, or holding short of one, back past a point behind it; the answer names an aircraft close behind.
 
 ### Changed
 
@@ -36,6 +36,7 @@
 
 ### Fixed
 
+- PUSH, PUSHM, PUSHP and WARPG name a stored clearance they drop, and an arrival pushed back before its taxi call still makes it.
 - A full scenario export says which of YAAT's own parts are in the file and which stay in the scenario sidecar; it used to call them all kept.
 - TAXI onto a taxiway straight across a runway, such as TAXI F from D at OAK, crosses there instead of turning back.
 - Aircraft can taxi to and from stands whose lead-in line splits off beside a neighbouring stand's, such as SFO E3T.

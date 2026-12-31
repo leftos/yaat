@@ -13,7 +13,7 @@ namespace Yaat.Sim.Commands;
 public static partial class GroundCommandHandler
 {
     /// <summary>How far off a taxiway's line an aircraft may stand and still be on it, feet (a judgement).</summary>
-    private const double OnPushTaxiwayFt = 50.0;
+    internal const double OnPushTaxiwayFt = 50.0;
 
     /// <summary>
     /// Why a PUSHP cannot start from where <paramref name="aircraft"/> is, or null from a stand, the hold after a push, or at
@@ -46,18 +46,19 @@ public static partial class GroundCommandHandler
                 or LinedUpAndWaitingPhase
         || HoldsOverRunway(aircraft, layout);
 
-    /// <summary>Whether a push given now starts from a taxi or a hold in position, off the aircraft's stand.</summary>
+    /// <summary>Whether a push given now starts from a taxi, a hold in position or a taxiway hold short, off the aircraft's stand.</summary>
     private static bool StartsPushFromTaxi(AircraftState aircraft) =>
-        (aircraft.Phases?.CurrentPhase is TaxiingPhase or HoldingInPositionPhase) && !StandPresence.IsStillOnStand(aircraft);
+        (aircraft.Phases?.CurrentPhase is TaxiingPhase or HoldingInPositionPhase or HoldingShortPhase { ProtectsARunway: false })
+        && !StandPresence.IsStillOnStand(aircraft);
 
     /// <summary>The tug moves an aircraft at rest only: installed on a rolling one, the push would start at its taxi speed.</summary>
     private static string? PushFromTaxiwayRefusal(AircraftState aircraft) =>
         aircraft.GroundSpeed > TugReleasePhase.AtRestKts ? "Unable, still taxiing; HOLD first" : null;
 
-    /// <summary>Whether the aircraft holds in position with any part of its body over a runway's pavement.</summary>
+    /// <summary>Whether the aircraft holds, in position or short of a bar, with any part of its body over a runway's pavement.</summary>
     private static bool HoldsOverRunway(AircraftState aircraft, AirportGroundLayout? layout)
     {
-        if (aircraft.Phases?.CurrentPhase is not HoldingInPositionPhase)
+        if (aircraft.Phases?.CurrentPhase is not (HoldingInPositionPhase or HoldingShortPhase))
         {
             return false;
         }
@@ -76,7 +77,7 @@ public static partial class GroundCommandHandler
     /// <returns>The notes that end the answer for what the push ended, or null.</returns>
     private static string? InstallPushPast(PushPastContext ctx, TugPlan plan, TugTow tow)
     {
-        string? endNote = StartsPushFromTaxi(ctx.Aircraft) ? EndClearancesForPush(ctx.Aircraft) : null;
+        string? endNote = StartsPushFromTaxi(ctx.Aircraft) ? EndClearancesForPush(ctx.Aircraft) : DroppedClearancesForTug(ctx.Aircraft);
         InstallTugMove(ctx.Aircraft, ctx.Layout, plan, tow, ctx.ActiveRunways);
         return endNote;
     }
@@ -85,7 +86,7 @@ public static partial class GroundCommandHandler
     private static string? EndClearancesForPush(AircraftState aircraft)
     {
         // Read before the tow's fresh phase list drops them.
-        string? dropped = DroppedClearancesNote(aircraft, null, CaptureDepartureRunwayAssignment(aircraft), includeDeparture: true);
+        string? dropped = DroppedClearancesForTug(aircraft);
         string? routeCleared = EndTaxiForPush(aircraft) ? "(taxi route cleared)" : null;
         string[] notes = [.. new[] { dropped, routeCleared }.OfType<string>()];
         return notes.Length == 0 ? null : string.Join(' ', notes);
